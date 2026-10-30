@@ -4,24 +4,28 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { evaluateHandoffCursor } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
+import { bindHandoffRun, resolveCursorApplicability } from '../../template_project/.claude/ukit/runtime/handoff-provenance.mjs';
 
 // A closed (owner-abandoned) cycle must never become completion debt for the live run, and ARCHIVED must never
 // be read as DONE. The predicate is not weakened: a live cursor over non-terminal rows still blocks; a cleared
 // cursor (no RUN.md) or a genuinely finished index releases.
 const HEAD = '| ID | Title | Priority | Size | Status | Owner | Reviewer | File |\n|----|-------|----------|------|--------|-------|----------|------|\n';
 const row = (id, status) => `| ${id} | t | - | M | ${status} | - | - | tasks/${id}.md |\n`;
-const RUN = (phase = 'done') => `Command: handoff-fullstack\nGoal: x\nBase: main\nPhase: ${phase}\nCursor: c\nNext: none\nExitPredicate: all(index:all-done, git:clean)\nQuietScans: 2/2\n`;
+const RUN = (phase = 'done') => `Command: handoff-fullstack\nRunId: fixture-run\nGoal: x\nBase: main\nPhase: ${phase}\nCursor: c\nNext: none\nExitPredicate: all(index:all-done, git:clean)\nQuietScans: 2/2\n`;
 let root;
 const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
 const commit = () => { execFileSync('git', ['add', '-A'], { cwd: root }); execFileSync('git', ['commit', '-qm', 'x'], { cwd: root }); };
-const verdict = async () => (await evaluateHandoffCursor({ projectRoot: root })).kind;
+const verdict = async () => (await evaluateHandoffCursor({ projectRoot: root, ownership: await resolveCursorApplicability({ projectRoot: root, sessionId: 'fixture-session' }) })).kind;
 
-beforeEach(() => {
+beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-handoff-'));
   execFileSync('git', ['init', '-q'], { cwd: root });
   execFileSync('git', ['config', 'user.email', 'a@b'], { cwd: root });
   execFileSync('git', ['config', 'user.name', 'n'], { cwd: root });
   write('.gitignore', '.ukit/\n');
+  const identity = { sessionId: 'fixture-session', taskInstanceId: 'fixture-task', routeGeneration: 'fixture-generation', runId: 'fixture-run' };
+  await bindHandoffRun({ projectRoot: root, ...identity });
+  write('.ukit/storage/cache/route-state/fixture-session.json', JSON.stringify({ ...identity, handoffRunId: identity.runId }));
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 

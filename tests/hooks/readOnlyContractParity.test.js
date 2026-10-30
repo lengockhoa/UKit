@@ -64,7 +64,11 @@ it.each(['kind', 'evidence', 'verification'])('reports native Stop invariant dis
   expect(resumed.semanticDiagnostic?.status).toBe('invariant-violation');
   expect(resumed.routeSummary.executionContract).toEqual(state.routeSummary.executionContract);
   expect(reconciled.routeSummary.executionContract).toEqual(state.routeSummary.executionContract);
-  fs.writeFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), JSON.stringify(state));
+  // Re-publish the tampered contract as a coherent committed state (shared slot + session sidecar, one revision):
+  // a shared file alone that disagrees with the sidecar is, correctly, an incomplete publication.
+  for (const file of [path.join(root, '.claude/ukit/skill-router-state.json'), path.join(root, '.ukit/storage/cache/route-state/invariant.json')]) {
+    fs.writeFileSync(file, JSON.stringify(state));
+  }
   const native = hook('completion-gate.sh', { session_id: 'invariant', hook_event_name: 'Stop', stop_hook_active: false });
   const stop = JSON.parse(native.stdout);
   expect(stop.decision).toBe('block');
@@ -78,7 +82,7 @@ it('never silently releases a duplicate Stop while publication is still incomple
     const native = hook('completion-gate.sh', { session_id: 'duplicate', hook_event_name: 'Stop', stop_hook_active: false });
     expect(native.stdout.trim()).not.toBe('');
     const stop = JSON.parse(native.stdout);
-    expect(stop.decision === 'block' || (stop.outcome === 'blocked' && stop.continue === false)).toBe(true);
+    expect(stop.decision === 'block' || (stop.outcome === 'blocked' && stop.complete === false)).toBe(true);
   }
 });
 

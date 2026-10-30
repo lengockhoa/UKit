@@ -288,6 +288,253 @@ describe('blocked outcome survives the real CLI evaluator transport into the sto
     expect(emitted.systemMessage).toContain('stopped automatic recovery');
   });
 
+  it('terminal blocked Stop does not emit the host continue:false control', () => {
+    seedBlockedCurrentTask();
+    const result = spawnSync(process.execPath, [path.join(sandbox, '.claude/ukit/runtime/stop-coordinator.mjs')], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox }), encoding: 'utf8', timeout: 30_000,
+    });
+    expect(result.status).toBe(0);
+    const emitted = JSON.parse(result.stdout.trim());
+    expect(emitted).toMatchObject({ outcome: 'blocked', complete: false });
+    expect(emitted.continue).not.toBe(false);
+    expect(emitted.decision).not.toBe('block');
+  });
+
+  it('the registered hook-chain entrypoint allows a truthful terminal blocked outcome', () => {
+    seedBlockedCurrentTask();
+    fs.mkdirSync(path.join(sandbox, '.claude/hooks'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/hooks/completion-gate.sh'), path.join(sandbox, '.claude/hooks/completion-gate.sh'));
+    const runner = path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs');
+    const result = spawnSync(process.execPath, [runner, '--emit-verdict', '-', `${path.join(sandbox, '.claude/hooks/completion-gate.sh')}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox }), encoding: 'utf8', timeout: 30_000,
+    });
+    expect(result.status).toBe(0);
+    const emitted = JSON.parse(result.stdout.trim());
+    expect(emitted).toMatchObject({ outcome: 'blocked', complete: false });
+    expect(emitted.continue).not.toBe(false);
+    expect(emitted.decision).not.toBe('block');
+    expect(emitted.systemMessage).toContain('stopped automatic recovery');
+  });
+
+  it('terminal blocked task is not hijacked by a stale unrelated watchdog task', () => {
+    seedBlockedCurrentTask();
+    const tasks = path.join(sandbox, 'docs/AI_HANDOFF/tasks');
+    fs.mkdirSync(tasks, { recursive: true });
+    fs.writeFileSync(path.join(tasks, 'TASK-999.md'), '# TASK-999\n- Status: in_progress\n- Size: S\n');
+    const watchdog = path.join(sandbox, '.ukit/storage/cache/task-watchdog');
+    fs.mkdirSync(watchdog, { recursive: true });
+    fs.writeFileSync(path.join(watchdog, 'state.json'), JSON.stringify({ firstSeen: { 'TASK-999': Date.now() - 3600000 }, hardBlocks: {} }));
+    const transcript = path.join(sandbox, 'transcript.jsonl');
+    fs.writeFileSync(transcript, `${JSON.stringify({ type: 'user', message: { role: 'user', content: PROMPT } })}\n`);
+    const hooks = path.join(sandbox, '.claude/hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    const gate = path.join(hooks, 'completion-gate.sh');
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/hooks/completion-gate.sh'), gate);
+    const runner = path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs');
+    const result = spawnSync(process.execPath, [runner, '--emit-verdict', '-', `${gate}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox, transcript_path: transcript }), encoding: 'utf8', timeout: 30_000,
+    });
+    if (process.env.UKIT_STOP_FIXTURE_TRACE === '1') console.log(JSON.stringify({ status: result.status, stdout: result.stdout, stderr: result.stderr }));
+    expect(result.status, `stdout=${result.stdout} stderr=${result.stderr}`).toBe(0);
+    expect(JSON.parse(result.stdout), `stdout=${result.stdout} stderr=${result.stderr}`).toMatchObject({ outcome: 'blocked', complete: false });
+    expect(JSON.parse(result.stdout).decision).not.toBe('block');
+  });
+
+  it('does not adopt an old handoff after a new routed task in the same session', () => {
+    seedBlockedCurrentTask();
+    const tasks = path.join(sandbox, 'docs/AI_HANDOFF/tasks');
+    fs.mkdirSync(tasks, { recursive: true });
+    fs.writeFileSync(path.join(tasks, 'TASK-999.md'), '# TASK-999\n- Status: in_progress\n- Size: S\n');
+    const watchdog = path.join(sandbox, '.ukit/storage/cache/task-watchdog');
+    fs.mkdirSync(watchdog, { recursive: true });
+    fs.writeFileSync(path.join(watchdog, 'state.json'), JSON.stringify({ firstSeen: { 'TASK-999': Date.now() - 3600000 }, hardBlocks: {} }));
+    const transcript = path.join(sandbox, 'transcript.jsonl');
+    fs.writeFileSync(transcript, [
+      { type: 'user', message: { role: 'user', content: '<command-name>/ukit:handoff-fullstack</command-name>' } },
+      { type: 'user', message: { role: 'user', content: PROMPT } },
+    ].map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+    const hooks = path.join(sandbox, '.claude/hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    const gate = path.join(hooks, 'completion-gate.sh');
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/hooks/completion-gate.sh'), gate);
+    const runner = path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs');
+    const result = spawnSync(process.execPath, [runner, '--emit-verdict', '-', `${gate}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox, transcript_path: transcript }), encoding: 'utf8', timeout: 30_000,
+    });
+    expect(result.status, `stdout=${result.stdout} stderr=${result.stderr}`).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout), `stdout=${result.stdout}`).toMatchObject({ outcome: 'blocked', complete: false });
+    expect(JSON.parse(result.stdout).decision).not.toBe('block');
+  });
+
+  it('does not attach a historical malformed handoff cursor to a newly routed task', () => {
+    seedBlockedCurrentTask();
+    const handoff = path.join(sandbox, 'docs/AI_HANDOFF');
+    fs.mkdirSync(handoff, { recursive: true });
+    fs.writeFileSync(path.join(handoff, 'RUN.md'), 'Command: handoff-fullstack\nPhase: done\nCycle: 98\nExitPredicate: reached with explicit blocked dispositions; no active task remains.\n');
+    const transcript = path.join(sandbox, 'transcript.jsonl');
+    fs.writeFileSync(transcript, [
+      { type: 'user', message: { role: 'user', content: '<command-name>/ukit:handoff-fullstack</command-name>' } },
+      { type: 'user', message: { role: 'user', content: PROMPT } },
+    ].map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+    const hooks = path.join(sandbox, '.claude/hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    const gate = path.join(hooks, 'completion-gate.sh');
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/hooks/completion-gate.sh'), gate);
+    const runner = path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs');
+    const result = spawnSync(process.execPath, [runner, '--emit-verdict', '-', `${gate}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox, transcript_path: transcript }), encoding: 'utf8', timeout: 30_000,
+    });
+    expect(result.status, `stdout=${result.stdout} stderr=${result.stderr}`).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout), `stdout=${result.stdout}`).toMatchObject({ outcome: 'blocked', complete: false });
+    expect(JSON.parse(result.stdout).decision).not.toBe('block');
+  });
+
+  it('does not loop indefinitely on an unowned watchdog when transcript provenance is unavailable', () => {
+    seedBlockedCurrentTask();
+    const tasks = path.join(sandbox, 'docs/AI_HANDOFF/tasks');
+    fs.mkdirSync(tasks, { recursive: true });
+    fs.writeFileSync(path.join(tasks, 'TASK-999.md'), '# TASK-999\n- Status: in_progress\n- Size: S\n');
+    const watchdog = path.join(sandbox, '.ukit/storage/cache/task-watchdog');
+    fs.mkdirSync(watchdog, { recursive: true });
+    fs.writeFileSync(path.join(watchdog, 'state.json'), JSON.stringify({ firstSeen: { 'TASK-999': Date.now() - 3600000 }, hardBlocks: {} }));
+    const hooks = path.join(sandbox, '.claude/hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    const gate = path.join(hooks, 'completion-gate.sh');
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/hooks/completion-gate.sh'), gate);
+    const runner = path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs');
+    const payload = JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox, transcript_path: path.join(sandbox, 'missing.jsonl') });
+    const results = Array.from({ length: 6 }, () => spawnSync(process.execPath, [runner, '--emit-verdict', '-', `${gate}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: payload, encoding: 'utf8', timeout: 30_000,
+    }));
+    for (const result of results) {
+      expect(result.status, `stdout=${result.stdout} stderr=${result.stderr}`).toBe(0);
+      expect(result.stderr).toBe('');
+    }
+    const verdict = JSON.parse(results.at(-1).stdout);
+    expect(verdict.decision, results.map((r) => r.stdout).join('\n')).not.toBe('block');
+    expect(verdict.continue).not.toBe(false);
+    expect(verdict.systemMessage).toMatch(/BLOCKED|blocked|unfinished/i);
+  });
+
+  it('retains a watchdog block when the task owns the handoff run', async () => {
+    seedBlockedCurrentTask();
+    const routePath = path.join(sandbox, '.ukit/storage/cache/route-state', `${SID}.json`);
+    const route = JSON.parse(fs.readFileSync(routePath, 'utf8'));
+    Object.assign(route, { sessionId: SID, routeGeneration: 'generation-e2e', handoffRunId: 'run-e2e' });
+    fs.writeFileSync(routePath, JSON.stringify(route));
+    const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+    await bindHandoffRun({ projectRoot: sandbox, sessionId: SID, taskInstanceId: 'task-e2e', routeGeneration: 'generation-e2e', runId: 'run-e2e' });
+    fs.mkdirSync(path.join(sandbox, 'docs/AI_HANDOFF'), { recursive: true });
+    fs.writeFileSync(path.join(sandbox, 'docs/AI_HANDOFF/RUN.md'), 'Command: handoff-fullstack\nRunId: run-e2e\n');
+    const tasks = path.join(sandbox, 'docs/AI_HANDOFF/tasks');
+    fs.mkdirSync(tasks, { recursive: true });
+    fs.writeFileSync(path.join(tasks, 'TASK-999.md'), '# TASK-999\n- Status: in_progress\n- Size: S\n');
+    const watchdog = path.join(sandbox, '.ukit/storage/cache/task-watchdog');
+    fs.mkdirSync(watchdog, { recursive: true });
+    fs.writeFileSync(path.join(watchdog, 'state.json'), JSON.stringify({ firstSeen: { 'TASK-999': Date.now() - 3600000 }, hardBlocks: {} }));
+    const transcript = path.join(sandbox, 'transcript.jsonl');
+    fs.writeFileSync(transcript, `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<command-name>/ukit:handoff-fullstack</command-name>' } })}\n`);
+    const hooks = path.join(sandbox, '.claude/hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    const gate = path.join(hooks, 'completion-gate.sh');
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/hooks/completion-gate.sh'), gate);
+    const runner = path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs');
+    const result = spawnSync(process.execPath, [runner, '--emit-verdict', '-', `${gate}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox, transcript_path: transcript }), encoding: 'utf8', timeout: 30_000,
+    });
+    expect(result.status, `stdout=${result.stdout} stderr=${result.stderr}`).toBe(0);
+    const verdict = JSON.parse(result.stdout);
+    expect(verdict).toMatchObject({ decision: 'block', policyOwner: 'task-watchdog' });
+    expect(verdict.reason).toContain('split the remaining Acceptance Criteria into TASK-999-b');
+    expect(verdict.continue).not.toBe(false);
+  });
+
+  it('repeated registered Stop preserves a terminal blocked verdict without inventing a blocker', () => {
+    seedBlockedCurrentTask();
+    const hooks = path.join(sandbox, '.claude/hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    const gate = path.join(hooks, 'completion-gate.sh');
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/hooks/completion-gate.sh'), gate);
+    const runner = path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs');
+    const payload = JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox });
+    const run = () => spawnSync(process.execPath, [runner, '--emit-verdict', '-', `${gate}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: payload, encoding: 'utf8', timeout: 30_000,
+    });
+    const first = run();
+    const second = run();
+    expect({ status: first.status, stderr: first.stderr }).toEqual({ status: 0, stderr: '' });
+    expect({ status: second.status, stderr: second.stderr }).toEqual({ status: 0, stderr: '' });
+    const initial = JSON.parse(first.stdout);
+    const repeated = JSON.parse(second.stdout);
+    expect(initial).toMatchObject({ outcome: 'blocked', complete: false });
+    expect(repeated, `first=${first.stdout} second=${second.stdout}`).toMatchObject({ outcome: 'blocked', complete: false });
+    expect(repeated.decision).not.toBe('block');
+    expect(repeated.continue).not.toBe(false);
+  });
+
+  it('a reentrant Stop for an unchanged terminal blocked task remains incomplete without a block', () => {
+    seedBlockedCurrentTask();
+    fs.mkdirSync(path.join(sandbox, '.claude/hooks'), { recursive: true });
+    const gate = path.join(sandbox, '.claude/hooks/completion-gate.sh');
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/hooks/completion-gate.sh'), gate);
+    const runner = path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs');
+    const result = spawnSync(process.execPath, [runner, '--emit-verdict', '-', `${gate}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox, stop_hook_active: true }), encoding: 'utf8', timeout: 30_000,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    const emitted = JSON.parse(result.stdout.trim());
+    expect(emitted).toMatchObject({ outcome: 'blocked', complete: false });
+    expect(emitted.decision).not.toBe('block');
+    expect(emitted.continue).not.toBe(false);
+  });
+
+  it('the chain retains a separate hook block alongside a terminal blocked advisory', () => {
+    expect(spawnSync('git', ['init', '-q', sandbox]).status).toBe(0);
+    const hooks = path.join(sandbox, '.claude/hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    const advisory = path.join(hooks, 'terminal-advisory.sh');
+    const blocker = path.join(hooks, 'independent-block.sh');
+    fs.writeFileSync(advisory, '#!/bin/sh\nprintf \'%s\\n\' \'{"outcome":"blocked","complete":false,"systemMessage":"terminal advisory"}\'\n', { mode: 0o755 });
+    fs.writeFileSync(blocker, '#!/bin/sh\nprintf \'%s\\n\' \'{"decision":"block","reason":"independent work remains"}\'\n', { mode: 0o755 });
+    const result = spawnSync(process.execPath, [path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs'), '--emit-verdict', '-', `${advisory}:8`, `${blocker}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox }), encoding: 'utf8', timeout: 30_000,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout)).toMatchObject({ outcome: 'blocked', complete: false, decision: 'block', reason: 'independent work remains' });
+  });
+
+  it('preserves an independent runner-step block after the real terminal blocked gate', () => {
+    seedBlockedCurrentTask();
+    expect(spawnSync('git', ['init', '-q', sandbox]).status).toBe(0);
+    const hooks = path.join(sandbox, '.claude/hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    const gate = path.join(hooks, 'completion-gate.sh');
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/hooks/completion-gate.sh'), gate);
+    const blocker = path.join(hooks, 'independent-block.sh');
+    fs.writeFileSync(blocker, '#!/bin/sh\nprintf \'%s\\n\' \'{"decision":"block","reason":"independent work remains"}\'\n', { mode: 0o755 });
+    const result = spawnSync(process.execPath, [path.join(sandbox, '.claude/ukit/runtime/hook-chain-runner.mjs'), '--emit-verdict', '-', `${gate}:8`, `${blocker}:8`], {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_BLOCK_BREAKER: '1' },
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: SID, cwd: sandbox }), encoding: 'utf8', timeout: 30_000,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout)).toMatchObject({ outcome: 'blocked', complete: false, decision: 'block', reason: 'independent work remains' });
+  });
+
   it('the coordinator turns that CLI verdict into terminalOutcome BLOCKED_AND_STOP (never COMPLETE)', async () => {
     seedBlockedCurrentTask();
     const { runStopCoordinator } = await import(COORDINATOR);

@@ -562,6 +562,40 @@ function serializeVerificationRecipe(recipe, artifactClass) {
   };
 }
 
+
+// Advisory writers (verification recipe stamp, review-policy counters) used to rewrite the
+// whole shared route state from a snapshot read earlier — restoring a stale task over a newer
+// publication, or erasing the pending/revision markers. They now re-read under the session
+// sidecar lock (the lock every route writer takes) and apply the mutation only when the
+// shared slot is still the committed publication the snapshot was derived from. Anything
+// else (pending/mismatched/foreign/replaced) skips: advisory data is never worth state.
+async function updateCommittedRouteState(projectRoot, snapshot, mutate) {
+  const statePath = path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json');
+  const sessionId = typeof snapshot?.sessionId === 'string' ? snapshot.sessionId.trim() : '';
+  const safe = sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96);
+  const sidecar = sessionId ? path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${safe || 'default'}.json`) : null;
+  const apply = async () => {
+    let current;
+    try { current = JSON.parse(await fs.readFile(statePath, 'utf8')); } catch { return false; }
+    if (!current || typeof current !== 'object' || current.routePublicationIncomplete) return false;
+    if ((current.sessionId ?? null) !== (snapshot.sessionId ?? null)
+      || (current.taskInstanceId ?? null) !== (snapshot.taskInstanceId ?? null)
+      || (current.routePersistenceRevision ?? null) !== (snapshot.routePersistenceRevision ?? null)) return false;
+    if (current.routePersistenceRevision) {
+      let committed;
+      try { committed = JSON.parse(await fs.readFile(sidecar, 'utf8')); } catch { return false; }
+      if (committed?.routePublicationIncomplete || committed?.routePersistenceRevision !== current.routePersistenceRevision) return false;
+    }
+    if (!current.routeSummary || typeof current.routeSummary !== 'object') return false;
+    if (mutate(current.routeSummary) === false) return false;
+    await writeJsonAtomicLocal(statePath, current);
+    return true;
+  };
+  if (!sidecar) return apply();
+  const locked = await withAsyncLock(sidecar, { deadlineMs: 2000 }, apply);
+  return locked.ok ? locked.value : false;
+}
+
 async function stampVerificationRecipe({ projectRoot }) {
   const mapModule = await loadVerificationMapModule();
   if (!mapModule) return; // reader absent (partial install): pre-map behavior
@@ -591,10 +625,11 @@ async function stampVerificationRecipe({ projectRoot }) {
   const before = JSON.stringify(routeSummary.verificationRecipe ?? null);
   const after = JSON.stringify(serialized);
   if (before === after) return; // no stamp change → no rewrite
-  routeSummary.verificationRecipe = serialized;
-  if (artifactClass) routeSummary.artifactClass = artifactClass;
-  else delete routeSummary.artifactClass;
-  await writeJsonAtomicLocal(statePath, state);
+  await updateCommittedRouteState(projectRoot, state, (summary) => {
+    summary.verificationRecipe = serialized;
+    if (artifactClass) summary.artifactClass = artifactClass;
+    else delete summary.artifactClass;
+  });
 }
 
 // ─── Review-policy advisory lane (C85 TASK-015, BL-015) ────────────────────
@@ -743,14 +778,17 @@ export async function evaluateStopReviewPolicy({ projectRoot, completionKind = n
     // Persist the round counter + last verdict for the next stop (same atomic
     // write as the recipe stamp). A stale verdict is honest — it is the last
     // recorded policy decision, keyed by its action.
-    routeSummary.reviewRounds = Number.isFinite(decision.reviewRounds) ? decision.reviewRounds : round;
-    routeSummary.lastReviewPolicy = {
+    const reviewRounds = Number.isFinite(decision.reviewRounds) ? decision.reviewRounds : round;
+    const lastReviewPolicy = {
       action: decision.action,
       namedCheck: decision.namedCheck ?? null,
       signalsHit: Array.isArray(decision.signalsHit) ? decision.signalsHit : [],
       at: new Date().toISOString(),
     };
-    await writeJsonAtomicLocal(statePath, state);
+    await updateCommittedRouteState(projectRoot, state, (summary) => {
+      summary.reviewRounds = reviewRounds;
+      summary.lastReviewPolicy = lastReviewPolicy;
+    });
 
     // Round 5: persist the decision on the ledger (delegated runs only) and fold the final
     // acceptance + dispatch hint + telemetry summary onto the returned decision. Advisory:
@@ -1664,19 +1702,26 @@ async function bumpHandoffStallCount({ projectRoot, signature, lockBudgetMs, sna
  *
  * Advisory lane: EVERY failure path returns { kind: 'none' }, never throws.
  */
-export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot, now = Date.now(), lockBudgetMs = LOCK_BUDGET_MS, transcriptPath = null, stopHookActive = false, completionKind = null } = {}) {
+export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot, now = Date.now(), lockBudgetMs = LOCK_BUDGET_MS, transcriptPath = null, stopHookActive = false, completionKind = null, ownership = null } = {}) {
   // `runRoot` is the checkout whose RUN.md cursor this session may be held to: the
   // git-verified linked worktree when the session runs in one, else `projectRoot`.
   // Policy (gate config) stays with `projectRoot`; the cursor, its exit predicate
   // and its stall state are per-checkout.
   const gate = await loadHandoffGateConfig(projectRoot);
   if (!gate.enabled) return { kind: 'none' };
-
   let text;
   try {
     text = await fs.readFile(path.join(runRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
-  } catch {
-    return { kind: 'none' };
+  } catch (error) {
+    if (error.code === 'ENOENT') return { kind: 'none' };
+    return { kind: 'advisory', blockedOutcome: true, systemMessage: '[ukit-stop-coordinator] handoff cursor unreadable; ownership UNKNOWN. Report BLOCKED.' };
+  }
+  // This evaluator can mutate stall state and pause the cursor. Historical
+  // transcript commands do not authorize those mutations.
+  if (ownership?.status !== 'OWNED') {
+    return ownership?.status === 'NOT_OWNED'
+      ? { kind: 'none' }
+      : { kind: 'advisory', blockedOutcome: true, systemMessage: '[ukit-stop-coordinator] handoff ownership UNKNOWN; cursor was not changed. Report BLOCKED and reconcile provenance.' };
   }
   const { command, goal, phase, cursor, next, exitPredicate, goalScope, scopeQueue, cycle: cycleField } = parseRunCursor(text);
   // Shared terminal predicate — tests/handoff/cycle21 greps this exact shape across
@@ -1693,7 +1738,8 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
   // Session scope: a run owned by another session must not hijack an unrelated session. Decided
   // before pause and before every `done` branch, so a non-owner session never receives the pause
   // advisory. Only a positive "not fullstack" releases; unknown (null) keeps the block.
-  const transcriptOwner = gate.scope === 'session' ? await transcriptShowsHandoffRun(transcriptPath) : true;
+  const transcriptOwner = ownership?.status === 'OWNED' ? true
+    : gate.scope === 'session' ? await transcriptShowsHandoffRun(transcriptPath) : true;
   if (gate.scope === 'session' && transcriptOwner === false) {
     return { kind: 'none' };
   }
@@ -2402,6 +2448,16 @@ export async function stopCoordinationInput({ projectRoot, payload = {}, authori
     'docs/AI_HANDOFF/tasks',
   ].map((input) => path.join(projectRoot, input));
   if (payload.transcript_path) inputs.push(payload.transcript_path);
+  // Binding changes are authority changes even if the cursor and route did not
+  // change. Hash the binding named by the cursor; never replay across it.
+  try {
+    const cursor = await fs.readFile(path.join(await resolveRunRoot(projectRoot, payload?.cwd), 'docs/AI_HANDOFF/RUN.md'), 'utf8');
+    const runId = /^RunId:\s*(\S+)\s*$/im.exec(cursor)?.[1];
+    if (runId) {
+      const { provenancePath } = await import('./handoff-provenance.mjs');
+      inputs.push(provenancePath(projectRoot, runId));
+    }
+  } catch { /* no readable cursor: the ordinary input currency remains conservative */ }
   async function stopInputKey() {
     const hash = crypto.createHash('sha256');
     const currency = crypto.createHash('sha256');
@@ -2549,7 +2605,15 @@ export async function runStopCoordinator({
       extraText: payload?.error != null ? JSON.stringify(payload.error) : '',
     });
     if (quotaSignal) {
-      const pause = await markRunCursorPaused(await resolveRunRoot(projectRoot, payload?.cwd));
+      const runRoot = await resolveRunRoot(projectRoot, payload?.cwd);
+      let ownership;
+      try {
+        const { resolveCursorApplicability } = await import('./handoff-provenance.mjs');
+        ownership = await resolveCursorApplicability({ projectRoot, runRoot, sessionId: explicitSession });
+      } catch {
+        ownership = { status: 'UNKNOWN', reason: 'handoff provenance runtime unavailable' };
+      }
+      const pause = ownership.status === 'OWNED' ? await markRunCursorPaused(runRoot) : null;
       return {
         skip: null,
         merged: {
@@ -2562,9 +2626,11 @@ export async function runStopCoordinator({
           terminalOutcome: 'WAIT_FOR_APPROVAL',
           systemMessage:
             `[ukit-stop-coordinator] stop released: a provider quota/rate-limit signal ("${quotaSignal}") ` +
-            `was detected. ` + (pause.ok
+            `was detected. ` + (pause?.ok
               ? 'The run cursor is marked PAUSED; nothing was resumed or completed. '
-              : 'No RUN.md cursor found to pause; nothing was resumed or completed. ')
+              : ownership.status !== 'OWNED'
+                ? `The run cursor was not changed (ownership ${ownership.status}: ${ownership.reason}); nothing was resumed or completed. `
+                : 'The run cursor could not be paused; nothing was resumed or completed. ')
             + 'Continue in a NEW message (or /ukit:handoff-fullstack) once the quota resets.',
           policyOwner: 'quota-pause',
           policies: ['quota-pause'],
@@ -2582,7 +2648,18 @@ export async function runStopCoordinator({
     try {
       const state = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit/storage/cache/stop-coordinator/state.json'), 'utf8'));
       const decision = state.stopClaims?.[dedupeKey]?.decision;
-      if (decision?.decision === 'block') return { skip: null, merged: decision };
+      if (decision?.decision === 'block') {
+        if (decision.terminalCompletionBlocked !== true || decision.policyOwner !== 'task-watchdog') return { skip: null, merged: decision };
+        // A watchdog block over terminal completion is still a Stop attempt. Count it in the same
+        // no-progress breaker as freshly evaluated decisions; otherwise a fast
+        // reentrant chain can replay one block forever without advancing it.
+        try {
+          const loop = await import('./loop-state.mjs');
+          const merged = await loop.applyLoopBreak({ merged: decision, projectRoot, runRoot: await resolveRunRoot(projectRoot, payload?.cwd), payload, sessionKey, now, lockBudgetMs });
+          if (merged.loopBreak === true) merged.terminalOutcome = 'BLOCKED_AND_STOP';
+          return { skip: null, merged };
+        } catch { return { skip: null, merged: decision }; }
+      }
     } catch { /* an in-flight/failed first call cannot authorize completion */ }
     return { skip: null, merged: { decision: 'block',
       reason: 'UKit completion gate: Stop evaluation ownership is pending or unavailable (duplicate, claim capacity, or lock contention). No evaluator was admitted and no completion has been verified; a subsequent Stop can recheck ownership.',
@@ -2599,15 +2676,33 @@ export async function runStopCoordinator({
     process.stderr.write(`[ukit-stop-coordinator] completion evaluator failed: ${failures.completion}\n`);
   }
 
+  const runRoot = await resolveRunRoot(projectRoot, payload?.cwd);
+  let ownership;
+  try {
+    const { resolveCursorApplicability } = await import('./handoff-provenance.mjs');
+    ownership = await resolveCursorApplicability({ projectRoot, runRoot, sessionId: explicitSession });
+  } catch {
+    ownership = { status: 'UNKNOWN', reason: 'handoff provenance runtime unavailable' };
+  }
+  if (ownership.reason === 'run cursor absent') {
+    try {
+      const watchdogRuntime = await import('./task-watchdog.mjs');
+      const tasks = await watchdogRuntime.listInProgressTasks(projectRoot);
+      if (tasks.length) ownership = { status: 'UNKNOWN', reason: 'watchdog tasks exist without a run cursor' };
+    } catch {
+      ownership = { status: 'UNKNOWN', reason: 'watchdog task inventory unavailable' };
+    }
+  }
   let watchdog = null;
   try {
     const watchdogRuntime = await import(new URL('./task-watchdog.mjs', import.meta.url).href);
-    watchdog = await watchdogRuntime.evaluateStopWatchdog({
-      projectRoot,
-      now,
-      lockBudgetMs,
-      cycle: await readRunCycle(await resolveRunRoot(projectRoot, payload?.cwd)),
-    });
+    // Evaluating the watchdog writes anchors and hard-trip counters; do not
+    // enter it until the cursor's binding proves this task owns that run.
+    watchdog = ownership.status === 'OWNED'
+      ? await watchdogRuntime.evaluateStopWatchdog({
+        projectRoot, now, lockBudgetMs, cycle: await readRunCycle(runRoot),
+      })
+      : { kind: 'none' };
   } catch (error) {
     failures.watchdog = error?.message || String(error);
     process.stderr.write(`[ukit-stop-coordinator] task-watchdog evaluator failed: ${failures.watchdog}\n`);
@@ -2615,15 +2710,18 @@ export async function runStopCoordinator({
 
   let handoff = null;
   try {
-    handoff = await evaluateHandoffCursor({
+    handoff = ownership.status === 'OWNED' ? await evaluateHandoffCursor({
       projectRoot,
-      runRoot: await resolveRunRoot(projectRoot, payload?.cwd),
+      runRoot,
       now,
       lockBudgetMs,
       transcriptPath: typeof payload?.transcript_path === 'string' ? payload.transcript_path : null,
       stopHookActive: payload?.stop_hook_active === true,
       completionKind: completion?.kind ?? null,
-    });
+      ownership,
+    }) : ownership.status === 'UNKNOWN' && ownership.reason !== 'run cursor absent'
+      ? { kind: 'advisory', systemMessage: `[ukit-stop-coordinator] handoff ownership UNKNOWN (${ownership.reason}); cursor and watchdog were not changed. Run completion is unproven; report BLOCKED and reconcile provenance before resuming.` }
+      : { kind: 'none' };
   } catch (error) {
     failures.handoff = error?.message || String(error);
     process.stderr.write(`[ukit-stop-coordinator] handoff-cursor evaluator failed: ${failures.handoff}\n`);
@@ -2640,6 +2738,8 @@ export async function runStopCoordinator({
   } catch { /* advisory lane: an unreadable breaker never changes the stop verdict */ }
 
   let merged = coordinateStopDecisions({ completion, watchdog, handoff, failures });
+  if (completion?.outcome === 'blocked' && completion?.complete === false) merged.terminalCompletionBlocked = true;
+  if (ownership.status === 'UNKNOWN' && ownership.reason !== 'run cursor absent' && merged.decision !== 'block') merged.blockedOutcome = true;
 
   // Reconcile BEFORE the loop-breaker so a conflicting block is already released when
   // the loop detector looks at the decision (the loop-state lane independently ignores
@@ -2811,7 +2911,7 @@ async function main() {
   }
   if (merged.systemMessage) {
     writeDecisionLine({ systemMessage: merged.systemMessage, policyOwner: merged.policyOwner,
-      ...(merged.blockedOutcome ? { outcome: 'blocked', complete: false, continue: false } : {}),
+      ...(merged.blockedOutcome ? { outcome: 'blocked', complete: false } : {}),
     });
   }
   // Neither → silent release: both policies decided "complete".

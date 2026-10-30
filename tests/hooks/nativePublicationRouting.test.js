@@ -327,7 +327,17 @@ it('native Stop resumes only after owned registry verification and rejects a new
   execFileSync('git', ['commit', '-qm', 'fixture'], { cwd: root });
   route('Publish the package.');
   expect(stop().result.decision).toBe('block');
-  // Existing already-published reconciliation: fixture tool output is not a real publication.
+  // Registry state alone never proves this task published: an owned native publish receipt precedes the observation.
+  // Fixture tool output is not a real publication.
+  const record = (id, command, stdout) => spawnSync('bash', [path.join(root, '.claude/hooks/record-execution.sh')], {
+    cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, encoding: 'utf8', timeout: 20000,
+    input: JSON.stringify({ session_id: 'publication', tool_name: 'Bash', tool_use_id: id,
+      tool_input: { command }, tool_response: { stdout, stderr: '', exit_code: 0 } }),
+  });
+  const registryOnly = record('registry-only', 'npm view fixture-only version --prefer-online', '1.0.0\n');
+  expect(registryOnly.status).toBe(0);
+  expect(stop().result.decision).toBe('block');
+  expect(record('publish', 'npm publish', '+ fixture-only@1.0.0').status).toBe(0);
   const receipt = spawnSync('bash', [path.join(root, '.claude/hooks/record-execution.sh')], {
     cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, encoding: 'utf8', timeout: 20000,
     input: JSON.stringify({ session_id: 'publication', tool_name: 'Bash', tool_use_id: 'registry-view',

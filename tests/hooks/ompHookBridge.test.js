@@ -2946,11 +2946,20 @@ describe('TASK-002: omp tool_result mints exactly one omp-harnessed receipt', ()
 describe('TASK-007: omp session_stop handoff-cursor lane', () => {
   let tempRoot;
 
+  const seedOwner = async (sessionId) => {
+    const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+    const runId = `handoff-${'1'.repeat(64)}`;
+    await bindHandoffRun({ projectRoot: tempRoot, runId, sessionId, taskInstanceId: 'task-owned', routeGeneration: 'task-owned' });
+    const dir = path.join(tempRoot, '.ukit/storage/cache/route-state');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${sessionId}.json`), JSON.stringify({ sessionId, taskInstanceId: 'task-owned', routeGeneration: 'task-owned', handoffRunId: runId }));
+  };
   const writeRunCursor = (phase, { cursor = 'wave 2 done', next = 'wave 3 — TASK-005 + TASK-007' } = {}) => {
     fs.mkdirSync(path.join(tempRoot, 'docs', 'AI_HANDOFF'), { recursive: true });
     fs.writeFileSync(
       path.join(tempRoot, 'docs', 'AI_HANDOFF', 'RUN.md'),
       [
+        `RunId: handoff-${'1'.repeat(64)}`,
         'Command: handoff-fullstack',
         'Goal: stall fixes',
         'Base: main',
@@ -2970,7 +2979,138 @@ describe('TASK-007: omp session_stop handoff-cursor lane', () => {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
+  it('does not block an unrelated session with its own ordinary route', async () => {
+    await seedOwner('session-a');
+    writeRunCursor('I3');
+    const route = path.join(tempRoot, '.ukit/storage/cache/route-state/session-b.json');
+    fs.writeFileSync(route, JSON.stringify({ sessionId: 'session-b', taskInstanceId: 'ordinary-task', routeGeneration: 'ordinary-task' }));
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'session-b' }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toBeUndefined();
+  });
+
+  // omp 18.12.6 carries session_file on session_stop but no turn id linking it to
+  // before_agent_start, so "no route" alone cannot separate an ordinary session
+  // (case A) from a claimant interrupted before its authority commit (case B).
+  // The session's own transcript is an intent signal: it may release a proven
+  // non-claimant, and never grants ownership.
+  const writeTranscript = (name, lines) => {
+    const file = path.join(tempRoot, name);
+    fs.writeFileSync(file, `${lines.map(line => JSON.stringify(line)).join('\n')}\n`);
+    return file;
+  };
+  const userTurn = text => ({ type: 'message', message: { role: 'user', content: text } });
+
+  it('case A: does not block an unrelated session without a route whose transcript shows no handoff intent', async () => {
+    await seedOwner('session-a');
+    writeRunCursor('I3');
+    const session_file = writeTranscript('b.jsonl', [{ type: 'session', id: 'session-b' }, userTurn('Fix the typo in the README')]);
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'session-b', session_file }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toBeUndefined();
+  });
+
+  it('case B: a claimant with no route whose transcript shows handoff-fullstack intent stays blocked', async () => {
+    await seedOwner('session-a');
+    writeRunCursor('I3');
+    const session_file = writeTranscript('claimant.jsonl', [{ type: 'session', id: 'session-c' }, userTurn('<command-name>/ukit:handoff-fullstack</command-name>')]);
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'session-c', session_file }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toMatchObject({ decision: 'block' });
+    expect(result.reason).toMatch(/UNKNOWN/);
+  });
+
+  it('a session without a route and without any transcript evidence stays blocked', async () => {
+    await seedOwner('session-a');
+    writeRunCursor('I3');
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'session-b' }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toMatchObject({ decision: 'block' });
+  });
+
+  it('a session without a route whose transcript is unreadable stays blocked', async () => {
+    await seedOwner('session-a');
+    writeRunCursor('I3');
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'session-b', session_file: path.join(tempRoot, 'missing.jsonl') }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toMatchObject({ decision: 'block' });
+  });
+
+  // Case C: the intent signal is the host-written session_file. Missing, corrupt, torn
+  // or late-changed evidence can only keep ownership UNKNOWN; none of it can release.
+  it.each([
+    ['garbage lines', ['{"type":"session","id":', '\u0000\u0000not-json', '{{{{']],
+    ['a corrupt line inside an ordinary transcript', ['not json at all']],
+    ['a newest record torn before the command marker', ['{"type":"message","message":{"role":"user","content":[{"type":"text","text":"# /ukit:handoff-fu']],
+  ])('case C: %s keeps a route-less session blocked', async (_label, junk) => {
+    await seedOwner('session-a');
+    writeRunCursor('I3');
+    const file = path.join(tempRoot, 'damaged.jsonl');
+    fs.writeFileSync(file, `${JSON.stringify(userTurn('Fix the typo in the README'))}\n${junk.join('\n')}`);
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'session-b', session_file: file }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toMatchObject({ decision: 'block' });
+  });
+
+  it('case C: intent that lands in the transcript after an earlier no-intent Stop blocks the next Stop', async () => {
+    await seedOwner('session-a');
+    writeRunCursor('I3');
+    const file = writeTranscript('late.jsonl', [{ type: 'session', id: 'session-b' }, userTurn('Fix the typo in the README')]);
+    const stop = () => runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'session-b', session_file: file }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(await stop()).toBeUndefined();
+    fs.appendFileSync(file, `${JSON.stringify(userTurn('<command-name>/ukit:handoff-fullstack</command-name>'))}\n`);
+    expect(await stop()).toMatchObject({ decision: 'block' });
+  });
+
+  it('case C: tool output quoting a command is not intent, but cannot launder a damaged transcript either', async () => {
+    await seedOwner('session-a');
+    writeRunCursor('I3');
+    const file = path.join(tempRoot, 'quote.jsonl');
+    const quoted = { type: 'message', message: { role: 'toolResult', content: [{ type: 'text', text: '<command-name>/ukit:handoff-fullstack</command-name>' }] } };
+    fs.writeFileSync(file, `${JSON.stringify(userTurn('ordinary'))}\n${JSON.stringify(quoted)}\n`);
+    const stop = () => runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'session-b', session_file: file }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(await stop()).toBeUndefined();
+    fs.appendFileSync(file, '{"type":"message","message":{"role":"user","content":[{"type":"te');
+    expect(await stop()).toMatchObject({ decision: 'block' });
+  });
+
+  it('a transcript with no intent never overrides a pending or foreign route', async () => {
+    await seedOwner('session-a');
+    writeRunCursor('I3');
+    const dir = path.join(tempRoot, '.ukit/storage/cache/route-state');
+    fs.writeFileSync(path.join(dir, 'session-b.json'), JSON.stringify({ sessionId: 'session-b', routePublicationIncomplete: true }));
+    const session_file = writeTranscript('b.jsonl', [{ type: 'session', id: 'session-b' }, userTurn('Fix the typo in the README')]);
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'session-b', session_file }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toMatchObject({ decision: 'block' });
+  });
+
+  it('refuses host completion when a live cursor has unknown ownership', async () => {
+    writeRunCursor('I3');
+    const cursorPath = path.join(tempRoot, 'docs/AI_HANDOFF/RUN.md');
+    const original = fs.readFileSync(cursorPath, 'utf8');
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'unknown' }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toMatchObject({ decision: 'block' });
+    expect(result.reason).toMatch(/UNKNOWN|unproven/i);
+    expect(fs.readFileSync(cursorPath, 'utf8')).toBe(original);
+  });
+
+  it('refuses host completion when committed authority is corrupt', async () => {
+    await seedOwner('corrupt');
+    writeRunCursor('I3');
+    const { authorityPath } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+    fs.writeFileSync(authorityPath(tempRoot, `handoff-${'1'.repeat(64)}`), '{broken');
+    const cursorPath = path.join(tempRoot, 'docs/AI_HANDOFF/RUN.md');
+    const original = fs.readFileSync(cursorPath, 'utf8');
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'corrupt' }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toMatchObject({ decision: 'block' });
+    expect(result.reason).toMatch(/UNKNOWN|unproven/i);
+    expect(fs.readFileSync(cursorPath, 'utf8')).toBe(original);
+  });
+
+  it('honors committed ownership through the OMP Stop bridge', async () => {
+    await seedOwner('sess-owned');
+    writeRunCursor('I3');
+    const result = await runSessionStop(makeFakePi().pi, { type: 'session_stop', session_id: 'sess-owned' }, { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} });
+    expect(result).toMatchObject({ continue: true });
+    expect(result.additionalContext).toContain('wave 3');
+  });
+
   it('case 1: RUN.md Phase not in {done,blocked} blocks with the cursor Next:', async () => {
+    await seedOwner('sess-h1');
     writeRunCursor('I3');
     const { pi } = makeFakePi();
     const result = await runSessionStop(
@@ -3016,6 +3156,7 @@ describe('TASK-007: omp session_stop handoff-cursor lane', () => {
   });
 
   it('the stalled-block breaker releases after stopGateMaxStalledBlocks identical bounces', async () => {
+    await seedOwner('sess-h5');
     fs.mkdirSync(path.join(tempRoot, '.ukit', 'storage'), { recursive: true });
     fs.writeFileSync(
       path.join(tempRoot, '.ukit', 'storage', 'config.json'),
@@ -3044,6 +3185,7 @@ describe('TASK-007: omp session_stop handoff-cursor lane', () => {
   });
 
   it('a moved cursor resets the stall streak', async () => {
+    await seedOwner('sess-h6');
     fs.mkdirSync(path.join(tempRoot, '.ukit', 'storage'), { recursive: true });
     fs.writeFileSync(
       path.join(tempRoot, '.ukit', 'storage', 'config.json'),

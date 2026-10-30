@@ -21,7 +21,7 @@ const archive = async (d, n, id, status = 'done') => {
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, `${id}.md`), `# ${id}\n\n- Status: \`${status}\`\n`);
 };
-const evalStop = (d) => coord.evaluateHandoffCursor({ projectRoot: d });
+const evalStop = (d) => coord.evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: d });
 
 test('cycle finalize -> archive -> reconcile -> final INDEX -> Stop', async () => {
   const d = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-f3-'));

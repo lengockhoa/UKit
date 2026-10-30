@@ -52,7 +52,7 @@ async function project({ runLines = [], indexRows = [], archive = null, queued =
   return d;
 }
 
-const evalStop = (d) => coord.evaluateHandoffCursor({ projectRoot: d });
+const evalStop = (d) => coord.evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: d });
 const blockText = async (d) => JSON.stringify(await evalStop(d));
 
 // ── completion predicate (live INDEX) ──────────────────────────────────────

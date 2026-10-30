@@ -5,9 +5,21 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { classifyTaskSemantics } from '../../src/core/executionContracts.js';
 import { makeGitRepo } from '../fixtures/gitRepo.js';
-import { analyzeTaskIntent, applyTaskSemantics } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
+import { analyzeTaskIntent, applyTaskSemantics, publicationScope } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 
 const explicitPredicatePrompt = 'Verify the candidate. If yarn test passes, publish to npm.';
+
+describe('publication readiness is not an unconditional prohibition', () => {
+  it.each([
+    'Do not publish while the new regression is RED. If source fixes are fully approved, release the next version.',
+    'Publication must not occur before verified source remediation and candidate-bound owner authorization.',
+  ])('keeps a prerequisite distinct from a prohibition: %s', (prompt) => {
+    expect(publicationScope(prompt).prohibited).toBe(false);
+  });
+  it.each(['Do not publish the package.', 'Do not publish while testing, and never publish this package.'])('retains an explicit unconditional prohibition: %s', (prompt) => {
+    expect(publicationScope(prompt).prohibited).toBe(true);
+  });
+});
 
 async function predicateFixture(command = 'yarn test', ...statuses) {
   const exitCode = statuses.length ? statuses[0] : 0;
@@ -147,6 +159,7 @@ describe('conditional release native receipt lifecycle', () => {
       fs.writeFileSync(path.join(root, '.claude/skills/debugging-toolkit/SKILL.md'), '# debugging');
       fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
       fs.copyFileSync(catalog, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+      fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
       const r = spawnSync(hook, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: 'conditional', prompt }), encoding: 'utf8' });
       expect(r.status).toBe(0);
       const state = JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json')));
@@ -174,6 +187,7 @@ describe('conditional release native receipt lifecycle', () => {
     try {
       fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
       fs.copyFileSync(catalog, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+      fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
       const conditionalPrompt = 'Verify the release pipeline end to end. If the full verifier passes, publish to npm.';
       const routed = spawnSync(hook, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root },
         input: JSON.stringify({ session_id: 'predicate', prompt: conditionalPrompt }), encoding: 'utf8' });
@@ -196,7 +210,13 @@ describe('conditional release native receipt lifecycle', () => {
       });
       expect(stopped.status).toBe(0);
       const terminal = JSON.parse(stopped.stdout);
-      expect(terminal).toMatchObject({ outcome: 'blocked', complete: false, continue: false });
+      // The evaluator's continue flag is internal lifecycle state; at the Claude
+      // hook boundary continue:false stops the host and can suppress an independent
+      // actionable Stop blocker. Preserve the incomplete outcome without that control.
+      expect(result.continue).toBe(false);
+      expect(terminal).toMatchObject({ outcome: 'blocked', complete: false });
+      expect(terminal.continue).not.toBe(false);
+      expect(terminal.decision).not.toBe('block');
       expect(terminal.systemMessage).toContain('conditional obligation unresolved');
       expect(terminal.systemMessage).not.toContain('npm view');
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
@@ -206,6 +226,7 @@ describe('conditional release native receipt lifecycle', () => {
     try {
       fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
       fs.copyFileSync(catalog, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+      fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
       const route = (text) => {
         const result = spawnSync(hook, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root },
           input: JSON.stringify({ session_id: 'predicate', prompt: text }), encoding: 'utf8' });

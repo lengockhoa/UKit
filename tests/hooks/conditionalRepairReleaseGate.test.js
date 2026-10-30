@@ -99,8 +99,14 @@ describe('evaluator: conditional source-fix branch owes release proof only after
     const ledger = {
       ...VERIFIED,
       ...sourceWrite(path.join(root, 'src', 'queue.js')),
+      taskInstanceId: 'task-owned', sessionKey: 'session-owned',
       operationBank: {
-        release: { state: { success: true, sequence: 1, operation: { domain: 'release', complete: true, state: 'published:ukit-consumer@3.4.49' } } },
+        release: {
+          mutation: { success: true, sequence: 1, toolUseId: 'tu-publish', taskInstanceId: 'task-owned', sessionKey: 'session-owned',
+            operation: { domain: 'release', target: 'npm-publish', scope: 'ukit-consumer', complete: true, state: 'published:ukit-consumer@3.4.49' } },
+          state: { success: true, sequence: 2, toolUseId: 'tu-view', taskInstanceId: 'task-owned', sessionKey: 'session-owned',
+            operation: { domain: 'release', scope: 'ukit-consumer', complete: true, state: 'published:ukit-consumer@3.4.49' } },
+        },
       },
     };
     const r = evaluateCompletion({ state: READ_ONLY_STATE(CONSUMER), ledger, cwd: root });

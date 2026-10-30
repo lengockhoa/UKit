@@ -259,16 +259,23 @@ describe('BUG-C23-08 stall-breaker streak erased by dedupe write', () => {
       pathToFileURL(path.join(runtimeDir, 'stop-coordinator.mjs')).href
     );
     const root = mkTmp('stall');
+    fs.cpSync(path.join(repoRoot, 'template_project', '.claude', 'ukit'), path.join(root, '.claude', 'ukit'), { recursive: true });
     fs.mkdirSync(path.join(root, 'docs', 'AI_HANDOFF'), { recursive: true });
     fs.writeFileSync(
       path.join(root, 'docs', 'AI_HANDOFF', 'RUN.md'),
-      'Goal: ship it\nPhase: implement\nCursor: TASK-001\nNext: do the thing\n',
+      'RunId: stall-run\nGoal: ship it\nPhase: implement\nCursor: TASK-001\nNext: do the thing\n',
     );
     fs.mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true });
     fs.writeFileSync(
       path.join(root, '.ukit', 'storage', 'config.json'),
       JSON.stringify({ handoff: { fullstack: { stopGateEnabled: true, stopGateMaxStalledBlocks: 3 } } }),
     );
+    const provenance = await import(pathToFileURL(path.join(runtimeDir, 'handoff-provenance.mjs')).href);
+    const identity = { sessionId: 'stall-session', taskInstanceId: 'stall-task', routeGeneration: 'stall-generation', runId: 'stall-run' };
+    await provenance.bindHandoffRun({ projectRoot: root, ...identity });
+    const routeDir = path.join(root, '.ukit/storage/cache/route-state');
+    fs.mkdirSync(routeDir, { recursive: true });
+    fs.writeFileSync(path.join(routeDir, 'stall-session.json'), JSON.stringify({ ...identity, handoffRunId: identity.runId }));
     const statePath = path.join(root, '.ukit', 'storage', 'cache', 'stop-coordinator', 'state.json');
     const stalledReleases = [];
     for (let i = 0; i < 6; i += 1) {
@@ -276,7 +283,7 @@ describe('BUG-C23-08 stall-breaker streak erased by dedupe write', () => {
       // the clobber path this bug lives on.
       const { merged } = await runStopCoordinator({
         projectRoot: root,
-        payload: { hook_event_name: 'Stop', session_id: `s-${i}` },
+        payload: { hook_event_name: 'Stop', session_id: 'stall-session' },
         rawInput: '{}',
         now: 1_000_000 + i * 60_000,
       });
@@ -302,7 +309,8 @@ describe('BUG-C23-08 stall-breaker streak erased by dedupe write', () => {
     expect(runMd).toMatch(/^Phase: implement$/m);
     // A later evaluation of the paused run releases with an advisory — stop allowed,
     // nothing resumed, nothing reported as completed.
-    const release = await evaluateHandoffCursor({ projectRoot: root, now: 2_000_000 });
+    const ownership = await provenance.resolveCursorApplicability({ projectRoot: root, sessionId: identity.sessionId });
+    const release = await evaluateHandoffCursor({ projectRoot: root, now: 2_000_000, ownership });
     expect(release.kind).toBe('advisory');
     expect(release.systemMessage).toMatch(/stalled|released|PAUSED/i);
   });

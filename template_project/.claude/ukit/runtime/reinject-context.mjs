@@ -409,6 +409,16 @@ async function loadFreshRouteState(projectRoot, sessionId) {
     }
     return {};
   }
+  // Advisory hints only, but a pending or unconfirmed publication is an interrupted write, not a route.
+  if (ownerId && (state.routePublicationIncomplete || state.routePersistenceRevision)) {
+    const safe = ownerId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+    const sidecar = await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${safe}.json`), {});
+    if (state.routePublicationIncomplete || sidecar.routePublicationIncomplete || sidecar.routePersistenceRevision !== state.routePersistenceRevision) return {};
+  } else if (ownerId) {
+    const safe = ownerId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+    const sidecar = await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${safe}.json`), {});
+    if (sidecar.routePublicationIncomplete) return {};
+  }
   return state;
 }
 

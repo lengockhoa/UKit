@@ -32,7 +32,7 @@ const blueprint = async (d, slug) => {
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, 'HANDOFF.md'), `# ${slug}\n`);
 };
-const evalStop = (d) => coord.evaluateHandoffCursor({ projectRoot: d });
+const evalStop = (d) => coord.evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: d });
 
 test('parseScopeQueue: absent/blank is legacy null, none is empty set, list is trimmed set', () => {
   assert.equal(coord.parseScopeQueue(undefined), null);

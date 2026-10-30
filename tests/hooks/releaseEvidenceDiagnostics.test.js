@@ -32,7 +32,8 @@ describe('CASE B: published-release evidence is unmasked and the gate says so', 
       .toBe('published:@ngockhoale/ukit@3.4.45');
   });
   it('the missing-release verdict names accepted and rejected evidence', () => {
-    expect(ledger).toMatch(/Accepted evidence: a Bash result of exactly `npm view/);
-    expect(ledger).toMatch(/Rejected as unproven: the same command behind/);
+    expect(ledger).toMatch(/task-owned successful native publish receipt and a subsequent matching registry observation are required/);
+    expect(ledger).toMatch(/registry state alone does not prove execution/);
+    expect(ledger).toMatch(/Masked, stale or foreign-task receipts are not proof/);
   });
 });

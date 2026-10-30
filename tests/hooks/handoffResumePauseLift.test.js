@@ -15,19 +15,25 @@ let sandbox;
 let hookPath;
 let runPath;
 let transcriptPath;
+const runId = `handoff-${'e'.repeat(64)}`;
 
-beforeEach(() => {
+beforeEach(async () => {
   sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-pause-lift-'));
   fs.mkdirSync(path.join(sandbox, '.claude', 'hooks'), { recursive: true });
   fs.mkdirSync(path.join(sandbox, '.claude', 'ukit', 'runtime'), { recursive: true });
   fs.mkdirSync(path.join(sandbox, 'docs', 'AI_HANDOFF'), { recursive: true });
   hookPath = path.join(sandbox, '.claude', 'hooks', 'handoff-resume.sh');
   fs.copyFileSync(TEMPLATE_HOOK, hookPath);
-  for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
+  for (const name of ['handoff-intent.mjs', 'handoff-provenance.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
     fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(sandbox, '.claude', 'ukit', 'runtime', name));
   }
   runPath = path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md');
   transcriptPath = path.join(sandbox, 'transcript.jsonl');
+  const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+  await bindHandoffRun({ projectRoot: sandbox, sessionId: 'session-pause', taskInstanceId: 'task-pause', routeGeneration: 'task-pause', runId });
+  const routeDir = path.join(sandbox, '.ukit/storage/cache/route-state');
+  fs.mkdirSync(routeDir, { recursive: true });
+  fs.writeFileSync(path.join(routeDir, 'session-pause.json'), JSON.stringify({ sessionId: 'session-pause', taskInstanceId: 'task-pause', routeGeneration: 'task-pause', handoffRunId: runId }));
 });
 
 afterEach(() => {
@@ -37,6 +43,7 @@ afterEach(() => {
 // A stall-cap-released run: the release wrote `Paused: yes` and left Phase untouched.
 function pausedRunText({ phase = 'cycle-01 implement', paused = 'yes' } = {}) {
   return [
+    `RunId: ${runId}`,
     'Command: handoff-fullstack',
     'Goal: ship the pause-lift fix',
     'Base: main',
@@ -74,22 +81,13 @@ function runHook(source) {
 }
 
 describe('handoff-resume.sh pause lift on explicit /ukit:handoff-fullstack', () => {
-  it('lifts Paused: yes on an explicit invoke, keeps Phase and scope, and resumes', () => {
+  it('does not lift a pause from a historical explicit invocation during compaction', () => {
     writeRun(pausedRunText());
     writeTranscript('<command-name>/ukit:handoff-fullstack</command-name> continue the goal');
-
     const out = runHook('compact');
-
     expect(out.status).toBe(0);
-    const after = fs.readFileSync(runPath, 'utf8');
-    expect(after).toMatch(/^Paused: no$/m);
-    expect(after).not.toMatch(/^Paused: yes$/m);
-    expect(after).toMatch(/^Phase: cycle-01 implement$/m);
-    expect(after).toMatch(/^ScopeQueue: task-002, task-003$/m);
-    expect(after).toMatch(/^TaskScope: task-002 = queue:task-002$/m);
-    expect(after).toMatch(/^Cycle: 01$/m);
-    expect(out.stdout).toMatch(/UKIT HANDOFF RESUME/);
-    expect(out.stdout).toMatch(/ScopeQueue: task-002, task-003/);
+    expect(out.stdout).toMatch(/PAUSED/);
+    expect(fs.readFileSync(runPath, 'utf8')).toBe(pausedRunText());
   });
 
   it('keeps a paused run paused for a non-explicit prompt', () => {

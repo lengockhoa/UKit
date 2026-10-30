@@ -103,8 +103,16 @@ describe('C97-005 scanner — incomplete newest evidence returns unknown, never 
 
     // Consumer level: a REAL in-flight fullstack run keeps its fail-closed block.
     const { evaluateHandoffCursor } = await importCoordinator();
-    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2 batch 1' });
-    const result = await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath: file });
+    await writeRunMd({ RunId: 'owned-run', Phase: 'I3', Cursor: 'c', Next: 'wave 2 batch 1' });
+    const provenance = await import(pathToFileURL(path.join(TEMPLATE_RUNTIME, 'handoff-provenance.mjs')).href);
+    const identity = { sessionId: 's1', taskInstanceId: 't1', routeGeneration: 'g1', runId: 'owned-run' };
+    await provenance.bindHandoffRun({ projectRoot: sandbox, ...identity });
+    const routeDir = path.join(sandbox, '.ukit/storage/cache/route-state');
+    await fsp.mkdir(routeDir, { recursive: true });
+    await fsp.writeFile(path.join(routeDir, 's1.json'), JSON.stringify({ ...identity, handoffRunId: identity.runId }));
+    const ownership = await provenance.resolveCursorApplicability({ projectRoot: sandbox, sessionId: 's1' });
+    expect(ownership.status).toBe('OWNED');
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath: file, ownership });
     expect(result.kind).toBe('block');
     expect(result.reason).toContain('wave 2 batch 1');
   });
@@ -161,5 +169,29 @@ describe('C97-005 scanner — incomplete newest evidence returns unknown, never 
     const foreignTruncated = '{"type":"user","message":{"role":"user","content":"tool said handoff-fullstack"';
     const c = writeRaw('complete-then-foreign-truncated.jsonl', `${completeTurn('handoff-create')}\n${foreignTruncated}`);
     expect(await transcriptHandoffIntent(c)).toEqual({ intent: null, known: false });
+  });
+});
+
+describe('omp case C — damaged host transcript never yields "no intent"', () => {
+  const benign = JSON.stringify({ type: 'message', message: { role: 'user', content: [{ type: 'text', text: 'ordinary prompt' }] } });
+  // A record cut off BEFORE the command marker is invisible to the marker prefilter.
+  const tornBeforeMarker = '{"type":"message","message":{"role":"user","content":[{"type":"text","text":"# /ukit:handoff-fu';
+
+  it.each([
+    ['garbage then complete benign records', `{"type":"session","id":\n\u0000\u0000not-json\n{{{{\n${benign}\n`],
+    ['a trailing record torn before the marker', `${benign}\n${tornBeforeMarker}`],
+    ['a corrupt line in the middle of an otherwise ordinary transcript', `${benign}\nnot json at all\n${benign}\n`],
+  ])('%s is unknown, so the bridge keeps ownership UNKNOWN', async (_label, text) => {
+    const { transcriptHandoffIntent, transcriptHandoffIntentInherited } = await importIntent();
+    const file = writeRaw('damaged.jsonl', text);
+    expect(await transcriptHandoffIntent(file)).toEqual({ intent: null, known: false });
+    const inherited = await transcriptHandoffIntentInherited(file);
+    expect(inherited.known && !inherited.intent && !inherited.unresolvedParent).toBe(false);
+  });
+
+  it('a fully intact ordinary transcript (blank lines allowed) still proves "no intent"', async () => {
+    const { transcriptHandoffIntent } = await importIntent();
+    const file = writeRaw('ok.jsonl', `${benign}\n\n${benign}\n`);
+    expect(await transcriptHandoffIntent(file)).toEqual({ intent: null, known: true });
   });
 });

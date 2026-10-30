@@ -66,7 +66,7 @@ async function foldNextBlueprint(dir) {
   await fs.rename(path.join(AI(dir), 'queued', slug), path.join(AI(dir), 'archive', 'blueprints', slug));
   return slug;
 }
-const evalStop = (dir) => coord.evaluateHandoffCursor({ projectRoot: dir });
+const evalStop = (dir) => coord.evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });
 
 test('run-all goal traverses 3 cycles + 2 review repairs (27 tasks), survives an interruption, completes once', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-multicycle-'));

@@ -598,7 +598,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   pack file list). Raised once to 3,450,000 (~32 KB headroom); no safety code removed to fit.
     // 2026-10-26 owner-approved 3.4.70: 740 files, 12 intended deltas, no stray payload;
     // measured 3,464,022 packed after identical-reader dedup. No further increase authorized.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_470_000);
+    // 2026-10-30 owner authorization (one-time): route publication protocol + handoff provenance authority.
+    //   Packed ceiling 3,470,000 -> 3,500,000; measured 3,476,336 (HEAD 3,464,577, +11,759), 746 files vs 745
+    //   (new shipped handoff-provenance.mjs). No further increase authorized; no safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_500_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -733,7 +736,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   no runtime state, tests, transcripts or cache packed. Keep the packed ceiling unchanged;
     //   allow ~26 KB unpacked headroom for final release metadata.
     // Same owner decision: measured 11,176,873 unpacked; preserve all safety/runtime/docs.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_200_000);
+    // 2026-10-30 owner authorization (one-time): unpacked ceiling 11,200,000 -> 11,300,000; measured 11,247,641
+    //   (HEAD 11,199,608, +48,033) — the same shipped-source delta as the packed note above.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_300_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

@@ -18,7 +18,9 @@ const SHIP = 'Fix the bug in src/auth/login.js, run the tests, then git commit a
 let root; let side; let remote; let n = 0;
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
-const run = (hook, input, env = {}) => spawnSync('bash', [path.join(root, '.claude/hooks', hook)], {
+const run = (hook, input, env = {}) => spawnSync(hook.endsWith('.mjs') ? 'node' : 'bash', hook.endsWith('.mjs')
+  ? [path.join(root, '.claude/ukit/runtime/hook-chain-runner.mjs'), '--emit-verdict', '-', `${path.join(root, '.claude/hooks', hook)}:8`]
+  : [path.join(root, '.claude/hooks', hook)], {
   cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, HOME: path.join(root, ".home-empty"), USERPROFILE: path.join(root, ".home-empty"), ...env }, input: JSON.stringify(input), encoding: 'utf8', timeout: 60000 });
 const route = (sid, extra) => run('skill-router.sh', { session_id: sid, ...extra });
 const stop = (sid) => {
@@ -99,6 +101,32 @@ describe('issue 1: intent and task ownership', () => {
     expect(blocked(stop('S'))).toBe(false);
     route('S', { prompt: 'Refactor src/auth/login.js to use early returns and update its tests' });
     expect(blocked(stop('S'))).toBe(true);
+  });
+});
+
+describe('background verification through the real hooks', () => {
+  it.each([
+    ['yarn test; true', 1, true],
+    ['yarn test', 0, false],
+  ])('evaluates background command %s using native exit proof', (command, runnerExit, shouldBlock) => {
+    route('S', { prompt: CODING });
+    fs.writeFileSync(path.join(root, 'src/auth/login.js'), 'b\n');
+    run('record-execution.mjs', { session_id: 'S', hook_event_name: 'PostToolUse', tool_name: 'Edit',
+      tool_input: { file_path: path.join(root, 'src/auth/login.js') }, tool_response: 'ok', tool_use_id: 'edit-bg' });
+    const bin = path.join(side, 'bin'); fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'yarn'), `#!/bin/sh\nexit ${runnerExit}\n`, { mode: 0o755 });
+    const processResult = spawnSync('bash', ['-c', command], { cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+    expect(processResult.status).toBe(0);
+    const transcript = path.join(side, 'transcript.jsonl');
+    fs.writeFileSync(transcript, `${JSON.stringify({ type: 'queue-operation', operation: 'enqueue', content: '<task-notification> <task-id>bg1</task-id> <status>completed</status> <summary>completed (exit code 0)</summary> </task-notification>' })}\n`);
+    // The host notification and launch payload are controlled fixtures, not live-host certification.
+    run('record-execution.mjs', { session_id: 'S', transcript_path: transcript, hook_event_name: 'PostToolUse', tool_name: 'Bash',
+      tool_input: { command, run_in_background: true }, tool_response: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'bg1' }, tool_use_id: 'launch-bg' });
+    const tasks = path.join(side, 'tasks'); fs.mkdirSync(tasks);
+    const output = path.join(tasks, 'bg1.output'); fs.writeFileSync(output, `${processResult.stdout}\n[exited with code 0]\n`);
+    run('record-execution.mjs', { session_id: 'S', transcript_path: transcript, hook_event_name: 'PostToolUse', tool_name: 'Read',
+      tool_input: { file_path: output }, tool_response: { file: { content: fs.readFileSync(output, 'utf8') } }, tool_use_id: 'read-bg' });
+    expect(blocked(stop('S'))).toBe(shouldBlock);
   });
 });
 

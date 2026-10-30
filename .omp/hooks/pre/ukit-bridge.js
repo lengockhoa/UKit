@@ -1468,17 +1468,50 @@ export async function runSessionStop(
   // cursor's Next: line is the continuation instruction. Advisory on failure,
   // bounded by the stopGateMaxStalledBlocks breaker (always advances post-S3).
   let handoff = null;
+  let cursorActive = false;
+  try {
+    const cursor = await fs.promises.readFile(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
+    const phase = /^Phase:\s*(\S+)/im.exec(cursor)?.[1];
+    cursorActive = !phase || !/^(done|blocked)\b/i.test(phase);
+  } catch (error) {
+    cursorActive = error.code !== 'ENOENT';
+  }
   if (coordinator) {
     try {
+      const { resolveCursorApplicability } = await import('../../../.claude/ukit/runtime/handoff-provenance.mjs');
+      let ownership = await resolveCursorApplicability({ projectRoot, sessionId: payload.session_id });
+      // A session that never published a route AND whose whole transcript (and its
+      // delegation parents) shows no handoff intent cannot be the claimant: omp has
+      // no turn id linking before_agent_start to session_stop, so absence of a route
+      // alone cannot tell an ordinary session from an interrupted claimant. The
+      // transcript is an INTENT signal only — it can release a non-claimant, never
+      // grant ownership. Any intent, unknown scan or unreadable parent stays UNKNOWN.
+      if (cursorActive && ownership.status === 'UNKNOWN' && ownership.reason === 'route identity unavailable'
+        && typeof payload.transcript_path === 'string' && payload.transcript_path) {
+        try {
+          const intentMod = await import('../../../.claude/ukit/runtime/handoff-intent.mjs');
+          const scan = await intentMod.transcriptHandoffIntentInherited(payload.transcript_path);
+          if (scan.known && !scan.intent && !scan.unresolvedParent) {
+            ownership = { status: 'NOT_OWNED', reason: 'no route and no handoff intent in session transcript' };
+          }
+        } catch { /* unreadable intent evidence keeps ownership UNKNOWN */ }
+      }
+      if (cursorActive && ownership.status === 'UNKNOWN') {
+        return finish({ decision: 'block', reason: `UKit handoff ownership UNKNOWN (${ownership.reason}); completion is unproven. Reconcile provenance before stopping.` });
+      }
       handoff = await coordinator.evaluateHandoffCursor({
         projectRoot,
+        ownership,
         now,
         lockBudgetMs,
         transcriptPath: typeof payload.transcript_path === 'string' ? payload.transcript_path : null,
       });
     } catch (error) {
-      pi.logger?.warn?.(`[UKit] handoff-cursor evaluator failed (advisory lane): ${error?.message || error}`);
+      pi.logger?.warn?.(`[UKit] handoff-cursor evaluator failed: ${error?.message || error}`);
+      if (cursorActive) return finish({ decision: 'block', reason: 'UKit handoff ownership UNKNOWN: provenance or cursor evaluation failed; completion is unproven.' });
     }
+  } else if (cursorActive) {
+    return finish({ decision: 'block', reason: 'UKit handoff ownership UNKNOWN: stop coordinator unavailable; completion is unproven.' });
   }
   const handoffBlock = handoff?.kind === 'block' ? handoff.reason : null;
   // A breaker-release advisory (or any handoff systemMessage) is the omp

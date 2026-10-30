@@ -84,7 +84,8 @@ describe('native predicate chain: shell result -> receipt -> activation -> Stop'
     hook('skill-router.sh', { session_id: 'E1', prompt: PROMPT });
     act('E1');
     const out = stop('E1');
-    expect(out.decision === 'block' || out.continue === false).toBe(true);
+    // The terminal blocked outcome no longer emits the host continue:false control.
+    expect(out.decision === 'block' || (out.outcome === 'blocked' && out.complete === false)).toBe(true);
     expect(message(out)).toContain('conditional obligation unresolved');
     expect(message(out)).not.toMatch(/npm view/);
   });

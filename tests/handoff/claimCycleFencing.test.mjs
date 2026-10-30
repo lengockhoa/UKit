@@ -98,7 +98,7 @@ async function coordSandbox(runLines, indexRows) {
   const d = await mk();
   // stop-coordinator.mjs statically imports handoff-task-scope.mjs — the frozen TaskScope
   // selector must be staged beside it or the sandboxed evaluator fails to load.
-  for (const name of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs']) {
+  for (const name of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'handoff-provenance.mjs']) {
     await fs.mkdir(path.join(d, '.claude/ukit/runtime'), { recursive: true });
     await fs.copyFile(path.join(COORD_RUNTIME, name), path.join(d, '.claude/ukit/runtime', name));
   }
@@ -119,13 +119,38 @@ async function coordSandbox(runLines, indexRows) {
   return d;
 }
 
-let stopSeq = 0;
-function stopDecision(d) {
-  // A fresh session id per stop: the same session within the dedupe window is not re-evaluated.
-  stopSeq += 1;
+// One owner per sandbox: every Stop in a sandbox comes from the SAME session on the SAME run, as in
+// production. Reusing the session means the coordinator's dedupe window applies, so consecutive
+// evaluations are spaced beyond DEDUPE_WINDOW_MS; `rapid: true` deliberately stays inside the window.
+const stopOwners = new Map();
+async function stopDecision(d, { rapid = false } = {}) {
+  let owner = stopOwners.get(d);
+  if (!owner) {
+    const n = stopOwners.size + 1;
+    owner = { sessionId: `sess-owner-${n}`, runId: `coord-run-${n}`, taskInstanceId: `task-${n}`, routeGeneration: `gen-${n}`, lastAt: 0 };
+    stopOwners.set(d, owner);
+    const runPath = path.join(d, 'docs/AI_HANDOFF/RUN.md');
+    const runText = (await fs.readFile(runPath, 'utf8')).replace(/^RunId:.*\n?/gm, '');
+    await fs.writeFile(runPath, `${runText.replace(/\n*$/, '\n')}RunId: ${owner.runId}\n`);
+    const { bindHandoffRun } = await import(pathToFileURL(path.join(COORD_RUNTIME, 'handoff-provenance.mjs')).href);
+    await bindHandoffRun({ projectRoot: d, sessionId: owner.sessionId, taskInstanceId: owner.taskInstanceId, routeGeneration: owner.routeGeneration, runId: owner.runId });
+    const routeDir = path.join(d, '.ukit/storage/cache/route-state');
+    await fs.mkdir(routeDir, { recursive: true });
+    await fs.writeFile(path.join(routeDir, `${owner.sessionId}.json`), JSON.stringify({ sessionId: owner.sessionId, taskInstanceId: owner.taskInstanceId, routeGeneration: owner.routeGeneration, handoffRunId: owner.runId }));
+  } else {
+    // A test may rewrite the cursor between Stops (e.g. a new cycle); the run identity must survive that.
+    const runPath = path.join(d, 'docs/AI_HANDOFF/RUN.md');
+    const runText = await fs.readFile(runPath, 'utf8');
+    if (!new RegExp(`^RunId:\\s*${owner.runId}\\s*$`, 'm').test(runText)) await fs.writeFile(runPath, `${runText.replace(/\n*$/, '\n')}RunId: ${owner.runId}\n`);
+  }
+  if (!rapid) {
+    const wait = owner.lastAt + 2200 - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+  owner.lastAt = Date.now();
   const r = spawnSync(process.execPath, [path.join(d, '.claude/ukit/runtime/stop-coordinator.mjs'), '--evaluate-stop'], {
     cwd: d, env: { ...process.env, CLAUDE_PROJECT_DIR: d },
-    input: JSON.stringify({ hook_event_name: 'Stop', session_id: `sess-blk-${stopSeq}` }), encoding: 'utf8', timeout: 20000,
+    input: JSON.stringify({ hook_event_name: 'Stop', session_id: owner.sessionId }), encoding: 'utf8', timeout: 20000,
   });
   const line = String(r.stdout || '').split('\n').map((s) => s.trim()).find(Boolean);
   return { status: r.status, decision: line ? JSON.parse(line) : null };
@@ -138,7 +163,7 @@ const dep = (id, status, deps) => ({ id, status, deps });
 
 test('blocked run with an independent READY row is not released (blocker is not run-wide)', async () => {
   const d = await coordSandbox(BLOCKED_RUN, [row('TASK-001', 'blocked'), row('TASK-002', 'ready')]);
-  const { status, decision } = stopDecision(d);
+  const { status, decision } = await stopDecision(d);
   assert.equal(status, 0);
   assert.ok(decision && decision.decision === 'block', JSON.stringify(decision));
   assert.match(decision.reason, /CONTINUE IMMEDIATELY/);
@@ -147,14 +172,14 @@ test('blocked run with an independent READY row is not released (blocker is not 
 test('exhausted blocker (only blocked/cancelled rows) still releases with no decision', async () => {
   // Grounded cancellation is exhausted only once its real successor is delivered.
   const d = await coordSandbox(BLOCKED_RUN, [row('TASK-001', 'blocked'), row('TASK-002', 'cancelled_superseded'), row('TASK-002-R1', 'done')]);
-  const { status, decision } = stopDecision(d);
+  const { status, decision } = await stopDecision(d);
   assert.equal(status, 0);
   assert.equal(decision, null, JSON.stringify(decision));
 });
 
 test('READY row that depends on the blocker is not independent: exhausted blocker releases', async () => {
   const d = await coordSandbox(BLOCKED_RUN, [row('TASK-001', 'blocked'), dep('TASK-002', 'ready', 'TASK-001')]);
-  const { decision } = stopDecision(d);
+  const { decision } = await stopDecision(d);
   assert.equal(decision, null, JSON.stringify(decision));
 });
 
@@ -163,28 +188,53 @@ test('cycle-02 reusing TASK-001 does not inherit cycle-01 failing/stall streak',
   const d = await coordSandbox(runCycle('01'), [row('TASK-001', 'in_progress')]);
   const stateDir = path.join(d, '.ukit/storage/cache/stop-coordinator');
   // Two cycle-01 stops accrue a streak on TASK-001.
-  stopDecision(d);
-  stopDecision(d);
+  await stopDecision(d);
+  await stopDecision(d);
   const before = JSON.parse(await fs.readFile(path.join(stateDir, 'state.json'), 'utf8'));
   assert.ok(before.handoff.count >= 2, JSON.stringify(before.handoff));
   // Cycle-02 mints the same id with the same cursor and snapshot.
   await fs.writeFile(path.join(d, 'docs/AI_HANDOFF/RUN.md'), `${runCycle('02').join('\n')}\n`);
-  stopDecision(d);
+  await stopDecision(d);
   const after = JSON.parse(await fs.readFile(path.join(stateDir, 'state.json'), 'utf8'));
   assert.equal(after.handoff.count, 1, JSON.stringify(after.handoff));
   assert.equal(after.handoffTask.failingCount, 0);
 });
 
+test('repeated Stops from the same session on the same run accrue the streak once each and dedupe inside the window', async () => {
+  const run = ['Command: handoff-fullstack', 'Goal: g', 'Base: main', 'Phase: I2', 'Cycle: 01', 'Cursor: TASK-001 wait', 'Next: execute TASK-001'];
+  const d = await coordSandbox(run, [row('TASK-001', 'in_progress')]);
+  const stateFile = path.join(d, '.ukit/storage/cache/stop-coordinator/state.json');
+  const count = async () => JSON.parse(await fs.readFile(stateFile, 'utf8')).handoff.count;
+  const first = await stopDecision(d);
+  assert.ok(first.decision && first.decision.decision === 'block', JSON.stringify(first.decision));
+  assert.equal(await count(), 1);
+  // Inside the dedupe window the same session is replayed, not re-evaluated: the streak must not advance.
+  const replay = await stopDecision(d, { rapid: true });
+  assert.ok(replay.decision && replay.decision.decision === 'block', JSON.stringify(replay.decision));
+  assert.equal(await count(), 1);
+  // Outside the window the same session is evaluated again and the streak advances by exactly one.
+  await stopDecision(d);
+  assert.equal(await count(), 2);
+  await stopDecision(d);
+  assert.equal(await count(), 3);
+  // Ownership never changed: one session, one run, generation 0.
+  const { resolveCursorApplicability } = await import(pathToFileURL(path.join(COORD_RUNTIME, 'handoff-provenance.mjs')).href);
+  const owner = stopOwners.get(d);
+  const resolved = await resolveCursorApplicability({ projectRoot: d, sessionId: owner.sessionId });
+  assert.equal(resolved.status, 'OWNED');
+  assert.equal(resolved.generation, 0);
+});
+
 test('paused run releases with the PAUSED advisory even when a READY row exists (pause precedence)', async () => {
   const d = await coordSandbox([...BLOCKED_RUN, 'Paused: yes'], [row('TASK-001', 'blocked'), row('TASK-002', 'ready')]);
-  const { decision } = stopDecision(d);
+  const { decision } = await stopDecision(d);
   assert.ok(decision && decision.decision !== 'block', JSON.stringify(decision));
   assert.match(decision.systemMessage, /PAUSED/);
 });
 
 test('blocked run with a malformed INDEX row does not mint release (unknown counts as open)', async () => {
   const d = await coordSandbox(BLOCKED_RUN, [row('TASK-001', 'blocked'), { raw: '| TASK-002 | broken row |' }]);
-  const { decision } = stopDecision(d);
+  const { decision } = await stopDecision(d);
   assert.ok(decision && decision.decision === 'block', JSON.stringify(decision));
 });
 
@@ -261,24 +311,24 @@ test('completion predicate: approved* and bare cancelled do NOT prove delivery',
   for (const status of ['approved', 'approved_minor', 'cancelled']) {
     const d = await coordSandbox(['Command: handoff-fullstack', 'Goal: g', 'Base: main', 'Phase: done', 'ExitPredicate: all(index:all-done)', 'Cursor: x', 'Next: none'],
       [row('TASK-001', 'done'), row('TASK-002', status)]);
-    const { decision } = stopDecision(d);
+    const { decision } = await stopDecision(d);
     assert.ok(decision && decision.decision === 'block', `${status}: ${JSON.stringify(decision)}`);
   }
   const ok = await coordSandbox(['Command: handoff-fullstack', 'Goal: g', 'Base: main', 'Phase: done', 'ExitPredicate: all(index:all-done)', 'Cursor: x', 'Next: none'],
     [row('TASK-001', 'done'), row('TASK-002', 'cancelled_superseded'), row('TASK-002-R1', 'done')]);
-  assert.equal(stopDecision(ok).decision, null);
+  assert.equal((await stopDecision(ok)).decision, null);
 });
 
 test('blocked predicate: approved*/pending_review/bare cancelled/repair rows keep the run open (no slug mapping needed)', async () => {
   for (const status of ['approved', 'approved_minor', 'pending_review', 'cancelled', 'changes_requested']) {
     const d = await coordSandbox(BLOCKED_RUN, [row('TASK-001', 'blocked'), row('TASK-001-R1', status)]);
-    const { decision } = stopDecision(d);
+    const { decision } = await stopDecision(d);
     assert.ok(decision && decision.decision === 'block', `${status}: ${JSON.stringify(decision)}`);
   }
   // unknown ScopeQueue slug does not drop an INDEX repair row from the obligation
   const d = await coordSandbox([...BLOCKED_RUN, 'ScopeQueue: some-other-slug'], [row('TASK-001', 'blocked'), row('TASK-003-R1', 'ready')]);
-  assert.equal(stopDecision(d).decision?.decision, 'block');
+  assert.equal((await stopDecision(d)).decision?.decision, 'block');
   // archived history + delivered + grounded cancellation alone release the blocker
   const gone = await coordSandbox(BLOCKED_RUN, [row('TASK-001', 'blocked'), row('TASK-002', 'archived'), row('TASK-003', 'done'), row('TASK-004', 'cancelled_superseded'), row('TASK-004-R1', 'done')]);
-  assert.equal(stopDecision(gone).decision, null);
+  assert.equal((await stopDecision(gone)).decision, null);
 });

@@ -10,6 +10,18 @@ import {
 } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { classifyTaskSemantics, applyTaskSemantics } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 
+it.each([
+  'Git commit / GitHub Release không phải sản phẩm hoàn tất.',
+  'Git commit và GitHub Release không phải là hoàn thành.',
+])('a negative completion statement is not a Git command: %s', (promptText) => {
+  expect(classifyTaskSemantics({ promptText }).taskKind).not.toBe('OPERATIONAL');
+});
+
+it('an explicit Git command alongside a negative completion statement remains operational', () => {
+  const semantic = classifyTaskSemantics({ promptText: 'Git commit / GitHub Release không phải sản phẩm hoàn tất. Commit và push source.' });
+  expect(semantic.operationGoal.requiredTargets).toEqual(expect.arrayContaining(['commit', 'push']));
+});
+
 // Round 5 closure — root cause of the false `release-publication` Stop demand.
 // The Round 5 brief said "* No release, npm publish or CI." The old detector split the prompt on
 // commas/"and", so the clause " npm publish or ci" lost its "No" and read as an order to publish.

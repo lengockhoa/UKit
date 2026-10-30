@@ -190,6 +190,25 @@ function copyRuntimeTo(sandbox) {
   return dest;
 }
 
+// The coordinator only evaluates the watchdog for a session that OWNS the run cursor
+// (docs/AI_HANDOFF/RUN.md bound through handoff-provenance). Stage a terminal-phase cursor
+// so the handoff lane stays quiet and only the watchdog policy under test drives the verdict.
+function bindOwner(sandbox, sessionId) {
+  const runtimeDir = path.join(sandbox, '.claude', 'ukit', 'runtime');
+  fs.copyFileSync(path.join(path.dirname(TEMPLATE_RUNTIME), 'handoff-provenance.mjs'), path.join(runtimeDir, 'handoff-provenance.mjs'));
+  fs.mkdirSync(path.join(sandbox, 'docs', 'AI_HANDOFF'), { recursive: true });
+  fs.writeFileSync(path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'),
+    'Command: handoff-fullstack\nGoal: g\nBase: main\nPhase: done\nCursor: x\nNext: none\nRunId: wd-run\n', 'utf8');
+  const routeDir = path.join(sandbox, '.ukit', 'storage', 'cache', 'route-state');
+  fs.mkdirSync(routeDir, { recursive: true });
+  fs.writeFileSync(path.join(routeDir, `${sessionId}.json`), JSON.stringify({ sessionId, taskInstanceId: 'wd-task', routeGeneration: 'wd-gen', handoffRunId: 'wd-run' }));
+  const bind = spawnSync(process.execPath, ['--input-type=module', '-e',
+    `import { bindHandoffRun } from ${JSON.stringify(pathToFileURL(path.join(runtimeDir, 'handoff-provenance.mjs')).href)};
+await bindHandoffRun({ projectRoot: ${JSON.stringify(sandbox)}, sessionId: ${JSON.stringify(sessionId)}, taskInstanceId: 'wd-task', routeGeneration: 'wd-gen', runId: 'wd-run' });`],
+    { encoding: 'utf8', timeout: 8000 });
+  assert.equal(bind.status, 0, `owner binding failed: ${bind.stderr}`);
+}
+
 function runHook({ sandbox, payload, env = {}, timeoutMs = 8000 }) {
   const hookPath = path.join(sandbox, '.claude', 'hooks', 'task-watchdog.sh');
   const result = spawnSync('bash', [hookPath], {
@@ -314,6 +333,7 @@ async function main() {
         copyHookTo(sandbox);
         copyRuntimeTo(sandbox);
 
+        bindOwner(sandbox, 'session-1');
         const result = runHook({
           sandbox,
           payload: { hook_event_name: 'Stop', session_id: 'session-1' },
@@ -359,6 +379,7 @@ async function main() {
         copyHookTo(sandbox);
         copyRuntimeTo(sandbox);
 
+        bindOwner(sandbox, 'session-2');
         const result = runHook({
           sandbox,
           payload: { hook_event_name: 'Stop', session_id: 'session-2' },
@@ -442,6 +463,7 @@ async function main() {
         copyHookTo(sandbox);
         copyRuntimeTo(sandbox);
 
+        bindOwner(sandbox, 'session-3');
         const result = runHook({
           sandbox,
           payload: { hook_event_name: 'Stop', session_id: 'session-3' },
@@ -507,6 +529,7 @@ async function main() {
         copyHookTo(sandbox);
         copyRuntimeTo(sandbox);
 
+        bindOwner(sandbox, 'session-5');
         const result = runHook({
           sandbox,
           payload: { hook_event_name: 'Stop', session_id: 'session-5' },

@@ -2,18 +2,27 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { evaluateHandoffCursor } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
+import { evaluateHandoffCursor as evaluateCursor } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
+import { bindHandoffRun, resolveCursorApplicability } from '../../template_project/.claude/ukit/runtime/handoff-provenance.mjs';
+
+async function evaluateHandoffCursor(options) {
+  const ownership = await resolveCursorApplicability({ projectRoot: root, sessionId: 'fixture-session' });
+  return evaluateCursor({ ...options, ownership });
+}
 
 const HEAD = '| ID | Title | Priority | Size | Status | Owner | Reviewer | File |\n|----|-------|----------|------|--------|-------|----------|------|\n';
 let root;
 const write = (rel, text) => {
   const file = path.join(root, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
+  fs.writeFileSync(file, rel === 'docs/AI_HANDOFF/RUN.md' ? `RunId: fixture-run\n${text}` : text);
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-index-cols-'));
+  const identity = { sessionId: 'fixture-session', taskInstanceId: 'fixture-task', routeGeneration: 'fixture-generation', runId: 'fixture-run' };
+  await bindHandoffRun({ projectRoot: root, ...identity });
+  write('.ukit/storage/cache/route-state/fixture-session.json', JSON.stringify({ ...identity, handoffRunId: identity.runId }));
   write('docs/AI_HANDOFF/RUN.md', 'Command: handoff-fullstack\nPhase: done\nExitPredicate: all(index:all-done)\n');
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));

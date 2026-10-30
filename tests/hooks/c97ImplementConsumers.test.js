@@ -122,13 +122,27 @@ afterEach(() => {
   fs.rmSync(sandbox, { recursive: true, force: true });
 });
 
+async function bindStopFixture(currentTask = 'owned-task') {
+  const provenance = await import(pathToFileURL(path.join(TEMPLATE_RUNTIME, 'handoff-provenance.mjs')).href);
+  const identity = { sessionId: 's1', taskInstanceId: 'owned-task', routeGeneration: 'owned-generation', runId: 'owned-run' };
+  await provenance.bindHandoffRun({ projectRoot: sandbox, ...identity });
+  const routeDir = path.join(sandbox, '.ukit/storage/cache/route-state');
+  await fsp.mkdir(routeDir, { recursive: true });
+  await fsp.writeFile(path.join(routeDir, 's1.json'), JSON.stringify({ ...identity, taskInstanceId: currentTask, handoffRunId: identity.runId }));
+  const runPath = path.join(sandbox, 'docs/AI_HANDOFF/RUN.md');
+  await fsp.appendFile(runPath, 'RunId: owned-run\n');
+  return provenance.resolveCursorApplicability({ projectRoot: sandbox, sessionId: 's1' });
+}
+
 describe('C97-004 create→implement through the real Stop gate (transcript boolean consumer)', () => {
   it('implement transition: create then handoff-implement reacquires ownership — stop is refused', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2 batch 1' });
     const transcriptPath = await writeTranscript([createTurn, implementTurn]);
 
-    const result = await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath });
+    const ownership = await bindStopFixture();
+    expect(ownership.status).toBe('OWNED');
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath, ownership });
     expect(result.kind).toBe('block');
     expect(result.reason).toContain('wave 2 batch 1');
   });
@@ -138,27 +152,32 @@ describe('C97-004 create→implement through the real Stop gate (transcript bool
     await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
     const transcriptPath = await writeTranscript([implementTurn, createTurn]);
 
-    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
+    const ownership = await bindStopFixture('planning-task');
+    expect(ownership.status).toBe('NOT_OWNED');
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath, ownership })).kind).toBe('none');
   });
 
   it('security: missing transcript keeps the fail-closed block', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
 
-    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath: path.join(sandbox, 'missing.jsonl') })).kind).toBe('block');
+    const ownership = await bindStopFixture();
+    expect(ownership.status).toBe('OWNED');
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath: path.join(sandbox, 'missing.jsonl'), ownership })).kind).toBe('block');
   });
 });
 
 describe('C97-004 create→implement through the real SessionStart resume hook', () => {
   beforeEach(async () => {
     fs.mkdirSync(path.join(sandbox, '.claude', 'ukit', 'runtime'), { recursive: true });
-    for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
+    for (const name of ['handoff-provenance.mjs', 'handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
       fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(sandbox, '.claude', 'ukit', 'runtime', name));
     }
   });
 
   it('implement transition: compact resume emits the ownership banner with the run cursor', async () => {
     await writeRunMd({ Phase: 'I3', Cursor: 'wave 1 done', Next: 'wave 2 batch 1' });
+    expect((await bindStopFixture()).status).toBe('OWNED');
     const transcriptPath = await writeTranscript([createTurn, implementTurn]);
 
     const res = runResumeHook({ source: 'compact', session_id: 's1', transcript_path: transcriptPath });
@@ -170,6 +189,7 @@ describe('C97-004 create→implement through the real SessionStart resume hook',
 
   it('implement transition: implement then create keeps the planning note (direction control)', async () => {
     await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+    expect((await bindStopFixture('planning-task')).status).toBe('NOT_OWNED');
     const transcriptPath = await writeTranscript([implementTurn, createTurn]);
 
     const res = runResumeHook({ source: 'compact', session_id: 's1', transcript_path: transcriptPath });

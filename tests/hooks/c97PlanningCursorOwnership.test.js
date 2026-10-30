@@ -14,17 +14,11 @@ import { spawnSync } from 'node:child_process';
 // fullstack for it whenever the transcript was unknown, and the resume hook emitted
 // the ownership banner whenever the latest intent was not explicitly `create`.
 //
-// The one ownership contract both consumers must share:
-//   - exact, nonterminal `Command: handoff-create` and the latest intent is NOT
-//     positively `fullstack` (create / known-null / unknown) → Stop releases
-//     (`none`), compact/resume emits a PLANNING note (never the HANDOFF RESUME
-//     ownership banner, never an implementation imperative);
-//   - POSITIVE latest fullstack/implement structured intent reacquires ownership
-//     even on that planning cursor → Stop blocks, resume emits the banner;
-//   - every other command (handoff-fullstack/implement/review, missing/unknown)
-//     keeps the legacy posture, including the unknown fail-closed block/resume;
-//   - the terminal `done` branch and its predicate are untouched, startup/clear
-//     stays notice-only.
+// Ownership comes from the per-session route and durable binding, not transcript
+// history. Fixtures below explicitly select an owned implementation task or a
+// different planning task. A bound run remains enforced even if transcript intent
+// is unreadable; a foreign task is not forced to resume it. Terminal predicates
+// remain enforced for the owner and startup/clear stays notice-only.
 //
 // Fixtures are REAL disposable subprocess hooks + a direct import of the template
 // coordinator, mirroring tests/hooks/c97ImplementConsumers.test.js.
@@ -36,7 +30,16 @@ const RESUME_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hook
 const SPAWN_TIMEOUT_MS = 20_000;
 
 async function importCoordinator() {
-  return import(pathToFileURL(COORDINATOR_MODULE).href);
+  const coordinator = await import(pathToFileURL(COORDINATOR_MODULE).href);
+  const provenance = await import(pathToFileURL(path.join(TEMPLATE_RUNTIME, 'handoff-provenance.mjs')).href);
+  return { ...coordinator, evaluateHandoffCursor: async options => coordinator.evaluateHandoffCursor({
+    ...options, ownership: await provenance.resolveCursorApplicability({ projectRoot: sandbox, sessionId: 's1' }),
+  }) };
+}
+async function routeFixture(taskInstanceId) {
+  const dir = path.join(sandbox, '.ukit/storage/cache/route-state');
+  await fsp.mkdir(dir, { recursive: true });
+  await fsp.writeFile(path.join(dir, 's1.json'), JSON.stringify({ sessionId: 's1', taskInstanceId, routeGeneration: 'g1', handoffRunId: 'run1' }));
 }
 
 let sandbox;
@@ -44,7 +47,7 @@ let sandbox;
 async function writeRunMd(lines) {
   const dir = path.join(sandbox, 'docs', 'AI_HANDOFF');
   await fsp.mkdir(dir, { recursive: true });
-  await fsp.writeFile(path.join(dir, 'RUN.md'), `${lines.join('\n')}\n`, 'utf8');
+  await fsp.writeFile(path.join(dir, 'RUN.md'), `RunId: run1\n${lines.join('\n')}\n`, 'utf8');
 }
 
 async function writeTranscript(entries, name = 'transcript.jsonl') {
@@ -96,8 +99,11 @@ function expectPlanningNote(out) {
   expect(out).not.toMatch(/CONTINUATION, not a new cycle/);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   sandbox = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-c97-006-planning-')));
+  const provenance = await import(pathToFileURL(path.join(TEMPLATE_RUNTIME, 'handoff-provenance.mjs')).href);
+  await provenance.bindHandoffRun({ projectRoot: sandbox, sessionId: 's1', taskInstanceId: 'owned', routeGeneration: 'g1', runId: 'run1' });
+  await routeFixture('owned');
 });
 
 afterEach(() => {
@@ -106,7 +112,7 @@ afterEach(() => {
 
 async function installRuntime() {
   await fsp.mkdir(path.join(sandbox, '.claude', 'ukit', 'runtime'), { recursive: true });
-  for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
+  for (const name of ['handoff-provenance.mjs', 'handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
     fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(sandbox, '.claude', 'ukit', 'runtime', name));
   }
 }
@@ -136,6 +142,7 @@ describe('C97-006 nonterminal planning cursor ownership', () => {
   it('regression: nonterminal planning cursor with a missing transcript → Stop releases, resume planning note', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await installRuntime();
+    await routeFixture('planning');
     await writeRunMd(['Command: handoff-create', 'Phase: planning', 'Cursor: scope drafted', 'Next: write PLAN.md']);
     const missing = path.join(sandbox, 'does-not-exist.jsonl');
 
@@ -146,8 +153,8 @@ describe('C97-006 nonterminal planning cursor ownership', () => {
     expectPlanningNote(res.stdout);
   });
 
-  // 3 — precedence edge: positive implementation evidence overrides the planning cursor.
-  it('precedence: create then explicit implement reacquires the planning cursor — Stop blocks, resume banners', async () => {
+  // 3 — an independently bound implementation task enforces the cursor.
+  it('a bound implementation task enforces a planning-labelled cursor and resumes', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await installRuntime();
     await writeRunMd(['Command: handoff-create', 'Phase: planning', 'Cursor: c', 'Next: wave 2 batch 1']);
@@ -204,6 +211,7 @@ describe('C97-006 nonterminal planning cursor ownership', () => {
     expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
 
     // startup / clear on the same planning cursor: a notice, never the ownership banner.
+    await routeFixture('planning');
     await writeRunMd(['Command: handoff-create', 'Phase: planning', 'Cursor: c', 'Next: write PLAN.md']);
     for (const source of ['startup', 'clear']) {
       const res = runResumeHook({ source, session_id: 's1', transcript_path: transcriptPath });
@@ -217,6 +225,7 @@ describe('C97-006 nonterminal planning cursor ownership', () => {
   it('regression: planning cursor with a latest create intent → Stop releases, resume planning note', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await installRuntime();
+    await routeFixture('planning');
     await writeRunMd(['Command: handoff-create', 'Phase: planning', 'Cursor: c', 'Next: write PLAN.md']);
     const transcriptPath = await writeTranscript([fullstackTurn, createTurn]);
 
@@ -231,6 +240,7 @@ describe('C97-006 nonterminal planning cursor ownership', () => {
   it('empty edge: planning cursor with a known-null intent → Stop releases, resume planning note', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await installRuntime();
+    await routeFixture('planning');
     await writeRunMd(['Command: handoff-create', 'Phase: planning', 'Cursor: c', 'Next: write PLAN.md']);
     const transcriptPath = await writeTranscript([benignTurn]);
 

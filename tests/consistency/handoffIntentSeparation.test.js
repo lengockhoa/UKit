@@ -13,7 +13,8 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 // same session earlier ran `/ukit:handoff-fullstack`. The converse is equally
 // mandatory: a session actively driving (or explicitly resuming) a fullstack run must
 // still be held to completion. "Session ran fullstack once" is not ownership; the
-// MOST RECENT handoff intent is.
+// current route and persisted run binding establish ownership. Transcript intent
+// remains diagnostic only; it cannot establish or transfer ownership.
 //
 // This test pins both directions through the real Stop-gate evaluator
 // (`evaluateHandoffCursor`) and the shared classifier (`handoff-intent.mjs`).
@@ -24,7 +25,20 @@ const COORDINATOR_MODULE = path.join(TEMPLATE_RUNTIME, 'stop-coordinator.mjs');
 const INTENT_MODULE = path.join(TEMPLATE_RUNTIME, 'handoff-intent.mjs');
 
 async function importCoordinator() {
-  return import(pathToFileURL(COORDINATOR_MODULE).href);
+  const coordinator = await import(pathToFileURL(COORDINATOR_MODULE).href);
+  return { ...coordinator, evaluateHandoffCursor: async (options) => {
+    const ownership = await resolveFixtureOwnership();
+    return coordinator.evaluateHandoffCursor({ ...options, ownership });
+  } };
+}
+async function resolveFixtureOwnership() {
+  const provenance = await import(pathToFileURL(path.join(TEMPLATE_RUNTIME, 'handoff-provenance.mjs')).href);
+  return provenance.resolveCursorApplicability({ projectRoot: sandbox, sessionId: 's1' });
+}
+async function routeFixture(taskInstanceId) {
+  const dir = path.join(sandbox, '.ukit/storage/cache/route-state');
+  await fsp.mkdir(dir, { recursive: true });
+  await fsp.writeFile(path.join(dir, 's1.json'), JSON.stringify({ sessionId: 's1', taskInstanceId, routeGeneration: 'g1', handoffRunId: 'run1' }));
 }
 async function importIntent() {
   return import(pathToFileURL(INTENT_MODULE).href);
@@ -35,7 +49,7 @@ let sandbox;
 async function writeRunMd(fields) {
   const dir = path.join(sandbox, 'docs', 'AI_HANDOFF');
   await fsp.mkdir(dir, { recursive: true });
-  const body = Object.entries({ Command: 'handoff-fullstack', ...fields })
+  const body = Object.entries({ Command: 'handoff-fullstack', RunId: 'run1', ...fields })
     .map(([k, v]) => `${k}: ${v}`)
     .join('\n');
   await fsp.writeFile(path.join(dir, 'RUN.md'), `${body}\n`, 'utf8');
@@ -55,8 +69,11 @@ const resumeInjection = {
   attachment: { type: 'hook_success', hookEvent: 'SessionStart', content: 'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run was found on disk.' },
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-intent-sep-'));
+  const provenance = await import(pathToFileURL(path.join(TEMPLATE_RUNTIME, 'handoff-provenance.mjs')).href);
+  await provenance.bindHandoffRun({ projectRoot: sandbox, sessionId: 's1', taskInstanceId: 'owned', routeGeneration: 'g1', runId: 'run1' });
+  await routeFixture('owned');
 });
 
 afterEach(() => {
@@ -103,6 +120,8 @@ describe('Stop gate honours the current intent (create only plans, fullstack sti
     await writeRunMd({ Phase: 'I3', Cursor: 'wave 1 done', Next: 'wave 2' });
     const transcriptPath = await writeTranscript([fullstackTurn, createTurn]);
 
+    await routeFixture('planning');
+    expect((await resolveFixtureOwnership()).status).toBe('NOT_OWNED');
     expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
   });
 
@@ -111,6 +130,8 @@ describe('Stop gate honours the current intent (create only plans, fullstack sti
     await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
     const transcriptPath = await writeTranscript([createTurn]);
 
+    await routeFixture('planning');
+    expect((await resolveFixtureOwnership()).status).toBe('NOT_OWNED');
     expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
   });
 
@@ -132,7 +153,7 @@ describe('Stop gate honours the current intent (create only plans, fullstack sti
     expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
   });
 
-  it('regression: the resume injection still makes the session an owner', async () => {
+  it('regression: a bound owner remains enforced when a resume injection is present', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
     const transcriptPath = await writeTranscript([resumeInjection]);
@@ -216,6 +237,8 @@ describe('handoff-intent classifier — native omp / Codex shapes', () => {
     await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
     const transcriptPath = await writeTranscript([ompFullstackTurn, ompCreateTurn]);
 
+    await routeFixture('planning');
+    expect((await resolveFixtureOwnership()).status).toBe('NOT_OWNED');
     expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
   });
 
@@ -227,7 +250,7 @@ describe('handoff-intent classifier — native omp / Codex shapes', () => {
     expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
   });
 
-  it('native omp: the host hook-context resume injection still makes the session an owner', async () => {
+  it('native omp: a bound owner remains enforced alongside a host hook-context injection', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
     const transcriptPath = await writeTranscript([ompResumeInjection]);
@@ -243,7 +266,9 @@ describe('handoff-intent classifier — native omp / Codex shapes', () => {
       { type: 'custom_message', customType: 'irc:incoming', content: 'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run' },
     ]);
 
-    // Scan completed (known=true) with no recognised intent → release, not a block.
+    // A foreign route releases; the quoted markers cannot transfer ownership.
+    await routeFixture('planning');
+    expect((await resolveFixtureOwnership()).status).toBe('NOT_OWNED');
     expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
   });
 
@@ -265,6 +290,8 @@ describe('handoff-intent classifier — native omp / Codex shapes', () => {
       codexUser('# /ukit:handoff-create — Phase 1 + 2: Plan'),
     ]);
 
+    await routeFixture('planning');
+    expect((await resolveFixtureOwnership()).status).toBe('NOT_OWNED');
     expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
   });
 

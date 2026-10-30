@@ -205,7 +205,8 @@ export function releaseReceipt(rawCommand, response, transportSuccess) {
   const ok = transportSuccess === true && !masked;
   if (NPM_PUBLISH.test(seg)) {
     if (DRY_RUN.test(seg.replace(/'[^']*'|"[^"]*"/g, '""'))) return null;
-    return { type: 'publish', success: ok };
+    const published = responseText(response).match(/(?:^|\n)\+\s+((?:@[^\s/]+\/)?[^\s@]+)@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*(?:\n|$)/);
+    return { type: 'publish', success: ok, ...(published ? { package: published[1], version: published[2] } : {}) };
   }
   const view = seg.match(NPM_VIEW);
   if (view) {
@@ -223,7 +224,8 @@ export function releaseOperationReceipt(command, response, transportSuccess, { s
   const ok = found.success === true && Boolean(scope);
   const base = { kind: 'operation', success: ok, transportSuccess: transportSuccess === true, harness };
   if (found.type === 'publish') {
-    return { ...base, operation: { domain: 'release', role: 'mutation', scope, target: 'npm-publish' } };
+    const state = found.package && found.version ? `published:${found.package}@${found.version}` : 'unproven';
+    return { ...base, operation: { domain: 'release', role: 'mutation', scope, target: 'npm-publish', state } };
   }
   const state = ok && `published:${found.package}@${found.version}`.length <= 200
     ? `published:${found.package}@${found.version}` : 'unproven';

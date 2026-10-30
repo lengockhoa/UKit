@@ -315,7 +315,16 @@ export async function readRouteState(projectRoot, payload = {}) {
     // The shared file is single-slot: with no shared file there is still a per-session record.
     return sessionId ? readSessionRouteState(projectRoot, sessionId) : state;
   }
-  if (stateSessionId === sessionId) return state;
+  if (stateSessionId === sessionId) {
+    const sidecar = await readSessionRouteState(projectRoot, sessionId);
+    // A pending marker means a publication was in flight and never committed, whether or not the shared
+    // document carries a revision. A legacy shared document (no revision) otherwise has no metadata to check.
+    if (sidecar?.routePublicationIncomplete) return { sessionId, routePublicationIncomplete: true };
+    if (state.routePersistenceRevision && (!sidecar || sidecar.routePersistenceRevision !== state.routePersistenceRevision)) {
+      return { sessionId, routePublicationIncomplete: true };
+    }
+    return state;
+  }
   // Shared file missing an owner or owned by another session (a concurrent session routed
   // after this one): recover this session's own record instead of declaring the route lost.
   return readSessionRouteState(projectRoot, sessionId);
@@ -331,7 +340,9 @@ export async function readSessionRouteState(projectRoot, sessionId) {
     path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${safeSegment(id)}.json`),
     null,
   );
-  return state && explicitSessionId(state) === id ? state : null;
+  if (!state || explicitSessionId(state) !== id) return null;
+  if (state.routePublicationIncomplete === true) return { sessionId: id, routePublicationIncomplete: true };
+  return state;
 }
 
 export async function readExecutionLedger(projectRoot, payload = {}) {
@@ -906,11 +917,13 @@ async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolRe
   try { mtime = fsSync.statSync(file).mtimeMs; } catch { return { rejected: 'output-file-missing' }; }
   if (mtime + 2000 < launch.ts) return { rejected: 'output-predates-launch' };
   const exitCode = Number(footer[1]);
-  const success = exitCode === 0;
+  const masked = Boolean(maskedVerificationStage(launch.command));
+  const success = exitCode === 0 && !masked;
   const lv = launch.verdict || {};
-  const kind = success ? (isTestGateCommand(launch.command) ? 'test-verified' : 'check-only') : 'failed';
+  const kind = masked ? 'unproven' : success ? (isTestGateCommand(launch.command) ? 'test-verified' : 'check-only') : 'failed';
   return {
     kind: 'verification', command: launch.command, success, exitCode, backgroundCompletion: id,
+    ...(masked ? { exitStatusUnproven: true } : {}),
     ...(launch.scope ? { scope: launch.scope } : {}),
     ...(launch.workspaceFp ? { workspaceFp: launch.workspaceFp } : {}),
     verdict: { ...lv, kind, evidence: launch.command, verifier: lv.verifier || 'self', ts: new Date().toISOString() },
@@ -3885,7 +3898,14 @@ function releasePublicationMissing(state, ledger, cwd) {
     && proof.success === true && proof.operation.complete === true)
     .sort((a, b) => b.sequence - a.sequence)[0];
   const wanted = `published:${pkg.name}@${pkg.version}`;
-  if (view?.operation?.state !== wanted) return 'release-publication';
+  const mutation = release.map((entry) => entry.mutation).filter((proof) => proof?.operation?.domain === 'release'
+    && proof.operation.target === 'npm-publish' && proof.taskInstanceId === ledger.taskInstanceId
+    && proof.sessionKey === ledger.sessionKey).sort((a, b) => b.sequence - a.sequence)[0];
+  if (view?.operation?.state !== wanted || view.taskInstanceId !== ledger.taskInstanceId
+    || view.sessionKey !== ledger.sessionKey || !view.toolUseId || view.exitStatusUnproven
+    || !mutation?.success || mutation.exitStatusUnproven || !mutation.toolUseId || mutation.operation.state !== wanted
+    || !Number.isSafeInteger(mutation.sequence) || !Number.isSafeInteger(view.sequence)
+    || view.sequence <= mutation.sequence || view.operation.scope !== mutation.operation.scope) return 'release-publication';
   const tagCommit = gitOutput(['rev-parse', '--verify', '--quiet', `v${pkg.version}^{commit}`], cwd);
   const head = gitOutput(['rev-parse', 'HEAD'], cwd);
   // A repository that tags its releases (any v<semver> tag exists) must have tagged THIS version: without the
@@ -4375,7 +4395,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const instruction = publicationPending
     ? prerequisites.length > 0
       ? `Complete the permitted prerequisites first (${prerequisites.join(', ')}). ${recoveryInstruction(prerequisites, effectiveLedger, routeSummary, { cwd })} Do not publish before mandatory verification and separate execution authorization are established.`
-      : 'Publication remains unproven. Accepted evidence: a Bash result of exactly `npm view <package> version` (optionally --prefer-online) with successful native exit and the current package version, owned by this task. Rejected as unproven: the same command behind a pipeline, masked exit, stale or foreign-task receipt. Inspect existing owned registry/tag evidence first; never republish a served version or move its tag. Missing evidence does not authorize execution: publication requires the owner permission and mandatory release prerequisites. If either is unavailable, report BLOCKED with provenance; do not retry the same blocker.'
+      : 'Publication remains unproven. A task-owned successful native publish receipt and a subsequent matching registry observation are required; registry state alone does not prove execution. Masked, stale or foreign-task receipts are not proof. Inspect existing evidence first; never republish a served version or move its tag. Missing evidence does not authorize execution: publication requires owner permission and mandatory release prerequisites. If provenance or authorization is unavailable, report BLOCKED; do not retry the same blocker.'
     : operationalTask
     ? 'Inspect native mutation receipts and verify the requested operational state; do not fabricate source edits or source-test evidence.'
     : recoveryInstruction(missingEvidence, effectiveLedger, routeSummary, { cwd });
@@ -4745,6 +4765,10 @@ async function runEvaluateStop() {
 
   const state = await readRouteState(projectRoot, payload);
   const ledger = await readExecutionLedger(projectRoot, payload) || {};
+  if (state?.routePublicationIncomplete) {
+    process.stdout.write(`${JSON.stringify({ decision: 'block', reason: 'UKit route publication incomplete: shared state and session route do not match; completion is unproven.' })}\n`);
+    return;
+  }
 
   // A session ledger with activity proves this session was routed and accumulating evidence.
   // If the route state is now missing or unreadable (router crashed/timed out before

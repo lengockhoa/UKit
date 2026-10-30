@@ -14,7 +14,15 @@ const HOOK = path.join(ROOT, 'template_project', '.claude', 'hooks', 'handoff-re
 
 let sandbox;
 
-function writeRun(lines) {
+async function writeRun(lines) {
+  const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+  const runId = `handoff-${'b'.repeat(64)}`;
+  await bindHandoffRun({ projectRoot: sandbox, runId, sessionId: 'owned', taskInstanceId: 'task-owned', routeGeneration: 'task-owned' });
+  const routeDir = path.join(sandbox, '.ukit/storage/cache/route-state');
+  fs.mkdirSync(routeDir, { recursive: true });
+  fs.writeFileSync(path.join(routeDir, 'owned.json'), JSON.stringify({ sessionId: 'owned', taskInstanceId: 'task-owned', routeGeneration: 'task-owned', handoffRunId: runId }));
+  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit/runtime'), path.join(sandbox, '.claude/ukit/runtime'), { recursive: true });
+  lines = [`RunId: ${runId}`, ...lines];
   const dir = path.join(sandbox, 'docs', 'AI_HANDOFF');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'RUN.md'), `${lines.join('\n')}\n`, 'utf8');
@@ -26,7 +34,7 @@ function runHook(source) {
   const hookPath = path.join(hookDir, 'handoff-resume.sh');
   fs.copyFileSync(HOOK, hookPath);
   const result = spawnSync('bash', [hookPath], {
-    input: JSON.stringify({ source, cwd: sandbox }),
+    input: JSON.stringify({ source, cwd: sandbox, session_id: 'owned' }),
     env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
     encoding: 'utf8',
     timeout: 20_000,
@@ -56,8 +64,8 @@ afterEach(() => {
 });
 
 describe('resume hook carries durable scope fields (real hook)', () => {
-  it('compact resume prints ScopePlans, ScopeQueue and Authorization verbatim', () => {
-    writeRun(SCOPED_RUN);
+  it('compact resume prints ScopePlans, ScopeQueue and Authorization verbatim', async () => {
+    await writeRun(SCOPED_RUN);
     const { status, stdout } = runHook('compact');
     expect(status).toBe(0);
     expect(stdout).toContain('UKIT HANDOFF RESUME');
@@ -66,15 +74,15 @@ describe('resume hook carries durable scope fields (real hook)', () => {
     expect(stdout).toContain('Authorization: user invocation 2026-10-23');
   });
 
-  it('legacy RUN without scope fields prints no scope lines (backward compatible)', () => {
-    writeRun(SCOPED_RUN.filter((l) => !/^(ScopePlans|ScopeQueue|Authorization):/.test(l)));
+  it('legacy RUN without scope fields prints no scope lines (backward compatible)', async () => {
+    await writeRun(SCOPED_RUN.filter((l) => !/^(ScopePlans|ScopeQueue|Authorization):/.test(l)));
     const { stdout } = runHook('compact');
     expect(stdout).toContain('UKIT HANDOFF RESUME');
     expect(stdout).not.toMatch(/ScopePlans:|ScopeQueue:|Authorization:/);
   });
 
-  it('startup stays notice-only: no resume block, no scope lines, no authority from scope', () => {
-    writeRun(SCOPED_RUN);
+  it('startup stays notice-only: no resume block, no scope lines, no authority from scope', async () => {
+    await writeRun(SCOPED_RUN);
     const { status, stdout } = runHook('startup');
     expect(status).toBe(0);
     expect(stdout).toContain('belongs to an earlier session');
@@ -82,8 +90,8 @@ describe('resume hook carries durable scope fields (real hook)', () => {
     expect(stdout).not.toMatch(/ScopePlans:|ScopeQueue:|Authorization:/);
   });
 
-  it('a planning-cursor run is still routed to the planning note, not resumed', () => {
-    writeRun(SCOPED_RUN.map((l) => (l.startsWith('Command:') ? 'Command: handoff-create' : l)));
+  it('a planning-cursor run is still routed to the planning note, not resumed', async () => {
+    await writeRun(SCOPED_RUN.map((l) => (l.startsWith('Command:') ? 'Command: handoff-create' : l)));
     const { stdout } = runHook('compact');
     expect(stdout).not.toContain('UKIT HANDOFF RESUME');
     expect(stdout).toContain('planning-only');

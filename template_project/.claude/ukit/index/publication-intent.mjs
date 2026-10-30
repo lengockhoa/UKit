@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:092abf191252a5a8f601b66235084726e76c2757b6875cfe5a5243dbbc6f9f6c';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:287d478b06a81ac1f9fcc1c53fd00217ab13bf6af53aca3bd662df0989e30b5e';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -82,7 +82,8 @@ export function analyzeTaskIntent({ promptText = '', targetFile = '', taskInstan
   }
   for (const span of [...spans].reverse()) {
     const approvalPending = span.condition && /\b(?:approv\w*|permission|authori[sz]\w*)\b/.test(span.condition);
-    if (span.context === 'quotation' || span.context === 'description' || approvalPending || deferredSpans.has(span)) {
+    const evidenceStatement = /^\s*git\s+commit\s*(?:\/|va)\s*github\s+release\s+khong\s+(?:duoc tinh la hoan thanh|phai\s+(?:la\s+)?(?:san pham\s+)?(?:hoan tat|hoan thanh))\s*[.!]?\s*$/.test(foldIntent(span.raw));
+    if (span.context === 'quotation' || span.context === 'description' || approvalPending || deferredSpans.has(span) || evidenceStatement) {
       // Retain the prefix before a comma-introduced postfix repair condition.
       // Leading conditions and otherwise consequences are masked in full.
       const prefix = deferredSpans.has(span) && !/^(?:\s*)(?:if|neu|only if|only when|otherwise)\b/.test(foldIntent(span.raw))
@@ -209,9 +210,13 @@ export function publicationScope(promptText = '') {
     const bullet = /^\s*(?:[-*•]|\d+[.)])\s+/.test(line);
     if (!bullet) prohibitionBlock = PUBLISH_ORDER_NEGATOR.test(line) && /:\s*$/.test(line);
     for (const clause of line.split(/;|\.\s+|\bthen\b|\bbut\b|\binstead\b/)) {
+      // A temporary restriction pending prerequisites is not a task-wide prohibition.
+      // This classification does not authorize execution or establish those prerequisites.
       let negated = bullet && prohibitionBlock;
       for (const raw of clause.split(/,|\band\b|\bor\b|\bnor\b/)) {
         const item = raw.replace(/^[\s*•-]+/, '').trim();
+        if (/\b(?:do not|don't|must not|not yet)\b[^,]*\b(?:publish|publication|release)\b[^,]*\b(?:while|until|before)\b/.test(item)
+          || /\b(?:publish|publication|release)\b[^,]*\b(?:must not|not yet)\b[^,]*\b(?:until|before|while)\b/.test(item)) continue;
         if (PUBLISH_ORDER_NEGATOR.test(item)) negated = true;
         else if (/^(?:please\s+|now\s+|also\s+)*(?:run|execute|perform|chay)\s+\S/.test(item)) negated = false;
         if (negated && /\b(?:release|publish|publication)\b/.test(item)) prohibited = true;

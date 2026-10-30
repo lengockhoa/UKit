@@ -26,7 +26,7 @@ async function sandbox(rows) {
   return root;
 }
 
-const blocks = async (rows) => (await coord.evaluateHandoffCursor({ projectRoot: await sandbox(rows) })).kind === 'block';
+const blocks = async (rows) => (await coord.evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: await sandbox(rows) })).kind === 'block';
 
 test('live index:all-done: orphan grounded cancellation (no -R successor) is NOT delivered', async () => {
   assert.equal(await blocks([row('TASK-001', 'done'), row('TASK-002', 'cancelled_superseded')]), true);

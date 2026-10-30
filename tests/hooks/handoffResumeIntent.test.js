@@ -20,8 +20,9 @@ const TEMPLATE_RUNTIME = path.join(PROJECT_ROOT, 'template_project', '.claude', 
 
 let sandbox;
 let hookPath;
+const runId = `handoff-${'a'.repeat(64)}`;
 
-beforeEach(() => {
+beforeEach(async () => {
   sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-resume-intent-'));
   fs.mkdirSync(path.join(sandbox, '.claude', 'hooks'), { recursive: true });
   fs.mkdirSync(path.join(sandbox, '.claude', 'ukit', 'runtime'), { recursive: true });
@@ -29,9 +30,14 @@ beforeEach(() => {
   hookPath = path.join(sandbox, '.claude', 'hooks', 'handoff-resume.sh');
   fs.copyFileSync(TEMPLATE_HOOK, hookPath);
   // The hook imports the shared classifier and (for the ordinary lane) the ledger.
-  for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
+  for (const name of ['handoff-intent.mjs', 'handoff-provenance.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
     fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(sandbox, '.claude', 'ukit', 'runtime', name));
   }
+  const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+  await bindHandoffRun({ projectRoot: sandbox, sessionId: 's1', taskInstanceId: 'task-s1', routeGeneration: 'task-s1', runId });
+  const routeDir = path.join(sandbox, '.ukit/storage/cache/route-state');
+  fs.mkdirSync(routeDir, { recursive: true });
+  fs.writeFileSync(path.join(routeDir, 's1.json'), JSON.stringify({ sessionId: 's1', taskInstanceId: 'task-s1', routeGeneration: 'task-s1', handoffRunId: runId }));
 });
 
 afterEach(() => {
@@ -41,7 +47,7 @@ afterEach(() => {
 function writeLiveRun(phase = 'I3') {
   fs.writeFileSync(
     path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'),
-    `Command: handoff-fullstack\nGoal: ship it\nBase: main\nPhase: ${phase}\nCursor: wave 1 done\nNext: wave 2 batch 1\n`,
+    `RunId: ${runId}\nCommand: handoff-fullstack\nGoal: ship it\nBase: main\nPhase: ${phase}\nCursor: wave 1 done\nNext: wave 2 batch 1\n`,
     'utf8',
   );
 }
@@ -138,6 +144,7 @@ describe('handoff-resume × handoff intent (create only plans)', () => {
     fs.writeFileSync(
       runPath,
       [
+        `RunId: ${runId}`,
         'Command: handoff-fullstack',
         'Goal: ship it',
         'Base: main',
@@ -197,6 +204,7 @@ describe('handoff-resume × handoff intent (create only plans)', () => {
     fs.writeFileSync(
       runPath,
       [
+        `RunId: ${runId}`,
         'Command: handoff-fullstack',
         'Goal: frozen scope probe',
         'Base: main',
@@ -234,6 +242,7 @@ describe('handoff-resume × handoff intent (create only plans)', () => {
     fs.writeFileSync(
       runPath,
       [
+        `RunId: ${runId}`,
         'Command: handoff-fullstack',
         'Goal: ship it',
         'Base: main',

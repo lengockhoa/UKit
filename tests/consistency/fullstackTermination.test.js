@@ -23,6 +23,7 @@ const COMMAND = path.join(ROOT, 'template_project', '.claude', 'commands', 'ukit
 const COMMAND_MIRROR = path.join(ROOT, '.claude', 'commands', 'ukit', 'handoff-fullstack.md');
 const TEMPLATE_RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 
+const RUN_ID = `handoff-${'f'.repeat(64)}`;
 const command = fs.readFileSync(COMMAND, 'utf8');
 
 // --- Text contracts (RED before the playbook addition lands) ---------------
@@ -182,7 +183,24 @@ describe('stop-coordinator host mechanics the reconciliation relies on (real run
   function writeRun(lines) {
     const dir = path.join(sandbox, 'docs', 'AI_HANDOFF');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'RUN.md'), `${lines.join('\n')}\n`, 'utf8');
+    const withId = lines.some((line) => /^RunId:/i.test(line)) ? lines : [lines[0], `RunId: ${RUN_ID}`, ...lines.slice(1)];
+    fs.writeFileSync(path.join(dir, 'RUN.md'), `${withId.join('\n')}\n`, 'utf8');
+  }
+
+  // Ownership is decided by the authority record only: the session that reaches Stop must hold the run.
+  // The first session binds; later sessions take over through the explicit resume claim, as a real resume would.
+  function ownRun(sessionId) {
+    const rt = JSON.stringify(path.join(sandbox, '.claude', 'ukit', 'runtime', 'handoff-provenance.mjs'));
+    const identity = `{ sessionId: ${JSON.stringify(sessionId)}, taskInstanceId: ${JSON.stringify(`task-${sessionId}`)}, routeGeneration: ${JSON.stringify(`gen-${sessionId}`)} }`;
+    const script = `import(${rt}).then(async (m) => {
+      const base = { projectRoot: ${JSON.stringify(sandbox)}, runId: ${JSON.stringify(RUN_ID)} };
+      try { await m.bindHandoffRun({ ...base, ...${identity} }); } catch {}
+      try { await m.claimHandoffResume({ ...base, ...${identity} }); } catch {}
+    })`;
+    spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+    const dir = path.join(sandbox, '.ukit', 'storage', 'cache', 'route-state');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${sessionId}.json`), JSON.stringify({ sessionId, taskInstanceId: `task-${sessionId}`, routeGeneration: `gen-${sessionId}`, handoffRunId: RUN_ID }));
   }
 
   // A row is a status (auto-id TASK-00<n> by position) or an explicit [id, status] pair, so a
@@ -204,6 +222,7 @@ describe('stop-coordinator host mechanics the reconciliation relies on (real run
   }
 
   function runCoordinator(payload) {
+    ownRun(payload.session_id || 'sess-term');
     const result = spawnSync(process.execPath, [coordinatorPath, '--evaluate-stop'], {
       cwd: sandbox,
       env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
@@ -232,7 +251,7 @@ describe('stop-coordinator host mechanics the reconciliation relies on (real run
     sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-fullstack-term-'));
     // handoff-task-scope.mjs is a static import of stop-coordinator.mjs (frozen TaskScope
     // selector) — stage it too or the sandboxed coordinator fails to load.
-    ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs'].forEach(copyRuntime);
+    ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'handoff-provenance.mjs'].forEach(copyRuntime);
     // Silent completion lane: only the handoff-cursor lane decides in these tests.
     fs.writeFileSync(path.join(sandbox, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'), '', 'utf8');
     writeConfig();

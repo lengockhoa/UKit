@@ -1489,7 +1489,14 @@ async function runCli() {
   })();
 
   if (mode === 'prompt') {
-    const routeState = await readJson(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), {});
+    let routeState = await readJson(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), {});
+    // Advisory reader: a pending or unconfirmed route publication is an interrupted write, not a route.
+    if (routeState?.sessionId) {
+      const owner = String(routeState.sessionId).trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+      const committed = await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${owner}.json`), {});
+      if (routeState.routePublicationIncomplete || committed.routePublicationIncomplete
+        || (routeState.routePersistenceRevision && committed.routePersistenceRevision !== routeState.routePersistenceRevision)) routeState = {};
+    }
     const promptText = extractPrompt(payload);
     if (!promptText.trim()) {
       return;

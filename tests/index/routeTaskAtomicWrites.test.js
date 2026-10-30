@@ -4,7 +4,7 @@
 // skill-router-state.json and an unlocked read-modify-write on route-audit.json:
 // torn reads parsed as `{}` (premature Stop release) and concurrent writers lost
 // audit entries.
-import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -89,6 +89,97 @@ describe('CX-8: route-task shared-state writes are atomic and locked', () => {
     // No torn-write debris: tmp files must be renamed away, never left behind.
     const siblings = await fs.readdir(path.dirname(statePath));
     expect(siblings.filter((name) => name.includes('.tmp-'))).toEqual([]);
+  });
+
+  it('rejects a stale session writer after a newer route commits', async () => {
+    const { persistSharedRouteState } = await loadRouteTaskModule();
+    const statePath = path.join(workRoot, '.claude/ukit/skill-router-state.json');
+    const sidecar = path.join(workRoot, '.ukit/storage/cache/route-state/sess-1.json');
+    await fs.mkdir(path.dirname(sidecar), { recursive: true });
+    const initial = { sessionId: 'sess-1', taskInstanceId: 'old', routeGeneration: 'old' };
+    await fs.writeFile(sidecar, JSON.stringify(initial));
+    const observed = await fs.readFile(sidecar, 'utf8');
+    const newer = { sessionId: 'sess-1', taskInstanceId: 'new', routeGeneration: 'new' };
+    await persistSharedRouteState(statePath, newer, { expectedRouteBytes: observed });
+    const result = await persistSharedRouteState(statePath, { ...initial, requestKey: 'stale' }, { expectedRouteBytes: observed });
+    expect(result.ok).toBe(false);
+    expect(JSON.parse(await fs.readFile(sidecar, 'utf8'))).toMatchObject(newer);
+  });
+
+  it('refuses a session write without an observed version', async () => {
+    const { persistSharedRouteState } = await loadRouteTaskModule();
+    const statePath = path.join(workRoot, '.claude/ukit/skill-router-state.json');
+    const result = await persistSharedRouteState(statePath, { sessionId: 'sess-1', taskInstanceId: 'new' });
+    expect(result).toMatchObject({ ok: false, reason: 'missing-expected-version' });
+    await expect(fs.access(statePath)).rejects.toThrow();
+  });
+
+  it('rejects a stale writer after byte-identical route ABA', async () => {
+    const { persistSharedRouteState } = await loadRouteTaskModule();
+    const statePath = path.join(workRoot, '.claude/ukit/skill-router-state.json');
+    const sidecar = path.join(workRoot, '.ukit/storage/cache/route-state/sess-1.json');
+    const initial = { sessionId: 'sess-1', taskInstanceId: 'old', routeGeneration: 'old' };
+    await persistSharedRouteState(statePath, initial, { expectedRouteBytes: null });
+    const observed = await fs.readFile(sidecar, 'utf8');
+    await persistSharedRouteState(statePath, { ...initial, taskInstanceId: 'new', routeGeneration: 'new' }, { expectedRouteBytes: observed });
+    await persistSharedRouteState(statePath, initial, { expectedRouteBytes: await fs.readFile(sidecar, 'utf8') });
+    const result = await persistSharedRouteState(statePath, { ...initial, requestKey: 'stale' }, { expectedRouteBytes: observed });
+    expect(result.ok).toBe(false);
+    expect(await fs.readFile(sidecar, 'utf8')).not.toContain('stale');
+  });
+
+  it('reports a sidecar replacement failure and exposes the partial shared write', async () => {
+    const { persistSharedRouteState } = await loadRouteTaskModule();
+    const statePath = path.join(workRoot, '.claude/ukit/skill-router-state.json');
+    const sidecar = path.join(workRoot, '.ukit/storage/cache/route-state/sess-1.json');
+    const rename = fs.rename.bind(fs);
+    let sidecarRenames = 0;
+    const fault = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      if (to === sidecar && ++sidecarRenames === 2) throw Object.assign(new Error('injected sidecar failure'), { code: 'EIO' });
+      return rename(from, to);
+    });
+    let error;
+    try { await persistSharedRouteState(statePath, { sessionId: 'sess-1', taskInstanceId: 'new' }, { expectedRouteBytes: null }); }
+    catch (caught) { error = caught; }
+    finally { fault.mockRestore(); }
+    expect(error?.code).toBe('EIO');
+    const shared = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    expect(shared.taskInstanceId).toBe('new');
+    expect(JSON.parse(await fs.readFile(sidecar, 'utf8'))).toMatchObject({ routePublicationIncomplete: true });
+    const { readRouteState } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
+    expect(await readRouteState(workRoot, { session_id: 'sess-1' })).toMatchObject({ routePublicationIncomplete: true });
+  });
+
+  it('does not accept a partial publication as a coherent route', async () => {
+    const { readRouteState } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
+    const statePath = path.join(workRoot, '.claude/ukit/skill-router-state.json');
+    const sidecar = path.join(workRoot, '.ukit/storage/cache/route-state/sess-1.json');
+    await fs.mkdir(path.dirname(statePath), { recursive: true });
+    await fs.mkdir(path.dirname(sidecar), { recursive: true });
+    await fs.writeFile(statePath, JSON.stringify({ sessionId: 'sess-1', taskInstanceId: 'new', routePersistenceRevision: 'new' }));
+    await fs.writeFile(sidecar, JSON.stringify({ sessionId: 'sess-1', taskInstanceId: 'old', routePersistenceRevision: 'old' }));
+    const route = await readRouteState(workRoot, { session_id: 'sess-1' });
+    expect(route).toMatchObject({ routePublicationIncomplete: true });
+    const evaluator = path.join(repoRoot, 'template_project/.claude/ukit/runtime/execution-ledger.mjs');
+    const stopped = spawnSync(process.execPath, [evaluator, '--evaluate-stop'], {
+      cwd: workRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: workRoot },
+      input: JSON.stringify({ session_id: 'sess-1' }), encoding: 'utf8', timeout: 10_000,
+    });
+    expect(stopped.status).toBe(0);
+    expect(JSON.parse(stopped.stdout)).toMatchObject({ decision: 'block', reason: expect.stringContaining('route publication incomplete') });
+  });
+
+  it('does not adopt an uncommitted sidecar when the shared slot belongs to another session', async () => {
+    const { readRouteState } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
+    const statePath = path.join(workRoot, '.claude/ukit/skill-router-state.json');
+    const sidecar = path.join(workRoot, '.ukit/storage/cache/route-state/sess-1.json');
+    await fs.mkdir(path.dirname(statePath), { recursive: true });
+    await fs.mkdir(path.dirname(sidecar), { recursive: true });
+    await fs.writeFile(statePath, JSON.stringify({ sessionId: 'other', taskInstanceId: 'other' }));
+    await fs.writeFile(sidecar, JSON.stringify({ sessionId: 'sess-1', taskInstanceId: 'partial', routePersistenceRevision: 'new', routePublicationIncomplete: true }));
+    const route = await readRouteState(workRoot, { session_id: 'sess-1' });
+    expect(route).toMatchObject({ routePublicationIncomplete: true });
+    expect(route.taskInstanceId).not.toBe('partial');
   });
 
   it('serializes concurrent route-audit writers without losing updates', async () => {

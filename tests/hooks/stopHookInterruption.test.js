@@ -16,6 +16,21 @@ const RUNTIME = path.join(TEMPLATE, 'ukit', 'runtime');
 const BLOCKING_LEDGER = `process.stdout.write(JSON.stringify({decision:'block',reason:'UKit completion gate: missing verification-evidence.'})+'\\n');`;
 const SILENT_LEDGER = '';
 
+
+// Cursor ownership is proven by a durable binding + the session's route sidecar, never by the cursor text alone.
+const OWNER = 'sess-owner';
+const RUN_ID = `handoff-${'e'.repeat(64)}`;
+function bindOwner(root, runtimeDir) {
+  const script = `import(${JSON.stringify(path.join(runtimeDir, 'handoff-provenance.mjs'))}).then(async (m) => {
+    await m.bindHandoffRun({ projectRoot: ${JSON.stringify(root)}, runId: ${JSON.stringify(RUN_ID)}, sessionId: ${JSON.stringify(OWNER)}, taskInstanceId: 'task-owned', routeGeneration: 'gen-owned' });
+  })`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`bindOwner: ${r.stderr}`);
+  const dir = path.join(root, '.ukit', 'storage', 'cache', 'route-state');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${OWNER}.json`), JSON.stringify({ sessionId: OWNER, taskInstanceId: 'task-owned', routeGeneration: 'gen-owned', handoffRunId: RUN_ID }));
+}
+
 let sandbox;
 let runPath;
 let n;
@@ -37,22 +52,23 @@ function transcript(entries) {
 function setup({ ledger = SILENT_LEDGER, phase = 'I3', command = 'handoff-fullstack' } = {}) {
   const dir = path.join(sandbox, '.claude', 'ukit', 'runtime');
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs']) {
+  for (const f of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'handoff-provenance.mjs']) {
     fs.copyFileSync(path.join(RUNTIME, f), path.join(dir, f));
   }
   fs.writeFileSync(path.join(dir, 'execution-ledger.mjs'), ledger, 'utf8');
   fs.mkdirSync(path.join(sandbox, 'docs', 'AI_HANDOFF'), { recursive: true });
   fs.writeFileSync(
     path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'),
-    `Command: ${command}\nGoal: g\nPhase: ${phase}\nCursor: c1\nNext: do step 2\n`,
+    `Command: ${command}\nRunId: ${RUN_ID}\nGoal: g\nPhase: ${phase}\nCursor: c1\nNext: do step 2\n`,
     'utf8',
   );
   runPath = path.join(dir, 'stop-coordinator.mjs');
+  bindOwner(sandbox, dir);
 }
 
 let sess = 0;
 function stop(extra = {}) {
-  const payload = { hook_event_name: 'Stop', session_id: `s-${sess += 1}`, ...extra };
+  const payload = { hook_event_name: 'Stop', session_id: OWNER, stop_attempt: (sess += 1), ...extra };
   const r = spawnSync(process.execPath, [runPath, '--evaluate-stop'], {
     cwd: sandbox,
     env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
@@ -191,7 +207,7 @@ describe('stop hook: reentrancy and bounded repetition', () => {
     expect(stop({ transcript_path: t }).out.decision).toBe('block');
     fs.writeFileSync(
       path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'),
-      'Command: handoff-fullstack\nGoal: g\nPhase: I3\nCursor: c2\nNext: do step 3\n',
+      `Command: handoff-fullstack\nRunId: ${RUN_ID}\nGoal: g\nPhase: I3\nCursor: c2\nNext: do step 3\n`,
       'utf8',
     );
     const r = stop({ transcript_path: t, stop_hook_active: true });

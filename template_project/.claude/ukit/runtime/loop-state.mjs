@@ -34,6 +34,25 @@ export async function loadLoopConfig(root) {
 }
 
 // Task-relevant evidence only: RUN.md cursor, banked ledger evidence, trusted prompt.
+// The shared route slot is single-owner and published in two steps. Pending, mismatched-revision
+// or foreign-session state yields {} (mode UNKNOWN => no early release, no prompt in the
+// fingerprint). An ownerless legacy state (no sessionId, no revision) keeps its old meaning.
+async function coherentRoutingContext(root, sessionId) {
+  const id = String(sessionId || '').trim();
+  const state = await readJson(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), {});
+  if (state.routePublicationIncomplete) return {};
+  const owner = String(state.sessionId || '').trim();
+  if (owner && id && owner !== id) return {};
+  if (state.routePersistenceRevision && !id) return {};
+  if (id) {
+    const safe = id.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+    const sidecar = await readJson(cache(root, path.join('route-state', `${safe}.json`)), {});
+    if (sidecar.routePublicationIncomplete) return {};
+    if (state.routePersistenceRevision && sidecar.routePersistenceRevision !== state.routePersistenceRevision) return {};
+  }
+  return state.routingContext || {};
+}
+
 export async function progressFingerprint(root, runRoot = root, payload = {}) {
   let cur = 'no-run';
   try {
@@ -46,13 +65,13 @@ export async function progressFingerprint(root, runRoot = root, payload = {}) {
     : payload.transcript_path ? `transcript-${crypto.createHash('sha256').update(String(payload.transcript_path)).digest('hex').slice(0, 20)}` : 'default';
   const led = await readJson(cache(root, path.join('exec-ledger', `${id || 'default'}.json`)), {});
   const bank = (f) => Object.keys(led[f] && typeof led[f] === 'object' ? led[f] : {}).sort();
-  const rc = (await readJson(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), {})).routingContext || {};
+  const rc = await coherentRoutingContext(root, payload.session_id);
   return sha(JSON.stringify([cur, bank('bankedWrites'), bank('bankedVerifications'), rc.lastExplicitUserPromptText || '', rc.mutationOrder, rc.planOnly]));
 }
 
 // Mode: router-stamped routingContext only.
-export async function trustedTaskMode(root) {
-  const rc = (await readJson(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), {})).routingContext || {};
+export async function trustedTaskMode(root, payload = {}) {
+  const rc = await coherentRoutingContext(root, payload?.session_id);
   if (rc.planOnly === true) return 'REPORT_ONLY';
   if (rc.mutationOrder === false) return 'READ_ONLY';
   return rc.mutationOrder === true ? 'IMPLEMENTATION' : null;
@@ -115,7 +134,7 @@ export async function applyLoopBreak({ merged, projectRoot, runRoot, payload, se
   if (merged.decision !== 'block' || merged.policyOwner === 'fail-closed') return merged;
   const cfg = await loadLoopConfig(projectRoot);
   if (!cfg.enabled) return merged;
-  const mode = await trustedTaskMode(projectRoot);
+  const mode = await trustedTaskMode(projectRoot, payload);
   const res = await recordBlock({
     projectRoot, sessionId: sessionKey, reasonCode: reasonCodeFor(merged.policyOwner, merged.reason), cause: merged.policyOwner || 'unknown',
     fingerprint: await progressFingerprint(projectRoot, runRoot, payload), taskExecutionMode: mode,

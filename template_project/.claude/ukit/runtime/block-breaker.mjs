@@ -102,6 +102,7 @@ export function readSessionRouteTaskKey(projectRoot, sessionId) {
     if (!state || typeof state !== 'object') return null;
     const owner = state.session_id ?? state.sessionId;
     if (String(owner ?? '').trim() !== id) return null;
+    if (state.routePublicationIncomplete === true) return null; // pending publication is not a task identity
     const key = state.taskInstanceId;
     return typeof key === 'string' && key.trim() ? key.trim().slice(0, 120) : null;
   } catch {

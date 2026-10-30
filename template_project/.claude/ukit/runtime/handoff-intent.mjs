@@ -327,6 +327,11 @@ async function scanBack(handle, hi, lo, loIsBoundary, deadline) {
       const lineBuf = region.subarray(i + 1, end);
       if (lineBuf.length) {
         const line = lineBuf.toString('utf8');
+        // A non-empty line that is not even shaped like a JSON object (garbage, or a
+        // record cut off before its evidence marker) can hide an intent the marker
+        // prefilter below would never see. It is UNDETERMINED, never "no intent".
+        const shaped = line.trim();
+        if (shaped && !(shaped.startsWith('{') && shaped.endsWith('}'))) return { status: 'torn', reached, lastNL };
         // Cheap prefilter — skip JSON.parse for lines that cannot be evidence.
         if (EVIDENCE_MARKERS.some((m) => line.includes(m))) {
           // This is the NEWEST line carrying intent evidence. A host append can be

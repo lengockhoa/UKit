@@ -79,10 +79,11 @@ Before dispatching any mutating worker (including blueprint folding), write and 
 P0/P1 cursor with the actual phase, frozen scope, next action and known job references. Do not
 defer cursor creation until P2; omit ExitPredicate until P2 pins it, never invent a satisfied one.
 Reconcile partial writes and existing jobs from that cursor on interruption; never restart the fold blindly.
-
+The invocation's RunId must come from an authoritative UKit invocation binding, not from transcript text or a guessed value. If no binding is available, do not create or rewrite a cursor or claim ownership; report the missing invocation provenance as BLOCKED. On resume, verify that the existing cursor's RunId matches that binding before changing it.
 
 ```
 Command: handoff-fullstack
+RunId: <exact invocation RunId supplied by the UKit hook; never invent or backfill>
 Goal: <one sentence from the **Problem / feature** section above>
 Base: <BASE branch>
 Phase: <P0|P1|P2|P2.5|P3|I1|I2|I3|I4|R1|R2|R3|R4|R4.5|R5|F|done|blocked>
@@ -194,31 +195,52 @@ Wherever a step below says **verify the write**, it means this rule.
 
 ### Resume — when the run is re-invoked mid-flight
 
-If `docs/AI_HANDOFF/RUN.md` exists with `Phase:` not `done` or `blocked`, this is a
-**continuation, not a new cycle**. Do NOT re-plan, do NOT overwrite `PLAN.md`, do NOT ask
+An existing cursor is not itself ownership. To resume a bound run from a new task or
+session, the user must explicitly invoke `/ukit:handoff-fullstack --resume-run=<RunId>`
+with its exact RunId; the invocation hook must verify the binding and current route.
+Missing, mismatched or unverified identity means BLOCKED without changing the cursor.
+A bare invocation continues when the current task already owns the cursor. It cannot
+transfer ownership from an earlier task, even if there is only one cursor: the cursor
+is not authorization. This is a compatibility change for older bare cross-task resumes;
+use the exact RunId from the original authoritative invocation with `--resume-run`.
+If that identity or binding is unavailable, stop without rewriting the cursor.
+
+If `docs/AI_HANDOFF/RUN.md` exists with `Phase:` not `done` or `blocked` and the
+current route owns its RunId, this is a **continuation, not a new cycle**. Do NOT re-plan, do NOT overwrite `PLAN.md`, do NOT ask
 the human whether to continue. Read the cursor, then jump straight to `Next:` and carry on.
 Tasks already `done` are skipped. `pending_review` tasks are NOT re-implemented — they go to
 the R-phase review (R2–R4). `ready`, `in_progress`, `changes_requested` and `blocked` tasks
 are routed to implementation/fix (I-phase). Any nonterminal state gets a branch; none is
 skipped silently.
 
-`Phase: blocked` is terminal for the run — the machinery (Stop gate, hooks, stop-coordinator)
-all treats it as closed. It is *paused*, not abandoned: an explicit `/ukit:handoff-fullstack`
-re-invocation resumes it as a continuation; `ukit handoff-clear` pauses it (`Paused: yes`, backlog and scope kept, no completion minted). Only when
-`RUN.md` is absent or `Phase: done` does a new request start a fresh cycle.
+`Phase: blocked` releases the current run at Stop when no independent work remains,
+but an authorized explicit invocation may continue its frozen scope; it is not a new
+cycle. `Phase: done` is terminal. A nonterminal run may also be paused (`Paused: yes`),
+with backlog and scope retained and no completion minted.
+
+### Legacy run without a RunId — explicit adoption
+
+A live cursor written before ownership existed has no `RunId:` line, so no session owns it and
+a bare invocation is refused. The refusal prints the exact command; the owner runs
+`/ukit:handoff-fullstack --adopt-legacy-run=<RunId>` where `<RunId>` is the digest of that exact
+cursor. Adoption is never automatic (not at session start, not at Stop, not from the Skill tool).
+It refuses a stale snapshot, a completed run, a cursor that already has a RunId, and any run that
+already has an owner or invalid identity state. It creates the identity through the same ownership
+authority, then adds only a `RunId:` line; phase, scope, queue and ExitPredicate are untouched, and it
+never marks the run done or repairs a malformed ExitPredicate. After an interrupted adoption only the same
+session may re-invoke the same command to finish it.
 
 ### Explicit invocation reacquires ownership
 
-An explicit `/ukit:handoff-fullstack` also lifts a liveness pause: the resume hook rewrites `Paused: yes` to `Paused: no` in `RUN.md`, reads it back, and keeps `Phase:`, scope, and the queue untouched. Ordinary prompts, startup, and clear never lift it.
+An explicit resume may lift a liveness pause only after the current route's ownership is verified. The rewrite must keep `Phase:`, scope, and the queue untouched and be read back. Ordinary prompts, startup, and clear never lift it.
 
 `/ukit:handoff-create` is planning-only and makes a session's handoff intent *planning* — so
 while the human is planning, neither the Stop gate nor the SessionStart compact/resume hook
 forces a paused run back into implementation. This command is the explicit counter-action:
 
-- Invoking `/ukit:handoff-fullstack` (or running the `handoff-fullstack` skill) makes the
-  session's handoff intent *implementation* again — ownership is reacquired, the queued
-  `ready` tasks from the create phase are picked up, and a `Phase:` outside `done`/`blocked`
-  in `RUN.md` is once more held to completion by the Stop gate.
+- An authorized invocation makes the session's handoff intent *implementation* again.
+  Ownership is retained by the current owner or transferred only by a verified explicit
+  resume claim; invoking the skill alone does not reacquire a foreign cursor.
 - Work queued by planning is **not lost**: it waits in `INDEX.md`/`PLAN.md` until this
   explicit invocation (or `/ukit:handoff-implement`) claims it.
 

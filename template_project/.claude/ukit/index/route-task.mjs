@@ -1323,6 +1323,18 @@ async function main() {
   const sharedStatePath = path.join(rootDir, '.claude', 'ukit', 'skill-router-state.json');
   const routeCachePath = path.join(rootDir, '.claude', 'ukit', 'route-cache.json');
   const routeAuditPath = path.join(rootDir, '.ukit', 'storage', 'cache', 'route-audit.json');
+  const requestedSession = normalizeSessionId(readFlagValue(args, '--session-id'));
+  const sessionRoutePath = requestedSession && path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${requestedSession.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`);
+  let expectedRouteBytes = null;
+  if (sessionRoutePath) {
+    try {
+      expectedRouteBytes = await fs.readFile(sessionRoutePath, 'utf8');
+      const route = JSON.parse(expectedRouteBytes);
+      if (!route || route.sessionId !== requestedSession || !route.taskInstanceId) throw new Error('invalid session route');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw new Error('existing session route unavailable');
+    }
+  }
   const persistedPreviousState = await readJson(sharedStatePath, {});
   // BL-017 (SPEC FR-005): detached hook-path shadow pass — skill-router.sh
   // spawns this fire-and-forget per emitted route. Self-deadline so a wedged
@@ -1343,9 +1355,20 @@ async function main() {
   const sessionSidecar = previousStateOwnershipBlocked && sessionId
     ? await readJson(path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {})
     : {};
-  const previousState = previousStateOwnershipBlocked
+  const candidatePreviousState = previousStateOwnershipBlocked
     ? (isRouteStateCompatible(sessionSidecar, sessionId) && sessionSidecar.sessionId === sessionId ? sessionSidecar : {})
     : persistedPreviousState;
+  // Only a committed publication seeds the previous route: a pending marker, or a shared document whose
+  // revision the sidecar never confirmed, is an interrupted write. Legacy state without a revision is kept.
+  const previousState = !sessionId || !isRouteStateCompatible(candidatePreviousState, sessionId)
+    ? candidatePreviousState
+    : candidatePreviousState.routePublicationIncomplete ? {}
+    : await (async () => {
+      const committed = await readJson(path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {});
+      if (committed.routePublicationIncomplete) return {};
+      if (!candidatePreviousState.routePersistenceRevision) return candidatePreviousState;
+      return committed.routePersistenceRevision === candidatePreviousState.routePersistenceRevision ? candidatePreviousState : {};
+    })();
   const escalationConfig = await readMergedConfig(rootDir);
   const targetFile = readFlagValue(args, '--target');
   const taskType = readFlagValue(args, '--type');
@@ -1496,7 +1519,7 @@ async function main() {
     }
     const sharedState = carryGuidanceState({ ...reusableState, taskInstanceId, taskIdOrigin, source: 'task-route', ts: Date.now() });
     if (canPersistRouteState) {
-      try { await persistSharedRouteState(sharedStatePath, sharedState); }
+      try { await requirePersistedRouteState(sharedStatePath, sharedState, { expectedRouteBytes }); }
       catch (error) { console.error(`route-task: state persist degraded — ${error?.message ?? error}`); }
     }
     printRouteState(sharedState);
@@ -1597,7 +1620,7 @@ async function main() {
       // Advisory persistence — an EACCES/ENOSPC under the lock must never lose
       // the printed route; degrade to stderr and print anyway.
       try {
-        await persistSharedRouteState(sharedStatePath, sharedState);
+        await requirePersistedRouteState(sharedStatePath, sharedState, { expectedRouteBytes });
         await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
           state: sharedState,
         }));
@@ -1655,7 +1678,7 @@ async function main() {
     // Advisory persistence — an EACCES/ENOSPC under the lock must never lose
     // the printed route; degrade to stderr and print anyway.
     try {
-      await persistSharedRouteState(sharedStatePath, sharedState);
+      await requirePersistedRouteState(sharedStatePath, sharedState, { expectedRouteBytes });
       await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
         route,
         state: sharedState,
@@ -6399,21 +6422,57 @@ export async function writeJsonAtomic(filePath, value) {
 // writer mid-flight. Fail-closed (CX-8): a busy lock skips the write — the next
 // route recomputes and overwrites the whole document anyway, so a skipped
 // overwrite loses nothing; an unlocked one can interleave with a live holder.
-export async function persistSharedRouteState(filePath, state) {
-  const result = await withAsyncLock(filePath, {}, () => writeJsonAtomic(filePath, state));
-  if (!result.ok) {
-    console.error(`route-task: skill-router-state lock ${result.reason} after ${result.waitedMs}ms — state write skipped (fail-closed)`);
-  }
-  // Per-session sidecar (see skill-router.sh persistRouteState): survives a concurrent session
-  // overwriting the shared single-slot file. Best-effort; keyed by the state's own owner.
+export async function persistSharedRouteState(filePath, state, { expectedRouteBytes } = {}) {
   const owner = normalizeSessionId(state?.sessionId);
-  if (owner) {
-    try {
-      const root = path.resolve(path.dirname(filePath), '..', '..');
-      const safe = owner.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
-      await writeJsonAtomic(path.join(root, '.ukit', 'storage', 'cache', 'route-state', `${safe}.json`), state);
-    } catch { /* shared write is authoritative */ }
-  }
+  const root = path.resolve(path.dirname(filePath), '..', '..');
+  const safe = owner?.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+  const sidecar = owner && path.join(root, '.ukit', 'storage', 'cache', 'route-state', `${safe}.json`);
+  if (sidecar && expectedRouteBytes === undefined) return { ok: false, reason: 'missing-expected-version', waitedMs: 0 };
+  const write = async () => {
+    let current = null;
+    if (sidecar) {
+      try { current = await fs.readFile(sidecar, 'utf8'); }
+      catch (error) { if (error.code !== 'ENOENT') throw error; }
+      if (current !== expectedRouteBytes) return { ok: false, reason: 'stale', waitedMs: 0 };
+    }
+    // This is a persistence revision, not handoff ownership or generation.
+    // Stamp every publication so an A → B → A route cannot recreate its old bytes.
+    const published = sidecar ? { ...state, routePersistenceRevision: crypto.randomUUID() } : state;
+    if (sidecar) await writeJsonAtomic(sidecar, { sessionId: owner, taskInstanceId: state.taskInstanceId, routeGeneration: state.routeGeneration, routePersistenceRevision: published.routePersistenceRevision, routePublicationIncomplete: true });
+    // The sidecar lock is held, so no other route writer can publish meanwhile. When the shared write
+    // did not happen (lock busy/failed) and the shared slot is provably unchanged, restore the previous
+    // committed sidecar instead of stranding a pending marker over a still-valid route.
+    const readBytes = async (file) => { try { return await fs.readFile(file, 'utf8'); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } };
+    const priorShared = sidecar ? await readBytes(filePath) : null;
+    const rollback = async () => {
+      if (!sidecar) return;
+      try {
+        if (await readBytes(filePath) !== priorShared) return;
+        if (current === null) await fs.rm(sidecar, { force: true });
+        else {
+          // Byte-exact: other writers compare the sidecar by its exact bytes.
+          const tempPath = `${sidecar}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+          try { await fs.writeFile(tempPath, current, 'utf8'); await fs.rename(tempPath, sidecar); }
+          catch (error) { await fs.rm(tempPath, { force: true }).catch(() => {}); throw error; }
+        }
+      } catch { /* the pending marker stays: readers fail closed */ }
+    };
+    let result;
+    try { result = await withAsyncLock(filePath, {}, () => writeJsonAtomic(filePath, published)); }
+    catch (error) { await rollback(); throw error; }
+    if (!result.ok) { await rollback(); return result; }
+    if (sidecar) await writeJsonAtomic(sidecar, published);
+    return result;
+  };
+  const locked = sidecar ? await withAsyncLock(sidecar, {}, write) : { ok: true, value: await write() };
+  const result = locked.ok ? locked.value : locked;
+  if (!result.ok) console.error(`route-task: route lock ${result.reason} after ${result.waitedMs}ms — state write skipped (fail-closed)`);
+  return result;
+}
+
+async function requirePersistedRouteState(filePath, state, options) {
+  const result = await persistSharedRouteState(filePath, state, options);
+  if (!result.ok) throw new Error(`route state not persisted: ${result.reason}`);
   return result;
 }
 

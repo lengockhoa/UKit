@@ -75,6 +75,7 @@ are identifiers, not an alternate name for Lava/JEV technology.
 ## Repo AI Notes
 
 - Prompt-caching ruleset (CTX-01..10 + never-do list + tool-call policy): `docs/PROMPT_CACHING.md`; shipped to installed projects as `template_project/docs/PROMPT_CACHING.md`. The same pointer lines live in the gitignored repo `CLAUDE.md`/`AGENTS.md` mirrors — re-add them there if regeneration drops them.
+- Route state publication contract (pending marker → shared write → commit, reader rules, recovery): `docs/ROUTE_PUBLICATION.md`.
 - Keep UKit-owned prompt content deterministic and stable — consult `docs/PROMPT_CACHING.md` before changing anything that renders instructions.
 
 ## Session Start Routine

@@ -37,7 +37,7 @@ async function finalize(d, n, { snapshot = true } = {}) {
   await fs.writeFile(path.join(AI(d), 'INDEX.md'), HEAD);
   return snap;
 }
-const stop = (d) => coord.evaluateHandoffCursor({ projectRoot: d });
+const stop = (d) => coord.evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: d });
 const queue = async (d, slug, extra = '') => {
   await fs.mkdir(path.join(AI(d), 'queued', slug), { recursive: true });
   await fs.writeFile(path.join(AI(d), 'queued', slug, 'HANDOFF.md'), `# ${slug}\n${extra}`);

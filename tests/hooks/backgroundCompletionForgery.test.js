@@ -56,6 +56,15 @@ describe('background completion forgery', () => {
     expect(d).toHaveLength(1);
     expect(d[0]).toMatchObject({ success: false, exitCode: 1 });
   });
+  it.each(['yarn test | tail -1', 'yarn test; true', '(yarn test) | tail -1'])('host exit zero cannot prove a masked background runner: %s', async (command) => {
+    await rec({ tool_name: 'Bash', tool_input: { command, run_in_background: true },
+      tool_response: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'masked' } });
+    notify('masked', 'completed', 0);
+    await read(out('masked', 'Tests failed\n\n[exited with code 0]\n'));
+    const receipts = await done();
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0]).toMatchObject({ success: false, exitStatusUnproven: true, verdict: { kind: 'unproven' } });
+  });
   it('a notification for a different task id does not vouch for this one', async () => {
     await launch('f6');
     notify('other', 'completed', 0);

@@ -25,6 +25,15 @@ it.each([
   expect(result.actions.some(action => action.active)).toBe(true);
 });
 
+it('does not interpret a statement about release evidence as an order to commit', () => {
+  const result = engine.analyzeTaskIntent({ promptText: 'Sửa source code. Git commit/GitHub Release KHÔNG được tính là hoàn thành.' });
+  expect(result.semantic.taskKind).toBe('CODE_IMPLEMENTATION');
+  expect(result.semantic.operationGoal).toBeUndefined();
+  expect(engine.applyTaskSemantics({}, result.semantic).completionEvidence).not.toContain('operation-verification');
+  const ordered = engine.analyzeTaskIntent({ promptText: 'Sửa source code. Git commit/GitHub Release KHÔNG được tính là hoàn thành. Sau đó chạy git push origin main.' });
+  expect(ordered.semantic.operationGoal?.requiredTargets).toContain('push');
+});
+
 it('binds independent clauses and targets without a prohibition veto', () => {
   const result = engine.analyzeTaskIntent({ promptText: 'Do not publish the package, but implement the parser in src/parser.js.' });
   const source = result.actions.find(action => action.category === 'source');

@@ -384,7 +384,14 @@ if (!command) {
 
 const statePath = process.env.STATE_FILE;
 const progressPath = process.env.PROGRESS_FILE;
-const state = await readJson(statePath, null);
+let state = await readJson(statePath, null);
+// Advisory reader: a pending or unconfirmed route publication is an interrupted write, not a route.
+if (state && state.sessionId) {
+  const owner = String(state.sessionId).trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+  const committed = await readJson(path.join(process.env.PROJECT_ROOT || '', '.ukit', 'storage', 'cache', 'route-state', `${owner}.json`), {});
+  if (state.routePublicationIncomplete || committed.routePublicationIncomplete
+    || (state.routePersistenceRevision && committed.routePersistenceRevision !== state.routePersistenceRevision)) state = null;
+}
 const routeCache = await readJson(process.env.ROUTE_CACHE_FILE, null);
 const recommendation = state?.verificationRecommendation ?? null;
 const routeSummary = state?.routeSummary ?? null;

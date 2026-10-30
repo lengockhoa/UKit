@@ -249,46 +249,6 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
   })();
   const source = typeof payload.source === 'string' ? payload.source : 'startup';
 
-  // Explicit-pause lift. Only a transcript whose latest handoff intent is `fullstack`
-// may clear `Paused: yes`. The shared classifier does not split the user `<command-name>`
-// tag from the resume banner, so both count as this lift's evidence; a paused run never
-// gets a banner (the pause returns before any banner is written), so a banner in the
-// transcript only comes from an earlier resume. The rewrite changes only the `Paused:`
-// line (atomic tmp+rename) and is read back before it is trusted; any failure returns
-// { ok:false } and the pause stays.
-async function liftExplicitPause(mod, payload, runFile, text) {
-  try {
-    const transcript = typeof payload.transcript_path === 'string' ? payload.transcript_path : null;
-    if (!transcript || typeof mod.transcriptHandoffIntent !== 'function') return { ok: false };
-    const { intent, known } = await mod.transcriptHandoffIntent(transcript);
-    if (!known || intent !== 'fullstack') return { ok: false };
-    // The banner also classifies as fullstack, so require the user's explicit command tag to be
-    // the LAST evidence: a `<command-name>` tag for fullstack/implement must appear after the last
-    // resume banner. A banner from an earlier resume never lifts a later pause.
-    const tail = await fs.promises.readFile(transcript, 'utf8');
-    const lastTag = Math.max(
-      tail.lastIndexOf('<command-name>/ukit:handoff-fullstack</command-name>'),
-      tail.lastIndexOf('<command-name>/ukit:handoff-implement</command-name>'),
-      tail.lastIndexOf('<command-name>ukit:handoff-fullstack</command-name>'),
-      tail.lastIndexOf('<command-name>ukit:handoff-implement</command-name>'),
-      tail.lastIndexOf('<command-name>/handoff-fullstack</command-name>'),
-      tail.lastIndexOf('<command-name>/handoff-implement</command-name>'),
-    );
-    const lastBanner = tail.lastIndexOf('UKIT HANDOFF RESUME');
-    if (lastTag < 0 || lastTag < lastBanner) return { ok: false };
-    const next = text.replace(/^Paused:.*$/m, 'Paused: no');
-    if (next === text) return { ok: false };
-    const tmp = `${runFile}.tmp-unpause-${process.pid}-${Date.now()}`;
-    await fs.promises.writeFile(tmp, next, 'utf8');
-    await fs.promises.rename(tmp, runFile);
-    const readBack = await fs.promises.readFile(runFile, 'utf8');
-    if (!/^Paused:\s*no\b/m.test(readBack) || /^Paused:\s*yes\b/m.test(readBack)) return { ok: false };
-    return { ok: true, text: readBack };
-  } catch {
-    return { ok: false };
-  }
-}
-
 // Worktree scoping: the host pins CLAUDE_PROJECT_DIR to the primary checkout, so a
   // session in an independent linked worktree must not be handed the primary's
   // cursor. Only a git-verified worktree of this repo re-scopes the cursor; any
@@ -314,32 +274,48 @@ async function liftExplicitPause(mod, payload, runFile, text) {
   const phase = field('Phase');
   // `done` and `blocked` are both terminal (blocked = closed with instructions, the
   // same posture stop-coordinator.mjs uses). Anything else means a step was in flight.
-  if (!phase || /^(done|blocked)\b/i.test(phase)) {
+  const terminalPhase = /^(done|blocked)\b/i.exec(phase)?.[1]?.toLowerCase() || '';
+  if (!phase || terminalPhase === 'done') {
     await emitOrdinaryResume(payload, source);
     process.exit(0);
   }
 
-  // Structured PAUSED (C100 P1): never inject a resume for a paused run, on any source.
-  // The one lift: an EXPLICIT /ukit:handoff-fullstack in this session's transcript (a
-  // user `<command-name>` tag, never the banner this hook injects) clears `Paused: yes`
-  // back to `Paused: no`, verified by read-back, Phase/scope untouched, then the resume
-  // continues below. Startup/clear and non-explicit prompts never lift a pause.
+  // Transcript intent cannot establish ownership of a cursor. Resolve the current
+  // session's durable binding before either injecting a resume or lifting a pause.
+  let ownership;
+  try {
+    const provenance = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'handoff-provenance.mjs')).href);
+    ownership = await provenance.resolveCursorApplicability({
+      projectRoot, runRoot: path.dirname(path.dirname(path.dirname(runPath))),
+      sessionId: payload.session_id || payload.sessionId,
+    });
+  } catch {
+    ownership = { status: 'UNKNOWN', reason: 'handoff provenance runtime unavailable' };
+  }
+  if (terminalPhase === 'blocked' && ownership.status === 'OWNED' && !ownership.claim) {
+    await emitOrdinaryResume(payload, source);
+    process.exit(0);
+  }
+  if (ownership.status !== 'OWNED') {
+    if (ownership.status === 'UNKNOWN') {
+      process.stdout.write(`UKit handoff ownership UNKNOWN (${ownership.reason}); cursor untouched and automatic resume skipped.\n`);
+    } else {
+      process.stdout.write('UKit note: an unfinished handoff-fullstack run may be present, but this task does not own its cursor; planning or other current work may continue. Cursor untouched.\n');
+    }
+    process.exit(0);
+  }
+
+  // Session-start and compaction are not authoritative user invocations. Never
+  // lift a pause here, even if a historical transcript contains a command.
   try {
     const mod = await import(pathToFileURL(intentPath).href);
     if (typeof mod.runCursorPaused === 'function' && mod.runCursorPaused(text) === true) {
-      const lift = source !== 'startup' && source !== 'clear'
-        ? await liftExplicitPause(mod, payload, runPath, text)
-        : null;
-      if (lift?.ok) {
-        text = lift.text;
-      } else {
       process.stdout.write([
         'UKit note: docs/AI_HANDOFF/RUN.md has a handoff-fullstack run that is PAUSED '
           + `(Phase: ${phase}; Cursor: ${field('Cursor') || 'not recorded'}).`,
         'Not resumed or spawned; only an explicit user instruction lifts the pause. RUN.md untouched.',
       ].join('\n') + '\n');
       process.exit(0);
-      }
     }
   } catch {}
 

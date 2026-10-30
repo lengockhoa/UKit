@@ -265,7 +265,7 @@ test('GC-02b a done cursor over an INDEX backlog is bounced with the default pre
     '|TASK-002|b|P1|M|ready|-|-|tasks/TASK-002.md|',
   ]);
 
-  const result = await evaluateHandoffCursor({ projectRoot: dir });
+  const result = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });
   assert.equal(result.kind, 'block');
   assert.match(result.reason, /index:all-done/);
   assert.match(result.reason, /TASK-002/);
@@ -279,7 +279,7 @@ test('GC-02c a finalized cycle (done cursor + header-only INDEX) releases instea
   await writeRunMd(dir, { Phase: 'done', Next: '-' });
   await writeIndexMd(dir, []);
 
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'none');
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir })).kind, 'none');
 });
 
 test('GC-10 a newly added task is reconciled from the CURRENT snapshot, not a cached one', async (t) => {
@@ -289,14 +289,14 @@ test('GC-10 a newly added task is reconciled from the CURRENT snapshot, not a ca
   await writeIndexMd(dir, ['|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|']);
 
   // All done: the default predicate passes, the stop releases.
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'none');
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir })).kind, 'none');
 
   // A task added after the done claim re-opens the goal on the next evaluation.
   await writeIndexMd(dir, [
     '|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|',
     '|TASK-002|fresh scope|P1|M|ready|-|-|tasks/TASK-002.md|',
   ]);
-  const result = await evaluateHandoffCursor({ projectRoot: dir });
+  const result = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });
   assert.equal(result.kind, 'block');
   assert.match(result.reason, /TASK-002/);
 
@@ -321,16 +321,16 @@ test('GC-09 an unchanged task snapshot accrues toward the stall cap; the release
   await writeRunMd(dir, { Phase: 'I3', Cursor: 'stuck', Next: 'same step' });
   await writeIndexMd(dir, ['|TASK-001|a|P1|M|ready|-|-|tasks/TASK-001.md|']);
 
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'block'); // 1
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'block'); // 2
-  const third = await evaluateHandoffCursor({ projectRoot: dir });                  // 3 > cap
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir })).kind, 'block'); // 1
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir })).kind, 'block'); // 2
+  const third = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });                  // 3 > cap
   assert.equal(third.kind, 'advisory');
   assert.match(third.systemMessage, /stalled/);
   // FS-05: the liveness release is unfinished, not completed — the durable
   // `Paused: yes` marker is persisted (Phase untouched) and the gate stands down
   // (paused advisory) until an explicit resume.
   assert.match(await fsp.readFile(path.join(dir, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8'), /^Paused: yes$/m);
-  const paused = await evaluateHandoffCursor({ projectRoot: dir });
+  const paused = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });
   assert.equal(paused.kind, 'advisory');
   assert.match(paused.systemMessage, /PAUSED/);
 
@@ -339,7 +339,7 @@ test('GC-09 an unchanged task snapshot accrues toward the stall cap; the release
   // resets and the gate blocks again instead of staying released.
   await writeRunMd(dir, { Phase: 'I3', Cursor: 'stuck', Next: 'same step' });
   await writeIndexMd(dir, ['|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|']);
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'block');
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir })).kind, 'block');
 });
 
 test('GC-09b the same failing task releases after maxAttemptsPerFailure; the release pauses the run; progress after an explicit resume resets the counter', async (t) => {
@@ -350,8 +350,8 @@ test('GC-09b the same failing task releases after maxAttemptsPerFailure; the rel
 
   // Default maxAttemptsPerFailure = 2 (orchestration.maxAttemptsPerFailure reader).
   const failing = { completionKind: 'block' };
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir, ...failing })).kind, 'block');
-  const second = await evaluateHandoffCursor({ projectRoot: dir, ...failing });
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir, ...failing })).kind, 'block');
+  const second = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir, ...failing });
   assert.equal(second.kind, 'advisory');
   assert.match(second.systemMessage, /TASK-001/);
   assert.match(second.systemMessage, /maxAttemptsPerFailure/);
@@ -366,7 +366,7 @@ test('GC-09b the same failing task releases after maxAttemptsPerFailure; the rel
     '|TASK-001|a|P1|M|in_progress|-|-|tasks/TASK-001.md|',
     '|TASK-002|b|P2|M|ready|-|-|tasks/TASK-002.md|',
   ]);
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir, ...failing })).kind, 'block');
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir, ...failing })).kind, 'block');
 });
 
 // ─── GC-07: quota / rate limit → resumable PAUSED, never COMPLETED ──────────
@@ -389,7 +389,12 @@ test('GC-07b quota signal releases the stop, marks the cursor PAUSED, never repo
     copyRuntime(dir, name);
   }
   await fsp.writeFile(path.join(dir, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'), '', 'utf8');
-  await writeRunMd(dir, { Phase: 'I3', Cursor: 'wave 2', Next: 'wave 3' });
+  await writeRunMd(dir, { RunId: 'quota-run', Phase: 'I3', Cursor: 'wave 2', Next: 'wave 3' });
+  const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+  await bindHandoffRun({ projectRoot: dir, sessionId: 'sess-quota', taskInstanceId: 'quota-task', routeGeneration: 'quota-generation', runId: 'quota-run' });
+  const routeDir = path.join(dir, '.ukit/storage/cache/route-state');
+  await fsp.mkdir(routeDir, { recursive: true });
+  await fsp.writeFile(path.join(routeDir, 'sess-quota.json'), JSON.stringify({ sessionId: 'sess-quota', taskInstanceId: 'quota-task', routeGeneration: 'quota-generation', handoffRunId: 'quota-run' }));
 
   const transcriptPath = path.join(dir, 'transcript.jsonl');
   await fsp.writeFile(transcriptPath, `${JSON.stringify({
@@ -415,6 +420,18 @@ test('GC-07b quota signal releases the stop, marks the cursor PAUSED, never repo
   assert.match(runMd, /^Paused: yes$/m);
   assert.match(runMd, /^Phase: I3$/m);
   assert.equal(runCursorPaused(runMd), true);
+});
+
+test('quota does not modify a cursor without ownership evidence', async (t) => {
+  const dir = await makeSandbox(t);
+  const { runStopCoordinator } = await importCoordinator();
+  await writeRunMd(dir, { Phase: 'I3', Cursor: 'old run', Next: 'continue' });
+  const before = await readRunMd(dir);
+  const { merged } = await runStopCoordinator({ projectRoot: dir,
+    payload: { hook_event_name: 'Stop', session_id: 'different-session', error: { message: '429 rate limit' } } });
+  assert.equal(merged.terminalOutcome, 'WAIT_FOR_APPROVAL');
+  assert.match(merged.systemMessage, /ownership UNKNOWN/);
+  assert.equal(await readRunMd(dir), before);
 });
 
 test('GC-07d ordinary text mentioning rate limit / 429 does not pause a run', async (t) => {
@@ -519,12 +536,12 @@ test('GC-03c agents:none-running: empty registry passes; an active claim fails; 
   await writeRunMd(dir, { Phase: 'done', Next: '-', ExitPredicate: 'agents:none-running' });
 
   // No claims registry at all → none running → release.
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'none');
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir })).kind, 'none');
 
   // An active claim within its TTL → term unmet → block with a clear reason.
   const { acquireTaskClaim } = await importResumable();
   await acquireTaskClaim(dir, 'TASK-001', { owner: 'runner-A', now: Date.now() });
-  const blocked = await evaluateHandoffCursor({ projectRoot: dir });
+  const blocked = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });
   assert.equal(blocked.kind, 'block');
   assert.match(blocked.reason, /agents:none-running/);
   assert.match(blocked.reason, /active task claim/);
@@ -532,7 +549,7 @@ test('GC-03c agents:none-running: empty registry passes; an active claim fails; 
   // Corrupt registry is UNKNOWN → unmet (never a pass, never a crash).
   const claimsPath = path.join(dir, '.ukit', 'storage', 'runs', 'claims.json');
   await fsp.writeFile(claimsPath, '{not json', 'utf8');
-  const corrupt = await evaluateHandoffCursor({ projectRoot: dir });
+  const corrupt = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });
   assert.equal(corrupt.kind, 'block');
   assert.match(corrupt.reason, /unreadable/);
 });
@@ -542,7 +559,7 @@ test('GC-03d verify:pass: newest verification receipt governs; no receipt or a f
   const { evaluateHandoffCursor } = await importCoordinator();
   await writeRunMd(dir, { Phase: 'done', Next: '-', ExitPredicate: 'verify:pass' });
 
-  const noLedger = await evaluateHandoffCursor({ projectRoot: dir });
+  const noLedger = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });
   assert.equal(noLedger.kind, 'block');
   assert.match(noLedger.reason, /verify:pass/);
 
@@ -555,7 +572,7 @@ test('GC-03d verify:pass: newest verification receipt governs; no receipt or a f
       { ts: 2, kind: 'verification', success: true, command: 'yarn vitest run', verdict: { kind: 'test-verified' } },
     ],
   })}\n`, 'utf8');
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'none');
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir })).kind, 'none');
 
   // A NEWER failed verification receipt governs — the term goes unmet again.
   await fsp.writeFile(ledgerFile, `${JSON.stringify({
@@ -564,7 +581,7 @@ test('GC-03d verify:pass: newest verification receipt governs; no receipt or a f
       { ts: 2, kind: 'verification', success: false, command: 'yarn vitest run', verdict: { kind: 'failed' } },
     ],
   })}\n`, 'utf8');
-  const failed = await evaluateHandoffCursor({ projectRoot: dir });
+  const failed = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });
   assert.equal(failed.kind, 'block');
   assert.match(failed.reason, /last verification failed/);
 });
@@ -581,7 +598,7 @@ test('GC-03e verify:pass: an UNPROVEN (masked-pipe) receipt is unmet but never r
       { ts: 2, kind: 'verification', success: false, exitStatusUnproven: true, command: 'yarn vitest run 2>&1 | tail', verdict: { kind: 'unproven' } },
     ],
   })}\n`, 'utf8');
-  const unproven = await evaluateHandoffCursor({ projectRoot: dir });
+  const unproven = await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir });
   assert.equal(unproven.kind, 'block');
   assert.match(unproven.reason, /last verification unproven/);
   assert.doesNotMatch(unproven.reason, /last verification failed/);
@@ -623,7 +640,13 @@ test('GC-INT an in-flight cursor without quota signals still blocks via the hand
     copyRuntime(dir, name);
   }
   await fsp.writeFile(path.join(dir, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'), '', 'utf8');
-  await writeRunMd(dir, { Phase: 'I3', Cursor: 'wave 1 done', Next: 'wave 2 batch 1' });
+  copyRuntime(dir, 'handoff-provenance.mjs');
+  await writeRunMd(dir, { RunId: 'int-run', Phase: 'I3', Cursor: 'wave 1 done', Next: 'wave 2 batch 1' });
+  const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+  await bindHandoffRun({ projectRoot: dir, sessionId: 'sess-goal', taskInstanceId: 'int-task', routeGeneration: 'int-generation', runId: 'int-run' });
+  const routeDir = path.join(dir, '.ukit/storage/cache/route-state');
+  await fsp.mkdir(routeDir, { recursive: true });
+  await fsp.writeFile(path.join(routeDir, 'sess-goal.json'), JSON.stringify({ sessionId: 'sess-goal', taskInstanceId: 'int-task', routeGeneration: 'int-generation', handoffRunId: 'int-run' }));
 
   const result = spawnSync(
     process.execPath,
@@ -667,7 +690,7 @@ test('GC-14 queued work from another goal (docs/TASKS.md) neither blocks nor ext
   await fsp.writeFile(path.join(dir, 'docs', 'TASKS.md'), '# Tasks\n\n- [ ] Ready for AI: unrelated feature from another goal\n', 'utf8');
   await fsp.mkdir(path.join(dir, 'docs', 'AI_HANDOFF', 'tasks'), { recursive: true });
 
-  assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'none');
+  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir })).kind, 'none');
 });
 
 test('GC-15 a completed goal stops exactly once and never restarts; a blocked task prevents completion', async () => {
@@ -688,7 +711,7 @@ test('GC-16 a finalized done cursor releases on every evaluation (no repeated wa
   await writeRunMd(dir, { Phase: 'done', Next: '-' });
   await writeIndexMd(dir, ['|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|']);
   for (let i = 0; i < 3; i += 1) {
-    assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'none');
+    assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: dir })).kind, 'none');
   }
   assert.match(await readRunMd(dir), /Phase: done/);
 });

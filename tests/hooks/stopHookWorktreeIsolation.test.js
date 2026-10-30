@@ -13,7 +13,22 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
-const RUN_MD = 'Command: handoff-fullstack\nGoal: g\nPhase: I3\nCursor: c1\nNext: do step 2\n';
+const RUN_MD_FN = (id) => `Command: handoff-fullstack\nRunId: ${id}\nGoal: g\nPhase: I3\nCursor: c1\nNext: do step 2\n`;
+
+
+// Cursor ownership is proven by a durable binding + the session's route sidecar, never by the cursor text alone.
+const OWNER = 'sess-owner';
+const RUN_ID = `handoff-${'e'.repeat(64)}`;
+function bindOwner(root, runtimeDir) {
+  const script = `import(${JSON.stringify(path.join(runtimeDir, 'handoff-provenance.mjs'))}).then(async (m) => {
+    await m.bindHandoffRun({ projectRoot: ${JSON.stringify(root)}, runId: ${JSON.stringify(RUN_ID)}, sessionId: ${JSON.stringify(OWNER)}, taskInstanceId: 'task-owned', routeGeneration: 'gen-owned' });
+  })`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`bindOwner: ${r.stderr}`);
+  const dir = path.join(root, '.ukit', 'storage', 'cache', 'route-state');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${OWNER}.json`), JSON.stringify({ sessionId: OWNER, taskInstanceId: 'task-owned', routeGeneration: 'gen-owned', handoffRunId: RUN_ID }));
+}
 
 let sandbox;
 let primary;
@@ -38,7 +53,7 @@ function initRepo(dir) {
 }
 
 function stop(cwd, extra = {}) {
-  const payload = { hook_event_name: 'Stop', session_id: `s-${sess += 1}`, cwd, ...extra };
+  const payload = { hook_event_name: 'Stop', session_id: OWNER, cwd, ...extra };
   const spawnCwd = typeof cwd === 'string' && fs.existsSync(cwd) ? cwd : primary;
   const r = spawnSync(process.execPath, [path.join(primary, '.claude', 'ukit', 'runtime', 'stop-coordinator.mjs'), '--evaluate-stop'], {
     cwd: spawnCwd,
@@ -57,12 +72,13 @@ beforeEach(() => {
   initRepo(primary);
   const dir = path.join(primary, '.claude', 'ukit', 'runtime');
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs']) {
+  for (const f of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'handoff-provenance.mjs']) {
     fs.copyFileSync(path.join(RUNTIME, f), path.join(dir, f));
   }
   fs.writeFileSync(path.join(dir, 'execution-ledger.mjs'), '', 'utf8');
   fs.mkdirSync(path.join(primary, 'docs', 'AI_HANDOFF'), { recursive: true });
-  fs.writeFileSync(path.join(primary, 'docs', 'AI_HANDOFF', 'RUN.md'), RUN_MD, 'utf8');
+  fs.writeFileSync(path.join(primary, 'docs', 'AI_HANDOFF', 'RUN.md'), RUN_MD_FN(RUN_ID), 'utf8');
+  bindOwner(primary, dir);
   // Linked worktree + an unrelated repo; neither has a handoff cursor. RUN.md and the
   // runtime stay untracked/ignored in primary so the worktree checkout is clean.
   worktree = path.join(sandbox, 'wt-hotfix');
@@ -96,7 +112,7 @@ describe('stop hook: worktree isolation of the handoff cursor', () => {
 
   it('a worktree with its own non-terminal RUN.md is enforced from ITS cursor', () => {
     fs.mkdirSync(path.join(worktree, 'docs', 'AI_HANDOFF'), { recursive: true });
-    fs.writeFileSync(path.join(worktree, 'docs', 'AI_HANDOFF', 'RUN.md'), RUN_MD.replace('do step 2', 'worktree step'), 'utf8');
+    fs.writeFileSync(path.join(worktree, 'docs', 'AI_HANDOFF', 'RUN.md'), RUN_MD_FN(RUN_ID).replace('do step 2', 'worktree step'), 'utf8');
     const out = stop(worktree);
     expect(out.decision).toBe('block');
     expect(out.reason).toContain('worktree step');
@@ -121,7 +137,7 @@ describe('stop hook: worktree isolation of the handoff cursor', () => {
     const resume = (cwd) => spawnSync('bash', [path.join(hooks, 'handoff-resume.sh')], {
       cwd,
       env: { ...process.env, CLAUDE_PROJECT_DIR: primary },
-      input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', session_id: 'r1', cwd }),
+      input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', session_id: OWNER, cwd }),
       encoding: 'utf8',
       timeout: 20_000,
     }).stdout;
@@ -131,6 +147,6 @@ describe('stop hook: worktree isolation of the handoff cursor', () => {
 
   it('never modifies the primary RUN.md', () => {
     stop(worktree);
-    expect(fs.readFileSync(path.join(primary, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8')).toBe(RUN_MD);
+    expect(fs.readFileSync(path.join(primary, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8')).toBe(RUN_MD_FN(RUN_ID));
   });
 });

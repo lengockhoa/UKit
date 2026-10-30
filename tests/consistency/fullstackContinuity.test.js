@@ -20,7 +20,15 @@ const hookSource = fs.readFileSync(HOOK, 'utf8');
 
 let sandbox;
 
-function writeRun(lines) {
+async function writeRun(lines) {
+  const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+  const runId = `handoff-${'a'.repeat(64)}`;
+  await bindHandoffRun({ projectRoot: sandbox, runId, sessionId: 'owned', taskInstanceId: 'task-owned', routeGeneration: 'task-owned' });
+  const routeDir = path.join(sandbox, '.ukit/storage/cache/route-state');
+  fs.mkdirSync(routeDir, { recursive: true });
+  fs.writeFileSync(path.join(routeDir, 'owned.json'), JSON.stringify({ sessionId: 'owned', taskInstanceId: 'task-owned', routeGeneration: 'task-owned', handoffRunId: runId }));
+  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit/runtime'), path.join(sandbox, '.claude/ukit/runtime'), { recursive: true });
+  lines = [`RunId: ${runId}`, ...lines];
   const dir = path.join(sandbox, 'docs', 'AI_HANDOFF');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'RUN.md'), `${lines.join('\n')}\n`, 'utf8');
@@ -32,7 +40,7 @@ function runHook(source) {
   const hookPath = path.join(hookDir, 'handoff-resume.sh');
   fs.copyFileSync(HOOK, hookPath);
   const result = spawnSync('bash', [hookPath], {
-    input: JSON.stringify({ source, cwd: sandbox }),
+    input: JSON.stringify({ source, cwd: sandbox, session_id: 'owned' }),
     env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
     encoding: 'utf8',
     timeout: 20_000,
@@ -70,8 +78,8 @@ describe('resume hook routes pending_review to review, not implementation (text)
 });
 
 describe('resume hook output (behaviour, real template hook)', () => {
-  it('compact resume does not tell the agent to skip pending_review', () => {
-    writeRun(RUN_LINES);
+  it('compact resume does not tell the agent to skip pending_review', async () => {
+    await writeRun(RUN_LINES);
     const { status, stdout } = runHook('compact');
     expect(status).toBe(0);
     expect(stdout).toContain('UKIT HANDOFF RESUME');
@@ -79,8 +87,8 @@ describe('resume hook output (behaviour, real template hook)', () => {
     expect(stdout).toMatch(/pending_review[^\n]*review/i);
   });
 
-  it('compact resume carries the current task and retry fingerprint without a full reread', () => {
-    writeRun([
+  it('compact resume carries the current task and retry fingerprint without a full reread', async () => {
+    await writeRun([
       ...RUN_LINES,
       'Acceptance: resume lines route pending_review to review',
       'CurrentTask: TASK-007',
@@ -95,8 +103,8 @@ describe('resume hook output (behaviour, real template hook)', () => {
     expect(stdout).toMatch(/only the (active phase|section for the active phase)/i);
   });
 
-  it('startup stays notice-only and still does not order a resume', () => {
-    writeRun(RUN_LINES);
+  it('startup stays notice-only and still does not order a resume', async () => {
+    await writeRun(RUN_LINES);
     const { stdout } = runHook('startup');
     expect(stdout).toContain('belongs to an earlier session');
     expect(stdout).not.toContain('UKIT HANDOFF RESUME');

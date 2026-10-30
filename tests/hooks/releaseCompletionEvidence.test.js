@@ -27,6 +27,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(tmp, '.claude', 'ukit', 'index'), { recursive: true });
   fs.mkdirSync(path.join(tmp, '.claude', 'skills'), { recursive: true });
   fs.copyFileSync(CATALOG, path.join(tmp, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+  fs.cpSync(path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime'), path.join(tmp, '.claude', 'ukit', 'runtime'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: '@x/pkg', version: '1.0.1' }));
   g('init', '-q', '-b', 'main'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 'n');
   fs.appendFileSync(path.join(tmp, '.git', 'info', 'exclude'), '.claude/\n.ukit/\n');
@@ -104,15 +105,15 @@ describe('release completion evidence', () => {
     await deliver();
     expect((await gate()).complete).toBe(true);
   });
-  it('CASE B: already-published version is reconciled by prefer-online view without another publish', async () => {
+  it('CASE B: registry state without attributable publication remains unproven without republishing', async () => {
     await edit();
     await bash('git commit --allow-empty -m reconcile', g('commit', '--allow-empty', '-m', 'reconcile'));
     await bash('git push origin main', g('push', 'origin', 'main'), 0);
     await bash('git ls-remote origin refs/heads/main', g('ls-remote', 'origin', 'refs/heads/main'));
     await bash('git status --porcelain', '');
     await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
-    expect((await gate()).complete).toBe(true);
-    expect((await gate()).complete).toBe(true); // same task, unchanged state, stable verdict
+    expect((await gate()).missingEvidence).toContain('release-publication');
+    expect((await gate()).missingEvidence).toContain('release-publication'); // stable, without another publish
   });
   it('R03: registry serving another version blocks', async () => {
     await deliver({ view: '1.0.0\n' });
@@ -337,13 +338,29 @@ describe('plain publish prompts create and keep the registry obligation (resolve
     const done = await gate();
     expect({ m: done.missingEvidence, c: done.complete }).toEqual({ m: [], c: true });
   });
-  it('publication-only operation-verification correlates owned registry proof, not a missing generic goal', async () => {
+  it('a task-owned registry observation alone does not prove this task published', async () => {
+    route('npm publish the package');
+    await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
+    const result = await gate();
+    expect(result.complete).not.toBe(true);
+    expect(result.missingEvidence).toContain('release-publication');
+  });
+  it('an unrelated package publication cannot prove this candidate was published', async () => {
+    route('npm publish the package');
+    await bash('npm publish /other/package', '+ @other/pkg@1.0.1', 0);
+    await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+  it('publication-only operation-verification requires owned action and registry proof', async () => {
     route('npm publish the package');
     expect(state.routeSummary.executionContract.publication).toBe(true);
     expect(state.routeSummary.executionContract.operationGoal).toBeFalsy();
     // Legacy/recipe-enriched contract can still retain this class after publication became the owner.
     state.routeSummary.executionContract.completionEvidence.push('operation-verification');
     expect((await gate()).missingEvidence).toContain('operation-verification');
+    await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+    await bash('npm publish', '+ @x/pkg@1.0.1', 0);
     await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
     const done = await gate();
     expect(done.missingEvidence).not.toContain('operation-verification');

@@ -201,9 +201,9 @@ const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || ''
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
 (async () => {
-// BEGIN GENERATED SEMANTIC ENGINE sha256=914a1f777384deec2f0c27b74e66346855c752f09e8662ccb7f307086088555c
+// BEGIN GENERATED SEMANTIC ENGINE sha256=436a0d9c586c1da4d418cfa8bfd377fa45471885fc5ff0ed471b0f6a7b342088
 // Canonical task semantics; intent never grants authorization or proves completion.
-const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:092abf191252a5a8f601b66235084726e76c2757b6875cfe5a5243dbbc6f9f6c';
+const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:287d478b06a81ac1f9fcc1c53fd00217ab13bf6af53aca3bd662df0989e30b5e';
 
 function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -285,7 +285,8 @@ function analyzeTaskIntent({ promptText = '', targetFile = '', taskInstanceId = 
   }
   for (const span of [...spans].reverse()) {
     const approvalPending = span.condition && /\b(?:approv\w*|permission|authori[sz]\w*)\b/.test(span.condition);
-    if (span.context === 'quotation' || span.context === 'description' || approvalPending || deferredSpans.has(span)) {
+    const evidenceStatement = /^\s*git\s+commit\s*(?:\/|va)\s*github\s+release\s+khong\s+(?:duoc tinh la hoan thanh|phai\s+(?:la\s+)?(?:san pham\s+)?(?:hoan tat|hoan thanh))\s*[.!]?\s*$/.test(foldIntent(span.raw));
+    if (span.context === 'quotation' || span.context === 'description' || approvalPending || deferredSpans.has(span) || evidenceStatement) {
       // Retain the prefix before a comma-introduced postfix repair condition.
       // Leading conditions and otherwise consequences are masked in full.
       const prefix = deferredSpans.has(span) && !/^(?:\s*)(?:if|neu|only if|only when|otherwise)\b/.test(foldIntent(span.raw))
@@ -412,9 +413,13 @@ function publicationScope(promptText = '') {
     const bullet = /^\s*(?:[-*•]|\d+[.)])\s+/.test(line);
     if (!bullet) prohibitionBlock = PUBLISH_ORDER_NEGATOR.test(line) && /:\s*$/.test(line);
     for (const clause of line.split(/;|\.\s+|\bthen\b|\bbut\b|\binstead\b/)) {
+      // A temporary restriction pending prerequisites is not a task-wide prohibition.
+      // This classification does not authorize execution or establish those prerequisites.
       let negated = bullet && prohibitionBlock;
       for (const raw of clause.split(/,|\band\b|\bor\b|\bnor\b/)) {
         const item = raw.replace(/^[\s*•-]+/, '').trim();
+        if (/\b(?:do not|don't|must not|not yet)\b[^,]*\b(?:publish|publication|release)\b[^,]*\b(?:while|until|before)\b/.test(item)
+          || /\b(?:publish|publication|release)\b[^,]*\b(?:must not|not yet)\b[^,]*\b(?:until|before|while)\b/.test(item)) continue;
         if (PUBLISH_ORDER_NEGATOR.test(item)) negated = true;
         else if (/^(?:please\s+|now\s+|also\s+)*(?:run|execute|perform|chay)\s+\S/.test(item)) negated = false;
         if (negated && /\b(?:release|publish|publication)\b/.test(item)) prohibited = true;
@@ -4112,16 +4117,64 @@ function applyTaskSemantics(contract, semantic) {
     ? null
     : String(sessionCandidate).trim() || null;
 
-  // Per-session sidecar next to the shared single-slot state: a concurrent session routing
-  // after this one overwrites the shared file, and this session's Stop would then see a
-  // foreign owner and report its route as lost. Best-effort — the shared write is authoritative.
-  async function persistRouteState(text) {
+  // Compare the observed session route under the lock before ordinary writes.
+  // Handoff writes use their separate authority-locked commit protocol.
+  const sessionRoutePath = sessionId && path.join(projectRoot, '.ukit/storage/cache/route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`);
+  async function readRouteVersion() {
+    try {
+      const bytes = await fsp.readFile(sessionRoutePath, 'utf8');
+      const route = JSON.parse(bytes);
+      if (!route || route.sessionId !== sessionId || !route.taskInstanceId) throw new Error('invalid session route');
+      return bytes;
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw new Error('existing session route unavailable');
+    }
+  }
+  let expectedRouteVersion;
+  async function persistRouteState(text, recoveryOwner = null) {
+    if (sessionId) {
+      // The lock primitive ships beside this hook; resolve it from the hook's own install dir so a
+      // workspace whose runtime copy is absent/partial still takes the same lock (never unlocked).
+      const lockModule = path.join(process.env.HOOK_DIR || path.join(projectRoot, '.claude', 'hooks'), '..', 'ukit', 'runtime', 'async-lock.mjs');
+      const { withAsyncLock } = await import(pathToFileURL(lockModule).href);
+      const sidecar = path.join(projectRoot, '.ukit/storage/cache/route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`);
+      const result = await withAsyncLock(sidecar, {}, async () => {
+        if (recoveryOwner) {
+          let route;
+          let missing = false;
+          try { route = JSON.parse(await fsp.readFile(sidecar, 'utf8')); }
+          catch (error) { if (error.code !== 'ENOENT') throw new Error('existing session route unavailable'); missing = true; }
+          if (!missing && (!route || !route.taskInstanceId || route.sessionId !== sessionId || route.taskInstanceId !== recoveryOwner.taskInstanceId || route.routeGeneration !== recoveryOwner.routeGeneration)) {
+            throw new Error('recovery would overwrite another task route');
+          }
+        } else if (!handoffSkill && !handoffExpansion && await readRouteVersion() !== expectedRouteVersion) {
+          throw new Error('session route changed before write');
+        }
+        const persisted = await persistRouteStateLocked(text);
+        expectedRouteVersion = await readRouteVersion();
+        return persisted;
+      });
+      if (!result.ok) throw new Error(`session route lock ${result.reason}`);
+      return result.value;
+    }
+    return persistRouteStateLocked(text);
+  }
+  async function persistRouteStateLocked(text) {
     const persisted = JSON.parse(text);
     persisted.taskInstanceId = taskInstanceId;
+    // The task identity is minted on a fresh owner prompt and retained only on
+    // the router's continuation lineage. It is also the route generation.
+    persisted.routeGeneration = taskInstanceId;
     // Bounded audit metadata (short strings, additive): where this turn's task id and
     // contract came from — 'system' marks a synthetic continuation that resumed the
     // previous task instead of minting a fresh one. No consumer branches on these yet.
     persisted.taskIdOrigin = continuingTask ? (systemOriginTurn ? 'system' : 'continue') : 'fresh';
+    // A handoff binding follows only the same routed task; cached routes must
+    // never carry a prior task's run identity into a fresh owner prompt.
+    if (handoffRunId) persisted.handoffRunId = handoffRunId;
+    else if (continuingTask && previous.handoffRunId) persisted.handoffRunId = previous.handoffRunId;
+    else delete persisted.handoffRunId;
     if (continuingTask && previous.routingContext?.lastExplicitUserPromptText) {
       persisted.routingContext ||= {};
       persisted.routingContext.lastExplicitUserPromptText = previous.routingContext.lastExplicitUserPromptText;
@@ -4290,30 +4343,67 @@ function applyTaskSemantics(contract, semantic) {
       persisted.semanticProvenance = { engineVersion: analysis.engineVersion, actions: analysis.actions,
         spans: analysis.spans.map(({ raw, ...span }) => span) };
     }
+    // Persistence revision prevents byte-identical ABA; it is not ownership authority.
+    if (sessionId) persisted.routePersistenceRevision = crypto.randomUUID();
     text = JSON.stringify(persisted);
-    await writeJsonFileAtomic(statePath, text);
-    if (!sessionId) return persisted;
+    // Publication: pending marker -> shared write -> final sidecar (the commit point). We hold the sidecar
+    // lock, so no other route writer can change either file in between: when the shared write fails and the
+    // shared slot is provably unchanged, restore the previous committed sidecar instead of stranding a
+    // pending marker that would make a still-valid previous route unreadable.
+    const readOrNull = async (file) => { try { return await fsp.readFile(file, 'utf8'); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } };
+    const priorSidecar = sessionId ? await readOrNull(sessionRoutePath) : null;
+    const priorShared = sessionId ? await readOrNull(statePath) : null;
+    if (sessionId) await writeJsonFileAtomic(sessionRoutePath, JSON.stringify({ sessionId, taskInstanceId, routeGeneration: persisted.routeGeneration, routePersistenceRevision: persisted.routePersistenceRevision, routePublicationIncomplete: true }));
     try {
-      const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state');
-      await writeJsonFileAtomic(path.join(dir, `${String(sessionId).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), text);
-      if (Math.random() < 0.05) {
-        const cutoff = Date.now() - 14 * 24 * 3600 * 1000;
-        for (const name of await fsp.readdir(dir)) {
-          const file = path.join(dir, name);
-          const st = await fsp.stat(file).catch(() => null);
-          if (st && st.mtimeMs < cutoff) await fsp.rm(file, { force: true });
+      await writeJsonFileAtomic(statePath, text);
+    } catch (error) {
+      if (sessionId) {
+        let sharedNow;
+        try { sharedNow = await readOrNull(statePath); } catch { sharedNow = undefined; }
+        if (sharedNow !== undefined && sharedNow === priorShared) {
+          try {
+            if (priorSidecar === null) await fsp.rm(sessionRoutePath, { force: true });
+            else await writeJsonFileAtomic(sessionRoutePath, priorSidecar);
+          } catch { /* the pending marker stays: readers fail closed */ }
         }
       }
-    } catch {}
+      throw error;
+    }
+    // Read-back verification is only meaningful under the session sidecar lock; sessionless
+    // routers share the slot unserialized, so a newer legitimate write is not a failed one.
+    if (sessionId) {
+      const readBack = await fsp.readFile(statePath, 'utf8');
+      let foreign = false;
+      if (readBack !== text) { try { foreign = String(JSON.parse(readBack)?.sessionId || '').trim() !== sessionId; } catch {} }
+      // Another session may legitimately publish to the single shared slot right after our rename;
+      // only a same-session mismatch (or unreadable bytes) means our own write did not land.
+      if (readBack !== text && !foreign) throw new Error('shared route verification failed');
+    }
+    if (!sessionId) return persisted;
+    const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state');
+    const sidecar = path.join(dir, `${String(sessionId).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`);
+    await writeJsonFileAtomic(sidecar, text);
+    if (await fsp.readFile(sidecar, 'utf8') !== text) throw new Error('sidecar route verification failed');
     return persisted;
   }
+  expectedRouteVersion = sessionId ? await readRouteVersion() : null;
   const storedPrevious = await readJson(statePath, {});
   // The shared slot may belong to another session; recover only our owned sidecar.
-  const sidecarPrevious = sessionId && String(storedPrevious?.sessionId || '').trim() !== sessionId
+  const sessionSidecarRead = sessionId
     ? await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {})
     : {};
+  const sidecarPrevious = sessionId && String(storedPrevious?.sessionId || '').trim() !== sessionId ? sessionSidecarRead : {};
+  // Only a COMMITTED publication is a previous route: a pending marker, or a shared document whose
+  // revision the sidecar never confirmed, is an interrupted write and must not seed task continuity.
+  // Legacy state without a persistence revision keeps its old meaning.
+  const publishedPrevious = (state) => {
+    if (!sessionId || String(state?.sessionId || '').trim() !== sessionId) return true;
+    if (state.routePublicationIncomplete || sessionSidecarRead.routePublicationIncomplete) return false;
+    if (!state.routePersistenceRevision) return true;
+    return sessionSidecarRead.routePersistenceRevision === state.routePersistenceRevision;
+  };
   let previous = sessionId
-    ? [storedPrevious, sidecarPrevious].find((state) => String(state?.sessionId || '').trim() === sessionId) || {}
+    ? [storedPrevious, sidecarPrevious].find((state) => String(state?.sessionId || '').trim() === sessionId && publishedPrevious(state)) || {}
     : storedPrevious;
   const continuationPrompt = /^(?:continue|resume|keep going|go on|proceed|tiep tuc|lam tiep)(?:\s+(?:with\s+)?(?:the\s+|this\s+)?(?:previous\s+|last\s+|current\s+|same\s+)?(?:implementation\s+)?(?:task|work))?(?:\s+(?:thoi|di|đi|nhe|nao|nua|a|ha|please|pls|now|then))*\s*[.!]?$/i.test(
     extractPrompt(payload).normalize('NFD').replace(/[̀-ͯ]/g, '').trim());
@@ -4543,11 +4633,197 @@ function applyTaskSemantics(contract, semantic) {
     if (previous.routeSummary?.continuationState?.required === false) return false;
     return true;
   })();
-  const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || continuationPrompt || systemOriginTurn || guidanceTurn));
-  const taskInstanceId = continuingTask
+  const handoffSkill = payload.tool_name === 'Skill'
+    && /^(?:ukit:)?handoff-fullstack$/.test(String(payload.tool_input?.skill || ''));
+  const handoffExpansion = payload.hook_event_name === 'UserPromptExpansion'
+    && payload.expansion_type === 'slash_command'
+    && /^(?:ukit:)?handoff-fullstack$/.test(String(payload.command_name || ''));
+  const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || handoffExpansion || continuationPrompt || systemOriginTurn || guidanceTurn));
+  let taskInstanceId = continuingTask
     ? previous.taskInstanceId
     : `task-${crypto.randomBytes(16).toString("hex")}`;
+  // OMP prompt text can contain an identical heading without a command
+  // invocation, so it is not sufficient evidence for creating provenance.
+  // The Skill registration exists solely for this invocation; other skills must
+  // not reroute or overwrite the current task as if they were user prompts.
+  if (payload.tool_name === 'Skill' && !handoffSkill) process.exit(0);
+  let handoffRunId = continuingTask ? previous.handoffRunId : null;
+  const denyHandoff = (reason) => {
+    const message = `UKit handoff resume BLOCKED: ${reason}; cursor untouched.`;
+    process.stdout.write(JSON.stringify(handoffExpansion
+      ? { decision: 'block', reason: message }
+      : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: message } }));
+    process.exit(0);
+  };
+  async function denyCommittedHandoff(provenance, runId, error) {
+    try {
+      await provenance.withHandoffOwner({ projectRoot, sessionId, taskInstanceId, runId, routeGeneration: taskInstanceId }, async () => {
+        const ownership = await provenance.resolveHandoffApplicability({ projectRoot, sessionId, taskInstanceId, runId, routeGeneration: taskInstanceId });
+        if (ownership.status !== 'OWNED') throw new Error('authority unavailable');
+        denyHandoff(`committed-but-unreconciled: ${String(error.message).slice(0, 100)}. RunId ${runId}, generation ${ownership.generation}. Run /ukit:handoff-fullstack --recover-run=${runId} --generation=${ownership.generation}`);
+      });
+    } catch {}
+    denyHandoff(String(error.message).slice(0, 160));
+  }
+  if ((handoffSkill || handoffExpansion) && !sessionId) denyHandoff('missing session identity');
+  if ((handoffSkill || handoffExpansion) && sessionId) {
+    const provenance = await import(pathToFileURL(path.join(projectRoot, '.claude/ukit/runtime/handoff-provenance.mjs')).href);
+    const args = String(handoffExpansion ? payload.command_args || '' : payload.tool_input?.args || '').trim();
+    const resume = /^--resume-run=(handoff-[a-f0-9]{64})$/.exec(args);
+    const recovery = /^--recover-run=(handoff-[a-f0-9]{64}) --generation=(0|[1-9][0-9]*)$/.exec(args);
+    const adopt = /^--adopt-legacy-run=(handoff-[a-f0-9]{64})$/.exec(args);
+    if (args.includes('--recover-run') || args.includes('--generation')) {
+      if (!recovery || !Number.isSafeInteger(Number(recovery[2]))) denyHandoff('explicit recovery requires --recover-run=<RunId> --generation=<generation>');
+      if (handoffSkill) {
+        const ownership = await provenance.resolveCursorApplicability({ projectRoot, sessionId });
+        const owner = ownership.claim || ownership.binding;
+        if (ownership.status !== 'OWNED' || ownership.generation !== Number(recovery[2])
+          || owner?.runId !== recovery[1] || owner?.taskInstanceId !== taskInstanceId) {
+          denyHandoff('recovery requires a reconciled route for the committed owner');
+        }
+        process.exit(0);
+      }
+      try {
+        await provenance.withHandoffRecovery({ projectRoot, sessionId, runId: recovery[1], generation: Number(recovery[2]) }, async owner => {
+          const cursor = await fs.promises.readFile(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
+          const ids = [...cursor.matchAll(/^RunId:\s*(\S+)\s*$/gim)];
+          if (ids.length !== 1 || ids[0][1] !== recovery[1]) throw new Error('target cursor identity mismatch');
+          taskInstanceId = owner.taskInstanceId;
+          if (owner.routeGeneration !== taskInstanceId) throw new Error('unsupported recovery route generation');
+          handoffRunId = recovery[1];
+          await persistRouteState(JSON.stringify({ sessionId, ts: Date.now(), source: 'skill-router-handoff-recovery' }), owner);
+          const ownership = await provenance.resolveCursorApplicability({ projectRoot, sessionId });
+          if (ownership.status !== 'OWNED' || ownership.generation !== owner.generation) throw new Error('recovery route unavailable');
+        });
+        process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptExpansion', additionalContext: `UKit handoff recovery RunId: ${handoffRunId}; generation ${recovery[2]}. Ownership is unchanged; pause remains unchanged.` } }));
+        process.exit(0);
+      } catch (error) { await denyCommittedHandoff(provenance, recovery[1], error); }
+    }
+    if (args.includes('--adopt-legacy-run') && !adopt) {
+      denyHandoff('explicit legacy adoption requires exactly --adopt-legacy-run=<RunId>');
+    }
+    if (adopt && handoffSkill) {
+      // The model-driven Skill path never adopts: it only confirms the owner's expansion already did.
+      const ownership = await provenance.resolveCursorApplicability({ projectRoot, sessionId });
+      const owner = ownership.claim || ownership.binding;
+      if (ownership.status !== 'OWNED' || owner?.runId !== adopt[1] || owner?.taskInstanceId !== taskInstanceId || owner?.routeGeneration !== taskInstanceId) {
+        denyHandoff('legacy adoption requires the owner\'s explicit slash-command invocation');
+      }
+      handoffRunId = adopt[1];
+    } else if (adopt) {
+      // Explicit owner-invoked migration only: never reached from session start, Stop or an ordinary prompt.
+      taskInstanceId = `task-${crypto.randomBytes(16).toString('hex')}`;
+      try {
+        await provenance.adoptLegacyHandoffRun({ projectRoot, sessionId, taskInstanceId, routeGeneration: taskInstanceId, runId: adopt[1] });
+      } catch (error) {
+        denyHandoff(`legacy adoption refused: ${String(error.message).slice(0, 120)}. An interrupted adoption by this session is finished by re-invoking --adopt-legacy-run=${adopt[1]}; once the cursor carries the RunId use --resume-run=${adopt[1]}`);
+      }
+      handoffRunId = adopt[1];
+    }
+    if (!adopt && args.includes('--resume-run') && !resume) {
+      denyHandoff('an explicit user invocation with exactly --resume-run=<RunId> is required');
+    }
+    if (adopt) {
+      // Identity is committed above; the shared route publication below binds the route to it.
+    } else if (resume && handoffSkill) {
+      const ownership = await provenance.resolveCursorApplicability({ projectRoot, sessionId });
+      if (ownership.status !== 'OWNED' || !ownership.claim || ownership.claim.runId !== resume[1]
+        || ownership.claim.taskInstanceId !== taskInstanceId || ownership.claim.routeGeneration !== taskInstanceId) {
+        denyHandoff('resume requires an active claim from the current user invocation');
+      }
+      handoffRunId = resume[1];
+    } else if (resume) {
+      // A new explicit invocation is not a verified redelivery of the prior task.
+      taskInstanceId = `task-${crypto.randomBytes(16).toString('hex')}`;
+      try {
+        const cursor = await fs.promises.readFile(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
+        const ids = [...cursor.matchAll(/^RunId:\s*(\S+)\s*$/gim)];
+        if (ids.length !== 1 || ids[0][1] !== resume[1]) throw new Error('target cursor identity mismatch');
+        const current = await provenance.resolveHandoffApplicability({ projectRoot, sessionId, taskInstanceId, runId: resume[1], routeGeneration: taskInstanceId });
+        if (current.status === 'UNKNOWN') throw new Error('handoff authority unavailable');
+        // Do not publish route identity until the ownership commit succeeds.
+        // Without a verified redelivery identity, interruption may require a new
+        // explicit transfer rather than treating session identity as a retry.
+        await provenance.claimHandoffResume({ projectRoot, sessionId, taskInstanceId, runId: resume[1], routeGeneration: taskInstanceId });
+        handoffRunId = resume[1];
+      } catch (error) {
+        await denyCommittedHandoff(provenance, resume[1], error);
+      }
+    } else {
+      try {
+        let cursor;
+        try { cursor = await fs.promises.readFile(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md'), 'utf8'); }
+        catch (error) { if (error.code !== 'ENOENT') throw error; }
+        let ownsLiveCursor = false;
+        if (cursor != null) {
+          const phase = /^Phase:\s*(\S+)\s*$/im.exec(cursor)?.[1]?.toLowerCase();
+          if (!phase || !['done', 'blocked'].includes(phase)) {
+            const ownership = await provenance.resolveCursorApplicability({ projectRoot, sessionId });
+            const owner = ownership.claim || ownership.binding;
+            if (ownership.status !== 'OWNED' || !continuingTask || !handoffRunId || owner?.taskInstanceId !== taskInstanceId
+              || owner?.routeGeneration !== taskInstanceId || owner?.runId !== handoffRunId) {
+              if (handoffExpansion && ownership.status === 'UNKNOWN') {
+                const ids = [...cursor.matchAll(/^RunId:\s*(\S+)\s*$/gim)];
+                if (ids.length === 1 && /^handoff-[a-f0-9]{64}$/.test(ids[0][1])) {
+                  try {
+                    const committed = await provenance.currentHandoffRecovery({ projectRoot, sessionId, runId: ids[0][1] });
+                    denyHandoff(`committed-but-unreconciled. RunId ${ids[0][1]}, generation ${committed.generation}. Run /ukit:handoff-fullstack --recover-run=${ids[0][1]} --generation=${committed.generation}`);
+                  } catch {}
+                }
+              }
+              const legacy = await provenance.describeLegacyHandoffCursor({ runRoot: projectRoot });
+              if (legacy) throw new Error(`live cursor has no RunId (legacy run). To adopt it as this session's run, invoke /ukit:handoff-fullstack --adopt-legacy-run=${legacy.runId}`);
+              throw new Error('live cursor requires explicit --resume-run=<RunId>');
+            }
+            ownsLiveCursor = true;
+          }
+        }
+        handoffRunId ||= `handoff-${crypto.createHash('sha256').update(`${sessionId}\0${taskInstanceId}`).digest('hex')}`;
+        if (!ownsLiveCursor) await provenance.bindHandoffRun({ projectRoot, sessionId, taskInstanceId, runId: handoffRunId, routeGeneration: taskInstanceId });
+      } catch (error) { denyHandoff(String(error.message).slice(0, 360)); }
+    }
+  }
   const runtimeConfig = await loadRuntimeConfig(projectRoot);
+  if (handoffSkill || handoffExpansion) {
+    try {
+      const provenance = await import(pathToFileURL(path.join(projectRoot, '.claude/ukit/runtime/handoff-provenance.mjs')).href);
+      await provenance.withHandoffOwner({ projectRoot, sessionId, taskInstanceId, runId: handoffRunId, routeGeneration: taskInstanceId }, async () => {
+      await persistRouteState(JSON.stringify({ ...previous, sessionId, ts: Date.now(), source: 'skill-router-handoff-start' }));
+      if (handoffExpansion && handoffRunId) {
+        const ownership = await provenance.resolveCursorApplicability({ projectRoot, sessionId });
+        const owner = ownership.claim || ownership.binding;
+        if (ownership.status === 'OWNED' && owner?.taskInstanceId === taskInstanceId && owner?.runId === handoffRunId) {
+          const cursorPath = path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md');
+          const cursor = await fs.promises.readFile(cursorPath, 'utf8');
+          const cursorIds = [...cursor.matchAll(/^RunId:\s*(\S+)\s*$/gim)];
+          if (cursorIds.length !== 1 || cursorIds[0][1] !== handoffRunId) throw new Error('cursor identity changed before pause lift');
+          if (/^Paused:\s*yes\s*$/im.test(cursor)) {
+            const next = cursor.replace(/^(Paused:\s*)yes(\s*)$/im, '$1no$2');
+            if (await fs.promises.readFile(cursorPath, 'utf8') !== cursor) throw new Error('cursor changed before pause lift');
+            const tmp = `${cursorPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+            try {
+              await fs.promises.writeFile(tmp, next, { flag: 'wx' });
+              await fs.promises.rename(tmp, cursorPath);
+            } finally { await fs.promises.rm(tmp, { force: true }).catch(() => {}); }
+            if (await fs.promises.readFile(cursorPath, 'utf8') !== next) throw new Error('pause lift verification failed');
+          }
+        }
+      }
+      });
+    } catch (error) {
+      const provenance = await import(pathToFileURL(path.join(projectRoot, '.claude/ukit/runtime/handoff-provenance.mjs')).href);
+      await denyCommittedHandoff(provenance, handoffRunId, error);
+    }
+    if (handoffRunId) {
+      process.stdout.write(JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: handoffExpansion ? 'UserPromptExpansion' : 'PreToolUse',
+          additionalContext: `UKit handoff invocation RunId: ${handoffRunId}. Preserve this exact identity in RUN.md through every rewrite, cycle and resume.`,
+        },
+      }));
+    }
+    process.exit(0);
+  }
   // BL-013: the hook/bridge payload's transcript pointer (ukit-bridge.js:217,228
   // forwards transcriptPath; Claude Code payloads carry transcript_path). The
   // extractor reads a bounded tail of this file — never the whole transcript.
@@ -5118,7 +5394,7 @@ if [ -f "$THRESHOLD_SCRIPT" ]; then
   # PostToolUse call used to pay a second full node spawn for that no-op, doubling the
   # per-mutation hook latency. Tool payloads always carry tool_name; skip them.
   case "$INPUT" in
-    *'"tool_name"'*) ;;
+    *'"tool_name"'*|*'"UserPromptExpansion"'*) ;;
     *) printf '%s' "$INPUT" | CLAUDE_PROJECT_DIR="$PROJECT_ROOT" node "$THRESHOLD_SCRIPT" prompt 2>/dev/null || true ;;
   esac
 fi

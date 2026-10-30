@@ -31,13 +31,19 @@ function transcript(entries) {
 async function setup({ ledger = '', run = null, routing = null, config = null } = {}) {
   const dir = path.join(sandbox, '.claude', 'ukit', 'runtime');
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'loop-state.mjs']) {
+  for (const f of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'loop-state.mjs', 'handoff-provenance.mjs']) {
     if (fs.existsSync(path.join(RUNTIME, f))) fs.copyFileSync(path.join(RUNTIME, f), path.join(dir, f));
   }
   fs.writeFileSync(path.join(dir, 'execution-ledger.mjs'), ledger, 'utf8');
   fs.mkdirSync(path.join(sandbox, '.ukit', 'storage'), { recursive: true });
   fs.writeFileSync(path.join(sandbox, '.ukit', 'storage', 'config.json'), JSON.stringify(config || {}));
   if (run !== null) {
+    const runId = `handoff-${'d'.repeat(64)}`;
+    const { bindHandoffRun } = await import(pathToFileURL(path.join(RUNTIME, 'handoff-provenance.mjs')).href);
+    await bindHandoffRun({ projectRoot: sandbox, runId, sessionId: 'sess-1', taskInstanceId: 'task-owned', routeGeneration: 'task-owned' });
+    const routeDir = path.join(sandbox, '.ukit/storage/cache/route-state');
+    fs.mkdirSync(routeDir, { recursive: true });
+    fs.writeFileSync(path.join(routeDir, 'sess-1.json'), JSON.stringify({ sessionId: 'sess-1', taskInstanceId: 'task-owned', routeGeneration: 'task-owned', handoffRunId: runId }));
     fs.mkdirSync(path.join(sandbox, 'docs', 'AI_HANDOFF'), { recursive: true });
     fs.writeFileSync(path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'), run, 'utf8');
   }
@@ -54,8 +60,8 @@ async function stop(extra = {}, sessionId = 'sess-1') {
   return merged;
 }
 
-const RUN_LIVE = 'Command: handoff-fullstack\nGoal: g\nPhase: I3\nCursor: c1\nNext: do step 2\n';
-const RUN_PAUSED = 'Command: handoff-fullstack\nGoal: g\nPhase: I3\nCursor: spawn PAUSED by user\nNext: do NOT spawn 011 until user lifts pause\n';
+const RUN_LIVE = `RunId: handoff-${'d'.repeat(64)}\nCommand: handoff-fullstack\nGoal: g\nPhase: I3\nCursor: c1\nNext: do step 2\n`;
+const RUN_PAUSED = `RunId: handoff-${'d'.repeat(64)}\nCommand: handoff-fullstack\nGoal: g\nPhase: I3\nCursor: spawn PAUSED by user\nNext: do NOT spawn 011 until user lifts pause\n`;
 
 async function until(maxStops, extra = {}, sid = 'sess-1') {
   const out = [];
@@ -140,7 +146,7 @@ describe('PAUSED handoff is honored', () => {
     for (const source of ['compact', 'resume', 'startup']) {
       const r = spawnSync('bash', [path.join(sandbox, 'handoff-resume.sh')], {
         cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
-        input: JSON.stringify({ source, session_id: 's' }), encoding: 'utf8', timeout: 20_000,
+        input: JSON.stringify({ source, session_id: 'sess-1' }), encoding: 'utf8', timeout: 20_000,
       });
       expect(r.stdout).not.toMatch(/UKIT HANDOFF RESUME/);
       if (source !== 'startup') expect(r.stdout).toMatch(/PAUSED/);

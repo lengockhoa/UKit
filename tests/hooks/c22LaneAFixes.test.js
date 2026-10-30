@@ -208,12 +208,20 @@ describe('BUG-C22-02: handoff-resume has no sync fs inside its deadline window',
     const projectRoot = path.join(dir, 'proj');
     const runDir = path.join(projectRoot, 'docs', 'AI_HANDOFF');
     fs.mkdirSync(runDir, { recursive: true });
+    const runId = `handoff-${'c'.repeat(64)}`;
+    const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+    await bindHandoffRun({ projectRoot, runId, sessionId: 'owned', taskInstanceId: 'task-owned', routeGeneration: 'task-owned' });
+    const runtimeDir = path.join(projectRoot, '.claude/ukit/runtime');
+    fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), runtimeDir, { recursive: true });
+    const routeDir = path.join(projectRoot, '.ukit/storage/cache/route-state');
+    fs.mkdirSync(routeDir, { recursive: true });
+    fs.writeFileSync(path.join(routeDir, 'owned.json'), JSON.stringify({ sessionId: 'owned', taskInstanceId: 'task-owned', routeGeneration: 'task-owned', handoffRunId: runId }));
     fs.writeFileSync(path.join(runDir, 'RUN.md'), [
-      'Goal: cycle goal', 'Base: main', 'Phase: implement', 'Cursor: TASK-001', 'Next: do it', '',
+      `RunId: ${runId}`, 'Goal: cycle goal', 'Base: main', 'Phase: implement', 'Cursor: TASK-001', 'Next: do it', '',
     ].join('\n'));
     const result = await runHook(hookPath, {
       env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '2000' },
-      stdin: '{"source":"compact"}',
+      stdin: '{"source":"compact","session_id":"owned"}',
     });
     expect(result.timedOut).toBe(false);
     expect(result.status).toBe(0);
@@ -224,12 +232,20 @@ describe('BUG-C22-02: handoff-resume has no sync fs inside its deadline window',
     const projectRoot = path.join(dir, 'proj');
     const runDir = path.join(projectRoot, 'docs', 'AI_HANDOFF');
     fs.mkdirSync(runDir, { recursive: true });
+    const runId = `handoff-${'c'.repeat(64)}`;
+    const { bindHandoffRun } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
+    await bindHandoffRun({ projectRoot, runId, sessionId: 'owned', taskInstanceId: 'task-owned', routeGeneration: 'task-owned' });
+    const runtimeDir = path.join(projectRoot, '.claude/ukit/runtime');
+    fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), runtimeDir, { recursive: true });
+    const routeDir = path.join(projectRoot, '.ukit/storage/cache/route-state');
+    fs.mkdirSync(routeDir, { recursive: true });
+    fs.writeFileSync(path.join(routeDir, 'owned.json'), JSON.stringify({ sessionId: 'owned', taskInstanceId: 'task-owned', routeGeneration: 'task-owned', handoffRunId: runId }));
     fs.writeFileSync(path.join(runDir, 'RUN.md'), [
-      'Goal: cycle goal', 'Base: main', 'Phase: implement', 'Cursor: TASK-001', 'Next: do it', '',
+      `RunId: ${runId}`, 'Goal: cycle goal', 'Base: main', 'Phase: implement', 'Cursor: TASK-001', 'Next: do it', '',
     ].join('\n'));
     const result = await runHook(hookPath, {
       env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '2000' },
-      stdin: '{"source":"startup"}',
+      stdin: '{"source":"startup","session_id":"owned"}',
     });
     expect(result.status).toBe(0);
     expect(result.stdout).not.toContain('UKIT HANDOFF RESUME');

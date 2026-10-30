@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
@@ -54,8 +54,22 @@ function makeSandbox() {
 function writeRun(sandbox, phase) {
   fs.writeFileSync(
     path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'),
-    `Command: handoff-fullstack\nGoal: ship it\nBase: main\nPhase: ${phase}\nCursor: wave 3\nNext: run wave 3\n`,
+    `Command: handoff-fullstack\nGoal: ship it\nBase: main\nPhase: ${phase}\nCursor: wave 3\nNext: run wave 3\nRunId: c21-run\n`,
   );
+}
+
+// A live cursor is only surfaced to (or enforced on) a session that owns it: bind `sessionId`
+// as the durable owner of the sandbox run through handoff-provenance, as a real route would.
+function bindOwner(sandbox, sessionId) {
+  const runtimeUrl = pathToFileURL(path.join(sandbox, '.claude', 'ukit', 'runtime', 'handoff-provenance.mjs')).href;
+  const routeDir = path.join(sandbox, '.ukit', 'storage', 'cache', 'route-state');
+  fs.mkdirSync(routeDir, { recursive: true });
+  fs.writeFileSync(path.join(routeDir, `${sessionId}.json`), JSON.stringify({ sessionId, taskInstanceId: 'c21-task', routeGeneration: 'c21-gen', handoffRunId: 'c21-run' }));
+  const bind = spawnSync(process.execPath, ['--input-type=module', '-e',
+    `import { bindHandoffRun } from ${JSON.stringify(runtimeUrl)};
+await bindHandoffRun({ projectRoot: ${JSON.stringify(sandbox)}, sessionId: ${JSON.stringify(sessionId)}, taskInstanceId: 'c21-task', routeGeneration: 'c21-gen', runId: 'c21-run' });`],
+    { encoding: 'utf8', timeout: 10_000 });
+  assert.equal(bind.status, 0, `owner binding failed: ${bind.stderr}`);
 }
 
 function runHook(sandbox, hookName, payload, { timeoutMs = 20_000 } = {}) {
@@ -95,6 +109,7 @@ function writeConfig(sandbox, compact) {
     });
 
     writeRun(sandbox, 'I2');
+    bindOwner(sandbox, 's1');
     const live = runHook(sandbox, 'handoff-resume.sh', { source: 'startup', session_id: 's1' });
     check('handoff-resume: live phase still resumes (control)', () => {
       // v3.4.12 session-scoped contract: a live cursor from an earlier session is surfaced as a
