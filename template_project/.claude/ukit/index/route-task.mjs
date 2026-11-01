@@ -1412,11 +1412,14 @@ async function main() {
   const guidanceRefresh = Boolean(guidanceReuse) && Boolean(lastPrompt);
   if (continuingTask || guidanceRefresh) promptText = lastPrompt;
   const carryGuidanceState = (state) => {
+    if (sessionId && previousState.ownerControl?.kind === 'stop' && previousState.ownerControl.sessionId === sessionId) {
+      state.ownerControl = previousState.ownerControl;
+    }
     if (!guidanceRefresh || state.taskInstanceId !== previousState.taskInstanceId) return state;
     state.requestKey = previousState.requestKey;
     state.routingContext = { ...previousState.routingContext };
     state.routeSummary ||= {};
-    for (const key of ['executionContract', 'expectedSourceFiles', 'completionState', 'continuationState', 'executionMode']) {
+    for (const key of ['executionContract', 'expectedSourceFiles', 'expectedSourceProvenance', 'completionState', 'continuationState', 'executionMode']) {
       if (previousState.routeSummary[key] !== undefined) state.routeSummary[key] = previousState.routeSummary[key];
       else delete state.routeSummary[key];
     }
@@ -4150,7 +4153,41 @@ export async function applyRoleAdviceConsult({
 }
 
 
-function buildRouteSummary({
+const PROMPT_FILE_TOKEN_RE = /[\w@.~+-]+(?:\/[\w@.~+-]+)*\.[A-Za-z][\w]{0,9}\b/g;
+const PROMPT_DIR_TOKEN_RE = /[\w@.~+-]+(?:\/[\w@.~+-]+)*\/(?![\w@.~+-])|[\w@.~+-]+(?:\/[\w@.~+-]+)+(?![\w@.~+/-])/g;
+function promptNamesFile(promptTokens, filePath, promptDirs = []) {
+  const file = String(filePath).replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+  const base = file.split('/').pop();
+  if (promptDirs.some((dir) => file.startsWith(`${dir}/`) || file.includes(`/${dir}/`))) return true;
+  return promptTokens.some((token) => token === file
+    || (token.includes('/') && file.endsWith(`/${token}`))
+    || (token.includes('/') && token.endsWith(`/${file}`))
+    || token === base);
+}
+const DOCS_HOUSEKEEPING_PROMPT = /\b(?:docs?|documentation|readme|changelog|worklog|archive|archiving|status\s+(?:file|doc|update)|plans?|commit|tai\s*lieu|tài\s*liệu|luu\s*tru|lưu\s*trữ)\b/i;
+const CODE_CHANGE_PROMPT = /\b(?:fix|bug|implement|refactor|rewrite|add\s+(?:a\s+|an\s+|the\s+)?(?:function|feature|option|test|endpoint|handler|support)|patch|crash|error|regression|sua\s+loi|sửa\s+lỗi|them\s+tinh\s+nang|thêm\s+tính\s+năng)\b/i;
+export function deriveExpectedSourceProvenance({ promptText = '', targetFile = null, primaryTargets = [], relatedTests = [] } = {}) {
+  const valid = (list) => (Array.isArray(list) ? list : []).filter((f) => typeof f === 'string' && f.trim());
+  const promptTokens = String(promptText ?? '').replace(/\\/g, '/').toLowerCase()
+    .match(PROMPT_FILE_TOKEN_RE)?.map((t) => t.replace(/^\.\//, '')) ?? [];
+  const promptDirs = (String(promptText ?? '').replace(/\\/g, '/').toLowerCase().match(PROMPT_DIR_TOKEN_RE) ?? [])
+    .map((d) => d.replace(/^\.\//, '').replace(/\/+$/, '')).filter((d) => d && !/\.[a-z][\w]{0,9}$/.test(d));
+  const primaries = valid(primaryTargets);
+  const tests = valid(relatedTests);
+  const target = typeof targetFile === 'string' && targetFile.trim() ? targetFile : null;
+  const named = (f) => promptNamesFile(promptTokens, f, promptDirs);
+  const anchored = Boolean(target) || [...primaries, ...tests].some(named);
+  const advisory = DOCS_HOUSEKEEPING_PROMPT.test(String(promptText ?? '')) && !CODE_CHANGE_PROMPT.test(String(promptText ?? ''));
+  const entries = [];
+  if (target) entries.push({ file: target, source: 'target' });
+  for (const f of primaries) entries.push({ file: f, source: named(f) ? 'prompt' : target ? 'target' : anchored || advisory ? 'index-guess' : 'index-primary' });
+  for (const f of tests) entries.push({ file: f, source: !anchored ? (advisory ? 'index-guess' : 'index-primary') : named(f) ? 'prompt' : 'related-test' });
+  const seen = new Set();
+  const expectedSourceProvenance = entries.filter((e) => (seen.has(e.file) ? false : seen.add(e.file))).slice(0, 8);
+  return { expectedSourceFiles: expectedSourceProvenance.map((e) => e.file), expectedSourceProvenance };
+}
+
+export function buildRouteSummary({
   activeSkills = [],
   routingContext = {},
   contextRecommendation = null,
@@ -4180,11 +4217,12 @@ function buildRouteSummary({
   // files, so carry the full resolver list (target + primaryTargets + relatedTests), bounded
   // for compact route state. Absent when the route has no indexed context — the ledger then
   // falls back to its legacy any-read behaviour.
-  const expectedSourceFiles = unique([
-    ...(routingContext.targetFile ? [routingContext.targetFile] : []),
-    ...(preview.primaryTargets ?? []),
-    ...(preview.relatedTests ?? []),
-  ].filter((filePath) => typeof filePath === 'string' && filePath.trim())).slice(0, 8);
+  const { expectedSourceFiles, expectedSourceProvenance } = deriveExpectedSourceProvenance({
+    promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText,
+    targetFile: routingContext.targetFile,
+    primaryTargets: preview.primaryTargets,
+    relatedTests: preview.relatedTests,
+  });
   const primaryCommands = unique(verificationRecommendation?.commands ?? []);
   const fallbackCommands = unique(verificationRecommendation?.fallbackCommands ?? []);
   const preferredOrder = unique(
@@ -4365,7 +4403,7 @@ function buildRouteSummary({
     continuationState,
     autonomyLevel,
     continuousExecution,
-    ...(expectedSourceFiles.length > 0 ? { expectedSourceFiles } : {}),
+    ...(expectedSourceFiles.length > 0 ? { expectedSourceFiles, expectedSourceProvenance } : {}),
     intentMode: routingContext.intentMode ?? null,
     handoffFile,
     delegateHint: delegationRecommendation?.hint ?? null,
@@ -6152,6 +6190,7 @@ export function compactRouteSummary(routeSummary = null) {
     // to legacy any-read behaviour.
     ...(Array.isArray(routeSummary.expectedSourceFiles) && routeSummary.expectedSourceFiles.length > 0 ? {
       expectedSourceFiles: routeSummary.expectedSourceFiles,
+      ...(Array.isArray(routeSummary.expectedSourceProvenance) ? { expectedSourceProvenance: routeSummary.expectedSourceProvenance } : {}),
     } : {}),
     nextActionType: routeSummary.nextActionType ?? null,
     nextActionCommand: routeSummary.nextActionCommand ?? null,

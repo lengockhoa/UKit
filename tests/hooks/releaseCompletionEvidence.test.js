@@ -46,11 +46,14 @@ const gate = async () => evaluateCompletion({ state, ledger: (await readExecutio
 const edit = () => rec('Edit', { file_path: path.join(tmp, 'src/a.js') });
 const remoteLine = (sha = head()) => `${sha}\trefs/heads/main\n`;
 
-async function deliver({ view = '1.0.1\n', publishExit = 0, lsRemote = remoteLine(), status = '' } = {}) {
+const SHA = 'a'.repeat(40);
+const published = (sha = SHA) => `npm notice shasum:       ${sha}\n+ @x/pkg@1.0.1`;
+async function deliver({ view = '1.0.1\n', publishExit = 0, lsRemote = remoteLine(), status = '', sha = SHA, registrySha = SHA } = {}) {
   await edit();
   await bash('git add -A && git commit -qm x', '', 0);
   await bash('git push origin main', '', 0);
-  await bash('npm publish', '+ @x/pkg@1.0.1', publishExit);
+  await bash('npm publish', sha ? published(sha) : '+ @x/pkg@1.0.1', publishExit);
+  if (registrySha) await bash('npm view @x/pkg@1.0.1 dist.shasum', registrySha);
   await bash('npm view @x/pkg version', view);
   await bash("git rev-parse HEAD 'v1.0.1^{commit}'", `${head()}\n${head()}\n`);
   await bash('git ls-remote origin refs/heads/main', lsRemote);
@@ -360,7 +363,8 @@ describe('plain publish prompts create and keep the registry obligation (resolve
     expect((await gate()).missingEvidence).toContain('operation-verification');
     await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
     expect((await gate()).missingEvidence).toContain('release-publication');
-    await bash('npm publish', '+ @x/pkg@1.0.1', 0);
+    await bash('npm publish', published(), 0);
+    await bash('npm view @x/pkg@1.0.1 dist.shasum', SHA);
     await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
     const done = await gate();
     expect(done.missingEvidence).not.toContain('operation-verification');
@@ -390,5 +394,66 @@ describe('plain publish prompts create and keep the registry obligation (resolve
     route(prompt);
     await edit();
     expect((await gate()).missingEvidence).not.toContain('release-publication');
+  });
+});
+
+describe('publication proof is bound to the exact candidate', () => {
+  const moveTag = () => {
+    fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'src', 'other.js'), 'other'); g('add', '-f', 'src/other.js'); g('commit', '-qm', 'other');
+    g('tag', '-f', 'v1.0.1');
+  };
+  it('a publish receipt minted from the tagged candidate is accepted', async () => {
+    await deliver();
+    expect((await gate()).missingEvidence || []).not.toContain('release-publication');
+  });
+  it('a receipt for the same package/version but another candidate is not reusable proof', async () => {
+    await deliver();
+    moveTag();
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+  it('a publish from a dirty tree carries no candidate and is insufficient', async () => {
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: '@x/pkg', version: '1.0.1', dirty: true }));
+    await deliver();
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+});
+
+describe('publication proof is bound to the published artifact integrity', () => {
+  it('registry shasum equal to the publish shasum is accepted, and grants nothing by itself', async () => {
+    await deliver();
+    const r = await gate();
+    expect(r.missingEvidence || []).not.toContain('release-publication');
+    expect(state.routeSummary.executionContract.conditionalObligations).toBeUndefined();
+  });
+  it.each([
+    ['swapped artifact (registry shasum differs)', { registrySha: 'b'.repeat(40) }],
+    ['publish receipt without integrity', { sha: '' }],
+    ['no registry shasum observation', { registrySha: '' }],
+  ])('%s is rejected', async (_n, opts) => {
+    await deliver(opts);
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+  it('a later version-only view keeps the shasum binding, but a re-publish invalidates it', async () => {
+    await deliver();
+    await bash('npm view @x/pkg version', '1.0.1\n');
+    expect((await gate()).missingEvidence || []).not.toContain('release-publication');
+    await bash('npm publish', published('c'.repeat(40)));
+    await bash('npm view @x/pkg version', '1.0.1\n');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+  it.each([
+    ['another package', 'npm view @y/other@1.0.1 dist.shasum'],
+    ['another version', 'npm view @x/pkg@1.0.0 dist.shasum'],
+  ])('a shasum view of %s never binds this publication', async (_n, command) => {
+    await deliver({ registrySha: '' });
+    await bash(command, SHA);
+    await bash('npm view @x/pkg version', '1.0.1\n');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+  it('a version view of another version cannot inherit a carried shasum', async () => {
+    await deliver();
+    await bash('npm view @x/pkg@1.0.0 version', '1.0.0\n');
+    expect((await gate()).missingEvidence).toContain('release-publication');
   });
 });

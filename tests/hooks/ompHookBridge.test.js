@@ -2380,7 +2380,9 @@ describe('default export', () => {
   // session_switch added: omp 18.10.4's extension host dispatches {session_start,
   // session_switch, session_branch}; the bridge runs its idempotent orchestrator-model
   // guard on switches too (context chains stay exact-once on session_start only).
-  it('is a function that wires the 9 consumed omp events onto pi.on', () => {
+  // `input` added (P0 owner-STOP): observation-only subscription that records the host's own input order so a
+  // prompt queued before an owner STOP cannot be mistaken for a post-STOP request. It returns nothing.
+  it('is a function that wires the 10 consumed omp events onto pi.on', () => {
     const registered = [];
     const fakePi = {
       on: (eventName) => registered.push(eventName),
@@ -2392,6 +2394,7 @@ describe('default export', () => {
       [
         'before_agent_start',
         'before_subagent_spawn',
+        'input',
         'session.compacting',
         'session_compact',
         'session_start',

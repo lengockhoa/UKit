@@ -20,6 +20,8 @@ export function compactOperation(operation) {
       || operation.presentTargets.length > 256 || !operation.presentTargets.every(bounded)))) return { invalid: true };
   return { domain: operation.domain, scope: operation.scope, role: operation.role, target: operation.target,
     ...(operation.state !== undefined ? { state: operation.state } : {}),
+    ...(bounded(operation.candidate) ? { candidate: operation.candidate } : {}),
+    ...(bounded(operation.integrity) ? { integrity: operation.integrity, ...(bounded(operation.integrityFor) ? { integrityFor: operation.integrityFor } : {}) } : {}),
     ...(operation.presentTargets !== undefined ? { presentTargets: operation.presentTargets === null ? null : [...operation.presentTargets] } : {}),
     complete: operation.complete === true, ...(validRemoteSync(operation.remoteSync) ? { remoteSync: { ...operation.remoteSync } } : {}),
     ...(validGithubView(operation.github) ? { github: { ...operation.github } } : {}) };
@@ -65,11 +67,18 @@ export function foldOperationEvidence(bank = {}, receipt, ledger) {
     : (op.role === 'state' && op.domain === 'git-integrity' && receipt.success === true && op.complete === true
       && validGithubView(priorGithub) && Number.isSafeInteger(priorGithub.observedSequence)
       && priorGithub.observedSequence > lastMutation) ? { ...priorGithub } : null;
+  const own = bounded(op.integrity) && (op.role === 'mutation' || bounded(op.integrityFor));
+  const kept = !own && op.role === 'state' && op.complete === true && prior.state?.sequence > lastMutation
+    && op.state === `published:${prior.state.operation.integrityFor}`;
+  const src = own ? op : kept ? prior.state.operation : {};
+  const { integrity, integrityFor } = src;
   const proof = { success: receipt.success === true, exitStatusUnproven: receipt.exitStatusUnproven === true, sequence: receipt.sequence,
     toolUseId: receipt.toolUseId, taskInstanceId: receipt.taskInstanceId,
     sessionKey: receipt.sessionKey, operation: {
       domain: op.domain, scope: op.scope, role: op.role, target: op.target,
       ...(op.state !== undefined ? { state: op.state } : {}),
+      ...(bounded(op.candidate) ? { candidate: op.candidate } : {}),
+      ...(integrity ? { integrity, ...(integrityFor ? { integrityFor } : {}) } : {}),
       ...(op.presentTargets !== undefined ? { presentTargets: [...op.presentTargets] } : {}),
       complete: op.complete === true,
       ...(remoteSync ? { remoteSync } : {}),

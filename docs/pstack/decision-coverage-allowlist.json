@@ -113,5 +113,11 @@
     "key": "tier-lane.mjs:resolveMainTier",
     "reason": "deterministic",
     "owner": "template_project/.claude/ukit/index/tier-lane.mjs"
+  },
+  {
+    "key": "route-task.mjs:deriveExpectedSourceProvenance",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs",
+    "justification": "Pure closed-enum labeller (target|prompt|related-test|index-primary|index-guess) of index-returned files from prompt tokens, targetFile and two fixed prompt regexes; no model, fs, git or clock input. Only consumer is execution-ledger hardExpectedSourceFiles, which drops index-guess; absent provenance and index-primary stay hard (tests/index/expectedSourceProvenance.test.js). Advisory only for docs/housekeeping prompts without a code-change order."
   }
 ]

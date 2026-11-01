@@ -177,6 +177,7 @@ describe('.mjs twin output equivalence with src/ (test-plan case 1)', () => {
       for (const summary of [mirrorSummary, srcSummary]) {
         delete summary.tierLane;
         delete summary.expectedSourceFiles;
+        delete summary.expectedSourceProvenance;
         if (summary.executionContract && typeof summary.executionContract === 'object') {
           delete summary.executionContract.modelTier;
         }

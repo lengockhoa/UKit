@@ -5,7 +5,7 @@ const options = { sessionId: 'test-session', harness: 'omp' };
 describe('trusted native operation normalization', () => {
   it('registers Claude accepted and failed native callbacks through the shared recorder', () => {
     const settings = JSON.parse(fs.readFileSync('template_project/.claude/settings.json', 'utf8'));
-    const success = settings.hooks.PostToolUse.find((group) => group.matcher === 'CronDelete|CronList');
+    const success = settings.hooks.PostToolUse.find((group) => group.matcher === 'CronDelete|CronList|TaskStop|TaskOutput');
     const failure = settings.hooks.PostToolUseFailure.find((group) => group.matcher === '.*');
     expect(success.hooks[0].command).toContain('record-execution.mjs');
     expect(failure.hooks[0].command).toContain('record-execution.mjs');

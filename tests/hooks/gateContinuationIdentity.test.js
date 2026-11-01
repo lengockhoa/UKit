@@ -16,9 +16,8 @@
 //      (session + task + EXACT reason hash, TTL-bounded, single-use) consumed under a
 //      host-declared system origin;
 //   2. a marker is a correlation binding, never proof of the speaker: WITHOUT positive
-//      provenance the prompt is conservatively treated as the user's own, so a real user paste
-//      stays a genuine fresh request even with a live marker (real-user safety is claimed only
-//      for hosts that declare user origin explicitly — not for silent hosts);
+//      provenance the exact gate envelope is INERT (neither resumed nor minted as a new task —
+//      see CONTRACT CHANGE below); text that merely quotes it beside real content is a user task;
 //   3. a user-declared origin (ukit_prompt_origin=user) never consumes a marker;
 //   4. a diagnostic that only reports which configuration changed is not a config mutation
 //      (standalone or embedded), while a forward order with a relative past clause still is;
@@ -112,58 +111,82 @@ describe('completion-gate continuation turns keep task identity', () => {
     expect(verdict.complete).toBe(true);
   });
 
-  it('a real user paste of the gate text stays a fresh request even with a LIVE marker (no provenance = user, conservatively)', () => {
-    route({ session_id: 'S1', prompt: CODING });
-    const first = shared();
-    const block = gateBlock('S1');
-    // The marker is still live on disk, but the arriving prompt carries NO provenance
-    // declaration. A marker is correlation, not speaker proof: without positive
-    // provenance the turn is treated as the user's own (conservative) — the quoted
-    // text becomes the explicit prompt of a genuine fresh request.
-    route({ session_id: 'S1', prompt: block.reason });
-    const after = shared();
-    expect(after.taskInstanceId).toBeTruthy();
-    expect(after.taskInstanceId).not.toBe(first.taskInstanceId);
-    expect(after.routingContext.lastExplicitUserPromptText).toBe(block.reason);
-  });
+  // CONTRACT CHANGE (owner STOP / continuation incident, P0): the exact gate envelope is UKit's own hook
+  // output. Without bound system provenance (replayed, consumed, expired, mutated, or host-stamped "user")
+  // it is INERT: no route, no fresh task, no resume, no evidence reset. The earlier contract treated such
+  // text as a fresh user request; the incident proved that harmful (a queued/replayed continuation minted
+  // a new task after the owner STOPPED and dropped the original task's evidence). Invariants kept below:
+  // never resume without provenance, never consume the marker for a non-system origin, single use, and a
+  // user message that merely QUOTES the gate text beside real content is still a fresh request.
+  const rawState = () => fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), 'utf8');
 
-  it('the continuation marker is consumed: the same text a second time is a fresh task', () => {
+  it('exact gate text without provenance is inert: no fresh task, no resume, state untouched, marker kept', () => {
     route({ session_id: 'S1', prompt: CODING });
     const first = shared();
     const block = gateBlock('S1');
-    route({ session_id: 'S1', prompt: block.reason, ukit_prompt_origin: 'system' });
-    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
-    fs.rmSync(pendingPath(), { force: true });
+    const before = rawState();
     route({ session_id: 'S1', prompt: block.reason });
-    const again = shared();
-    expect(again.taskInstanceId).not.toBe(first.taskInstanceId);
-    expect(again.routingContext.lastExplicitUserPromptText).toBe(block.reason);
-  });
-
-  it('a user-origin prompt overrides a fresh marker: no resume, marker left for no one', () => {
-    route({ session_id: 'S1', prompt: CODING });
-    const first = shared();
-    const block = gateBlock('S1');
-    route({ session_id: 'S1', prompt: block.reason, ukit_prompt_origin: 'user' });
-    const after = shared();
-    expect(after.taskInstanceId).not.toBe(first.taskInstanceId);
-    expect(after.routingContext.lastExplicitUserPromptText).toBe(block.reason);
-    // The host said the prompt is the user's own voice: the marker must NOT be consumed
-    // (an attribution lie must not burn the binding for a later replay either).
+    expect(rawState()).toBe(before);
+    expect(shared().taskIdOrigin).toBe('fresh');
+    expect(shared().routingContext.lastExplicitUserPromptText).toBe(CODING);
     const pending = JSON.parse(fs.readFileSync(pendingPath(), 'utf8'));
     expect((pending.entries || []).some((e) => e.taskInstanceId === first.taskInstanceId)).toBe(true);
   });
 
-  it('a different gate-shaped text about the same task never resumes it (exact reason hash)', () => {
+  it('the continuation marker is single-use: a replay after consumption is inert (no new task, no second resume)', () => {
+    route({ session_id: 'S1', prompt: CODING });
+    const first = shared();
+    const block = gateBlock('S1');
+    route({ session_id: 'S1', prompt: block.reason, ukit_prompt_origin: 'system' });
+    expect(shared().taskIdOrigin).toBe('system');
+    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
+    const pending = JSON.parse(fs.readFileSync(pendingPath(), 'utf8'));
+    expect((pending.entries || []).some((e) => e.taskInstanceId === first.taskInstanceId)).toBe(false);
+    const before = rawState();
+    route({ session_id: 'S1', prompt: block.reason, ukit_prompt_origin: 'system' });
+    route({ session_id: 'S1', prompt: block.reason });
+    expect(rawState()).toBe(before);
+  });
+
+  it('a user-declared origin never consumes the marker and never mints or resumes a task', () => {
+    route({ session_id: 'S1', prompt: CODING });
+    const first = shared();
+    const block = gateBlock('S1');
+    const before = rawState();
+    route({ session_id: 'S1', prompt: block.reason, ukit_prompt_origin: 'user' });
+    expect(rawState()).toBe(before);
+    expect(shared().taskIdOrigin).toBe('fresh');
+    // The marker must NOT be consumed (an attribution lie must not burn the binding for a later replay).
+    const pending = JSON.parse(fs.readFileSync(pendingPath(), 'utf8'));
+    expect((pending.entries || []).some((e) => e.taskInstanceId === first.taskInstanceId)).toBe(true);
+    // ...so the genuine system continuation still resumes the same task afterwards.
+    route({ session_id: 'S1', prompt: block.reason, ukit_prompt_origin: 'system' });
+    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
+    expect(shared().taskIdOrigin).toBe('system');
+  });
+
+  it('a different gate-shaped text about the same task never resumes it (exact reason hash) and mints nothing', () => {
     route({ session_id: 'S1', prompt: CODING });
     const first = shared();
     const block = gateBlock('S1');
     const mutated = block.reason.replace('accepted-count=0', 'accepted-count=1');
     expect(isCompletionGateContinuationText(mutated)).toBe(true);
+    const before = rawState();
     route({ session_id: 'S1', prompt: mutated });
-    const after = shared();
-    expect(after.taskInstanceId).not.toBe(first.taskInstanceId);
-    expect(after.routingContext.lastExplicitUserPromptText).toBe(mutated);
+    route({ session_id: 'S1', prompt: mutated, ukit_prompt_origin: 'system' });
+    expect(rawState()).toBe(before);
+    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
+    expect(shared().taskIdOrigin).toBe('fresh');
+  });
+
+  it('a real request that quotes the gate text beside its own content is a fresh user task', () => {
+    route({ session_id: 'S1', prompt: CODING });
+    const first = shared();
+    const block = gateBlock('S1');
+    const own = `Log excerpt:\n${block.reason}\nNow add a retry option to src/net/client.js and a unit test`;
+    route({ session_id: 'S1', prompt: own, ukit_prompt_origin: 'user' });
+    expect(shared().taskInstanceId).not.toBe(first.taskInstanceId);
+    expect(shared().routingContext.lastExplicitUserPromptText).toBe(own);
   });
 
   it('native omp bridge metadata resumes the task even when no marker survived', () => {

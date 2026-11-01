@@ -1226,6 +1226,7 @@ items:
       - hook-block-dangerous
       - hook-handoff-model-guard
       - hook-delegation-gate-module
+      - hook-owner-stop-gate-module
       - hook-auto-prune-bash
       - hook-project-important
     # Env block is post-merged by applyGatewayResilienceEnv (TASK-011) to add managed
@@ -1418,6 +1419,20 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/observability-emit.mjs
     targetPath: .claude/hooks/observability-emit.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # Owner STOP gate: in-proc PreToolUse catch-all (`.*`) step; denies every NEW tool/spawn start for a stopped session
+  # and its delegated children. Reads route state through ukit-runtime-scripts (execution-ledger.mjs).
+  - id: hook-owner-stop-gate-module
+    type: hook
+    sourceTemplate: .claude/hooks/owner-stop-gate.mjs
+    targetPath: .claude/hooks/owner-stop-gate.mjs
     requires:
       - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup

@@ -788,8 +788,18 @@ async function realDirectoryOrAbsent(target) {
   }
 }
 
+function snapshotDeclaredSuccessors(fileCell) {
+  const m = String(fileCell ?? '').match(/(?:→|->)\s*(.*)$/s);
+  if (!m) return [];
+  const id = 'TASK-[A-Za-z0-9._-]*[A-Za-z0-9]';
+  const list = m[1].trim().replace(/[.;]+$/, '');
+  if (!new RegExp(`^${id}(?:\\s*,\\s*${id})*$`, 'i').test(list)) return [];
+  return [...new Set(list.split(',').map((x) => x.trim().toLowerCase()))];
+}
+
 function parseArchiveSnapshotStatuses(text) {
   const map = new Map();
+  const successors = new Map();
   for (const line of String(text).split('\n')) {
     const row = line.trim();
     if (!/^\|\s*TASK-/i.test(row)) continue;
@@ -798,25 +808,37 @@ function parseArchiveSnapshotStatuses(text) {
     const key = cells[0].toLowerCase();
     if (map.has(key)) return null;
     map.set(key, cells[4].toLowerCase());
+    successors.set(key, snapshotDeclaredSuccessors(cells[7]));
   }
+  Object.defineProperty(map, 'successors', { value: successors, enumerable: false });
   return map;
 }
 
-// Terminal-success under the snapshot: done, or grounded cancellation resolved by a terminal successor.
 function snapshotTaskTerminal(key, statuses, seen = new Set()) {
   if (seen.has(key)) return false;
   seen.add(key);
-  const st = statuses.get(key);
-  if (st === 'done') return true;
-  if (st !== 'cancelled_superseded') return false;
-  const root = key.replace(/-r\d+$/, '');
-  const currentRepair = BigInt(key.match(/-r(\d+)$/)?.[1] ?? '0');
-  for (const [other, ost] of statuses) {
-    if (!other.startsWith(`${root}-r`) || !/^\d+$/.test(other.slice(root.length + 2))) continue;
-    if (BigInt(other.slice(root.length + 2)) <= currentRepair) continue;
-    if (ost === 'done' || (ost === 'cancelled_superseded' && snapshotTaskTerminal(other, statuses, seen))) return true;
+  try {
+    const st = statuses.get(key);
+    if (st === 'done') return true;
+    if (st !== 'cancelled_superseded') return false;
+    const root = key.replace(/-r\d+$/, '');
+    const currentRepair = BigInt(key.match(/-r(\d+)$/)?.[1] ?? '0');
+    for (const [other, ost] of statuses) {
+      if (!other.startsWith(`${root}-r`) || !/^\d+$/.test(other.slice(root.length + 2))) continue;
+      if (BigInt(other.slice(root.length + 2)) <= currentRepair) continue;
+      if (ost === 'done' || (ost === 'cancelled_superseded' && snapshotTaskTerminal(other, statuses, seen))) return true;
+    }
+    const declared = statuses.successors?.get(key) || [];
+    return declared.length > 0
+      && declared.every((s) => s !== key && statuses.has(s) && snapshotTaskTerminal(s, statuses, seen));
+  } finally {
+    seen.delete(key);
   }
-  return false;
+}
+
+export function archiveSnapshotTaskTerminal(snapshotText, taskId) {
+  const statuses = parseArchiveSnapshotStatuses(snapshotText);
+  return statuses !== null && snapshotTaskTerminal(goalKey(taskId), statuses);
 }
 
 async function claimCycleFinalized(projectRoot, cycle, taskId) {

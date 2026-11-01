@@ -974,9 +974,9 @@ async function evalIndexAllDone(projectRoot, { goalScope = '', scopeQueue = '', 
   }
   const failing = [];
   const liveIds = new Set(scoped.map((r) => goalTaskId(r.id)));
-  const liveCls = new Map(scoped.filter((r) => indexTaskRowIsWellFormed(r.raw)).map((r) => {
+  const liveCls = buildSupersessionGraph(scoped.filter((r) => indexTaskRowIsWellFormed(r.raw)).map((r) => {
     const c = indexTaskCells(r.raw);
-    return [goalTaskId(c[0]), classifyTaskStatus((c[4] || '').toLowerCase(), c[0], liveIds)];
+    return { id: c[0], cls: classifyTaskStatus((c[4] || '').toLowerCase(), c[0], liveIds), successors: declaredSuccessors(c[7]) };
   }));
   for (const scopedRow of scoped) {
     const row = scopedRow.raw;
@@ -1004,13 +1004,23 @@ async function evalIndexAllDone(projectRoot, { goalScope = '', scopeQueue = '', 
 // another column.
 function parseIndexStatuses(text) {
   const map = new Map();
+  const entries = [];
   for (const line of String(text).split('\n')) {
     const row = line.trim();
     if (!/^\|\s*TASK-/i.test(row)) continue;
     if (!indexTaskRowIsWellFormed(row)) return null;
     const cells = indexTaskCells(row);
-    map.set(String(cells[0]).toUpperCase(), String(cells[4] || '').toLowerCase());
+    const key = String(cells[0]).toUpperCase();
+    const status = String(cells[4] || '').toLowerCase();
+    if (map.has(key) && map.get(key) !== status) {
+      const prev = classifyTaskStatus(map.get(key), key) === 'delivered';
+      map.set(key, prev ? status : map.get(key));
+    } else {
+      map.set(key, status);
+    }
+    entries.push({ id: cells[0], status, successors: declaredSuccessors(cells[7]) });
   }
+  Object.defineProperty(map, 'entries', { value: entries, enumerable: false });
   return map;
 }
 
@@ -1109,7 +1119,7 @@ async function evalFinalizedCycles(projectRoot, goalScope, scopeQueue = '', cycl
       }
       const archIds = new Set(snapshot ? [...snapshot.keys()].map(goalTaskId) : []);
       const archCls = classifyTaskStatus(status, id, archIds);
-      const archClsByKey = new Map([...(snapshot || new Map()).entries()].map(([k, st]) => [goalTaskId(k), classifyTaskStatus(st, k, archIds)]));
+      const archClsByKey = buildSupersessionGraph((snapshot?.entries || []).map((e) => ({ id: e.id, cls: classifyTaskStatus(e.status, e.id, archIds), successors: e.successors })));
       const archTerminal = archCls === 'delivered' || (archCls === 'cancelled-grounded' && groundedCancellationResolved(id, archClsByKey));
       if (!archTerminal) {
         failing.push(`${file.replace(/\.md$/i, '')}=${status || '?'}${snapshot ? ' (not in the archive INDEX snapshot)' : ' (no INDEX snapshot — run `node .claude/ukit/runtime/resumable-run.mjs archive-cycle <root> <NN>`)'}`);
@@ -1336,22 +1346,54 @@ const REVIEW_OBLIGATION_STATUSES = new Set(['pending_review', 'approved', 'appro
 // (`TASK-xxx-R1`, `-R2`, …), so a successor of any `-R<n>` row is a sibling `<root>-R<m>`
 // row with m > n; suffixes compare numerically (BigInt, like the claim runtime), so R2 does
 // not resolve R10. The root is the id with its trailing `-R<n>` stripped.
-function groundedCancellationResolved(id, clsByKey, seen = new Set()) {
+function groundedCancellationResolved(id, graph, seen = new Set()) {
   const key = goalTaskId(id);
   if (seen.has(key)) return false;
+  const rows = graph.get(key);
+  if (!rows || rows.length === 0) return false;
   seen.add(key);
+  try {
+    return rows.every((r) => r.cls === 'delivered'
+      || (r.cls === 'cancelled-grounded' && supersessionRowResolved(key, r, graph, seen)));
+  } finally {
+    seen.delete(key);
+  }
+}
+
+function supersessionRowResolved(key, row, graph, seen) {
   const root = key.replace(/-r\d+$/, '');
   const ownSuffix = key.match(/-r(\d+)$/);
   const ownNum = ownSuffix ? BigInt(ownSuffix[1]) : 0n;
   const prefix = `${root}-r`;
-  for (const [other, cls] of clsByKey) {
+  for (const other of graph.keys()) {
     if (!other.startsWith(prefix) || !/^\d+$/.test(other.slice(prefix.length))) continue;
-    const num = BigInt(other.slice(prefix.length));
-    if (num <= ownNum) continue;
-    if (cls === 'delivered') return true;
-    if (cls === 'cancelled-grounded' && groundedCancellationResolved(other, clsByKey, seen)) return true;
+    if (BigInt(other.slice(prefix.length)) <= ownNum) continue;
+    if (groundedCancellationResolved(other, graph, seen)) return true;
   }
-  return false;
+  const declared = Array.isArray(row.successors) ? row.successors : [];
+  if (declared.length === 0) return false;
+  return declared.every((s) => s !== key && graph.has(s) && groundedCancellationResolved(s, graph, seen));
+}
+
+function declaredSuccessors(fileCell) {
+  const cell = String(fileCell ?? '');
+  const m = cell.match(/(?:→|->)\s*(.*)$/s);
+  if (!m) return [];
+  const id = 'TASK-[A-Za-z0-9._-]*[A-Za-z0-9]';
+  const list = m[1].trim().replace(/[.;]+$/, '');
+  if (!new RegExp(`^${id}(?:\\s*,\\s*${id})*$`, 'i').test(list)) return [];
+  return [...new Set(list.split(',').map(goalTaskId))];
+}
+
+function buildSupersessionGraph(entries) {
+  const graph = new Map();
+  for (const e of entries) {
+    const key = goalTaskId(e.id);
+    if (!key) continue;
+    if (!graph.has(key)) graph.set(key, []);
+    graph.get(key).push({ cls: e.cls, successors: e.successors || [] });
+  }
+  return graph;
 }
 
 /** Classify one task. `allIds` = Set of lower-cased ids in the same task set (for successor grounding). */
@@ -1394,7 +1436,7 @@ function goalVerificationVerdict(ledger) {
  *
  * @param {object} [input]
  * @param {{ phase?: string, paused?: boolean } | null} [input.runCursor]
- * @param {Array<{id: string, status: string, dependsOn?: string[]}> | null} [input.tasks]
+ * @param {Array<{id: string, status: string, dependsOn?: string[], successors?: string[]}> | null} [input.tasks]
  * @param {{ verdict?: string, verified?: boolean, verify?: string } | null} [input.ledger]
  * @param {boolean|number} [input.agentsRunning]
  * @param {boolean} [input.snapshotConsistent]
@@ -1415,17 +1457,19 @@ export function deriveGoalStatus({ runCursor = null, tasks = null, ledger = null
         key: goalTaskId(t.id),
         status: String(t.status ?? '').trim().toLowerCase(),
         dependsOn: Array.isArray(t.dependsOn) ? t.dependsOn.map(goalTaskId) : [],
+        successors: Array.isArray(t.successors) ? t.successors.map(goalTaskId).filter(Boolean) : [],
       }))
     : [];
   const allKeys = new Set(list.map((t) => t.key));
   for (const t of list) t.cls = classifyTaskStatus(t.status, t.id, allKeys);
   // A dependency is satisfied by delivery, history, or a grounded cancellation whose successor
   // was delivered; approved/cancelled-without-grounds never satisfy it.
-  const deliveredKeys = new Set(list.filter((t) => t.cls === 'delivered').map((t) => t.key));
-  const doneIds = new Set(list.filter((t) => t.cls === 'delivered' || t.cls === 'history').map((t) => t.key));
-  const clsByKey = new Map(list.map((t) => [t.key, t.cls]));
-  for (const t of list) {
-    if (t.cls === 'cancelled-grounded' && groundedCancellationResolved(t.key, clsByKey)) doneIds.add(t.key);
+  const clsByKey = buildSupersessionGraph(list.map((t) => ({ id: t.key, cls: t.cls, successors: t.successors })));
+  const doneIds = new Set();
+  for (const key of clsByKey.keys()) {
+    const rowsOfKey = list.filter((t) => t.key === key);
+    if (rowsOfKey.every((t) => t.cls === 'delivered' || t.cls === 'history'
+      || (t.cls === 'cancelled-grounded' && groundedCancellationResolved(key, clsByKey)))) doneIds.add(key);
   }
   // Only a RESOLVED grounded cancellation leaves pending; an orphan one is an open obligation.
   const pending = list.filter((t) => !doneIds.has(t.key));
@@ -1521,7 +1565,7 @@ function indexTasks(indexText) {
     if (!indexTaskRowIsWellFormed(row)) return { id: '', status: 'malformed' };
     const cells = indexTaskCells(row);
     const deps = (cells[3] || '').split(',').map((d) => d.trim()).filter((d) => d && d.toLowerCase() !== 'none');
-    return { id: cells[0] || '', status: (cells[4] || '').toLowerCase(), deps };
+    return { id: cells[0] || '', status: (cells[4] || '').toLowerCase(), deps, successors: declaredSuccessors(cells[7]) };
   });
 }
 
@@ -1556,9 +1600,9 @@ function indexTaskSnapshotHash(indexText) {
 
 function firstOpenIndexTaskId(indexText) {
   const allIds = new Set(indexTaskRows(indexText).map((r) => goalTaskId(indexTaskCells(r)[0])));
-  const clsByKey = new Map(indexTaskRows(indexText).filter((r) => indexTaskRowIsWellFormed(r)).map((r) => {
+  const clsByKey = buildSupersessionGraph(indexTaskRows(indexText).filter((r) => indexTaskRowIsWellFormed(r)).map((r) => {
     const c = indexTaskCells(r);
-    return [goalTaskId(c[0]), classifyTaskStatus((c[4] || '').toLowerCase(), c[0], allIds)];
+    return { id: c[0], cls: classifyTaskStatus((c[4] || '').toLowerCase(), c[0], allIds), successors: declaredSuccessors(c[7]) };
   }));
   for (const row of indexTaskRows(indexText)) {
     const cells = indexTaskCells(row);
@@ -1777,35 +1821,58 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
     // to run them deadlocks the stop (FS-04).
     const allKeys = new Set(rows.map((t) => goalTaskId(t.id)));
     for (const t of rows) t.cls = t.status === 'malformed' ? 'malformed' : classifyTaskStatus(t.status, t.id, allKeys);
-    const clsOf = new Map(rows.map((t) => [goalTaskId(t.id), t.cls]));
+    const clsOf = buildSupersessionGraph(rows.filter((t) => t.id).map((t) => ({ id: t.id, cls: t.cls, successors: t.successors })));
     const depSatisfied = (d) => {
-      const c = clsOf.get(d);
-      if (c === 'delivered' || c === 'history') return true;
-      if (c === 'cancelled-grounded') {
-        // Satisfied once the recovery successor (if any) is delivered; with no successor row the
-        // grounded cancellation itself is terminal.
-        return groundedCancellationResolved(d, clsOf);
-      }
-      return false;
+      const dRows = clsOf.get(d);
+      if (!dRows) return false;
+      return dRows.every((r) => r.cls === 'delivered' || r.cls === 'history'
+        || (r.cls === 'cancelled-grounded' && groundedCancellationResolved(d, clsOf)));
     };
     const pending = rows.filter((t) => t.cls !== 'delivered' && t.cls !== 'history'
       && !(t.cls === 'cancelled-grounded' && groundedCancellationResolved(t.id, clsOf)));
     const planning = pending.filter((t) => t.cls === 'needs-planning');
+    const ownerObligations = pending.filter((t) => t.cls === 'cancelled-grounded');
+    const describeObligation = (t) => {
+      const succ = (t.successors || []).map((sId) => {
+        const sRows = clsOf.get(goalTaskId(sId));
+        return `${String(sId).toUpperCase()}=${sRows ? sRows.map((r) => r.cls).join('/') : 'missing'}`;
+      });
+      return `${t.id}=${t.status}${succ.length > 0 ? ` (awaiting successor(s): ${succ.join(', ')})` : ' (no resolved successor)'}`;
+    };
     // INDEX has no dependency column: the authority is the task file's `## Dependencies`
     // section. Unreadable file, unknown dependency id => fail closed (row counts as executable).
     const executable = [];
     for (const t of pending) {
       if (t.cls === 'malformed') { executable.push(t); continue; }
-      if (t.cls === 'blocked' || t.cls === 'needs-planning') continue;
+      if (t.cls === 'blocked' || t.cls === 'needs-planning' || t.cls === 'cancelled-grounded') continue;
       const deps = await readTaskFileDependencies(runRoot, t.id);
       if (deps === null) { executable.push(t); continue; }
       if (deps.every(depSatisfied)) executable.push(t);
       else if (deps.some((d) => !allKeys.has(d))) executable.push(t);
-      else if (deps.some((d) => clsOf.get(d) === 'unresolved')) executable.push(t);
+      else if (deps.some((d) => (clsOf.get(d) || []).some((r) => r.cls === 'unresolved'))) executable.push(t);
     }
     if (rows.length === 0) return { kind: 'none' };
     if (executable.length === 0) {
-      if (planning.length === 0) return { kind: 'none' }; // legacy terminal: genuinely stuck / externally blocked
+      if (planning.length === 0 && ownerObligations.length === 0) return { kind: 'none' };
+      if (ownerObligations.length > 0) {
+        const pauseSup = await markRunCursorPaused(runRoot);
+        const planningTail = planning.length > 0
+          ? [`Planner-gated row(s) also remain: ${planning.slice(0, 5).map((t) => (t.id ? `${t.id}=${t.status}` : '(malformed INDEX row)')).join(', ')} (run /ukit:handoff-create resume-gates).`]
+          : [];
+        return {
+          kind: 'advisory',
+          waitForApproval: true,
+          systemMessage: [
+            `[ukit-stop-coordinator] handoff run released UNFINISHED: Phase: blocked and no executable row remains, but ${ownerObligations.length} superseded row(s) are unresolved: ${ownerObligations.slice(0, 5).map(describeObligation).join('; ')}.`,
+            'Cancelled work cannot be executed: these are OWNER/PLANNER obligations. The run ends this stop UNFINISHED, never as completed.',
+            ...planningTail,
+            pauseSup?.ok
+              ? 'RUN.md is marked `Paused: yes` (Phase untouched): the open obligation is persisted and no resume is auto-injected.'
+              : 'WARNING: RUN.md could not be marked `Paused: yes` (write failed) — the unfinished obligation is NOT durably marked.',
+            'RESOLVE: the owner/planner must complete or re-plan each declared successor (or add the `<ID>-R<n>` recovery row / correct the INDEX File cell `→ TASK-x`), then resume explicitly with /ukit:handoff-fullstack (or clear with /ukit:handoff-clear). Nothing resumes automatically.',
+          ].join('\n'),
+        };
+      }
       // FS-04(d)/FS-05: the ONLY remaining rows are planner-gated. Defined terminal
       // outcome — release WITHOUT a completion claim and persist the durable
       // unfinished marker through the existing `Paused: yes` writer (Phase untouched,
@@ -1845,12 +1912,19 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
         'Run /ukit:handoff-create resume-gates (validator + plan review) for these tasks.',
       ]
       : [];
+    const obligationNote = ownerObligations.length > 0
+      ? [
+        '',
+        `Unresolved superseded row(s) are owner/planner obligations, NOT executable: ${ownerObligations.slice(0, 5).map(describeObligation).join('; ')}.`,
+      ]
+      : [];
     return {
       kind: 'block',
       reason: [
         `UKit handoff run: Phase: blocked, but independent in-scope work is still executable (${named}).`,
         'A blocker on one task does not end the run.',
         ...planningNote,
+        ...obligationNote,
         ...reconcileNote,
         '',
         'CONTINUE IMMEDIATELY: execute the executable row(s) above, then rewrite the run cursor.',
@@ -2175,6 +2249,44 @@ export async function detectUserInterruption(transcriptPath, {
   } finally {
     try { await handle?.close(); } catch {}
   }
+}
+
+export async function ownerStopState({ projectRoot, payload = {} } = {}) {
+  const sessionId = [payload.session_id, payload.sessionId].find((value) => typeof value === 'string' && value.trim());
+  if (!sessionId) return { active: false };
+  const safe = String(sessionId).trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+  try {
+    const route = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit/storage/cache/route-state', `${safe}.json`), 'utf8'));
+    if (String(route?.sessionId || '').trim() !== String(sessionId).trim()) return { active: false };
+    if (route.routePublicationIncomplete === true) return { active: false };
+    return route?.ownerControl?.kind === 'stop' ? { active: true, control: route.ownerControl } : { active: false };
+  } catch {
+    return { active: false };
+  }
+}
+
+export async function releaseForOwnerStop({ projectRoot, payload = {}, ownership = null } = {}) {
+  const state = await ownerStopState({ projectRoot, payload });
+  if (!state.active) return null;
+  let paused = null;
+  try {
+    const runRoot = await resolveRunRoot(projectRoot, payload?.cwd);
+    let resolved = ownership;
+    if (!resolved) {
+      try {
+        const { resolveCursorApplicability } = await import('./handoff-provenance.mjs');
+        resolved = await resolveCursorApplicability({ projectRoot, runRoot, sessionId: payload.session_id ?? payload.sessionId });
+      } catch { resolved = { status: 'UNKNOWN', reason: 'handoff provenance runtime unavailable' }; }
+    }
+    if (resolved?.status === 'OWNED') paused = await markRunCursorPaused(runRoot);
+  } catch { /* the cursor stays untouched; the stop is still released */ }
+  return {
+    released: true,
+    paused: Boolean(paused?.ok),
+    systemMessage: '[ukit-stop-coordinator] stop allowed: the owner requested STOP. No write or verification evidence is demanded and no continuation or further automatic turn is scheduled; '
+      + (paused?.ok ? 'the run cursor is marked PAUSED. ' : 'the run cursor was not changed. ')
+      + 'Unfinished work stays unfinished (nothing completed or resumed) until a new owner request.',
+  };
 }
 
 // ─── Provider quota / rate-limit pause (goal-loop liveness) ────────────────
@@ -2638,6 +2750,20 @@ export async function runStopCoordinator({
       };
     }
   } catch { /* advisory lane: detection failure never changes the stop */ }
+
+  const ownerStop = await releaseForOwnerStop({ projectRoot, payload });
+  if (ownerStop) {
+    return {
+      skip: null,
+      merged: {
+        decision: null,
+        terminalOutcome: 'WAIT_FOR_APPROVAL',
+        systemMessage: ownerStop.systemMessage,
+        policyOwner: 'owner-stop',
+        policies: ['owner-stop'],
+      },
+    };
+  }
 
   const initialInput = await stopCoordinationInput({ projectRoot, payload });
   const dedupeKey = initialInput.key;

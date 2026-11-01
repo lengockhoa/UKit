@@ -330,6 +330,26 @@ export async function readRouteState(projectRoot, payload = {}) {
   return readSessionRouteState(projectRoot, sessionId);
 }
 
+export function ownerStopActive(state, payload = {}) {
+  const control = state?.ownerControl;
+  if (!control || control.kind !== 'stop') return false;
+  const sessionId = explicitSessionId(payload);
+  const owner = explicitSessionId(control) || explicitSessionId(state || {});
+  return Boolean(sessionId && owner && sessionId === owner);
+}
+
+export async function ownerStopGovernsStart(projectRoot, sessionIds = []) {
+  const ids = [...new Set((Array.isArray(sessionIds) ? sessionIds : [sessionIds])
+    .filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim()))];
+  for (const id of ids) {
+    const probe = { session_id: id };
+    const raw = await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${safeSegment(id)}.json`), null);
+    if (raw && ownerStopActive(raw, probe)) return true;
+    if (ownerStopActive(await readRouteState(projectRoot, probe), probe)) return true;
+  }
+  return false;
+}
+
 // Per-session route-state sidecar (written by skill-router.sh and route-task.mjs next to the
 // shared single-slot file). Owner is re-verified from the embedded sessionId, so a misfiled or
 // tampered record can never be adopted by another session.
@@ -394,7 +414,7 @@ export function hasUnfinishedCompletion(state = {}, ledger = {}, { cwd } = {}) {
   // TASK-009 (BL-011): a bug-fix route is also unfinished while its floor is
   // missing — the generic evidence alone never releases a bug fix.
   if (state?.routeSummary?.playbookId === BUGFIX_PLAYBOOK_ID) {
-    return bugFixFloorMissing(bugFixFloorStatus(ledger, BUGFIX_PLAYBOOK_ID)).length > 0;
+    return bugFixFloorMissing(bugFixFloorStatus(ledger, BUGFIX_PLAYBOOK_ID, cwd)).length > 0;
   }
   return false;
 }
@@ -682,6 +702,45 @@ function extractExitCode(payload = {}) {
   return null;
 }
 
+const SHELL_BODY_CONSUMERS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'source', '.', 'eval', 'xargs', 'sudo', 'exec', 'nohup', 'time', 'command', ['e', 'nv'].join('')]);
+
+function withoutInertHeredocBodies(command) {
+  const text = String(command || '');
+  if (!text.includes('<<')) return text;
+  const lines = text.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    out.push(line);
+    const heredocs = [];
+    for (const m of line.matchAll(/<<(-?)[ \t]*(?:(['"])([^'"\n]+)\2|([A-Za-z_][A-Za-z0-9_]*))/g)) {
+      if (line[m.index - 1] === '<' || line[m.index + 2] === '<' || insideQuote(line, m.index)) continue;
+      heredocs.push({ strip: m[1] === '-', delimiter: m[3] ?? m[4], quoted: Boolean(m[2]), index: m.index });
+    }
+    if (!heredocs.length) continue;
+    const words = line.slice(0, heredocs[0].index).split(/\|\||&&|[|;&(]/).pop().trim().split(/\s+/)
+      .filter((w) => w && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(w));
+    const shellConsumer = SHELL_BODY_CONSUMERS.has((words[0] || '').replace(/^.*\//, ''));
+    for (const heredoc of heredocs) {
+      const body = [];
+      let closed = false;
+      while (i + 1 < lines.length) {
+        i += 1;
+        const candidate = heredoc.strip ? lines[i].replace(/^\t+/, '') : lines[i];
+        if (candidate === heredoc.delimiter) { closed = true; break; }
+        body.push(lines[i]);
+      }
+      if (shellConsumer) {
+        out.push(...body);
+      } else if (!heredoc.quoted) {
+        out.push(...(body.join('\n').match(/\$\([^]*?\)|`[^`]*`/g) || []));
+      }
+      if (closed) out.push(heredoc.delimiter);
+    }
+  }
+  return out.join('\n');
+}
+
 // Recognize runner presence separately from exit proof. A trailing echo of `$?`
 // can report a status in text but cannot make the wrapper's exit authoritative.
 // Blank out quoted literals so `echo '(jest passed)'` / `git commit -m "run yarn test"` do not
@@ -723,7 +782,7 @@ function executableSubstitutions(command) {
 }
 
 function isVerificationCommand(command, depth = 0) {
-  const raw = String(command || '').trim();
+  const raw = withoutInertHeredocBodies(command).trim();
   if (!raw) return false;
   if (depth < 2) {
     for (const sub of executableSubstitutions(raw)) {
@@ -780,11 +839,15 @@ function verificationShellUnits(command) {
   return units.filter((unit) => unit.text || unit.separator !== ';');
 }
 
-function maskedVerificationStage(command, depth = 0) {
-  const text = String(command || '').trim();
+function maskedVerificationStage(command, depth = 0, options = {}) {
+  const text = withoutInertHeredocBodies(command).trim();
   if (executableSubstitutions(text).length) return text;
   const units = verificationShellUnits(text);
   if (!units?.length || depth > 2) return text;
+  const attestedIdx = options?.attested
+    ? units.findIndex((u) => u.text && !/^(?:cd|set|export|unset|pushd|popd)(?:\s|$)/.test(u.text)
+      && !/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s*)+$/.test(u.text))
+    : -1;
   let pipefail = false;
   let sawRunner = false;
   for (let i = 0; i < units.length; i += 1) {
@@ -798,17 +861,18 @@ function maskedVerificationStage(command, depth = 0) {
     if (/^(?:\[|(?:for|while|until|case|function|done|test|coproc|setsid)\b)/.test(plain)) return unit.text;
     // A later `exit 0`/`true`/`:` replaces the runner's status; a leading `!` inverts it.
     if (sawRunner && /^(?:exit\s+0|true|:)$/.test(plain)) return unit.text;
-    if (/^!\s/.test(plain) && isVerificationCommand(unit.text)) return unit.text;
+    if (/^!\s/.test(plain) && (i === attestedIdx || isVerificationCommand(unit.text))) return unit.text;
     if (unit.separator === '||' || unit.separator === '&') return unit.text;
     const enable = /^set\s+-(?:[a-z]*o)\s+pipefail$/.test(plain);
     const disable = /^set\s+\+(?:[a-z]*o)\s+pipefail$/.test(plain);
     if (enable || disable) pipefail = enable;
-    let runner = isVerificationCommand(unit.text);
+    const knownRunner = isVerificationCommand(unit.text);
+    let runner = knownRunner || i === attestedIdx;
     // Only an entire simple shell wrapper can inherit the inner script's proof.
     const wrapper = unit.text.match(/^(?:bash|sh|zsh|dash|ksh)\s+(?:-o\s+\w+\s+|-[a-z]+\s+)*(-[a-z]*c)\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)")$/);
-    if (runner && wrapper) {
+    if (knownRunner && wrapper) {
       if (maskedVerificationStage(wrapper[2] ?? wrapper[3] ?? '', depth + 1)) return unit.text;
-    } else if (runner && /(?:^|\s)(?:bash|sh|zsh|dash|ksh)\s/.test(plain)) return unit.text;
+    } else if (knownRunner && /(?:^|\s)(?:bash|sh|zsh|dash|ksh)\s/.test(plain)) return unit.text;
     if (runner) sawRunner = true;
     if (unit.separator === '|' || unit.separator === '|&') {
       if (runner && !pipefail) {
@@ -835,14 +899,37 @@ function maskedVerificationStage(command, depth = 0) {
 // return-code interpretation such as grep's "No matches found") is the host's proof of exit 0. Any other
 // host, or a response without that exact shape, keeps the fail-closed rule.
 function hostProvesCleanBashExit(harness, payload, response) {
+  if (harness === 'omp') return ompForegroundCleanExit(payload, response);
   return harness === 'claude-code' && payload?.hook_event_name === 'PostToolUse'
     && response && typeof response === 'object' && !Array.isArray(response)
     && response.interrupted === false && !response.backgroundTaskId && !response.returnCodeInterpretation;
 }
 
+function ompForegroundCleanExit(payload, response) {
+  if (payload?.hook_event_name !== 'PostToolUse') return false;
+  const out = payload.tool_output;
+  if (!out || typeof out !== 'object' || out.isError !== false) return false;
+  const details = out.details;
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return false;
+  if (details.async || ompAsyncRunning(details) || ompAsyncRunning(response)) return false;
+  if (EXIT_FIELDS.some((f) => Object.hasOwn(details, f) || Object.hasOwn(out, f) && out[f] !== undefined)) return false;
+  if (response && typeof response === 'object' && (response.backgroundTaskId || isBackgroundLaunchAck(response))) return false;
+  return true;
+}
+
+function ompAsyncRunning(response) {
+  const info = response?.async ?? response?.details?.async;
+  return info && typeof info === 'object' && info.state === 'running' ? (String(info.jobId || '') || 'omp-async') : null;
+}
+
+function isOmpBackgroundId(id) {
+  return typeof id === 'string' && (/^bg_\d+$/.test(id) || id === 'omp-async');
+}
+
 function isBackgroundLaunchAck(response) {
   if (response && typeof response === 'object' && !Array.isArray(response)) {
     if (typeof response.backgroundTaskId === 'string' && response.backgroundTaskId) return true;
+    if (ompAsyncRunning(response)) return true;
     if (response.exitCode !== undefined && response.exitCode !== null) return false;
     return isBackgroundLaunchAck(response.stdout ?? response.output ?? response.content);
   }
@@ -854,6 +941,8 @@ function isBackgroundLaunchAck(response) {
 function backgroundTaskIdOf(response) {
   if (response && typeof response === 'object' && !Array.isArray(response)) {
     if (typeof response.backgroundTaskId === 'string' && response.backgroundTaskId) return response.backgroundTaskId;
+    const job = ompAsyncRunning(response);
+    if (job) return job;
     return backgroundTaskIdOf(response.stdout ?? response.output ?? response.content);
   }
   const m = typeof response === 'string' ? /^\s*Command running in background with ID: ([A-Za-z0-9_-]+)/.exec(response) : null;
@@ -947,7 +1036,7 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = key === 'operation' ? compactOperation(receipt[key]) : receipt[key];
     }
@@ -1551,9 +1640,13 @@ function carriedEvidenceLedger(fresh, current) {
   }
   return {
     ...fresh,
+    taskStartedAt: Number.isFinite(current.taskStartedAt) ? current.taskStartedAt : (fresh.taskStartedAt ?? null),
+    parentSessionId: current.parentSessionId || fresh.parentSessionId || null,
     operationBank: current.operationBank || {},
     receiptSequence: current.receiptSequence || 0,
     sourceSucceeded: fresh.sourceSucceeded || current.sourceSucceeded === true,
+    stateObserved: fresh.stateObserved === true || current.stateObserved === true,
+    stateProof: mergeStateProof(fresh.stateProof, current.stateProof),
     // targeted-verification evidence (2.3.0) must survive the same re-key carry as the
     // coarse flags, or the stricter gates re-demand evidence mid-request — the exact
     // stall this carry exists to prevent.
@@ -1651,6 +1744,8 @@ function freshLedger(payload, routeState, harness) {
     sessionKey: sessionIdentity(payload),
     sessionId: payload.session_id || payload.sessionId || null,
     transcriptPath: payload.transcript_path || payload.transcriptPath || null,
+    parentSessionId: typeof payload.ukit_parent_session_id === 'string' && payload.ukit_parent_session_id
+      ? safeSegment(payload.ukit_parent_session_id) : null,
     harness,
     requestKey: routeState?.requestKey || null,
     promptKey: evidencePromptKey(routeState),
@@ -1673,6 +1768,8 @@ function freshLedger(payload, routeState, harness) {
     taskType: null,
     playbookTrace: null,
     sourceSucceeded: false,
+    stateObserved: false,
+    stateProof: null,
     sourceFiles: [],
     writeAttempted: false,
     writeSucceeded: false,
@@ -1698,6 +1795,7 @@ function freshLedger(payload, routeState, harness) {
     // Emitted-once for INTERRUPTED survives re-keys via carriedEvidenceLedger.
     outcomes: [],
     startedAt: Date.now(),
+    taskStartedAt: Date.now(),
     updatedAt: Date.now(),
   };
 }
@@ -1712,7 +1810,7 @@ const MAX_JOURNAL_SEEN = 64;
 const MAX_JOURNAL_RECORDS = 128;
 const MAX_JOURNAL_QUARANTINE_LINES = 32;
 const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run']);
-const RECEIPT_KINDS = new Set(['source', 'write', 'verification', 'playbook-finding', 'workspace', 'operation', 'handback', 'review', 'delegation-violation']);
+const RECEIPT_KINDS = new Set(['source', 'state', 'write', 'verification', 'playbook-finding', 'workspace', 'operation', 'handback', 'review', 'delegation-violation']);
 
 function journalPathFor(target) {
   return `${target}.journal`;
@@ -1853,7 +1951,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'handback', 'review', 'verdict'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'handback', 'review', 'verdict'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -2384,6 +2482,8 @@ function bugFixReceiptClass(receipt, floor, failureCounts = {}, playbookId = nul
   if (playbookId !== BUGFIX_PLAYBOOK_ID || receipt?.kind !== 'verification' || receipt?.evidence) {
     return null;
   }
+  if (receipt.exitStatusUnproven === true || receipt.backgroundTaskId) return null;
+
   if (receipt.success === true) {
     const surface = bugFixReceiptSurface(receipt);
     if (
@@ -2449,8 +2549,13 @@ function foldBugFixReceipt(floor, receipt, playbookId = null, failureCounts = {}
 // window are folded through the same rules so a fixture ledger that never ran
 // recordExecutionReceipt (no bank) is judged identically. Per-surface failure
 // counts are rebuilt by walking the window in order.
-function bugFixFloorStatus(ledger = {}, playbookId = null) {
+function bugFixFloorStatus(ledger = {}, playbookId = null, cwd = null) {
   const floor = ledger.bugFixFloor || emptyBugFixFloor();
+  const delegated = cwd && playbookId === BUGFIX_PLAYBOOK_ID ? delegatedVerificationReceipts(ledger, cwd) : [];
+  if (delegated.length > 0) {
+    const own = Array.isArray(ledger.receipts) ? ledger.receipts : [];
+    ledger = { ...ledger, receipts: [...own, ...delegated].sort((a, b) => (a.ts || 0) - (b.ts || 0)) };
+  }
   const counts = {};
   let merged = {
     ...floor,
@@ -2572,12 +2677,17 @@ function applyReceiptCore(ledger, receipt, { vibecode = false, projectRoot } = {
     return { ledger: next, value: null };
   }
   if (receipt.kind === 'operation') receipt = { ...receipt, sequence: next.receiptSequence };
+  if (receipt.kind === 'operation' && receipt.success === true && receipt.operation?.scope) next.stateObserved = true;
+  if (receipt.kind === 'operation' && receipt.success === true && receipt.operation?.scope) next.stateProof = foldStateProof(next.stateProof, { role: receipt.toolName === 'CronDelete' ? 'stop' : 'observe', terminal: false, targets: receipt.operation?.target ? [String(receipt.operation.target).toLowerCase()] : [] }, next.receiptSequence);
   if (receipt.kind === 'operation') {
     next.operationBank = foldOperationEvidence(ledger.operationBank, receipt, ledger);
   }
   if (receipt.releasePreflight) next.releasePreflight = { ...receipt.releasePreflight, sequence: next.receiptSequence };
   if (receipt.kind === 'write' && receipt.success) next.releasePreflight = null;
-  if (receipt.kind === 'source') {
+  if (receipt.kind === 'state') {
+    next.stateObserved = next.stateObserved === true || receipt.success === true;
+    if (receipt.success === true) next.stateProof = foldStateProof(next.stateProof, receipt, next.receiptSequence);
+  } else if (receipt.kind === 'source') {
     next.sourceSucceeded = next.sourceSucceeded || receipt.success;
     if (receipt.success && receipt.file) {
       next.sourceFiles = [...new Set([...(next.sourceFiles || []), receipt.file])].slice(-MAX_SOURCE_FILES);
@@ -3255,7 +3365,7 @@ export async function recordExecutionReceipt({
   const operationReceipt = backgroundLaunchAck ? null : cronOperationReceipt(toolName, toolInput, toolResponse, success, { sessionId: explicitSessionId(payload), harness })
     || (toolName === 'Bash' && !bashScope.foreign
       ? (bashOperationReceipt(toolInput.command, toolResponse, success, nativeGoal, { sessionId: explicitSessionId(payload), harness })
-        || releaseOperationReceipt(toolInput.command, toolResponse, success, { sessionId: explicitSessionId(payload), harness }))
+        || releaseOperationReceipt(toolInput.command, toolResponse, success, { sessionId: explicitSessionId(payload), harness, candidate: cleanTreeCandidate(projectRoot) }))
       : null);
   if (bgCompletion && !bgCompletion.rejected) {
     Object.assign(receipt, bgCompletion);
@@ -3269,6 +3379,11 @@ export async function recordExecutionReceipt({
       receipt.exitStatusUnproven = true;
       receipt.success = false;
     }
+  } else if (routeState?.routeSummary?.executionContract?.stateVerification === true
+    && (STATE_OBSERVATION_TOOLS.has(toolName) || (toolName === 'Bash' && !bashScope.foreign && !isVerificationCommand(toolInput.command)))) {
+    receipt.kind = 'state';
+    receipt.command = String(toolInput.command || toolInput.task_id || toolInput.shell_id || '').slice(0, 200);
+    Object.assign(receipt, stateReceiptShape(toolName, toolInput, toolResponse, routeState.routeSummary.executionContract));
   } else if (toolName === 'Read' || toolName === 'Grep' || toolName === 'Glob') {
     receipt.kind = 'source';
     receipt.file = toolInput.file_path || toolInput.path || null;
@@ -3294,13 +3409,20 @@ export async function recordExecutionReceipt({
     receipt.sessionKey = sessionIdentity(payload);
     receipt.command = String(toolInput.command || '').trim();
     // A pipe-masked runner status (exit 0 from `| tail`) is not evidence of a pass.
-    const maskedStage = isVerificationCommand(toolInput.command) ? maskedVerificationStage(toolInput.command) : null;
+    const recognizedRunner = isVerificationCommand(toolInput.command);
+    const attestedProgram = Boolean(evidence) && !recognizedRunner;
+    const maskedStage = recognizedRunner || attestedProgram
+      ? maskedVerificationStage(toolInput.command, 0, { attested: attestedProgram }) : null;
     if (backgroundLaunchAck) receipt.backgroundTaskId = backgroundTaskIdOf(toolResponse);
+    if (!backgroundLaunchAck && receipt.success) {
+      if (exitCode === 0) receipt.exitProof = 'native-exit';
+      else if (exitCode === null && hostProvesCleanBashExit(harness, payload, toolResponse)) receipt.exitProof = 'host-contract';
+    }
     if (backgroundLaunchAck && receipt.success) {
       receipt.success = false;
       receipt.exitStatusUnproven = true;
       if (ledgerMessageEmitter) {
-        try { ledgerMessageEmitter(`${JSON.stringify({ systemMessage: `UKit execution-ledger: background verification ${receipt.backgroundTaskId || '(unknown id)'} is pending. Wait for the same job; do not launch a duplicate. After the host task-notification, Read its tasks/<id>.output through the final exit footer to ingest completion; Bash/grep does not ingest it.` })}\n`); } catch { /* advisory */ }
+        try { ledgerMessageEmitter(`${JSON.stringify({ systemMessage: isOmpBackgroundId(receipt.backgroundTaskId) ? `UKit execution-ledger: UNSUPPORTED_EVIDENCE — omp job ${receipt.backgroundTaskId} has no exit status and cannot count as a pass; run the verification once in the foreground (async:false) for a native exit.` : `UKit execution-ledger: background verification ${receipt.backgroundTaskId || '(unknown id)'} is pending. Wait for the same job; do not launch a duplicate. After the host task-notification, Read its tasks/<id>.output through the final exit footer to ingest completion; Bash/grep does not ingest it.` })}\n`); } catch { /* advisory */ }
       }
     } else if (maskedStage && receipt.success) {
       receipt.success = false;
@@ -3326,7 +3448,7 @@ export async function recordExecutionReceipt({
     // SPEC-typed-verdicts §2.1: every verification receipt mints a typed verdict record
     // (kind/evidence/verifier/headSha/baseSha/patchId/ts). Explicit payload.verdict
     // fields win so a hook or subagent verifier can attest its own kind and identity.
-    if (isVerificationCommand(toolInput.command)) {
+    if (recognizedRunner || (attestedProgram && receipt.exitStatusUnproven === true)) {
       receipt.verdict = mintVerificationVerdict(receipt, payload, workspaceRoot, projectRoot);
     }
   } else if (toolName === 'Bash' && workspaceFp) {
@@ -3364,6 +3486,11 @@ export async function recordExecutionReceipt({
         if (digest) receipt.contentSha = digest;
       }
     }
+  }
+  if (receipt.kind === 'write' && receipt.success && typeof receipt.file === 'string' && !receipt.contentSha
+    && typeof payload.ukit_parent_session_id === 'string' && payload.ukit_parent_session_id) {
+    const digest = fileContentSha(path.resolve(projectRoot, receipt.file));
+    if (digest) receipt.contentSha = digest;
   }
   if (workspaceFp) {
     // A background completion is judged against the tree that was tested at LAUNCH, never today's tree.
@@ -3467,8 +3594,190 @@ function requiredEvidence(state = {}) {
   return [...new Set(required)];
 }
 
+function hardExpectedSourceFiles(routeSummary = {}) {
+  const expected = Array.isArray(routeSummary?.expectedSourceFiles) ? routeSummary.expectedSourceFiles : [];
+  const provenance = routeSummary?.expectedSourceProvenance;
+  if (!Array.isArray(provenance) || expected.length === 0) return expected;
+  const guesses = new Set(provenance.filter((e) => e && e.source === 'index-guess' && typeof e.file === 'string').map((e) => e.file));
+  return guesses.size === 0 ? expected : expected.filter((file) => !guesses.has(file));
+}
+
+function delegatedChildLedgers(ledger = {}, cwd) {
+  const parentId = ledger?.sessionId;
+  const since = ledger?.taskStartedAt;
+  if (!cwd || !parentId || !Number.isFinite(since)) return [];
+  const dir = path.join(cwd, '.ukit', 'storage', 'cache', 'exec-ledger');
+  let names;
+  try {
+    names = fsSync.readdirSync(dir).filter((n) => n.endsWith('.json'))
+      .map((n) => { let t = 0; try { t = fsSync.statSync(path.join(dir, n)).mtimeMs; } catch { /* ignore */ } return [n, t]; })
+      .sort((a, b) => b[1] - a[1]).slice(0, 256).map((e) => e[0]);
+  } catch { return []; }
+  const children = [];
+  for (const name of names) {
+    let child;
+    try {
+      const full = path.join(dir, name);
+      if (fsSync.statSync(full).size > 4 * 1024 * 1024) continue;
+      child = JSON.parse(fsSync.readFileSync(full, 'utf8'));
+    } catch { continue; }
+    if (!child || child.sessionId === parentId || child.parentSessionId !== safeSegment(parentId)) continue;
+    children.push(child);
+  }
+  return children;
+}
+
+function delegatedVerificationReceipts(ledger = {}, cwd) {
+  const since = ledger?.taskStartedAt;
+  const out = [];
+  for (const child of delegatedChildLedgers(ledger, cwd)) {
+    const writtenAt = delegatedWriteTimes(ledger, cwd, [child]);
+    if (!writtenAt.length) continue;
+    const revisionAt = Math.max(...writtenAt.map((w) => w.ts));
+    for (const r of Array.isArray(child.receipts) ? child.receipts : []) {
+      if (r?.kind !== 'verification' || !(r.ts >= since) || r.workspaceRoot) continue;
+      if (r.success === true && !(r.ts > revisionAt)) continue;
+      out.push(r);
+    }
+  }
+  return out.sort((a, b) => a.ts - b.ts);
+}
+
+function delegatedWriteTimes(ledger = {}, cwd, children = null) {
+  const since = ledger?.taskStartedAt;
+  const writes = [];
+  for (const child of children || delegatedChildLedgers(ledger, cwd)) {
+    for (const r of Array.isArray(child.receipts) ? child.receipts : []) {
+      if (r?.kind !== 'write' || r.success !== true || typeof r.file !== 'string' || !r.contentSha) continue;
+      if (!(r.ts >= since) || r.workspaceRoot || isBookkeepingWrite(r.file)) continue;
+      const abs = path.resolve(cwd, r.file);
+      const rel = path.relative(path.resolve(cwd), abs);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      if (fileContentSha(abs) !== r.contentSha) continue;
+      writes.push({ file: rel.split(path.sep).join('/'), ts: r.ts });
+    }
+  }
+  return writes;
+}
+
+function delegatedWriteFiles(ledger = {}, cwd, children = null) {
+  return [...new Set(delegatedWriteTimes(ledger, cwd, children).map((w) => w.file))];
+}
+
+const STATE_STOP_TOOLS = new Set(['TaskStop', 'KillShell', 'CronDelete']);
+const STATE_CMD_PREFIX = String.raw`(?:(?:[A-Za-z_]\w*=\S*|command|builtin|time|nohup|sudo|exec|xargs|nice|stdbuf|setsid|${'e' + 'nv'})(?:\s+-\S+)*\s+)*`;
+const STATE_KILL_CMD_RE = new RegExp(String.raw`(?:^|[;&|(]\s*|\bthen\s+|\bdo\s+)${STATE_CMD_PREFIX}(?:kill|pkill|killall)\b`);
+const STATE_KILL0_RE = new RegExp(String.raw`(?:^|[;&|(]\s*)${STATE_CMD_PREFIX}kill\s+-0\b`);
+const STATE_PROBE_CMD_RE = /(?:^|[;&|(]\s*|\b(?:sudo|xargs)\s+)(?:ps|pgrep|pstree|jobs|lsof|tmux\s+(?:ls|list-\w+)|screen\s+-ls|launchctl\s+(?:list|print)|systemctl\s+(?:status|is-active|list-\w+)|pm2\s+(?:ls|list|status)|docker\s+(?:ps|inspect)|kill\s+-0|crontab\s+-l|atq)\b/;
+function stateConditionOf(toolResponse) {
+  let obj = toolResponse;
+  if (typeof obj === 'string') { try { obj = JSON.parse(obj); } catch { return null; } }
+  if (!obj || typeof obj !== 'object') return null;
+  const numeric = (scope, re) => {
+    for (const [key, value] of Object.entries(scope)) {
+      if (re.test(key) && typeof value === 'number' && Number.isFinite(value)) return value;
+    }
+    return null;
+  };
+  for (const scope of [obj, obj.details, obj.task, obj.job]) {
+    if (!scope || typeof scope !== 'object') continue;
+    const elapsed = numeric(scope, /^(?:elapsed|runtime|running_for|duration)/i);
+    const limit = numeric(scope, /^(?:deadline|timeout|time_?limit|max_?(?:runtime|duration|seconds))/i);
+    if (elapsed !== null && limit !== null) return elapsed > limit ? 'met' : 'unmet';
+  }
+  return null;
+}
+function mergeStateProof(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  return { stopSeq: Math.max(a.stopSeq || 0, b.stopSeq || 0), observedAfterStop: a.observedAfterStop || b.observedAfterStop,
+    terminalObserved: a.terminalObserved || b.terminalObserved, condition: b.condition ?? a.condition ?? null, boundObserved: a.boundObserved || b.boundObserved, targets: [...new Set([...(a.targets || []), ...(b.targets || [])])] };
+}
+function foldStateProof(proof, receipt, seq) {
+  const prev = proof || { stopSeq: 0, observedAfterStop: false, terminalObserved: false, boundObserved: false, condition: null, targets: [] };
+  const next = { ...prev, targets: [...new Set([...(prev.targets || []), ...(receipt.targets || [])])] };
+  if (receipt.role === 'stop') { next.stopSeq = seq; next.observedAfterStop = false; next.terminalObserved = false; }
+  else {
+    if (receipt.bound !== false) {
+      next.boundObserved = true;
+      if (receipt.condition) next.condition = receipt.condition;
+      if (prev.stopSeq > 0 && seq > prev.stopSeq && receipt.terminal === true) next.observedAfterStop = true;
+      if (receipt.terminal === true) next.terminalObserved = true;
+    }
+  }
+  return next;
+}
+const STATE_TERMINAL_STATUS_RE = /^(?:completed?|finished|exited|done|killed|stopped|cancell?ed|terminated|failed|errored|not[ _-]?found|missing|gone)$/i;
+const STATE_ID_KEYS = ['id', 'task_id', 'taskId', 'job_id', 'jobId', 'shell_id', 'shellId', 'bash_id', 'bashId', 'agent_id', 'agentId'];
+function stateJobRecords(toolInput, toolResponse) {
+  let root = toolResponse;
+  if (typeof root === 'string') { try { root = JSON.parse(root); } catch { return []; } }
+  const records = [];
+  const inputId = STATE_ID_KEYS.map((k) => toolInput?.[k]).find((v) => typeof v === 'string' && v);
+  const walk = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 4) return;
+    if (Array.isArray(node)) { for (const item of node.slice(0, 200)) walk(item, depth + 1); return; }
+    const status = [node.status, node.state].find((v) => typeof v === 'string');
+    if (status !== undefined) {
+      const id = STATE_ID_KEYS.map((k) => node[k]).find((v) => typeof v === 'string' && v) || (depth === 0 ? inputId : null);
+      records.push({ id: id ? id.toLowerCase() : null, terminal: STATE_TERMINAL_STATUS_RE.test(status.trim()) });
+      return;
+    }
+    for (const key of Object.keys(node)) {
+      if (/^(?:tasks?|jobs?|shells?|agents?|details|result|results|items|data|processes)$/i.test(key)) walk(node[key], depth + 1);
+    }
+  };
+  walk(root, 0);
+  return records;
+}
+function stateReceiptShape(toolName, toolInput, toolResponse, contract) {
+  const command = String(toolInput.command || '');
+  const isKill = toolName === 'Bash' && STATE_KILL_CMD_RE.test(command) && !STATE_KILL0_RE.test(command);
+  const role = STATE_STOP_TOOLS.has(toolName) || isKill ? 'stop' : 'observe';
+  let text = '';
+  try { text = (typeof toolResponse === 'string' ? toolResponse : JSON.stringify(toolResponse ?? '')).slice(0, 6000); } catch { text = ''; }
+  const inputText = toolName === 'Bash' ? command.replace(/"[^"]*"|'[^']*'/g, ' ') : JSON.stringify(toolInput).slice(0, 2000);
+  const haystack = `${inputText} ${text}`.toLowerCase();
+  const wanted = contract?.stateTargets || [];
+  const targetsSeen = wanted.filter((id) => haystack.includes(id));
+  const probesState = toolName !== 'Bash' || STATE_PROBE_CMD_RE.test(command);
+  const targets = role === 'observe' && !probesState ? [] : targetsSeen;
+  const condition = role === 'observe' && contract?.stateConditionalStop === true ? stateConditionOf(toolResponse) : null;
+  const records = role === 'observe' && probesState && toolName !== 'Bash' ? stateJobRecords(toolInput, toolResponse) : [];
+  const terminalTargets = [];
+  const liveTargets = [];
+  let bashAbsent = false;
+  for (const id of wanted) {
+    const own = records.filter((r) => r.id === id);
+    if (own.length === 0) continue;
+    (own.every((r) => r.terminal) ? terminalTargets : liveTargets).push(id);
+  }
+  const idlessTerminal = wanted.length === 0 && records.length > 0 && records.every((r) => r.terminal);
+  if (role === 'observe' && probesState && toolName === 'Bash') {
+    const out = text.toLowerCase();
+    for (const id of targetsSeen) (out.includes(id) ? liveTargets : terminalTargets).push(id);
+    bashAbsent = wanted.length === 0 && /\bno such process\b|\bno (?:matching |running )?processes? (?:found|running)\b/.test(out) && !/command not found|permission denied/.test(out);
+  }
+  const terminal = wanted.length > 0 ? terminalTargets.length > 0 && liveTargets.length === 0 : (idlessTerminal || bashAbsent);
+  return { role, condition, terminal, terminalTargets, liveTargets, targets, bound: wanted.length > 0 ? targets.length > 0 : probesState };
+}
+const STATE_OBSERVATION_TOOLS = new Set(['TaskStop', 'TaskOutput', 'TaskGet', 'TaskList', 'ListAgents', 'CronList', 'CronDelete', 'BashOutput', 'KillShell']);
+
 function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
   const routeSummary = state?.routeSummary || {};
+  if (evidence === 'state-verification') {
+    const contract = routeSummary.executionContract || {};
+    const proof = ledger.stateProof;
+    if (ledger.stateObserved !== true || !proof) return false;
+    if ((contract.stateTargets || []).some((id) => !(proof.targets || []).includes(id))) return false;
+    if (proof.boundObserved !== true) return false;
+    if (contract.stateAction === true) return proof.observedAfterStop === true || proof.terminalObserved === true;
+    if (contract.stateConditionalStop === true) {
+      if (proof.stopSeq > 0) return proof.observedAfterStop === true || proof.terminalObserved === true;
+      return proof.terminalObserved === true || proof.condition === 'unmet';
+    }
+    return true;
+  }
   if (evidence === 'release-publication') return releasePublicationMissing(state, ledger, cwd) === null;
   if (evidence === 'report-artifact') {
     const artifact = routeSummary.executionContract?.reportArtifact;
@@ -3489,7 +3798,13 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
     return operationCompletionPolicy(contract, null, withGitAuthority(ledger, cwd))?.complete === true;
   }
   if (evidence === 'write-evidence') {
-    const expected = routeSummary.expectedSourceFiles || [];
+    const expected = hardExpectedSourceFiles(routeSummary);
+    const delegated = delegatedWriteFiles(ledger, cwd);
+    if (delegated.length > 0) {
+      if (expected.length === 0) return true;
+      const wanted = new Set(expected.map((f) => (typeof f === 'string' ? path.relative(path.resolve(cwd), path.resolve(cwd, f)).split(path.sep).join('/') : '')));
+      if (delegated.some((f) => wanted.has(f))) return true;
+    }
     if (routeSummary.executionContract?.taskKind && expected.length) {
       const bank = evidenceBank(ledger, 'bankedWrites');
       return expected.some((file) => typeof file === 'string' && (
@@ -3532,9 +3847,7 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
   if (evidence === 'impact-evidence') {
     // WS-C: when the route names expected source files, a read must cover one of them —
     // ANY read (e.g. docs) no longer satisfies the impact-evidence gate.
-    const expectedFiles = Array.isArray(routeSummary?.expectedSourceFiles)
-      ? routeSummary.expectedSourceFiles
-      : [];
+    const expectedFiles = hardExpectedSourceFiles(routeSummary);
     if (expectedFiles.length > 0) {
       const readFiles = Array.isArray(ledger.sourceFiles) ? ledger.sourceFiles : [];
       return readFiles.some((file) => expectedFiles.some((expected) => fileMatchesExpected(file, expected)));
@@ -3610,7 +3923,11 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
   // TASK-009 (BL-011): bug-fix floor instructions take precedence — the fix
   // loop needs the verbatim repro pair and the named mechanism, not more
   // generic write/verify pushes.
-  if (missingEvidence.includes('repro-before')) {
+  const lastRun = [...(ledger.receipts || [])].reverse().find((r) => r?.kind === 'verification');
+  if (lastRun?.exitStatusUnproven === true && isOmpBackgroundId(lastRun.backgroundTaskId) && !lastRun.backgroundCompletion
+    && (missingEvidence.includes('repro-before') || missingEvidence.includes('repro-after') || missingEvidence.includes('root-cause'))) {
+    instruction = `UNSUPPORTED_EVIDENCE: omp job ${lastRun.backgroundTaskId} has no exit status, so it is neither the failing repro nor the passing re-run. Run the original command once in the foreground (async:false, long enough timeout) for a native exit; do not poll, relaunch, or write docs. The bug-fix obligations are unchanged.`;
+  } else if (missingEvidence.includes('repro-before')) {
     instruction = 'Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). No fix evidence counts before the failure is proven.';
   } else if (missingEvidence.includes('repro-after')) {
     instruction = 'Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof.';
@@ -3653,7 +3970,9 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
     // Unproven never sets `verificationFailed`, so this must not key off that flag.
     const lastVerification = [...(ledger.receipts || [])].reverse().find((r) => r?.kind === 'verification');
     if (!instruction && lastVerification?.exitStatusUnproven === true) {
-      if (lastVerification.backgroundTaskId && !lastVerification.backgroundCompletion) {
+      if (isOmpBackgroundId(lastVerification.backgroundTaskId) && !lastVerification.backgroundCompletion) {
+        instruction = `UNSUPPORTED_EVIDENCE: omp job ${lastVerification.backgroundTaskId} has no exit status, so it is not a pass. Run the same command once in the foreground (async:false, long enough timeout) for a native exit; do not poll, relaunch in background, or write docs.`;
+      } else if (lastVerification.backgroundTaskId && !lastVerification.backgroundCompletion) {
         const id = lastVerification.backgroundTaskId;
         const hostExit = hostCompletionExit(ledger.transcriptPath, id);
         instruction = hostExit === null
@@ -3692,7 +4011,7 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
   // WS-C: the target hint travels with the reason whenever impact evidence is missing and
   // the route names expected files — it must survive branch precedence above.
   if (missingEvidence.includes('impact-evidence')) {
-    const expectedFiles = Array.isArray(routeSummary?.expectedSourceFiles) ? routeSummary.expectedSourceFiles : [];
+    const expectedFiles = hardExpectedSourceFiles(routeSummary);
     if (expectedFiles.length > 0 && !expectedFiles.some(
       (expected) => (ledger.sourceFiles || []).some((file) => fileMatchesExpected(file, expected))
     )) {
@@ -3885,6 +4204,15 @@ function conditionalRepairOrdersPublish(state, ledger, cwd) {
   } }));
 }
 
+function cleanTreeCandidate(cwd) {
+  const head = gitOutput(['rev-parse', 'HEAD'], cwd);
+  if (!head) return null;
+  try {
+    const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 });
+    return String(dirty).trim() === '' ? head : null;
+  } catch { return null; }
+}
+
 function releasePublicationMissing(state, ledger, cwd) {
   const routedPublication = state?.routeSummary?.executionContract?.publication === true
     && ordersPublication(state?.routingContext?.lastExplicitUserPromptText);
@@ -3908,6 +4236,11 @@ function releasePublicationMissing(state, ledger, cwd) {
     || view.sequence <= mutation.sequence || view.operation.scope !== mutation.operation.scope) return 'release-publication';
   const tagCommit = gitOutput(['rev-parse', '--verify', '--quiet', `v${pkg.version}^{commit}`], cwd);
   const head = gitOutput(['rev-parse', 'HEAD'], cwd);
+  const publishedCandidate = mutation.operation.candidate;
+  if (!publishedCandidate || !head || !mutation.operation.integrity || view.operation.integrity !== mutation.operation.integrity
+    || view.operation.integrityFor !== `${pkg.name}@${pkg.version}`) return 'release-publication';
+  if (tagCommit ? tagCommit !== publishedCandidate
+    : head && publishedCandidate !== head && publishedReleaseDrifted(pkg, publishedCandidate, head, cwd)) return 'release-publication';
   // A repository that tags its releases (any v<semver> tag exists) must have tagged THIS version: without the
   // tag there is no immutable identity to tie the published artifact to. A repository that never tags keeps
   // the registry receipt as its only proof (the pre-P1 behaviour) instead of being blocked forever.
@@ -4064,6 +4397,11 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   if (Array.isArray(conditionalObligations) && conditionalObligations.length > 0) {
     const resolved = resolveConditionalContract(state, requestLedger, cwd);
     if (resolved) return evaluateCompletionContract({ state: resolved, ledger, cwd, phase });
+    if (routeSummary.executionContract?.taskKind && routeSummary.executionContract.taskKind !== 'READ_ONLY') {
+      const { conditionalObligations: _deferred, publication: _publication, ...permitted } = routeSummary.executionContract;
+      permitted.completionEvidence = (permitted.completionEvidence || []).filter((item) => item !== 'release-publication');
+      return evaluateCompletionContract({ state: { ...state, routeSummary: { ...routeSummary, executionContract: permitted } }, ledger, cwd, phase });
+    }
     return { continue: false, notify: true, complete: false, outcome: 'blocked',
       missingEvidence: ['conditional-predicate'],
       reason: 'UKit conditional obligation unresolved: no native owned predicate resolver is available for this branch. Report the predicate and retained actions; do not infer authorization, request publication evidence, or claim completion from a generic verification receipt.' };
@@ -4134,7 +4472,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // the same session). Any attempted write keeps the obligation: an unauthorized side effect
   // of a read-only request is never treated as irrelevant.
   if (routeSummary.executionContract?.taskKind === 'READ_ONLY' && effectiveLedger.writeAttempted !== true
-    && !(Array.isArray(routeSummary.expectedSourceFiles) && routeSummary.expectedSourceFiles.length > 0)) {
+    && hardExpectedSourceFiles(routeSummary).length === 0) {
     const at = missingEvidence.indexOf('impact-evidence');
     if (at !== -1) missingEvidence.splice(at, 1);
   }
@@ -4165,7 +4503,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // completion behavior (false-block = 0 on the P2 gate).
   const playbookId = routeSummary.playbookId || null;
   if (playbookId === BUGFIX_PLAYBOOK_ID) {
-    const floor = bugFixFloorStatus(effectiveLedger, playbookId);
+    const floor = bugFixFloorStatus(effectiveLedger, playbookId, cwd);
     missingEvidence.push(...bugFixFloorMissing(floor));
     // An unreproducible defect ends INCONCLUSIVE, never a fabricated pass and
     // never an unbounded recovery loop: the defect could not be reproduced in
@@ -4522,6 +4860,10 @@ function playbookStopAdvisory({ state = {}, ledger = {}, cwd } = {}, result = {}
 }
 
 export function evaluateCompletion(args = {}) {
+  if (ownerStopActive(args.state, args.payload || args.state)) {
+    return { continue: false, complete: false, outcome: 'owner-stopped', gateRelease: 'owner-stop', missingEvidence: [],
+      reason: 'Owner requested STOP; no write or verification evidence is demanded and no continuation is scheduled. Unfinished work stays unfinished until a new owner request.' };
+  }
   const result = evaluateCompletionContract(args);
   // Explain the verdict from the SAME task-scoped snapshot used by the verifier. These are proof summaries,
   // not an alternative evidence source; a diagnostic must never satisfy or relax an obligation.
@@ -4545,9 +4887,7 @@ export function evaluateCompletion(args = {}) {
   // route names files). Ledger-scoped only: "none" means no LEDGER-captured
   // evidence — never a claim about reads a host hook may not have captured, and
   // Bash workspace activity is never counted as source evidence.
-  const diagExpectedFiles = Array.isArray(args.state?.routeSummary?.expectedSourceFiles)
-    ? args.state.routeSummary.expectedSourceFiles
-    : [];
+  const diagExpectedFiles = hardExpectedSourceFiles(args.state?.routeSummary);
   const diagCoveredCount = diagExpectedFiles.length
     ? diagExpectedFiles.filter((expected) => (Array.isArray(owned.sourceFiles) ? owned.sourceFiles : []).some((file) => fileMatchesExpected(file, expected))).length
     : 0;

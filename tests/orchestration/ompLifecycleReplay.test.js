@@ -88,7 +88,7 @@ describe('observed OMP lifecycle replay (main → spawn → worker session_start
     expect(mainRecord).toMatchObject({ harness: 'omp', model: 'unic-smart', role: 'slow', selected: true });
 
     // 2. before_subagent_spawn: the @default worker inherits the ACTIVE (smart) model → pinned to modelRoles.default.
-    const spawn = host.handlers.before_subagent_spawn(
+    const spawn = await host.handlers.before_subagent_spawn(
       { type: 'before_subagent_spawn', agent: FIXTURE.spawn.event.agent, invocationKind: 'task', patterns: FIXTURE.spawn.event.spawnPatterns },
       main.context,
     );
@@ -154,7 +154,7 @@ describe('observed OMP lifecycle replay (main → spawn → worker session_start
 });
 
 describe('effort truthfulness for the observed run', () => {
-  it('the extension never claims an observed effort: the request is the agent frontmatter, resolution is the host progress event', () => {
+  it('the extension never claims an observed effort: the request is the agent frontmatter, resolution is the host progress event', async () => {
     // Requested: agent frontmatter thinking-level (medium). Resolved: progress.resolvedModel suffix
     // (':medium'). Observed provider-side effort is not available to extensions at all, and the
     // spawn pin carries only {model, note} — it never rewrites the thinking level.
@@ -164,7 +164,7 @@ describe('effort truthfulness for the observed run', () => {
     const main = host.session(FIXTURE.main);
     fs.mkdirSync(path.join(root, '.ukit/storage/cache'), { recursive: true });
     fs.writeFileSync(recordPath(), JSON.stringify({ harness: 'omp', model: 'unic-smart', selected: true, session: FIXTURE.main.header.id }));
-    const result = host.handlers.before_subagent_spawn({ agent: 'feature-implementer', invocationKind: 'task', patterns: FIXTURE.spawn.event.spawnPatterns }, { ...main.context, model: SMART });
+    const result = await host.handlers.before_subagent_spawn({ agent: 'feature-implementer', invocationKind: 'task', patterns: FIXTURE.spawn.event.spawnPatterns }, { ...main.context, model: SMART });
     expect(Object.keys(result).sort()).toEqual(['model', 'note']);
   });
 });
@@ -192,38 +192,38 @@ describe("record ownership: same-session observations only, child never writes, 
     await host.handlers.session_start({ type: "session_start" }, b.context);
     expect(host.pi.setModel).not.toHaveBeenCalled();
     expect(record()).toMatchObject({ selected: true, session: "main-a" }); // preserved, not erased
-    const spawnB = host.handlers.before_subagent_spawn(
+    const spawnB = await host.handlers.before_subagent_spawn(
       { type: "before_subagent_spawn", agent: "feature-implementer", invocationKind: "task", patterns: ["unic/unic-smart:medium"] },
       b.context,
     );
     expect(spawnB).toBeUndefined(); // foreign record: no inherited pin, no write
     expect(record()).toMatchObject({ selected: true, session: "main-a" });
     const a = host.session({ header: { id: "main-a" }, entriesAtSessionStart: [{ type: "model_change", model: "unic/unic-smart" }] });
-    const spawnA = host.handlers.before_subagent_spawn(
+    const spawnA = await host.handlers.before_subagent_spawn(
       { type: "before_subagent_spawn", agent: "feature-implementer", invocationKind: "task", patterns: ["unic/unic-smart:medium"] },
       a.context,
     );
     expect(spawnA).toMatchObject({ model: "unic/unic-code" }); // owner match: pin lives
   });
 
-  it("a legacy record with no session stamp is owned by nobody: no pin, no claim, untouched", () => {
+  it("a legacy record with no session stamp is owned by nobody: no pin, no claim, untouched", async () => {
     seedRecord();
     const onDisk = JSON.parse(fs.readFileSync(recordPath(), "utf8"));
     delete onDisk.session;
     fs.writeFileSync(recordPath(), JSON.stringify(onDisk) + "\n");
     const host = makeHost();
     const a = host.session({ header: { id: "main-a" }, entriesAtSessionStart: [{ type: "model_change", model: "unic/unic-smart" }] });
-    expect(host.handlers.before_subagent_spawn(
+    expect(await host.handlers.before_subagent_spawn(
       { type: "before_subagent_spawn", agent: "feature-implementer", invocationKind: "task", patterns: ["unic/unic-smart:medium"] },
       a.context,
     )).toBeUndefined();
     expect(JSON.parse(fs.readFileSync(recordPath(), "utf8")).session).toBeUndefined(); // never claimed
   });
-  it("a same-owner switch observed at spawn corrects the record and skips the pin", () => {
+  it("a same-owner switch observed at spawn corrects the record and skips the pin", async () => {
     seedRecord({ session: "main-a" });
     const host = makeHost();
     const a = host.session({ header: { id: "main-a" }, entriesAtSessionStart: [{ type: "model_change", model: "unic/unic-lite" }] });
-    expect(host.handlers.before_subagent_spawn(
+    expect(await host.handlers.before_subagent_spawn(
       { type: "before_subagent_spawn", agent: "feature-implementer", invocationKind: "task", patterns: ["unic/unic-lite"] },
       a.context,
     )).toBeUndefined();
@@ -282,7 +282,7 @@ describe("session_switch: observation-only lane (no promotion, no context chain)
     expect(record()).toMatchObject({ selected: false, model: "unic-smart", reason: "observed-active-model-changed", observedVia: "session_switch" });
     expect(host.pi.setModel).toHaveBeenCalledTimes(1); // never re-promoted by observation
     // and the record shape cannot re-arm the pin: selected stays false at spawn time
-    const spawn = host.handlers.before_subagent_spawn(
+    const spawn = await host.handlers.before_subagent_spawn(
       { type: "before_subagent_spawn", agent: "feature-implementer", invocationKind: "task", patterns: ["unic/unic-smart:medium"] },
       main.context,
     );

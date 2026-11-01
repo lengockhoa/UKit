@@ -102,6 +102,17 @@ describe('completion-gate.sh / record-execution.sh fail-loud wrappers', () => {
     expect(parsed.reason).not.toContain('COORDINATOR_CRASH_DETAIL_SHOULD_NOT_LEAK');
   });
 
+  it('a crashed coordinator leaves a bounded private diagnostic (exit status, elapsed, stderr head) outside the decision', () => {
+    const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+    writeRuntime('process.stderr.write("CRASH_HEAD_" + "x".repeat(2000));\nprocess.exit(3);\n');
+    const result = runHook(hookPath, { session_id: 'session-a' });
+    expect(JSON.parse(result.stdout.trim()).reason).not.toContain('CRASH_HEAD_');
+    const diag = fs.readFileSync(path.join(sandbox, '.ukit', 'storage', 'cache', 'completion-gate-crash.last'), 'utf8');
+    expect(diag).toMatch(/^status=3 elapsed_s=\d+ deadline_ms=\d+/);
+    expect(diag).toContain('CRASH_HEAD_');
+    expect(diag.length).toBeLessThan(600);
+  });
+
   it('wrapper blocks fail-closed when the coordinator hits its hook deadline (end-to-end)', () => {
     // Fix round 1 (reviewer critical), end-to-end through the REAL wrapper + REAL
     // coordinator. The hook wrapper is what turns the coordinator's output into a Stop

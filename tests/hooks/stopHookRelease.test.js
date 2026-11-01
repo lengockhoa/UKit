@@ -52,6 +52,8 @@ beforeEach(() => {
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(side, { recursive: true, force: true }); });
 
 // The release itself happens for real; the receipts are what the harness would have recorded.
+const SHA = 'a'.repeat(40);
+const PUBLISHED = `npm notice shasum:       ${SHA}\n+ @x/pkg@1.2.3`;
 async function ship(pre = '', { view = '1.2.3\n', lsRemote, status = '', tagAtHead = true } = {}) {
   route(SHIP);
   fs.writeFileSync(path.join(root, 'src/a.js'), 'b\n');
@@ -61,7 +63,8 @@ async function ship(pre = '', { view = '1.2.3\n', lsRemote, status = '', tagAtHe
   if (tagAtHead) { git('tag', 'v1.2.3'); git('push', '-q', 'origin', 'v1.2.3'); } else { git('tag', 'v1.2.3', 'HEAD~1'); }
   await bash(`${pre}git add -A && git commit -qm fix`);
   await bash(`${pre}git push origin main`);
-  await bash(`${pre}npm publish`, '+ @x/pkg@1.2.3');
+  await bash(`${pre}npm publish`, PUBLISHED);
+  await bash(`${pre}npm view @x/pkg@1.2.3 dist.shasum`, SHA);
   await bash(`${pre}npm view @x/pkg version`, view);
   await bash(`${pre}git ls-remote origin refs/heads/main`, lsRemote ?? line());
   await bash(`${pre}git status --porcelain`, status);
@@ -90,7 +93,8 @@ describe('Stop hook: release completion (field command shapes)', () => {
     await bash(`${pre}git status --porcelain`, '');
     expect(blocked(stop())).toBe(true);
     // Registry state alone never proves this task published: owned publish receipt, then observation.
-    await bash(`${pre}npm publish`, '+ @x/pkg@1.2.3');
+    await bash(`${pre}npm publish`, PUBLISHED);
+    await bash(`${pre}npm view @x/pkg@1.2.3 dist.shasum`, SHA);
     await bash(`${pre}npm view @x/pkg version`, '1.2.3\n');
     const pushed = git('push', 'origin', 'main');
     await bash(`${pre}git commit -qm fix`, committed);

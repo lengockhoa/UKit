@@ -230,7 +230,8 @@ describe('release postcondition (npm publish ordered)', () => {
   });
   it('publish + registry shows package.json version -> ACCEPT; later wakeup turn stays ACCEPT', async () => {
     await upToPush();
-    await rec('R', 'Bash', { command: 'npm publish' }, { stdout: '+ @x/pkg@1.2.3', exit_code: 0 });
+    await rec('R', 'Bash', { command: 'npm publish' }, { stdout: `npm notice shasum:       ${'a'.repeat(40)}\n+ @x/pkg@1.2.3`, exit_code: 0 });
+    await rec('R', 'Bash', { command: 'npm view @x/pkg@1.2.3 dist.shasum' }, { stdout: 'a'.repeat(40), exit_code: 0 });
     await published('R');
     expect(blocked(stop('R'))).toBe(false);
     const id = state().taskInstanceId;
@@ -242,7 +243,8 @@ describe('release postcondition (npm publish ordered)', () => {
   });
   it('tag must be judged by its dereferenced commit, not the annotated tag-object SHA', async () => {
     await upToPush();
-    await rec('R', 'Bash', { command: 'npm publish' }, { stdout: '+ @x/pkg@1.2.3', exit_code: 0 });
+    await rec('R', 'Bash', { command: 'npm publish' }, { stdout: `npm notice shasum:       ${'a'.repeat(40)}\n+ @x/pkg@1.2.3`, exit_code: 0 });
+    await rec('R', 'Bash', { command: 'npm view @x/pkg@1.2.3 dist.shasum' }, { stdout: 'a'.repeat(40), exit_code: 0 });
     await published('R');
     git('tag', '-a', 'v1.2.3', '-m', 'release');
     expect(git('rev-parse', 'v1.2.3')).not.toBe(git('rev-parse', 'HEAD'));
@@ -250,7 +252,8 @@ describe('release postcondition (npm publish ordered)', () => {
   });
   it('a tag pointing at a different commit than HEAD -> BLOCK', async () => {
     await upToPush();
-    await rec('R', 'Bash', { command: 'npm publish' }, { stdout: '+ @x/pkg@1.2.3', exit_code: 0 });
+    await rec('R', 'Bash', { command: 'npm publish' }, { stdout: `npm notice shasum:       ${'a'.repeat(40)}\n+ @x/pkg@1.2.3`, exit_code: 0 });
+    await rec('R', 'Bash', { command: 'npm view @x/pkg@1.2.3 dist.shasum' }, { stdout: 'a'.repeat(40), exit_code: 0 });
     await published('R');
     git('tag', '-a', 'v1.2.3', '-m', 'old', 'HEAD~1');
     expect(blocked(stop('R'))).toBe(true);

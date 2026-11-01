@@ -788,6 +788,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // (release-steps.mjs is deliberately NOT excluded: the shipped verify-release.mjs imports
     // it, and `--post-publish` registry parity must load from installed copies.)
     '!scripts/release/publish-guard-core.mjs',
+    // P0 size reduction (owner-approved, ceilings unchanged): repo-only maintainer tooling with no shipped src/bin/runtime
+    // import. worktree-preflight backs the `worktree:preflight` dev script (a checkout-only command), measure-decision-gateway
+    // is a benchmark harness run from tests, and codex-capability-probe is cited only by docs/manifest notes as the way the
+    // c84 evidence was produced (consumers read the manifest, never run the probe).
+    '!scripts/dev/worktree-preflight.mjs',
+    '!scripts/measure-decision-gateway.mjs',
+    '!scripts/probe/codex-capability-probe.mjs',
   ]);
 
   // Ordered reinclusions: positive package.json entries declared AFTER a matching

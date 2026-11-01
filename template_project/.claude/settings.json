@@ -60,6 +60,16 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner-stop-gate.mjs\":5",
+            "timeout": 15
+          }
+        ]
+      },
+      {
         "matcher": "Read|Grep|Glob",
         "hooks": [
           {
@@ -112,7 +122,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "CronDelete|CronList",
+        "matcher": "CronDelete|CronList|TaskStop|TaskOutput",
         "hooks": [
           {
             "type": "command",

@@ -379,6 +379,11 @@ describe('async-lock acquisition budget (TASK-028)', () => {
   it('derives the budget from the remaining hook deadline minus a cleanup reserve, capped at a short slice', async () => {
     const { lockBudgetMs, LOCK_MAX_SLICE_MS, LOCK_RESERVE_MS } = await loadLockModule();
 
+    // Pin the clock: `startedAt = Date.now() - N` and lockBudgetMs's own Date.now() are two reads; a millisecond tick between
+    // them (CPU contention) made the exact-equality assertions off by one without any product defect.
+    const frozen = Date.now();
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(frozen);
+    try {
     expect(LOCK_MAX_SLICE_MS).toBeLessThan(5000);
     expect(lockBudgetMs({ hookDeadlineMs: 8000, startedAt: Date.now() })).toBe(LOCK_MAX_SLICE_MS);
     // 2s already elapsed: still capped at the short slice.
@@ -394,6 +399,9 @@ describe('async-lock acquisition budget (TASK-028)', () => {
     expect(lockBudgetMs({ hookDeadlineMs: 600, startedAt: Date.now() })).toBe(600 - LOCK_RESERVE_MS);
     // A deadline smaller than the reserve budgets zero — cleanup always fits.
     expect(lockBudgetMs({ hookDeadlineMs: 300, startedAt: Date.now() })).toBe(0);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it('never uses Atomics.wait in the hook lock utility', async () => {

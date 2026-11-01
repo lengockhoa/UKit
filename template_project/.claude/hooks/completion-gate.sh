@@ -85,7 +85,9 @@ fi
 # (coordinator deadline + margin); a forced kill lands on the existing crash-streak
 # path (non-zero STATUS) so the outcome is announced, never silently released.
 __ukit_coord_out="$(mktemp "${TMPDIR:-/tmp}/ukit-coord-out.XXXXXX")"
-printf '%s' "$INPUT" | UKIT_HARNESS="${UKIT_HARNESS:-claude-code}" UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT" --evaluate-stop > "$__ukit_coord_out" 2>/dev/null &
+__ukit_coord_err="$(mktemp "${TMPDIR:-/tmp}/ukit-coord-err.XXXXXX" 2>/dev/null)" || __ukit_coord_err=/dev/null
+__ukit_coord_t0=$SECONDS
+printf '%s' "$INPUT" | UKIT_HARNESS="${UKIT_HARNESS:-claude-code}" UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT" --evaluate-stop > "$__ukit_coord_out" 2>"$__ukit_coord_err" &
 __ukit_coord_pid=$!
 __ukit_coord_ms="${UKIT_HOOK_DEADLINE_MS:-3000}"
 case "$__ukit_coord_ms" in ''|*[!0-9]*) __ukit_coord_ms=3000 ;; esac
@@ -99,6 +101,13 @@ kill "$__ukit_killer_pid" 2>/dev/null
 wait "$__ukit_killer_pid" 2>/dev/null
 OUTPUT="$(cat "$__ukit_coord_out" 2>/dev/null)"
 rm -f "$__ukit_coord_out"
+# Bounded diagnostic for a crashed coordinator (status>128 = killed by signal N-128, e.g. 137 = the deadline killer's SIGKILL).
+# Written to a private cache file only; never part of the decision text (the reason stays fixed and redacted).
+if [ "$STATUS" -ne 0 ]; then
+  mkdir -p "$PROJECT_ROOT/.ukit/storage/cache" 2>/dev/null
+  { printf 'status=%s elapsed_s=%s deadline_ms=%s\n' "$STATUS" "$((SECONDS - __ukit_coord_t0))" "${__ukit_coord_ms}"; head -c 400 "$__ukit_coord_err" 2>/dev/null; printf '\n'; } > "$PROJECT_ROOT/.ukit/storage/cache/completion-gate-crash.last" 2>/dev/null
+fi
+[ "$__ukit_coord_err" = /dev/null ] || rm -f "$__ukit_coord_err"
 
 if [ "$STATUS" -ne 0 ]; then
   # BUG-C22-05: a PERSISTENT coordinator crash must not block every Stop forever.

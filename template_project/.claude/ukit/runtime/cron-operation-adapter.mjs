@@ -193,7 +193,7 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
 // the registry actually printed a semver. Agent prose is never evidence; the completion gate compares the
 // recorded version with package.json and live Git state before it treats a release as published.
 const NPM_PUBLISH = /^npm\s+publish(?:\s|$)/;
-const NPM_VIEW = /^npm\s+view\s+(\S+?)(?:@\S+)?\s+version(?:\s+--prefer-online)?(?:\s+2>&1)?\s*$/;
+const NPM_VIEW = /^npm\s+view\s+(\S+?)(?:@(\S+))?\s+(version|dist\.shasum)(?:\s+--prefer-online)?(?:\s+2>&1)?\s*$/;
 const SEMVER_LINE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 export function releaseReceipt(rawCommand, response, transportSuccess) {
   if (typeof rawCommand !== 'string') return null;
@@ -211,13 +211,17 @@ export function releaseReceipt(rawCommand, response, transportSuccess) {
   const view = seg.match(NPM_VIEW);
   if (view) {
     const text = responseText(response);
+    if (view[3] !== 'version') {
+      const sha = /^[a-f0-9]{40}$/.test(text) && SEMVER_LINE.test(view[2] || '') && text;
+      return { type: 'view', success: ok && !!sha, version: view[2], integrity: sha, package: view[1] };
+    }
     const version = SEMVER_LINE.test(text) ? text : null;
     return { type: 'view', success: ok && version !== null, version, package: view[1] };
   }
   return null;
 }
 
-export function releaseOperationReceipt(command, response, transportSuccess, { sessionId, harness } = {}) {
+export function releaseOperationReceipt(command, response, transportSuccess, { sessionId, harness, candidate } = {}) {
   const found = releaseReceipt(command, response, transportSuccess);
   if (!found) return null;
   const scope = typeof sessionId === 'string' && sessionId.trim() ? `session:${sessionId.trim()}` : null;
@@ -225,9 +229,12 @@ export function releaseOperationReceipt(command, response, transportSuccess, { s
   const base = { kind: 'operation', success: ok, transportSuccess: transportSuccess === true, harness };
   if (found.type === 'publish') {
     const state = found.package && found.version ? `published:${found.package}@${found.version}` : 'unproven';
-    return { ...base, operation: { domain: 'release', role: 'mutation', scope, target: 'npm-publish', state } };
+    const shasum = responseText(response).match(/(?:^|\n)npm notice shasum:\s+([a-f0-9]{40})\s*(?:\n|$)/)?.[1];
+    return { ...base, operation: { domain: 'release', role: 'mutation', scope, target: 'npm-publish', state,
+      ...(/^[a-f0-9]{40,64}$/.test(candidate || '') ? { candidate } : {}), ...(shasum ? { integrity: shasum } : {}) } };
   }
   const state = ok && `published:${found.package}@${found.version}`.length <= 200
     ? `published:${found.package}@${found.version}` : 'unproven';
-  return { ...base, operation: { domain: 'release', role: 'state', scope, target: null, state, complete: ok && state !== 'unproven' } };
+  return { ...base, operation: { domain: 'release', role: 'state', scope, target: null, state, complete: ok && state !== 'unproven',
+    ...(found.integrity ? { integrity: found.integrity, integrityFor: `${found.package}@${found.version}` } : {}) } };
 }

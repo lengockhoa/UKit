@@ -280,6 +280,15 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
     process.exit(0);
   }
 
+  try {
+    const ledger = await import(pathToFileURL(runtimePath).href);
+    const routeState = await ledger.readRouteState(projectRoot, payload);
+    if (ledger.ownerStopActive(routeState, payload)) {
+      process.stdout.write('UKit note: an owner STOP is standing for this session; handoff run not resumed. Cursor untouched. Only a new owner request resumes work.\n');
+      process.exit(0);
+    }
+  } catch {}
+
   // Transcript intent cannot establish ownership of a cursor. Resolve the current
   // session's durable binding before either injecting a resume or lifting a pause.
   let ownership;

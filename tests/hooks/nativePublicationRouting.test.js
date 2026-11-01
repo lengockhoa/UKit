@@ -30,7 +30,14 @@ function route(prompt, session = 'publication') {
 }
 function stop(session = 'publication') {
   const native = hook('completion-gate.sh', { session_id: session, hook_event_name: 'Stop', stop_hook_active: false });
-  return { native, result: native.stdout.trim() ? JSON.parse(native.stdout) : {} };
+  const result = native.stdout.trim() ? JSON.parse(native.stdout) : {};
+  if (/infrastructure failure while evaluating this stop/.test(result.reason || '')) {
+    // UNKNOWN-cause evaluator failure: surface the gate's bounded private diagnostic (exit status / signal, elapsed, stderr head).
+    const diagFile = path.join(root, '.ukit/storage/cache/completion-gate-crash.last');
+    const diag = fs.existsSync(diagFile) ? fs.readFileSync(diagFile, 'utf8') : '(no completion-gate-crash.last)';
+    throw new Error(`stop coordinator crashed: ${diag}`);
+  }
+  return { native, result };
 }
 it.each(['round4-exact-remediation-owner.txt', 'round4-exact-forensic-review-owner.txt'])('pins authoritative task contract: %s', file => {
   const prompt = fs.readFileSync(`tests/fixtures/p1/${file}`, 'utf8');
@@ -337,7 +344,8 @@ it('native Stop resumes only after owned registry verification and rejects a new
   const registryOnly = record('registry-only', 'npm view fixture-only version --prefer-online', '1.0.0\n');
   expect(registryOnly.status).toBe(0);
   expect(stop().result.decision).toBe('block');
-  expect(record('publish', 'npm publish', '+ fixture-only@1.0.0').status).toBe(0);
+  expect(record('publish', 'npm publish', `npm notice shasum:       ${'a'.repeat(40)}\n+ fixture-only@1.0.0`).status).toBe(0);
+  expect(record('registry-shasum', 'npm view fixture-only@1.0.0 dist.shasum', 'a'.repeat(40)).status).toBe(0);
   const receipt = spawnSync('bash', [path.join(root, '.claude/hooks/record-execution.sh')], {
     cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, encoding: 'utf8', timeout: 20000,
     input: JSON.stringify({ session_id: 'publication', tool_name: 'Bash', tool_use_id: 'registry-view',

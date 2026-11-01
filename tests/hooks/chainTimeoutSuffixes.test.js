@@ -26,6 +26,7 @@ const SCRIPT_TIMEOUTS = {
   'vision-router.sh': 12,
   'context-window-guard.sh': 10,
   'delegation-gate.mjs': 10, // in-proc Claude Code-only delegation gate (3 PreToolUse chains)
+  'owner-stop-gate.mjs': 5, // in-proc owner-STOP catch-all PreToolUse step
 };
 const DEFAULT_TIMEOUT = 8; // all other scripts keep their original 8s
 

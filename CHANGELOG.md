@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.75 - 2026-11-01
+
+- Publish receipts bind to artifact integrity.
+
 ## 3.4.74 - 2026-10-30
 
 **Route publication protocol, handoff ownership authority and explicit legacy adoption; no live-host certification beyond the isolated native OMP A/B/C acceptance recorded in `docs/STATUS.md`.**

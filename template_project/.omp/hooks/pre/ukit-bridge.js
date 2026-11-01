@@ -18,7 +18,10 @@ import {
   markNotified,
   readExecutionLedger,
   readRouteState,
+  ownerStopActive,
+  ownerStopGovernsStart,
 } from '../../../.claude/ukit/runtime/execution-ledger.mjs';
+import { classifyOwnerControl } from '../../../.claude/ukit/index/publication-intent.mjs';
 import {
   PAYLOAD_INLINE_MAX_BYTES,
   createPayloadReferenceAsync,
@@ -261,6 +264,28 @@ export function isSubagentSession(context = {}) {
   }
 }
 
+export function parentSessionIdOf(context = {}) {
+  try {
+    const parent = context?.sessionManager?.getHeader?.()?.parentSession;
+    if (typeof parent !== 'string' || !parent) return undefined;
+    const match = /^[^_]*_(.+)\.jsonl$/.exec(parent.split(/[/\\]/).pop());
+    return match ? match[1] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const OWNER_STOP_START_REASON = 'Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
+export async function ownerStopBlocksStart(projectRoot, event = {}, context = {}) {
+  try {
+    const meta = runtimeMetadata(event, context);
+    const own = context?.sessionManager?.getSessionId?.();
+    return await ownerStopGovernsStart(projectRoot, [meta.sessionId, own, meta.parentSessionId]);
+  } catch {
+    return false;
+  }
+}
+
 function runtimeMetadata(event = {}, context = {}) {
   const sessionManager = context?.sessionManager;
   const transcriptPath = event.transcriptPath ?? event.transcript_path ?? sessionManager?.getSessionFile?.();
@@ -276,7 +301,69 @@ function runtimeMetadata(event = {}, context = {}) {
     cwd: context?.cwd ?? event.cwd,
     transcriptPath,
     subagentSession: isSubagentSession(context) ? true : undefined,
+    parentSessionId: parentSessionIdOf(context),
   };
+}
+
+const OWN_CONTINUATION_TTL_MS = 10 * 60 * 1000;
+const ownContinuations = new Map();
+function rememberOwnContinuation(sessionId, text, now = Date.now()) {
+  const key = String(sessionId ?? '').trim();
+  const value = String(text ?? '').trim();
+  if (!key || !value) return;
+  const list = (ownContinuations.get(key) || []).filter((entry) => now - entry.ts <= OWN_CONTINUATION_TTL_MS);
+  list.push({ text: value, ts: now });
+  ownContinuations.set(key, list.slice(-4));
+}
+function takeOwnContinuation(sessionId, prompt, now = Date.now()) {
+  const key = String(sessionId ?? '').trim();
+  const value = String(prompt ?? '').trim();
+  if (!key || !value) return false;
+  const list = (ownContinuations.get(key) || []).filter((entry) => now - entry.ts <= OWN_CONTINUATION_TTL_MS);
+  const index = list.findIndex((entry) => entry.text === value);
+  if (index < 0) { ownContinuations.set(key, list); return false; }
+  list.splice(index, 1);
+  ownContinuations.set(key, list);
+  return true;
+}
+
+const ownerInputs = new Map();
+const OWNER_INPUT_KEEP = 32;
+let ownerInputHostSeen = false;
+function ownerInputKey(event, context) {
+  return String(event?.sessionId ?? event?.session_id ?? context?.sessionManager?.getSessionId?.()
+    ?? context?.sessionManager?.getSessionFile?.() ?? '').trim();
+}
+export function observeOwnerInput(event, context = {}) {
+  const key = ownerInputKey(event, context);
+  const text = String(event?.text ?? '').trim();
+  if (!key || !text) return;
+  ownerInputHostSeen = true;
+  const book = ownerInputs.get(key) || { seq: 0, stopSeq: 0, pending: [] };
+  book.seq += 1;
+  const stop = classifyOwnerControl(text).kind === 'stop';
+  if (stop) book.stopSeq = book.seq;
+  book.pending.push({ seq: book.seq, text, stop });
+  if (book.pending.length > OWNER_INPUT_KEEP) book.pending.splice(0, book.pending.length - OWNER_INPUT_KEEP);
+  ownerInputs.set(key, book);
+}
+export function takeOwnerInputOrder(sessionId, prompt) {
+  if (!ownerInputHostSeen) return undefined;
+  const book = ownerInputs.get(String(sessionId ?? '').trim());
+  const value = String(prompt ?? '').trim();
+  if (!book || !value) return 'unproven';
+  for (let start = 0; start < book.pending.length; start += 1) {
+    let joined = '';
+    for (let end = start; end < book.pending.length; end += 1) {
+      joined = end === start ? book.pending[end].text : `${joined}\n\n${book.pending[end].text}`;
+      if (joined !== value) continue;
+      const parts = book.pending.slice(start, end + 1);
+      book.pending.splice(0, end + 1);
+      if (parts.some((part) => part.stop)) return 'contains-stop';
+      return parts.some((part) => part.seq < book.stopSeq) ? 'before-stop' : 'after-stop';
+    }
+  }
+  return 'unproven';
 }
 
 // OMP 18.12.5 before_agent_start has no origin field. Recover only the nearest
@@ -315,7 +402,9 @@ function buildHookPayload(hookEventName, fields = {}) {
     ['transcriptPath', 'transcript_path'],
     ['source', 'source'],
     ['promptOrigin', 'ukit_prompt_origin'],
+    ['ownerInput', 'ukit_owner_input'],
     ['subagentSession', 'ukit_subagent_session'],
+    ['parentSessionId', 'ukit_parent_session_id'],
   ];
   for (const [field, payloadField] of mappings) {
     if (fields[field] !== undefined && fields[field] !== null) {
@@ -888,6 +977,9 @@ async function readAllowUnsafeEval(projectRoot) {
 }
 
 export async function runToolCall(pi, event, { projectRoot, context: extensionContext = {}, allowUnsafeEval } = {}) {
+  if (await ownerStopBlocksStart(projectRoot, event, extensionContext)) {
+    return { block: true, toolName: null, invoked: [], context: [], reason: OWNER_STOP_START_REASON };
+  }
   const rawToolName = event.toolName ?? event.tool;
   if (String(rawToolName ?? '').trim().toLowerCase() === 'eval') {
     const allowed = allowUnsafeEval ?? await readAllowUnsafeEval(projectRoot);
@@ -1029,7 +1121,8 @@ export async function runBeforeAgentStart(pi, event, { projectRoot, context: ext
   const metadata = runtimeMetadata(event, extensionContext);
   const payload = buildHookPayload('UserPromptSubmit', {
     prompt: event.prompt,
-    promptOrigin: promptOriginFromBranch(event.prompt, extensionContext),
+    promptOrigin: takeOwnContinuation(metadata.sessionId, event.prompt) ? 'system' : promptOriginFromBranch(event.prompt, extensionContext),
+    ownerInput: takeOwnerInputOrder(metadata.sessionId, event.prompt),
     ...metadata,
   });
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.before_agent_start, payload, { projectRoot });
@@ -1351,6 +1444,20 @@ async function readStopGateMaxCrashStreaks(projectRoot) {
 // the shared state file (.ukit/storage/cache/stop-coordinator/state.json) stay
 // byte-identical across both engines.
 const STOP_GATE_LOCK_BUDGET_MS = 600;
+const unknownOwnershipReported = new Map();
+async function unknownOwnershipRepeat(projectRoot, sessionId, reason) {
+  let fingerprint = 'no-cursor';
+  try {
+    const stat = await fs.promises.stat(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md'));
+    fingerprint = `${stat.size}:${Math.floor(stat.mtimeMs)}`;
+  } catch { /* fingerprint stays constant */ }
+  const key = `${projectRoot}\u0000${sessionId ?? 'no-session'}`;
+  const signature = `${reason}\u0000${fingerprint}`;
+  const repeat = unknownOwnershipReported.get(key) === signature;
+  unknownOwnershipReported.set(key, signature);
+  return repeat;
+}
+
 const HANDOFF_PROVENANCE_PREFIX = '[ukit-stop-coordinator] handoff-cursor also requested a block: ';
 
 let stopCoordinatorModulePromise = null;
@@ -1424,6 +1531,11 @@ export async function runSessionStop(
     pi.logger?.warn?.(`[UKit] stop-coordinator module unavailable (dedupe + handoff lanes skipped): ${error?.message || error}`);
   }
   const state = suppliedState ?? await readRouteState(projectRoot, payload);
+  if (coordinator && ownerStopActive(state, payload)) {
+    const released = await coordinator.releaseForOwnerStop({ projectRoot, payload });
+    pi.logger?.warn?.(`[UKit] ${released?.systemMessage ?? 'stop allowed: the owner requested STOP; nothing completed or resumed.'}`);
+    return undefined;
+  }
   const ledger = suppliedLedger ?? await readExecutionLedger(projectRoot, payload) ?? {};
   const authority = () => ({ state, ledger: suppliedLedger ?? null });
   const claimToken = crypto.randomUUID();
@@ -1443,6 +1555,9 @@ export async function runSessionStop(
     return { continue: true, additionalContext: 'UKit completion gate: Stop evaluation ownership is pending or unavailable (duplicate, claim capacity, or lock contention). No evaluator was admitted and no completion has been verified; a subsequent Stop can recheck ownership.' };
   }
   const finish = async (output) => {
+    if (output && (output.continue === true || output.decision === 'block')) {
+      rememberOwnContinuation(payload.session_id, output.additionalContext ?? output.reason);
+    }
     if (coordinator) {
       const evaluatedInput = await coordinator.stopCoordinationInput({ projectRoot, payload, authority: authority() });
       await coordinator.publishStopDecision({
@@ -1497,6 +1612,15 @@ export async function runSessionStop(
         } catch { /* unreadable intent evidence keeps ownership UNKNOWN */ }
       }
       if (cursorActive && ownership.status === 'UNKNOWN') {
+        if (await unknownOwnershipRepeat(projectRoot, payload.session_id, ownership.reason)) {
+          sendContext(pi, [
+            `[UKit] Handoff ownership is still UNKNOWN (${ownership.reason}) and no new evidence or authority exists. `
+            + 'Stop released without completion: the handoff cursor, its tasks and ownership were NOT changed, '
+            + 'and unfinished work stays unfinished until an owner request or a proven owning session resumes it.',
+          ], 'nextTurn', { display: true });
+          await recordEpisode();
+          return finish(undefined);
+        }
         return finish({ decision: 'block', reason: `UKit handoff ownership UNKNOWN (${ownership.reason}); completion is unproven. Reconcile provenance before stopping.` });
       }
       handoff = await coordinator.evaluateHandoffCursor({
@@ -1508,7 +1632,14 @@ export async function runSessionStop(
       });
     } catch (error) {
       pi.logger?.warn?.(`[UKit] handoff-cursor evaluator failed: ${error?.message || error}`);
-      if (cursorActive) return finish({ decision: 'block', reason: 'UKit handoff ownership UNKNOWN: provenance or cursor evaluation failed; completion is unproven.' });
+      if (cursorActive) {
+        if (await unknownOwnershipRepeat(projectRoot, payload.session_id, `evaluation failed: ${error?.message || error}`)) {
+          sendContext(pi, ['[UKit] Handoff provenance evaluation still fails; stop released without completion and without touching the handoff cursor (unproven, unfinished work preserved).'], 'nextTurn', { display: true });
+          await recordEpisode();
+          return finish(undefined);
+        }
+        return finish({ decision: 'block', reason: 'UKit handoff ownership UNKNOWN: provenance or cursor evaluation failed; completion is unproven.' });
+      }
     }
   } else if (cursorActive) {
     return finish({ decision: 'block', reason: 'UKit handoff ownership UNKNOWN: stop coordinator unavailable; completion is unproven.' });
@@ -1620,11 +1751,15 @@ export default function hook(pi) {
     });
   });
   pi.on('tool_result', (event, context) => runToolResult(pi, event, { projectRoot, context }));
+  pi.on('input', (event, context) => { observeOwnerInput(event, context); });
   pi.on('before_agent_start', (event, context) => runBeforeAgentStart(pi, event, { projectRoot, context }));
   pi.on('session.compacting', (event, context) => runSessionCompacting(pi, event, { projectRoot, context }));
   pi.on('session_start', (event, context) => runSessionStart(pi, event, { projectRoot, context }));
   pi.on('session_switch', (event, context) => runSessionSwitch(pi, event, { projectRoot, context }));
   pi.on('session_compact', (event, context) => runSessionCompact(pi, event, { projectRoot, context }));
   pi.on('session_stop', (event, context) => runSessionStop(pi, event, { projectRoot, context }));
-  pi.on('before_subagent_spawn', (event, context) => selectWorkerModel(event, { projectRoot, context }));
+  pi.on('before_subagent_spawn', async (event, context) => {
+    if (await ownerStopBlocksStart(projectRoot, event, context)) return { block: true, reason: OWNER_STOP_START_REASON };
+    return selectWorkerModel(event, { projectRoot, context });
+  });
 }

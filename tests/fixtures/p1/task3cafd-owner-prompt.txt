@@ -1,0 +1,134 @@
+UKit P0 — Final Stop Hook Contract & Runtime Verification
+
+Continue from the existing source diff and current test results.
+
+This is a focused local source-verification and repair task. Do not restart the entire forensic audit.
+
+Current checkpoint
+
+* Directly affected suites: 44 PASS.
+* Related Stop/completion suites: 120 PASS.
+* The line-211 conditional-release conflict was addressed by a test-contract correction.
+* Synthetic independent blocker is preserved by the runner.
+* Full-chain stale/duplicate/prohibited blocker behavior remains unverified.
+* Actual multi-hook host behavior remains unverified.
+* Installed coordinator mirror differs from template.
+* No new npm release has been published.
+
+1. Review the line-211 correction
+
+Inspect the exact before/after assertion and coordinator source diff.
+
+Prove why the corrected assertion represents the intended contract.
+
+If the assertion was changed only to accommodate an incorrect implementation, restore the valid expectation and fix source instead.
+
+Preserve a genuinely actionable independent blocker.
+
+2. Distinguish UKit ownership from external hooks
+
+Do not implement a generic system that tries to judge whether third-party Claude Code hooks are authorized.
+
+UKit’s responsibilities are:
+
+* Correctly classify its own obligations.
+* Avoid stale task ownership.
+* Produce the correct Stop result.
+* Serialize JSON and native exits correctly.
+* Avoid blocking after terminal no-action outcomes.
+* Respect legitimate blockers from other UKit-managed hook steps.
+
+The Claude Code host owns aggregation of separately registered external hooks.
+
+Test external hooks as host interactions, not as obligations UKit can silently discard.
+
+3. Finish the missing behavioral controls
+
+Use controlled fixtures for:
+
+A. Terminal BLOCKED with no valid UKit blocker.
+
+B. Terminal BLOCKED with valid independent blocker.
+
+C. Stale or duplicate UKit-owned blocker.
+
+D. Prohibited operation with no authorized continuation.
+
+E. Repeated Stop with unchanged evidence.
+
+F. New task after previous blocked task.
+
+G. Multiple independently registered Stop hooks, when host observation is available.
+
+For each case assert:
+
+* Completion verdict.
+* Coordinator continuation decision.
+* Runner JSON.
+* Native exit status.
+* Actual host result, if observable.
+
+Do not claim live-host certification from a synthetic runner fixture.
+
+4. Runtime parity
+
+Once the authoritative source behavior is verified:
+
+1. Inspect the template/installed mirror diff.
+2. Run canonical mirror synchronization.
+3. Verify mirror parity.
+4. Run affected regressions using the actual installed runtime.
+5. Confirm active hook paths and module hashes.
+
+Do not modify owner-global UKit.
+
+Preserve protected runtime state, AUTO-006, quarantine and existing worktrees.
+
+5. Safety
+
+Do not:
+
+* Create agent worktrees.
+* Dispatch agents with uncertain isolation.
+* Rewrite historical ledgers.
+* Forge receipts.
+* Suppress all Stop blocking.
+* Remove legitimate completion obligations.
+* Publish merely to clear Stop.
+
+6. Final verification
+
+Run the directly affected tests and the full relevant Stop/completion regression selection on the final source.
+
+Inspect native test exits and actual failing assertions.
+
+Record any host behavior that remains unobservable as HOST_UNVERIFIED.
+
+If no further reproducible P0 defect remains, close the source-level P0 investigation with precise evidence.
+
+If a defect remains, provide its minimal reproducer and fix that defect before proceeding.
+
+7. Release readiness
+
+After P0 source verification, reconcile the remaining background-verification and publication-provenance fixes already in the working diff.
+
+Complete independent review, official verifier, artifact-budget checks and candidate-bound authorization.
+
+Only after those gates pass, publish the next npm stable version and verify registry integrity, fresh install and isolated normal update.
+
+Git-only completion is insufficient.
+
+Do not republish 3.4.73.
+
+Required report
+
+* Exact line-211 contract justification.
+* Stop Coordinator before/after behavior.
+* Final runner JSON and exit status.
+* Independent-hook behavior and limitations.
+* Installed runtime parity.
+* RED/GREEN results.
+* Remaining confirmed defects.
+* npm release status.
+
+Do not expand the scope unless a newly reproduced P0 defect requires it.
