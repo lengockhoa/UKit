@@ -5,7 +5,23 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { bindHandoffRun, resolveHandoffApplicability, resolveCursorApplicability } from '../../template_project/.claude/ukit/runtime/handoff-provenance.mjs';
 
+// Fixture isolation: template_project/.claude may carry generated runtime state
+// (e.g. skill-router-state.json written by a real session in this repo). Sandbox
+// copies must exclude it so tests can prove which side actually created state.
+const copyTemplateClaude = (projectRoot) => cp(
+  path.resolve('template_project/.claude'),
+  path.join(projectRoot, '.claude'),
+  { recursive: true, filter: (src) => path.basename(src) !== 'skill-router-state.json' },
+);
+
 describe('handoff provenance', () => {
+  it('fixture isolation control: a sandbox template copy never carries generated router state', async () => {
+    const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-fixture-control-'));
+    try {
+      await copyTemplateClaude(projectRoot);
+      await expect(readFile(path.join(projectRoot, '.claude/ukit/skill-router-state.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally { await rm(projectRoot, { recursive: true, force: true }); }
+  });
   it.each([
     ['missing RunId', 'UserPromptExpansion', '--resume-run='],
     ['missing binding', 'UserPromptExpansion', `--resume-run=handoff-${'a'.repeat(64)}`],
@@ -14,7 +30,7 @@ describe('handoff provenance', () => {
   ])('rejects %s at the registered hook boundary', async (_label, event, args) => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-resume-deny-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const dir = path.join(projectRoot, 'docs/AI_HANDOFF');
       await mkdir(dir, { recursive: true });
       const cursor = `Command: handoff-fullstack\nRunId: handoff-${'a'.repeat(64)}\nPhase: I3\nNext: continue\n`;
@@ -43,7 +59,7 @@ describe('handoff provenance', () => {
   it.each(['cursor mismatch', 'corrupt binding', 'corrupt active pointer'])('denies %s through the registered expansion without changing identity state', async (scenario) => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-corrupt-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const runId = `handoff-${'b'.repeat(64)}`;
       const { provenancePath } = await import('../../template_project/.claude/ukit/runtime/handoff-provenance.mjs');
       await bindHandoffRun({ projectRoot, sessionId: 'owner', taskInstanceId: 'owner-task', routeGeneration: 'owner-task', runId });
@@ -72,7 +88,7 @@ describe('handoff provenance', () => {
   it('rejects bare invocation from a fresh task when a live cursor already exists', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-bare-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const cursorDir = path.join(projectRoot, 'docs/AI_HANDOFF');
       await mkdir(cursorDir, { recursive: true });
       const cursor = `Command: handoff-fullstack\nRunId: handoff-${'a'.repeat(64)}\nPhase: I3\nNext: preserve old run\n`;
@@ -88,10 +104,9 @@ describe('handoff provenance', () => {
   });
   it('binds a routed task through the registered Skill hook', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-route-'));
-    const template = path.resolve('template_project/.claude');
     try {
       await mkdir(path.join(projectRoot, '.claude'), { recursive: true });
-      await cp(template, path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const settings = JSON.parse(await readFile(path.join(projectRoot, '.claude/settings.json'), 'utf8'));
       const hook = settings.hooks.PreToolUse.find(entry => entry.matcher === 'Skill').hooks[0].command;
       const expansionHook = settings.hooks.UserPromptExpansion[0].hooks[0].command;
@@ -152,7 +167,7 @@ describe('handoff provenance', () => {
   it('explicitly resumes an existing bound run in a fresh task of the same session', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-explicit-resume-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const invoke = (input) => spawnSync('bash', [path.join(projectRoot, '.claude/hooks/skill-router.sh')], {
         cwd: projectRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot }, input: JSON.stringify(input), encoding: 'utf8',
       });
@@ -207,7 +222,7 @@ describe('handoff provenance', () => {
   it('does not unpause or resume a historical cursor without current ownership', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-resume-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const cursorDir = path.join(projectRoot, 'docs/AI_HANDOFF');
       await mkdir(cursorDir, { recursive: true });
       const runPath = path.join(cursorDir, 'RUN.md');
@@ -230,7 +245,7 @@ describe('handoff provenance', () => {
   it('continues a blocked run on an authorized explicit invocation', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-blocked-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const runId = `handoff-${'9'.repeat(64)}`;
       await bindHandoffRun({ projectRoot, sessionId: 'owner', taskInstanceId: 'task-owner', routeGeneration: 'task-owner', runId });
       const dir = path.join(projectRoot, 'docs/AI_HANDOFF');
@@ -285,7 +300,7 @@ describe('handoff provenance', () => {
   it.each(['before', 'after'])('fails closed at %s authority commit in a production hook', async (boundary) => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-commit-crash-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const runId = `handoff-${'5'.repeat(64)}`;
       const original = { projectRoot, runId, sessionId: 'old', taskInstanceId: 'old-task', routeGeneration: 'old-task' };
       await bindHandoffRun(original);
@@ -318,7 +333,7 @@ describe('handoff provenance', () => {
   it('does not mutate route state when the ownership commit is denied', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-denied-prepare-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const settings = JSON.parse(await readFile(path.join(projectRoot, '.claude/settings.json'), 'utf8'));
       const hook = settings.hooks.UserPromptExpansion[0].hooks[0].command;
       const invoke = (payload, extra = {}) => spawnSync('bash', ['-c', hook], { cwd: projectRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot, ...extra }, input: JSON.stringify(payload), encoding: 'utf8' });
@@ -351,7 +366,7 @@ describe('handoff provenance', () => {
   it.each(['sidecar', 'shared'])('reports committed but unreconciled when %s route persistence fails', async target => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-route-failure-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const settings = JSON.parse(await readFile(path.join(projectRoot, '.claude/settings.json'), 'utf8'));
       const command = settings.hooks.UserPromptExpansion[0].hooks[0].command;
       const invoke = (payload, extra = {}) => spawnSync('bash', ['-c', command], { cwd: projectRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot, ...extra }, input: JSON.stringify(payload), encoding: 'utf8' });
@@ -383,7 +398,7 @@ describe('handoff provenance', () => {
   it('preserves pause after a crash following route persistence and permits only owner recovery', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-route-crash-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const settings = JSON.parse(await readFile(path.join(projectRoot, '.claude/settings.json'), 'utf8'));
       const command = settings.hooks.UserPromptExpansion[0].hooks[0].command;
       const invoke = (payload, extra = {}) => spawnSync('bash', ['-c', command], { cwd: projectRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot, ...extra }, input: JSON.stringify(payload), encoding: 'utf8' });
@@ -417,7 +432,7 @@ describe('handoff provenance', () => {
   it('explicitly reconciles a committed generation without transferring ownership', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-reconcile-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const settings = JSON.parse(await readFile(path.join(projectRoot, '.claude/settings.json'), 'utf8'));
       const command = settings.hooks.UserPromptExpansion[0].hooks[0].command;
       const invoke = (payload, extra = {}) => spawnSync('bash', ['-c', command], { cwd: projectRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot, ...extra }, input: JSON.stringify(payload), encoding: 'utf8' });
@@ -476,7 +491,7 @@ describe('handoff provenance', () => {
   it('treats a new explicit invocation after interruption as a new transfer', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-no-route-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const settings = JSON.parse(await readFile(path.join(projectRoot, '.claude/settings.json'), 'utf8'));
       const hook = settings.hooks.UserPromptExpansion[0].hooks[0].command;
       const invoke = (payload, extra = {}) => spawnSync('bash', ['-c', hook], { cwd: projectRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot, ...extra }, input: JSON.stringify(payload), encoding: 'utf8' });
@@ -507,7 +522,7 @@ describe('handoff provenance', () => {
   it('does not infer retry identity from a pre-existing same-session route', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-retry-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const runId = `handoff-${'4'.repeat(64)}`;
       const settings = JSON.parse(await readFile(path.join(projectRoot, '.claude/settings.json'), 'utf8'));
       const hook = settings.hooks.UserPromptExpansion[0].hooks[0].command;
@@ -544,7 +559,7 @@ describe('handoff provenance', () => {
   it('serializes competing explicit invocations across production hook processes', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-hook-concurrent-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const runId = `handoff-${'6'.repeat(64)}`;
       await bindHandoffRun({ projectRoot, runId, sessionId: 'original', taskInstanceId: 'original', routeGeneration: 'original' });
       const cursorDir = path.join(projectRoot, 'docs/AI_HANDOFF');
@@ -573,7 +588,7 @@ describe('handoff provenance', () => {
   it('prevents a delayed same-session claimant from overwriting the winning route', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-same-session-race-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const runId = `handoff-${'9'.repeat(64)}`;
       await bindHandoffRun({ projectRoot, runId, sessionId: 'old', taskInstanceId: 'old', routeGeneration: 'old' });
       const dir = path.join(projectRoot, 'docs/AI_HANDOFF');
@@ -669,7 +684,7 @@ describe('handoff provenance', () => {
   it.each(['different task', 'same task'])('does not let a delayed ordinary writer replace a newer %s route', async (scenario) => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-stale-route-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const state = path.join(projectRoot, '.claude/ukit/skill-router-state.json');
       const sidecar = path.join(projectRoot, '.ukit/storage/cache/route-state/same.json');
       await mkdir(path.dirname(sidecar), { recursive: true });
@@ -677,7 +692,13 @@ describe('handoff provenance', () => {
       await writeFile(state, initial);
       await writeFile(sidecar, initial);
       const preload = path.join(projectRoot, 'barrier.cjs');
-      await writeFile(preload, `const fs=require('node:fs'); const fsp=require('node:fs/promises'); const read=fsp.readFile; let stopped=false; fsp.readFile=async (...a)=>{const value=await read(...a); if(!stopped && String(a[0])===process.env.ROUTE_STATE){stopped=true; await fsp.writeFile(process.env.MARKER,'ready'); await new Promise((resolve,reject)=>{const watcher=fs.watch(process.env.BARRIER_DIR,()=>{if(fs.existsSync(process.env.RELEASE)){watcher.close(); resolve();}}); if(fs.existsSync(process.env.RELEASE)){watcher.close(); resolve();} setTimeout(()=>{watcher.close(); reject(new Error('barrier timeout'));},10000).unref();});} return value;};`);
+      // The barrier polls for the release flag instead of fs.watch: FSEvents
+      // delivery on macOS is unreliable for temp dirs created moments earlier
+      // (observed: watcher stayed silent for the full 10s bound while the
+      // marker had been written 64ms after spawn), so a watch-based barrier
+      // never unparks and the test reports a false "writer did not reach
+      // barrier". Polling keeps the exact same bound and error semantics.
+      await writeFile(preload, `const fs=require('node:fs'); const fsp=require('node:fs/promises'); const read=fsp.readFile; let stopped=false; fsp.readFile=async (...a)=>{const value=await read(...a); if(!stopped && String(a[0])===process.env.ROUTE_STATE){stopped=true; await fsp.writeFile(process.env.MARKER,'ready'); const deadline=Date.now()+10000; while(!fs.existsSync(process.env.RELEASE) && Date.now()<deadline){ await new Promise(resolve => setTimeout(resolve, 25)); } if(!fs.existsSync(process.env.RELEASE)) throw new Error('barrier timeout');} return value;};`);
       const marker = path.join(projectRoot, 'ready');
       const release = path.join(projectRoot, 'release');
       const run = (prompt, delayed = false) => {
@@ -692,14 +713,15 @@ describe('handoff provenance', () => {
         return new Promise((resolve, reject) => { child.on('error', reject); child.on('close', status => resolve({ status, stderr })); });
       };
       const delayed = run('Implement old feature', true);
-      const { watch } = await import('node:fs');
-      await new Promise((resolve, reject) => {
-        const watcher = watch(projectRoot, async () => {
-          try { await readFile(marker); watcher.close(); clearTimeout(timer); resolve(); } catch {}
-        });
-        const timer = setTimeout(() => { watcher.close(); reject(new Error('writer did not reach barrier')); }, 10000);
-        readFile(marker).then(() => { watcher.close(); clearTimeout(timer); resolve(); }).catch(() => {});
-      });
+      // Poll for the marker rather than watching the directory: the writer is a
+      // separate process and fs.watch (FSEvents) misses events on freshly
+      // created temp dirs, which stranded this wait until its 10s bound even
+      // though the writer had parked at the barrier in <100ms.
+      let reachedBarrier = false;
+      for (let i = 0; i < 500; i++) {
+        try { await readFile(marker); reachedBarrier = true; break; } catch { await new Promise(resolve => setTimeout(resolve, 20)); }
+      }
+      if (!reachedBarrier) throw new Error('writer did not reach barrier');
       const newer = await run(scenario === 'same task' ? 'continue' : 'Implement newer feature');
       expect(newer.status, newer.stderr).toBe(0);
       const expected = await readFile(sidecar, 'utf8');
@@ -716,7 +738,7 @@ describe('handoff provenance', () => {
   it('serializes recovery against a concurrent ordinary route writer', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-recovery-race-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const runId = `handoff-${'3'.repeat(64)}`;
       await bindHandoffRun({ projectRoot, runId, sessionId: 'same', taskInstanceId: 'owner-task', routeGeneration: 'owner-task' });
       const dir = path.join(projectRoot, 'docs/AI_HANDOFF'); await mkdir(dir, { recursive: true });
@@ -754,7 +776,7 @@ describe('handoff provenance', () => {
   it('does not overwrite an unrelated same-session route during recovery', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-recovery-isolation-'));
     try {
-      await cp(path.resolve('template_project/.claude'), path.join(projectRoot, '.claude'), { recursive: true });
+      await copyTemplateClaude(projectRoot);
       const runId = `handoff-${'2'.repeat(64)}`;
       await bindHandoffRun({ projectRoot, runId, sessionId: 'same', taskInstanceId: 'owner-task', routeGeneration: 'owner-task' });
       const cursorDir = path.join(projectRoot, 'docs/AI_HANDOFF');

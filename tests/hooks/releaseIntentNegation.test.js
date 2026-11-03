@@ -175,10 +175,53 @@ describe('observed Stop event: evaluateCompletion on the real Round 5 prompt', (
   });
 });
 
-// Round4 policy change (register RIN-01, was the positive case "Check /tmp/w-verify.out. If exit=0 continue the release
-// workflow ..."): a release behind a predicate the runtime does not own is a PENDING conditional obligation, not an
-// unconditional publication order. It must still never complete: the gate blocks with `conditional-predicate` and the
-// retained publication/git actions stay unauthorized.
+it.each([
+  'Sửa code UKit để hoàn tất P0 đang dang dở, kiểm thử và phát hành npm.',
+  'Sửa code UKit, kiểm thử và phát hành npm.',
+  'Sửa code UKit và phát hành npm.',
+])('retains coordinated Vietnamese npm release orders: %s', (promptText) => {
+  expect(orders(promptText)).toBe(true);
+  expect(classifyTaskSemantics({ promptText }).publication).toBe(true);
+});
+
+it.each([
+  'Sửa code UKit, kiểm thử và không phát hành npm.',
+  'Review examples:\n* Sửa code UKit và phát hành npm.',
+  'The doc says: Sửa code UKit và phát hành npm.',
+])('does not order a negated or descriptive Vietnamese release: %s', (promptText) => {
+  expect(orders(promptText)).toBe(false);
+});
+
+it.each([
+  'Kiểm thử và phát hành npm nếu cần.',
+  'Kiểm thử và phát hành npm sau khi verify pass.',
+])('retains conditional Vietnamese publication as pending: %s', (promptText) => {
+  expect(orders(promptText)).toBe(false);
+  expect(classifyTaskSemantics({ promptText }).conditionalObligations).toEqual(
+    expect.arrayContaining([expect.objectContaining({ category: 'publication', activation: 'pending', authorization: 'not-evaluated' })]),
+  );
+});
+
+it.each([
+  'Không phát hành npm nếu chưa verify.',
+  'Nếu verify fail thì không phát hành npm.',
+])('does not retain a prohibited conditional release: %s', (promptText) => {
+  expect(classifyTaskSemantics({ promptText }).conditionalObligations || []).not.toEqual(
+    expect.arrayContaining([expect.objectContaining({ category: 'publication' })]),
+  );
+});
+
+it('keeps an unconditional repair while deferring a coordinated conditional release', () => {
+  const semantic = classifyTaskSemantics({ promptText: 'Sửa code UKit và phát hành npm nếu cần.' });
+  expect(semantic.taskKind).toBe('CODE_IMPLEMENTATION');
+  expect(semantic.conditionalObligations).toEqual(expect.arrayContaining([
+    expect.objectContaining({ category: 'publication', activation: 'pending' }),
+  ]));
+});
+
+// Round4 policy change (register RIN-01): a release behind a predicate the runtime does not own is a pending
+// conditional obligation, not an unconditional publication order. The gate blocks with `conditional-predicate`
+// and the retained publication/git actions stay unauthorized.
 describe('promptOrdersNpmPublish — conditional release behind a non-owned predicate', () => {
   const prompt = 'Check /tmp/w-verify.out. If exit=0 continue the release workflow: git push origin main, tag, npm publish, poll the registry, verify.';
   it('is retained as a pending, unauthorized obligation and blocks completion instead of ordering publication', () => {

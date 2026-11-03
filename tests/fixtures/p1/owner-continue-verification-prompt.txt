@@ -1,0 +1,22 @@
+Owner yêu cầu tiếp tục task P0 UKit đang dang dở. Đây là chỉ thị tiếp tục mới sau Stop released. Không mở thêm hướng audit rộng hoặc chỉ cập nhật STATUS/WORKLOG rồi kết thúc.
+
+Ưu tiên ngay: giải quyết verification đang chặn candidate hiện tại.
+
+1. Đọc đầy đủ thông báo completion gate bị cắt và output gốc của lần chạy yarn vitest run tests/hooks/skillR.... Xác định chính xác:
+
+* Command đầy đủ, job/process và trạng thái kết thúc.
+* Exit code và test failure nếu có.
+* Candidate/diff mà lần test đó kiểm tra.
+* Vì sao verification-evidence chưa được chấp nhận.
+    Không suy đoán từ recap. Nếu job vẫn chạy thì thu kết quả job đó, không chạy trùng.
+
+2. Xử lý theo bằng chứng:
+
+* Test fail: sửa nguyên nhân rồi chạy lại bộ kiểm tra liên quan.
+* Job bị ngắt hoặc kết quả không đủ xác minh: chạy lại bằng đường thực thi được her. Kiểm tra cài mới/nâng cấp từ package npm đã publish. User chỉ dùng bản npm; STATUS hoặc Git release chưa phải bàn giao hoàn tất.
+
+Không sửa BAGuide, không tắt hook, không hạ gate, không hot-patch runtime để vượt chặn. Không tuyên bố live OMP pass từ replay.
+
+Trong lúc làm, cập nhật ngắn sau mỗi kết quả có ý nghĩa: vừa xác minh được gì, còn bước cụ thể nào. Không kết thúc bằng việc chỉ chép lại gate.
+
+Nếu thật sự cần owner can thiệp, báo một yêu cầu cụ thể kèm output chứng minh vì sao không thể tự giải quyết. Nếu chưa có blocker như vậy, tiếp tục thực hiện đến bản npm dùng được.

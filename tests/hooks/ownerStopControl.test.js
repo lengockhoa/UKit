@@ -2,8 +2,9 @@
 // evidence, must not be undone by hook-originated text, and must leave NO automatic next turn.
 // Layers: router (spawned skill-router.sh), ledger gate (evaluateCompletion), stop coordinator
 // (runStopCoordinator) and the OMP bridge (runSessionStop). All replay/unit — not a live OMP proof.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -208,18 +209,55 @@ describe('OMP bridge: after a confirmed owner STOP no continuation or block is s
     expect((await stop('S1')).out).toMatchObject({ continue: true });
   });
 
-  it('ownership UNKNOWN is finite: first stop blocks once, an identical repeat releases, cursor untouched', async () => {
+  it('ownership UNKNOWN is finite: first stop blocks once, the continuation turn runs, an identical stop releases', async () => {
     route({ session_id: 'S9', prompt: 'Fix the typo in README.md' });
     writeCursor();
     writeCursor('x'); // active-phase cursor? keep Phase non-terminal below
     fs.writeFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8').replace('Phase: blocked', 'Phase: build'));
     const before = fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
-    // dedupeWindowMs:0 = a genuinely later Stop, not a duplicate callback of the first
-    const first = (await stop('S9', { dedupeWindowMs: 0 })).out;
+    const first = (await stop('S9')).out;
     expect(first).toMatchObject({ decision: 'block' });
+    // Real turn evidence: the blocked stop's continuation turn runs (system origin),
+    // so the next stop is a genuinely later stop — logical-stop identity is turn
+    // evidence, not a wall-clock window.
+    const { runBeforeAgentStart } = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
+    const f = { exec: async () => ({ code: 0, stdout: '', stderr: '' }), sendMessage: () => {}, logger: { warn() {}, info() {} } };
+    await runBeforeAgentStart(f, { prompt: first.reason }, { projectRoot: root, context: { cwd: root, sessionManager: { getSessionId: () => 'S9', getSessionFile: () => path.join(root, 'S9.jsonl') } } });
+    // dedupeWindowMs:0 skips the coordinator's own duplicate-callback cache so the
+    // request actually reaches the UNKNOWN lane as a later stop.
     const second = await stop('S9', { dedupeWindowMs: 0 });
     expect(second.out === undefined || second.out.decision !== 'block').toBe(true);
     expect(fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8')).toBe(before);
+  });
+
+  it('coordinator-up: a continue:true continuation is marked like a block, and a release clears the mark', async () => {
+    const { unknownOwnershipMarkForTest } = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
+    route({ session_id: 'S7', prompt: CODING });
+    const first = (await stop('S7')).out;
+    expect(first).toMatchObject({ continue: true });
+    // The coordinator stores this continue:true output as a replayable 'block' decision,
+    // so the turn-advance override must cover it too (not only decision:'block').
+    expect(unknownOwnershipMarkForTest(root, 'S7')).not.toBeNull();
+    route({ session_id: 'S7', prompt: OWNER_STOP });
+    expect((await stop('S7')).out).toBeUndefined();
+    // A release is not replayable authority: the mark is cleared with it.
+    expect(unknownOwnershipMarkForTest(root, 'S7')).toBeNull();
+  });
+
+  it('coordinator-up: a continuation turn inside the coordinator dedupe window still advances the finite exit', async () => {
+    route({ session_id: 'S9', prompt: 'Fix the typo in README.md' });
+    writeCursor();
+    fs.writeFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8').replace('Phase: blocked', 'Phase: build'));
+    // Default dedupe window: the coordinator caches this block for ~2s.
+    const first = (await stop('S9')).out;
+    expect(first).toMatchObject({ decision: 'block' });
+    const { runBeforeAgentStart } = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
+    const f = { exec: async () => ({ code: 0, stdout: '', stderr: '' }), sendMessage: () => {}, logger: { warn() {}, info() {} } };
+    await runBeforeAgentStart(f, { prompt: first.reason }, { projectRoot: root, context: { cwd: root, sessionManager: { getSessionId: () => 'S9', getSessionFile: () => path.join(root, 'S9.jsonl') } } });
+    // The turn is real evidence of a later stop: the cached dedupe block must NOT
+    // swallow it, even though it is well inside the window.
+    const second = (await stop('S9')).out;
+    expect(second === undefined || second.decision !== 'block').toBe(true);
   });
 });
 
@@ -275,6 +313,52 @@ describe('STOP marker: only a genuine owner prompt ends it', () => {
 });
 
 describe('route-task CLI is not an owner-control writer', () => {
+  it('an interrupted publication keeps a standing STOP: the pending marker carries it and the gate still denies', async () => {
+    const { persistSharedRouteState } = await import('../../template_project/.claude/ukit/index/route-task.mjs');
+    const { ownerStopGovernsStart } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
+    const { ownerStopState } = await import('../../template_project/.claude/ukit/runtime/stop-coordinator.mjs');
+    const statePath = path.join(root, '.claude/ukit/skill-router-state.json');
+    const sidecarPath = path.join(root, '.ukit/storage/cache/route-state/S1.json');
+    fs.mkdirSync(path.dirname(sidecarPath), { recursive: true });
+    const stopped = { sessionId: 'S1', taskInstanceId: 'task-A', routeGeneration: 'gen-A', ownerControl: { kind: 'stop', sessionId: 'S1', ts: Date.now() } };
+    await persistSharedRouteState(statePath, stopped, { expectedRouteBytes: null });
+    const observed = fs.readFileSync(sidecarPath, 'utf8');
+    // Publication lands in the shared slot, then the sidecar commit fails: the marker is the only record left.
+    const rename = fsp.rename.bind(fsp);
+    let sidecarRenames = 0;
+    const fault = vi.spyOn(fsp, 'rename').mockImplementation(async (from, to) => {
+      if (to === sidecarPath && ++sidecarRenames === 2) throw Object.assign(new Error('injected sidecar failure'), { code: 'EIO' });
+      return rename(from, to);
+    });
+    try { await persistSharedRouteState(statePath, { sessionId: 'S1', taskInstanceId: 'task-B', routeGeneration: 'gen-B' }, { expectedRouteBytes: observed }); }
+    catch { /* expected: sidecar commit failed */ }
+    finally { fault.mockRestore(); }
+    const marker = JSON.parse(fs.readFileSync(sidecarPath, 'utf8'));
+    expect(marker.routePublicationIncomplete).toBe(true);
+    expect(marker.ownerControl?.kind).toBe('stop');
+    expect(await ownerStopGovernsStart(root, ['S1'])).toBe(true);
+    expect((await ownerStopState({ projectRoot: root, payload: { session_id: 'S1' } })).active).toBe(true);
+  });
+
+  it('hook writer: a tool event interrupted after the shared write keeps the standing STOP on the pending marker', () => {
+    // The publication fault fixture only intercepts the lowercase session file name (route-state/s1.json).
+    fs.cpSync(path.resolve('template_project/.claude/ukit'), path.join(root, '.claude/ukit'), { recursive: true });
+    route({ session_id: 's1', prompt: CODING });
+    route({ session_id: 's1', prompt: OWNER_STOP });
+    expect(shared().ownerControl?.kind).toBe('stop');
+    const sidecarPath = path.join(root, '.ukit/storage/cache/route-state/s1.json');
+    const fault = path.resolve('tests/hooks/fixtures/routePublicationFault.cjs');
+    spawnSync(HOOK, [], {
+      cwd: root,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: root, NODE_OPTIONS: `--require=${fault}`, LOG: path.join(root, 'fault.log'), FAULT_STEP: '2', FAULT_MODE: 'exit-after' },
+      input: JSON.stringify({ session_id: 's1', tool_name: 'Edit', tool_input: { file_path: 'src/net/client.js', old_string: 'a', new_string: 'b' } }),
+      encoding: 'utf8',
+    });
+    const marker = JSON.parse(fs.readFileSync(sidecarPath, 'utf8'));
+    expect(marker.routePublicationIncomplete).toBe(true);
+    expect(marker.ownerControl?.kind).toBe('stop');
+  });
+
   it('neither forges nor clears the STOP, whatever text it is given', () => {
     fs.cpSync(path.resolve('template_project/.claude/ukit'), path.join(root, '.claude/ukit'), { recursive: true });
     route({ session_id: 'S1', prompt: CODING });

@@ -117,7 +117,7 @@ function reinclusionPatternsFor(files) {
   return reinclusions;
 }
 
-async function getPackedFiles({ dryRun = true, packDestination = null }) {
+async function getPackedFiles({ dryRun = true, packDestination = null, cwd = PACKAGE_ROOT }) {
   const cacheDir = path.join(tmpDir, 'npm-cache');
   await fs.mkdir(cacheDir, { recursive: true });
 
@@ -131,7 +131,7 @@ async function getPackedFiles({ dryRun = true, packDestination = null }) {
   args.push('--json');
 
   const { stdout } = await execFileAsync('npm', args, {
-    cwd: PACKAGE_ROOT,
+    cwd,
     env: {
       ...process.env,
       npm_config_cache: cacheDir,
@@ -175,6 +175,32 @@ async function installPackedCli({ projectDir, args = [] }) {
     cwd: projectDir,
   });
   return artifactRoot;
+}
+
+// skill-router.sh emits a fire-and-forget `route-task.mjs --decision-shadow`
+// child per route (detached + unref + ignored stdio) whenever the resolved
+// decision-plane stage is not 'off'. That child is unreachable from the test
+// process, so it can still be running against the tmp project while afterEach
+// rm's it and later assertions re-read state — nondeterministic. The tests
+// here verify packaging/install contracts, not the shadow (covered by
+// tests/decision/* and the memoryE2e decisionPlane lanes), so they disable the
+// plane with its documented global emergency switch. resolveDecisionPlaneStage
+// then returns 'off' and fireRouteDecisionShadow returns BEFORE any spawn:
+// zero detached children by construction — deterministic completion, no
+// bounded-poll/retry cleanup needed. Merge over whatever install wrote so the
+// rest of the installed config stays byte-for-byte the shipped default.
+async function disableDecisionPlane(projectDir) {
+  const configPath = path.join(projectDir, '.ukit', 'storage', 'config.json');
+  let config = {};
+  try {
+    config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    if (!config || typeof config !== 'object' || Array.isArray(config)) config = {};
+  } catch {
+    config = {};
+  }
+  config.decisionPlane = { ...(config.decisionPlane ?? {}), enabled: false };
+  await fs.mkdir(path.dirname(configPath), { recursive: true });
+  await fs.writeFile(configPath, JSON.stringify(config, null, 2));
 }
 
 describe('release artifact smoke', { timeout: 60_000 }, () => {
@@ -273,6 +299,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     await fs.mkdir(projectDir);
     await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify({ name: 'semantic-consumer' }));
     await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
+    await disableDecisionPlane(projectDir);
     const cases = [
       ['round4-final-acceptance-review-owner.txt', 'READ_ONLY'],
       ['round4-current-task-implementation-owner.txt', 'CODE_IMPLEMENTATION'],
@@ -299,6 +326,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     };
     await replay();
     await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
+    await disableDecisionPlane(projectDir);
     await replay();
   });
 
@@ -758,6 +786,23 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // pre-existing: SMB/network-copy temp files must never ship
     '!template_project/**/.smbdelete*',
     '!template_project/.smbdelete*',
+    // Generated runtime state from the maintainer checkout's own template_project
+    // sandbox (session route state, hook-latency transcripts, observability
+    // segments). Consumers must seed a clean install and generate their own
+    // state via hooks — shipping maintainer session state leaks session IDs
+    // and pollutes fresh installs. The install pipeline never reads these
+    // files from the artifact; installed projects regenerate them at runtime.
+    // NOTE: this must NOT match template_project/ukit/... (shipped storage
+    // seeds like template_project/ukit/storage/memory/user.json) — the
+    // leading dot keeps the segment distinct, covered by the no-overmatch
+    // regression below.
+    '!template_project/.ukit/**',
+    // Session-scoped skill-router owner-control state regenerated per project
+    // by template_project/.claude/hooks/skill-router.sh. Any file with this
+    // name under template_project/ is generated state (never authored), so the
+    // filename-scoped pattern excludes generated state without removing its
+    // neighbouring runtime files.
+    '!template_project/**/skill-router-state.json',
     // MB-1 (user-approved): C100 dev-only audit extractors, not runtime
     '!scripts/audit/c100/attribution-gap.mjs',
     '!scripts/audit/c100/implementer-attribution.mjs',
@@ -781,6 +826,16 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     '!scripts/dev/benchmark-verification-currency.mjs',
     '!scripts/dev/capture-omp-stall.mjs',
     '!scripts/install/generate-semantic-engine.mjs',
+    // Checkout-only test, mirror, documentation and developer CLI wrappers;
+    // installed projects use the separately shipped .claude/ukit helpers.
+    '!scripts/install/sync-installed-mirror.mjs',
+    '!scripts/test/run-handoff-isolated.mjs',
+    '!scripts/docs/render-instructions.mjs',
+    '!scripts/index/build-index.mjs',
+    '!scripts/index/query-index.mjs',
+    '!scripts/index/refresh-index.mjs',
+    '!scripts/bug/triage.mjs',
+    '!scripts/skill/audit-skill.mjs',
     '!scripts/release/progress-reporter.mjs',
     // 3.4.72 release gate: only the small prepublishOnly dispatcher ships. The full gate core
     // is repo-only maintainer tooling — npm publish happens from the development checkout, and
@@ -973,6 +1028,115 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       expect(negatedPaths(['template_project/.smbdeleteA'], pattern).length).toBe(1);
       expect(negatedPaths(['template_project/.claude/x'], pattern).length).toBe(0);
     });
+  });
+
+  // Generated runtime state (maintainer-checkout sentinels): running hooks inside
+  // the repo's own template_project/ sandbox writes session-scoped state
+  // (.ukit/storage/*, .claude/ukit/skill-router-state.json). package.json must
+  // exclude exactly those generated paths — without shipping maintainer session
+  // state in the release tarball, and without overmatching the REQUIRED shipped
+  // runtime under template_project/ukit/ and template_project/.claude/ukit/.
+  describe('generated runtime state exclusion contract (maintainer-checkout sentinels)', () => {
+    const sentinelNegations = [
+      'template_project/.ukit/**',
+      'template_project/**/skill-router-state.json',
+    ];
+
+    it('every observed generated sentinel path is excluded', () => {
+      const generated = [
+        'template_project/.ukit/storage/cache/compact-pressure.json',
+        'template_project/.ukit/storage/cache/hook-latency/session.jsonl',
+        'template_project/.ukit/storage/cache/route-state/session.json',
+        'template_project/.ukit/storage/observability/segments/active.jsonl',
+        'template_project/.claude/ukit/skill-router-state.json',
+      ];
+      expect(negatedPaths(generated, sentinelNegations).sort()).toEqual(generated.sort());
+    });
+
+    it('the negations never overmatch required shipped runtime', () => {
+      // template_project/ukit/ (storage seeds shipped on purpose) and the
+      // .claude/ukit runtime tree must stay out of every negation's reach;
+      // the filename-scoped router-state pattern must not swallow neighbours
+      // or lookalike suffixes.
+      expect(
+        negatedPaths(
+          [
+            'template_project/ukit/storage/memory/user.json',
+            'template_project/ukit/storage/config.json',
+            'template_project/.claude/ukit/index/route-task.mjs',
+            'template_project/.claude/ukit/runtime/async-lock.mjs',
+            'template_project/.claude/hooks/skill-router.sh',
+            'template_project/.claude/ukit/skill-router-state.json.bak',
+            'template_project/.claude/ukit/skill-router-state.mjs',
+          ],
+          sentinelNegations,
+        ),
+      ).toEqual([]);
+    });
+  });
+
+  it('keeps generated maintainer-checkout sentinel files out of a real pack while required template runtime stays in', async () => {
+    // Fully disposable: the pack runs against a throwaway COPY of the pack
+    // surface (package.json, .npmignore, and every positive `files` entry)
+    // inside tmpDir. The exact sentinel class observed leaking into the
+    // artifact is regenerated inside the copy only — the live checkout's
+    // generated state is never a precondition, never overwritten, and never
+    // cleaned up by this test; afterEach removes the whole fixture.
+    const fixtureRoot = path.join(tmpDir, 'pack-fixture');
+    await fs.mkdir(fixtureRoot);
+    const packageJson = JSON.parse(
+      await fs.readFile(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+    );
+    const surfaceEntries = ['.npmignore', 'package.json'].concat(
+      (packageJson.files || [])
+        .filter((entry) => !entry.startsWith('!'))
+        .map((entry) => entry.replace(/\/+$/, '')),
+    );
+    for (const entry of surfaceEntries) {
+      await fs.cp(path.join(PACKAGE_ROOT, entry), path.join(fixtureRoot, entry), {
+        recursive: true,
+      });
+    }
+
+    const generatedPaths = [
+      'template_project/.ukit/storage/cache/hook-latency/pack-sentinel.jsonl',
+      'template_project/.ukit/storage/cache/route-state/pack-sentinel.json',
+      'template_project/.ukit/storage/observability/segments/active.jsonl',
+      'template_project/.claude/ukit/skill-router-state.json',
+    ];
+    const sentinelBytes = Buffer.from('{"generated":true}\n');
+    for (const relativePath of generatedPaths) {
+      const absolutePath = path.join(fixtureRoot, relativePath);
+      await fs.mkdir(path.dirname(absolutePath), { recursive: true });
+      await fs.writeFile(absolutePath, sentinelBytes);
+    }
+
+    const [packMeta] = await getPackedFiles({ dryRun: true, cwd: fixtureRoot });
+    const packedPaths = new Set((packMeta.files || []).map((entry) => entry.path));
+
+    const leaked = generatedPaths.filter((relativePath) => packedPaths.has(relativePath));
+    expect(leaked, 'generated runtime state leaked into the pack').toEqual([]);
+
+    // Live generated state the copy carried in (a maintainer checkout's real
+    // session files) must be excluded as well — the sweep never assumes the
+    // fixture only contains this test's own sentinels.
+    const sweptGenerated = [...packedPaths].filter(
+      (relativePath) =>
+        relativePath.startsWith('template_project/.ukit/')
+        || (relativePath.startsWith('template_project/')
+          && path.posix.basename(relativePath) === 'skill-router-state.json'),
+    );
+    expect(sweptGenerated, 'pre-existing generated runtime state leaked into the pack').toEqual([]);
+
+    const requiredRuntime = [
+      'template_project/ukit/storage/memory/user.json',
+      'template_project/.claude/ukit/index/route-task.mjs',
+      'template_project/.claude/ukit/runtime/async-lock.mjs',
+      'template_project/.claude/hooks/skill-router.sh',
+      'template_project/CLAUDE.md',
+    ];
+    const missing = requiredRuntime.filter((relativePath) => !packedPaths.has(relativePath));
+    expect(missing, 'required template runtime dropped by the sentinel exclusions').toEqual([]);
   });
 
   // Ordered reinclusion contract (G6 runtime lane): this repo requires the LAST

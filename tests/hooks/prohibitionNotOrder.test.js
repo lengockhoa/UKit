@@ -77,3 +77,39 @@ describe.each([['src', classifySrc], ['installed', classifyInstalled]])('%s clas
     expect(r.operationGoal?.domain).toBe('git-integrity');
   });
 });
+
+// Field evidence (2026-11-02, task-78320b139cdfd717ec98d8f11a503401): the owner's queued npm-release
+// prompt stated a handover CONSTRAINT — "Git commit/tag/release chưa đủ để bàn giao" (a git
+// commit/tag/release is NOT enough to hand over, because the owner ships from npm) — and the
+// classifier turned that negated-sufficiency statement into a git-integrity order
+// (requiredTargets ["commit"]), stamped the task MIXED, and the Stop gate then demanded
+// operation-verification for a commit nobody ordered (accepted-count=2, unmet=operation-verification,
+// twice). A statement that an operation is insufficient is a constraint on that operation, never an
+// order to perform it. The negation sits AFTER the verb enumeration, so the khong/chua span strip
+// removed only the predicate tail and left the bare "git commit/tag/release" fragment standing as a
+// phantom imperative.
+const NPM_EVIDENCE = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'p1', 'npm-release-evidence-prompt.txt'), 'utf8');
+
+describe.each([['src', classifySrc], ['installed', classifyInstalled]])('%s classifier: negated sufficiency is not an order', (_n, classify) => {
+  it('queued npm-release owner prompt (commit/tag/release not enough) orders no operation', () => {
+    const r = classify({ promptText: NPM_EVIDENCE });
+    expect(r.operationGoal).toBeUndefined();
+    expect(r.taskKind).not.toBe('MIXED');
+    expect(r.taskKind).not.toBe('OPERATIONAL');
+  });
+
+  it.each([
+    'Git commit/tag/release chưa đủ để bàn giao vì owner sử dụng bản npm.',
+    'Git commit/tag/release is not enough to hand over because the owner uses npm.',
+    'A git commit is insufficient; the owner ships from npm.',
+  ])('no operation from: %s', (line) => {
+    const r = classify({ promptText: `Finish the fix in src/a.js.\n${line}` });
+    expect(r.operationGoal).toBeUndefined();
+    expect(r.taskKind).not.toBe('OPERATIONAL');
+  });
+
+  it('a real git commit order still routes git-integrity', () => {
+    const r = classify({ promptText: 'Please git commit and push the fix.' });
+    expect(r.operationGoal?.domain).toBe('git-integrity');
+  });
+});

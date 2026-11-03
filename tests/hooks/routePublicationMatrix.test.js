@@ -22,6 +22,7 @@ beforeEach(async () => {
   // realpath: runtime entrypoints compare import.meta.url with argv[1], which differs under macOS /var symlinks.
   root = await realpath(await mkdtemp(path.join(tmpdir(), 'ukit-route-matrix-')));
   await cp(path.resolve('template_project/.claude'), path.join(root, '.claude'), { recursive: true });
+  await rm(path.join(root, '.claude/ukit/skill-router-state.json'), { force: true });
 });
 afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 

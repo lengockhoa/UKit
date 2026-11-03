@@ -1779,3 +1779,254 @@ describe('reviewer P1 round 13 follow-up: effective temporal execution tail is r
     expect(canonicalGuidanceDetector(phrase)).toBe(false);
   });
 });
+
+// P0 routing/recap drift (Deploy-the-Signed-Artifact class): a guidance-shaped note whose
+// linkage phrase is RE-ANCHORED to a named scope ("keep this work on the X") defines X as
+// the note's own topic. When X shares no content word with the open task's explicit prompt,
+// the note introduces DIFFERENT work (receipt/backlog reading) and must NOT bind to the
+// in-flight task — binding carried the foreign contract onto the new turn (a receipt-reading
+// turn inherited release-publication deploy evidence). Same-topic re-anchors keep binding;
+// the stateless detector is unchanged (wording shape); task identity is decided with context.
+const DEPLOY_TASK = 'Deploy the signed artifact to production and publish the package';
+const FOREIGN_SCOPE_NOTE = 'Reading receipts stay the focus; keep this work on the BAGuide backlog.';
+const SAME_TOPIC_NOTE = 'Reading receipts stay the focus; keep this work on the artifact.';
+
+describe('re-anchored linkage to a foreign scope mints fresh instead of binding (receipt/backlog drift)', () => {
+  const openDeployState = () => ({
+    taskInstanceId: 'task-prev',
+    source: 'skill-router',
+    routingContext: { lastExplicitUserPromptText: DEPLOY_TASK },
+    routeSummary: {
+      executionContract: { taskKind: 'MIXED', completionEvidence: ['release-publication'] },
+      continuationState: { required: true },
+    },
+  });
+
+  it('hook path mints fresh, keeps the new prompt and drops the deploy contract for the foreign-scope note', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    expect(first.routeSummary.executionContract.completionEvidence).toContain('release-publication');
+    route({ session_id: 'S1', prompt: FOREIGN_SCOPE_NOTE });
+    const after = shared();
+    expect(after.taskInstanceId).not.toBe(first.taskInstanceId);
+    expect(after.routingContext.lastExplicitUserPromptText).toBe(FOREIGN_SCOPE_NOTE);
+    expect(after.routeSummary.executionContract?.completionEvidence ?? []).not.toContain('release-publication');
+  });
+
+  it('hook path keeps binding when the re-anchored scope names the open work itself', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    route({ session_id: 'S1', prompt: SAME_TOPIC_NOTE });
+    const after = shared();
+    expect(after.taskInstanceId, SAME_TOPIC_NOTE).toBe(first.taskInstanceId);
+    expect(after.routeSummary.executionContract.taskKind, SAME_TOPIC_NOTE).toBe(first.routeSummary.executionContract.taskKind);
+  });
+
+  it('canonical hook copy stays in parity: the foreign-scope note never binds', () => {
+    const routeCanon = (input) => spawnSync(path.resolve('.claude/hooks/skill-router.sh'), [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify(input), encoding: 'utf8' });
+    routeCanon({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    expect(first.routeSummary.executionContract.completionEvidence).toContain('release-publication');
+    routeCanon({ session_id: 'S1', prompt: FOREIGN_SCOPE_NOTE });
+    expect(shared().taskInstanceId).not.toBe(first.taskInstanceId);
+    expect(shared().routingContext.lastExplicitUserPromptText).toBe(FOREIGN_SCOPE_NOTE);
+  });
+
+  it('CLI mirror mints fresh for the foreign-scope note and keeps the task for the same-topic note', () => {
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: FOREIGN_SCOPE_NOTE }).id).not.toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: SAME_TOPIC_NOTE }).id).toBe('task-prev');
+  });
+
+  it('hook path mints fresh when only a generic word is shared (production backlog is not deploying to production)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    const note = 'Reading receipts stay the focus; keep this work on the production backlog.';
+    route({ session_id: 'S1', prompt: note });
+    expect(shared().taskInstanceId, note).not.toBe(first.taskInstanceId);
+    expect(shared().routingContext.lastExplicitUserPromptText, note).toBe(note);
+  });
+
+  it('hook path mints fresh when the named scope ends at a newline (terminator, not string end)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    const note = 'Reading receipts stay the focus; keep this work on the BAGuide backlog\nTriage it next.';
+    route({ session_id: 'S1', prompt: note });
+    expect(shared().taskInstanceId, note).not.toBe(first.taskInstanceId);
+    expect(shared().routingContext.lastExplicitUserPromptText, note).toBe(note);
+  });
+
+  it('hook path keeps binding for a morphological same-topic scope (deployment vs deploy)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    route({ session_id: 'S1', prompt: 'Reading receipts stay the focus; keep this work on the deployment.' });
+    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
+  });
+
+  it('CLI mirror: generic-word-only scope mints fresh, stem-matched scope keeps the task', () => {
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the production backlog.' }).id).not.toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the deployment.' }).id).toBe('task-prev');
+  });
+
+  it('hook path mints fresh when the scope contains slashes or parentheticals (BAGuide/backlog, BAGuide (receipts) backlog)', () => {
+    for (const note of [
+      'Reading receipts stay the focus; keep this work on the BAGuide/backlog scope.',
+      'Reading receipts stay the focus; keep this work on the BAGuide (receipts) backlog.',
+    ]) {
+      route({ session_id: 'S1', prompt: DEPLOY_TASK });
+      const first = shared();
+      route({ session_id: 'S1', prompt: note });
+      expect(shared().taskInstanceId, note).not.toBe(first.taskInstanceId);
+      expect(shared().routingContext.lastExplicitUserPromptText, note).toBe(note);
+    }
+  });
+
+  it('hook path binds a short meaningful scope only when the task itself names it (API)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    route({ session_id: 'S1', prompt: 'Reading receipts stay the focus; keep this work on the MCP API.' });
+    expect(shared().taskInstanceId).not.toBe(first.taskInstanceId);
+    route({ session_id: 'S1', prompt: 'Extend the public API for uploads and add tests' });
+    const api = shared();
+    route({ session_id: 'S1', prompt: 'Reading receipts stay the focus; keep this work on the API.' });
+    expect(shared().taskInstanceId).toBe(api.taskInstanceId);
+  });
+
+  it('hook path mints fresh when the scope only prefix-shares a different word (contractor vs contract)', () => {
+    route({ session_id: 'S1', prompt: 'Update the handoff contract in docs/AI_HANDOFF/RUN.md then verify' });
+    const first = shared();
+    const note = 'Reading receipts stay the focus; keep this work on the contractor.';
+    route({ session_id: 'S1', prompt: note });
+    expect(shared().taskInstanceId, note).not.toBe(first.taskInstanceId);
+    expect(shared().routingContext.lastExplicitUserPromptText, note).toBe(note);
+  });
+
+  it('hook path keeps binding when the scope ends in a quantifier fragment (signed artifact only)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    route({ session_id: 'S1', prompt: 'Reading receipts stay the focus; keep this work on the signed artifact only.' });
+    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
+  });
+
+  it('CLI mirror: slash/paren/short-scope and contractor mint fresh; signed-artifact-only binds', () => {
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the BAGuide/backlog scope.' }).id).not.toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the BAGuide (receipts) backlog.' }).id).not.toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the MCP API.' }).id).not.toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({
+      previousState: {
+        taskInstanceId: 'task-prev',
+        source: 'skill-router',
+        routingContext: { lastExplicitUserPromptText: 'Update the handoff contract in docs/AI_HANDOFF/RUN.md then verify' },
+        routeSummary: {
+          executionContract: { taskKind: 'CODE_IMPLEMENTATION', completionEvidence: ['write-evidence'] },
+          continuationState: { required: true },
+        },
+      },
+      promptText: 'Reading receipts stay the focus; keep this work on the contractor.',
+    }).id).not.toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the signed artifact only.' }).id).toBe('task-prev');
+  });
+
+  it('hook path mints fresh when the scope is a dotted filename absent from the task (package.json vs publish-the-package)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    const note = 'Reading receipts stay the focus; keep this work on the package.json.';
+    route({ session_id: 'S1', prompt: note });
+    expect(shared().taskInstanceId, note).not.toBe(first.taskInstanceId);
+    expect(shared().routingContext.lastExplicitUserPromptText, note).toBe(note);
+  });
+
+  it('hook path keeps binding when the task itself is the dotted file (package.json named by the task)', () => {
+    route({ session_id: 'S1', prompt: 'Update the version in package.json and publish the release notes' });
+    const first = shared();
+    route({ session_id: 'S1', prompt: 'Reading receipts stay the focus; keep this work on the package.json.' });
+    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
+  });
+
+  it('hook path keeps binding when the scope ends in a temporal fragment (signed artifact for now)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    route({ session_id: 'S1', prompt: 'Reading receipts stay the focus; keep this work on the signed artifact for now.' });
+    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
+  });
+
+  it('CLI mirror: dotted filename foreign mints and named-file binds; temporal fragment binds', () => {
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the package.json.' }).id).not.toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({
+      previousState: {
+        taskInstanceId: 'task-prev',
+        source: 'skill-router',
+        routingContext: { lastExplicitUserPromptText: 'Update the version in package.json and publish the release notes' },
+        routeSummary: {
+          executionContract: { taskKind: 'CODE_IMPLEMENTATION', completionEvidence: ['write-evidence'] },
+          continuationState: { required: true },
+        },
+      },
+      promptText: 'Reading receipts stay the focus; keep this work on the package.json.',
+    }).id).toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the signed artifact for now.' }).id).toBe('task-prev');
+  });
+
+  it('hook path mints fresh when ! ? : ; delimit the scope even before a word (BAGuide backlog!Thanks.)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    const note = 'Reading receipts stay the focus; keep this work on the BAGuide backlog!Thanks.';
+    route({ session_id: 'S1', prompt: note });
+    expect(shared().taskInstanceId, note).not.toBe(first.taskInstanceId);
+    expect(shared().routingContext.lastExplicitUserPromptText, note).toBe(note);
+  });
+
+  it('CLI mirror: !-delimited foreign scope mints fresh', () => {
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the BAGuide backlog!Thanks.' }).id).not.toBe('task-prev');
+  });
+
+  it('hook path mints fresh when a comma delimits a foreign scope (BAGuide backlog, thanks.)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    const note = 'Reading receipts stay the focus; keep this work on the BAGuide backlog, thanks.';
+    route({ session_id: 'S1', prompt: note });
+    expect(shared().taskInstanceId, note).not.toBe(first.taskInstanceId);
+    expect(shared().routingContext.lastExplicitUserPromptText, note).toBe(note);
+  });
+
+  it('hook path keeps binding when a comma delimits a same-topic scope (artifact, thanks.)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    route({ session_id: 'S1', prompt: 'Reading receipts stay the focus; keep this work on the artifact, thanks.' });
+    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
+  });
+
+  it('CLI mirror: comma-delimited foreign scope mints fresh and same-topic scope binds', () => {
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the BAGuide backlog, thanks.' }).id).not.toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({ previousState: openDeployState(), promptText: 'Reading receipts stay the focus; keep this work on the artifact, thanks.' }).id).toBe('task-prev');
+  });
+
+  it('hook path mints fresh when a parenthetical holds the foreign scope (production (backlog) only is not the deploy scope)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    expect(first.routeSummary.executionContract.completionEvidence).toContain('release-publication');
+    const note = 'Note: keep this work on the production (backlog) only.';
+    route({ session_id: 'S1', prompt: note });
+    expect(shared().taskInstanceId, note).not.toBe(first.taskInstanceId);
+    expect(shared().routingContext.lastExplicitUserPromptText, note).toBe(note);
+  });
+
+  it('hook path keeps binding when a modifier qualifies the same-topic scope (deployment focused)', () => {
+    route({ session_id: 'S1', prompt: DEPLOY_TASK });
+    const first = shared();
+    expect(first.routeSummary.executionContract.completionEvidence).toContain('release-publication');
+    const note = 'Note: keep this work on the deployment focused.';
+    route({ session_id: 'S1', prompt: note });
+    expect(shared().taskInstanceId, note).toBe(first.taskInstanceId);
+  });
+
+  it('CLI mirror: parenthetical foreign scope mints fresh and modifier-qualified same-topic scope binds', () => {
+    const openFor = (prior) => ({ ...openDeployState(), routingContext: { lastExplicitUserPromptText: prior } });
+    expect(reuseOrMintTaskInstanceId({ previousState: openFor(DEPLOY_TASK), promptText: 'Note: keep this work on the production (backlog) only.' }).id).not.toBe('task-prev');
+    expect(reuseOrMintTaskInstanceId({ previousState: openFor(DEPLOY_TASK), promptText: 'Note: keep this work on the deployment focused.' }).id).toBe('task-prev');
+  });
+
+  it('the stateless detector still classifies the note as guidance-shaped (context decides binding)', () => {
+    expect(isGuidanceOnlySupplementText(FOREIGN_SCOPE_NOTE)).toBe(true);
+    expect(canonicalGuidanceDetector(FOREIGN_SCOPE_NOTE)).toBe(true);
+  });
+});

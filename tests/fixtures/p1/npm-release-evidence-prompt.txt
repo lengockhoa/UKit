@@ -1,0 +1,12 @@
+Đây là evidence bổ sung cho task P0 hiện tại, không phải yêu cầu tạo task/release/deploy mới hoặc đổi mục tiêu đang thực hiện. Nếu finding trùng lỗi đã sửa, liên kết với fix và bằng chứng tương ứng; chỉ bổ sung phần còn thiếu.
+
+Hoàn thành sửa, regression và verification theo quy trình release hiện có, rồi publish bản sửa lên npm theo ủy quyền thường trực của owner. Git commit/tag/release chưa đủ để bàn giao vì owner sử dụng bản npm. Không tự nâng version nếu candidate hiện tại đã bao gồm đầy đủ fix và chưa publish.
+
+Báo cuối:
+- Version/hash runtime BAGuide đã quan sát; phần nào chưa xác minh.
+- Candidate/version npm chứa fix và kết quả kiểm tra cài mới/nâng cấp từ npm.
+- Finding nào đã được chứng minh, đã sửa, hoặc còn UNKNOWN.
+- Phân biệt rõ unit test, process-level integration, replay và live OMP.
+- Lệnh/quy trình được hỗ trợ để owner cập nhật BAGuide và xử lý cursor legacy; không tự thực hiện trên BAGuide từ phiên này.
+
+Nếu còn blocker thật, báo đúng blocker và phần việc đã hoàn tất; không lặp lại cùng hành động hoặc tạo receipt giả để vượt gate.

@@ -2258,7 +2258,10 @@ export async function ownerStopState({ projectRoot, payload = {} } = {}) {
   try {
     const route = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit/storage/cache/route-state', `${safe}.json`), 'utf8'));
     if (String(route?.sessionId || '').trim() !== String(sessionId).trim()) return { active: false };
-    if (route.routePublicationIncomplete === true) return { active: false };
+    // An incomplete publication fails closed for COMPLETION (no task identity is trusted), but the owner STOP it
+    // carries is honoured: the pending marker is written with the standing STOP so an interrupted publication
+    // cannot lift it. Only a marker that itself carries the STOP keeps it active.
+    if (route.routePublicationIncomplete === true && route?.ownerControl?.kind !== 'stop') return { active: false };
     return route?.ownerControl?.kind === 'stop' ? { active: true, control: route.ownerControl } : { active: false };
   } catch {
     return { active: false };

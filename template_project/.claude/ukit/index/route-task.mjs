@@ -1284,6 +1284,38 @@ export function isGuidanceOnlySupplementText(text) {
   return true;
 }
 
+// A linkage phrase re-anchored to a NAMED scope ("keep this work on the X") names X as the
+// NOTE's topic, not necessarily the open task's. X is FOREIGN unless EVERY content word of X
+// matches the task's own explicit prompt. Scope reading is deterministic, not semantic: the
+// phrase may contain slashes, ampersands, dotted FILE names (punctuation followed by an
+// alphanumeric stays inside the scope, so "package.json" is one name, never truncated to
+// "package") and quoted or parenthesized parts (parentheticals are asides and are stripped);
+// it ends at punctuation, a NEWLINE or end of text. Words of 2-3 chars (API, CLI, MCP) count
+// by EXACT equality; longer words match only as prefix + bound morphology suffix
+// ("deployment" ~ "deploy"), so a prefix share alone never binds ("contractor" is not
+// "contract", "production backlog" is not "deploy to production"). Quantifier and temporal
+// fragments (only/just/also/for now/...) are never scope words. All this preserves the P0
+// isolation: receipt/backlog reading never inherits a deploy order. No stored prompt never
+// blocks.
+export function guidanceReanchorsForeignScope(promptText, storedPrompt) {
+  const match = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase()
+    .match(/\b(?:this|current)\s+(?:work|task|change|one)\s+(?:on|for|about|regarding|within|inside)\s+(?:the\s+|this\s+|our\s+)?([a-z0-9][a-z0-9 .\/_()&'-]*?)(?=[!?:;,]|\.(?![a-z0-9])|\r|\n|$)/);
+  if (!match) return false;
+  const prior = String(storedPrompt ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
+  if (!prior) return false;
+  const scopeWords = match[1].replace(/[()]/g, ' ').replace(/\.(?![a-z0-9])/g, ' ').split(/[^a-z0-9]+/).filter((w) => w.length >= 2
+    && !['work', 'task', 'this', 'that', 'scope', 'current', 'focus', 'focused', 'change', 'note', 'plan', 'only', 'just', 'also', 'too', 'still', 'again', 'first', 'next', 'then', 'now', 'later', 'the', 'and', 'for', 'our', 'its', 'with', 'into', 'from', 'of', 'to', 'in', 'on', 'at', 'by', 'or'].includes(w));
+  if (scopeWords.length === 0) return false;
+  const priorWords = prior.split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+  const wordMatches = (w) => priorWords.some((p) => {
+    if (p === w) return true;
+    if (w.length < 4 || p.length < 4) return false;
+    const [short, long] = w.length <= p.length ? [w, p] : [p, w];
+    return long.startsWith(short) && ['s', 'es', 'ed', 'ing', 'ment', 'ments', 'ion', 'ions', 'ly', 'er', 'ers', 'ation', 'ations'].includes(long.slice(short.length));
+  });
+  return !scopeWords.every(wordMatches);
+}
+
 export function reuseOrMintTaskInstanceId({ previousState = {}, promptText = '', commandText = '', targetFile = null, explicitId = null, continuingTask = false } = {}) {
   const explicit = typeof explicitId === 'string' ? explicitId.trim() : '';
   if (explicit && TASK_INSTANCE_ID_SHAPE.test(explicit)) return { id: explicit, origin: null };
@@ -1301,6 +1333,7 @@ export function reuseOrMintTaskInstanceId({ previousState = {}, promptText = '',
     const guidanceOnly = !targetFile && !commandText
       && Boolean(stored) && Boolean(previousState?.routeSummary?.executionContract?.taskKind)
       && isGuidanceOnlySupplementText(promptText)
+      && !guidanceReanchorsForeignScope(promptText, stored)
       && Array.isArray(previousState?.routeSummary?.executionContract?.completionEvidence)
       && previousState.routeSummary.executionContract.completionEvidence.length > 0
       && previousState?.routeSummary?.continuationState?.required !== false;
@@ -6477,7 +6510,17 @@ export async function persistSharedRouteState(filePath, state, { expectedRouteBy
     // This is a persistence revision, not handoff ownership or generation.
     // Stamp every publication so an A → B → A route cannot recreate its old bytes.
     const published = sidecar ? { ...state, routePersistenceRevision: crypto.randomUUID() } : state;
-    if (sidecar) await writeJsonAtomic(sidecar, { sessionId: owner, taskInstanceId: state.taskInstanceId, routeGeneration: state.routeGeneration, routePersistenceRevision: published.routePersistenceRevision, routePublicationIncomplete: true });
+    // The pending marker is the only record of this session while the publication is in flight, so it must carry
+    // the owner STOP. A standing STOP on the committed sidecar survives an interrupted publication unless the new
+    // publication itself carries a control. Fail-closed: a stranded marker keeps the STOP, never drops it.
+    const committedControl = (() => {
+      try {
+        const committed = current === null ? null : JSON.parse(current);
+        return committed?.ownerControl?.kind === 'stop' && committed.sessionId === owner ? committed.ownerControl : null;
+      } catch { return null; }
+    })();
+    const markerControl = state.ownerControl ?? committedControl;
+    if (sidecar) await writeJsonAtomic(sidecar, { sessionId: owner, taskInstanceId: state.taskInstanceId, routeGeneration: state.routeGeneration, routePersistenceRevision: published.routePersistenceRevision, routePublicationIncomplete: true, ...(markerControl ? { ownerControl: markerControl } : {}) });
     // The sidecar lock is held, so no other route writer can publish meanwhile. When the shared write
     // did not happen (lock busy/failed) and the shared slot is provably unchanged, restore the previous
     // committed sidecar instead of stranding a pending marker over a still-valid route.

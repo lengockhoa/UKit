@@ -1119,6 +1119,17 @@ export async function runBeforeAgentStart(pi, event, { projectRoot, context: ext
     // advisory refresh — routing continues on the previously recorded model
   }
   const metadata = runtimeMetadata(event, extensionContext);
+  // Turn evidence for the UNKNOWN-ownership stop lanes: this is the bridge's only
+  // signal that a NEW logical turn started. A session_stop arriving later can be
+  // called "the same stop" only if NO before_agent_start fired since its block.
+  try {
+    const turnKey = unknownOwnershipTurnKey(projectRoot, metadata.sessionId);
+    // Process-wide monotonic sequence: an evicted-then-reinserted key always receives a
+    // value above any count recorded before eviction, so eviction can never masquerade
+    // as "no new turn" (see unknownOwnershipRepeat).
+    unknownOwnershipTurnSeq += 1;
+    boundedSet(unknownOwnershipTurnCounts, turnKey, unknownOwnershipTurnSeq);
+  } catch { /* evidence unavailable → anti-wedge semantics apply */ }
   const payload = buildHookPayload('UserPromptSubmit', {
     prompt: event.prompt,
     promptOrigin: takeOwnContinuation(metadata.sessionId, event.prompt) ? 'system' : promptOriginFromBranch(event.prompt, extensionContext),
@@ -1444,18 +1455,370 @@ async function readStopGateMaxCrashStreaks(projectRoot) {
 // the shared state file (.ukit/storage/cache/stop-coordinator/state.json) stay
 // byte-identical across both engines.
 const STOP_GATE_LOCK_BUDGET_MS = 600;
+// Finite-exit memory for the UNKNOWN-ownership stop lanes: block ONCE per exact
+// (session, task identity, cursor bytes, reason), then release an identical repeat
+// without completion. Properties (user acceptance):
+//   DURABLE — the recorded verdict persists per key, so a host restart (a REAL new
+//     process) still honors it: an identical repeat releases; a restart must not
+//     resurrect the block.
+//   LOGICAL-STOP BY TURN EVIDENCE, not wall-clock — omp has no stop-event id (no
+//     turn linkage between before_agent_start and session_stop), but the bridge
+//     OBSERVES before_agent_start: a stop that arrives after a new turn started is
+//     a genuinely later stop (the continuation turn ran and stopped again with
+//     unchanged evidence → finite exit); a stop with NO intervening turn is the
+//     same logical stop (duplicate callback → RETAIN the block, never consume the
+//     exit). Turn evidence is process-local: a different process has none and
+//     fails anti-wedge (release once, sticky). A release is sticky per signature.
+//   TASK-SCOPED — the key binds the route state's taskInstanceId, falling back to
+//     the cursor's own RunId, then 'no-run'; the signature hashes the FULL cursor
+//     bytes (streamed sha256), so even two legacy cursors without any identity
+//     never share a bound — different bytes are different tasks.
+//   CONSERVATIVE FINGERPRINT — the cursor is streamed in full; a cursor too large
+//     to fingerprint (pathological) is NEVER released in these lanes (block).
+//   OPAQUE — shard file names are sha256(session+task); shard contents are
+//     sha256(reason, cursor hash) plus timestamps: no session/task id, no reason
+//     text and no cursor bytes ever reach disk.
+//   NO CROSS-SESSION LOSS — one shard file per hashed key: a read-modify-write —
+//     even one that proceeds after its lock budget lapses — touches ONLY its own
+//     key's shard, so another session's record can never be lost. The per-key lock
+//     (exclusive create, stale takeover, bounded wait) serializes same-key
+//     writers; atomic rename keeps every write torn-file-free.
+//   BOUNDED — shards are capped (new keys beyond the cap stay in-proc only) and
+//     the in-proc Map is capped as well: the fallback floor is bounded per
+//     process — never a wedge, never unbounded.
+const UNKNOWN_OWNERSHIP_REPORTED_MAX = 256;
+const UNKNOWN_OWNERSHIP_CURSOR_HASH_MAX = 8 * 1024 * 1024;
+const UNKNOWN_OWNERSHIP_CURSOR_CHUNK = 64 * 1024;
 const unknownOwnershipReported = new Map();
-async function unknownOwnershipRepeat(projectRoot, sessionId, reason) {
-  let fingerprint = 'no-cursor';
+const unknownOwnershipStoreQueue = new Map();
+const unknownOwnershipTurnCounts = new Map();
+// Turn count observed when the coordinator-up path last emitted a block for a session;
+// a turn after it means the cached dedupe replay must not swallow the next stop.
+const coordinatedBlockTurnMark = new Map();
+// Both in-process turn maps are bounded; eviction is never a wedge (see unknownOwnershipRepeat).
+const UNKNOWN_OWNERSHIP_STATE_MAX = 256;
+let unknownOwnershipTurnSeq = 0;
+function boundedSet(map, key, value) {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > UNKNOWN_OWNERSHIP_STATE_MAX) map.delete(map.keys().next().value);
+}
+let unknownOwnershipTempCounter = 0;
+// Turn evidence is scoped to the project root AND session: a turn in one repo never
+// advances another repo's finite exit.
+function unknownOwnershipTurnKey(projectRoot, sessionId) {
+  return `${projectRoot}\u0000${String(sessionId ?? 'no-session')}`;
+}
+// Process-local identity for the turn-evidence comparison: turn counts only mean
+// something inside the process that observed them.
+const unknownOwnershipProcessId = crypto.randomBytes(16).toString('hex');
+function unknownOwnershipStoreKey(sessionId, taskIdentity) {
+  return `${sessionId ?? 'no-session'}\u0000${taskIdentity || 'no-run'}`;
+}
+function withUnknownOwnershipStore(projectRoot, mutate) {
+  // Serialize same-host read-modify-write cycles per project root; a failed
+  // previous write must not poison the queue.
+  const prev = unknownOwnershipStoreQueue.get(projectRoot) || Promise.resolve();
+  const next = prev.catch(() => {}).then(mutate);
+  unknownOwnershipStoreQueue.set(projectRoot, next);
+  const purge = () => {
+    if (unknownOwnershipStoreQueue.get(projectRoot) === next) unknownOwnershipStoreQueue.delete(projectRoot);
+  };
+  next.then(purge, purge);
+  return next;
+}
+// CREATE-ONLY MARKER PRIMITIVES (no lock, no reclaim). Each marker is published with
+// link(2) from a fully written temp file: link fails with EEXIST when the name exists, so a
+// reader sees either no marker or a complete one, and no two creators can both win one name.
+// Nothing is overwritten and no lock is taken over, so an orphaned lock file cannot wedge a stop.
+const UNKNOWN_OWNERSHIP_MARKER_DIR = path.join('.ukit', 'storage', 'cache', 'omp-bridge-unknown-markers');
+const UNKNOWN_OWNERSHIP_MARKER_MAX = 512;
+const UNKNOWN_OWNERSHIP_TMP_STALE_MS = 60 * 1000;
+const UNKNOWN_OWNERSHIP_MARKER_RE = /^([0-9a-f]{64})\.([0-9a-f]{64})\.(block|release)$/;
+const unknownOwnershipMarkerDir = (projectRoot) => path.join(projectRoot, UNKNOWN_OWNERSHIP_MARKER_DIR);
+const unknownOwnershipMarkerFile = (projectRoot, keyHash, sigHash, kind) => path.join(unknownOwnershipMarkerDir(projectRoot), `${keyHash}.${sigHash}.${kind}`);
+// Returns true when this call created the marker, false when the name already existed.
+// Any other error propagates (storage failure) and is never reported as EEXIST.
+async function createUnknownOwnershipMarker(file, body) {
+  unknownOwnershipTempCounter += 1;
+  const tmp = `${file}.tmp-${process.pid}-${unknownOwnershipTempCounter}-${crypto.randomBytes(6).toString('hex')}`;
+  await fs.promises.writeFile(tmp, body, { flag: 'wx' });
   try {
-    const stat = await fs.promises.stat(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md'));
-    fingerprint = `${stat.size}:${Math.floor(stat.mtimeMs)}`;
-  } catch { /* fingerprint stays constant */ }
-  const key = `${projectRoot}\u0000${sessionId ?? 'no-session'}`;
-  const signature = `${reason}\u0000${fingerprint}`;
-  const repeat = unknownOwnershipReported.get(key) === signature;
-  unknownOwnershipReported.set(key, signature);
-  return repeat;
+    await fs.promises.link(tmp, file);
+    return true;
+  } catch (error) {
+    if (error?.code === 'EEXIST') return false;
+    throw error;
+  } finally {
+    await fs.promises.rm(tmp, { force: true }).catch(() => {});
+  }
+}
+// ENOENT → null (absent). A published marker is whole, so an unparseable body is external
+// damage: it is reported as FOREIGN ({p:null}) and releases once, never as turn evidence.
+async function readUnknownOwnershipMarker(file) {
+  let raw;
+  try {
+    raw = await fs.promises.readFile(file, 'utf8');
+  } catch (error) {
+    if (error?.code === 'ENOENT') return null;
+    throw error;
+  }
+  try {
+    const body = JSON.parse(raw);
+    if (body && body.v === 2 && typeof body.p === 'string' && Number.isFinite(body.k)) return body;
+  } catch { /* fall through: foreign */ }
+  return { v: 2, p: null, k: null };
+}
+// A published release is sticky. Storage errors are distinct from a missing marker:
+// inaccessible storage must not trap a cached block indefinitely.
+async function releaseMarkerExists(projectRoot, keyHash, sigHash) {
+  try {
+    await fs.promises.stat(unknownOwnershipMarkerFile(projectRoot, keyHash, sigHash, 'release'));
+    return true;
+  } catch (error) {
+    if (error?.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+// No final marker is ever removed: only temp files from crashed writers are swept once stale.
+// Capacity is therefore NOT recovered by pruning; at the cap the store stays saturated. A stat-then-unlink prune can delete a marker that
+// another process recreated under the same hashed name in between (a delayed unlink hits the
+// successor). The admission threshold is soft: concurrent blocks may exceed it, and releases
+// bypass it. At capacity a new block is refused and that stop is FAIL-OPEN released. Only temp files are swept, and
+// their names embed a per-writer random suffix, so no later writer can recreate them.
+async function reserveUnknownOwnershipSlot(dir) {
+  let names;
+  // A readdir failure propagates (storage error); it is never reported as saturation.
+  names = await fs.promises.readdir(dir);
+  const now = Date.now();
+  let finals = 0;
+  for (const name of names) {
+    if (name.includes('.tmp-')) {
+      const full = path.join(dir, name);
+      try {
+        if (now - (await fs.promises.stat(full)).mtimeMs > UNKNOWN_OWNERSHIP_TMP_STALE_MS) await fs.promises.rm(full, { force: true });
+      } catch { /* raced */ }
+      continue;
+    }
+    if (UNKNOWN_OWNERSHIP_MARKER_RE.test(name)) finals += 1;
+  }
+  // Check-then-create: creators racing at the boundary can each pass this check, so the store may
+  // exceed UNKNOWN_OWNERSHIP_MARKER_MAX by up to the number of concurrent creators. No marker is deleted.
+  return finals < UNKNOWN_OWNERSHIP_MARKER_MAX;
+}
+const unknownOwnershipPendingRelease = new Map();
+const UNKNOWN_OWNERSHIP_PENDING_MAX = 256;
+async function persistUnknownOwnershipRelease(projectRoot, keyHash, sigHash, k) {
+  const pendingKey = `${projectRoot}\u0000${keyHash}\u0000${sigHash}`;
+  let persisted = false;
+  try {
+    await fs.promises.mkdir(unknownOwnershipMarkerDir(projectRoot), { recursive: true });
+    await createUnknownOwnershipMarker(unknownOwnershipMarkerFile(projectRoot, keyHash, sigHash, 'release'), JSON.stringify({ v: 2, p: unknownOwnershipProcessId, k: k ?? 0 }));
+    persisted = true;
+  } catch { persisted = false; }
+  unknownOwnershipPendingRelease.delete(pendingKey);
+  if (!persisted) {
+    unknownOwnershipPendingRelease.set(pendingKey, k ?? 0);
+    while (unknownOwnershipPendingRelease.size > UNKNOWN_OWNERSHIP_PENDING_MAX) {
+      unknownOwnershipPendingRelease.delete(unknownOwnershipPendingRelease.keys().next().value);
+    }
+  }
+  return persisted;
+}
+// Marker-phase decision (create-only, no lock). A .release marker is sticky. A .block marker
+// written by THIS process decides by turn evidence (moved counter → release; missing or
+// unchanged → duplicate, block retained). A foreign or unreadable .block releases once.
+// No .block → create it exclusively; losing the create race re-reads the winner (bounded).
+async function decideUnknownOwnershipMarkers(projectRoot, keyHash, sigHash, turnKey) {
+  await fs.promises.mkdir(unknownOwnershipMarkerDir(projectRoot), { recursive: true });
+  const blockFile = unknownOwnershipMarkerFile(projectRoot, keyHash, sigHash, 'block');
+  if (await releaseMarkerExists(projectRoot, keyHash, sigHash)) {
+    return { decided: 'repeat', k: unknownOwnershipTurnCounts.get(turnKey) ?? 0, release: false };
+  }
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const marker = await readUnknownOwnershipMarker(blockFile);
+    if (marker === null) {
+      const current = unknownOwnershipTurnCounts.get(turnKey) ?? 0;
+      // At the soft admission limit (concurrent creators may overshoot it) no durable record is created and the stop is FAIL-OPEN released: a
+      // saturated store must never wedge a stop behind an endless block, and releasing claims no
+      // completion (cursor untouched). Nothing is pruned, so no existing marker is removed.
+      if (!(await reserveUnknownOwnershipSlot(unknownOwnershipMarkerDir(projectRoot)))) {
+        return { decided: 'degraded', reason: 'saturated', release: false, durable: false };
+      }
+      const created = await createUnknownOwnershipMarker(blockFile, JSON.stringify({ v: 2, p: unknownOwnershipProcessId, k: current }));
+      if (created) return { decided: 'first', k: current, release: false };
+      continue;
+    }
+    if (marker.p === unknownOwnershipProcessId) {
+      const current = unknownOwnershipTurnCounts.get(turnKey);
+      if (current !== undefined && current !== marker.k) return { decided: 'repeat', k: marker.k, release: true };
+      return { decided: 'duplicate', k: marker.k, release: false };
+    }
+    return { decided: 'repeat', k: marker.k ?? 0, release: true };
+  }
+  throw new Error('unknown-ownership marker race did not settle');
+}
+// Test-only: drive the verdict directly and bump turn evidence without the router.
+export function unknownOwnershipTestHooks() {
+  return {
+    repeat: unknownOwnershipRepeat,
+    bumpTurn(projectRoot, sessionId) {
+      unknownOwnershipTurnSeq += 1;
+      boundedSet(unknownOwnershipTurnCounts, unknownOwnershipTurnKey(projectRoot, sessionId), unknownOwnershipTurnSeq);
+    },
+  };
+}
+function rememberUnknownOwnership(memKey, entry) {
+  unknownOwnershipReported.set(memKey, entry);
+  if (unknownOwnershipReported.size > UNKNOWN_OWNERSHIP_REPORTED_MAX) {
+    const oldest = unknownOwnershipReported.keys().next().value;
+    if (oldest !== undefined && oldest !== memKey) unknownOwnershipReported.delete(oldest);
+  }
+}
+// Full streaming fingerprint: the WHOLE cursor is hashed, so evidence changes are
+// never invisible because of a prefix cut. A pathologically large cursor is
+// unfingerprintable → the caller fails conservative (block; never release).
+async function unknownOwnershipCursorFingerprint(projectRoot) {
+  const cursorPath = path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md');
+  const handle = await fs.promises.open(cursorPath, 'r');
+  try {
+    const hash = crypto.createHash('sha256');
+    const chunk = Buffer.alloc(UNKNOWN_OWNERSHIP_CURSOR_CHUNK);
+    let total = 0;
+    let headText = '';
+    for (;;) {
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+      if (bytesRead === 0) break;
+      const bytes = chunk.subarray(0, bytesRead);
+      hash.update(bytes);
+      if (headText === '') headText = bytes.toString('utf8');
+      total += bytesRead;
+      if (total > UNKNOWN_OWNERSHIP_CURSOR_HASH_MAX) {
+        return { unfingerprintable: true, runId: /^RunId:\s*(\S+)/im.exec(headText)?.[1] || null };
+      }
+    }
+    return { unfingerprintable: false, hash: hash.digest('hex'), runId: /^RunId:\s*(\S+)/im.exec(headText)?.[1] || null };
+  } finally {
+    try { await handle.close(); } catch { /* best effort */ }
+  }
+}
+// Degraded releases (cursor too large to fingerprint; store saturated; store unavailable) are
+// explicit verdicts 'degraded:<reason>' that release with a named notice. They never claim
+// completion, never touch the cursor, and are never memorized, so they cannot pin a block.
+const UNKNOWN_DEGRADED_NOTICE = {
+  fingerprint: 'the handoff cursor exceeds the fingerprint bound (8 MiB), so its evidence cannot be proven unchanged',
+  saturated: 'the UNKNOWN repeat store is saturated (512 durable records); capacity does not recover automatically, so this stop is released without a durable record',
+  storage: 'the UNKNOWN repeat store is unavailable (storage error); this stop is released without a durable record',
+  unreadable: 'the handoff cursor exists but cannot be read, so its evidence cannot be checked; this stop is released without a completion claim',
+};
+const isUnknownRelease = (verdict) => verdict === 'repeat' || (typeof verdict === 'string' && verdict.startsWith('degraded:'));
+// A plain repeat proves the evidence is unchanged. A degraded release cannot prove that, so the
+// notice states the uncertainty instead of asserting that no new evidence exists.
+function unknownReleaseClause(verdict) {
+  return typeof verdict === 'string' && verdict.startsWith('degraded:')
+    ? 'new evidence could not be verified (degraded release)'
+    : 'no new evidence or authority exists';
+}
+function unknownDegradedNotice(verdict) {
+  if (typeof verdict !== 'string' || !verdict.startsWith('degraded:')) return '';
+  const notice = UNKNOWN_DEGRADED_NOTICE[verdict.slice('degraded:'.length)] ?? 'the UNKNOWN repeat store could not decide';
+  return `[UKit] Degraded release (no completion claim): ${notice}.`;
+}
+// Returns 'first' (record a block), 'duplicate' (same logical stop — no new turn
+// since the block: retain the block, do NOT consume the finite exit) or 'repeat'
+// (a genuinely later stop with unchanged evidence — or already-released evidence,
+// or a record from another process: release again).
+async function unknownOwnershipRepeat(projectRoot, sessionId, reason, taskInstanceId = null, { now = Date.now() } = {}) {
+  let fingerprint;
+  try {
+    fingerprint = await unknownOwnershipCursorFingerprint(projectRoot);
+  } catch (error) {
+    // A genuinely absent cursor keeps the shared 'no-cursor' bound. Any other read error (EISDIR,
+    // EACCES, EIO, ...) means the evidence cannot be read: that is a DEGRADED release, never a
+    // label that could be mistaken for an unchanged-evidence repeat.
+    if (error?.code !== 'ENOENT') return 'degraded:unreadable';
+    fingerprint = { unfingerprintable: false, hash: 'no-cursor', runId: null };
+  }
+  // A cursor too large to fingerprint cannot be proven unchanged. It is a DEGRADED release (no
+  // completion claim, cursor untouched) — never an endless block that no repeat can clear.
+  if (fingerprint.unfingerprintable) return 'degraded:fingerprint';
+  // Task identity precedence: route-state taskInstanceId (what the ledger and the
+  // gates bind) → the cursor's own RunId → 'no-run' (the byte hash still isolates).
+  const taskIdentity = taskInstanceId || fingerprint.runId || 'no-run';
+  const storeKey = unknownOwnershipStoreKey(sessionId, taskIdentity);
+  // Opaque on disk: hashed shard name (no raw session/task id) and hashed
+  // signature (no reason text, no cursor bytes).
+  const keyHash = crypto.createHash('sha256').update(storeKey).digest('hex');
+  const sigHash = crypto.createHash('sha256').update(`${reason}\u0000${fingerprint.hash}`).digest('hex');
+  const signature = sigHash;
+  const memKey = `${projectRoot}\u0000${storeKey}`;
+  const turnKey = unknownOwnershipTurnKey(projectRoot, sessionId);
+  // Every decision (memory AND marker) runs inside the per-root queue, so a concurrent
+  // same-process duplicate waits for the first call's memory record.
+  return withUnknownOwnershipStore(projectRoot, async () => {
+    // A release this process already proved but could not persist: retry it first. Whether or
+    // not it lands, the proven release is authoritative for this evidence.
+    const pendingKey = `${projectRoot}\u0000${keyHash}\u0000${sigHash}`;
+    if (unknownOwnershipPendingRelease.has(pendingKey)) {
+      await persistUnknownOwnershipRelease(projectRoot, keyHash, sigHash, unknownOwnershipPendingRelease.get(pendingKey));
+      return 'repeat';
+    }
+    const mem = unknownOwnershipReported.get(memKey);
+    if (mem && mem.s === sigHash) {
+      // Same process → the turn counter is authoritative evidence. A duplicate callback
+      // never mutates the record: the initial block is retained, the exit NOT consumed.
+      if (mem.r === 1) return 'repeat'; // sticky: this evidence was already released
+      const turns = unknownOwnershipTurnCounts.get(turnKey);
+      // A MISSING counter is unknown evidence (bounded state evicted it), never proof of a
+      // new turn: retain the block and do not consume the exit. A real turn re-inserts the
+      // counter with a process-wide sequence value that differs from mem.k, so it releases.
+      if (turns !== undefined && turns !== mem.k) {
+        rememberUnknownOwnership(memKey, { s: signature, t: mem.t, r: 1, k: turns }); // sticky release
+        await persistUnknownOwnershipRelease(projectRoot, keyHash, sigHash, turns); // survive memory eviction
+        return 'repeat'; // a turn ran since the block: genuinely later stop
+      }
+      // P0 stale-cached-block fix: while this r:0 record was cached, ANOTHER bridge
+      // instance may have durably released this exact evidence (a .release marker is
+      // create-once-sticky, so its presence proves a prior release decision). The
+      // durable release outranks this process's cached block — without this check the
+      // cached block would override it forever, because no turn can advance this
+      // process's counter while the host idles. Adopt the durable release as sticky.
+      try {
+        if (await releaseMarkerExists(projectRoot, keyHash, sigHash)) {
+          rememberUnknownOwnership(memKey, { s: signature, t: mem.t, r: 1, k: mem.k });
+          return 'repeat';
+        }
+      } catch {
+        return 'degraded:storage';
+      }
+      return 'duplicate'; // no new turn: same logical stop → retain the block
+    }
+    // No process-local record: consult the durable markers (possibly written by another
+    // process). Turn evidence does not survive processes, so a foreign record releases once.
+    // Storage failure or capacity saturation is FAIL-OPEN: release without durable state, so
+    // a broken or full store can never hold a stop open. Release claims no completion.
+    let k = unknownOwnershipTurnCounts.get(turnKey) ?? 0;
+    try {
+      const outcome = await decideUnknownOwnershipMarkers(projectRoot, keyHash, sigHash, turnKey);
+      // Degraded verdicts are never memorized: they release explicitly and pin nothing.
+      if (outcome.decided === 'degraded') return `degraded:${outcome.reason}`;
+      if (outcome.k !== undefined) k = outcome.k;
+      if (outcome.release) await persistUnknownOwnershipRelease(projectRoot, keyHash, sigHash, k);
+      const verdict = outcome.decided;
+      rememberUnknownOwnership(memKey, { s: signature, t: now, r: verdict === 'repeat' ? 1 : 0, k });
+      return verdict;
+    } catch {
+      return 'degraded:storage';
+    }
+  });
+}
+
+// Test-only observability for the bounded in-process state (sizes, never contents).
+export function unknownOwnershipStateSizesForTest() {
+  return { turns: unknownOwnershipTurnCounts.size, marks: coordinatedBlockTurnMark.size, reported: unknownOwnershipReported.size };
+}
+export function unknownOwnershipMarkForTest(projectRoot, sessionId) {
+  return coordinatedBlockTurnMark.get(unknownOwnershipTurnKey(projectRoot, sessionId)) ?? null;
 }
 
 const HANDOFF_PROVENANCE_PREFIX = '[ukit-stop-coordinator] handoff-cursor also requested a block: ';
@@ -1531,9 +1894,20 @@ export async function runSessionStop(
     pi.logger?.warn?.(`[UKit] stop-coordinator module unavailable (dedupe + handoff lanes skipped): ${error?.message || error}`);
   }
   const state = suppliedState ?? await readRouteState(projectRoot, payload);
-  if (coordinator && ownerStopActive(state, payload)) {
-    const released = await coordinator.releaseForOwnerStop({ projectRoot, payload });
-    pi.logger?.warn?.(`[UKit] ${released?.systemMessage ?? 'stop allowed: the owner requested STOP; nothing completed or resumed.'}`);
+  if (ownerStopActive(state, payload)) {
+    // The STOP marker is read from the route state (execution-ledger), not from the
+    // coordinator — an unloadable coordinator module must not turn an explicit owner
+    // STOP into an endless gate. `releaseForOwnerStop` (cursor → PAUSED) is a
+    // best-effort side effect: without the coordinator the stop is still released,
+    // the cursor stays untouched and nothing completed or resumed.
+    if (coordinator) {
+      const released = await coordinator.releaseForOwnerStop({ projectRoot, payload });
+      pi.logger?.warn?.(`[UKit] ${released?.systemMessage ?? 'stop allowed: the owner requested STOP; nothing completed or resumed.'}`);
+    } else {
+      pi.logger?.warn?.('[UKit] stop allowed: the owner requested STOP (stop-coordinator module unavailable; the run cursor could not be marked PAUSED). Nothing completed or resumed; no continuation or further automatic turn is scheduled.');
+    }
+    // A released owner STOP is not replayable authority: clear the turn mark (same rule as finish).
+    coordinatedBlockTurnMark.delete(unknownOwnershipTurnKey(projectRoot, payload.session_id));
     return undefined;
   }
   const ledger = suppliedLedger ?? await readExecutionLedger(projectRoot, payload) ?? {};
@@ -1542,9 +1916,16 @@ export async function runSessionStop(
   const initialInput = coordinator
     ? await coordinator.stopCoordinationInput({ projectRoot, payload, authority: authority() }) : null;
   const key = initialInput ? `omp:${initialInput.key}` : null;
+  // Turn evidence overrides the coordinator's wall-clock dedupe: once a turn has run
+  // since this session's last coordinated block, the cached block is a stale replay of
+  // an EARLIER logical stop and must not swallow the new one (window forced to zero).
+  const turnKeyForDedupe = unknownOwnershipTurnKey(projectRoot, payload.session_id);
+  const turnsSinceBlock = (unknownOwnershipTurnCounts.get(turnKeyForDedupe) || 0) - (coordinatedBlockTurnMark.get(turnKeyForDedupe) ?? 0);
+  const effectiveDedupeMs = coordinatedBlockTurnMark.has(turnKeyForDedupe) && turnsSinceBlock > 0
+    ? 0 : (dedupeWindowMs ?? coordinator?.DEDUPE_WINDOW_MS);
   if (coordinator && await coordinator.alreadyCoordinatedThisStop({
     projectRoot, sessionKey: key, now,
-    dedupeWindowMs: dedupeWindowMs ?? coordinator.DEDUPE_WINDOW_MS,
+    dedupeWindowMs: effectiveDedupeMs,
     lockBudgetMs, replayOnlyBlocked: true, claimToken,
   })) {
     try {
@@ -1557,6 +1938,16 @@ export async function runSessionStop(
   const finish = async (output) => {
     if (output && (output.continue === true || output.decision === 'block')) {
       rememberOwnContinuation(payload.session_id, output.additionalContext ?? output.reason);
+    }
+    // Mark the turn count at every coordinated continuation (block AND continue:true —
+    // the coordinator stores both as a replayable 'block' decision) so a later turn can be
+    // told apart from a duplicate callback of this same stop (see effectiveDedupeMs above).
+    // A release clears the mark: a released stop is not a replayable authority.
+    const markKey = unknownOwnershipTurnKey(projectRoot, payload.session_id);
+    if (output && (output.continue === true || output.decision === 'block')) {
+      boundedSet(coordinatedBlockTurnMark, markKey, unknownOwnershipTurnCounts.get(markKey) || 0);
+    } else {
+      coordinatedBlockTurnMark.delete(markKey);
     }
     if (coordinator) {
       const evaluatedInput = await coordinator.stopCoordinationInput({ projectRoot, payload, authority: authority() });
@@ -1612,15 +2003,19 @@ export async function runSessionStop(
         } catch { /* unreadable intent evidence keeps ownership UNKNOWN */ }
       }
       if (cursorActive && ownership.status === 'UNKNOWN') {
-        if (await unknownOwnershipRepeat(projectRoot, payload.session_id, ownership.reason)) {
+        const unknownVerdict = await unknownOwnershipRepeat(projectRoot, payload.session_id, ownership.reason, state?.taskInstanceId, { now });
+        if (isUnknownRelease(unknownVerdict)) {
           sendContext(pi, [
-            `[UKit] Handoff ownership is still UNKNOWN (${ownership.reason}) and no new evidence or authority exists. `
+            unknownDegradedNotice(unknownVerdict),
+            `[UKit] Handoff ownership is still UNKNOWN (${ownership.reason}) and ${unknownReleaseClause(unknownVerdict)}. `
             + 'Stop released without completion: the handoff cursor, its tasks and ownership were NOT changed, '
             + 'and unfinished work stays unfinished until an owner request or a proven owning session resumes it.',
           ], 'nextTurn', { display: true });
           await recordEpisode();
           return finish(undefined);
         }
+        // 'first' records the block; 'duplicate' is the same logical stop again —
+        // it retains the initial block instead of consuming the finite exit.
         return finish({ decision: 'block', reason: `UKit handoff ownership UNKNOWN (${ownership.reason}); completion is unproven. Reconcile provenance before stopping.` });
       }
       handoff = await coordinator.evaluateHandoffCursor({
@@ -1633,8 +2028,9 @@ export async function runSessionStop(
     } catch (error) {
       pi.logger?.warn?.(`[UKit] handoff-cursor evaluator failed: ${error?.message || error}`);
       if (cursorActive) {
-        if (await unknownOwnershipRepeat(projectRoot, payload.session_id, `evaluation failed: ${error?.message || error}`)) {
-          sendContext(pi, ['[UKit] Handoff provenance evaluation still fails; stop released without completion and without touching the handoff cursor (unproven, unfinished work preserved).'], 'nextTurn', { display: true });
+        const failureVerdict = await unknownOwnershipRepeat(projectRoot, payload.session_id, `evaluation failed: ${error?.message || error}`, state?.taskInstanceId, { now });
+        if (isUnknownRelease(failureVerdict)) {
+          sendContext(pi, ['[UKit] Handoff provenance evaluation still fails; stop released without completion and without touching the handoff cursor (unproven, unfinished work preserved).', unknownDegradedNotice(failureVerdict)], 'nextTurn', { display: true });
           await recordEpisode();
           return finish(undefined);
         }
@@ -1642,6 +2038,23 @@ export async function runSessionStop(
       }
     }
   } else if (cursorActive) {
+    // Same finite lifecycle as the two UNKNOWN lanes above: an unloadable
+    // coordinator is an infrastructure failure, not proof of an owner — block once,
+    // then release an identical repeat WITHOUT completion and without touching the
+    // cursor, so a broken module can never wedge a session behind an endless gate.
+    const downVerdict = await unknownOwnershipRepeat(projectRoot, payload.session_id, 'stop coordinator unavailable', state?.taskInstanceId, { now });
+    if (isUnknownRelease(downVerdict)) {
+      sendContext(pi, [
+        unknownDegradedNotice(downVerdict),
+        `[UKit] Handoff ownership is still UNKNOWN (stop coordinator unavailable) and ${unknownReleaseClause(downVerdict)}. `
+        + 'Stop released without completion: the handoff cursor, its tasks and ownership were NOT changed, '
+        + 'and unfinished work stays unfinished until an owner request or a proven owning session resumes it. '
+        + 'Run `ukit install` to repair the runtime.',
+      ], 'nextTurn', { display: true });
+      await recordEpisode();
+      return finish(undefined);
+    }
+    // 'first' records the block; 'duplicate' retains it (same logical stop).
     return finish({ decision: 'block', reason: 'UKit handoff ownership UNKNOWN: stop coordinator unavailable; completion is unproven.' });
   }
   const handoffBlock = handoff?.kind === 'block' ? handoff.reason : null;

@@ -17,7 +17,9 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 function hook(name, payload) {
   const result = spawnSync('bash', [path.join(root, '.claude/hooks', name)], {
-    cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    // The 3 s hook watchdog can fire mid-publication when the full suite loads the machine; that fails closed
+    // (route publication incomplete), which is correct product behaviour but not what these fixtures assert.
+    cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000' },
     input: JSON.stringify(payload), encoding: 'utf8', timeout: 20000,
   });
   expect(result.error).toBeUndefined();
@@ -238,6 +240,22 @@ it.each(['Sử dụng npm publish để phát hành bản 3.4.70.', 'Dùng npm p
   expect(state.routingContext.mutationOrder).toBe(true);
   expect(state.routeSummary.executionContract.completionEvidence).toContain('release-publication');
   expect(stop().result.decision).toBe('block');
+});
+it.each(['Thực hiện npm publish', 'Dùng lệnh npm publish', 'publish bản sửa lên npm'])('orders publication for reviewed owner wording: %s', prompt => {
+  expect(classifyTaskSemantics({ promptText: prompt }).publication).toBe(true);
+  const state = route(prompt);
+  expect(state.routingContext.mutationOrder).toBe(true);
+  expect(state.routeSummary.executionContract.completionEvidence).toContain('release-publication');
+  expect(stop().result.decision).toBe('block');
+});
+it.each(['Không thực hiện npm publish.', 'Đừng dùng lệnh npm publish.', 'Do not perform npm publish.',
+  'Review checklist: Thực hiện npm publish.', 'The doc says: Dùng lệnh npm publish.',
+  'Independent read-only review. Examples:\n* Thực hiện npm publish\n* Dùng lệnh npm publish'])('keeps negated or described owner wording non-publication: %s', prompt => {
+  expect(classifyTaskSemantics({ promptText: prompt }).publication).not.toBe(true);
+  const state = route(prompt);
+  expect(state.routingContext.mutationOrder).toBe(false);
+  expect(state.routeSummary.executionContract.completionEvidence).not.toContain('release-publication');
+  expect(stop().result.decision).toBeUndefined();
 });
 it('retains an owner-issued bullet instruction', () => {
   const state = route('Instructions:\n* Release the candidate.');

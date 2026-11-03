@@ -201,9 +201,9 @@ const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || ''
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
 (async () => {
-// BEGIN GENERATED SEMANTIC ENGINE sha256=f574f585962b045968832191d0a086cb6625965b80b751a893e663fba12b085d
+// BEGIN GENERATED SEMANTIC ENGINE sha256=d125c6ef30c4bec1e3065148855cfd0b90c1af5acd90de2020de02607a4e0adf
 // Canonical task semantics; intent never grants authorization or proves completion.
-const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:d2c70fa8c68d50f31917ee7befd16f6df36a441a2aae79a0de879f5b0a09edf1';
+const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:d54a8c14f321c1eeba4832e4461cd6d0c2231b2f7a80932ac3129f1e8dd792f9';
 
 function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -247,8 +247,8 @@ function analyzeTaskIntent({ promptText = '', targetFile = '', taskInstanceId = 
       const text = foldIntent(raw);
       const quoted = Boolean(marker || fence || /^\s*>/.test(raw));
       const context = quoted ? 'quotation' : description && bullet ? 'description' : 'instruction';
-      const polarity = /\b(?:do not|don't|never|must not|no|khong|chua)\b|đừng/i.test(raw) || /\b(?:prohibited|forbidden|banned)\b/.test(text) ? 'prohibited' : 'affirmative';
-      const condition = text.match(/\b(?:if|neu|only if|only when|only after|only once)\b[^,;.\n]*/)?.[0] || null;
+      const polarity = /\b(?:do not|don't|never|must not|no|khong|chua|prohibited|forbidden|banned)\b/.test(text) || /đừng/i.test(raw) ? 'prohibited' : 'affirmative';
+      const condition = text.match(/\b(?:if|neu|sau khi|only if|only when|only after|only once)\b[^,;.\n]*/)?.[0] || null;
       spans.push({ start: offset + part.index, end: offset + part.index + raw.length, raw,
         context, polarity, condition, activation: condition ? 'pending' : context !== 'instruction' || polarity === 'prohibited' ? 'inactive' : 'eligible' });
     }
@@ -274,6 +274,9 @@ function analyzeTaskIntent({ promptText = '', targetFile = '', taskInstanceId = 
     && ordersPublicationText(foldIntent(span.raw).replace(/^[^,]*,\s*/, ''))));
   spans.forEach((span, index) => {
     const folded = foldIntent(span.raw);
+    if (span.context === 'instruction' && span.polarity === 'affirmative' && span.condition
+      && /\b(?:phat hanh|xuat ban)\s+npm\b/.test(folded)
+      && /\b(?:neu|sau khi)\b/.test(span.condition) && !nativeReleasePolicy) deferredSpans.add(span);
     const verb = folded.match(CONDITIONAL_RUNTIME_VERB);
     const cond = span.condition ? folded.indexOf(span.condition) : -1;
     if (!verb || cond < 0 || span.context !== 'instruction' || span.polarity !== 'affirmative' || nativeReleasePolicy
@@ -302,8 +305,12 @@ function analyzeTaskIntent({ promptText = '', targetFile = '', taskInstanceId = 
     if (span.context === 'quotation' || span.context === 'description' || approvalPending || deferredSpans.has(span) || evidenceStatement) {
       // Retain the prefix before a comma-introduced postfix repair condition.
       // Leading conditions and otherwise consequences are masked in full.
-      const prefix = deferredSpans.has(span) && !/^(?:\s*)(?:if|neu|only if|only when|only after|only once|otherwise)\b/.test(foldIntent(span.raw))
-        ? span.raw.match(/^[^,]*,/)?.[0] || '' : '';
+      const folded = foldIntent(span.raw);
+      const coordinatedRelease = folded.match(/\b(?:va|roi)\s+(?:phat hanh|xuat ban)\s+npm\b/);
+      const prefix = deferredSpans.has(span) && !/^(?:\s*)(?:if|neu|only if|only when|only after|only once|otherwise)\b/.test(folded)
+        ? coordinatedRelease && /\b(?:neu|sau khi)\b/.test(span.condition || '')
+          ? span.raw.slice(0, coordinatedRelease.index)
+          : span.raw.match(/^[^,]*,/)?.[0] || '' : '';
       const masked = prefix + span.raw.slice(prefix.length).replace(/[^\r\n]/g, ' ');
       semanticInput = semanticInput.slice(0, span.start) + masked + semanticInput.slice(span.end);
     }
@@ -350,7 +357,7 @@ const VERIFICATION_LEAD = /^[-*+\u2022>\d.)\s]*(?:(?:please|hay|vui long|now|als
 const PAST_RELEASE_SOURCE = 'release(?:\\s+\\S+)?\\s+(?:(?:(?:was|were|is|are|has been|have been|had been|just been)(?:\\s+already)?|already)\\s+(?:published|shipped|released|on npm|live|deployed|out)|da\\s+(?:publish|phat hanh|release|deploy))\\b';
 const PAST_RELEASE_ITEM = new RegExp(`^(?:(?:please|just|now|also)\\s+)*${PAST_RELEASE_SOURCE}`);
 const PUBLISH_ORDER_NEGATOR = /\b(?:do not|don't|dont|never|without|not yet|no|not|avoid|skip|exclud\w*|forbid\w*|prohibit\w*|khong|chua)\b|--dry-run/;
-const PUBLISH_ORDER_IMPERATIVE = /^(?:please\s+|just\s+|now\s+|also\s+)*(?:run|do|execute|perform|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/;
+const PUBLISH_ORDER_IMPERATIVE = /^(?:please\s+|just\s+|now\s+|also\s+)*(?:run|do|execute|perform|thuc hien|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/;
 const PUBLISH_ORDER_HEADER = /prohibit|forbidden|out of scope|non-goal|scope control/;
 function defectRepairBranches(text) {
   return [...text.matchAll(/(?:^|\n|\.\s+)[ \t]*(?:[-*]|\d+[.)])?\s*((?:neu\s+(?:gap|phat hien|tim thay|co)|if\b)[^.!?]*(?:\.(?!\w)|$))/g)]
@@ -470,10 +477,11 @@ function ordersPublicationText(promptText = '') {
           if (PUBLISH_ORDER_NEGATOR.test(item)) negated = true;
           else if (/^(?:please\s+|now\s+|also\s+)*(?:run|execute|perform|chay)\s+\S/.test(item)) negated = false;
           const commandItem = item.replace(/^(?:please|just|now|also|then)\s+/, '');
-          const publication = /\bnpm\s+publish\b/.test(commandItem) && /^(?:npm\s+publish|run|do|execute|perform|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/.test(commandItem);
+          const publication = /\bnpm\s+publish\b/.test(commandItem) && /^(?:npm\s+publish|run|do|execute|perform|thuc hien|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/.test(commandItem);
           const releaseOrder = !PAST_RELEASE_ITEM.test(item) && /^(?:please\s+|just\s+|now\s+|also\s+)*(?:release|ship|publish)\s+(?!instructions?\b|obligations?\b|policies\b|boundary\b|safety\b|progress\b|candidate\s+review\b|readiness\b|verifier\b|verification\b|evidence\b|policy\b|intent\b|notes\b|terminology\b)\S/.test(item);
           const politeItem = item.replace(/^(?:(?:please|just|now|also|then|vui long|hay)\s+)+/, '');
-          const viPublish = /^(?:(?:su dung|phat hanh bang)\s+`?npm\s+publish\b|(?:dua|phat hanh|xuat ban|deploy|day)\b(?:[^.;\n]|\.(?=\d)){0,60}\b(?:len|to|vao)\s+npm\b)/.test(politeItem);
+          const viPublish = /^(?:(?:su dung(?: lenh)?|phat hanh bang)\s+`?npm\s+publish\b|(?:dua|phat hanh|xuat ban|deploy|day)\b(?:[^.;\n]|\.(?=\d)){0,60}\b(?:len|to|vao)\s+npm\b)/.test(politeItem)
+            || /^(?:(?:sua|kiem thu|hoan tat)\b[^.;\n]*\b(?:va|roi)\s+|(?:va|roi)\s+)(?:phat hanh|xuat ban)\s+npm\b/.test(politeItem);
           if (!negated && (releaseOrder || viPublish || (publication && (
             (/^npm\s+publish\b/.test(politeItem) && (/^(?:[\s*•-]|\d+[.)])*(?:(?:please|just|now|also)\s+)*(?:npm\s+publish|run|execute|perform|commit|push|tag)\b/.test(hard.trim()) || /\bcontinue the release workflow:/.test(hard))) || PUBLISH_ORDER_IMPERATIVE.test(item)
             || /\b(?:chay|run)\s+`?npm\s+publish\b/.test(item)
@@ -543,6 +551,11 @@ function neutralizeNonOrders(text) {
     .replace(/^[ \t]*(?:[-*+\u2022]|\d+[.)])[ \t]*(?:negative|positive)\s+controls?\b[^\n]*(?:\n(?![ \t]*(?:[-*+\u2022]|\d+[.)])|[ \t]*\n)[^\n]*)*/gm, ' ')
     .replace(/(?:^|(?<=[.;][ \t]))[^.;\n]*\b(?:khong\s+(?:cho\s+phep|duoc|lam)|(?:does|do|did|is|are)\s+not\s+(?:allow|permit|authori[sz]e)\w*|not\s+(?:allowed|permitted|authori[sz]ed)|prohibitions?|prohibited(?:\s+actions?)?|forbidden(?:\s+actions?)?|banned|must\s+not\s+do)\s*:[ \t]*(?:\n[ \t]*(?:[-*+\u2022]|\d+[.)])[^\n]*)+/gm, ' ')
     .replace(new RegExp(`\\b(?:do\\s+not|don't|dont|must\\s+not|never|shall\\s+not)\\s+[^.;\\n]*?(?=\\s+(?:and|va)\\s+(?:${NON_ORDER_VERBS})\\b|\\s+(?:but|nhung|then|however)\\b|[.;\\n]|$)`, 'g'), ' ')
+    // Negated sufficiency ("git commit/tag/release chua du de ban giao", "a git commit is not enough /
+    // insufficient"): the negation sits AFTER the operation enumeration, so the khong/chua span strip
+    // below would remove only the predicate tail and leave the bare "git commit/tag/release" fragment
+    // standing as a phantom imperative. Consume the enumeration together with its negated predicate.
+    .replace(new RegExp(`\\b(?:(?:git|npm)\\s+)?(?:commit|push|tag|release|deploy(?:ment)?|redeploy|restart|publish|phat\\s+hanh|trien\\s+khai)(?:\\s*/\\s*(?:commit|push|tag|release|deploy(?:ment)?|redeploy|restart|publish|phat\\s+hanh|trien\\s+khai))*\\s+(?:(?:(?:is|are|was|were)\\s+)?(?:not\\s+(?:enough|sufficient)|insufficient)\\b|(?:(?:tuyet\\s+doi\\s+)?khong|chua)\\b)[^.;\\n]*`, 'g'), ' ')
     .replace(new RegExp(`\\b(?:(?:tuyet\\s+doi\\s+)?khong|chua)\\s+[^.;\\n]*?(?=\\s+(?:nhung|tuy nhien)\\b|[.;\\n]|$)`, 'g'), ' ')
     .replace(/"[^"\n]*\s[^"\n]*"|`[^`\n]*\s[^`\n]*`|\u201c[^\u201d\n]*\u201d/g, ' ')
     .replace(/\b(?:uu tien|prefer(?:red)?)\s+(?:a\s+|an\s+)?(?:configuration|config|cau hinh)\s+(?:change|changes|update|thay doi)\b/g, ' ')
@@ -567,7 +580,7 @@ function neutralizeNonOrders(text) {
       });
 }
 
-const READ_ONLY_DECLARATION = /\breviewer\s*[,—:-]?\s+read[\s_-]*only\b|\bread[\s_-]*only(?:\s+\w+){0,3}?\s+(?:audit|investigation|review|analysis|inspection|inventory|task|request|session|pass|check|diagnos\w+|verification|forensics?|reports?)\b|(?:^|\n)[\s*#>_-]*read[\s_-]*only\s*[.:!—-]|\b(?:audit|investigation|review|analysis|inventory)[\s-]*only\b|[(,]\s*read[\s_-]*only\s*[).]|\bchi\s+(?:doc|audit|kiem tra|kiem ke|phan tich|dieu tra)\b|\bkhong\s+sua\b|\b(?:make|with)\s+no\s+(?:source\s+|code\s+|file\s+)?(?:changes|edits|modifications)\b|\b(?:do\s+not|don't|dont|never)\s+(?:\w+\s+){0,2}edits?\b/;
+const READ_ONLY_DECLARATION = /\breviewer\s*[,—:-]?\s+read[\s_-]*only\b|\bread[\s_-]*only(?:\s+\w+){0,3}?\s+(?:audit|investigation|review|analysis|inspection|inventory|task|request|session|pass|check|diagnos\w+|verification|forensics?|reports?)\b|(?:^|\n)[\s*#>_-]*read[\s_-]*only\s*[.:!—-]|\b(?:audit|investigation|review|analysis|inventory)[\s-]*only\b|[(,]\s*read[\s_-]*only\s*[).]|\bchi\s+(?:doc|audit|kiem tra|kiem ke|phan tich|dieu tra)\b|\bkhong\s+sua\b(?=\s*(?:$|[.,;:!?)\n])|\s+(?:code|file|files|source|repo|repository|gi|bat|moi|them|lai|nua|du\s+an|tai\s+lieu|test|tests|mot|nao|ca|ledger|gate|receipts?|worklog)\b)|\b(?:make|with)\s+no\s+(?:source\s+|code\s+|file\s+)?(?:changes|edits|modifications)\b|\b(?:do\s+not|don't|dont|never)\s+(?:\w+\s+){0,2}edits?\b/;
 const ORDER_VERBS = 'implement|fix|apply|refactor|modify|edit|write|update|add|create|build|install|deploy|redeploy|restart|push|commit|rename|remove|delete|replace|change|sua|viet|chinh|them|bo sung|tao|xoa|enable|disable|set|toggle|configure|migrate|upgrade|publish|release|trien khai|khoi dong lai|(?:run|execute)\\s+(?:git\\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)|(?:npm|yarn)\\s+publish)|git\\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)';
 const IMPERATIVE_ORDER = new RegExp(`^(?:[-*+\\u2022>\\d.)\\s]*)(?:(?:please|hay|vui long|now|also|first|then)\\s+)*(?:${ORDER_VERBS})\\b\\s+\\S`);
 const MODAL_ORDER = new RegExp(`\\b(?:please|hay|vui long|need to|needs to|must|should|want(?:\\s+you)? to|toi muon|can phai|yeu cau)\\s+(?:[\\w-]+\\s+){0,2}(?:${ORDER_VERBS})\\b`);
@@ -690,6 +703,9 @@ function isStateOperationRequest(promptText = '') {
   return plain.split(/[;!?\n]+|[.:](?=\s|$)/).some((clause) => {
     const lead = clause.match(STATE_LEAD);
     if (!lead) return false;
+    // A clause whose verb is negated ("khong tu kill process", "do not stop the job") states a boundary, not an
+    // order to inspect or stop state. Only a negator BEFORE the verb counts: "stop X; do not ..." stays an order.
+    if (/\b(?:khong|do not|don't|never|not)\b/.test(clause.slice(0, lead.index))) return false;
     const after = clause.slice(lead.index + lead[0].length);
     const near = after.match(/^(?:\s+[\p{L}\p{N}_-]+){0,5}?\s+/u);
     const window = after.split(/\s+/).slice(0, 7).join(' ');
@@ -4470,7 +4486,16 @@ function applyTaskSemantics(contract, semantic) {
     const readOrNull = async (file) => { try { return await fsp.readFile(file, 'utf8'); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } };
     const priorSidecar = sessionId ? await readOrNull(sessionRoutePath) : null;
     const priorShared = sessionId ? await readOrNull(statePath) : null;
-    if (sessionId) await writeJsonFileAtomic(sessionRoutePath, JSON.stringify({ sessionId, taskInstanceId, routeGeneration: persisted.routeGeneration, routePersistenceRevision: persisted.routePersistenceRevision, routePublicationIncomplete: true }));
+    // The pending marker is the only session record while the publication is in flight: it carries the owner STOP
+    // (from this publication, else the committed sidecar it replaces) so an interrupted publication cannot lift it.
+    const committedStop = (() => {
+      try {
+        const committed = priorSidecar === null ? null : JSON.parse(priorSidecar);
+        return committed?.ownerControl?.kind === 'stop' && committed.sessionId === sessionId ? committed.ownerControl : null;
+      } catch { return null; }
+    })();
+    const markerControl = persisted.ownerControl ?? committedStop;
+    if (sessionId) await writeJsonFileAtomic(sessionRoutePath, JSON.stringify({ sessionId, taskInstanceId, routeGeneration: persisted.routeGeneration, routePersistenceRevision: persisted.routePersistenceRevision, routePublicationIncomplete: true, ...(markerControl ? { ownerControl: markerControl } : {}) }));
     try {
       await writeJsonFileAtomic(statePath, text);
     } catch (error) {
@@ -4590,18 +4615,38 @@ function applyTaskSemantics(contract, semantic) {
         const buf = Buffer.alloc(len);
         fs.readSync(fd, buf, 0, len, size - len);
         const lines = buf.toString('utf8').split('\n');
+        // Host-authored proof of a PEER delivery: a queued_command attachment whose origin the host
+        // stamped as 'peer', bound to this session and to the exact prompt text. The envelope text
+        // alone is never proof (a human can paste it); only the host's attachment counts.
+        const peerDeliveryIds = new Set();
+        for (const l of lines) {
+          if (!l || !l.includes('queued_command')) continue;
+          let a; try { a = JSON.parse(l); } catch { continue; }
+          const at = a?.attachment;
+          if (a.type === 'attachment' && at?.type === 'queued_command' && at.origin?.kind === 'peer'
+            && typeof at.delivery_id === 'string' && sessionId && a.sessionId === sessionId
+            && typeof at.prompt === 'string' && at.prompt.trim() === promptTrim) {
+            peerDeliveryIds.add(at.delivery_id);
+          }
+        }
+        let deliveryCurrent = true;
         for (let i = lines.length - 1; i >= 0; i -= 1) {
           const line = lines[i];
           if (!line) continue;
           let entry; try { entry = JSON.parse(line); } catch { continue; }
-          // Cross-session delivery is queued, not a user order. Require the host's
-          // consumed delivery record, exact content and this session's owner. An
-          // enqueue, a foreign delivery or a human-pasted envelope is not proof.
-          if (entry.type === 'queue-operation' && entry.operation === 'remove'
+          // A response after a queued delivery means that delivery belongs to an earlier turn;
+          // never let its text exempt a later owner prompt. Host hook metadata may follow the
+          // delivery before this hook runs, but an assistant message is a turn boundary.
+          if (entry.type === 'assistant' && entry.isSidechain !== true) deliveryCurrent = false;
+          // Queued deliveries are not user orders. Require the host's consumed delivery record, exact
+          // content and this session's owner. An enqueue, a foreign delivery or a human-pasted envelope
+          // is not proof. A peer agent-message counts only with the host's peer attachment for that delivery.
+          if (deliveryCurrent && entry.type === 'queue-operation' && entry.operation === 'remove'
             && entry.reason === 'absorbed_mid_turn' && entry.deliveryId
             && sessionId && entry.sessionId === sessionId
             && typeof entry.content === 'string' && entry.content.trim() === promptTrim
-            && /^<cross-session-message\s/.test(promptTrim)) {
+            && (/^<cross-session-message\s/.test(promptTrim)
+              || (/^<agent-message\s/.test(promptTrim) && peerDeliveryIds.has(entry.deliveryId)))) {
             coordinationTurn = true;
             return false;
           }
@@ -4746,6 +4791,34 @@ function applyTaskSemantics(contract, semantic) {
     if (GUIDANCE_ANY_ORDER.test(guidanceResidue)) return false;
     if (GUIDANCE_MUTATION_VERB.test(guidanceResidue)) return false;
     if (GUIDANCE_LOOKUP_ORDER.test(guidanceResidue.replace(/\b(?:sau|after)\s+[a-z]+/g, (temporal, offset, text) => (GUIDANCE_TEMPORAL_ORDER_HEAD.test(text.slice(offset)) ? temporal : ' ')))) return false;
+    }
+    // Re-anchored linkage: "keep this work on the X" names X as the NOTE's topic. X binds only
+    // when EVERY content word of X matches the task's own explicit prompt. Scope reading is
+    // deterministic, not semantic: the phrase may contain slashes, ampersands, dotted FILE
+    // names (punctuation followed by an alphanumeric stays inside the scope, so
+    // "package.json" is one name, never truncated to "package") and quoted or parenthesized
+    // parts (parentheticals are asides and are stripped); it ends at punctuation, a NEWLINE
+    // or end of text. Words of 2-3 chars (API, CLI, MCP) count by EXACT equality; longer
+    // words match only as prefix + bound morphology suffix ("deployment" ~ "deploy"), so a
+    // prefix share alone never binds ("contractor" is not "contract", "production backlog"
+    // is not "deploy to production"). Quantifier and temporal fragments (only/just/also/
+    // for now/...) are never scope words. All this keeps the P0 isolation: receipt or
+    // backlog reading never inherits a deploy order.
+    const reanchoredScope = folded.match(/\b(?:this|current)\s+(?:work|task|change|one)\s+(?:on|for|about|regarding|within|inside)\s+(?:the\s+|this\s+|our\s+)?([a-z0-9][a-z0-9 .\/_()&'-]*?)(?=[!?:;,]|\.(?![a-z0-9])|\r|\n|$)/);
+    if (reanchoredScope) {
+      const priorPrompt = String(previous.routingContext?.lastExplicitUserPromptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
+      if (priorPrompt) {
+        const scopeWords = reanchoredScope[1].replace(/[()]/g, ' ').replace(/\.(?![a-z0-9])/g, ' ').split(/[^a-z0-9]+/).filter((w) => w.length >= 2
+          && !['work', 'task', 'this', 'that', 'scope', 'current', 'focus', 'focused', 'change', 'note', 'plan', 'only', 'just', 'also', 'too', 'still', 'again', 'first', 'next', 'then', 'now', 'later', 'the', 'and', 'for', 'our', 'its', 'with', 'into', 'from', 'of', 'to', 'in', 'on', 'at', 'by', 'or'].includes(w));
+        const priorWords = priorPrompt.split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+        const wordMatches = (w) => priorWords.some((p) => {
+          if (p === w) return true;
+          if (w.length < 4 || p.length < 4) return false;
+          const [short, long] = w.length <= p.length ? [w, p] : [p, w];
+          return long.startsWith(short) && ['s', 'es', 'ed', 'ing', 'ment', 'ments', 'ion', 'ions', 'ly', 'er', 'ers', 'ation', 'ations'].includes(long.slice(short.length));
+        });
+        if (scopeWords.length > 0 && !scopeWords.every(wordMatches)) return false;
+      }
     }
     if (!previous.taskInstanceId) return false;
     const contract = previous.routeSummary?.executionContract;

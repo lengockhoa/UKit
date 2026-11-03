@@ -367,3 +367,31 @@ describe('stop proof across a router re-key', () => {
     expect(await a.missing()).toEqual([]);
   });
 });
+
+describe('negated or permission-only boundary prose (real owner message that minted a false state-verification debt)', () => {
+  const OWNER_MIGRATION_MESSAGE = [
+    'Cho phép thiết kế migration yêu cầu dừng các process OMP/bridge cũ có thể ghi vào cùng marker store trước khi migration.',
+    'Đây là chấp thuận điều kiện áp dụng, không phải xác nhận các process hiện đã dừng, và không cho phép tự kill process hoặc dừng dịch vụ khác.',
+    'Hãy xác định đúng phạm vi store và các writer liên quan; cung cấp cách kiểm tra chúng đã dừng.',
+    'Nếu không xác minh được thì từ chối migration với hướng dẫn rõ ràng, không tự reclaim.',
+    'Tiếp tục implementation và kiểm thử bằng store/process cô lập, hoàn tất review, verification và phát hành npm.',
+    'Giữ nguyên hiệu lực explicit STOP và bảo toàn dữ liệu cần thiết.',
+  ].join('\n');
+
+  it('does not become a state-verification contract', () => {
+    expect(classifyTaskSemantics({ promptText: OWNER_MIGRATION_MESSAGE }).stateVerification).toBeUndefined();
+  });
+  it.each([
+    'Do not kill any running process.',
+    'You may not stop the job; không tự reclaim.',
+  ])('negated boundary stays out: %s', (promptText) => {
+    expect(classifyTaskSemantics({ promptText }).stateVerification).toBeUndefined();
+  });
+  it('"không sửa ledger hay nới gate" still counts as a read-only declaration', () => {
+    const semantic = classifyTaskSemantics({ promptText: 'Giữ bằng chứng, không sửa ledger hay nới gate. Kiểm tra ngay job b49jdddo6 còn chạy.' });
+    expect(semantic.taskKind).toBe('READ_ONLY');
+  });
+  it('a genuine order to inspect a running job still is a state verification', () => {
+    expect(classifyTaskSemantics({ promptText: 'Check the running job b49jdddo6 and report its status.' }).stateVerification).toBe(true);
+  });
+});
