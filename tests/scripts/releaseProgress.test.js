@@ -63,3 +63,16 @@ describe('bounded release progress evidence', () => {
     }
   });
 });
+
+it('a progress write that cannot complete never throws into the observed run', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-progress-unwritable-'));
+  try {
+    const reporter = new ReleaseProgress(path.join(dir, 'missing-subdir', 'progress.json'));
+    expect(() => reporter.onCollected([{ id: 'a', filepath: '/repo/a.test.js' }])).not.toThrow();
+    const output = path.join(dir, 'progress.json');
+    const ok = new ReleaseProgress(output);
+    ok.onCollected([{ id: 'a', filepath: '/repo/a.test.js' }]);
+    expect(fs.readdirSync(dir).filter(x => x.endsWith('.tmp'))).toEqual([]);
+    expect(JSON.parse(fs.readFileSync(output)).pending).toEqual(['/repo/a.test.js']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

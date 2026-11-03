@@ -11,7 +11,7 @@ All notable changes to UKit are documented here.
 - Explicit owner STOP survives pending route publication and never expires by TTL.
 - Classifier: a negated verb ("do not stop the job") no longer mints a state-verification debt; `khong sua ledger/gate/receipts` stays READ_ONLY.
 - Consumers: close related OMP/bridge sessions, `ukit update`, `ukit marker-store migrate`, then `--apply --writers-stopped`, verify, reopen. STOP stays in effect; legacy cursors are adopted only via explicit `--adopt-legacy-run`.
-- Artifact budget: packed < 3,500,000 and unpacked < 11,300,000 bytes.
+- Artifact budget: packed < 3,500,000 and unpacked < 11,300,000 bytes (limits unchanged). To stay under the unpacked limit, about 92 verbose bullets in historical entries (mostly older than 2.7) were shortened in this file, saving about 22 KB; no release was removed, and the full original text is in git history at 46b48d11.
 
 ## 3.4.75 - 2026-11-01
 

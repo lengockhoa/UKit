@@ -32,8 +32,15 @@ export default class ReleaseProgress {
       pending, active, finished: this.finished,
     };
     // Same-directory rename avoids a half-written diagnostic on deadline termination.
-    fs.writeFileSync(`${this.output}.tmp`, `${JSON.stringify(snapshot)}\n`);
-    fs.renameSync(`${this.output}.tmp`, this.output);
+    // The temp name is per process (a nested vitest inheriting the env var must not share it) and a failed
+    // diagnostic write never fails the run it is observing.
+    const tmp = `${this.output}.${process.pid}.tmp`;
+    try {
+      fs.writeFileSync(tmp, `${JSON.stringify(snapshot)}\n`);
+      fs.renameSync(tmp, this.output);
+    } catch {
+      try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ }
+    }
   }
 
   onPathsCollected(paths = []) {
