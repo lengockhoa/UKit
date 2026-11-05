@@ -47,6 +47,18 @@ const GIT_MUTATION = /^git\s+(?:push|commit|clean|reset|merge|rebase|stash|tag|c
 const GIT_VERB = /^git\s+(push|commit|clean|reset|merge|rebase|stash|tag|checkout|restore|pull|cherry-pick|branch)\b/;
 const GIT_STATE = /^git\s+(?:fsck\b|diff\s+(?:--check|--exit-code|--quiet)\b|status\s+(?:--porcelain|-s|--short)\b)/;
 const SERVICE_MUTATION = /^(?:docker(?:\s+compose)?|docker-compose)\s+(?:restart|up|down|stop|start|build)\b|^(?:sudo\s+)?systemctl\s+(?:restart|start|stop|reload)\b|^pm2\s+(?:restart|reload|start)\b|^kubectl\s+(?:rollout|apply)\b|^launchctl\s+kickstart\b|^(?:\.\/)?(?:scripts\/)?deploy[\w.-]*(?:\s|$)|^(?:npm|yarn|pnpm)\s+(?:run\s+)?deploy\b/;
+// A native deploy script named by the owner prompt (e.g. `bash sync_server.sh`). The name is validated as a
+// bare script file name and regex-escaped; only `[bash|sh] [./][dir/]<name>` followed by args counts.
+const DEPLOY_SCRIPT_NAME = /^[\w.-]+\.sh$/;
+function invokesDeployScript(segment, deployCommand) {
+  if (typeof deployCommand !== 'string' || !DEPLOY_SCRIPT_NAME.test(deployCommand) || deployCommand.length > 64) return false;
+  const escaped = deployCommand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = new RegExp(`^(?:(?:bash|sh)\\s+)?(?:\\./)?(?:[\\w.-]+/)*${escaped}(?:\\s+([\\s\\S]*))?$`).exec(segment.trim());
+  if (!match) return false;
+  // Informational invocations (--help/-h/--status/--version/--dry-run only) change nothing.
+  const args = (match[1] || '').trim().split(/\s+/).filter(Boolean);
+  return !(args.length > 0 && args.every((a) => /^(?:--help|-h|--status|--version|--dry-run)$/.test(a)));
+}
 // Remote authority, not stale tracking refs: gate binds sha to clean live HEAD/tracking
 // remote. Native mutation success remains a separate requirement.
 const GIT_LS_REMOTE = /^git\s+ls-remote\s+(\S+)\s+(refs\/heads\/\S+)\s*$/;
@@ -157,7 +169,7 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
         role = 'mutation';
         target = seg.match(GIT_VERB)[1];
       }
-    } else if (SERVICE_MUTATION.test(seg) && role !== 'state') {
+    } else if ((SERVICE_MUTATION.test(seg) || invokesDeployScript(seg, goal.deployCommand)) && role !== 'state') {
       role = 'mutation';
       target = requiredTargetOf(seg, required);
     } else if (CURL.test(seg)) {

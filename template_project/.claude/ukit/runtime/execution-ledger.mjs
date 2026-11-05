@@ -365,6 +365,34 @@ export async function readSessionRouteState(projectRoot, sessionId) {
   return state;
 }
 
+// Returns the bounded single-hop predecessor link (null otherwise) when an owner prompt explicitly resumes the previous checkpoint: it carries resume wording AND names
+// something only that checkpoint owns (a background job id recorded in the previous task's ledger, or a
+// commit sha that is the current HEAD / appears in the previous owner prompt). Never true for a new task.
+export async function checkpointPredecessorLink(projectRoot, payload = {}, promptText = '', previous = {}) {
+  try {
+    const text = String(promptText || '');
+    const folded = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/gi, 'd').toLowerCase();
+    if (!/\b(?:continue|resume|tiep tuc|lam tiep|checkpoint)\b/.test(folded)) return null;
+    if (!previous?.taskInstanceId) return null;
+    const ledger = await readExecutionLedger(projectRoot, payload);
+    if (!ledger || ledger.taskInstanceId !== previous.taskInstanceId) return null;
+    const link = { predecessorTaskInstanceId: previous.taskInstanceId, predecessorSessionKey: ledger.sessionKey, workspace: projectRoot };
+    const ids = new Set((ledger.receipts || []).map((r) => r?.backgroundTaskId).filter(Boolean));
+    if ([...ids].some((id) => text.includes(id))) return link;
+    const head = gitOutput(['rev-parse', 'HEAD'], projectRoot);
+    const prior = String(previous.routingContext?.lastExplicitUserPromptText || '');
+    for (const sha of text.match(/\b[0-9a-f]{7,40}\b/g) || []) {
+      // A commit reference has hex letters AND digits (never a date/number), exists as a commit here, and is
+      // either HEAD or a word-bounded token of the previous owner prompt. Fail closed on any git error.
+      if (!/[a-f]/.test(sha) || !/\d/.test(sha)) continue;
+      if (!gitOutput(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], projectRoot)) continue;
+      const inPrior = new RegExp(`(?:^|[^0-9a-f])${sha}(?![0-9a-f])`, 'i').test(prior);
+      if ((head && head.startsWith(sha)) || inPrior) return link;
+    }
+    return null;
+  } catch { return null; }
+}
+
 export async function readExecutionLedger(projectRoot, payload = {}) {
   const target = ledgerPath(projectRoot, payload);
   return mergeContinuationSidecar(await readJson(target, null), target);
@@ -389,7 +417,7 @@ function explicitPromptKey(routeState = {}) {
 }
 
 export function hasUnfinishedCompletion(state = {}, ledger = {}, { cwd } = {}) {
-  ledger = effectiveRequestLedger(state, ledger);
+  ledger = effectiveRequestLedger(state, ledger, cwd);
   if (state?.routeSummary?.executionContract?.taskKind) {
     const result = evaluateCompletion({ state, ledger, cwd });
     return result.complete !== true && (result.missingEvidence || []).length > 0 && !ledger.blocker;
@@ -850,19 +878,28 @@ function maskedVerificationStage(command, depth = 0, options = {}) {
     : -1;
   let pipefail = false;
   let sawRunner = false;
+  let lastRunner = null;
+  // Attribution only: name the runner whose status is unproven and, separately, the consumer that masks it.
+  const hit = (consumer) => {
+    if (options?.detail && !options.detail.consumer) {
+      options.detail.runner = lastRunner && lastRunner !== consumer ? lastRunner : null;
+      options.detail.consumer = consumer;
+    }
+    return consumer;
+  };
   for (let i = 0; i < units.length; i += 1) {
     const unit = units[i];
     const plain = maskQuotedLiterals(unit.text);
     // Unsupported flow may skip a runner or discard an earlier iteration's failure.
     // Parens, braces and `if` are not interpreted here. A sequential consumer must not
     // turn the status of an earlier runner into PASS, even when it prints that status.
-    if (sawRunner && units[i - 1]?.separator === ';' && !/^[)}]+$/.test(plain)) return unit.text;
+    if (sawRunner && units[i - 1]?.separator === ';' && !/^[)}]+$/.test(plain)) return hit(unit.text);
     // Command position only: `vitest -t case` is an argument, not a loop.
-    if (/^(?:\[|(?:for|while|until|case|function|done|test|coproc|setsid)\b)/.test(plain)) return unit.text;
+    if (/^(?:\[|(?:for|while|until|case|function|done|test|coproc|setsid)\b)/.test(plain)) return hit(unit.text);
     // A later `exit 0`/`true`/`:` replaces the runner's status; a leading `!` inverts it.
-    if (sawRunner && /^(?:exit\s+0|true|:)$/.test(plain)) return unit.text;
-    if (/^!\s/.test(plain) && (i === attestedIdx || isVerificationCommand(unit.text))) return unit.text;
-    if (unit.separator === '||' || unit.separator === '&') return unit.text;
+    if (sawRunner && /^(?:exit\s+0|true|:)$/.test(plain)) return hit(unit.text);
+    if (/^!\s/.test(plain) && (i === attestedIdx || isVerificationCommand(unit.text))) return hit(unit.text);
+    if (unit.separator === '||' || unit.separator === '&') return hit(unit.text);
     const enable = /^set\s+-(?:[a-z]*o)\s+pipefail$/.test(plain);
     const disable = /^set\s+\+(?:[a-z]*o)\s+pipefail$/.test(plain);
     if (enable || disable) pipefail = enable;
@@ -871,9 +908,9 @@ function maskedVerificationStage(command, depth = 0, options = {}) {
     // Only an entire simple shell wrapper can inherit the inner script's proof.
     const wrapper = unit.text.match(/^(?:bash|sh|zsh|dash|ksh)\s+(?:-o\s+\w+\s+|-[a-z]+\s+)*(-[a-z]*c)\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)")$/);
     if (knownRunner && wrapper) {
-      if (maskedVerificationStage(wrapper[2] ?? wrapper[3] ?? '', depth + 1)) return unit.text;
-    } else if (knownRunner && /(?:^|\s)(?:bash|sh|zsh|dash|ksh)\s/.test(plain)) return unit.text;
-    if (runner) sawRunner = true;
+      if (maskedVerificationStage(wrapper[2] ?? wrapper[3] ?? '', depth + 1)) return hit(unit.text);
+    } else if (knownRunner && /(?:^|\s)(?:bash|sh|zsh|dash|ksh)\s/.test(plain)) return hit(unit.text);
+    if (runner) { sawRunner = true; lastRunner = unit.text; }
     if (unit.separator === '|' || unit.separator === '|&') {
       if (runner && !pipefail) {
         // A single runner's immediate Bash PIPESTATUS read can propagate its status.
@@ -882,7 +919,10 @@ function maskedVerificationStage(command, depth = 0, options = {}) {
         const proof = units[end + 1];
         const expected = `exit ${'${'}PIPESTATUS[${i - (units.slice(0, i).findLastIndex((u) => u.separator !== '|' && u.separator !== '|&') + 1)}]}`;
         if (units[end]?.separator !== ';' || proof?.text !== expected || proof.separator
-          || units.slice(i + 1, end + 1).some((u) => isVerificationCommand(u.text))) return unit.text;
+          || units.slice(i + 1, end + 1).some((u) => isVerificationCommand(u.text))) {
+          if (options?.detail && !options.detail.consumer) { options.detail.runner = unit.text; options.detail.consumer = units[i + 1]?.text || null; }
+          return unit.text;
+        }
         return null;
       }
       continue;
@@ -979,13 +1019,45 @@ function hostCompletionExit(transcriptPath, id) {
   return found;
 }
 
+// One transcript pass for every host task-notification (same acceptance rules as hostCompletionExit;
+// ANY notification, with or without an exit code, ends the pending state), memoized per (path, mtimeMs, size) so repeated Stop checks do not re-read the file.
+const HOST_SCAN_CACHE = [];
+function scanHostNotifications(transcriptPath) {
+  const empty = { notified: new Set(), exits: new Map() };
+  if (!transcriptPath) return empty;
+  let st;
+  try { st = fsSync.statSync(transcriptPath); } catch { return empty; }
+  const hit = HOST_SCAN_CACHE.find((e) => e.path === transcriptPath && e.mtimeMs === st.mtimeMs && e.size === st.size);
+  if (hit) return hit.scan;
+  let raw;
+  try { raw = fsSync.readFileSync(transcriptPath, 'utf8'); } catch { return empty; }
+  const scan = { notified: new Set(), exits: new Map() };
+  for (const line of raw.split('\n')) {
+    if (!line.includes('<task-id>')) continue;
+    let o;
+    try { o = JSON.parse(line); } catch { continue; }
+    let text = null;
+    if (o?.type === 'queue-operation' && o.operation === 'enqueue' && typeof o.content === 'string') text = o.content;
+    else if (o?.type === 'user' && typeof o.message?.content === 'string') text = o.message.content;
+    if (!text || !text.trimStart().startsWith('<task-notification>')) continue;
+    const exit = /\(exit code (-?\d+)\)/.exec(text);
+    for (const m of text.matchAll(/<task-id>([^<]*)<\/task-id>/g)) {
+      scan.notified.add(m[1]);
+      if (exit) scan.exits.set(m[1], Number(exit[1]));
+    }
+  }
+  HOST_SCAN_CACHE.unshift({ path: transcriptPath, mtimeMs: st.mtimeMs, size: st.size, scan });
+  HOST_SCAN_CACHE.length = Math.min(HOST_SCAN_CACHE.length, 2);
+  return scan;
+}
+
 // A host-backgrounded run completes OUTSIDE any tool event the hooks see (a task-notification system
 // event). The supported capture is the host-written task output file: when the agent Reads
 // `.../tasks/<id>.output` and its LAST line is the host footer `[exited with code N]`, that status is the
 // runner's exit status. It is bound to the launch receipt by `backgroundTaskId` (same task ledger, so a
 // completion for another task/session finds no launch), counted once, and judged against the tree that
 // was tested at LAUNCH. A bare "passed" line, a partial read, or a path whose id has no launch is no proof.
-async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolResponse }) {
+async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolResponse, routeState = null }) {
   const file = String(toolInput?.file_path || toolInput?.path || '');
   const id = /[\\/]tasks[\\/]([A-Za-z0-9_-]+)\.output$/.exec(file)?.[1];
   if (!id) return null;
@@ -997,7 +1069,11 @@ async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolRe
   const hostExit = hostCompletionExit(payload?.transcript_path || payload?.transcriptPath, id);
   if (hostExit === null) return { rejected: 'no-host-notification' };
   if (hostExit !== Number(footer[1])) return { rejected: 'host-footer-mismatch' };
-  const ledger = await readExecutionLedger(projectRoot, payload);
+  const raw = await readExecutionLedger(projectRoot, payload);
+  // A launch minted by the linked single-hop predecessor (same session + workspace) belongs to the successor.
+  const ledger = raw && routeState?.taskInstanceId && raw.taskInstanceId !== routeState.taskInstanceId
+    ? (predecessorLinkMatches({ ...routeState, sessionId: routeState.sessionId || explicitSessionId(payload) }, raw, projectRoot) ? raw : null)
+    : raw;
   const receipts = ledger?.receipts || [];
   const launch = receipts.find((r) => r.kind === 'verification' && r.backgroundTaskId === id && !r.backgroundCompletion);
   if (!launch) return { rejected: 'no-matching-launch' };
@@ -1019,10 +1095,12 @@ async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolRe
   };
 }
 
-function noteUnprovenExitStatus(stage) {
+function noteUnprovenExitStatus(stage, detail = null) {
   if (!ledgerMessageEmitter) return;
+  const named = detail?.runner
+    ? `runner \`${detail.runner}\`${detail.consumer ? ` (masked by \`${detail.consumer}\`, which is not the runner)` : ''}` : `\`${stage}\``;
   const message =
-    `UKit execution-ledger: runner exit status is unproven for \`${stage}\` — `
+    `UKit execution-ledger: runner exit status is unproven for ${named} — `
     + 'the shell wrapper may mask or skip the runner; it is NOT counted as passing verification. '
     + 'Re-run the bare verification command in the same workspace, in the foreground (a host background launch acknowledgement carries no exit status), without loops or status-swallowing consumers.';
   try {
@@ -1809,7 +1887,14 @@ const JOURNAL_VERSION = 1;
 const MAX_JOURNAL_SEEN = 64;
 const MAX_JOURNAL_RECORDS = 128;
 const MAX_JOURNAL_QUARANTINE_LINES = 32;
-const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run']);
+const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run', 'wait-released']);
+const MAX_WAIT_RELEASES = 8;
+function applyWaitReleased(ledger, event) {
+  const id = typeof event?.jobId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(event.jobId) ? event.jobId : null;
+  if (!id) return ledger;
+  const prior = Array.isArray(ledger.waitReleasedFor) ? ledger.waitReleasedFor : [];
+  return prior.includes(id) ? ledger : { ...ledger, waitReleasedFor: [...prior, id].slice(-MAX_WAIT_RELEASES), updatedAt: Date.now() };
+}
 const RECEIPT_KINDS = new Set(['source', 'state', 'write', 'verification', 'playbook-finding', 'workspace', 'operation', 'handback', 'review', 'delegation-violation']);
 
 function journalPathFor(target) {
@@ -2140,6 +2225,9 @@ function applyJournalRecord(ledger, record, projectRoot) {
   }
   if (record.type === 'notified') {
     return { ledger: { ...ledger, notified: true, updatedAt: Date.now() }, value: null };
+  }
+  if (record.type === 'wait-released') {
+    return { ledger: applyWaitReleased(ledger, record.event), value: null };
   }
   if (record.type === 'resumable-run') {
     return { ledger: applyResumableRunToLedger(ledger, record.event?.run), value: null };
@@ -2946,7 +3034,102 @@ function applyResumableRunToLedger(ledger, run) {
   };
 }
 
-function liveBaseLedger(event, current, payload, routeState, harness, fallbackLedger) {
+// --- Single-hop predecessor reconciliation --------------------------------------------------------
+// The router mints a fresh task id for an owner prompt that explicitly resumes the previous checkpoint and
+// records `{predecessorTaskInstanceId, predecessorSessionKey, workspace}` on the new route. Only that exact
+// link lets the successor see the predecessor's evidence, and only when the session and workspace match.
+// Verification evidence additionally has to be content-current (`verdictCurrent`): a commit-only change
+// keeps it, a real source/test change invalidates it. Operation receipts are never adopted (they are bound
+// to the minting task); a background launch is, so its native completion can still be ingested.
+function predecessorLinkMatches(state, ledger, cwd) {
+  const link = state?.predecessor;
+  if (!link || !ledger || !state?.taskInstanceId || !ledger.taskInstanceId || !cwd) return false;
+  if (ledger.taskInstanceId === state.taskInstanceId) return false;
+  const stateSession = state.sessionId ? safeSegment(state.sessionId) : null;
+  return link.predecessorTaskInstanceId === ledger.taskInstanceId
+    && Boolean(link.predecessorSessionKey) && link.predecessorSessionKey === ledger.sessionKey
+    && Boolean(stateSession) && stateSession === ledger.sessionKey
+    && typeof link.workspace === 'string' && path.resolve(link.workspace) === path.resolve(cwd);
+}
+
+function reconcilePredecessorLedger(state, ledger, cwd) {
+  if (!predecessorLinkMatches(state, ledger, cwd)) return null;
+  // Only a satisfying verdict is a content anchor; a later unproven launch verdict anchors nothing.
+  const all = [ledger.verdict, ...(ledger.verdictHistory || [])].filter((v) => v && VERDICT_SATISFYING_KINDS.has(v.kind));
+  const verdicts = all.filter((v) => verdictCurrent(v, { cwd }).current === true);
+  const verified = verdicts.length > 0;
+  // A recorded verdict is the content anchor: if every one is stale the tree really changed since the
+  // predecessor's evidence, so nothing is adopted (source, write or verification). With no verdict at all
+  // there is no anchor: reads/writes carry, verification does not (fail-closed).
+  if (all.length > 0 && !verified) return {
+    ...freshLedger({ session_id: ledger.sessionId, transcript_path: ledger.transcriptPath }, state, ledger.harness),
+    sessionKey: ledger.sessionKey, receiptSequence: ledger.receiptSequence || 0,
+    receipts: (ledger.receipts || []).filter((r) => r?.kind === 'verification' && r.backgroundTaskId && !r.backgroundCompletion).slice(-MAX_RECEIPTS),
+    adoptedFrom: ledger.taskInstanceId,
+  };
+  const adopted = {
+    ...ledger,
+    taskInstanceId: state.taskInstanceId,
+    requestKey: state.requestKey || ledger.requestKey || null,
+    promptKey: evidencePromptKey(state),
+    routeFingerprint: state.fingerprint || ledger.routeFingerprint || null,
+    adoptedFrom: ledger.taskInstanceId,
+    operationBank: {},
+    // Operation observations are task-owned: a predecessor's state observation/receipts never satisfy the
+    // successor's state-verification or operation-verification.
+    stateObserved: false,
+    stateProof: null,
+    receipts: (ledger.receipts || []).filter((r) => r?.kind !== 'operation'),
+    // A fresh successor task does not inherit predecessor gate blockers: owner STOP and denials live in the route
+    // state and are evaluated separately (ownerStopActive / hooks), and a verification-loop blocker is scoped to
+    // the task that looped.
+    blocker: null,
+    failedVerificationStreak: null,
+    verificationFailureCounts: {},
+    // The continuation budget belongs to the successor's own request: a capped predecessor must not leave the
+    // new owner authorization with no budget (the sidecar is task-bound and is ignored for the new id).
+    continuationCount: 0,
+    continuationRequestKey: null,
+    noProgressCount: 0,
+    lastProgressDigest: null,
+    lastContinuationAt: 0,
+    notified: false,
+    waitReleasedFor: [],
+    verdict: verified ? verdicts[0] : null,
+    verdictHistory: verdicts.slice(1, MAX_VERDICT_HISTORY),
+  };
+  if (!verified) {
+    adopted.verificationSucceeded = false;
+    adopted.targetedVerificationSucceeded = false;
+    adopted.bankedVerifications = {};
+  }
+  return adopted;
+}
+
+// Pending Claude Code background job owned by this (possibly adopted) ledger: launch receipt, no
+// completion, no host completion notification yet. omp ids carry no completion protocol and are excluded.
+function pendingBackgroundJob(ledger, { unreleasedOnly = false } = {}) {
+  const receipts = ledger?.receipts || [];
+  const done = new Set(receipts.filter((r) => r?.backgroundCompletion).map((r) => r.backgroundCompletion));
+  let scan = null;
+  for (const r of [...receipts].reverse()) {
+    if (r?.kind !== 'verification' || !r.backgroundTaskId || r.backgroundCompletion) continue;
+    if (done.has(r.backgroundTaskId) || isOmpBackgroundId(r.backgroundTaskId)) continue;
+    scan ||= scanHostNotifications(ledger.transcriptPath);
+    if (scan.exits.has(r.backgroundTaskId) || scan.notified.has(r.backgroundTaskId)) continue;
+    if (unreleasedOnly && (ledger.waitReleasedFor || []).includes(r.backgroundTaskId)) continue;
+    return r.backgroundTaskId;
+  }
+  return null;
+}
+
+function liveBaseLedger(event, current, payload, routeState, harness, fallbackLedger, projectRoot = null) {
+  if (current && routeState?.taskInstanceId && current.taskInstanceId !== routeState.taskInstanceId
+    && routeState.predecessor && current.taskInstanceId === routeState.predecessor.predecessorTaskInstanceId) {
+    const adopted = reconcilePredecessorLedger({ ...routeState, sessionId: routeState.sessionId || payload.session_id || payload.sessionId },
+      current, projectRoot);
+    if (adopted && (adopted.sessionKey === sessionIdentity(payload))) return { ...adopted, harness: adopted.harness || harness };
+  }
   if (event.type === 'receipt') {
     // A missing/foreign route state must never blank the evidence this session already
     // banked. The shared state slot is single-owner (a parallel subagent re-stamps it),
@@ -3074,7 +3257,7 @@ export async function recordLedgerEvent(event, {
     const state = liveState || lockedRouteState;
     lockedRouteState = state || null;
     const current = await readExecutionLedger(projectRoot, payload);
-    let ledger = liveBaseLedger(event, current, payload, state, harness, fallbackLedger);
+    let ledger = liveBaseLedger(event, current, payload, state, harness, fallbackLedger, projectRoot);
     // Reconcile pending journaled events first — inside this caller's acquired lock and
     // before its own evidence, so a timed-out writer's receipt is never stranded.
     const drained = await drainJournal(target, { ledger, payload, signal, deadlineMs, projectRoot });
@@ -3136,6 +3319,8 @@ export async function recordLedgerEvent(event, {
       ledger = applyContinuationToLedger(ledger, event);
     } else if (event.type === 'notified') {
       ledger = { ...ledger, notified: true, updatedAt: Date.now() };
+    } else if (event.type === 'wait-released') {
+      ledger = applyWaitReleased(ledger, event);
     } else if (event.type === 'resumable-run') {
       // TASK-005 (FR-005): a resumable-run pointer is the interrupted-run
       // terminal event — emit `outcome.observed` verdict INTERRUPTED exactly
@@ -3360,7 +3545,7 @@ export async function recordExecutionReceipt({
   // verification or operation evidence (completion arrives later, outside this tool event).
   const backgroundLaunchAck = toolName === 'Bash' && isBackgroundLaunchAck(toolResponse);
   const bgCompletion = toolName === 'Read'
-    ? await backgroundCompletionFor({ projectRoot, payload, toolInput, toolResponse }) : null;
+    ? await backgroundCompletionFor({ projectRoot, payload, toolInput, toolResponse, routeState }) : null;
   const nativeGoal = routeState?.routeSummary?.executionContract?.operationGoal;
   const operationReceipt = backgroundLaunchAck ? null : cronOperationReceipt(toolName, toolInput, toolResponse, success, { sessionId: explicitSessionId(payload), harness })
     || (toolName === 'Bash' && !bashScope.foreign
@@ -3411,8 +3596,9 @@ export async function recordExecutionReceipt({
     // A pipe-masked runner status (exit 0 from `| tail`) is not evidence of a pass.
     const recognizedRunner = isVerificationCommand(toolInput.command);
     const attestedProgram = Boolean(evidence) && !recognizedRunner;
+    const maskDetail = {};
     const maskedStage = recognizedRunner || attestedProgram
-      ? maskedVerificationStage(toolInput.command, 0, { attested: attestedProgram }) : null;
+      ? maskedVerificationStage(toolInput.command, 0, { attested: attestedProgram, detail: maskDetail }) : null;
     if (backgroundLaunchAck) receipt.backgroundTaskId = backgroundTaskIdOf(toolResponse);
     if (!backgroundLaunchAck && receipt.success) {
       if (exitCode === 0) receipt.exitProof = 'native-exit';
@@ -3427,7 +3613,7 @@ export async function recordExecutionReceipt({
     } else if (maskedStage && receipt.success) {
       receipt.success = false;
       receipt.exitStatusUnproven = true;
-      noteUnprovenExitStatus(maskedStage);
+      noteUnprovenExitStatus(maskedStage, maskDetail);
     } else if (receipt.success && isVerificationCommand(toolInput.command) && malformedNativeExitPayload(payload)) {
       // F-4: a malformed native payload (exit field present but non-numeric/null, or a result
       // container of the wrong type) is unproven input — fail closed, never mint a passing
@@ -3937,7 +4123,15 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
   if (!instruction && missingEvidence.includes('integration-verification') && !missingEvidence.includes('write-evidence')) {
     instruction = 'Worker changes are not yet verified together: in this session (not inside a worker), run the routed targeted verification once on the integrated state, after the last worker handback, and inspect its result. A worker\'s own pass does not count.';
   }
-  if (!instruction && missingEvidence.includes('write-evidence')) {
+  const pendingJob = pendingBackgroundJob(ledger); // includes a job whose single WAIT was already released
+  const contractKind = String(routeSummary?.executionContract?.taskKind || '').toUpperCase();
+  const noSourceOrder = contractKind === 'OPERATIONAL'
+    || (Boolean(routeSummary?.executionContract?.operationGoal) && hardExpectedSourceFiles(routeSummary).length === 0);
+  if (!instruction && missingEvidence.includes('write-evidence') && (pendingJob || noSourceOrder)) {
+    instruction = pendingJob
+      ? `Background job ${pendingJob} is still pending: wait for its host task-notification, then Read its tasks/${pendingJob}.output through the exit footer. Do not edit source, do not relaunch the job; reconcile the checkpoint evidence instead.`
+      : 'No source change is ordered by this request: do not make an Edit/Write. Reconcile the existing checkpoint evidence or report the handback precisely.';
+  } else if (!instruction && missingEvidence.includes('write-evidence')) {
     if (!ledger.sourceSucceeded) {
       instruction = 'Pull one bounded indexed source slice, then make the requested Edit/Write in this continuation.';
     } else if (ledger.writeAttempted && !ledger.writeSucceeded) {
@@ -4129,9 +4323,13 @@ function withGitAuthority(ledger, cwd) {
   return gitAuth ? { ...ledger, gitAuthority: gitAuth } : ledger;
 }
 
-function effectiveRequestLedger(state = {}, ledger = {}) {
+function effectiveRequestLedger(state = {}, ledger = {}, cwd = null) {
   if (state?.sessionId && ledger?.sessionId && state.sessionId !== ledger.sessionId) return {};
   if (state?.taskInstanceId || ledger?.taskInstanceId) {
+    if (state?.predecessor && state?.taskInstanceId && ledger?.taskInstanceId
+      && state.taskInstanceId !== ledger.taskInstanceId) {
+      return reconcilePredecessorLedger(state, ledger, cwd) || {};
+    }
     return state?.taskInstanceId && state.taskInstanceId === ledger?.taskInstanceId ? ledger : {};
   }
   const sameRequest = !ledger?.requestKey || !state?.requestKey
@@ -4213,11 +4411,24 @@ function cleanTreeCandidate(cwd) {
   } catch { return null; }
 }
 
+function hasNpmTarget(cwd) {
+  try { return fsSync.statSync(path.join(cwd || process.cwd(), 'package.json')).isFile(); } catch { return false; }
+}
+
+// A routed native deploy (service-runtime goal on an operational/mixed contract) is proven by the operation
+// layer (deploy receipt + post-deploy observation), never by the npm registry.
+function nativeDeployContract(state) {
+  const contract = state?.routeSummary?.executionContract;
+  return Boolean(contract?.operationGoal) && contract.operationGoal.domain === 'service-runtime'
+    && ['OPERATIONAL', 'MIXED'].includes(String(contract.taskKind || '').toUpperCase());
+}
+
 function releasePublicationMissing(state, ledger, cwd) {
   const routedPublication = state?.routeSummary?.executionContract?.publication === true
     && ordersPublication(state?.routingContext?.lastExplicitUserPromptText);
   if (!routedPublication && !promptOrdersNpmPublish(state)
     && !conditionalRepairOrdersPublish(state, ledger, cwd)) return null;
+  if (nativeDeployContract(state) && (!hasNpmTarget(cwd) || !promptOrdersNpmPublish(state))) return null; // operation-verification owns the native deploy proof
   let pkg = null;
   try { pkg = JSON.parse(fsSync.readFileSync(path.join(cwd || process.cwd(), 'package.json'), 'utf8')); } catch { return 'release-publication'; }
   if (!pkg?.name || !pkg?.version) return 'release-publication';
@@ -4364,7 +4575,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // new task's gate (its verification debt stays enforced below) — while the current task's
   // own blocker still ends the run truthfully: complete:false + outcome:'blocked', never a
   // fabricated complete and never another continuation loop.
-  const requestLedger = effectiveRequestLedger(state, ledger);
+  const requestLedger = effectiveRequestLedger(state, ledger, cwd);
   if (requestLedger?.blocker) {
     // A blocker minted by the gate itself (verification loop) is the run's exit path — it
     // must be user-visible or the release is indistinguishable from a stall. A blocker
@@ -4460,7 +4671,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // Request identity is the prompt (see evidencePromptKey): the router re-keys requestKey on
   // every Edit/Write, so a requestKey mismatch alone must not discard the evidence — and the
   // continuation budget — the request already accumulated. A different prompt keeps a clean slate.
-  const effectiveLedger = effectiveRequestLedger(state, ledger);
+  const effectiveLedger = effectiveRequestLedger(state, ledger, cwd);
   const operationStatus = operationCompletionPolicy(scopedContract(state, effectiveLedger),
     null, withGitAuthority(effectiveLedger, cwd));
   const operationalTask = operationStatus !== null;
@@ -4658,6 +4869,20 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     };
   }
 
+  // WAIT: a host background job owned by this task (or its adopted predecessor) has not completed. Nothing
+  // can be produced by blocking Stop, so release with the job named. It spends no continuation budget, never
+  // demands an Edit/Write, and is not a loop (every Stop with the job pending is a release). Native completion
+  // (host task-notification + Read of the output footer) resumes the next milestone. Owner STOP and blockers
+  // were handled earlier; omp background ids carry no completion protocol and keep UNSUPPORTED_EVIDENCE.
+  {
+    // At most ONE WAIT release per (task, job id): the CLI records it (`wait-released`), after which a job that
+    // is still pending falls back to the normal gate (finite cap, pending-job wording, never an edit demand).
+    const waitingOn = pendingBackgroundJob(effectiveLedger, { unreleasedOnly: true });
+    if (waitingOn) {
+      return { continue: false, notify: true, complete: false, wait: true, outcome: 'waiting', waitingOn, missingEvidence,
+        reason: `UKit WAIT: background job ${waitingOn} is pending. Wait for the same job; do not launch a duplicate. This Stop is released without spending continuation budget and without demanding an edit. Missing ${missingEvidence.join(', ')} until the host task-notification arrives; then Read tasks/${waitingOn}.output through the exit footer and continue with the next milestone (artifact verification, authorized deploy, live verification). Do not relaunch the job.` };
+    }
+  }
   // Continuation attempts only make sense within the request that minted them: a new
   // routed request in the same session must start with a fresh budget, otherwise a cap
   // exhausted on task A suppresses recovery for task B. A requestKey mismatch within the
@@ -4730,10 +4955,13 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     return { continue: false, notify: true, complete: false, outcome: 'blocked', missingEvidence,
       reason: 'UKit publication BLOCKED: the current owner prompt prohibits publication. No authorized publication action remains; do not retry or infer permission from missing evidence.' };
   }
+  const pendingJobId = operationalTask ? pendingBackgroundJob(effectiveLedger) : null;
   const instruction = publicationPending
     ? prerequisites.length > 0
       ? `Complete the permitted prerequisites first (${prerequisites.join(', ')}). ${recoveryInstruction(prerequisites, effectiveLedger, routeSummary, { cwd })} Do not publish before mandatory verification and separate execution authorization are established.`
       : 'Publication remains unproven. A task-owned successful native publish receipt and a subsequent matching registry observation are required; registry state alone does not prove execution. Masked, stale or foreign-task receipts are not proof. Inspect existing evidence first; never republish a served version or move its tag. Missing evidence does not authorize execution: publication requires owner permission and mandatory release prerequisites. If provenance or authorization is unavailable, report BLOCKED; do not retry the same blocker.'
+    : operationalTask && pendingJobId
+    ? `Background job ${pendingJobId} is still pending: wait for its host task-notification, then Read its tasks/${pendingJobId}.output through the exit footer. Do not edit source and do not relaunch the job.`
     : operationalTask
     ? 'Inspect native mutation receipts and verify the requested operational state; do not fabricate source edits or source-test evidence.'
     : recoveryInstruction(missingEvidence, effectiveLedger, routeSummary, { cwd });
@@ -4759,7 +4987,7 @@ function featureRunContext({ state = {}, ledger = {}, cwd } = {}) {
   const routeSummary = state?.routeSummary || {};
   const playbookId = routeSummary.playbookId || null;
   if (playbookId !== playbookExecution.FEATURE_PLAYBOOK_ID) return null;
-  const owned = effectiveRequestLedger(state, ledger) || {};
+  const owned = effectiveRequestLedger(state, ledger, cwd) || {};
   const trace = buildPlaybookTrace(owned, playbookId);
   const run = owned.playbookRun || null;
   return { routeSummary, playbookId, owned, trace, run, cwd, host: owned.harness || ledger?.harness || null };
@@ -4849,7 +5077,7 @@ function playbookStopAdvisory({ state = {}, ledger = {}, cwd } = {}, result = {}
   const routeSummary = state?.routeSummary || {};
   const playbookId = routeSummary.playbookId || null;
   if (!playbookId || playbookId === BUGFIX_PLAYBOOK_ID) return null;
-  const effectiveLedger = effectiveRequestLedger(state, ledger);
+  const effectiveLedger = effectiveRequestLedger(state, ledger, cwd);
   if (effectiveLedger.writeAttempted !== true) return null;
   const trace = buildPlaybookTrace(effectiveLedger, playbookId);
   const stepNote = playbookTraceMissingSteps(trace).length === 0 ? null
@@ -4867,7 +5095,7 @@ export function evaluateCompletion(args = {}) {
   const result = evaluateCompletionContract(args);
   // Explain the verdict from the SAME task-scoped snapshot used by the verifier. These are proof summaries,
   // not an alternative evidence source; a diagnostic must never satisfy or relax an obligation.
-  const owned = effectiveRequestLedger(args.state, args.ledger) || {};
+  const owned = effectiveRequestLedger(args.state, args.ledger, args.cwd) || {};
   const diagnostics = {
     taskInstanceId: args.state?.taskInstanceId || null,
     contract: args.state?.routeSummary?.executionContract?.taskKind || args.state?.routeSummary?.taskKind || args.state?.routeSummary?.executionMode || null,
@@ -4919,6 +5147,11 @@ export async function markNotified(projectRoot, payload = {}, ledger = null, { s
     { type: 'notified' },
     { projectRoot, payload, fallbackLedger: ledger, signal, deadlineMs },
   );
+}
+
+// Records the single WAIT release for a pending background job (bounds WAIT to one Stop per job).
+export async function noteWaitReleased(projectRoot, payload = {}, jobId, { signal, deadlineMs } = {}) {
+  return recordLedgerEvent({ type: 'wait-released', jobId }, { projectRoot, payload, signal, deadlineMs });
 }
 
 // omp's session_stop carries no stop_hook_active marker, so reentrancy must be detected from
@@ -5140,8 +5373,11 @@ async function runEvaluateStop() {
     const progress = await noteStopProgress(projectRoot, payload);
     if (progress?.value?.reentrant === true) {
       result = { ...result, continue: false, notify: true, complete: false, outcome: 'blocked',
-        reason: `UKit publication recovery BLOCKED: no new owned receipts since the previous Stop. Missing ${result.missingEvidence.join(', ')}. Do not repeat evidence requests or retry publication; report the unavailable authorization/prerequisite with task provenance. [task=${state?.taskInstanceId || 'unknown'}]` };
+        reason: `UKit publication recovery BLOCKED: no new owned receipts since the previous Stop. Missing ${result.missingEvidence.join(', ')}${hasNpmTarget(projectRoot) ? '' : ' (this project has no npm package target: the missing layer is a native deploy receipt plus a post-deploy verification, not an npm registry proof)'}. Do not repeat evidence requests or retry publication; report the unavailable authorization/prerequisite with task provenance. [task=${state?.taskInstanceId || 'unknown'}]` };
     }
+  }
+  if (result.wait === true && result.waitingOn) {
+    try { await noteWaitReleased(projectRoot, payload, result.waitingOn); } catch { /* an unrecorded release only repeats one WAIT */ }
   }
   if (result.continue === true && !result.finalNotice) {
     try {

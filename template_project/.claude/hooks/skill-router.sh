@@ -201,9 +201,9 @@ const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || ''
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
 (async () => {
-// BEGIN GENERATED SEMANTIC ENGINE sha256=d125c6ef30c4bec1e3065148855cfd0b90c1af5acd90de2020de02607a4e0adf
+// BEGIN GENERATED SEMANTIC ENGINE sha256=8761da26ea52024c33db1a45f6a7b79bdc1682bcaab6299a12db782cc51dfa3e
 // Canonical task semantics; intent never grants authorization or proves completion.
-const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:d54a8c14f321c1eeba4832e4461cd6d0c2231b2f7a80932ac3129f1e8dd792f9';
+const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:f7306d7066f07a1d72c20f02fb752b319dd38e4e93652e3b19a27cf14630eafc';
 
 function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -355,7 +355,7 @@ const CONDITIONAL_RUNTIME_VERB = /\b(?:redeploy|deploy|restart|khoi dong lai|tri
 const CONDITIONAL_RUNTIME_EXCLUDED = /\b(?:publish|phat hanh|commit|push|tag|git|implement|fix|edit|modify|sua)\b/;
 const VERIFICATION_LEAD = /^[-*+\u2022>\d.)\s]*(?:(?:please|hay|vui long|now|also|first)\s+)*(?:verify|check|confirm|validate|inspect|kiem tra|xac nhan)\b/;
 const PAST_RELEASE_SOURCE = 'release(?:\\s+\\S+)?\\s+(?:(?:(?:was|were|is|are|has been|have been|had been|just been)(?:\\s+already)?|already)\\s+(?:published|shipped|released|on npm|live|deployed|out)|da\\s+(?:publish|phat hanh|release|deploy))\\b';
-const PAST_RELEASE_ITEM = new RegExp(`^(?:(?:please|just|now|also)\\s+)*${PAST_RELEASE_SOURCE}`);
+const PAST_RELEASE_ITEM = new RegExp(`^(?:(?:please|just|now|also)\\s+)*(?:${PAST_RELEASE_SOURCE}|release(?:\\s+\\S+)?\\s+(?:(?:co the|may|might|could)\\b|da\\s+len\\b|(?:has|have)\\s+gone\\s+live\\b))`);
 const PUBLISH_ORDER_NEGATOR = /\b(?:do not|don't|dont|never|without|not yet|no|not|avoid|skip|exclud\w*|forbid\w*|prohibit\w*|khong|chua)\b|--dry-run/;
 const PUBLISH_ORDER_IMPERATIVE = /^(?:please\s+|just\s+|now\s+|also\s+)*(?:run|do|execute|perform|thuc hien|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/;
 const PUBLISH_ORDER_HEADER = /prohibit|forbidden|out of scope|non-goal|scope control/;
@@ -365,6 +365,54 @@ function defectRepairBranches(text) {
     .filter((branch) => !/\n\s*\n/.test(branch)
       && /^(?:neu\s+(?:gap|phat hien|tim thay|co)\s+(?:bug|loi)|if\s+[^,\n]*(?:bug|defect|error)\b)/.test(branch)
       && /\b(?:sua|fix|repair)\b/.test(branch));
+}
+
+const REVOCATION_ITEM = /\b(?:thu hoi|revoke\w*|rescind\w*|withdraw\w*)\b[^.;\n]*\b(?:deploy|redeploy|publish|publication|release|trien khai|phat hanh)\b/;
+// deploy words prohibit only as a direct ban ("do not deploy"), never as an object inside other prose.
+const DIRECT_DEPLOY_BAN = /^(?:(?:please|hay|vui long)\s+)*(?:do not|don't|dont|never|khong|must not)\s+(?:npm\s+)?(?:re-?deploy|deploy|trien khai)\b/;
+const GATE_QUOTE = /\b(?:prohibits? publication|publication blocked|ukit completion gate|ukit publication)\b|\b(?:bi bao|bao rang|reports?|reported|says?|said|message|thong bao)\b[^.;\n]*\b(?:prohibit\w*|blocked|chan|cam)\b/;
+const GATE_ANCHOR = /\b(?:ukit|gates?|hooks?|logs?)\b|`/;
+const CONTINUATION_NEGATION = /\b(?:do not|don't|dont|never|khong|chua)\s+(?:\w+\s+){0,2}?(?:dung|stop|end|finish|halt|ngung|ket thuc|quit|exit)\b/;
+const PURPOSE_SCOPE = /\b(?:chi de|only to|just to|only for)\b/;
+const CONDITION_LEAD = /\b(?:neu|if|khi|unless|in case|truong hop)\b/;
+const NAME_STOP = new Set(['the', 'a', 'an', 'to', 'on', 'npm', 'if', 'khi', 'neu', 'again', 'now', 'production', 'prod', 'staging', 'artifact', 'image', 'build', 'candidate', 'lai', 'len', 'vao', 'nua', 'qua', 'via', 'tu', 'from', 'with', 'voi', 'any', 'moi', 'khac', 'other', 'another', 'nay', 'package', 'version', 'release', 'publish', 'sau', 'truoc', 'before', 'after', 'while', 'until', 'tren', 'cho', 'khong', 'not', 'and', 'or', 'anything', 'yet', 'this', 'that', 'today', 'packages', 'everything', 'nothing', 'something', 'it', 'them']);
+function authorizedSubjects(promptText) {
+  const out = new Set();
+  const raw = String(promptText).normalize('NFC').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  for (const item of raw.split(/[;\n,]|\.\s+/)) {
+    if (PUBLISH_ORDER_NEGATOR.test(item.toLowerCase())) continue;
+    for (const m of item.matchAll(/\b(?:[Tt]rien khai|[Dd]eploy|[Rr]edeploy|[Rr]elease|[Pp]hat hanh|[Pp]ublish)\s+(?:the\s+)?([A-Z][A-Za-z0-9_-]{2,})/g)) {
+      const name = m[1].toLowerCase();
+      if (!NAME_STOP.has(name)) out.add(name);
+    }
+  }
+  return out;
+}
+// Returns null (fail closed: a direct in-scope prohibition) or a non-prohibiting verdict.
+function properNames(promptText) {
+  const raw = String(promptText).normalize('NFC').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const out = new Set();
+  for (const m of raw.matchAll(/(?<=[^\s.!?;:\n*#>\-\d)][ \t]+)([A-Z][A-Za-z0-9_-]{2,})\b/g)) out.add(m[1].toLowerCase());
+  return out;
+}
+const GATE_LEAD = /\b(?:bi bao|bao rang|reports?|reported|says?|said|shows?|showed|message|thong bao|log|logs|gate|gates|hook|hooks)\b/;
+function classifyProhibitionItem(item, authorized, proper) {
+  const strongGate = /\b(?:prohibits? publication|publication blocked|ukit completion gate)\b/.test(item);
+  const quotedGate = GATE_QUOTE.test(item) && (item.includes('`') || GATE_LEAD.test(item)) && (strongGate || GATE_ANCHOR.test(item));
+  if (quotedGate) return { scope: 'quoted', conditional: false };
+  if (CONTINUATION_NEGATION.test(item)) {
+    // A continuation clause only neutralises itself; a publish ban in a sibling clause survives.
+    const rest = item.split(/\s*(?:,|\bva\b|\band\b)\s*/).filter((part) => !CONTINUATION_NEGATION.test(part)).join(' ');
+    if (!(PUBLISH_ORDER_NEGATOR.test(rest) && /\b(?:release|publish|publication|deploy)\b/.test(rest))) return { scope: 'continuation', conditional: false };
+    item = rest;
+  }
+  const neg = PUBLISH_ORDER_NEGATOR.exec(item);
+  const lead = CONDITION_LEAD.exec(item);
+  if (neg && lead && lead.index < neg.index) return { scope: 'workspace', conditional: true };
+  if (PURPOSE_SCOPE.test(item) || /\b(?:truoc khi|cho den khi|cho toi khi|until|before|while)\b/.test(item)) return { scope: 'workspace', conditional: true };
+  const target = item.match(/\b(?:npm\s+publish|publish|release|deploy|redeploy|trien khai|phat hanh)\s+(?:the\s+)?([a-z][a-z0-9_-]{2,})\b/)?.[1];
+  if (target && !NAME_STOP.has(target) && authorized.size && !authorized.has(target) && proper.has(target)) return { scope: 'other', conditional: false };
+  return null;
 }
 
 function publicationScope(promptText = '') {
@@ -432,7 +480,9 @@ function publicationScope(promptText = '') {
     lines.push(line);
   }
   const text = lines.join('\n');
-  let prohibited = false;
+  const authorized = authorizedSubjects(promptText);
+  const proper = properNames(promptText);
+  const prohibitions = [];
   let prohibitionBlock = false;
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
@@ -448,11 +498,18 @@ function publicationScope(promptText = '') {
           || /\b(?:publish|publication|release)\b[^,]*\b(?:must not|not yet)\b[^,]*\b(?:until|before|while)\b/.test(item)) continue;
         if (PUBLISH_ORDER_NEGATOR.test(item)) negated = true;
         else if (/^(?:please\s+|now\s+|also\s+)*(?:run|execute|perform|chay)\s+\S/.test(item)) negated = false;
-        if (negated && /\b(?:release|publish|publication)\b/.test(item)) prohibited = true;
+        const revoked = REVOCATION_ITEM.test(item);
+        if (!revoked && !(negated && (/\b(?:release|publish|publication)\b/.test(item) || DIRECT_DEPLOY_BAN.test(item)))) continue;
+        let verdict = revoked ? null : classifyProhibitionItem(item, authorized, proper);
+        if (!verdict && !revoked && !/\b(?:release|publish|publication)\b/.test(item)) verdict = { scope: 'deploy', conditional: false };
+        if (prohibitions.length < 20) prohibitions.push({ span: item.slice(0, 160), line: line.trim().slice(0, 160), ...(verdict || { scope: 'workspace', conditional: false }) });
       }
     }
   }
-  return { text, prohibited };
+  // A deploy-only ban does not prohibit an ordered npm publication; it stands only when no publication is ordered.
+  const prohibited = prohibitions.some((entry) => entry.scope === 'workspace' && !entry.conditional)
+    || (prohibitions.some((entry) => entry.scope === 'deploy') && !ordersPublicationFromText(text));
+  return { text, prohibited, prohibitions };
 }
 
 function ordersPublication(promptText = '') {
@@ -460,7 +517,11 @@ function ordersPublication(promptText = '') {
 }
 
 function ordersPublicationText(promptText = '') {
-  let active = collapseInspectionSentences(publicationScope(promptText).text).replace(/```[^]*?```|~~~[^]*?~~~/g, '')
+  return ordersPublicationFromText(publicationScope(promptText).text);
+}
+
+function ordersPublicationFromText(scopedText = '') {
+  let active = collapseInspectionSentences(scopedText).replace(/```[^]*?```|~~~[^]*?~~~/g, '')
     .replace(/^[ \t]*>.*$/gm, '').replace(/[“"][^”"\n]*[”"]|‘[^’\n]*’/g, '');
   for (const branch of defectRepairBranches(active)) active = active.replace(branch, '');
   let ordered = false;
@@ -478,7 +539,7 @@ function ordersPublicationText(promptText = '') {
           else if (/^(?:please\s+|now\s+|also\s+)*(?:run|execute|perform|chay)\s+\S/.test(item)) negated = false;
           const commandItem = item.replace(/^(?:please|just|now|also|then)\s+/, '');
           const publication = /\bnpm\s+publish\b/.test(commandItem) && /^(?:npm\s+publish|run|do|execute|perform|thuc hien|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/.test(commandItem);
-          const releaseOrder = !PAST_RELEASE_ITEM.test(item) && /^(?:please\s+|just\s+|now\s+|also\s+)*(?:release|ship|publish)\s+(?!instructions?\b|obligations?\b|policies\b|boundary\b|safety\b|progress\b|candidate\s+review\b|readiness\b|verifier\b|verification\b|evidence\b|policy\b|intent\b|notes\b|terminology\b)\S/.test(item);
+          const releaseOrder = !PAST_RELEASE_ITEM.test(item) && /^(?:please\s+|just\s+|now\s+|also\s+)*(?:release|ship|publish)\s+(?!instructions?\b|obligations?\b|policies\b|boundary\b|safety\b|history\b|line\b|receipts?\b|lich\s+su\b|progress\b|candidate\s+review\b|readiness\b|verifier\b|verification\b|evidence\b|policy\b|intent\b|notes\b|terminology\b)\S/.test(item);
           const politeItem = item.replace(/^(?:(?:please|just|now|also|then|vui long|hay)\s+)+/, '');
           const viPublish = /^(?:(?:su dung(?: lenh)?|phat hanh bang)\s+`?npm\s+publish\b|(?:dua|phat hanh|xuat ban|deploy|day)\b(?:[^.;\n]|\.(?=\d)){0,60}\b(?:len|to|vao)\s+npm\b)/.test(politeItem)
             || /^(?:(?:sua|kiem thu|hoan tat)\b[^.;\n]*\b(?:va|roi)\s+|(?:va|roi)\s+)(?:phat hanh|xuat ban)\s+npm\b/.test(politeItem);
@@ -493,7 +554,7 @@ function ordersPublicationText(promptText = '') {
   return ordered;
 }
 
-const NOT_A_SERVICE = new Set(['only', 'if', 'unless', 'needed', 'necessary', 'unneeded', 'neu', 'khi', 'can', 'thiet', 'lai', 'len', 'vao', 'tren', 'di', 'nhe', 'nua', 'it', 'this', 'that', 'them', 'the', 'all', 'everything', 'service', 'services', 'again', 'now', 'to', 'and', 'then']);
+const NOT_A_SERVICE = new Set(['only', 'if', 'unless', 'needed', 'necessary', 'unneeded', 'neu', 'khi', 'can', 'thiet', 'lai', 'len', 'vao', 'tren', 'di', 'nhe', 'nua', 'it', 'this', 'that', 'them', 'the', 'all', 'everything', 'service', 'services', 'again', 'now', 'to', 'and', 'then', 'artifact', 'artifacts', 'image', 'images', 'build', 'qua', 'via', 'through', 'bang', 'tu', 'from', 'voi', 'with', 'toi', 'da', 'nhung', 'moi', 'khac']);
 function nativeOperationGoal(domain, actionable, text) {
   const goal = { domain, target: null, desiredState: 'verified', completionSemantics: 'execute-and-verify', requiredTargets: [] };
   const clauses = actionable.join(' . ');
@@ -510,9 +571,23 @@ function nativeOperationGoal(domain, actionable, text) {
     return goal;
   }
   const services = [...clauses.matchAll(/\b(?:restart|redeploy|deploy|khoi dong lai|trien khai)\s+(?:the\s+|lai\s+)?([a-z0-9][\w.-]*)/g)]
-    .map((m) => m[1]).filter((name) => !NOT_A_SERVICE.has(name));
+    .map((m) => m[1]).filter((name) => !NOT_A_SERVICE.has(name) && !/^\d+(?:\.\d+)+/.test(name) && !/^[a-z0-9_-]+\.[a-z]{1,5}$/.test(name));
   goal.requiredTargets = [...new Set(services)];
-  const probePath = text.match(/(?:^|\s)(\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*)/)?.[1] || null;
+  const deployScript = clauses.match(/\b(?:via|qua|through|bang)\s+(?:the\s+)?(?:\.\/|[\w./-]*\/)?([\w-]+\.sh)\b/)?.[1] || clauses.match(/(?:^|\s)(?:\.\/|[\w./-]*\/)?([\w-]+\.sh)\s+--deploy/)?.[1] || null;
+  // The owner-named deploy script is the single native mutation; project/service words around it are its
+  // subject, not separate commands, so they must not become targets no script invocation can ever name.
+  if (deployScript) {
+    goal.deployCommand = deployScript.slice(0, 64);
+    // Drop only the script's own subject: the name right after deploy/trien khai that sits before "via <script>".
+    const subject = clauses.match(/\b(?:redeploy|deploy|trien khai)\s+(?:the\s+)?([a-z0-9][\w.-]*)(?:\s+(?:production|prod|staging|artifact|image))*\s+(?:via|qua|through|bang)\s+(?:the\s+)?(?:\.\/|[\w./-]*\/)?[\w-]+\.sh\b/)?.[1];
+    goal.requiredTargets = goal.requiredTargets.filter((name) => name !== subject && !/^(?:production|prod|staging)$/.test(name));
+  }
+  const FS_PATH = /^\/(?:tmp|private|var|users|volumes|home|opt|etc)\b|\.[a-z0-9]{1,5}$/;
+  const urlPath = text.match(/\bhttps?:\/\/[^\s/]+(\/[a-z0-9_.\/-]*)/)?.[1];
+  const ctxPath = text.match(/\b(?:curl|get|endpoint|health|url)\b[^\n/]{0,20}\s(\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*)/)?.[1];
+  // Any bare absolute path may name the probe ("verify /v1/models returns 200"); filesystem/artifact paths never do.
+  const barePaths = [...text.matchAll(/(?:^|\s)(\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*)/g)].map((m) => m[1]);
+  const probePath = [urlPath, ctxPath, ...barePaths].find((candidate) => candidate && !FS_PATH.test(candidate)) || null;
   const probeStatus = text.match(/\b(?:returns?|returning|responds?(?:\s+with)?|http|status(?:\s+code)?)\s+([1-5]\d\d)\b/)?.[1] || null;
   if (probePath || probeStatus) goal.probe = { path: probePath, status: probeStatus };
   return goal;
@@ -752,6 +827,10 @@ function classifySemanticText(input = {}) {
   return { ...rest, stateVerification: true, ...(shape.action ? { stateAction: true } : shape.conditional ? { stateConditionalStop: true } : {}), ...(shape.targets.length ? { stateTargets: shape.targets } : {}) };
 }
 
+// Clauses that order a plain change keep a git+deploy prompt a code task; history/receipt bookkeeping does not.
+const PLAIN_CHANGE_VERB = /\b(?:add|change|remove|delete|bump|rename|update|fix(?:es)?|edit|modify|implement|refactor|create|write|replace|set|toggle|enable|disable|upgrade|install|them|bo sung|xoa|(?<!thay )doi(?!\s+chieu)|sua|tao|viet|chinh|cap nhat)\b/;
+const HISTORY_OBJECT = /\b(?:release(?:\s+history)?|lich su release|receipts?|worklog|ledger|status)\b/;
+const AUTH_EXCLUSION = /\b(?:khong cap phep|not authori[sz]e\w*|does not authori[sz]e|khong duoc phep)\b[^.]*\./g;
 function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
   promptText = publicationScope(promptText).text;
   const releaseText = String(promptText).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
@@ -806,7 +885,10 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     && (GIT_ORDER_LEAD.test(clause) || /\bgit\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)\b|\bpush\s+(?:to\s+)?origin\b/.test(clause)));
   const runtimeOperation = actionable.some((clause) => !operationNotOrdered(clause) && /(?<!\b(?:process|crash|hard|soft|graceful|after|upon|during|across|following)\s)\b(?:restart|redeploy|deploy|khoi dong lai|trien khai\s+(?:len\s+)?(?:service|server|production|prod|staging|dich vu|may chu|moi truong))\b/.test(clause)
     && !/\.[cm]?[jt]sx?\b/.test(clause) && !/\bgit\b/.test(clause));
-  const nativeDomain = cronOperation ? 'scheduled-job' : gitOperation !== runtimeOperation ? (gitOperation ? 'git-integrity' : 'service-runtime') : null;
+  const nativeDomain = cronOperation ? 'scheduled-job' : gitOperation !== runtimeOperation ? (gitOperation ? 'git-integrity' : 'service-runtime')
+    // A deploy ordered next to commit/push with no source-change order is one verifiable runtime operation; history ops do not make it a code task.
+    // Fail closed: an ORDERED commit/push next to a script deploy keeps its git proof obligation (no single-domain goal can prove both), so it is not folded into service-runtime; an owner authorization scope that merely lists git items still is.
+    : gitOperation && runtimeOperation && (!/\b[\w-]+\.sh\b/.test(releaseText) || /\b(?:cho phep|duoc phep|authori[sz]\w*|allowed|permitted|pham vi)\b/.test(releaseText)) && !sourceOrder && !codeChangeVerb && actionable.every((clause) => !PLAIN_CHANGE_VERB.test(clause) || /^[\s*+•>\d.)-]*(?:chay|run|verify|kiem tra|check)\b/.test(clause) || (clause.length > 3 && (releaseText.match(AUTH_EXCLUSION) || []).some((span) => span.includes(clause))) || HISTORY_OBJECT.test(clause)) ? 'service-runtime' : null;
   const operation = Boolean(nativeDomain);
   if (!releasePolicy && !operation && isVerificationOnlyRequest(promptText)) return { taskKind: 'READ_ONLY', ...(bansTestRuns(promptText) ? {} : { verificationOnly: true }) };
   const CONFIG_CHANGE_REPORT_CLAUSE = /\b(?:da|has|have|had|already)\s+(?:doi|thay doi|changed?|updated?)\b|\b(?:nao|gi|which|what|report|bao cao)\b[^.;]*?\b(?:doi|thay doi|changed?|updated?)\b/;
@@ -4296,6 +4378,7 @@ function applyTaskSemantics(contract, semantic) {
     // The task identity is minted on a fresh owner prompt and retained only on
     // the router's continuation lineage. It is also the route generation.
     persisted.routeGeneration = taskInstanceId;
+    if (predecessorLink) persisted.predecessor = predecessorLink; else delete persisted.predecessor;
     // Bounded audit metadata (short strings, additive): where this turn's task id and
     // contract came from — 'system' marks a synthetic continuation that resumed the
     // previous task instead of minting a fresh one. No consumer branches on these yet.
@@ -4844,6 +4927,18 @@ function applyTaskSemantics(contract, semantic) {
     return wanted.size > 0 && [...wanted].every((target) => owned.has(target));
   })();
   const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || handoffExpansion || continuationPrompt || ownerResumeTurn || systemOriginTurn || guidanceTurn));
+  // An owner prompt that explicitly resumes the previous checkpoint (names its background job id or commit)
+  // still mints a fresh task id - the contract may legitimately differ (e.g. a new deploy authorization) -
+  // but records a bounded single-hop predecessor link so the ledger can reconcile current evidence. A
+  // genuinely new task has no such reference and gets no link.
+  let predecessorLink = null;
+  if (!continuingTask && sessionId && previous.taskInstanceId && String(previous.sessionId || '') === sessionId
+    && !payload.tool_name && promptOrigin !== 'system' && previous.ownerControl?.kind !== 'stop') {
+    try {
+      const ledgerRuntime = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs')).href);
+      predecessorLink = await ledgerRuntime.checkpointPredecessorLink(projectRoot, payload, extractPrompt(payload), previous);
+    } catch { predecessorLink = null; }
+  }
   let taskInstanceId = continuingTask
     ? previous.taskInstanceId
     : `task-${crypto.randomBytes(16).toString("hex")}`;
