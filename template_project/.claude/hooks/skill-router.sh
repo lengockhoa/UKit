@@ -4742,6 +4742,43 @@ function applyTaskSemantics(contract, semantic) {
             peerDeliveryIds.add(at.delivery_id);
           }
         }
+        // A /loop fire queued behind a busy turn is delivered only when that turn ends, so its
+        // scheduled_task_fire record can sit behind the busy turn's assistant entries and beyond the
+        // 128KB tail (BAGuide/UKit incident: 177KB, 7 minutes). Such a fire is still provenance while
+        // it is UNCONSUMED: the host writes the meta user entry carrying scheduledFireId only after this
+        // hook runs, so a fire whose id no later entry references has not been delivered yet. Same
+        // session, same prompt-match rule as the current-turn path, bounded scan and age.
+        const fireMatches = (entry) => {
+          if (!(entry?.type === 'system' && entry.subtype === 'scheduled_task_fire' && sessionId && entry.sessionId === sessionId
+            && typeof entry.taskId === 'string' && entry.taskId.trim() && typeof entry.prompt === 'string')) return false;
+          const fired = entry.prompt.trim();
+          const firedBase = fired.replace(/(?:\u2026|\.{3})+$/, '').trim();
+          // Prefix match only for a CLIPPED fire (ellipsis, or at the host's ~200-char clip, which real fires
+          // reach without an ellipsis); an unclipped fire plus owner-appended text is an owner prompt.
+          const clipped = firedBase !== fired || entry.prompt.length >= 190;
+          return Boolean(fired && (fired === promptTrim || (clipped && firedBase.length >= 40 && promptTrim.startsWith(firedBase))));
+        };
+        {
+          const wideLen = Math.min(size, 8 * 1024 * 1024);
+          const wide = wideLen > len ? Buffer.alloc(wideLen) : buf;
+          if (wide !== buf) fs.readSync(fd, wide, 0, wideLen, size - wideLen);
+          const consumedFireIds = new Set();
+          let pendingFire = null;
+          for (const l of wide.toString('utf8').split('\n')) {
+            if (!l || !(l.includes('scheduled_task_fire') || l.includes('scheduledFireId'))) continue;
+            let e; try { e = JSON.parse(l); } catch { continue; }
+            if (typeof e?.scheduledFireId === 'string') consumedFireIds.add(e.scheduledFireId);
+            if (fireMatches(e) && typeof e.uuid === 'string') pendingFire = e;
+          }
+          const fireAge = pendingFire ? Date.now() - Date.parse(pendingFire.timestamp || '') : NaN;
+          if (pendingFire && !consumedFireIds.has(pendingFire.uuid) && Number.isFinite(fireAge) && fireAge >= 0 && fireAge <= 6 * 60 * 60 * 1000) {
+            if (classifyTaskSemantics({ promptText: promptTrim }).taskKind === 'READ_ONLY') {
+              coordinationTurn = true;
+              return false;
+            }
+            return true;
+          }
+        }
         let deliveryCurrent = true;
         for (let i = lines.length - 1; i >= 0; i -= 1) {
           const line = lines[i];
@@ -4767,22 +4804,12 @@ function applyTaskSemantics(contract, semantic) {
           // entry (the meta user entry is written only AFTER this hook runs). Same session, a task id,
           // the current turn, and the prompt equal to - or a >=40 char truncated prefix of (the /loop
           // fire record clips to ~200 chars) - the typed prompt. A human typing the text leaves no fire.
-          if (deliveryCurrent && entry.type === 'system' && entry.subtype === 'scheduled_task_fire'
-            && sessionId && entry.sessionId === sessionId
-            && typeof entry.taskId === 'string' && entry.taskId.trim()
-            && typeof entry.prompt === 'string') {
-            const fired = entry.prompt.trim();
-            const firedBase = fired.replace(/(?:\u2026|\.{3})+$/, '').trim();
-            // Prefix match only for a CLIPPED fire (ellipsis, or at the host's ~200-char clip, which real fires
-            // reach without an ellipsis); an unclipped fire plus owner-appended text is an owner prompt.
-            const clipped = firedBase !== fired || entry.prompt.length >= 190;
-            if (fired && (fired === promptTrim || (clipped && firedBase.length >= 40 && promptTrim.startsWith(firedBase)))) {
-              if (classifyTaskSemantics({ promptText: promptTrim }).taskKind === 'READ_ONLY') {
-                coordinationTurn = true;
-                return false;
-              }
-              return true;
+          if (deliveryCurrent && fireMatches(entry)) {
+            if (classifyTaskSemantics({ promptText: promptTrim }).taskKind === 'READ_ONLY') {
+              coordinationTurn = true;
+              return false;
             }
+            return true;
           }
           if (entry.type !== 'user' || entry.isSidechain === true) continue;
           const content = entry.message?.content;

@@ -77,6 +77,34 @@ describe('scheduled wakeup provenance from scheduled_task_fire', () => {
     const long = `${OPERATIONAL} After the deploy, verify the release notes list every fixed issue and the changelog entry links to the right tag for this version.`;
     expect(carried(run([fire(long.slice(0, 200)), ...queue(long)], long))).toBe(true);
   });
+  // Real incident (2026-11-06): a /loop fire queued behind a busy turn was delivered 7 minutes later,
+  // with 177KB of the busy turn's assistant/tool entries between the fire record and the prompt.
+  const now = () => new Date().toISOString();
+  const busyTurn = (n) => Array.from({ length: n }, (_, i) => ({ type: 'assistant', uuid: `a${i}`, message: { role: 'assistant', content: [{ type: 'text', text: 'x'.repeat(2000) }] }, sessionId: SID }));
+  it('i) delayed delivery: an UNCONSUMED fire behind a busy turn (>128KB) carries the previous task', () => {
+    const r = run([fire(OPERATIONAL, { timestamp: now() }), ...queue(OPERATIONAL), ...busyTurn(100)], OPERATIONAL);
+    expect(carried(r)).toBe(true);
+    expect(r.after.routeSummary?.executionContract?.taskKind).toBe('CODE_IMPLEMENTATION');
+  });
+  it('i2) delayed read-only fire behind a busy turn is a coordination turn', () => {
+    const r = run([fire(READONLY, { timestamp: now() }), ...queue(READONLY), ...busyTurn(100)], READONLY);
+    expect(r.unchanged).toBe(true);
+  });
+  it('i3) a CONSUMED fire (meta entry carries its scheduledFireId) never re-attributes a later identical owner prompt', () => {
+    const ownerTurn = { type: 'user', message: { role: 'user', content: 'Show me the release notes.' }, sessionId: SID };
+    const r = run([fire(OPERATIONAL, { timestamp: now() }), ...queue(OPERATIONAL), meta(OPERATIONAL), ...busyTurn(3), ownerTurn, ...busyTurn(2)], OPERATIONAL);
+    expect(minted(r)).toBe(true);
+  });
+  it('i4) an unconsumed fire older than the bound, foreign-session or without timestamp is not provenance', () => {
+    const old = new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString();
+    expect(minted(run([fire(OPERATIONAL, { timestamp: old }), ...busyTurn(3)], OPERATIONAL))).toBe(true);
+    expect(minted(run([fire(OPERATIONAL, { timestamp: now(), sessionId: 'OTHER' }), ...busyTurn(3)], OPERATIONAL))).toBe(true);
+    expect(minted(run([fire(OPERATIONAL), ...busyTurn(3)], OPERATIONAL))).toBe(true);
+  });
+  it('i5) an unconsumed fire for a DIFFERENT prompt does not exempt an owner prompt', () => {
+    const owner = 'Fix the release script so that it pushes tags before creating the GitHub Release and publishes to npm.';
+    expect(minted(run([fire(OPERATIONAL, { timestamp: now() }), ...busyTurn(3)], owner))).toBe(true);
+  });
   it('h) a wakeup never lifts an owner STOP marker', () => {
     const stop = { ownerControl: { kind: 'stop', sessionId: SID } };
     const r = run([fire(OPERATIONAL), ...queue(OPERATIONAL)], OPERATIONAL, stop);
