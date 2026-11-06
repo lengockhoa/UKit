@@ -1,6 +1,12 @@
 # STATUS — current checkpoint · Freshness
 
-## P0 continuation / background evidence / publication scope — 2026-11-06 · NOT SHIPPED
+## 3.4.78 SHIPPED — 2026-11-06 (RC4 delayed /loop wakeup)
+
+- Fix: an unconsumed same-session `scheduled_task_fire` (no later `scheduledFireId` reference, ≤6h, prompt match) behind a busy turn is wakeup provenance → previous task carried; read-only fire = coordination. Commit 26c0940b, tag/GitHub Release v3.4.78, npm latest 3.4.78 (gitHead 26c0940b, shasum a969dc73, 738 files, 11,287,041 unpacked); registry tarball byte-identical to the reviewed tree (fingerprint d28f73af…45aa).
+- Verified from npm: post-publish parity PASS; isolated fresh install + 3.4.77→3.4.78 upgrade + doctor exit 0; P0 lane on the published package tree 9 files / 189 tests PASS; real incident replay: npm 3.4.78 CARRIED (READ_ONLY, carried-system), npm 3.4.77 MINTED CODE_IMPLEMENTATION.
+- Not verified: live Claude Code /loop lifecycle after update, omp/Codex live Stop, BAGuide consumer verdict (separate directive).
+
+## P0 continuation / background evidence / publication scope — 2026-11-06 · SHIPPED in 3.4.77/3.4.78
 
 - Fixed in source (see WORKLOG 2026-11-06): WAIT state for pending bg jobs, single-hop predecessor adoption, scoped publication prohibitions, native deploy-script goal, runner-named exit attribution. Replay/unit evidence only; no live Claude Code/omp run.
 - Acceptance round (2026-11-06, source only): RC4 fixed — the router treats a same-session `scheduled_task_fire` entry in the current delivery window as wakeup provenance (never owner authorization, STOP preserved); a replay of 4 real BAGuide fires: fixed hook carried 4/4, HEAD minted 3/4. Commit/push + script deploy is now one multi-goal contract (git proof kept). `operation-not-attempted` handback replaces the impossible operation-verification demand. An unchanged-state Stop gives exactly one `no-progress-handback`, then a silent non-complete release. Regressions: `tests/hooks/p0WakeupProvenance.test.js`, `tests/hooks/p0AcceptanceGate.test.js`; targeted + omp suites 339/339 (second review: omp opOnly marker parity and check/see-if deferral fixed with RED->GREEN tests). omp has no scheduled wakeups (limitation; its bridge continuation origin is covered).
