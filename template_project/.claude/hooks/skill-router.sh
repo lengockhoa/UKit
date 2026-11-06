@@ -201,9 +201,9 @@ const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || ''
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
 (async () => {
-// BEGIN GENERATED SEMANTIC ENGINE sha256=8761da26ea52024c33db1a45f6a7b79bdc1682bcaab6299a12db782cc51dfa3e
+// BEGIN GENERATED SEMANTIC ENGINE sha256=c04c341ecd5922273ac127ddd37adf9dccc6c3927f0149b96845bf991bff2014
 // Canonical task semantics; intent never grants authorization or proves completion.
-const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:f7306d7066f07a1d72c20f02fb752b319dd38e4e93652e3b19a27cf14630eafc';
+const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:a489851b01e95788d8a3e0a080b80c04d8161c734b6c0ed5c9758a765f5bc0a4';
 
 function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -211,7 +211,7 @@ function semanticContractIdentity({ promptText = '', targetFile = '', taskInstan
 }
 
 const semanticContractShape = (contract) => JSON.stringify([
-  contract?.taskKind, contract?.publication === true, contract?.operationGoal ?? null,
+  contract?.taskKind, contract?.publication === true, contract?.operationGoal ?? null, contract?.operationGoals ?? null,
   contract?.configurationScope ?? null, contract?.releasePolicy ?? null, contract?.conditionalObligations ?? null,
   contract?.reportArtifact ?? null, contract?.verificationOnly === true, contract?.statusReport === true, contract?.stateVerification === true, contract?.stateAction === true, contract?.stateConditionalStop === true, (contract?.stateTargets || []).join(','),
   [...(contract?.completionEvidence || [])].sort(),
@@ -554,8 +554,16 @@ function ordersPublicationFromText(scopedText = '') {
   return ordered;
 }
 
-const NOT_A_SERVICE = new Set(['only', 'if', 'unless', 'needed', 'necessary', 'unneeded', 'neu', 'khi', 'can', 'thiet', 'lai', 'len', 'vao', 'tren', 'di', 'nhe', 'nua', 'it', 'this', 'that', 'them', 'the', 'all', 'everything', 'service', 'services', 'again', 'now', 'to', 'and', 'then', 'artifact', 'artifacts', 'image', 'images', 'build', 'qua', 'via', 'through', 'bang', 'tu', 'from', 'voi', 'with', 'toi', 'da', 'nhung', 'moi', 'khac']);
-function nativeOperationGoal(domain, actionable, text) {
+const NOT_A_SERVICE = new Set(['only', 'if', 'unless', 'needed', 'necessary', 'unneeded', 'neu', 'khi', 'can', 'thiet', 'lai', 'len', 'vao', 'tren', 'di', 'nhe', 'nua', 'it', 'this', 'that', 'them', 'the', 'all', 'everything', 'service', 'services', 'again', 'now', 'to', 'and', 'then', 'artifact', 'artifacts', 'image', 'images', 'build', 'qua', 'via', 'through', 'bang', 'tu', 'from', 'voi', 'with', 'toi', 'da', 'nhung', 'moi', 'khac',
+  // Vietnamese function words typed without diacritics ("restart rieng X", "trien khai phu hop", "kiem chung").
+  'phu', 'hop', 'rieng', 'kiem', 'chung', 'tra', 'chinh', 'cac', 'mot', 'cua', 'cho', 'de', 'va', 'roi', 'sau', 'duoc', 'theo', 'ngay', 'luon', 'xong', 'het', 'ca', 'thu', 'that', 'dung', 'cung', 'nay', 'do', 'lan', 'tiep', 'thanh', 'cong', 'ban', 'bao', 'gom']);
+// A required service target must be a name the owner actually typed: a word whose diacritics were stripped
+// ("phù" -> "phu", "riêng" -> "rieng") is prose, not a service no native command could ever name.
+function typedToken(name, rawPrompt) {
+  if (typeof rawPrompt !== 'string' || !rawPrompt) return true;
+  return rawPrompt.toLowerCase().split(/[^\p{L}\p{N}_.-]+/u).some((token) => token === name || token.replace(/[.,:;]+$/, '') === name);
+}
+function nativeOperationGoal(domain, actionable, text, rawPrompt = '') {
   const goal = { domain, target: null, desiredState: 'verified', completionSemantics: 'execute-and-verify', requiredTargets: [] };
   const clauses = actionable.join(' . ');
   if (domain === 'git-integrity') {
@@ -571,7 +579,8 @@ function nativeOperationGoal(domain, actionable, text) {
     return goal;
   }
   const services = [...clauses.matchAll(/\b(?:restart|redeploy|deploy|khoi dong lai|trien khai)\s+(?:the\s+|lai\s+)?([a-z0-9][\w.-]*)/g)]
-    .map((m) => m[1]).filter((name) => !NOT_A_SERVICE.has(name) && !/^\d+(?:\.\d+)+/.test(name) && !/^[a-z0-9_-]+\.[a-z]{1,5}$/.test(name));
+    .map((m) => m[1]).filter((name) => !NOT_A_SERVICE.has(name) && !/^\d+(?:\.\d+)+/.test(name) && !/^[a-z0-9_-]+\.[a-z]{1,5}$/.test(name)
+      && name.length >= 2 && typedToken(name, rawPrompt));
   goal.requiredTargets = [...new Set(services)];
   const deployScript = clauses.match(/\b(?:via|qua|through|bang)\s+(?:the\s+)?(?:\.\/|[\w./-]*\/)?([\w-]+\.sh)\b/)?.[1] || clauses.match(/(?:^|\s)(?:\.\/|[\w./-]*\/)?([\w-]+\.sh)\s+--deploy/)?.[1] || null;
   // The owner-named deploy script is the single native mutation; project/service words around it are its
@@ -585,9 +594,16 @@ function nativeOperationGoal(domain, actionable, text) {
   const FS_PATH = /^\/(?:tmp|private|var|users|volumes|home|opt|etc)\b|\.[a-z0-9]{1,5}$/;
   const urlPath = text.match(/\bhttps?:\/\/[^\s/]+(\/[a-z0-9_.\/-]*)/)?.[1];
   const ctxPath = text.match(/\b(?:curl|get|endpoint|health|url)\b[^\n/]{0,20}\s(\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*)/)?.[1];
-  // Any bare absolute path may name the probe ("verify /v1/models returns 200"); filesystem/artifact paths never do.
-  const barePaths = [...text.matchAll(/(?:^|\s)(\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*)/g)].map((m) => m[1]);
-  const probePath = [urlPath, ctxPath, ...barePaths].find((candidate) => candidate && !FS_PATH.test(candidate)) || null;
+  // A bare absolute path names the probe only next to a probe word ("verify /v1/models returns 200"); a path in a
+  // filesystem context (backup dir, "nam o", folder) never does. Trailing sentence punctuation is not part of it.
+  const PROBE_WORD = /\b(?:curl|get|endpoint|health|url|returns?|http|status)\b/;
+  const FS_CONTEXT = /\b(?:backups?|nam o|located|thu muc|directory|folder|duoi|under)\b/;
+  const barePaths = [...text.matchAll(/(?:^|\s)(\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*)/g)].filter((m) => {
+    const near = text.slice(Math.max(0, m.index - 40), m.index + m[0].length + 40);
+    return PROBE_WORD.test(near) && !FS_CONTEXT.test(near);
+  }).map((m) => m[1]);
+  const probePath = [urlPath, ctxPath, ...barePaths].map((candidate) => candidate?.replace(/[.,;:]+$/, ''))
+    .find((candidate) => candidate && !FS_PATH.test(candidate) && !FS_CONTEXT.test(candidate)) || null;
   const probeStatus = text.match(/\b(?:returns?|returning|responds?(?:\s+with)?|http|status(?:\s+code)?)\s+([1-5]\d\d)\b/)?.[1] || null;
   if (probePath || probeStatus) goal.probe = { path: probePath, status: probeStatus };
   return goal;
@@ -881,14 +897,23 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     }
     return total > 0 && banned === total;
   };
-  const gitOperation = actionable.some((clause) => !operationNotOrdered(clause)
-    && (GIT_ORDER_LEAD.test(clause) || /\bgit\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)\b|\bpush\s+(?:to\s+)?origin\b/.test(clause)));
-  const runtimeOperation = actionable.some((clause) => !operationNotOrdered(clause) && /(?<!\b(?:process|crash|hard|soft|graceful|after|upon|during|across|following)\s)\b(?:restart|redeploy|deploy|khoi dong lai|trien khai\s+(?:len\s+)?(?:service|server|production|prod|staging|dich vu|may chu|moi truong))\b/.test(clause)
-    && !/\.[cm]?[jt]sx?\b/.test(clause) && !/\bgit\b/.test(clause));
+  // A status/report wrap-up ("check X and Y results; then docs, commit, report") lists a bare `commit` as
+  // bookkeeping next to the report it closes; it is not an ordered history operation with a remote proof.
+  const statusWrapUp = /^[\s*+•>\d.)-]*(?:(?:please|hay|vui long)\s+)*(?:check|status|report|show|summari[sz]e|kiem tra|bao cao)\b/.test(actionable[0] || '')
+    && actionable.some((clause) => /^[\s*+•>\d.)-]*(?:report|bao cao)\s*$/.test(clause));
+  const runtimeClause = (clause) => !operationNotOrdered(clause) && /(?<!\b(?:process|crash|hard|soft|graceful|after|upon|during|across|following)\s)\b(?:restart|redeploy|deploy|khoi dong lai|trien khai\s+(?:len\s+)?(?:service|server|production|prod|staging|dich vu|may chu|moi truong))\b/.test(clause)
+    && !/\.[cm]?[jt]sx?\b/.test(clause) && !/\bgit\b/.test(clause);
+  const runtimeOperation = actionable.some(runtimeClause);
+  // Only a PURE status wrap-up drops its bare commit; one that also orders a deploy keeps the git goal.
+  const bookkeepingCommit = (clause) => statusWrapUp && !runtimeOperation && /^[\s*+•>\d.)-]*commit\s*$/.test(clause);
+  const gitClause = (clause) => !operationNotOrdered(clause) && !bookkeepingCommit(clause)
+    && (GIT_ORDER_LEAD.test(clause) || /\bgit\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)\b|\bpush\s+(?:to\s+)?origin\b/.test(clause));
+  const gitOperation = actionable.some(gitClause);
+  // Commit/push AND a deploy with no source-change order are TWO independent native obligations: each keeps
+  // its own proof (git remote parity; deploy receipt + live check). Neither is folded into the other, and
+  // owner authorization wording never drops one of them.
   const nativeDomain = cronOperation ? 'scheduled-job' : gitOperation !== runtimeOperation ? (gitOperation ? 'git-integrity' : 'service-runtime')
-    // A deploy ordered next to commit/push with no source-change order is one verifiable runtime operation; history ops do not make it a code task.
-    // Fail closed: an ORDERED commit/push next to a script deploy keeps its git proof obligation (no single-domain goal can prove both), so it is not folded into service-runtime; an owner authorization scope that merely lists git items still is.
-    : gitOperation && runtimeOperation && (!/\b[\w-]+\.sh\b/.test(releaseText) || /\b(?:cho phep|duoc phep|authori[sz]\w*|allowed|permitted|pham vi)\b/.test(releaseText)) && !sourceOrder && !codeChangeVerb && actionable.every((clause) => !PLAIN_CHANGE_VERB.test(clause) || /^[\s*+•>\d.)-]*(?:chay|run|verify|kiem tra|check)\b/.test(clause) || (clause.length > 3 && (releaseText.match(AUTH_EXCLUSION) || []).some((span) => span.includes(clause))) || HISTORY_OBJECT.test(clause)) ? 'service-runtime' : null;
+    : gitOperation && runtimeOperation && !sourceOrder && !codeChangeVerb && actionable.every((clause) => !PLAIN_CHANGE_VERB.test(clause) || /^[\s*+•>\d.)-]*(?:chay|run|verify|kiem tra|check)\b/.test(clause) || (clause.length > 3 && (releaseText.match(AUTH_EXCLUSION) || []).some((span) => span.includes(clause))) || HISTORY_OBJECT.test(clause)) ? 'multi' : null;
   const operation = Boolean(nativeDomain);
   if (!releasePolicy && !operation && isVerificationOnlyRequest(promptText)) return { taskKind: 'READ_ONLY', ...(bansTestRuns(promptText) ? {} : { verificationOnly: true }) };
   const CONFIG_CHANGE_REPORT_CLAUSE = /\b(?:da|has|have|had|already)\s+(?:doi|thay doi|changed?|updated?)\b|\b(?:nao|gi|which|what|report|bao cao)\b[^.;]*?\b(?:doi|thay doi|changed?|updated?)\b/;
@@ -922,8 +947,13 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
   const taskKind = operation ? (sourceOrder || codeChangeVerb ? 'MIXED' : 'OPERATIONAL')
     : config ? 'CONFIGURATION' : documentation ? 'DOCUMENTATION_OUTPUT' : readOnly ? 'READ_ONLY' : 'CODE_IMPLEMENTATION';
   const id = text.match(/\b[a-f0-9]{8}(?:[a-f0-9-]{0,28})\b/)?.[0] || null;
+  // Multi-operation: the goal ordered first is the primary `operationGoal`; `operationGoals` carries all of them.
+  const operationGoals = nativeDomain === 'multi'
+    ? (actionable.findIndex(gitClause) <= actionable.findIndex(runtimeClause) ? ['git-integrity', 'service-runtime'] : ['service-runtime', 'git-integrity'])
+      .map((domain) => nativeOperationGoal(domain, actionable, text, promptText)) : null;
   return { taskKind, ...(releasePolicy ? { releasePolicy } : {}), ...(documentation ? { reportArtifact } : {}), ...(taskKind === 'READ_ONLY' && statusReport ? { statusReport: true } : {}), ...(config ? { configurationScope: repository ? 'repository' : 'external' } : {}),
-    ...(operation && nativeDomain !== 'scheduled-job' ? { operationGoal: nativeOperationGoal(nativeDomain, actionable, text) } : {}),
+    ...(operationGoals ? { operationGoal: operationGoals[0], operationGoals } : {}),
+    ...(operation && !operationGoals && nativeDomain !== 'scheduled-job' ? { operationGoal: nativeOperationGoal(nativeDomain, actionable, text, promptText) } : {}),
     ...(operation && nativeDomain === 'scheduled-job' ? { operationGoal: { domain: 'scheduled-job', target: id, desiredState: /\b(?:delete|remove|cancel|xoa|huy|absent|removed|deleted|no longer|khong con)\b/.test(actionable.join(' ')) ? 'absent' : 'present',
       completionSemantics: /\b(?:ensure|dam bao)\b/.test(text)
         || actionable.some((clause) => /\b(?:delete|remove|cancel|xoa|huy)\b/.test(clause)
@@ -4732,6 +4762,27 @@ function applyTaskSemantics(contract, semantic) {
               || (/^<agent-message\s/.test(promptTrim) && peerDeliveryIds.has(entry.deliveryId)))) {
             coordinationTurn = true;
             return false;
+          }
+          // Host-authored wakeup provenance that exists at hook time: the scheduled_task_fire system
+          // entry (the meta user entry is written only AFTER this hook runs). Same session, a task id,
+          // the current turn, and the prompt equal to - or a >=40 char truncated prefix of (the /loop
+          // fire record clips to ~200 chars) - the typed prompt. A human typing the text leaves no fire.
+          if (deliveryCurrent && entry.type === 'system' && entry.subtype === 'scheduled_task_fire'
+            && sessionId && entry.sessionId === sessionId
+            && typeof entry.taskId === 'string' && entry.taskId.trim()
+            && typeof entry.prompt === 'string') {
+            const fired = entry.prompt.trim();
+            const firedBase = fired.replace(/(?:\u2026|\.{3})+$/, '').trim();
+            // Prefix match only for a CLIPPED fire (ellipsis, or at the host's ~200-char clip, which real fires
+            // reach without an ellipsis); an unclipped fire plus owner-appended text is an owner prompt.
+            const clipped = firedBase !== fired || entry.prompt.length >= 190;
+            if (fired && (fired === promptTrim || (clipped && firedBase.length >= 40 && promptTrim.startsWith(firedBase)))) {
+              if (classifyTaskSemantics({ promptText: promptTrim }).taskKind === 'READ_ONLY') {
+                coordinationTurn = true;
+                return false;
+              }
+              return true;
+            }
           }
           if (entry.type !== 'user' || entry.isSidechain === true) continue;
           const content = entry.message?.content;

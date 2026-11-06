@@ -48,8 +48,10 @@ export function foldOperationEvidence(bank = {}, receipt, ledger) {
   }
   const prior = bank[key] || {};
   const seen = Array.isArray(bank.seenToolUseIds) ? bank.seenToolUseIds : [];
-  if (receipt.toolUseId && (seen.includes(receipt.toolUseId) || Object.values(bank).some((entry) =>
-    [entry?.mutation, entry?.state].some((proof) => proof?.toolUseId === receipt.toolUseId)))) return bank;
+  // Dedup per (toolUseId, domain): one chained command may prove several goals, never the same goal twice.
+  const seenKey = `${receipt.toolUseId}|${op.domain}`;
+  if (receipt.toolUseId && (seen.includes(seenKey) || seen.includes(receipt.toolUseId) || Object.values(bank).some((entry) =>
+    [entry?.mutation, entry?.state].some((proof) => proof?.toolUseId === receipt.toolUseId && proof.operation?.domain === op.domain)))) return bank;
   if (receipt.toolUseId && (!bounded(receipt.toolUseId) || seen.length >= 256)) return { ...bank, overflow: true };
   // Carry remote parity across successful state checks only until the next mutation; gate checks live HEAD.
   const lastMutation = Object.values(bank).reduce((max, entry) => {
@@ -84,7 +86,7 @@ export function foldOperationEvidence(bank = {}, receipt, ledger) {
       ...(remoteSync ? { remoteSync } : {}),
       ...(github ? { github } : {}),
     } };
-  return { ...bank, seenToolUseIds: receipt.toolUseId ? [...seen, receipt.toolUseId] : seen,
+  return { ...bank, seenToolUseIds: receipt.toolUseId ? [...seen, seenKey] : seen,
     [key]: { ...prior, [op.role]: proof } };
 }
 
@@ -155,10 +157,36 @@ export function operationEvidenceStatus(goal, ledger = {}) {
   return { complete: true, operationProof: 'executed-and-verified' };
 }
 
+// Every independent native obligation of the contract. `operationGoals` lists them all (a prompt that orders
+// commit/push AND a script deploy owns both); `operationGoal` stays the primary for older readers. A stale list
+// whose head is not exactly the primary goal (stale after a re-route that only replaced operationGoal) is
+// ignored rather than trusted.
+export function contractOperationGoals(contract) {
+  const primary = contract?.operationGoal;
+  if (!primary) return [];
+  const list = Array.isArray(contract.operationGoals) ? contract.operationGoals.filter((goal) => goal && typeof goal === 'object') : [];
+  return list.length > 1 && JSON.stringify(list[0]) === JSON.stringify(primary) ? list.slice(0, 4) : [primary];
+}
+
+// A task-owned native mutation attempt (successful or not) for this goal. Completion evidence only: it never
+// gates whether an operation may run, it only separates "attempted, now prove it" from "not yet attempted".
+export function operationAttempted(goal, ledger = {}) {
+  if (!goal || !ledger.taskInstanceId || !ledger.sessionKey || !goal.scope) return false;
+  return Object.entries(ledger.operationBank || {}).some(([key, entry]) => key !== 'overflow' && key !== 'seenToolUseIds'
+    && entry?.mutation?.taskInstanceId === ledger.taskInstanceId && entry.mutation.sessionKey === ledger.sessionKey
+    && entry.mutation.operation?.domain === goal.domain && entry.mutation.operation.scope === goal.scope);
+}
+
 export function operationCompletionPolicy(contract, _adapterGoal, ledger) {
   if (contract?.publication && !contract.operationGoal) return null; // Publication uses the registry-bound release-publication proof.
   const kind = String(contract?.taskKind || '').toUpperCase();
   if (!['OPERATIONAL', 'MIXED', 'CONFIGURATION'].includes(kind)
     || (kind === 'CONFIGURATION' && contract.configurationScope !== 'external')) return null;
-  return operationEvidenceStatus(contract.operationGoal, ledger) || { complete: false, operationProof: null };
+  const goals = contractOperationGoals(contract);
+  if (goals.length <= 1) return operationEvidenceStatus(contract.operationGoal, ledger) || { complete: false, operationProof: null };
+  // Multi-operation task: each independent goal needs its own proof; one never stands in for another.
+  const statuses = goals.map((goal) => ({ goal, status: operationEvidenceStatus(goal, ledger) || { complete: false, operationProof: null } }));
+  const unmet = statuses.filter((entry) => entry.status.complete !== true).map((entry) => entry.goal);
+  return { complete: unmet.length === 0, operationProof: unmet.length === 0 ? statuses.map((entry) => entry.status.operationProof).join('+') : null,
+    unmetGoals: unmet };
 }

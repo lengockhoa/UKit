@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt, preservesNativeOperationExit } from './cron-operation-adapter.mjs';
 import * as playbookExecution from './playbook-execution.mjs';
-import { operationCompletionPolicy, foldOperationEvidence, compactOperation, conditionalAbsenceGoal } from './operation-evidence.mjs';
+import { operationCompletionPolicy, foldOperationEvidence, compactOperation, conditionalAbsenceGoal, contractOperationGoals, operationAttempted } from './operation-evidence.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): armed ONLY on direct
 // CLI invocation (see isDirectRun below) — never at import time. An import-time
@@ -1773,6 +1773,9 @@ function carriedEvidenceLedger(fresh, current) {
     },
     continuationRequestKey: current.continuationRequestKey || fresh.continuationRequestKey || null,
     notified: fresh.notified === true || current.notified === true,
+    // Finite-handback markers are task-keyed (marker.task) and survive same-task re-keys.
+    lastBlockState: current.lastBlockState || fresh.lastBlockState || null,
+    handback: current.handback || fresh.handback || null,
     // Verification-loop tracking and any minted blocker belong to the same logical request
     // too — dropping a blocker on re-key would resume the exact loop it recorded.
     failedVerificationStreak: current.failedVerificationStreak || null,
@@ -1887,7 +1890,17 @@ const JOURNAL_VERSION = 1;
 const MAX_JOURNAL_SEEN = 64;
 const MAX_JOURNAL_RECORDS = 128;
 const MAX_JOURNAL_QUARANTINE_LINES = 32;
-const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run', 'wait-released']);
+const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run', 'wait-released', 'handback']);
+// Per-task state markers for the finite handback: `lastBlockState` = state fingerprint at the last BLOCK,
+// `handback` = state fingerprint whose single handback was delivered. Both are keyed to the task.
+function stateMarker(event) {
+  const ok = (v) => typeof v === 'string' && v.length > 0 && v.length <= 200;
+  return ok(event?.stateFp) && ok(event?.taskKey) ? { task: event.taskKey, fp: event.stateFp, ...(event.opOnly === true ? { op: true } : {}) } : null;
+}
+function applyHandbackToLedger(ledger, event) {
+  const marker = stateMarker(event);
+  return marker ? { ...ledger, handback: marker, updatedAt: Date.now() } : ledger;
+}
 const MAX_WAIT_RELEASES = 8;
 function applyWaitReleased(ledger, event) {
   const id = typeof event?.jobId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(event.jobId) ? event.jobId : null;
@@ -1947,6 +1960,7 @@ async function mergeContinuationSidecar(ledger, target) {
       noProgressCount: Number(sidecar.noProgressCount) || 0,
       lastProgressDigest: sidecar.lastProgressDigest ?? null,
       notified: sidecar.notified === true,
+      lastBlockState: sidecar.lastBlockState ?? null,
       lastContinuationAt: sidecarAt,
       updatedAt: Number(sidecar.updatedAt) || sidecarAt,
     };
@@ -1960,6 +1974,7 @@ async function mergeContinuationSidecar(ledger, target) {
     continuationRequestKey: sidecar.requestKey ?? ledger.continuationRequestKey ?? null,
     lastProgressDigest: sidecar.lastProgressDigest ?? ledger.lastProgressDigest ?? null,
     notified: ledger.notified === true || sidecar.notified === true,
+    lastBlockState: sidecar.lastBlockState ?? ledger.lastBlockState ?? null,
     lastContinuationAt: sidecarAt,
     updatedAt: Math.max(Number(ledger.updatedAt) || 0, sidecarAt),
   };
@@ -1987,7 +2002,7 @@ async function bumpContinuationSidecar(target, event, { signal, deadlineMs } = {
         const base = event.taskInstanceId && stored.taskInstanceId !== event.taskInstanceId
           ? { taskInstanceId: event.taskInstanceId } : stored;
         const applied = event.type === 'notified'
-          ? { ...base, notified: true, updatedAt: Date.now() }
+          ? { ...base, notified: true, ...(stateMarker(event) ? { lastBlockState: stateMarker(event) } : {}), updatedAt: Date.now() }
           : applyContinuationToLedger(base, event);
         // The merge gate requires sidecarAt > ledgerAt. A notified tick inherits the
         // base stamp unchanged, so it must be bumped past the base it was computed
@@ -2004,6 +2019,7 @@ async function bumpContinuationSidecar(target, event, { signal, deadlineMs } = {
           noProgressCount: Number(applied.noProgressCount) || 0,
           lastProgressDigest: applied.lastProgressDigest ?? null,
           notified: applied.notified === true,
+          lastBlockState: applied.lastBlockState ?? null,
           lastContinuationAt: stampedAt,
           updatedAt: Date.now(),
         });
@@ -2224,7 +2240,10 @@ function applyJournalRecord(ledger, record, projectRoot) {
     return { ledger: applyContinuationToLedger(ledger, record.event), value: null };
   }
   if (record.type === 'notified') {
-    return { ledger: { ...ledger, notified: true, updatedAt: Date.now() }, value: null };
+    return { ledger: { ...ledger, notified: true, ...(stateMarker(record.event) ? { lastBlockState: stateMarker(record.event) } : {}), updatedAt: Date.now() }, value: null };
+  }
+  if (record.type === 'handback') {
+    return { ledger: applyHandbackToLedger(ledger, record.event), value: null };
   }
   if (record.type === 'wait-released') {
     return { ledger: applyWaitReleased(ledger, record.event), value: null };
@@ -2994,6 +3013,7 @@ function applyContinuationToLedger(ledger, event) {
     continuationCount: (stale ? 0 : Number(ledger?.continuationCount || 0)) + 1,
     noProgressCount: progressed ? 0 : Number(ledger?.noProgressCount || 0) + 1,
     lastProgressDigest: digest,
+    ...(stateMarker(event) ? { lastBlockState: stateMarker(event) } : {}),
     ...(event?.requestKey ? { continuationRequestKey: event.requestKey } : {}),
     lastContinuationAt: Date.now(),
     updatedAt: Date.now(),
@@ -3318,7 +3338,9 @@ export async function recordLedgerEvent(event, {
     } else if (event.type === 'continuation') {
       ledger = applyContinuationToLedger(ledger, event);
     } else if (event.type === 'notified') {
-      ledger = { ...ledger, notified: true, updatedAt: Date.now() };
+      ledger = { ...ledger, notified: true, ...(stateMarker(event) ? { lastBlockState: stateMarker(event) } : {}), updatedAt: Date.now() };
+    } else if (event.type === 'handback') {
+      ledger = applyHandbackToLedger(ledger, event);
     } else if (event.type === 'wait-released') {
       ledger = applyWaitReleased(ledger, event);
     } else if (event.type === 'resumable-run') {
@@ -3546,24 +3568,27 @@ export async function recordExecutionReceipt({
   const backgroundLaunchAck = toolName === 'Bash' && isBackgroundLaunchAck(toolResponse);
   const bgCompletion = toolName === 'Read'
     ? await backgroundCompletionFor({ projectRoot, payload, toolInput, toolResponse, routeState }) : null;
-  const nativeGoal = routeState?.routeSummary?.executionContract?.operationGoal;
+  // Every native goal of the contract is tried in order; each adapter only recognizes its own domain's commands
+  // (git verbs/ls-remote vs service mutation/deploy script/curl), so a multi-operation task banks both proofs.
+  const nativeGoals = contractOperationGoals(routeState?.routeSummary?.executionContract);
+  // One receipt per matching goal: `git push && ./deploy.sh` banks git-integrity AND service-runtime proofs.
+  const nativeReceipts = backgroundLaunchAck || toolName !== 'Bash' || bashScope.foreign ? []
+    : nativeGoals.map((goal) => bashOperationReceipt(toolInput.command, toolResponse, success, goal, { sessionId: explicitSessionId(payload), harness })).filter(Boolean);
   const operationReceipt = backgroundLaunchAck ? null : cronOperationReceipt(toolName, toolInput, toolResponse, success, { sessionId: explicitSessionId(payload), harness })
+    || nativeReceipts[0]
     || (toolName === 'Bash' && !bashScope.foreign
-      ? (bashOperationReceipt(toolInput.command, toolResponse, success, nativeGoal, { sessionId: explicitSessionId(payload), harness })
-        || releaseOperationReceipt(toolInput.command, toolResponse, success, { sessionId: explicitSessionId(payload), harness, candidate: cleanTreeCandidate(projectRoot) }))
+      ? releaseOperationReceipt(toolInput.command, toolResponse, success, { sessionId: explicitSessionId(payload), harness, candidate: cleanTreeCandidate(projectRoot) })
       : null);
+  // An absent native exit is not successful execution, even when no error flag was supplied —
+  // except where the host's own contract carries the proof (see hostProvesCleanBashExit).
+  const exitUnproven = toolName === 'Bash' && (!preservesNativeOperationExit(toolInput.command)
+    || malformedNativeExitPayload(payload) || (exitCode === null && !hostProvesCleanBashExit(harness, payload, toolResponse)));
+  const extraOperations = operationReceipt === nativeReceipts[0] ? nativeReceipts.slice(1) : [];
   if (bgCompletion && !bgCompletion.rejected) {
     Object.assign(receipt, bgCompletion);
   } else if (operationReceipt) {
     Object.assign(receipt, operationReceipt);
-    // An absent native exit is not successful execution, even when no error flag was supplied —
-    // except where the host's own contract carries the proof (see hostProvesCleanBashExit).
-    if (toolName === 'Bash' && (!preservesNativeOperationExit(toolInput.command)
-      || malformedNativeExitPayload(payload)
-      || (exitCode === null && !hostProvesCleanBashExit(harness, payload, toolResponse)))) {
-      receipt.exitStatusUnproven = true;
-      receipt.success = false;
-    }
+    if (exitUnproven) { receipt.exitStatusUnproven = true; receipt.success = false; }
   } else if (routeState?.routeSummary?.executionContract?.stateVerification === true
     && (STATE_OBSERVATION_TOOLS.has(toolName) || (toolName === 'Bash' && !bashScope.foreign && !isVerificationCommand(toolInput.command)))) {
     receipt.kind = 'state';
@@ -3700,14 +3725,16 @@ export async function recordExecutionReceipt({
   receipt.reviewer = pairIdentity(payload.reviewer ?? toolInput.reviewer);
   receipt.reviewVerdict = pairIdentity(payload.reviewVerdict ?? toolInput.reviewVerdict);
 
-  return recordLedgerEvent(
-    {
-      type: 'receipt',
-      receipt,
-      vibecode: routeState?.routeSummary?.autonomyLevel === 'vibecode',
-    },
-    { projectRoot, payload, harness, signal, deadlineMs, routeState },
-  );
+  const vibecode = routeState?.routeSummary?.autonomyLevel === 'vibecode';
+  const recorded = await recordLedgerEvent({ type: 'receipt', receipt, vibecode },
+    { projectRoot, payload, harness, signal, deadlineMs, routeState });
+  // One receipt event per extra matching goal (same toolUseId). This also bumps receipts.length/receiptSequence,
+  // so the handback stateFingerprint counts the call more than once — it can only change the fingerprint, never seal.
+  for (const extra of extraOperations) {
+    await recordLedgerEvent({ type: 'receipt', vibecode, receipt: { ts: receipt.ts, toolName, toolUseId: receipt.toolUseId, exitCode, ...extra,
+      ...(exitUnproven ? { exitStatusUnproven: true, success: false } : {}) } }, { projectRoot, payload, harness, signal, deadlineMs, routeState });
+  }
+  return recorded;
 }
 
 // F-15: mirror of isExplicitBroadVerificationRequest in
@@ -4293,8 +4320,9 @@ function scopedContract(state, ledger) {
       goal = { ...goal, completionSemantics: 'ensure-state' };
     }
   }
-  return { ...contract, operationGoal: { ...goal,
-    scope: goal.scope || (session ? `session:${session}` : null) } };
+  const scoped = (g) => ({ ...g, scope: g.scope || (session ? `session:${session}` : null) });
+  return { ...contract, operationGoal: scoped(goal),
+    ...(Array.isArray(contract.operationGoals) ? { operationGoals: contract.operationGoals.map((g) => (g && typeof g === 'object' ? scoped(g) : g)) } : {}) };
 }
 
 // Gate-time local git truth for the remote-parity proof (cwd-bound, so it lives here, not in the pure evidence module).
@@ -4419,7 +4447,7 @@ function hasNpmTarget(cwd) {
 // layer (deploy receipt + post-deploy observation), never by the npm registry.
 function nativeDeployContract(state) {
   const contract = state?.routeSummary?.executionContract;
-  return Boolean(contract?.operationGoal) && contract.operationGoal.domain === 'service-runtime'
+  return contractOperationGoals(contract).some((goal) => goal.domain === 'service-runtime')
     && ['OPERATIONAL', 'MIXED'].includes(String(contract.taskKind || '').toUpperCase());
 }
 
@@ -4521,6 +4549,23 @@ function workingTreeShippedChange(pkg, tagCommit, cwd) {
 
 // Resolve only explicit package-test predicates from native receipts. Unknown
 // predicates, missing currency and evicted receipts remain pending, never false.
+// The owner deferred this operation behind a condition ("after the restore passes", "sau khi ... dat", "if ...").
+// Bounded clause check over the folded prompt: a clause that names the goal's operation AND a condition word.
+const OPERATION_WORDS = { 'service-runtime': /\b(?:deploy|redeploy|restart|trien khai|khoi dong lai|[\w-]+\.sh)\b/, 'git-integrity': /\b(?:commit|push|tag|merge)\b/ };
+// Real condition heads only: sequencing ("after they pass", trailing "once/when it is up") and concessive
+// "even if" never defer; "(sau) khi ... dat|pass|xong|ok" is conditional on a result.
+const DEFERRAL_WORDS = /(?:^|[\s,(:-])(?:only\s+(?:if|when)|if|unless|neu|chi khi|khi nao|(?:sau khi|khi)\s+(?:[^,]{0,60}\s)?(?:dat|pass(?:es)?|xong|ok))\b/;
+// "check/see/verify if ..." is a probe question (= whether), not a condition on the operation.
+const PROBE_IF = /\b(?:check|see|verify|confirm|find\s+out|ask|xem|kiem\s+tra)\s+(?:whether|if)\b/g;
+function operationDeferred(promptText, goal) {
+  const words = OPERATION_WORDS[goal?.domain];
+  if (!words || typeof promptText !== 'string' || !promptText) return false;
+  const folded = promptText.slice(0, 20000).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  const named = goal.deployCommand ? goal.deployCommand.toLowerCase() : null;
+  return folded.split(/[\n;]+|\.(?=\s|$)/).some((clause) => (named ? clause.includes(named) || words.test(clause) : words.test(clause))
+    && DEFERRAL_WORDS.test(clause.replace(/\beven\s+(?:if|when)\b/g, ' ').replace(PROBE_IF, ' ')));
+}
+
 function resolveConditionalContract(state, ledger, cwd) {
   const promptText = state?.routingContext?.lastExplicitUserPromptText || '';
   const intent = analyzeTaskIntent({ promptText });
@@ -4555,7 +4600,7 @@ function resolveConditionalContract(state, ledger, cwd) {
   }
   const semantic = analyzeTaskIntent({ promptText: activePrompt }).semantic;
   const { conditionalObligations: _pending, verificationOnly: _verificationOnly,
-    statusReport: _statusReport, publication: _publication, operationGoal: _operationGoal, ...base } = state.routeSummary.executionContract;
+    statusReport: _statusReport, publication: _publication, operationGoal: _operationGoal, operationGoals: _operationGoals, ...base } = state.routeSummary.executionContract;
   const contract = applyTaskSemantics(base, semantic);
   return { ...state, routingContext: { ...state.routingContext, lastExplicitUserPromptText: activePrompt,
       ephemeralProjection: { authoritativePromptText: promptText } },
@@ -4883,6 +4928,33 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
         reason: `UKit WAIT: background job ${waitingOn} is pending. Wait for the same job; do not launch a duplicate. This Stop is released without spending continuation budget and without demanding an edit. Missing ${missingEvidence.join(', ')} until the host task-notification arrives; then Read tasks/${waitingOn}.output through the exit footer and continue with the next milestone (artifact verification, authorized deploy, live verification). Do not relaunch the job.` };
     }
   }
+  // Finite handback (one per task state). The state fingerprint covers every owned signal a continuation can
+  // move: receipts, banked write/verification progress, native operation proofs, the working tree and the
+  // unmet obligations. A Stop whose state is unchanged since the previous BLOCK cannot progress by blocking
+  // again, so it releases ONCE with the unmet obligations named (complete:false — missing evidence is never
+  // a pass); a later Stop at the same state is a silent release, never another final or block. Any new
+  // receipt/file change resets this naturally. Vibecode keeps its own explicit liveness breaker.
+  const handbackKey = state?.taskInstanceId || evidencePromptKey(state) || null;
+  const stateFingerprint = handbackKey ? crypto.createHash('sha256').update(JSON.stringify({
+    r: (effectiveLedger?.receipts || []).length, t: (effectiveLedger?.receipts || []).at(-1)?.ts || 0,
+    s: effectiveLedger?.receiptSequence || 0, p: progressDigest(effectiveLedger || {}), o: operationSeq(effectiveLedger),
+    c: contentFingerprint(cwd) || '', m: [...missingEvidence].sort(),
+  })).digest('hex').slice(0, 32) : null;
+  const sameState = (marker) => Boolean(stateFingerprint) && marker?.task === handbackKey && marker.fp === stateFingerprint;
+  const handback = (gateRelease, why, job = null) => ({ continue: false, notify: true, complete: false, outcome: 'handback', gateRelease,
+    missingEvidence, stateFingerprint, handbackKey,
+    reason: `UKit handback: ${why} Unmet task obligation(s): ${missingEvidence.join(', ')}. The task is NOT complete; ${job
+      ? `background job ${job} is still pending — wait for its host task-notification, then Read tasks/${job}.output through the exit footer and continue. Do not relaunch it or edit source meanwhile.`
+      : 'report exactly what is unmet and what the owner must do next, then stop.'} Do not repeat the final report.` });
+  if (!vibecode && sameState(effectiveLedger?.handback)) {
+    // The single handback for this state was already delivered: release silently (nothing new to say).
+    return { continue: false, notify: false, complete: false, outcome: 'handback', gateRelease: 'handback-delivered',
+      missingEvidence: [], unmetEvidence: missingEvidence, stateFingerprint, handbackKey };
+  }
+  // Publication recovery keeps its own owned-receipt progress breaker (runEvaluateStop), with its own wording.
+  if (!vibecode && sameState(effectiveLedger?.lastBlockState) && !missingEvidence.includes('release-publication')) {
+    return handback('no-progress-handback', 'continuation cannot progress — no new receipt, evidence, operation proof or file change since the previous block.', pendingBackgroundJob(effectiveLedger));
+  }
   // Continuation attempts only make sense within the request that minted them: a new
   // routed request in the same session must start with a fresh budget, otherwise a cap
   // exhausted on task A suppresses recovery for task B. A requestKey mismatch within the
@@ -4894,6 +4966,24 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const continuationCount = staleContinuations
     ? 0
     : Number(effectiveLedger?.continuationCount || 0);
+  // Milestone vs task obligation: when the only unmet debt is a native operation that this task has not
+  // attempted at all, blocking cannot produce its proof. A deferred/conditional operation (the owner made it
+  // wait for a condition) hands back at once; an unconditional one first gets one continuation to attempt it.
+  // Either way the release is complete:false and names the obligation. An ATTEMPTED operation keeps the normal
+  // verification demand (prove the mutation you ran).
+  if (operationalTask && !operationStatus.complete && missingEvidence.length > 0
+    && missingEvidence.every((item) => item === 'operation-verification')
+    && !pendingBackgroundJob(effectiveLedger)) {
+    const unmetGoals = Array.isArray(operationStatus.unmetGoals) ? operationStatus.unmetGoals : contractOperationGoals(scopedContract(state, effectiveLedger));
+    const promptText = state?.routingContext?.lastExplicitUserPromptText || '';
+    if (unmetGoals.length > 0 && !unmetGoals.some((goal) => operationAttempted(goal, effectiveLedger))
+      // Unconditional: only after a continuation issued while operation-verification was the SOLE unmet item.
+      && ((effectiveLedger?.lastBlockState?.op === true && effectiveLedger.lastBlockState.task === handbackKey)
+        || unmetGoals.every((goal) => operationDeferred(promptText, goal)))) {
+      const names = unmetGoals.map((goal) => `${goal.domain}${goal.deployCommand ? ` (${goal.deployCommand})` : ''}${goal.requiredTargets?.length ? ` [${goal.requiredTargets.join(', ')}]` : ''}`).join('; ');
+      return handback('operation-not-attempted', `no native mutation for ${names} was attempted by this task, so its proof cannot exist yet (deferred, conditional, or awaiting its prerequisite).`);
+    }
+  }
   if (!vibecode && continuationCount >= MAX_CONTINUATIONS) {
     if (effectiveLedger?.notified === true) {
       return {
@@ -4901,6 +4991,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
         capped: true,
         notify: true,
         missingEvidence,
+        stateFingerprint, handbackKey,
         ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'inconclusive' } : {}),
         reason: `UKit continuation cap reached with missing evidence: ${missingEvidence.join(', ')}.`,
       };
@@ -4911,6 +5002,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
       notify: true,
       capped: true,
       missingEvidence,
+      stateFingerprint, handbackKey,
       ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'blocked' } : {}),
       reason: `UKit stopping with unfinished work: ${missingEvidence.join(', ')}. Tell the user what is unfinished and stop; do not continue further.`,
     };
@@ -4969,6 +5061,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     continue: true,
     missingEvidence,
     noProgressCount,
+    stateFingerprint, handbackKey,
     ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'blocked' } : {}),
     reason: [
       `UKit completion gate: missing ${missingEvidence.join(', ')}.`,
@@ -5131,21 +5224,30 @@ export function evaluateCompletion(args = {}) {
   return result;
 }
 
-export async function incrementContinuation(projectRoot, payload = {}, ledger = null, requestKey = null, promptKey = null, { signal, deadlineMs } = {}) {
+export async function incrementContinuation(projectRoot, payload = {}, ledger = null, requestKey = null, promptKey = null, { signal, deadlineMs, stateFp, taskKey, opOnly } = {}) {
   // Locked (and fail-closed) via recordLedgerEvent: parallel subagents firing Stop hooks
   // share one ledger file, and a stale-snapshot rewrite would reset each other's
   // continuationCount. An expired lock wait journals the increment instead of running
   // the read-modify-write unlocked.
   return recordLedgerEvent(
-    { type: 'continuation', requestKey, promptKey },
+    { type: 'continuation', requestKey, promptKey, ...(stateFp && taskKey ? { stateFp, taskKey, opOnly: opOnly === true } : {}) },
     { projectRoot, payload, fallbackLedger: ledger, signal, deadlineMs },
   );
 }
 
-export async function markNotified(projectRoot, payload = {}, ledger = null, { signal, deadlineMs } = {}) {
+export async function markNotified(projectRoot, payload = {}, ledger = null, { signal, deadlineMs, stateFp, taskKey } = {}) {
   return recordLedgerEvent(
-    { type: 'notified' },
+    { type: 'notified', ...(stateFp && taskKey ? { stateFp, taskKey } : {}) },
     { projectRoot, payload, fallbackLedger: ledger, signal, deadlineMs },
+  );
+}
+
+// Persist the single finite handback for a task state (idempotent: same task + fingerprint = same marker).
+export async function markHandback(projectRoot, payload = {}, result = {}, { signal, deadlineMs } = {}) {
+  if (!result?.stateFingerprint || !result.handbackKey) return null;
+  return recordLedgerEvent(
+    { type: 'handback', stateFp: result.stateFingerprint, taskKey: result.handbackKey },
+    { projectRoot, payload, signal, deadlineMs },
   );
 }
 
@@ -5290,7 +5392,7 @@ async function writeSeal(projectRoot, payload, state, result, ledger) {
   await writeJsonAtomic(file, Object.fromEntries(keep));
 }
 
-const CLASSIFIER_OWNED_FIELDS = ['publication', 'operationGoal', 'configurationScope', 'releasePolicy', 'conditionalObligations', 'reportArtifact', 'verificationOnly', 'statusReport'];
+const CLASSIFIER_OWNED_FIELDS = ['publication', 'operationGoal', 'operationGoals', 'configurationScope', 'releasePolicy', 'conditionalObligations', 'reportArtifact', 'verificationOnly', 'statusReport'];
 
 // Re-derive a router-classified contract from the task's own explicit prompt. Only a contract
 // this router classified itself (contractOrigin 'classified') is eligible: system-carried,
@@ -5461,9 +5563,19 @@ async function runEvaluateStop() {
   // is guaranteed elsewhere — non-vibecode routes end at the continuation cap (final-notice
   // block -> capped visible release), and vibecode ends on the visible verification-loop
   // blocker.
+  if (result.gateRelease === 'handback-delivered') {
+    // The one handback for this state was already shown: no message, but never a silent success either.
+    process.stdout.write(`${JSON.stringify({ outcome: 'blocked', complete: false, gateRelease: 'handback-delivered' })}\n`);
+    return;
+  }
+  if (!result.continue && (result.outcome === 'handback' || result.capped === true)) {
+    try { await markHandback(projectRoot, payload, result); } catch { /* an unrecorded marker only repeats one handback */ }
+  }
   if (result.continue) {
-    if (result.finalNotice) await markNotified(projectRoot, payload, ledger);
-    else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state));
+    const marker = { stateFp: result.stateFingerprint, taskKey: result.handbackKey,
+      opOnly: result.missingEvidence?.length > 0 && result.missingEvidence.every((item) => item === 'operation-verification') };
+    if (result.finalNotice) await markNotified(projectRoot, payload, ledger, marker);
+    else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state), marker);
     if (result.missingEvidence?.includes('release-publication')) await noteStopProgress(projectRoot, payload);
     // Provenance: the harness will re-inject this reason as a prompt. Bind it to this
     // session+task+exact-reason (hash) so the router can recognise our own continuation
@@ -5487,7 +5599,7 @@ async function runEvaluateStop() {
     const message = result.playbookAdvisory ? `${result.reason} ${result.playbookAdvisory}` : result.reason;
     process.stderr.write(`[ukit-completion] ${result.reason}\n`);
     process.stdout.write(`${JSON.stringify({ systemMessage: message,
-      ...(result.outcome === 'blocked' ? { outcome: 'blocked', complete: false } : {}),
+      ...(result.outcome === 'blocked' || result.outcome === 'handback' ? { outcome: 'blocked', complete: false } : {}),
     })}\n`);
     return;
   }

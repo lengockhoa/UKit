@@ -209,6 +209,8 @@ export function normalizeEvaluatorStdout(stdout) {
       ...(parsed.outcome === 'blocked' && parsed.complete === false ? { outcome: 'blocked', complete: false } : {}),
     };
   }
+  // A message-less non-completion release (the finite handback was already delivered) is never a pass.
+  if (parsed && parsed.outcome === 'blocked' && parsed.complete === false) return { kind: 'none', outcome: 'blocked', complete: false };
   return { kind: 'complete' };
 }
 

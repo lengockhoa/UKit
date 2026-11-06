@@ -83,7 +83,7 @@ describe('task-scoped operational proof', () => {
     }, ledger);
     expect(bank.overflow).toBe(true);
     expect(bank.seenToolUseIds).toHaveLength(256);
-    expect(bank.seenToolUseIds[0]).toBe('native-0');
+    expect(bank.seenToolUseIds[0].split('|')[0]).toBe('native-0'); // dedup key is (toolUseId, domain)
   });
   it('an observation made before execution is not a postcondition', async () => {
     await record(receipt('state')); await record(receipt('mutation'));

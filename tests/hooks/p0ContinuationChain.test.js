@@ -260,7 +260,8 @@ describe('P0 continuation: WAIT termination and adoption budget', () => {
   });
   it('a capped predecessor does not leave the successor without budget', async () => {
     writeState(T1, {}, { completionEvidence: ['write-evidence', 'verification-evidence'] });
-    for (let i = 0; i < 12; i += 1) stopCli();
+    // Each Stop sees new workspace state (a progress-free Stop now ends in one finite handback, P0 ISSUE 4).
+    for (let i = 0; i < 12; i += 1) { fs.writeFileSync(path.join(root, `progress-${i}.txt`), 'x\n'); stopCli(); }
     const capped = await ledger();
     expect(capped.continuationCount).toBeGreaterThanOrEqual(6);
     writeState(T2, link(), { completionEvidence: ['write-evidence', 'verification-evidence'] });

@@ -16,6 +16,7 @@ import {
   evidencePromptKey,
   incrementContinuation,
   markNotified,
+  markHandback,
   readExecutionLedger,
   readRouteState,
   ownerStopActive,
@@ -2100,6 +2101,11 @@ export async function runSessionStop(
   await resetCompletionCrashStreak(projectRoot);
   if (!evaluation.continue) {
     if (evaluation.capped) pi.logger?.warn?.(`[UKit] ${evaluation.reason}`);
+    // Finite handback: record the one handback per task state; a later Stop at the same state is silent.
+    if (suppliedLedger === undefined && (evaluation.outcome === 'handback' || evaluation.capped === true)
+      && evaluation.gateRelease !== 'handback-delivered') {
+      try { await markHandback(projectRoot, payload, evaluation, { deadlineMs: lockBudgetMs }); } catch { /* repeats one handback at most */ }
+    }
     const missingEvidence = Array.isArray(evaluation.missingEvidence) ? evaluation.missingEvidence : [];
     // The visible-blocker exit (verification loop) carries no missingEvidence but must still
     // reach the user — a silent release is indistinguishable from a stall.
@@ -2131,8 +2137,10 @@ export async function runSessionStop(
     try {
       // TASK-007 (OMP-2a): the 600ms lock budget — a contended ledger lock must
       // never hold the omp host near its hook deadline.
-      if (evaluation.finalNotice) await markNotified(projectRoot, payload, ledger, { deadlineMs: lockBudgetMs });
-      else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state), { deadlineMs: lockBudgetMs });
+      const marker = { stateFp: evaluation.stateFingerprint, taskKey: evaluation.handbackKey,
+        opOnly: evaluation.missingEvidence?.length > 0 && evaluation.missingEvidence.every((item) => item === 'operation-verification') };
+      if (evaluation.finalNotice) await markNotified(projectRoot, payload, ledger, { deadlineMs: lockBudgetMs, ...marker });
+      else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state), { deadlineMs: lockBudgetMs, ...marker });
     } catch (error) {
       pi.logger?.warn?.(`[UKit] continuation bookkeeping failed open: ${error?.message || error}`);
     }
