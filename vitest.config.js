@@ -1,4 +1,33 @@
 import { defineConfig } from 'vitest/config';
+import { BaseSequencer } from 'vitest/node';
+
+// Vitest 2.1.x never loads its duration cache (ResultsCache gates on minor >= 30), so files are
+// ordered by size alone and a small-but-slow suite can start last, leaving a long single-worker tail
+// that pushes the release verifier's core phase past its fixed 600s deadline. Start the measured
+// slowest suites first; this changes order only — every file still runs, no timeout is relaxed.
+const HEAVY_FIRST = [
+  'tests/integration/installPipeline.test.js',
+  'tests/hooks/guidanceSupplementBinding.test.js',
+  'tests/hooks/historicalSemanticMetamorphic.test.js',
+  'tests/hooks/nativePublicationRouting.test.js',
+  'tests/hooks/handoffProvenance.test.js',
+  'tests/hooks/skillRouterHook.test.js',
+  'tests/hooks/releaseCompletionEvidence.test.js',
+  'tests/hooks/completionClosure.test.js',
+];
+class HeavyFirstSequencer extends BaseSequencer {
+  async sort(files) {
+    const sorted = await super.sort(files);
+    const rank = (spec) => {
+      const id = String(spec.moduleId ?? spec[1] ?? '').replace(/\\/g, '/');
+      const index = HEAVY_FIRST.findIndex((rel) => id.endsWith(`/${rel}`));
+      return index === -1 ? HEAVY_FIRST.length : index;
+    };
+    return sorted.map((spec, order) => ({ spec, order, rank: rank(spec) }))
+      .sort((a, b) => a.rank - b.rank || a.order - b.order)
+      .map(({ spec }) => spec);
+  }
+}
 
 export default defineConfig({
   test: {
@@ -17,6 +46,7 @@ export default defineConfig({
     // suite is I/O-bound, not CPU-bound, so fewer workers is strictly more stable.
     minWorkers: 1,
     maxWorkers: 3,
+    sequence: { sequencer: HeavyFirstSequencer },
     // Release-only diagnostics; ordinary test invocations retain their existing cost/output.
     ...(process.env.UKIT_VERIFY_PROGRESS_FILE ? {
       reporters: ['default', './scripts/release/progress-reporter.mjs'],
