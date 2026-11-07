@@ -46,6 +46,38 @@ Semantics:
   the status vocabulary in `RULES.md` is unchanged.
 - Blueprints WITHOUT `QueueIntent` keep the legacy fold-in behaviour.
 
+## Stale / superseded blueprints (no longer work)
+
+A blueprint whose work was delivered by an archived cycle, or replaced by another queued
+blueprint, is marked in its `HANDOFF.md` header instead of being deleted or archived:
+
+```
+QueueIntent: superseded            # or: stale
+QueueSupersededBy: archive:cycle-12[, archive:cycle-13]   # or: queue:<replacement-slug>
+```
+
+- `archive:cycle-NN` counts only when `ARCHIVE|archive/cycle-NN/` exists inside
+  `docs/AI_HANDOFF/` (no symlink escape), carries an 8-column `# Archived INDEX snapshot
+  (cycle-NN)` INDEX.md, and **every** task of the blueprint (`tasks/TASK-*.md` plus its
+  INDEX rows) is archived there with a delivered or grounded-cancelled status. A partial
+  archive proves nothing: the blueprint stays counted.
+- `queue:<slug>` counts only when the replacement exists (queued or consumed under
+  `archive/blueprints/<slug>`), is not the blueprint itself, and the chain has no cycle.
+- Paths, URLs, `..`, other projects and free text are never accepted as provenance.
+- Invalid or unprovable metadata **fails closed**: the blueprint keeps counting as unfinished
+  work, with a diagnostic naming why. Never archive or delete a blueprint to silence it.
+- A frozen `ScopeQueue` that names a stale/superseded blueprint gets a warning; it is not
+  consumed silently.
+- Blueprints without these lines keep the legacy behaviour.
+
+Inspect the lane read-only (no mutation, no archiving):
+`node .claude/ukit/runtime/resumable-run.mjs queue-status <projectRoot> [--scope <slug,slug|none>]`
+prints `allKnownHandoffs`, `eligiblePendingHandoffs`, `excludedWithReasons`,
+`invalidOrBlockedHandoffs`, `warnings` and `diagnostics`.
+
+`queued/` is the canonical lane. A sibling `docs/AI_HANDOFF/queue/` directory is reported as a
+diagnostic and is never read or migrated automatically.
+
 ## Naming
 
 Use a unique `<slug>`. If `queued/<slug>/` already exists, append `-2`, `-3`, … and never

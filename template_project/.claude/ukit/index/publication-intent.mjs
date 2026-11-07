@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:a489851b01e95788d8a3e0a080b80c04d8161c734b6c0ed5c9758a765f5bc0a4';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:86afd8b71e068da6a63a85fcf003f79be262881f6c203fa44682853cf8acb4f7';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -644,7 +644,11 @@ function classifySemanticText(input = {}) {
 const PLAIN_CHANGE_VERB = /\b(?:add|change|remove|delete|bump|rename|update|fix(?:es)?|edit|modify|implement|refactor|create|write|replace|set|toggle|enable|disable|upgrade|install|them|bo sung|xoa|(?<!thay )doi(?!\s+chieu)|sua|tao|viet|chinh|cap nhat)\b/;
 const HISTORY_OBJECT = /\b(?:release(?:\s+history)?|lich su release|receipts?|worklog|ledger|status)\b/;
 const AUTH_EXCLUSION = /\b(?:khong cap phep|not authori[sz]e\w*|does not authori[sz]e|khong duoc phep)\b[^.]*\./g;
+const NON_DOC_TARGET = /\b(?:tests?|code|source|ma nguon|functions?|ham|endpoints?|api|routes?|scripts?|database|db|schema|tables?|dockerfile|makefile|config(?:uration)?|cau hinh|environment|package|dependenc(?:y|ies)|publish|deploy|restart|run|chay|yarn|npm|pnpm|git|commit|push|build|install|helpers?|modules?|class(?:es)?|components?|hooks?|lint|handlers?|parsers?|bugs?|crash\w*|prs?|pull request|prod|production|staging|cron|process(?:es)?|server|service|users?|customers?)\b|[\w-]+\.(?!md\b|txt\b)[a-z][a-z0-9]{0,4}\b|(?:^|\s)\.?[\w-]+\/[\w./-]+/;
+// Action verbs that, inside a docs clause, order something besides the docs edit ("update docs/x.md to fix ...").
+const ACTION_VERB = /\b(?:implement|fix(?:es)?|apply|refactor|modify|add|build|make|remove|delete|rename|replace|change|set|bump|rewrite|correct|resolve|patch|optimi[sz]e|upgrade|merge|tag|upload|send|migrate|enable|disable|cancel|kill|reboot|rollback|roll out|go live|flip|verify|ship|launch|do|execute|proceed|handle|finish|complete|continue|go ahead|take care|wire|clean|sua|them|xoa|doi|bo sung|cai|lam|thuc hien|xu ly|tiep tuc|hoan thanh)\b/;
 function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
+  const rawPrompt = String(promptText);
   promptText = publicationScope(promptText).text;
   const releaseText = String(promptText).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
   const preflight = releaseText.match(/\b(?:yarn\s+release:verify|npm\s+run\s+release:verify)\b/)?.[0];
@@ -665,9 +669,59 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
   const sourceOrder = actionable.some((clause) => /\b(?:implement|fix(?:es)?|apply|refactor|modify|edit|write|update|sua|viet|chinh)\b/.test(clause)
     && /\b(?:source|code|logic|scheduler|implementation|ma nguon)\b|\.[cm]?[jt]sx?\b/.test(clause));
   const codeChangeVerb = actionable.some((clause) => !/^(?:run\s+|execute\s+)?git\s+/.test(clause) && /\b(?:implement|fix(?:es)?|apply|refactor|modify|edit|write|update|sua|viet|chinh)\b/.test(clause));
-  const reportArtifact = String(promptText).match(/(?:^|\s)((?:docs\/|reports\/)[A-Za-z0-9_./-]+\.(?:md|txt))(?=\s|[.,;:]|$)/)?.[1];
-  const documentation = !sourceOrder && !/\b(?:implement|fix|refactor|modify|edit|update|sua|chinh)\b/.test(actionable.join(' ')) && reportArtifact && actionable.some((clause) => /\b(?:write|create|save|viet|tao|luu)\b/.test(clause))
-    && /\b(?:report|bao cao|analysis|phan tich|document)\b/.test(text);
+  const scopedArtifact = String(promptText).match(/(?:^|\s)((?:docs\/|reports\/)[A-Za-z0-9_./-]+\.(?:md|txt))(?=\s|[.,;:]|$)/)?.[1];
+  // The scoped text is lowercased; keep the prompt's own casing so the artifact resolves on case-sensitive disks.
+  const reportArtifact = scopedArtifact && ([...rawPrompt.matchAll(/(?:docs|reports)\/[A-Za-z0-9_./-]+\.(?:md|txt)/gi)]
+    .map((match) => match[0]).find((candidate) => candidate.toLowerCase() === scopedArtifact) || scopedArtifact);
+  // DOCUMENTATION_OUTPUT only when EVERY actionable clause is doc-only (whitelist, fail safe): a clause naming a
+  // docs/ or reports/ .md/.txt file may carry only doc wording beside it; a clause naming none may contain only
+  // connector/doc-noun words. Any other word (a verb, a code/config/release/operation target) keeps the code or
+  // operation contract.
+  const DOC_PATH = /(?:^|\s)(?:docs|reports)\/[a-z0-9_./-]+\.(?:md|txt)\b/g;
+  const DOC_WORD = /^(?:a|an|the|this|that|these|those|new|full|short|brief|detailed|current|updated|final|draft|clear|concise|for|of|in|into|on|to|at|from|with|about|as|by|please|just|also|only|now|then|it|its|our|my|same|section|sections|report|reports|analysis|document|documents|documentation|doc|docs|plan|plans|planning|guide|guides|notes|note|design|spec|readme|changelog|runbook|summary|overview|proposal|roadmap|checklist|describe|describing|explain|explaining|document|documenting|summari[sz]e|summari[sz]ing|cover|covering|list|listing|record|recording|outline|outlining|write|create|save|draft|update|edit|revise|refresh|amend|viet|tao|luu|soan|lap|cap|nhat|chinh|sua doi|tai|lieu|ke|hoach|bao|cao|phan|tich|huong|dan|ghi|chu|cho|ve|vao|trong|cua|va|mot|cac|nhung|ban|moi|day|du|chi|tiet|v?\d+(?:\.\d+)*|[^a-z0-9]+)$/;
+  // An ordering noun (release/migration/deployment/rollout/upgrade) is prose only as the modifier of a doc noun
+  // ("release notes", "migration guide"); bare, it is an order ("…and release", "write the migration").
+  const DOC_NOUN = '(?:notes?|guides?|plans?|docs?|documents?|documentation|reports?|summary|overview|checklist|runbook|tai lieu|ke hoach|huong dan|ghi chu|bao cao)';
+  const docWordList = (fragment) => fragment
+    .replace(new RegExp(`\\b(?:release|migration|deployment|rollout|upgrade|trien khai|complete|comprehensive|thorough|step-by-step)\\s+(?=${DOC_NOUN}\\b)`, 'g'), ' ')
+    .replace(/\b(tai lieu|ke hoach|huong dan|bao cao)\s+(?:trien khai|nang cap|phat hanh|di chuyen)\b/g, '$1')
+    .split(/\s+/).filter(Boolean).every((word) => DOC_WORD.test(word.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')) || !/[a-z0-9]/.test(word));
+  const docWordsOnly = (fragment) => docWordList(fragment)
+    // A doc verb must name a doc noun: a bare "write"/"update" (its object neutralized, e.g. "write the fix") orders
+    // something unnamed and keeps the code contract.
+    && (!/\b(?:write|create|save|draft|update|edit|revise|refresh|amend|viet|tao|luu|soan|lap|cap nhat|chinh)\b/.test(fragment)
+      || /\b(?:reports?|analysis|documents?|documentation|docs?|plans?|planning|guides?|notes?|design|spec|readme|changelog|runbook|summary|overview|proposal|roadmap|checklist|tai lieu|ke hoach|bao cao|phan tich|huong dan|ghi chu)\b/.test(fragment));
+  // Free subject-matter prose is allowed only after a describe/explain lead ("to describe how to handle errors"),
+  // and only up to the next coordinator: whatever follows plus/once/as well as/parentheses/colon/dash must itself
+  // be doc words, so "describe X plus revert main" keeps the code contract.
+  const DESCRIBE_LEAD = /\b(?:describe|describing|explain|explaining|document|documenting|cover|covering|list|listing|summari[sz]e|summari[sz]ing|outline|outlining|record|recording|mo ta|giai thich)\b/;
+  const PROSE_BREAK = /\b(?:plus|as well as|along with|together with|once|after|before|also|first|afterwards|sau khi|truoc khi|dong thoi)\b|[()[\]{}&+:]|\s-\s/;
+  const INSPECTION_LEAD = /^[\s*+•>\d.)-]*(?:(?:please|just|hay|vui long|now|also|first)\s+)*(?:investigate|inspect|review|audit|analy[sz]e|check|debug|trace|look into|read|study|kiem tra|phan tich|dieu tra|tim hieu|xem)\b/;
+  const docOnly = actionable.length > 0 && actionable.every((clause) => {
+    const rest = clause.replace(DOC_PATH, ' ');
+    // A docs clause is whitelist-only (the path is its doc noun): every word before a describe/explain lead must be
+    // a doc word; after the lead, subject-matter prose is free up to the next coordinator, and each coordinated tail
+    // must again be doc words only ("update docs/x.md plus revert main", "…: revert main" keep the code contract).
+    if (rest !== clause) {
+      const lead = DESCRIBE_LEAD.exec(rest);
+      if (!lead) return docWordList(rest);
+      const [prose, ...tails] = rest.slice(lead.index).split(PROSE_BREAK);
+      return docWordList(rest.slice(0, lead.index)) && !NON_DOC_TARGET.test(prose) && tails.every((tail) => docWordList(tail));
+    }
+    // A read-only inspection clause ("investigate logs", "review the crash") feeds the report; it orders nothing.
+    // Every coordinated segment must itself be inspection-only or doc words only, so "investigate logs and write
+    // the fix" / "xem log roi cap nhat code" keep the code contract (write/update verbs are not in ACTION_VERB).
+    if (INSPECTION_LEAD.test(rest)) {
+      return rest.split(/\b(?:and|then|roi|va|sau do)\b|[,;:]/).every((segment) => (INSPECTION_LEAD.test(segment)
+        ? !ACTION_VERB.test(segment) && !/\b(?:write|create|update|edit|modify|cap nhat|viet|tao)\b/.test(segment)
+        : docWordsOnly(segment)));
+    }
+    return docWordsOnly(rest);
+  });
+  const documentation = docOnly && !sourceOrder && reportArtifact
+    && (actionable.some((clause) => clause.replace(DOC_PATH, ' ') !== clause && /\b(?:update|edit|modify|cap nhat|chinh)\b/.test(clause))
+      || (actionable.some((clause) => /\b(?:write|create|save|viet|tao|luu|soan|lap)\b/.test(clause))
+        && /\b(?:report|bao cao|analysis|phan tich|document(?:ation)?|tai lieu|ke hoach|plans?|guide|huong dan|notes|ghi chu|design|spec|readme|changelog|runbook)\b/.test(text.replace(/\S*\/\S*\.(?:md|txt)\b/g, ' '))));
   const hasOperationId = /\b[a-f0-9]{8}(?:[a-f0-9-]{0,28})\b/.test(text);
   const cronOperation = actionable.some((clause) => /\b(?:delete|remove|cancel|xoa|huy|ensure|dam bao)\b/.test(clause)
     && /\bcron\b|scheduled\s+(?:cron\s+)?(?:task|job)|tac vu\s+(?:cron|dinh ky)/.test(clause))
@@ -698,7 +752,9 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
   // bookkeeping next to the report it closes; it is not an ordered history operation with a remote proof.
   const statusWrapUp = /^[\s*+•>\d.)-]*(?:(?:please|hay|vui long)\s+)*(?:check|status|report|show|summari[sz]e|kiem tra|bao cao)\b/.test(actionable[0] || '')
     && actionable.some((clause) => /^[\s*+•>\d.)-]*(?:report|bao cao)\s*$/.test(clause));
-  const runtimeClause = (clause) => !operationNotOrdered(clause) && /(?<!\b(?:process|crash|hard|soft|graceful|after|upon|during|across|following)\s)\b(?:restart|redeploy|deploy|khoi dong lai|trien khai\s+(?:len\s+)?(?:service|server|production|prod|staging|dich vu|may chu|moi truong))\b/.test(clause)
+  // File-path tokens name artifacts, not orders: "docs/plans/deploy.md" is not a deploy order.
+  const unpathed = (clause) => clause.replace(/[a-z0-9_.-]*\/[a-z0-9_./-]*|[a-z0-9_-]+\.(?:md|txt)\b/g, ' ');
+  const runtimeClause = (clause) => !operationNotOrdered(clause) && /(?<!\b(?:process|crash|hard|soft|graceful|after|upon|during|across|following)\s)\b(?:restart|redeploy|deploy|khoi dong lai|trien khai\s+(?:len\s+)?(?:service|server|production|prod|staging|dich vu|may chu|moi truong))\b/.test(unpathed(clause))
     && !/\.[cm]?[jt]sx?\b/.test(clause) && !/\bgit\b/.test(clause);
   const runtimeOperation = actionable.some(runtimeClause);
   // Only a PURE status wrap-up drops its bare commit; one that also orders a deploy keeps the git goal.

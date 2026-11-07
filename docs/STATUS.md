@@ -1,5 +1,11 @@
 # STATUS — current checkpoint · Freshness
 
+## 3.4.79 RELEASE CANDIDATE — 2026-11-07 (queue lifecycle + doc-only contract) · NOT SHIPPED
+
+- Superseded/stale queued blueprints are excluded only with proven provenance (`QueueSupersededBy: archive:cycle-NN | queue:<slug>`); invalid metadata fails closed. Read-only `resumable-run.mjs queue-status`.
+- Plan/doc-only prompts owe only the written docs artifact; code/deploy/publish obligations unchanged.
+- Awaiting explicit owner authorization for commit/push → GitHub Release → npm publish. Consumer notes: `docs/release/3.4.79-QUEUE-LIFECYCLE-MIGRATION.md`.
+
 ## 3.4.78 SHIPPED — 2026-11-06 (RC4 delayed /loop wakeup)
 
 - Fix: an unconsumed same-session `scheduled_task_fire` (no later `scheduledFireId` reference, ≤6h, prompt match) behind a busy turn is wakeup provenance → previous task carried; read-only fire = coordination. Commit 26c0940b, tag/GitHub Release v3.4.78, npm latest 3.4.78 (gitHead 26c0940b, shasum a969dc73, 738 files, 11,287,041 unpacked); registry tarball byte-identical to the reviewed tree (fingerprint d28f73af…45aa).

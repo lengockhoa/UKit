@@ -173,6 +173,13 @@ the document into a LEDGER, a bounded task set and a queue, and never implements
   first), `QueueDrain: separate-backlog` and `QueueSource: <R-IDs/epics>`; `/ukit:handoff-fullstack`
   reports such a blueprint as `Backlog: <slug>` and never folds it into the current cycle; it drains
   only when the human names the slug (one blueprint per invocation).
+- **Queue root:** always write blueprints under `docs/AI_HANDOFF/queued/` (canonical). If a legacy
+  `docs/AI_HANDOFF/queue/` directory also exists, report it as a diagnostic in the planner report;
+  never move, merge or migrate it automatically.
+- **Retiring a blueprint:** a blueprint that is already delivered or replaced is marked, not deleted:
+  `QueueIntent: superseded|stale` + `QueueSupersededBy: archive:cycle-NN[, …] | queue:<slug>`. The
+  runtime verifies that provenance and fails closed (the blueprint keeps counting) when it cannot;
+  see `docs/AI_HANDOFF/queued/README.md`.
 
 Model split on Claude Code: haiku/`unic-lite` gathers, opus/`unic-smart` decides, and
 sonnet/`unic-code` implements later; omp maps these to `@smol`/`@slow`/`@default`.

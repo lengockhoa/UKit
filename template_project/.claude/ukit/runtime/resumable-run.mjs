@@ -1499,6 +1499,17 @@ async function main() {
     if (!result.ok) process.exitCode = 3;
     return;
   }
+  if (command === 'queue-status') {
+    // Read-only queued/ lifecycle inventory (eligible / excluded / invalid) — the same classifier
+    // the Stop gate uses. Lazy import: the coordinator is only needed for this command.
+    const { classifyQueuedBlueprints, parseScopeQueue } = await import(new URL('./stop-coordinator.mjs', import.meta.url).href);
+    const qflags = parseCliFlags([taskId, ...rest].filter((v) => v !== undefined));
+    const scope = typeof qflags.scope === 'string' ? parseScopeQueue(qflags.scope) : null;
+    const result = await classifyQueuedBlueprints(projectRoot, { scope });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (!result.ok) process.exitCode = 3;
+    return;
+  }
   if ((command === 'claim' || command === 'release') && taskId) {
     // Main-agent participation in the existing claim registry (no second scheduler): the
     // orchestrator that must run a task itself claims it first; the guard honours `main:<session>`.
@@ -1532,6 +1543,7 @@ async function main() {
   process.stderr.write(
     'usage: resumable-run.mjs read <projectRoot> <taskId> [--boundary <id>]\n'
     + '       resumable-run.mjs archive-cycle <projectRoot> <NN>\n'
+    + '       resumable-run.mjs queue-status <projectRoot> [--scope <slug,slug|none>]\n'
     + '       resumable-run.mjs claim|release <projectRoot> <taskId> --owner <main:session> [--cycle <NN>] [--generation <N>]\n'
     + '       resumable-run.mjs suspend <projectRoot> <taskId> [--boundary <id>] '
     + '[--phase <phase>] [--next <action>] [--completed <a,b,...>]\n',

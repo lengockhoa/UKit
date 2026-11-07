@@ -899,26 +899,410 @@ export function parseScopeQueue(value) {
 // never "nothing left").
 // `scope` (optional Set from parseScopeQueue): when given, only the frozen slugs count, so a
 // blueprint queued after the run froze its scope never extends that run. null = legacy, all count.
+// Returns eligible pending slugs PLUS slugs whose queue metadata is invalid (fail closed: an
+// unprovable stale/superseded claim is never "nothing left"). Unreadable backlog → null.
 export async function pendingQueuedBlueprints(runRoot, scope = null) {
-  const dir = path.join(runRoot, 'docs', 'AI_HANDOFF', 'queued');
+  const result = await classifyQueuedBlueprints(runRoot, { scope });
+  if (!result.ok) return null;
+  return [...result.eligiblePendingHandoffs, ...result.invalidOrBlockedHandoffs.map((x) => x.slug)].sort();
+}
+
+// ─── Queued blueprint lifecycle (stale / superseded detection) ─────────────
+// A queued/<slug>/ package is classified from its HANDOFF.md header only; nothing is moved,
+// archived or rewritten (read-only discovery). States:
+//   pending           — no QueueIntent (legacy / mandatory overflow): consumable, counts.
+//   deliberate-future — separate backlog, never counts (existing contract).
+//   superseded|stale  — `QueueIntent: superseded|stale` + `QueueSupersededBy: <ref>[, <ref>...]`
+//                       with VERIFIED provenance; excluded with a reason.
+//   invalid           — malformed/unprovable metadata; counts as blocking with diagnostics.
+// ACTIVE / BLOCKED / COMPLETED live in RUN.md + INDEX.md (the canonical lane) — a queued package
+// has no parallel state machine. A package is never auto-marked stale or done: exclusion needs
+// explicit owner/planner metadata AND evidence inside this project's docs/AI_HANDOFF/.
+// Reference grammar (no paths, so no traversal and no cross-project evidence):
+//   archive:cycle-NN — ARCHIVE/ (or legacy archive/) cycle with an 8-column INDEX snapshot in
+//                      which EVERY task of the package is terminal and its task file archived;
+//                      several archive refs may jointly cover a package split across cycles.
+//   queue:<slug>     — the obligation moved to another blueprint (still queued, or consumed
+//                      into ARCHIVE|archive/blueprints/<slug>); chains are followed, cycles and
+//                      self-references are invalid.
+const QUEUE_HEADER_CAP = 64 * 1024;
+const QUEUE_INTENTS = new Set(['deliberate-future', 'stale', 'superseded']);
+const QUEUE_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const QUEUE_REF_MAX = 8;
+const QUEUE_CHAIN_MAX = 16;
+const QUEUE_SCAN_BATCH = 32;
+
+/** Parse the Queue* header of a HANDOFF.md. Pure. */
+export function parseQueueHeader(text) {
+  const values = new Map();
+  const diagnostics = [];
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const m = line.match(/^(QueueIntent|QueueSupersededBy|QueueOrder):[ \t]*(.*)$/i);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    const raw = m[2].replace(/\s+#.*$/, '').trim();
+    const value = key === 'queueintent' ? raw.toLowerCase() : raw;
+    if (values.has(key) && values.get(key) !== value) diagnostics.push(`conflicting ${m[1]} lines`);
+    else values.set(key, value);
+  }
+  const intentRaw = values.get('queueintent');
+  // First token decides (the legacy matcher accepted `deliberate-future (note)` too).
+  const intent = intentRaw === undefined ? null : (intentRaw.match(/^[A-Za-z-]+/)?.[0] || intentRaw).toLowerCase();
+  const supersededBy = values.get('queuesupersededby') ?? null;
+  const orderRaw = values.get('queueorder');
+  const order = orderRaw !== undefined && /^\d{1,9}$/.test(orderRaw) ? Number(orderRaw) : null;
+  if (intent !== null && !QUEUE_INTENTS.has(intent)) diagnostics.push(`unknown QueueIntent "${intentRaw.slice(0, 40)}"`);
+  if (supersededBy !== null && intent !== 'stale' && intent !== 'superseded') {
+    diagnostics.push('QueueSupersededBy requires QueueIntent: stale|superseded');
+  }
+  if ((intent === 'stale' || intent === 'superseded') && !supersededBy) {
+    diagnostics.push(`QueueIntent: ${intent} requires QueueSupersededBy evidence (archive:cycle-NN or queue:<slug>)`);
+  }
+  return { intent, supersededBy, order, diagnostics };
+}
+
+/** Parse a QueueSupersededBy value into typed references. Pure. */
+export function parseSupersessionRefs(value, selfSlug = '') {
+  const diagnostics = [];
+  const refs = [];
+  const seen = new Set();
+  const parts = String(value ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 0) diagnostics.push('QueueSupersededBy is empty');
+  if (parts.length > QUEUE_REF_MAX) diagnostics.push(`QueueSupersededBy lists more than ${QUEUE_REF_MAX} references`);
+  for (const part of parts.slice(0, QUEUE_REF_MAX)) {
+    const arch = part.match(/^archive:cycle-(\d{1,6})$/i);
+    const queue = part.match(/^queue:(.+)$/i);
+    if (arch) {
+      const num = String(Number(arch[1]));
+      if (!seen.has(`a:${num}`)) refs.push({ kind: 'archive', num, label: part });
+      seen.add(`a:${num}`);
+    } else if (queue && QUEUE_SLUG_RE.test(queue[1])) {
+      if (queue[1] === selfSlug) diagnostics.push(`QueueSupersededBy references itself (${part})`);
+      else if (!seen.has(`q:${queue[1]}`)) refs.push({ kind: 'queue', slug: queue[1], label: part });
+      seen.add(`q:${queue[1]}`);
+    } else {
+      diagnostics.push(`unsupported QueueSupersededBy reference "${part.slice(0, 60)}" (expected archive:cycle-NN or queue:<slug>; paths are never accepted)`);
+    }
+  }
+  const kinds = new Set(refs.map((r) => r.kind));
+  if (kinds.size > 1) diagnostics.push('QueueSupersededBy mixes archive: and queue: references');
+  if (refs.filter((r) => r.kind === 'queue').length > 1) diagnostics.push('QueueSupersededBy names more than one replacement blueprint');
+  return { refs, diagnostics };
+}
+
+async function readHeadUtf8(file, cap) {
+  const handle = await fs.open(file, 'r');
+  try {
+    const buf = Buffer.alloc(cap);
+    const { bytesRead } = await handle.read(buf, 0, cap, 0);
+    return buf.subarray(0, bytesRead).toString('utf8');
+  } finally {
+    await handle.close();
+  }
+}
+
+function insideDir(child, parent) {
+  const rel = path.relative(parent, child);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+// Archive cycle directories keyed by numeric cycle, across ARCHIVE/ and legacy archive/
+// (realpath de-duplicated, like evalFinalizedCycles). Unreadable → { ok:false }.
+async function listArchiveCycles(aiRoot) {
+  const byNum = new Map();
+  const seen = new Set();
+  for (const spelling of ['ARCHIVE', 'archive']) {
+    const base = path.join(aiRoot, spelling);
+    try {
+      const real = await fs.realpath(base);
+      if (seen.has(real)) continue;
+      seen.add(real);
+      for (const entry of await fs.readdir(base, { withFileTypes: true })) {
+        const m = entry.name.match(/^cycle-(\d+)$/);
+        if (!m) continue;
+        const num = String(Number(m[1]));
+        if (!byNum.has(num)) byNum.set(num, []);
+        byNum.get(num).push({ name: entry.name, dir: path.join(base, entry.name), symlink: entry.isSymbolicLink() });
+      }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') return { ok: false, byNum };
+    }
+  }
+  return { ok: true, byNum };
+}
+
+// Load one archive cycle as supersession evidence. Fails closed (diagnostic) on anything a
+// partial, foreign or tampered archive could produce.
+async function loadArchiveEvidence(ctx, num) {
+  const listing = await ctx.archiveListing();
+  if (!listing.ok) return { diag: 'archive history unreadable' };
+  const matches = listing.byNum.get(num) || [];
+  if (matches.length === 0) return { diag: `archive cycle-${num} not found` };
+  if (matches.length > 1) return { diag: `archive cycle-${num} is ambiguous (${matches.map((m) => m.name).join(', ')})` };
+  const cycle = matches[0];
+  if (cycle.symlink) return { diag: `archive ${cycle.name} is a symlink (evidence must live in this project)` };
+  try {
+    const real = await fs.realpath(cycle.dir);
+    if (!insideDir(real, ctx.aiReal)) return { diag: `archive ${cycle.name} resolves outside docs/AI_HANDOFF` };
+    const files = await fs.readdir(cycle.dir, { withFileTypes: true });
+    const snap = files.find((f) => f.name === 'INDEX.md');
+    if (!snap || !snap.isFile()) {
+      return { diag: `archive ${cycle.name} has no INDEX snapshot regular file (a partial archive cannot prove the package)` };
+    }
+    const raw = await fs.readFile(path.join(cycle.dir, 'INDEX.md'), 'utf8');
+    const header = raw.match(/^#\s*Archived INDEX snapshot \(cycle[- ]?(\d+)\)/im);
+    if (header && String(Number(header[1])) !== num) {
+      return { diag: `archive ${cycle.name} INDEX snapshot is labelled cycle ${header[1]}` };
+    }
+    const snapshot = parseIndexStatuses(raw);
+    if (snapshot === null) return { diag: `archive ${cycle.name} INDEX snapshot malformed (expected ${INDEX_TASK_COLUMNS}-column rows)` };
+    if (snapshot.size === 0) return { diag: `archive ${cycle.name} INDEX snapshot has no task rows` };
+    const taskFiles = new Set(files.filter((f) => f.isFile() && /^TASK-[\w.-]+\.md$/i.test(f.name))
+      .map((f) => f.name.replace(/\.md$/i, '').toUpperCase()));
+    const ids = new Set([...snapshot.keys()].map(goalTaskId));
+    const graph = buildSupersessionGraph(snapshot.entries.map((e) => ({ id: e.id, cls: classifyTaskStatus(e.status, e.id, ids), successors: e.successors })));
+    const covers = (id) => {
+      if (!taskFiles.has(id)) return false;
+      const cls = classifyTaskStatus(snapshot.get(id) || '', id, ids);
+      return cls === 'delivered' || (cls === 'cancelled-grounded' && groundedCancellationResolved(id, graph));
+    };
+    return { name: cycle.name, covers };
+  } catch {
+    return { diag: `archive ${cycle.name} unreadable` };
+  }
+}
+
+// Task ids a package owns: tasks/TASK-*.md files plus TASK rows of its draft INDEX.md.
+async function packageTaskIds(pkgDir) {
+  const ids = new Set();
+  try {
+    for (const f of await fs.readdir(path.join(pkgDir, 'tasks'), { withFileTypes: true })) {
+      if (f.isFile() && /^TASK-[\w.-]+\.md$/i.test(f.name)) ids.add(f.name.replace(/\.md$/i, '').toUpperCase());
+    }
+  } catch (error) {
+    if (error?.code !== 'ENOENT') return null;
+  }
+  try {
+    const idx = await readHeadUtf8(path.join(pkgDir, 'INDEX.md'), QUEUE_HEADER_CAP * 4);
+    for (const m of idx.matchAll(/^\|\s*(TASK-[\w.-]+)\s*\|/gim)) ids.add(m[1].toUpperCase());
+  } catch (error) {
+    if (error?.code !== 'ENOENT') return null;
+  }
+  return ids;
+}
+
+// Local (single-package) classification: header + archive evidence. queue: refs are
+// resolved afterwards over the whole inventory.
+async function classifyQueuedPackage(ctx, entry) {
+  const slug = entry.name;
+  const item = { slug, state: 'pending', intent: null, order: null, supersededBy: null, reasons: [], diagnostics: [], refs: [] };
+  if (entry.isSymbolicLink()) {
+    item.state = 'invalid';
+    item.diagnostics.push('queued package is a symlink (packages must live in this project)');
+    return item;
+  }
+  const pkgDir = path.join(ctx.queuedDir, slug);
+  let header = '';
+  try {
+    const st = await fs.lstat(path.join(pkgDir, 'HANDOFF.md'));
+    if (!st.isFile()) throw Object.assign(new Error('not a regular file'), { code: 'ENOTFILE' });
+    header = await readHeadUtf8(path.join(pkgDir, 'HANDOFF.md'), QUEUE_HEADER_CAP);
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      item.reasons.push('no HANDOFF.md: legacy fold-in blueprint');
+      return item;
+    }
+    item.state = 'invalid';
+    item.diagnostics.push(error?.code === 'ENOTFILE' ? 'HANDOFF.md is not a regular file' : 'HANDOFF.md unreadable');
+    return item;
+  }
+  const parsed = parseQueueHeader(header);
+  Object.assign(item, { intent: parsed.intent, order: parsed.order, supersededBy: parsed.supersededBy });
+  if (parsed.diagnostics.length > 0) {
+    item.state = 'invalid';
+    item.diagnostics.push(...parsed.diagnostics);
+    return item;
+  }
+  if (parsed.intent === null) {
+    item.reasons.push('no QueueIntent: consumable blueprint');
+    return item;
+  }
+  if (parsed.intent === 'deliberate-future') {
+    item.state = 'deliberate-future';
+    item.reasons.push(`deliberate-future backlog${parsed.order !== null ? ` (QueueOrder ${parsed.order})` : ''}`);
+    return item;
+  }
+  const { refs, diagnostics } = parseSupersessionRefs(parsed.supersededBy, slug);
+  if (diagnostics.length > 0) {
+    item.state = 'invalid';
+    item.diagnostics.push(...diagnostics);
+    return item;
+  }
+  item.refs = refs;
+  item.state = parsed.intent;
+  if (refs[0]?.kind === 'archive') {
+    const ids = await packageTaskIds(pkgDir);
+    if (ids === null) {
+      item.state = 'invalid';
+      item.diagnostics.push('package tasks unreadable');
+      return item;
+    }
+    if (ids.size === 0) {
+      item.state = 'invalid';
+      item.diagnostics.push('package declares no TASK ids, so archive coverage cannot be proven');
+      return item;
+    }
+    const evidence = [];
+    for (const ref of refs) {
+      const ev = await ctx.archive(ref.num);
+      if (ev.diag) item.diagnostics.push(ev.diag);
+      else evidence.push(ev);
+    }
+    if (item.diagnostics.length > 0) {
+      item.state = 'invalid';
+      return item;
+    }
+    const missing = [...ids].sort().filter((id) => !evidence.some((ev) => ev.covers(id)));
+    if (missing.length > 0) {
+      item.state = 'invalid';
+      item.diagnostics.push(`archive evidence (${evidence.map((e) => e.name).join(', ')}) does not prove ${missing.length}/${ids.size} package task(s) delivered: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', …' : ''}`);
+      return item;
+    }
+    item.reasons.push(`${parsed.intent}: all ${ids.size} task(s) proven delivered in ${evidence.map((e) => e.name).join(', ')}`);
+  }
+  return item;
+}
+
+async function consumedBlueprintExists(ctx, slug) {
+  for (const spelling of ['ARCHIVE', 'archive']) {
+    const dir = path.join(ctx.aiRoot, spelling, 'blueprints', slug);
+    try {
+      const st = await fs.lstat(dir);
+      if (st.isDirectory() && insideDir(await fs.realpath(dir), ctx.aiReal)) return true;
+    } catch { /* absent here */ }
+  }
+  return false;
+}
+
+// Follow a queue: chain to the package that now carries the obligation.
+// → { carrier: item|null (null = consumed into archive/blueprints), diag? }
+async function resolveQueueChain(ctx, byslug, start) {
+  const trail = [start.slug];
+  let cur = start;
+  for (let hop = 0; hop < QUEUE_CHAIN_MAX; hop += 1) {
+    const target = cur.refs[0].slug;
+    if (trail.includes(target)) return { diag: `supersession cycle: ${[...trail, target].join(' → ')}` };
+    trail.push(target);
+    const next = byslug.get(target);
+    if (!next) {
+      return (await consumedBlueprintExists(ctx, target))
+        ? { carrier: null }
+        : { diag: `replacement queue:${target} not found in queued/ or archive/blueprints/` };
+    }
+    if (next.state === 'invalid' && next.refs.length === 0) return { diag: `replacement queue:${target} has invalid queue metadata` };
+    if (next.refs[0]?.kind !== 'queue') {
+      return next.state === 'invalid' ? { diag: `replacement queue:${target} has invalid queue metadata` } : { carrier: next };
+    }
+    cur = next;
+  }
+  return { diag: `supersession chain longer than ${QUEUE_CHAIN_MAX} hops` };
+}
+
+/**
+ * Read-only inventory of docs/AI_HANDOFF/queued/. `scope` = Set from parseScopeQueue (null =
+ * legacy, all in scope). Never throws; unreadable queue root → ok:false.
+ * @returns {Promise<{ ok: boolean, allKnownHandoffs: object[], eligiblePendingHandoffs: string[],
+ *   excludedWithReasons: {slug:string,state:string,reason:string}[],
+ *   invalidOrBlockedHandoffs: {slug:string,diagnostics:string[]}[], warnings: string[], diagnostics: string[] }>}
+ */
+export async function classifyQueuedBlueprints(runRoot, { scope = null } = {}) {
+  const aiRoot = path.join(runRoot, 'docs', 'AI_HANDOFF');
+  const queuedDir = path.join(aiRoot, 'queued');
+  const result = { ok: true, allKnownHandoffs: [], eligiblePendingHandoffs: [], excludedWithReasons: [], invalidOrBlockedHandoffs: [], warnings: [], diagnostics: [] };
+  try {
+    const legacy = await fs.lstat(path.join(aiRoot, 'queue'));
+    if (legacy.isDirectory()) {
+      result.diagnostics.push('docs/AI_HANDOFF/queue/ exists: only queued/ is the canonical queue root; queue/ packages are not counted and are never migrated automatically');
+    }
+  } catch { /* no legacy root */ }
   let entries;
   try {
-    entries = await fs.readdir(dir, { withFileTypes: true });
+    entries = await fs.readdir(queuedDir, { withFileTypes: true });
   } catch (error) {
-    return error?.code === 'ENOENT' ? [] : null;
+    if (error?.code === 'ENOENT') return result;
+    result.ok = false;
+    result.diagnostics.push('docs/AI_HANDOFF/queued/ unreadable');
+    return result;
   }
-  const pending = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    if (scope && !scope.has(entry.name)) continue;
-    let header = '';
-    try {
-      header = await fs.readFile(path.join(dir, entry.name, 'HANDOFF.md'), 'utf8');
-    } catch { /* a blueprint without HANDOFF.md uses the legacy fold-in behaviour */ }
-    if (/^QueueIntent:\s*deliberate-future\b/im.test(header)) continue;
-    pending.push(entry.name);
+  let aiReal = aiRoot;
+  try { aiReal = await fs.realpath(aiRoot); } catch { /* keep lexical root */ }
+  let listingPromise = null;
+  const archiveCache = new Map();
+  const ctx = {
+    aiRoot, aiReal, queuedDir,
+    archiveListing: () => (listingPromise ??= listArchiveCycles(aiRoot)),
+    archive: (num) => {
+      if (!archiveCache.has(num)) archiveCache.set(num, loadArchiveEvidence(ctx, num));
+      return archiveCache.get(num);
+    },
+  };
+  const packages = entries.filter((e) => e.isDirectory() || e.isSymbolicLink()).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const items = [];
+  for (let i = 0; i < packages.length; i += QUEUE_SCAN_BATCH) {
+    items.push(...await Promise.all(packages.slice(i, i + QUEUE_SCAN_BATCH).map((e) => classifyQueuedPackage(ctx, e))));
   }
-  return pending.sort();
+  const byslug = new Map(items.map((it) => [it.slug, it]));
+  for (const item of items) {
+    if (item.refs[0]?.kind !== 'queue' || item.state === 'invalid') continue;
+    const { carrier, diag } = await resolveQueueChain(ctx, byslug, item);
+    if (diag) {
+      item.state = 'invalid';
+      item.diagnostics.push(diag);
+    } else if (carrier && carrier.state === 'deliberate-future') {
+      // Mandatory work must not be retired into a backlog that never blocks a run.
+      item.state = 'invalid';
+      item.diagnostics.push(`replacement queue:${carrier.slug} is deliberate-future backlog; it cannot carry a mandatory obligation (cite archive evidence or a pending replacement)`);
+    } else if (carrier && carrier.state === 'pending' && scope && scope.has(item.slug) && !scope.has(carrier.slug)) {
+      item.state = 'invalid';
+      item.diagnostics.push(`obligation moved to queue:${carrier.slug}, which is outside the frozen ScopeQueue (add it to ScopeQueue or cite archive evidence)`);
+    } else {
+      item.reasons.push(`${item.state}: obligation carried by ${carrier ? `queue:${carrier.slug} (${carrier.state})` : `consumed blueprint ${item.refs[0].slug}`}`);
+    }
+  }
+  for (const item of items) {
+    const inScope = !scope || scope.has(item.slug);
+    item.inScope = inScope;
+    const { refs, ...pub } = item;
+    pub.supersededByRefs = refs.map((r) => r.label);
+    result.allKnownHandoffs.push(pub);
+    if (!inScope) {
+      result.excludedWithReasons.push({ slug: item.slug, state: item.state, reason: 'outside the frozen ScopeQueue' });
+      continue;
+    }
+    if (item.state === 'pending') result.eligiblePendingHandoffs.push(item.slug);
+    else if (item.state === 'invalid') result.invalidOrBlockedHandoffs.push({ slug: item.slug, diagnostics: item.diagnostics });
+    else {
+      result.excludedWithReasons.push({ slug: item.slug, state: item.state, reason: item.reasons.join('; ') });
+      if (scope && (item.state === 'stale' || item.state === 'superseded')) {
+        result.warnings.push(`ScopeQueue selects ${item.slug}, but it is ${item.state} (${item.supersededBy}); it will not be consumed`);
+      }
+    }
+  }
+  return result;
+}
+
+/** One-line summary of what keeps a run-all backlog open (for block reasons). */
+export function describeQueuedBacklog(result, limit = 5) {
+  const parts = [];
+  const eligible = result.eligiblePendingHandoffs;
+  if (eligible.length > 0) parts.push(`${eligible.length} queued blueprint(s) remain: ${eligible.slice(0, limit).join(', ')}.`);
+  const invalid = result.invalidOrBlockedHandoffs;
+  if (invalid.length > 0) {
+    parts.push(`${invalid.length} queued blueprint(s) have invalid stale/superseded metadata and still count (fail closed): ${invalid.slice(0, limit).map((x) => `${x.slug} [${x.diagnostics.join('; ')}]`).join(', ')}.`);
+  }
+  const excluded = result.excludedWithReasons.filter((x) => x.state === 'stale' || x.state === 'superseded');
+  if (excluded.length > 0) parts.push(`Excluded (verified ${excluded.length > 1 ? 'stale/superseded' : excluded[0].state}): ${excluded.slice(0, limit).map((x) => x.slug).join(', ')}.`);
+  return parts.join(' ');
 }
 
 // ─── Exit predicate (mechanic #7 — exit-predicate-first loop) ─────────────
@@ -1131,9 +1515,11 @@ async function evalFinalizedCycles(projectRoot, goalScope, scopeQueue = '', cycl
   if (total === 0) return { pass: false, detail: 'INDEX.md has no task rows' };
   if (failing.length > 0) return { pass: false, detail: `archived task not done: ${failing.join(', ')}` };
   if (String(goalScope).toLowerCase() === 'run-all') {
-    const remaining = await pendingQueuedBlueprints(projectRoot, parseScopeQueue(scopeQueue));
-    if (!Array.isArray(remaining)) return { pass: false, detail: 'queued backlog unreadable' };
-    if (remaining.length > 0) return { pass: false, detail: `queued blueprint(s) remain: ${remaining.join(', ')}` };
+    const backlog = await classifyQueuedBlueprints(projectRoot, { scope: parseScopeQueue(scopeQueue) });
+    if (!backlog.ok) return { pass: false, detail: 'queued backlog unreadable' };
+    if (backlog.eligiblePendingHandoffs.length > 0 || backlog.invalidOrBlockedHandoffs.length > 0) {
+      return { pass: false, detail: describeQueuedBacklog(backlog) };
+    }
   }
   return { pass: true, detail: `${total} archived task(s) done, index finalized` };
 }
@@ -1947,9 +2333,14 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
       // Header-only INDEX = this CYCLE is finalized, not necessarily the GOAL: a run-all goal
       // continues while consumable queued blueprints remain (or the backlog is unreadable).
       if (goalScope !== 'run-all') return { kind: 'none' };
-      const remaining = await pendingQueuedBlueprints(runRoot, parseScopeQueue(scopeQueue));
-      if (Array.isArray(remaining) && remaining.length === 0) return { kind: 'none' };
-      openNextCycle = { remaining };
+      const backlog = await classifyQueuedBlueprints(runRoot, { scope: parseScopeQueue(scopeQueue) });
+      if (backlog.ok && backlog.eligiblePendingHandoffs.length === 0 && backlog.invalidOrBlockedHandoffs.length === 0) {
+        // Explicitly selected stale/superseded slugs are surfaced, never silently dropped.
+        return backlog.warnings.length > 0
+          ? { kind: 'advisory', systemMessage: `[ukit-stop-coordinator] ${backlog.warnings.slice(0, 5).join(' | ')}` }
+          : { kind: 'none' };
+      }
+      openNextCycle = { backlog };
     } else {
       effectivePredicate = 'all(index:all-done)';
       predicateIsDefault = true;
@@ -1962,18 +2353,25 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
   // transcript, latest intent is not fullstack" releases; unknown (null) keeps
   // the block, so a real run is never released by a lost read.
   if (terminal === 'done' && openNextCycle) {
-    const names = openNextCycle.remaining;
+    const { backlog } = openNextCycle;
+    const invalidOnly = backlog.ok && backlog.eligiblePendingHandoffs.length === 0;
     return {
       kind: 'block',
       reason: [
         'UKit run-all goal: this cycle is finalized but the GOAL is not complete — ',
-        names === null
+        !backlog.ok
           ? 'the queued backlog (docs/AI_HANDOFF/queued/) could not be read, so remaining work is unknown, not zero.'
-          : `${names.length} queued blueprint(s) remain: ${names.slice(0, 5).join(', ')}.`,
+          : describeQueuedBacklog(backlog),
         '',
-        'CONTINUE IMMEDIATELY: open the next cycle — fold the next queued blueprint into',
-        'INDEX.md / tasks/ (P2), set `Phase:` to a live phase, and execute it. Archive each',
-        'consumed blueprint to archive/blueprints/. Set `Phase: blocked` only for a real external blocker.',
+        ...(invalidOnly
+          ? ['RECONCILE: each listed blueprint claims stale/superseded but its provenance is unproven.',
+            'Either fix its HANDOFF.md (`QueueSupersededBy: archive:cycle-NN` covering EVERY package task,',
+            'or `queue:<slug>` naming the replacement), or fold it in as real work. Never archive or',
+            'delete it to silence this; set `Phase: blocked` if the owner must decide.']
+          : ['CONTINUE IMMEDIATELY: open the next cycle — fold the next queued blueprint into',
+            'INDEX.md / tasks/ (P2), set `Phase:` to a live phase, and execute it. Archive each',
+            'consumed blueprint to archive/blueprints/. Set `Phase: blocked` only for a real external blocker.']),
+        ...backlog.diagnostics.map((d) => `Note: ${d}`),
       ].join('\n').replace('— \n', '— '),
     };
   }

@@ -358,6 +358,11 @@ work, not only the current plan:
    whose LEDGER rows are `deferred` carry that header. Mandatory overflow (`feasible`/`adapted`
    rows queued by create because the plan exceeded 10 tasks) is queued WITHOUT `QueueIntent`,
    so it is folded in here like any legacy blueprint and is never silently excluded.
+   A blueprint marked `QueueIntent: superseded|stale` with a verified `QueueSupersededBy:` provenance
+   (`archive:cycle-NN` covering every task, or `queue:<slug>`) is excluded as `Superseded: <slug>`;
+   unprovable metadata fails closed and the blueprint still counts — reconcile it (or set
+   `Phase: blocked` for an owner decision), never archive or delete it to silence the gate. Inspect
+   read-only with `node .claude/ukit/runtime/resumable-run.mjs queue-status <projectRoot>`.
    Backlog items do not count toward `index:all-done` / `ExitPredicate`, so they never block completion. Only
    an explicit slug in the invocation drains one (one blueprint per invocation). The
    create phase of this command applies the same advisor intake as `/ukit:handoff-create`
