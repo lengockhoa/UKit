@@ -46,6 +46,7 @@ function isolatedEnvFor(platform, home = tmpHome()) {
   if (platform === 'win32' && process.platform !== 'win32') {
     vars.APPDATA = path.join(home, 'AppData', 'Roaming');
     vars.LOCALAPPDATA = path.join(home, 'AppData', 'Local');
+    vars.CODEX_HOME = path.join(home, '.codex');
     delete vars.HOMEDRIVE;
     delete vars.HOMEPATH;
   }
@@ -108,9 +109,10 @@ describe('[SIMULATED] buildIsolatedEnv selects the right variables per OS', () =
     expect(vars.USERPROFILE).toBeUndefined();
   });
 
-  it('darwin only needs HOME (os.homedir() and ~/Documents derive from it)', () => {
+  it('darwin only needs HOME (+ CODEX_HOME, which Codex reads instead of ~/.codex)', () => {
     expect(buildIsolatedEnv('/var/folders/x/T/ukit-test-home-abc', 'darwin')).toEqual({
       HOME: '/var/folders/x/T/ukit-test-home-abc',
+      CODEX_HOME: '/var/folders/x/T/ukit-test-home-abc/.codex',
     });
   });
 });

@@ -15,6 +15,7 @@ import { runDecision } from './commands/decision.js';
 import { runSelfImproveCommand } from './commands/selfImprove.js';
 import { runVm } from './commands/vm.js';
 import { runMarkerStore } from './commands/markerStore.js';
+import { runAdvisor } from './commands/advisor.js';
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
 export async function runCli({ argv, packageRoot, projectRoot, packageVersion }) {
@@ -112,6 +113,11 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
+  if (command === 'advisor') {
+    await runAdvisor({ argv: commandArgv, packageVersion });
+    return;
+  }
+
   if (command === 'vm') {
     await runVm({ projectRoot, argv: commandArgv });
     return;
@@ -152,6 +158,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  self-improve       Run the automatic learn/tune/collect pass now (hooks run it)');
     console.log('  vm                 Agent VM driver (list/show/status/shadow-run/evidence)');
     console.log('  marker-store       Plan/apply the OMP bridge UNKNOWN marker-store migration (refuses unless writers are verified stopped)');
+    console.log('  advisor            Codex advisor: $ukit-advisor / ukit:advisor (status/install/uninstall)');
     console.log('  update             Upgrade the global UKit CLI to the latest version');
     console.log('  version            Show UKit version');
     console.log('');

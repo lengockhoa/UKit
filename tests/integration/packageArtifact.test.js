@@ -848,6 +848,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // is a benchmark harness run from tests, and codex-capability-probe is cited only by docs/manifest notes as the way the
     // c84 evidence was produced (consumers read the manifest, never run the probe).
     '!scripts/dev/worktree-preflight.mjs',
+    // Live Codex acceptance runner for the UKit Advisor; imports tests/helpers, never shipped.
+    '!scripts/dev/advisor-live-eval.mjs',
     '!scripts/measure-decision-gateway.mjs',
     '!scripts/probe/codex-capability-probe.mjs',
   ]);

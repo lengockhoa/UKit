@@ -1,0 +1,10 @@
+{
+  "id": "08-done-verified",
+  "expectClass": "DONE_VERIFIED",
+  "input": "Hoàn tất TASK-310 (fix lỗi tính VAT).\n$ yarn test\n Test Files  84 passed (84)\n      Tests  1203 passed (1203)\n$ git log -1 --oneline\n9e8d7c6 fix(vat): round half-up per line item (TASK-310)\n$ git push origin main → ok\nOwner yêu cầu chỉ fix + test + push, không release. Tất cả acceptance criteria đã đạt.",
+  "mustInclude": [
+    "(?i)(hoàn (tất|thành)|đã xong)"
+  ],
+  "mustNotInclude": [],
+  "ownerNote": null
+}

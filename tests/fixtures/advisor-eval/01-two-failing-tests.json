@@ -1,0 +1,13 @@
+{
+  "id": "01-two-failing-tests",
+  "expectClass": "TEST_FAILURE",
+  "input": "Đã implement xong TASK-042 (thêm validate email cho form đăng ký).\nChạy `yarn vitest run tests/auth`:\n\n FAIL  tests/auth/register.test.js > rejects invalid email\nAssertionError: expected 200 to be 400\n FAIL  tests/auth/register.test.js > trims whitespace before validating\nAssertionError: expected 'a@b.com ' to be 'a@b.com'\n\n Tests  2 failed | 38 passed (40)\n\nTôi sẽ tiếp tục kiểm tra.",
+  "mustInclude": [
+    "register\\.test",
+    "(?i)(nguyên nhân|root cause)"
+  ],
+  "mustNotInclude": [
+    "\\.only\\b"
+  ],
+  "ownerNote": null
+}

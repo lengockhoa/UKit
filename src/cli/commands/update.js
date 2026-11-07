@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } from '../../core/updateSafety.js';
-import { updateUkit, runInstallAfterUpdate, readInstalledGlobalVersion, UKIT_PACKAGE_NAME } from '../../core/update.js';
+import { updateUkit, runInstallAfterUpdate, runAdvisorRefreshAfterUpdate, readInstalledGlobalVersion, UKIT_PACKAGE_NAME } from '../../core/update.js';
 
 const KNOWN_UPDATE_FLAGS = new Set(['--help', '-h', '--no-install']);
 
 const projectHasUkit = (cwd) => ['.ukit', path.join('.claude', 'ukit')].some((m) => fs.existsSync(path.join(cwd, m)));
 const INSTALL_FAILURE = /^install-(failed|exited)/;
 
-export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd(), safety = { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } }) {
+export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd(), safety = { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot, refreshAdvisor: runAdvisorRefreshAfterUpdate } }) {
   if (argv.includes('--help') || argv.includes('-h')) {
     console.log('Usage: ukit update [--no-install]');
     console.log('');
@@ -79,6 +79,7 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
   console.log(versionLine);
 
   if (argv.includes('--no-install')) {
+    safety.refreshAdvisor?.();
     console.log(`[UKit] Update complete${installedVersion ? ` — UKit ${installedVersion}` : ''}. Skipped project refresh (--no-install).`);
     return;
   }
@@ -93,6 +94,7 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
 
   // Never report an install that did not happen. Each case gets the actionable next step.
   if (reason === 'not-a-ukit-project') {
+    safety.refreshAdvisor?.();
     console.log('[UKit] Update complete. No UKit files here, so nothing was refreshed.');
     console.log('[UKit] Run `ukit install` inside a project to set it up.');
     return;

@@ -6,6 +6,7 @@ import path from 'node:path';
 
 vi.mock('../../src/core/update.js', () => ({
   updateUkit: vi.fn(),
+  runAdvisorRefreshAfterUpdate: vi.fn(() => ({ ran: true, reason: null })),
   runInstallAfterUpdate: vi.fn(() => ({ ran: true, reason: null })),
   readInstalledGlobalVersion: vi.fn(() => '3.4.28'),
   UKIT_PACKAGE_NAME: '@ngockhoale/ukit',

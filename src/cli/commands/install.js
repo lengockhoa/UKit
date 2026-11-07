@@ -21,6 +21,7 @@ import {
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import path from 'node:path';
+import { formatCodexAdvisorReport } from '../../core/codexAdvisor.js';
 
 function getDeselectedAdapterKeys(optionalToolKeys) {
   const selected = new Set(optionalToolKeys);
@@ -351,6 +352,9 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
         `[UKit] User layer: seeded=${result.userLayer.seeded} kept=${result.userLayer.kept} (${result.userLayer.userRoot})`,
       );
     }
+  }
+  for (const line of formatCodexAdvisorReport(result.userLayer?.codexAdvisor)) {
+    console.log(`[UKit] ${line}`);
   }
 
   const providerNames = Object.keys(result.providerContext.providers);

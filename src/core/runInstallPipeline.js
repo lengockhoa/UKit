@@ -19,6 +19,7 @@ import { cleanupEmptyParents, copyFileSafe, removeFileOrLinkOnly, resolveProject
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig } from './runtimeConfig.js';
 import { buildUserPaths } from './userPaths.js';
+import { installCodexAdvisor } from './codexAdvisor.js';
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
@@ -351,6 +352,17 @@ async function runUserLayerPass({
   } catch (error) {
     userLayer.error = error?.message ?? String(error);
     console.warn(`[UKit] Warning: user-layer seeding skipped — ${userLayer.error}`);
+  }
+  // UKit Advisor for Codex ($ukit-advisor skill + `ukit:advisor` alias) — user-scoped,
+  // only when the Codex adapter is selected. Advisory like the rest of the pass.
+  const codexSelected = !selectedAdapterItemIds || selectedAdapterItemIds.includes('multi-codex-readme');
+  if (codexSelected) {
+    try {
+      userLayer.codexAdvisor = await installCodexAdvisor({ homeDir, packageVersion, dryRun });
+    } catch (error) {
+      userLayer.codexAdvisor = { error: error?.message ?? String(error) };
+      console.warn(`[UKit] Warning: Codex advisor setup skipped — ${userLayer.codexAdvisor.error}`);
+    }
   }
   return { userLayer, userRows };
 }

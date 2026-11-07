@@ -64,6 +64,9 @@ export function looksIsolated(candidate, { derived = false } = {}) {
 // Env vars that must point into the throwaway home for `platform`.
 export function buildIsolatedEnv(home, platform = process.platform) {
   const vars = { HOME: home };
+  // Codex reads its config/global AGENTS.md from $CODEX_HOME; an inherited value would
+  // let the Codex advisor installer reach the developer's real Codex home.
+  vars.CODEX_HOME = (platform === 'win32' ? path.win32 : path.posix).join(home, '.codex');
   if (platform === 'win32') {
     const w = path.win32;
     const { root } = w.parse(home);
@@ -145,6 +148,8 @@ export function assertIsolatedTestHome({
     if (realHome && value === realHome) fail(`${label} points at the real user home — test isolation failed`);
     if (!looksIsolated(value, { derived })) fail(`${label} (${value}) is not a temp dir — test isolation failed`);
   };
+
+  mustBeIsolated('CODEX_HOME', env.CODEX_HOME, { required: false, derived: true });
 
   if (platform === 'win32') {
     mustBeIsolated('USERPROFILE', env.USERPROFILE, { required: true });

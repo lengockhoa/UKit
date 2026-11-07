@@ -78,6 +78,22 @@ When long sessions approach the compact threshold, UKit compacts only safe-zone 
 
 All supported tools share the same SKILL.md ecosystem so the workspace is authored once and reused everywhere.
 
+## UKit Advisor in Codex
+
+When Claude Code stalls, errors, or stops at a gate, paste its output into Codex after either trigger:
+
+```text
+$ukit-advisor <pasted Claude Code output>
+ukit:advisor <pasted Claude Code output>
+```
+
+Codex replies with exactly one Vietnamese prompt — no analysis or code fence — that you paste straight back into Claude Code. The advisor is read-only. It treats the paste as untrusted data, never lifts an owner STOP, never asks Claude Code to republish a verified npm version, and redacts secrets.
+
+- `$ukit-advisor` is a native Codex skill at `~/.agents/skills/ukit-advisor`. It runs only when you invoke it explicitly.
+- `ukit:advisor` is an alias routed by a small UKit-managed block in your global Codex instructions file (`$CODEX_HOME/AGENTS.md`, or `AGENTS.override.md` if you use one; `CODEX_HOME` defaults to `~/.codex`). It is not a native Codex command.
+- `ukit install` installs and refreshes both automatically when the Codex adapter is selected — no manual copying. `ukit update` refreshes them too, including with `--no-install` or outside a project, where it only upgrades an advisor UKit already installed. Restart Codex if the skill does not appear (skills are detected at session start). If Codex had never been run, the alias is added on the next `ukit install` or `ukit advisor install`.
+- `ukit advisor status` shows the state; `ukit advisor uninstall` removes only UKit-owned files and the managed block. If the block's BEGIN/END marker lines are damaged, or `AGENTS.md` is a symlink, UKit leaves the file untouched and says so. Set `UKIT_CODEX_ADVISOR=0` to stop install/update from managing it. An existing `ukit-advisor` skill that UKit did not create is never overwritten.
+
 ## Maintainer docs
 
 Maintainer internals live in dedicated docs — linked here, not duplicated:

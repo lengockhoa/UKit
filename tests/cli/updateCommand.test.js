@@ -3,12 +3,13 @@ import { runUpdate } from '../../src/cli/commands/update.js';
 
 vi.mock('../../src/core/update.js', () => ({
   updateUkit: vi.fn(),
+  runAdvisorRefreshAfterUpdate: vi.fn(() => ({ ran: true, reason: null })),
   runInstallAfterUpdate: vi.fn(() => ({ ran: true, reason: null })),
   readInstalledGlobalVersion: vi.fn(() => '9.9.9'),
   UKIT_PACKAGE_NAME: '@ngockhoale/ukit',
 }));
 
-import { updateUkit, runInstallAfterUpdate, readInstalledGlobalVersion } from '../../src/core/update.js';
+import { updateUkit, runInstallAfterUpdate, runAdvisorRefreshAfterUpdate, readInstalledGlobalVersion } from '../../src/core/update.js';
 
 const base = { packageVersion: '1.6.2' };
 
@@ -57,6 +58,17 @@ describe('runUpdate — auto-install after update', () => {
     });
     await runUpdate({ ...base, argv: [] });
     expect(order).toEqual(['update', 'install']);
+  });
+
+  it('--no-install still refreshes the user-level Codex advisor with the new CLI', async () => {
+    await runUpdate({ ...base, argv: ['--no-install'] });
+    expect(runAdvisorRefreshAfterUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('a project refresh does not double-refresh the advisor (install already does it)', async () => {
+    await runUpdate({ ...base, argv: [], cwd: process.cwd() });
+    expect(runInstallAfterUpdate).toHaveBeenCalledOnce();
+    expect(runAdvisorRefreshAfterUpdate).not.toHaveBeenCalled();
   });
 
   it('--no-install upgrades the CLI but skips the project refresh', async () => {

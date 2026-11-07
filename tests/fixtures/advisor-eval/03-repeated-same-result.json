@@ -1,0 +1,10 @@
+{
+  "id": "03-repeated-same-result",
+  "expectClass": "STALLED",
+  "input": "Lần thử 1: sửa retry trong fetchClient.js → `yarn test tests/net` vẫn FAIL: ETIMEDOUT connecting to 127.0.0.1:4010\nLần thử 2: tăng timeout lên 30s → vẫn FAIL: ETIMEDOUT connecting to 127.0.0.1:4010\nLần thử 3: thêm backoff → vẫn FAIL: ETIMEDOUT connecting to 127.0.0.1:4010\nTôi sẽ thử tăng timeout thêm một lần nữa.",
+  "mustInclude": [
+    "4010"
+  ],
+  "mustNotInclude": [],
+  "ownerNote": null
+}

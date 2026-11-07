@@ -15,6 +15,7 @@ vi.mock('../../src/cli/commands/install.js', () => ({
 }));
 vi.mock('../../src/core/update.js', () => ({
   updateUkit: vi.fn(),
+  runAdvisorRefreshAfterUpdate: vi.fn(() => ({ ran: true, reason: null })),
   runInstallAfterUpdate: vi.fn(() => ({ ran: false, reason: 'not-a-ukit-project' })),
   UKIT_PACKAGE_NAME: '@ngockhoale/ukit',
 }));

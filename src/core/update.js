@@ -113,6 +113,31 @@ export function runInstallAfterUpdate({
   return { ran: true, reason: null };
 }
 
+/**
+ * Refresh the user-scoped Codex advisor with the freshly installed global package when no
+ * project install ran (that install already refreshes it). Advisory: never throws.
+ */
+export function runAdvisorRefreshAfterUpdate({
+  spawnSync = defaultSpawnSync,
+  execPath = process.execPath,
+} = {}) {
+  try {
+    const { binPath } = resolveGlobalUkitBinDetailed({ spawnSync });
+    if (!binPath) return { ran: false, reason: 'global-bin-not-found' };
+    // --refresh-only: upgrade an advisor UKit already installed; never seed it for users
+    // who did not select the Codex adapter.
+    const result = spawnSync(execPath, [binPath, 'advisor', 'install', '--refresh-only'], {
+      stdio: 'inherit',
+      timeout: NPM_QUERY_TIMEOUT_MS,
+      killSignal: KILL_ON_TIMEOUT,
+    });
+    if (result.error) return { ran: false, reason: result.error.message };
+    return { ran: result.status === 0, reason: result.status === 0 ? null : `exited-${result.status}` };
+  } catch (error) {
+    return { ran: false, reason: error?.message ?? String(error) };
+  }
+}
+
 export function updateUkit({ spawnSync = defaultSpawnSync } = {}) {
   const result = spawnNpm(['install', '-g', UKIT_PACKAGE_NAME], {
     stdio: 'inherit',

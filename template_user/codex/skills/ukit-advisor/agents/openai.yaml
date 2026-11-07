@@ -1,0 +1,6 @@
+interface:
+  display_name: "UKit Advisor"
+  short_description: "Turn pasted Claude Code output into one copy-ready prompt"
+  default_prompt: "$ukit-advisor "
+policy:
+  allow_implicit_invocation: false

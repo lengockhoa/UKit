@@ -166,3 +166,37 @@ describe('user-layer install seeding (TASK-003)', { timeout: 60_000 }, () => {
     expect(result.userLayer.error).toBeNull();
   });
 });
+
+describe('Codex advisor via the install pipeline', { timeout: 60_000 }, () => {
+  const skillMd = () => path.join(homeDir, '.agents', 'skills', 'ukit-advisor', 'SKILL.md');
+  const agentsMd = () => path.join(homeDir, '.codex', 'AGENTS.md');
+
+  it('install seeds $ukit-advisor and the alias; reinstall keeps exactly one block and user text', async () => {
+    await fs.mkdir(path.join(homeDir, '.codex'), { recursive: true });
+    await fs.writeFile(agentsMd(), '# personal codex rules\n');
+    const first = await runInstallPipeline({ packageVersion: '0.1.0-test', pathConfig: pathConfig(), dryRun: false, homeDir });
+    expect(first.userLayer.codexAdvisor.skill.status).toBe('installed');
+    expect(await fileExists(skillMd())).toBe(true);
+    await runInstallPipeline({ packageVersion: '0.1.1-test', pathConfig: pathConfig(), dryRun: false, homeDir });
+    const text = await fs.readFile(agentsMd(), 'utf8');
+    expect(text.startsWith('# personal codex rules\n')).toBe(true);
+    expect(text.match(/BEGIN UKIT-ADVISOR/g)).toHaveLength(1);
+  });
+
+  it('is skipped when the Codex adapter is deselected (--tools=claude)', async () => {
+    const result = await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+      homeDir,
+      selectedAdapterItemIds: [],
+    });
+    expect(result.userLayer.codexAdvisor).toBeUndefined();
+    expect(await fileExists(skillMd())).toBe(false);
+  });
+
+  it('dry-run (ukit diff) writes nothing to the Codex locations', async () => {
+    await runInstallPipeline({ packageVersion: '0.1.0-test', pathConfig: pathConfig(), dryRun: true, homeDir });
+    expect(await fileExists(skillMd())).toBe(false);
+  });
+});

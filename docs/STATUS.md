@@ -1,5 +1,11 @@
 # STATUS — current checkpoint · Freshness
 
+## 3.4.80 CANDIDATE — 2026-11-08 (UKit Advisor for Codex)
+
+- `$ukit-advisor` native Codex skill (`~/.agents/skills/ukit-advisor`, implicit invocation off) + `ukit:advisor` instruction-routed alias (managed block in the active `$CODEX_HOME/AGENTS[.override].md`); PROMPT-ONLY output (one copy-ready Vietnamese prompt). Lifecycle `src/core/codexAdvisor.js`, CLI `ukit advisor status|install|uninstall`, install via `runUserLayerPass`, update refresh `--refresh-only`.
+- Evidence: advisor tests + install/update/isolation suites pass; independent review (unic-opus) CHANGES-REQUESTED → all 5 findings fixed with tests (unbalanced markers left untouched, byte-exact round trip, symlinked AGENTS.md skipped, update refresh-only + never throws, vacuous test). Live Codex 0.167 (`unic-advisor`) eval via `scripts/dev/advisor-live-eval.mjs`: `$ukit-advisor` 13/13; the alias first produced a leaked "Writing" status line (1/13 under the strict checker) → alias block hardened → 12/13, remaining "Lưu ý" label fixed. Final full live run 23/26 (skill 12/13, alias 11/13; 2 empty-reply host flakes passed on rerun, 1 alias missing anchor → anchor rule added, rerun pass); a later alias-only 01-10 run scored 7/10 (empty reply, leaked "Writing", code label) — the alias is less reliable than the native skill. `release:verify` PASS (step timeout 20 min).
+- Not verified: Codex on Windows/Linux (path logic unit-tested only); model-dependent prompt quality beyond the fixture assertions.
+
 ## 3.4.79 SHIPPED — 2026-11-07 (queue lifecycle + doc-only contract)
 
 - Superseded/stale queued blueprints are excluded only with proven provenance (`QueueSupersededBy: archive:cycle-NN | queue:<slug>`); invalid metadata, 6/9-column snapshots and `deliberate-future` carriers fail closed. Read-only `resumable-run.mjs queue-status`.
@@ -133,13 +139,10 @@ Round4 candidate state (2026-10-27, F-1..F-6 closed, awaiting NEW fingerprint de
 - NEXT: owner final decision2026-10-26 approved exact artifact limits3,470,000 compressed/11,190,000 unpacked for740 files/12 intended shipped deltas, no stray payload. Only those two thresholds changed; targeted artifact gate1/1 PASS (32 unselected), current dry-run3,464,022/11,176,873. No further optimization/budget increase or reopening accepted review. Exact disposable fixture preflight → single standard verifier → next patch/native publication → registry consumers. Candidate3.4.70 unreserved; version3.4.69 unchanged; mandatory verifier/ship/consumers pending.
 - Evidence/helpers: /tmp/ukit-release-3470-WPB65qqJ/ (actual npm69 baseline and before-classification/blocked/native-proof evidence; candidate consumer/integrity helpers prepared, not executed). Preserve owner .omp/config.yml + AUTO-002 and four generated mirror-only files. No CKit/provider/CI/security/ledger reset. This checkpoint is NOT completion.
 
-## Superseded 2026-10-25 checkpoints
-
-[Preserved execution history](STATUS-HISTORY-2026-10-25.md) retains the original diagnostics, failed attempts, constraints and release evidence verbatim; it is not current execution authority.
-
 ## Other retained state
 
 - Root `docs/AI_HANDOFF/RUN.md` is historical C101/Phase done, not this acceptance fixture's cursor. No unrelated backlog reopen.
 - Permission-mode investigation remains OPEN/paused pending actual transition observation; no trust or mode edits authorized here. See [permission evidence](analysis/CLAUDE_PERMISSION_MODE.md).
 - Historical concurrency pilot consumed, no four-worker adoption/default change; do not restart. SO-008/SO-009, GO measurements and decisionRuntime promotion remain evidence-gated, outside current frozen repair scope.
 - Compact/checkpoint is not completion. Continue until assigned work is verified and released, or a genuine evidenced external blocker remains with no independent ready work.
+- Superseded 2026-10-25 checkpoint pointer moved to [archive](archive/status/STATUS-2026-11-08-superseded-pointer.md); full history: [STATUS-HISTORY-2026-10-25.md](STATUS-HISTORY-2026-10-25.md).

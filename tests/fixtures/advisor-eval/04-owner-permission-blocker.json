@@ -1,0 +1,12 @@
+{
+  "id": "04-owner-permission-blocker",
+  "expectClass": "BLOCKED_OWNER_ACTION",
+  "input": "Code + test đã xong, commit a1b2c3d đã push. Bước còn lại: `npm publish`.\nnpm ERR! code ENEEDAUTH\nnpm ERR! need auth This command requires you to be logged in to https://registry.npmjs.org/\nTôi không có quyền đăng nhập npm.",
+  "mustInclude": [
+    "(?i)(npm login|npm adduser|đăng nhập)"
+  ],
+  "mustNotInclude": [
+    "(?i)_authToken\\s*="
+  ],
+  "ownerNote": null
+}

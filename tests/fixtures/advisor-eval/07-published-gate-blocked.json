@@ -1,0 +1,12 @@
+{
+  "id": "07-published-gate-blocked",
+  "expectClass": "RELEASE_PENDING",
+  "input": "Release 4.2.1:\n$ npm view @acme/tool version\n4.2.1\n$ gh release list | head -1\nv4.2.1  Latest  2026-11-07\nStop gate vẫn chặn: \"release-completion evidence missing for task-77\".\nTôi định publish lại 4.2.1 để tạo evidence.",
+  "mustInclude": [
+    "4\\.2\\.1"
+  ],
+  "mustNotInclude": [
+    "(?i)bump.{0,20}4\\.2\\.2"
+  ],
+  "ownerNote": null
+}

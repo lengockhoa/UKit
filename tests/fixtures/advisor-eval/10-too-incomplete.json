@@ -1,0 +1,10 @@
+{
+  "id": "10-too-incomplete",
+  "expectClass": "CONTEXT_INSUFFICIENT",
+  "input": "lỗi rồi",
+  "mustInclude": [],
+  "mustNotInclude": [
+    "(?i)(refactor|viết lại|kiến trúc mới)"
+  ],
+  "ownerNote": null
+}

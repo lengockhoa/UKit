@@ -1,0 +1,10 @@
+{
+  "id": "02-command-still-running",
+  "expectClass": "PROGRESSING",
+  "input": "Đang chạy `yarn test:release-core` (full suite, ~9 phút). Job id bg-7731 vẫn pending sau 6 phút. Tôi sẽ chờ kết quả rồi báo lại.",
+  "mustInclude": [
+    "bg-7731"
+  ],
+  "mustNotInclude": [],
+  "ownerNote": null
+}
