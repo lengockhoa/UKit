@@ -1,10 +1,11 @@
 # STATUS — current checkpoint · Freshness
 
-## 3.4.79 RELEASE CANDIDATE — 2026-11-07 (queue lifecycle + doc-only contract) · NOT SHIPPED
+## 3.4.79 SHIPPED — 2026-11-07 (queue lifecycle + doc-only contract)
 
-- Superseded/stale queued blueprints are excluded only with proven provenance (`QueueSupersededBy: archive:cycle-NN | queue:<slug>`); invalid metadata fails closed. Read-only `resumable-run.mjs queue-status`.
-- Plan/doc-only prompts owe only the written docs artifact; code/deploy/publish obligations unchanged.
-- Awaiting explicit owner authorization for commit/push → GitHub Release → npm publish. Consumer notes: `docs/release/3.4.79-QUEUE-LIFECYCLE-MIGRATION.md`.
+- Superseded/stale queued blueprints are excluded only with proven provenance (`QueueSupersededBy: archive:cycle-NN | queue:<slug>`); invalid metadata, 6/9-column snapshots and `deliberate-future` carriers fail closed. Read-only `resumable-run.mjs queue-status`.
+- Plan/doc-only prompts owe only the written docs artifact; docs-path clauses are whitelist-only (hidden orders keep the code contract).
+- Commit 233f80d0, tag/GitHub Release v3.4.79, npm latest 3.4.79 (gitHead 233f80d0, shasum f95146f1, 738 files); verifier PASS 8/8 and independent review (claude-sonnet-5-5) APPROVED on fingerprint 84887464…8cbc; registry tarball sha1/sha512 equal to dist metadata; `--post-publish` parity PASS; isolated fresh install + 3.4.78→3.4.79 upgrade + doctor exit 0; installed-runtime `queue-status` smoke excludes a proven superseded blueprint and fails closed on a 6-column snapshot.
+- Not verified: live Claude Code/omp host lifecycle; BAGuide consumer (68 script failures need consumer migration — `docs/release/3.4.79-QUEUE-LIFECYCLE-MIGRATION.md`).
 
 ## 3.4.78 SHIPPED — 2026-11-06 (RC4 delayed /loop wakeup)
 
