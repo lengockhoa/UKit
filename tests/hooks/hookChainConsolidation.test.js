@@ -185,10 +185,11 @@ describe('hook-chain-runner invalid :N suffix warning (C8)', () => {
     expect(out.results[0].code).toBe(0);
   });
 
-  it('keeps a fractional :0.5 suffix valid and silent', () => {
+  // Still fractional, but with headroom: a 0.5s budget killed the child shell under full-suite load.
+  it('keeps a fractional :2.5 suffix valid and silent', () => {
     const dir = tmpDir();
     const ok = writeScript(dir, 'ok.sh', 'echo ran');
-    const res = runRunner(['{}', `${ok}:0.5`]);
+    const res = runRunner(['{}', `${ok}:2.5`]);
     const out = JSON.parse(res.stdout);
     expect(res.stderr).not.toContain('ignoring invalid timeout suffix');
     expect(out.results[0].code).toBe(0);

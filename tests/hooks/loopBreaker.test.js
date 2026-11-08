@@ -207,7 +207,7 @@ describe('interruption, hooks, safety, progress', () => {
     for (let i = 0; i < 60; i += 1) await stop({}, `many-${i}`);
     expect(Object.keys(loopState().sessions).length).toBeLessThanOrEqual(20);
     expect(JSON.stringify(loopState())).not.toMatch(/missing write-evidence/);
-  });
+  }, 30_000); // 62 sequential hook spawns: ~3s alone, past the 5s default under full-suite load
 
   it('15 metrics are recorded without estimated waste fields', async () => {
     await setup({ ledger: BLOCKING_LEDGER });
