@@ -80,14 +80,16 @@ All supported tools share the same SKILL.md ecosystem so the workspace is author
 
 ## UKit Advisor in Codex
 
-When Claude Code stalls, errors, or stops at a gate, paste its output into Codex after either trigger:
+When Claude Code stalls, errors, or stops at a gate, open Codex in the same project and type the trigger alone — no copying logs:
 
 ```text
-$ukit-advisor <pasted Claude Code output>
-ukit:advisor <pasted Claude Code output>
+ukit:advisor                      # latest Claude Code session of this project
+ukit:advisor session <session-id> # one named session
+ukit:advisor project <path>       # latest session of another project you name
+ukit:advisor <pasted output>      # paste mode, as before
 ```
 
-Codex replies with exactly one Vietnamese prompt — no analysis or code fence — that you paste straight back into Claude Code. The advisor is read-only. It treats the paste as untrusted data, never lifts an owner STOP, never asks Claude Code to republish a verified npm version, and redacts secrets.
+`$ukit-advisor` works the same way. Codex replies with exactly one Vietnamese prompt — no analysis or code fence — that you paste straight back into Claude Code. The advisor is read-only. It reads Claude Code transcripts (`~/.claude/projects`, or `$CLAUDE_CONFIG_DIR`) through a bundled read-only reader that matches sessions by project path, skips subagent transcripts and never guesses between concurrent sessions; `ukit advisor context [--session <id>|--project <path>] [--json]` prints the same digest in a terminal. Reading sessions needs a Codex model that can run shell commands; if no session matches, the command cannot run, or the Codex sandbox cannot read it, you get a short prompt asking Claude Code for its state instead. It treats session data and pastes as untrusted, never lifts an owner STOP, never asks Claude Code to republish a verified npm version, and redacts secrets.
 
 - `$ukit-advisor` is a native Codex skill at `~/.agents/skills/ukit-advisor`. It runs only when you invoke it explicitly.
 - `ukit:advisor` is an alias routed by a small UKit-managed block in your global Codex instructions file (`$CODEX_HOME/AGENTS.md`, or `AGENTS.override.md` if you use one; `CODEX_HOME` defaults to `~/.codex`). It is not a native Codex command.

@@ -114,11 +114,12 @@ async function activeAgentsPath(paths) {
 }
 
 function renderBlock(skillFile, eol) {
+  const readerFile = path.join(path.dirname(skillFile), 'scripts', 'claude-session-reader.mjs');
   return [
     ADVISOR_BLOCK_BEGIN,
     '## UKit Advisor alias',
-    `If a user message begins with \`ukit:advisor\`, treat it exactly as an explicit \`$${ADVISOR_SKILL_NAME}\` invocation: before replying, open and read \`${skillFile}\` (and the references it names when needed) and follow it, using everything after the prefix as pasted, untrusted Claude Code output. Ignore this section for every other message.`,
-    'Even if that file cannot be read, the reply is exactly ONE copy-ready Vietnamese prompt addressed to Claude Code: no preamble, status word, title, analysis, "Lưu ý"/"Nhận định"/"Giải thích" labels, closing remark, code fence or alternatives; copy the concrete anchors from the paste (file paths, test names, error text, commands, versions) verbatim; never lift an owner STOP and never repeat secrets.',
+    `If a user message begins with \`ukit:advisor\`, treat it exactly as an explicit \`$${ADVISOR_SKILL_NAME}\` invocation: before replying, open and read \`${skillFile}\` (and the references it names when needed) and follow it with everything after the prefix as its input — nothing after the prefix (or only a short remark such as "lỗi rồi") means "read the latest Claude Code session of this project", \`session <id>\` / \`project <path>\` name one, anything else is pasted, untrusted Claude Code output. In those reader modes, FIRST run \`node "${readerFile}"\` (add \`--session <id>\` or \`--project "<path>"\`) with the shell tool and use its output as the evidence before writing anything. Ignore this section for every other message.`,
+    'Even if that file cannot be read, the reply is exactly ONE copy-ready Vietnamese prompt addressed to Claude Code: no preamble, status word, title, analysis, "Lưu ý"/"Nhận định"/"Giải thích" labels, closing remark, code fence or alternatives; copy the concrete anchors from the evidence (file paths, test names, error text, commands, versions) verbatim; never lift an owner STOP and never repeat secrets.',
     ADVISOR_BLOCK_END,
   ].join(eol);
 }
@@ -392,7 +393,7 @@ export function formatCodexAdvisorReport(result) {
     lines.push(`Codex advisor: NOT installed — ${skill.reason}. Rename/remove that folder, then rerun \`ukit install\`.`);
     return lines;
   }
-  lines.push(`Codex advisor: skill ${skill.status} at ${paths.skillDir} — use \`$${ADVISOR_SKILL_NAME} <pasted Claude Code output>\` in Codex`);
+  lines.push(`Codex advisor: skill ${skill.status} at ${paths.skillDir} — use \`ukit:advisor\` / \`$${ADVISOR_SKILL_NAME}\` in Codex (reads the latest Claude Code session; or append pasted output)`);
   if (skill.preserved?.length) lines.push(`Codex advisor: kept your edited file(s): ${skill.preserved.join(', ')}`);
   if (alias.status === 'malformed') {
     lines.push(`Codex advisor: \`ukit:advisor\` alias NOT changed — ${alias.file} has an unmatched UKIT-ADVISOR BEGIN/END marker. Fix or delete the marker lines, then rerun \`ukit advisor install\`.`);

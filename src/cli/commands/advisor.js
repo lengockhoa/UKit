@@ -5,21 +5,27 @@ import {
   installCodexAdvisor,
   uninstallCodexAdvisor,
 } from '../../core/codexAdvisor.js';
+import { runReaderCli } from '../../../template_user/codex/skills/ukit-advisor/scripts/claude-session-reader.mjs';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 
 export function printAdvisorHelp() {
   console.log('UKit Advisor for Codex');
   console.log('Usage: ukit advisor <status|install|uninstall> [--dry-run] [--refresh-only]');
+  console.log('       ukit advisor context [--last | --session <id> | --project <path>] [--json] [--max-chars N]');
   console.log('');
-  console.log('In Codex, paste Claude Code output after either trigger:');
-  console.log(`  $${ADVISOR_SKILL_NAME} <content>   native Codex skill (always available once installed)`);
-  console.log('  ukit:advisor <content>    alias routed by a UKit block in your global Codex AGENTS.md');
+  console.log('In Codex (same behavior for `ukit:advisor` and `$ukit-advisor`):');
+  console.log('  ukit:advisor                     read the latest Claude Code session of the current project');
+  console.log('  ukit:advisor session <id>        read that Claude Code session');
+  console.log('  ukit:advisor project <path>      read the latest session of another project');
+  console.log('  ukit:advisor <pasted output>     use the pasted Claude Code output');
+  console.log(`  ($${ADVISOR_SKILL_NAME} is the native Codex skill; ukit:advisor is routed by a UKit block in your global Codex AGENTS.md)`);
   console.log('');
   console.log('Subcommands:');
   console.log('  status       Show skill + alias state (default)');
   console.log('  install      Install/refresh the skill and alias (also runs on `ukit install` / `ukit update`)');
   console.log('  uninstall    Remove only UKit-owned advisor files and the managed alias block');
+  console.log('  context      Print a bounded, redacted, read-only digest of a Claude Code session (what the advisor reads)');
   console.log('');
   console.log('Skill path: ~/.agents/skills/ukit-advisor   Alias file: $CODEX_HOME (default ~/.codex)/AGENTS.md');
   console.log('Set UKIT_CODEX_ADVISOR=0 to stop install/update from managing it.');
@@ -28,6 +34,13 @@ export function printAdvisorHelp() {
 export async function runAdvisor({ argv = [], homeDir, env, packageVersion } = {}) {
   const [subcommandRaw, ...rest] = argv;
   const subcommand = (subcommandRaw ?? 'status').toLowerCase();
+
+  if (subcommand === 'context') {
+    // Read-only: never writes Claude Code data and never starts or messages a session.
+    const code = await runReaderCli(rest, { env: env ?? process.env, homeDir: homeDir ?? undefined });
+    if (code) process.exitCode = code;
+    return;
+  }
   const dryRun = rest.includes('--dry-run');
   const refreshOnly = rest.includes('--refresh-only');
 

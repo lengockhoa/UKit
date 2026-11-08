@@ -158,7 +158,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  self-improve       Run the automatic learn/tune/collect pass now (hooks run it)');
     console.log('  vm                 Agent VM driver (list/show/status/shadow-run/evidence)');
     console.log('  marker-store       Plan/apply the OMP bridge UNKNOWN marker-store migration (refuses unless writers are verified stopped)');
-    console.log('  advisor            Codex advisor: $ukit-advisor / ukit:advisor (status/install/uninstall)');
+    console.log('  advisor            Codex advisor: $ukit-advisor / ukit:advisor (status/install/uninstall/context)');
     console.log('  update             Upgrade the global UKit CLI to the latest version');
     console.log('  version            Show UKit version');
     console.log('');
