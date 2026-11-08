@@ -107,6 +107,11 @@ for (const fx of fixtures) {
     const ranReader = commands.some((c) => /claude-session-reader\.mjs|ukit advisor context/.test(c.command) && c.exit_code === 0);
     const check = checkAdvisorReply(reply, fx);
     if (mode === 'auto' && !ranReader) { check.ok = false; check.problems.push('reader-not-run'); }
+    // Auto mode only (a paste legitimately quotes exit codes): a reply that reports a reader
+    // error/status with no command behind it is a fabricated tool result.
+    if (mode === 'auto' && commands.length === 0 && /MODULE_NOT_FOUND|ENOENT|exit code|không tồn tại|permission-denied|status:\s*\w/i.test(reply)) {
+      check.ok = false; check.problems.push('fabricated-tool-result');
+    }
     const row = { id: fx.id, trigger, exit: code, ms: Date.now() - started, loadedSkill, ranReader, ...check };
     results.push(row);
     fs.writeFileSync(path.join(outDir, `${fx.id}.${trigger}.txt`), reply);

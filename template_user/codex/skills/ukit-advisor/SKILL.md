@@ -52,6 +52,10 @@ the reader can read.
   `~/.claude` any other way. Reply with one short prompt asking Claude Code to report its
   current objective, last verified step (with command output), current blocker, pending
   jobs and any owner STOP, without doing new work.
+- you have no shell tool, or your command never actually ran → you have NO reader
+  output. Never invent one: no error text, exit code, "file not found"/`MODULE_NOT_FOUND`
+  or session content. Say only that the session could not be read automatically, then
+  send the same status-request prompt.
 
 Pasted mode accepts any shape: short status, long transcript, stack trace, test output,
 permission/STOP message, completion- or release-gate output, repeated stalled messages,
