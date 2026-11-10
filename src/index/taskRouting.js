@@ -1205,8 +1205,16 @@ export function classifyAdvisorRequest({ promptText = '', commandText = '' } = {
 // Used by hasAdvisoryOnlyAssertion (assertion + no order → advisory) and by
 // the question-shape gate below (question + no order → consult, even when the
 // subject vocabulary fires debug/failure/implement signal scores).
+// Tone-folding turns unrelated Vietnamese words into mutation verbs: "cái" (this/thing) -> cai (cài),
+// "chính" (main/exactly) -> chinh (chỉnh), "Việt" -> viet (viết), "đợi/đời/đối/đội/đôi/đói" -> doi (đổi),
+// "cháy/chảy" -> chay (chạy), "sữa" -> sua (sửa), "thèm" -> them (thêm). Mask the toned non-verbs BEFORE
+// folding, so "Cái này là gì, tại sao…" is not read as an install order (3.4.81 telemetry audit).
+function maskTonedNonVerbs(text = '') {
+  return String(text ?? '').normalize('NFC')
+    .replace(/(?<![\p{L}\p{N}_])(?:cái|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
+}
 function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
-  const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+  const folded = `${maskTonedNonVerbs(promptText)}\n${commandText ?? ''}`
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -1255,6 +1263,11 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     .replace(new RegExp(`\\b(?:neu|if)\\s+${TAIL}`, 'g'), ' ')
     // 'đối chiếu' (cross-check) folds to 'doi chieu' and is not the verb 'đổi' (change).
 .replace(/\bdoi\s+chieu\b/g, ' ')
+    // Field telemetry (3.4.81 audit): words that fold onto a mutation verb but name no order.
+    // "chưa được cấp quyền cập nhật" / "no permission to update" reports a missing permission (read-only
+    // banners); "gì thêm [nữa]" / "thêm nữa không" mean "anything else", never the verb "add".
+    .replace(/\b(?:(?:chua|khong)\s+(?:duoc\s+)?(?:cap\s+|co\s+)?quyen|(?:no|not\s+have|without|lacks?)\s+permission\s+to)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![a-z0-9_])/g, ' ')
+    .replace(/(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40})\b(?:gi|nao)\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
 // R2: a deferred/future clause ("chua sua", "how we would later implement", "R2 onward: ...",
     // "fix strategy ...") describes work for a LATER round, not an order for this turn.
     .replace(new RegExp(`\\bchua\\s+(?:sua|fix|implement|trien\\s+khai|viet|thay\\s+doi)\\b${WAIT_TAIL}`, 'g'), ' ')
@@ -1345,6 +1358,11 @@ function deriveExecutionMode({
   const questionShapedPrompt = /\?\s*$/.test(trimmedPromptText)
     || leadingInterrogative
     || /\b(?:la gi|duoc khong)\s*$/.test(foldedPromptText)
+    // Field telemetry (3.4.81 audit): a what-is question mid-prompt ("… là gì, …") and a leading
+    // explanation request ("giải thích …", "explain …") ask for an answer. Both still pass the
+    // hasMutationOrder/targetFile veto below, so "giải thích rồi sửa luôn" stays an order.
+    || /\bla gi\s*(?:[,.?!;:\n]|$)/.test(foldedPromptText)
+    || /^(?:hay\s+|vui\s+long\s+|lam\s+on\s+|please\s+)?(?:giai\s+thich|explain)\b/.test(foldedPromptText)
     // C85-019: Vietnamese status/consult tails without a '?' — "… chưa",
     // "… chưa nhỉ", "… không nhỉ", "… đúng không". A question about a defect
     // must not mint the bug-fix floor's write/repro debt.

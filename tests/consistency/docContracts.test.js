@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,6 +16,17 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 // machine-checkable surface for rules that used to live only as prose or as
 // scattered consistency tests; TASK-210 wires this into `ukit doctor --docs`.
 // Contract: never throws — bad input becomes failed/skipped checks.
+
+// The live-repo check is read-only and walks the whole checkout (~2.5s on a loaded external
+// volume). Five tests used to repeat that walk and timed out at 5000ms under release-gate load;
+// they now share one run. Assertions are unchanged.
+let liveRepoRun = null;
+function liveRepoChecks() {
+  liveRepoRun ??= runDocContractChecks({ rootDir: root });
+  return liveRepoRun;
+}
+// Warmed outside any single test's 5000ms budget, so the walk's cost is not charged to the first user.
+beforeAll(async () => { await liveRepoChecks(); }, 60_000);
 
 function makeTmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'doccontracts-'));
@@ -59,7 +70,7 @@ const byId = (result, id) => result.checks.find((c) => c.id === id);
 
 describe('docContracts — report contract (SPEC §8)', () => {
   it('returns { checks, summary } with the seven v1 rule ids', async () => {
-    const result = await runDocContractChecks({ rootDir: root });
+    const result = await liveRepoChecks();
     expect(result.summary).toEqual(
       expect.objectContaining({
         errors: expect.any(Number),
@@ -87,7 +98,7 @@ describe('docContracts — report contract (SPEC §8)', () => {
 
 describe('docContracts — happy path on the real repo', () => {
   it('runDocContractChecks({rootDir: repo}) reports zero errors', async () => {
-    const result = await runDocContractChecks({ rootDir: root });
+    const result = await liveRepoChecks();
     const failed = result.checks.filter((c) => !c.passed && !c.skipped);
     expect(
       failed.map((c) => `${c.id}: ${c.detail || ''}`),
@@ -171,7 +182,7 @@ describe('docContracts — budgets check', () => {
   });
 
   it('live repo: every registry budgeted file satisfies max_lines', async () => {
-    const result = await runDocContractChecks({ rootDir: root });
+    const result = await liveRepoChecks();
     const budgets = byId(result, 'budgets');
     // check is clean (no error-budget violations) and the advisory detail
     // must not list core.md post-shrink; note budgets.severity stays 'error'
@@ -273,7 +284,7 @@ describe('docContracts — dead-docs check (DOC-303 / FR-005..006)', () => {
   });
 
   it('live repo: dead-docs reports no orphan under docs/ or root *.md', async () => {
-    const result = await runDocContractChecks({ rootDir: root });
+    const result = await liveRepoChecks();
     const dead = byId(result, 'dead-docs');
     expect(dead.passed).toBe(true);
     expect(dead.detail ?? '', 'live repo orphans').not.toMatch(/\.md/);
@@ -591,7 +602,7 @@ describe('docContracts — render-vars isolated-checkout scope (FR-004 / TASK-C9
 
 describe('docContracts — templates check (FR-013)', () => {
   it('both _TEMPLATE.md copies declare the 4-field Executor Report header', async () => {
-    const result = await runDocContractChecks({ rootDir: root });
+    const result = await liveRepoChecks();
     const templates = byId(result, 'template_project');
     expect(templates.passed, templates.detail).toBe(true);
   });

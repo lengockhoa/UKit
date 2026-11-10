@@ -277,7 +277,9 @@ describe('P0 continuation: WAIT termination and adoption budget', () => {
 });
 
 describe('P0 continuation: router predecessor link', () => {
-  const route = (input) => spawnSync(HOOK, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify(input), encoding: 'utf8' });
+  // The router exits 0 without writing state at its own 3s hook deadline; on a loaded host that turned a
+  // routing assertion into a timing one (release gate run 13: link undefined). These cases test the link.
+  const route = (input) => spawnSync(HOOK, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '20000' }, input: JSON.stringify(input), encoding: 'utf8' });
   const prep = () => {
     fs.mkdirSync(path.join(root, '.claude/skills/debugging-toolkit'), { recursive: true });
     fs.writeFileSync(path.join(root, '.claude/skills/debugging-toolkit/SKILL.md'), '# d\n');

@@ -1,5 +1,11 @@
 # STATUS — current checkpoint · Freshness
 
+## 3.4.82 CANDIDATE — 2026-11-10 (completion-gate telemetry audit) · NOT SHIPPED until npm parity is recorded here
+
+- Fixed in source: legacy cursor without `RunId` is `NOT_OWNED` for a session with no handoff binding (was UNKNOWN → BLOCKED on every stop); question/acknowledgement prompts no longer mint a write+verification contract (tone-folded homographs, permission banners, "gì thêm nữa không", what-is/explain, bare "ok/có/được"); an unproven verification names one provable rerun command; a contract any execution mode reproduces is no longer an "invariant violation" (mode churn; new tasks no longer inherit evidence tags; system turns mint no contract); Stop evaluation memoizes git probes, its slice scales with the deadline (wrapper 5000ms) and a timeout has its own fail-closed text. Unproven-verification message shows the real runner + pipe (was cut at 80 chars); deadline overrun says "stop again" before `ukit install`. Repeated evaluator-failure blocks release after 3 in a row (was unbounded).
+- Evidence: targeted hook suites + consistency suite pass; real-hook probes on telemetry prompts (fresh and after-task) with order controls. Not verified: live Claude Code/Codex/omp sessions; the BAGuide consumer after update.
+- Open by design: pipe / `; echo $?` verification stays unproven; carried compact-summary contracts still owe evidence; teammate-message lane unchanged.
+
 ## 3.4.81 SHIPPED — 2026-11-08 (UKit Advisor for Codex + session discovery; supersedes unpublished 3.4.80)
 
 - `$ukit-advisor` native Codex skill (`~/.agents/skills/ukit-advisor`, implicit invocation off) + `ukit:advisor` instruction-routed alias (managed block in the active `$CODEX_HOME/AGENTS[.override].md`); PROMPT-ONLY output (one copy-ready Vietnamese prompt). Lifecycle `src/core/codexAdvisor.js`, CLI `ukit advisor status|install|uninstall`, install via `runUserLayerPass`, update refresh `--refresh-only`.
@@ -13,12 +19,6 @@
 - Plan/doc-only prompts owe only the written docs artifact; docs-path clauses are whitelist-only (hidden orders keep the code contract).
 - Commit 233f80d0, tag/GitHub Release v3.4.79, npm latest 3.4.79 (gitHead 233f80d0, shasum f95146f1, 738 files); verifier PASS 8/8 and independent review (claude-sonnet-5-5) APPROVED on fingerprint 84887464…8cbc; registry tarball sha1/sha512 equal to dist metadata; `--post-publish` parity PASS; isolated fresh install + 3.4.78→3.4.79 upgrade + doctor exit 0; installed-runtime `queue-status` smoke excludes a proven superseded blueprint and fails closed on a 6-column snapshot.
 - Not verified: live Claude Code/omp host lifecycle; BAGuide consumer (68 script failures need consumer migration — `docs/release/3.4.79-QUEUE-LIFECYCLE-MIGRATION.md`).
-
-## 3.4.78 SHIPPED — 2026-11-06 (RC4 delayed /loop wakeup)
-
-- Fix: an unconsumed same-session `scheduled_task_fire` (no later `scheduledFireId` reference, ≤6h, prompt match) behind a busy turn is wakeup provenance → previous task carried; read-only fire = coordination. Commit 26c0940b, tag/GitHub Release v3.4.78, npm latest 3.4.78 (gitHead 26c0940b, shasum a969dc73, 738 files, 11,287,041 unpacked); registry tarball byte-identical to the reviewed tree (fingerprint d28f73af…45aa).
-- Verified from npm: post-publish parity PASS; isolated fresh install + 3.4.77→3.4.78 upgrade + doctor exit 0; P0 lane on the published package tree 9 files / 189 tests PASS; real incident replay: npm 3.4.78 CARRIED (READ_ONLY, carried-system), npm 3.4.77 MINTED CODE_IMPLEMENTATION.
-- Not verified: live Claude Code /loop lifecycle after update, omp/Codex live Stop, BAGuide consumer verdict (separate directive).
 
 ## P0 continuation / background evidence / publication scope — 2026-11-06 · SHIPPED in 3.4.77/3.4.78
 
@@ -146,4 +146,4 @@ Round4 candidate state (2026-10-27, F-1..F-6 closed, awaiting NEW fingerprint de
 - Permission-mode investigation remains OPEN/paused pending actual transition observation; no trust or mode edits authorized here. See [permission evidence](analysis/CLAUDE_PERMISSION_MODE.md).
 - Historical concurrency pilot consumed, no four-worker adoption/default change; do not restart. SO-008/SO-009, GO measurements and decisionRuntime promotion remain evidence-gated, outside current frozen repair scope.
 - Compact/checkpoint is not completion. Continue until assigned work is verified and released, or a genuine evidenced external blocker remains with no independent ready work.
-- Superseded 2026-10-25 checkpoint pointer moved to [archive](archive/status/STATUS-2026-11-08-superseded-pointer.md); full history: [STATUS-HISTORY-2026-10-25.md](STATUS-HISTORY-2026-10-25.md).
+- Superseded 2026-10-25 checkpoint pointer moved to [archive](archive/status/STATUS-2026-11-08-superseded-pointer.md); full history: [STATUS-HISTORY-2026-10-25.md](STATUS-HISTORY-2026-10-25.md). 3.4.78 section: [archive](archive/status/STATUS-2026-11-10-v3.4.78.md).

@@ -113,6 +113,132 @@ describe('completion-gate.sh / record-execution.sh fail-loud wrappers', () => {
     expect(diag.length).toBeLessThan(600);
   });
 
+  // Field report (BAGuide, 3.4.81): 170+ consecutive "completion evaluator failed … Run: ukit install" blocks
+  // on a loaded machine. The coordinator exits 0 on that path, so the crash breaker never counted it and the
+  // session burned a turn per block with nothing it could do.
+  describe('evaluator-failure blocks have a per-session, time-spanned breaker', () => {
+    const FAIL_CLOSED = '{"decision":"block","reason":"UKit stop coordinator: fixed text","policyOwner":"fail-closed"}';
+    const cacheDir = () => path.join(sandbox, '.ukit', 'storage', 'cache');
+    const crashFile = () => path.join(cacheDir(), 'completion-gate-crash.streak');
+    const infraFile = (session = 'session-a') => path.join(cacheDir(), `completion-gate-infra.${session}.streak`);
+    const streakFile = infraFile;
+    const stamps = (session) => { try { return fs.readFileSync(infraFile(session), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+    // Move the recorded failures into the past: the breaker measures wall clock from the first one.
+    const age = (seconds, session) => fs.writeFileSync(infraFile(session), `${stamps(session).map((t) => Number(t) - seconds).join('\n')}\n`);
+    const emit = (line) => writeRuntime(`process.stdout.write(${JSON.stringify(`${line}\n`)});\n`);
+    const stop = (hookPath, session = 'session-a') => JSON.parse(runHook(hookPath, { session_id: session }).stdout.trim());
+
+    it('rapid repeated stops never release: the failures must span real time', () => {
+      const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+      emit(FAIL_CLOSED);
+      for (let i = 1; i <= 8; i += 1) {
+        expect(stop(hookPath)).toEqual(JSON.parse(FAIL_CLOSED));
+        expect(stamps()).toHaveLength(i);
+      }
+      expect(fs.existsSync(crashFile())).toBe(false);
+    });
+
+    it('past the cap AND past the time span it releases as a blocked, non-complete outcome, then re-arms', () => {
+      const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+      emit(FAIL_CLOSED);
+      for (let i = 0; i < 3; i += 1) expect(stop(hookPath).decision).toBe('block');
+      age(300);
+      const released = stop(hookPath);
+      expect(released.decision).toBeUndefined();
+      expect(released.outcome).toBe('blocked');
+      expect(released.complete).toBe(false);
+      expect(released.systemMessage).toMatch(/could not finish/);
+      expect(released.systemMessage).toMatch(/NOT verified/);
+      expect(released.systemMessage).not.toMatch(/Nothing needs to be re-sent/);
+      expect(stamps()).toHaveLength(0);
+      expect(stop(hookPath).decision).toBe('block');
+    });
+
+    it('time alone is not enough: under the cap an old first failure still blocks', () => {
+      const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+      emit(FAIL_CLOSED);
+      expect(stop(hookPath).decision).toBe('block');
+      age(300);
+      expect(stop(hookPath).decision).toBe('block');
+      expect(stop(hookPath).decision).toBe('block');
+    });
+
+    // Review finding: one failure hours ago, never cleared by a real verdict, lent its age to a later
+    // burst of quick stops (count > cap, span >= 120s from the stale stamp) and released it.
+    it('a failure left over from an earlier burst does not lend its age to a new burst of quick stops', () => {
+      const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+      emit(FAIL_CLOSED);
+      expect(stop(hookPath).decision).toBe('block');
+      age(3600);
+      for (let i = 1; i <= 8; i += 1) {
+        expect(stop(hookPath)).toEqual(JSON.parse(FAIL_CLOSED));
+        expect(stamps()).toHaveLength(i);
+      }
+    });
+
+    it("one session's failures never count toward releasing another session", () => {
+      const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+      emit(FAIL_CLOSED);
+      for (let i = 0; i < 5; i += 1) expect(stop(hookPath, 'session-a').decision).toBe('block');
+      age(300, 'session-a');
+      expect(stop(hookPath, 'session-b')).toEqual(JSON.parse(FAIL_CLOSED));
+      expect(stamps('session-b')).toHaveLength(1);
+      // A hostile session id cannot escape the cache directory.
+      expect(stop(hookPath, '../../../etc/x').decision).toBe('block');
+      const files = fs.readdirSync(cacheDir()).filter((f) => f.startsWith('completion-gate-infra.')).sort();
+      expect(files).toHaveLength(3);
+      expect(files).toEqual(expect.arrayContaining(['completion-gate-infra.session-a.streak', 'completion-gate-infra.session-b.streak']));
+      for (const f of files) expect(f).toMatch(/^completion-gate-infra\.[A-Za-z0-9_-]+\.streak$/);
+    });
+
+    it('a real verdict in between resets the count, so only consecutive failures release', () => {
+      const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+      for (let round = 0; round < 3; round += 1) {
+        emit(FAIL_CLOSED);
+        for (let i = 0; i < 3; i += 1) expect(stop(hookPath).decision).toBe('block');
+        age(300);
+        emit('{"decision":"block","reason":"UKit completion gate: missing write-evidence","policyOwner":"completion-gate"}');
+        expect(stop(hookPath).policyOwner).toBe('completion-gate');
+        expect(stamps()).toHaveLength(0);
+      }
+    });
+
+    it.each([
+      ['completion-gate owner', '{"decision":"block","reason":"missing verification-evidence","policyOwner":"completion-gate"}'],
+      ['marker quoted inside a reason', JSON.stringify({ decision: 'block', reason: 'ran `echo \'"policyOwner":"fail-closed"\'`', policyOwner: 'completion-gate' })],
+      ['evaluator failure carrying a handoff-cursor block', JSON.stringify({ decision: 'block', reason: 'UKit stop coordinator: fixed text\n[ukit-stop-coordinator] handoff-cursor also requested a block: Next: TASK-002', policyOwner: 'fail-closed' })],
+      ['evaluator failure carrying a task-watchdog block', JSON.stringify({ decision: 'block', reason: 'UKit stop coordinator: fixed text\n[ukit-stop-coordinator] task-watchdog also requested a block: budget', policyOwner: 'fail-closed' })],
+      ['handoff cursor owner', '{"decision":"block","reason":"Next: TASK-002","policyOwner":"handoff-cursor"}'],
+    ])('an evidence block is never counted or released, however often it repeats: %s', (_name, line) => {
+      const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+      emit(line);
+      for (let i = 0; i < 6; i += 1) {
+        expect(stop(hookPath)).toEqual(JSON.parse(line));
+        expect(fs.existsSync(streakFile())).toBe(false);
+      }
+    });
+
+    it('honours stopGateMaxCrashStreaks and keeps the crash breaker separate and unchanged', () => {
+      const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+      fs.mkdirSync(path.join(sandbox, '.ukit', 'storage'), { recursive: true });
+      fs.writeFileSync(path.join(sandbox, '.ukit', 'storage', 'config.json'), JSON.stringify({ handoff: { fullstack: { stopGateMaxCrashStreaks: 2 } } }));
+      emit(FAIL_CLOSED);
+      expect(stop(hookPath).decision).toBe('block');
+      expect(stop(hookPath).decision).toBe('block');
+      // Evaluator failures never feed the crash streak: a real crash starts at 1.
+      writeRuntime('process.exit(1);\n');
+      expect(stop(hookPath).reason).toMatch(/crash streak 1\/2/);
+      expect(stop(hookPath).reason).toMatch(/crash streak 2\/2/);
+      expect(stop(hookPath).systemMessage).toMatch(/crashed every Stop/);
+      // ...and crashes never feed the evaluator-failure streak: cap 2, third aged failure releases.
+      emit(FAIL_CLOSED);
+      age(300);
+      const released = stop(hookPath);
+      expect(released.outcome).toBe('blocked');
+      expect(released.systemMessage).toMatch(/could not finish/);
+    });
+  });
+
   it('wrapper blocks fail-closed when the coordinator hits its hook deadline (end-to-end)', () => {
     // Fix round 1 (reviewer critical), end-to-end through the REAL wrapper + REAL
     // coordinator. The hook wrapper is what turns the coordinator's output into a Stop

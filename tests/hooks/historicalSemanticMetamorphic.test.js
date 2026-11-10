@@ -21,7 +21,9 @@ const transformations = [
 ];
 function hook(root, name, payload) {
   const result = spawnSync('bash', [path.join(root, '.claude/hooks', name)], {
-    cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify(payload), encoding: 'utf8', timeout: 20000,
+    // This suite pins route–Stop semantics, not latency: under release-gate load the router overran its
+    // 3000ms self-deadline (exit 0, no state file) on HEAD as well. Same headroom as nativePublicationRouting.
+    cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, ...(name === 'skill-router.sh' ? { UKIT_HOOK_DEADLINE_MS: '15000' } : {}) }, input: JSON.stringify(payload), encoding: 'utf8', timeout: 20000,
   });
   expect(result.error).toBeUndefined();
   expect(result.status).toBe(0);

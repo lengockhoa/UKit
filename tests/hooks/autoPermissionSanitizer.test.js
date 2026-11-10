@@ -332,7 +332,8 @@ describe('reset-auto-permissions --sanitize (LA-02)', () => {
         await fs.rm(hookTmp, { recursive: true, force: true });
       }
     }
-  });
+    // 54 real hook spawns: ~3s idle, over the 5s default on a loaded machine (release gate runs 9 and 11).
+  }, 30_000);
 
   it('missing denylist source (hook file absent relative to the script) fails closed', async () => {
     // Stage a copy of the reset script WITHOUT the hook tree beside it: the

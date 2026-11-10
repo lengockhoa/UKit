@@ -66,8 +66,14 @@ describe('real router + Stop hook: status request vs implementation (log chain)'
     route('S1', { prompt: CODING });
     route('S1', { prompt: STATUS });
     route('S1', { prompt: 'ok' });
-    expect(state().routeSummary.executionContract.completionEvidence).toEqual([]);
+    // 3.4.82: an acknowledgement is a social turn — it carries no contract of its own (none routed, or the
+    // status turn's empty one) and the implementation contract parked by the status turn stays parked.
+    expect(state().routeSummary?.executionContract?.completionEvidence ?? []).toEqual([]);
+    expect(state().suspendedContract?.routeSummary?.executionContract?.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
     expect(stop('S1').decision).toBeUndefined();
+    // ...and it is not lost: an explicit continuation re-arms it.
+    route('S1', { prompt: 'continue' });
+    expect(stop('S1').decision).toBe('block');
   });
   it('a request that mixes status wording with a change order stays fail-closed', () => {
     route('S2', { prompt: 'Check the suite output and fix the bug in src/auth/login.js' });

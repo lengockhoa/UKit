@@ -27,6 +27,9 @@ const SCRIPT_TIMEOUTS = {
   'context-window-guard.sh': 10,
   'delegation-gate.mjs': 10, // in-proc Claude Code-only delegation gate (3 PreToolUse chains)
   'owner-stop-gate.mjs': 5, // in-proc owner-STOP catch-all PreToolUse step
+  // Stop wrapper: coordinator deadline 5000ms + 1500ms killer = 6500ms, plus bash start-up and staging on a
+  // loaded machine. At :8 the runner could time the wrapper out, which is a silent release for this script.
+  'completion-gate.sh': 12,
 };
 const DEFAULT_TIMEOUT = 8; // all other scripts keep their original 8s
 
@@ -119,9 +122,9 @@ describe('chainTimeoutSuffixes — every :N suffix honors its original timeout',
     // A bare script arg (suffix dropped) must also trip the guard.
     const dropped = JSON.parse(JSON.stringify(settings));
     dropped.hooks.Stop[0].hooks[0].command =
-      dropped.hooks.Stop[0].hooks[0].command.replace('completion-gate.sh":8', 'completion-gate.sh"');
+      dropped.hooks.Stop[0].hooks[0].command.replace('completion-gate.sh":12', 'completion-gate.sh"');
     expect(collectMismatches(dropped)).toEqual([
-      expect.stringContaining('completion-gate.sh has :null expected :8'),
+      expect.stringContaining('completion-gate.sh has :null expected :12'),
     ]);
   });
 

@@ -2908,6 +2908,9 @@ function applyTaskSemantics(contract, semantic) {
       'hi', 'hello', 'hey', 'yo', 'chao', 'xin', 'good',
       'morning', 'afternoon', 'evening',
       'thanks', 'thank', 'cam', 'on', 'bye', 'tam', 'biet',
+      // Bare acknowledgements ("ok", "có", "được rồi", "yes") are social turns, not work orders:
+      // they must never mint a fresh implementation contract (3.4.81 audit).
+      'ok', 'okay', 'oke', 'yes', 'yep', 'yeah', 'co', 'duoc', 'vang', 'da', 'u', 'uh', 'um', 'roi', 'dong', 'y',
     ]);
     const filler = new Set([
       'you', 'u', 'there', 'guys', 'everyone', 'all',
@@ -2915,7 +2918,11 @@ function applyTaskSemantics(contract, semantic) {
       'ok', 'okay', 'again', 'still',
     ]);
     let coreHit = false;
-    for (const token of tokens) {
+    for (let i = 0; i < tokens.length; i += 1) {
+      const token = tokens[i];
+      // Tone-folding makes "đóng" (close) and "đồng" (as in "đồng ý", agreed) the same token:
+      // only the pair "dong y" is an acknowledgement; "đóng nhé" is an order to close something.
+      if (token === 'dong' && tokens[i + 1] !== 'y') return false;
       if (core.has(token)) {
         coreHit = true;
       } else if (!filler.has(token)) {
@@ -2992,8 +2999,16 @@ function applyTaskSemantics(contract, semantic) {
     return !mutationOrder;
   }
 
+  // Tone-folding turns unrelated Vietnamese words into mutation verbs: "cái" (this/thing) -> cai (cài),
+  // "chính" (main/exactly) -> chinh (chỉnh), "Việt" -> viet (viết), "đợi/đời/đối/đội/đôi/đói" -> doi (đổi),
+  // "cháy/chảy" -> chay (chạy), "sữa" -> sua (sửa), "thèm" -> them (thêm). Mask the toned non-verbs BEFORE
+  // folding, so "Cái này là gì, tại sao…" is not read as an install order (3.4.81 telemetry audit).
+  function maskTonedNonVerbs(text = '') {
+    return String(text ?? '').normalize('NFC')
+      .replace(/(?<![\p{L}\p{N}_])(?:cái|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
+  }
   function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
-    const folded = `${publicationScope(promptText).text}\n${commandText ?? ''}`
+    const folded = `${publicationScope(maskTonedNonVerbs(promptText)).text}\n${commandText ?? ''}`
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -3029,6 +3044,11 @@ function applyTaskSemantics(contract, semantic) {
       .replace(new RegExp(`\\bchua\\s+(?:can|nen|phai)\\s+${WAIT_TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:neu|if)\\s+${TAIL}`, 'g'), ' ')
 .replace(/\bdoi\s+chieu\b/g, ' ')
+    // Field telemetry (3.4.81 audit): words that fold onto a mutation verb but name no order.
+    // "chưa được cấp quyền cập nhật" / "no permission to update" reports a missing permission (read-only
+    // banners); "gì thêm [nữa]" / "thêm nữa không" mean "anything else", never the verb "add".
+    .replace(/\b(?:(?:chua|khong)\s+(?:duoc\s+)?(?:cap\s+|co\s+)?quyen|(?:no|not\s+have|without|lacks?)\s+permission\s+to)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![a-z0-9_])/g, ' ')
+    .replace(/(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40})\b(?:gi|nao)\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
       .replace(new RegExp(`\\bchua\\s+(?:sua|fix|implement|trien\\s+khai|viet|thay\\s+doi)\\b${WAIT_TAIL}`, 'g'), ' ')
       .replace(/\bhow\s+(?:we|i|you|they)\s+(?:would|will|could|should|might)\b[^.,;\n?]*/g, ' ')
       .replace(/\b(?:would|will|could|might)\s+later\b[^.,;\n?]*/g, ' ')
@@ -3212,6 +3232,11 @@ function applyTaskSemantics(contract, semantic) {
     const questionShapedPrompt = /\?\s*$/.test(trimmedPromptText)
       || leadingInterrogative
       || /\b(?:la gi|duoc khong)\s*$/.test(foldedPromptText)
+      // Field telemetry (3.4.81 audit): a what-is question mid-prompt ("… là gì, …") and a leading
+      // explanation request ("giải thích …", "explain …") ask for an answer. Both still pass the
+      // hasMutationOrder/targetFile veto below, so "giải thích rồi sửa luôn" stays an order.
+      || /\bla gi\s*(?:[,.?!;:\n]|$)/.test(foldedPromptText)
+      || /^(?:hay\s+|vui\s+long\s+|lam\s+on\s+|please\s+)?(?:giai\s+thich|explain)\b/.test(foldedPromptText)
       || /\b(?:chua|duoc khong|dung khong|khong nhi|khong|nhi)\s*[.!?]*\s*$/.test(foldedPromptText);
     // it with hasMutationOrder keeps "sửa file cho tôi?" mutating while
     // "lỗi này chưa nhỉ" / "should I fix the hook?" consult. A targetFile
@@ -4518,9 +4543,19 @@ function applyTaskSemantics(contract, semantic) {
         if (fresh?.taskKind) {
           const identity = semanticContractIdentity({ promptText: previous.routingContext.lastExplicitUserPromptText,
             targetFile: persisted.routingContext?.targetFile || '', taskInstanceId });
-          const comparison = compareSemanticContracts({ stored: storedContract,
-            fresh: applyTaskSemantics(buildExecutionContract(persisted.routeSummary?.executionMode || 'local-build'), fresh),
-            previousIdentity: previous.semanticIdentity, identity });
+          // The execution mode is re-scored on every tool event while the contract stays the task's own, so
+          // the mode of THIS event is not the mode the contract was derived under. A stored contract is
+          // consistent when it equals the derivation under any mode base (telemetry: 170+ false
+          // "invariant violation" Stop blocks from mode churn alone).
+          const derive = (mode) => compareSemanticContracts({ stored: storedContract,
+            fresh: applyTaskSemantics(buildExecutionContract(mode), fresh), previousIdentity: previous.semanticIdentity, identity });
+          let comparison = derive(persisted.routeSummary?.executionMode || 'local-build');
+          if (comparison.status === 'invariant-violation') {
+            for (const mode of ['tiny-fix', 'local-fix', 'local-build', 'find-cause', 'shared-edit', 'map-impact', 'review-release']) {
+              const other = derive(mode);
+              if (other.status === 'equal') { comparison = other; break; }
+            }
+          }
           if (comparison.status === 'invariant-violation') persisted.semanticDiagnostic = comparison;
           else if (comparison.status !== 'equal') semanticFromPrompt = fresh;
         }
@@ -4541,7 +4576,12 @@ function applyTaskSemantics(contract, semantic) {
       && (semantic.taskKind === 'CODE_IMPLEMENTATION' || answerQuestion)
       && (isInformationalPrompt({ promptText: turnPrompt })
         || isPureGreetingPrompt({ promptText: turnPrompt }));
-    const unownedToolTurn = !extractPrompt(payload) && payload.tool_name && !storedContract;
+    // A system-injected turn (wakeup / compaction summary) resumes the previous task; when that task holds
+    // no contract (the owner's last turn was a question), the injected wording must not mint one: it was
+    // classified from the wakeup text but bound to the owner's prompt identity, which the gate then
+    // reported as a contradiction on every stop.
+    const unownedToolTurn = (!extractPrompt(payload) && payload.tool_name && !storedContract)
+      || (systemOriginTurn && !storedContract?.taskKind);
     if (informationalTurn || unownedToolTurn) {
       // An answer-only turn must not enforce carried write debt, but it must not ERASE the
       // contract either: park it (session- and task-bound) so a continuation or the next
@@ -4581,13 +4621,14 @@ function applyTaskSemantics(contract, semantic) {
         const kept = { ...persisted.routeSummary.executionContract };
         // statusReport / verificationOnly are only stripped on re-derivation: for a NEW task they drive the
         // carried-status rebuild below, so they must survive to be recognised there.
-        const staleKeys = semanticFromPrompt ? ['publication', 'operationGoal', 'configurationScope', 'releasePolicy', 'conditionalObligations', 'reportArtifact', 'verificationOnly', 'statusReport']
-          : ['publication', 'operationGoal', 'configurationScope', 'releasePolicy', 'conditionalObligations', 'reportArtifact'];
+        const staleKeys = semanticFromPrompt ? ['publication', 'operationGoal', 'operationGoals', 'configurationScope', 'releasePolicy', 'conditionalObligations', 'reportArtifact', 'verificationOnly', 'statusReport']
+          : ['publication', 'operationGoal', 'operationGoals', 'configurationScope', 'releasePolicy', 'conditionalObligations', 'reportArtifact', 'stateVerification', 'stateAction', 'stateConditionalStop', 'stateTargets'];
         for (const key of staleKeys) delete kept[key];
-        // MIXED/OPERATIONAL evidence tags belong to the previous task's classification: a new task starts from
-        // the mode's base evidence so it is not asked for operation proof its own prompt never ordered.
-        if ((!continuingTask || semanticFromPrompt) && semantic.taskKind !== 'MIXED' && semantic.taskKind !== 'OPERATIONAL'
-          && Array.isArray(kept.completionEvidence) && kept.completionEvidence.includes('operation-verification')) {
+        // Evidence tags belong to the previous task's classification (operation-verification, a READ_ONLY
+        // task's impact-evidence, state-verification, ...): a new task starts from the mode's base evidence so
+        // it is not asked for proof its own prompt never ordered. A leaked tag also made the stored contract
+        // differ from its own re-derivation, which the gate reported as an invariant violation.
+        if ((!continuingTask || semanticFromPrompt) && Array.isArray(kept.completionEvidence) && kept.statusReport !== true) {
           const baseMode = persisted.routeSummary.executionMode === 'informational' ? 'local-build' : persisted.routeSummary.executionMode;
           const base = buildExecutionContract(baseMode);
           if (Array.isArray(base?.completionEvidence)) kept.completionEvidence = base.completionEvidence;
@@ -4603,6 +4644,12 @@ function applyTaskSemantics(contract, semantic) {
       if (!carriedStatus || persisted.routingContext?.mutationOrder === true) {
         persisted.routeSummary.executionContract = applyTaskSemantics(
           persisted.routeSummary.executionContract || buildExecutionContract(persisted.routeSummary.executionMode === 'informational' ? 'local-build' : persisted.routeSummary.executionMode), semantic);
+        // A continuing turn re-applies the task's own contract: its evidence list stays as classified, never
+        // re-unioned with the base of whatever mode this tool event happened to score.
+        if (continuingTask && !semanticFromPrompt && semantic === previous.routeSummary?.executionContract
+          && Array.isArray(semantic.completionEvidence) && semantic.completionEvidence.length > 0) {
+          persisted.routeSummary.executionContract.completionEvidence = [...semantic.completionEvidence];
+        }
         if (persisted.contractOrigin !== 'carried-system') persisted.contractOrigin = 'classified';
       }
       if (semantic.taskKind === 'OPERATIONAL' || semantic.taskKind === 'READ_ONLY'
@@ -4716,8 +4763,62 @@ function applyTaskSemantics(contract, semantic) {
   let previous = sessionId
     ? [storedPrevious, sidecarPrevious].find((state) => String(state?.sessionId || '').trim() === sessionId && publishedPrevious(state)) || {}
     : storedPrevious;
-  const continuationPrompt = /^(?:continue|resume|keep going|go on|proceed|tiep tuc|lam tiep)(?:\s+(?:with\s+)?(?:the\s+|this\s+)?(?:previous\s+|last\s+|current\s+|same\s+)?(?:implementation\s+)?(?:task|work))?(?:\s+(?:thoi|di|đi|nhe|nao|nua|a|ha|please|pls|now|then))*\s*[.!]?$/i.test(
+  const explicitContinuationPrompt = /^(?:continue|resume|keep going|go on|proceed|tiep tuc|lam tiep)(?:\s+(?:with\s+)?(?:the\s+|this\s+)?(?:previous\s+|last\s+|current\s+|same\s+)?(?:implementation\s+)?(?:task|work))?(?:\s+(?:thoi|di|đi|nhe|nao|nua|a|ha|please|pls|now|then))*\s*[.!]?$/i.test(
     extractPrompt(payload).normalize('NFD').replace(/[̀-ͯ]/g, '').trim());
+  // A bare "yes / ok / có / được / ừ" is normally a social turn that parks the previous contract. When it
+  // ANSWERS a question the agent itself just asked ("shall I apply the fix?"), it is the owner's go-ahead for
+  // that same task: parking the contract there let the agent stop without the edit it had just offered.
+  // Proof is host-authored only: the last assistant text in this session's transcript must end with a
+  // question. No transcript (or anything else in between) keeps the conservative parking behaviour.
+  const affirmativeAnswerTurn = (() => {
+    if (payload.tool_name || !sessionId) return false;
+    const armed = previous.routeSummary?.executionContract?.completionEvidence?.length
+      || previous.suspendedContract?.routeSummary?.executionContract?.completionEvidence?.length;
+    if (!armed) return false;
+    const raw = extractPrompt(payload).trim();
+    if (!raw || raw.length > 40) return false;
+    const tokens = raw.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd')
+      .replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+    if (tokens.length === 0 || tokens.length > 4) return false;
+    const yes = new Set(['ok', 'okay', 'oke', 'yes', 'yep', 'yeah', 'co', 'duoc', 'vang', 'da', 'u', 'uh', 'dong', 'y']);
+    const soft = new Set(['nhe', 'nha', 'please', 'pls']);
+    if (!tokens.some((t) => yes.has(t)) || !tokens.every((t) => yes.has(t) || soft.has(t))) return false;
+    if (tokens.some((t, i) => t === 'dong' && tokens[i + 1] !== 'y')) return false;
+    const tp = payload.transcript_path ?? payload.transcriptPath;
+    if (!tp || typeof tp !== 'string') return false;
+    try {
+      const fd = fs.openSync(tp, 'r');
+      try {
+        const size = fs.fstatSync(fd).size;
+        const len = Math.min(size, 256 * 1024);
+        const buf = Buffer.alloc(len);
+        fs.readSync(fd, buf, 0, len, size - len);
+        const lines = buf.toString('utf8').split('\n');
+        const textOf = (entry) => {
+          const content = entry?.message?.content;
+          if (typeof content === 'string') return content;
+          if (!Array.isArray(content)) return '';
+          return content.filter((part) => part?.type === 'text' && typeof part.text === 'string').map((part) => part.text).join('\n');
+        };
+        for (let i = lines.length - 1; i >= 0; i -= 1) {
+          const line = lines[i];
+          if (!line || !(line.includes('"assistant"') || line.includes('"user"'))) continue;
+          let entry; try { entry = JSON.parse(line); } catch { continue; }
+          if (entry?.isSidechain === true || (entry?.sessionId && entry.sessionId !== sessionId)) continue;
+          const text = textOf(entry).trim();
+          if (!text) continue; // tool calls / tool results carry no prose
+          if (entry.type === 'user') {
+            if (entry.isMeta === true || text === raw) continue; // this very prompt, already written by the host
+            return false; // another owner turn sits between the question and this reply
+          }
+          if (entry.type !== 'assistant') continue;
+          return /[?？][\s)\]"'*_`]*$/.test(text.slice(-400));
+        }
+      } finally { fs.closeSync(fd); }
+    } catch { /* unreadable transcript: no proof */ }
+    return false;
+  })();
+  const continuationPrompt = explicitContinuationPrompt || affirmativeAnswerTurn;
   // Restore a contract parked by an informational turn: only for the SAME session, and only
   // on an explicit continuation or a mutating tool event (never a fresh prompt, which routes on its own,
   // and never a read during an answer/status turn: that must not resurrect write debt).
@@ -5352,7 +5453,7 @@ function applyTaskSemantics(contract, semantic) {
     || hasAdvisoryOnlyAssertion({ promptText, commandText })) && !filePath;
   // Greeting fast-path: a pure greeting gets the same read-only stamp as an
   // informational question — never a mutating lane, never task debt.
-  const greetingFastPath = !filePath && isPureGreetingPrompt({ promptText, commandText });
+  const greetingFastPath = !filePath && !affirmativeAnswerTurn && isPureGreetingPrompt({ promptText, commandText });
   // A delivery-only prompt ("push this to git", "đẩy bộ này lên git") starts a new,
   // mutation-free action and typically matches no skill. It must not inherit the
   // previous request's completion contract — carrying find-cause/map-impact debt

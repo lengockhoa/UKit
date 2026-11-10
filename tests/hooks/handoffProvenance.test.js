@@ -831,6 +831,50 @@ describe('handoff provenance', () => {
       await rm(projectRoot, { recursive: true, force: true });
     }
   });
+  // Field telemetry (3.4.81 audit): one project with a stale pre-RunId cursor marked ~2000 ordinary stops
+  // BLOCKED ("run cursor identity unavailable"). A legacy cursor has no authority record at all, so a
+  // session whose published route holds no handoff binding provably never claimed it.
+  it('treats a legacy cursor as NOT_OWNED for a session with no handoff binding, and never marks its stop BLOCKED', async () => {
+    const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-legacy-bystander-'));
+    try {
+      const routeDir = path.join(projectRoot, '.ukit/storage/cache/route-state');
+      const cursorDir = path.join(projectRoot, 'docs/AI_HANDOFF');
+      await mkdir(routeDir, { recursive: true });
+      await mkdir(cursorDir, { recursive: true });
+      const runPath = path.join(cursorDir, 'RUN.md');
+      const legacy = 'Command: handoff-fullstack\nPhase: I3\nCursor: stuck\nNext: continue\n';
+      await writeFile(runPath, legacy);
+      const route = { sessionId: 'session-a', taskInstanceId: 'task-a', routeGeneration: 'generation-a' };
+      const routePath = path.join(routeDir, 'session-a.json');
+      await writeFile(routePath, JSON.stringify(route));
+      const cursor = () => resolveCursorApplicability({ projectRoot, sessionId: 'session-a' });
+      expect(await cursor()).toMatchObject({ status: 'NOT_OWNED' });
+      const stop = () => spawnSync(process.execPath, [path.resolve('template_project/.claude/ukit/runtime/stop-coordinator.mjs'), '--evaluate-stop'], {
+        cwd: projectRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot },
+        input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'session-a' }), encoding: 'utf8',
+      });
+      const bystander = stop();
+      expect(bystander.status, bystander.stderr).toBe(0);
+      expect(JSON.parse(bystander.stdout).terminalOutcome).not.toBe('BLOCKED_AND_STOP');
+      expect(bystander.stdout).not.toContain('ownership UNKNOWN');
+      expect(await readFile(runPath, 'utf8')).toBe(legacy);
+
+      // Fail-closed controls: every ambiguous shape stays UNKNOWN.
+      await writeFile(routePath, JSON.stringify({ ...route, handoffRunId: 'run-a' }));
+      expect(await cursor()).toMatchObject({ status: 'UNKNOWN', reason: 'run cursor identity unavailable' });
+      const bound = stop();
+      expect(bound.stdout).toContain('ownership UNKNOWN');
+      await writeFile(routePath, JSON.stringify(route));
+      await writeFile(runPath, 'Command: handoff-fullstack\nRunId: run-a\nRunId: run-b\nPhase: I3\n');
+      expect(await cursor()).toMatchObject({ status: 'UNKNOWN', reason: 'run cursor identity unavailable' });
+      await writeFile(runPath, legacy);
+      await writeFile(routePath, JSON.stringify({ ...route, routePublicationIncomplete: true }));
+      expect((await cursor()).status).toBe('UNKNOWN');
+      await rm(routePath);
+      expect((await cursor()).status).toBe('UNKNOWN');
+      expect((await resolveCursorApplicability({ projectRoot, sessionId: 'session-b' })).status).toBe('UNKNOWN');
+    } finally { await rm(projectRoot, { recursive: true, force: true }); }
+  });
   it('requires matching session, task and run identities', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-provenance-'));
     try {

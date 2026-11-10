@@ -258,6 +258,12 @@ export async function resolveCursorApplicability({ projectRoot, runRoot = projec
   catch { return { status: 'UNKNOWN', reason: 'route identity unavailable' }; }
   if (route?.routePublicationIncomplete || route?.sessionId !== sessionId || !route.taskInstanceId || !route.routeGeneration) return { status: 'UNKNOWN', reason: 'route identity unavailable or foreign' };
   const ids = [...text.matchAll(/^RunId:\s*(\S+)\s*$/gim)];
+  // A legacy cursor (no RunId at all) has no authority record, so nobody can own it until an
+  // explicit --adopt-legacy-run stamps one. A session whose published route carries no handoff
+  // binding provably never claimed a run: it is an ordinary session beside a stale cursor, not an
+  // unproven owner. Reporting UNKNOWN there marked EVERY stop of the project BLOCKED (telemetry:
+  // ~2500 advisories, one project 800+). A bound route or a duplicated RunId stays UNKNOWN.
+  if (ids.length === 0 && !route.handoffRunId) return { status: 'NOT_OWNED', reason: 'legacy cursor without RunId; this session holds no handoff binding' };
   if (ids.length !== 1) return { status: 'UNKNOWN', reason: 'run cursor identity unavailable' };
   const runId = ids[0][1];
   const applicability = await resolveHandoffApplicability({ projectRoot, sessionId, taskInstanceId: route.taskInstanceId, routeGeneration: route.routeGeneration, runId });

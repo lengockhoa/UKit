@@ -46,6 +46,11 @@ export default defineConfig({
     // suite is I/O-bound, not CPU-bound, so fewer workers is strictly more stable.
     minWorkers: 1,
     maxWorkers: 3,
+    // Default per-test hang limit 15s (vitest default 5s). 3.4.82 release gate runs 9-12 each lost 2-4
+    // DIFFERENT spawn-heavy tests to "timed out in 5000ms" at 5.1-7.6s while the host sat at load ~20 from
+    // unrelated work; every one passed alone. This limit only detects hangs: no assertion, explicit per-test
+    // timeout or latency threshold is changed.
+    testTimeout: 15_000,
     sequence: { sequencer: HeavyFirstSequencer },
     // Release-only diagnostics; ordinary test invocations retain their existing cost/output.
     ...(process.env.UKIT_VERIFY_PROGRESS_FILE ? {

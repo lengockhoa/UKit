@@ -9,7 +9,7 @@
  * Stalled-cursor releases are advisory, never completion evidence.
  * Completion infrastructure failures block with redacted reasons (details only
  * on stderr); watchdog failures are advisory and reported verbatim.
- * UKIT_HOOK_DEADLINE_MS bounds execution (default 3000ms), including the ledger
+ * UKIT_HOOK_DEADLINE_MS bounds execution (wrapper default 5000ms), including the ledger
  * child. Deadline expiry synchronously emits a fail-closed block and reaps the
  * child before exit0: empty stdout would incorrectly release the wrapper.
  * Exported evaluators, merge, normalization and redaction seams are tested directly.
@@ -83,7 +83,7 @@ let decisionEmitted = false;
  * evaluator crash without weakening redaction.
  */
 export function redactDeadlineReason() {
-  return 'UKit stop coordinator: this stop exceeded the hook deadline before the fail-closed completion evaluator could decide, so the stop is blocked fail-closed (details withheld). Run: ukit install, then re-send the task in a new message.';
+  return 'UKit stop coordinator: this stop exceeded the hook deadline before the fail-closed completion evaluator could decide, so the stop is blocked fail-closed (details withheld). This is usually a busy machine or slow disk, not a fault in the task or the install: stop again to re-evaluate; only if this repeats, run: ukit install, then re-send the task in a new message.';
 }
 
 /**
@@ -135,9 +135,18 @@ if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
 // same-event double registration, never legitimate consecutive Stops.
 export const DEDUPE_WINDOW_MS = 2000;
 
-// Fixed budget slices inside the default 3000ms hook deadline: the ledger child
-// gets the larger slice, each watchdog lock acquisition gets a short one.
-const LEDGER_BUDGET_MS = 1500;
+// Budget slices inside the hook deadline: the ledger child gets the larger slice, each
+// watchdog lock acquisition gets a short one. The ledger slice is 1500ms under a short
+// deadline and grows with a longer one (the shipped wrapper arms 5000ms) up to 3000ms,
+// always leaving 1500ms for the advisory lanes and the decision write. Field telemetry:
+// on a loaded machine / external volume a healthy evaluation overran 1500ms and the
+// stop was blocked as an "infrastructure failure".
+export function resolveLedgerBudgetMs(deadlineMs) {
+  const deadline = Number(deadlineMs);
+  if (!Number.isFinite(deadline) || deadline <= 3000) return 1500;
+  return Math.min(3000, deadline - 1500);
+}
+const LEDGER_BUDGET_MS = resolveLedgerBudgetMs(HOOK_DEADLINE_MS);
 export const LOCK_BUDGET_MS = 600;
 
 const WATCHDOG_PROVENANCE_PREFIX = '[ukit-stop-coordinator] task-watchdog also requested a block: ';
@@ -175,6 +184,16 @@ export const HANDOFF_CURSOR_DEFAULTS = Object.freeze({
  */
 export function redactInfrastructureReason() {
   return 'UKit stop coordinator: the fail-closed completion evaluator failed while this stop was being evaluated, so the stop is blocked fail-closed (failure details withheld). Run: ukit install, then re-send the task in a new message.';
+}
+
+/**
+ * Fixed reason for the one infrastructure failure that is NOT a broken install: the
+ * evaluator was killed at its time slice (slow volume, loaded machine, huge worktree).
+ * Field telemetry showed the generic text sending users to reinstall a healthy runtime.
+ * Still a fail-closed block, still no interpolation.
+ */
+export function redactEvaluatorTimeoutReason() {
+  return 'UKit stop coordinator: the fail-closed completion evaluator ran out of time on this stop (slow disk or a busy machine — not a fault in the task or the install), so the stop is blocked fail-closed (details withheld). Stop again to re-evaluate; only if this repeats, run: ukit install, then re-send the task in a new message.';
 }
 
 // ─── Normalization ────────────────────────────────────────────────────────
@@ -248,7 +267,7 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, ha
   // 1. The fail-closed blocker itself failed → block, redacted, detail on stderr only.
   if (completionFailed) {
     policies.push('completion-gate');
-    let reason = redactInfrastructureReason();
+    let reason = failures?.completionTimedOut === true ? redactEvaluatorTimeoutReason() : redactInfrastructureReason();
     if (handoff?.kind === 'block') {
       policies.push('handoff-cursor');
       reason += `\n${HANDOFF_PROVENANCE_PREFIX}${handoff.reason}`;
@@ -454,7 +473,17 @@ function runEvaluatorChild(scriptPath, input, budgetMs, { cwd = null } = {}) {
       liveEvaluatorChildren.delete(child);
       clearTimeout(timer);
       if (timedOut) {
-        reject(new Error(`completion evaluator exceeded its ${budgetMs}ms budget and was killed`));
+        // The kill can land after the evaluator already wrote its verdict (it was still flushing ledger state).
+        // A complete BLOCK line is real evidence about the work and must not be downgraded to an
+        // infrastructure failure, which the wrapper's consecutive-failure breaker may eventually release.
+        // Only a block is honoured: a release cut short by the kill is never trusted.
+        const nl = stdout.indexOf('\n');
+        if (nl > 0) {
+          try {
+            if (JSON.parse(stdout.slice(0, nl))?.decision === 'block') { resolve({ stdout: stdout.slice(0, nl + 1), stderr }); return; }
+          } catch { /* partial or foreign line: fall through to the timeout */ }
+        }
+        reject(Object.assign(new Error(`completion evaluator exceeded its ${budgetMs}ms budget and was killed`), { code: 'UKIT_EVALUATOR_TIMEOUT' }));
         return;
       }
       if (code !== 0) {
@@ -3201,6 +3230,7 @@ export async function runStopCoordinator({
     completion = await evaluateCompletionPolicy({ projectRoot, rawInput, budgetMs: ledgerBudgetMs });
   } catch (error) {
     failures.completion = error?.message || String(error);
+    if (error?.code === 'UKIT_EVALUATOR_TIMEOUT') failures.completionTimedOut = true;
     // Raw detail is loud on stderr; the parsed decision stays redacted.
     process.stderr.write(`[ukit-stop-coordinator] completion evaluator failed: ${failures.completion}\n`);
   }
@@ -3499,6 +3529,6 @@ if (isDirectRun()) {
   main().catch((error) => {
     // Last-resort failure INSIDE the coordinator: still fail-closed, still redacted.
     process.stderr.write(`[ukit-stop-coordinator] ${error?.message || error}\n`);
-    writeDecisionLine({ decision: 'block', reason: redactInfrastructureReason() });
+    writeDecisionLine({ decision: 'block', reason: redactInfrastructureReason(), policyOwner: 'fail-closed' });
   });
 }

@@ -54,8 +54,7 @@ else
   __ukit_waiter=$!
   wait "$__ukit_reader" 2>/dev/null
   __ukit_stage_rc=$?
-  kill "$__ukit_waiter" 2>/dev/null
-  wait "$__ukit_waiter" 2>/dev/null
+  { kill "$__ukit_waiter"; wait "$__ukit_waiter"; } 2>/dev/null
   exec 8<&-
   __ukit_size="$(wc -c < "$UKIT_INPUT_FILE" 2>/dev/null | tr -d '[:space:]')"
   if [ "$__ukit_stage_rc" -ne 0 ] || [ "$__ukit_size" -gt 2097152 ]; then
@@ -87,34 +86,86 @@ fi
 __ukit_coord_out="$(mktemp "${TMPDIR:-/tmp}/ukit-coord-out.XXXXXX")"
 __ukit_coord_err="$(mktemp "${TMPDIR:-/tmp}/ukit-coord-err.XXXXXX" 2>/dev/null)" || __ukit_coord_err=/dev/null
 __ukit_coord_t0=$SECONDS
-printf '%s' "$INPUT" | UKIT_HARNESS="${UKIT_HARNESS:-claude-code}" UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT" --evaluate-stop > "$__ukit_coord_out" 2>"$__ukit_coord_err" &
+printf '%s' "$INPUT" | UKIT_HARNESS="${UKIT_HARNESS:-claude-code}" UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-5000}" node "$SCRIPT" --evaluate-stop > "$__ukit_coord_out" 2>"$__ukit_coord_err" &
 __ukit_coord_pid=$!
-__ukit_coord_ms="${UKIT_HOOK_DEADLINE_MS:-3000}"
-case "$__ukit_coord_ms" in ''|*[!0-9]*) __ukit_coord_ms=3000 ;; esac
+__ukit_coord_ms="${UKIT_HOOK_DEADLINE_MS:-5000}"
+case "$__ukit_coord_ms" in ''|*[!0-9]*) __ukit_coord_ms=5000 ;; esac
 __ukit_coord_ms=$((__ukit_coord_ms + 1500))
 printf -v __ukit_coord_s '%d.%03d' $((__ukit_coord_ms / 1000)) $((__ukit_coord_ms % 1000))
 ( sleep "$__ukit_coord_s" 2>/dev/null; kill -9 "$__ukit_coord_pid" 2>/dev/null ) <&- >/dev/null 2>&1 &
 __ukit_killer_pid=$!
 wait "$__ukit_coord_pid" 2>/dev/null
 STATUS=$?
-kill "$__ukit_killer_pid" 2>/dev/null
-wait "$__ukit_killer_pid" 2>/dev/null
+# One redirect around both: bash 3.2 can reap the killed job between the two commands and would print its
+# "Terminated: 15" job notice on the hook's stderr.
+{ kill "$__ukit_killer_pid"; wait "$__ukit_killer_pid"; } 2>/dev/null
 OUTPUT="$(cat "$__ukit_coord_out" 2>/dev/null)"
 rm -f "$__ukit_coord_out"
-# Bounded diagnostic for a crashed coordinator (status>128 = killed by signal N-128, e.g. 137 = the deadline killer's SIGKILL).
+# A coordinator that exits 0 but could not get a verdict out of the completion evaluator (killed at its time
+# slice, hook deadline hit, evaluator crashed) answers with a fixed fail-closed block. Field telemetry: on a
+# loaded machine one session took 170+ such blocks in a row — nothing the agent can do changes the outcome, so
+# every block is a wasted turn. It is the same infrastructure failure as a crashed coordinator and shares its
+# consecutive-failure breaker. The marker is JSON structure (a quote inside a reason string is escaped), so
+# reason text can never forge it.
+INFRA_BLOCK=0
+if [ "$STATUS" -eq 0 ]; then
+  case "$OUTPUT" in *'"policyOwner":"fail-closed"'*) INFRA_BLOCK=1 ;; esac
+  # A handoff-cursor or task-watchdog block riding on the same decision is a real verdict about unfinished
+  # work: never count it toward a release (those lanes own their own stall breakers).
+  case "$OUTPUT" in *'also requested a block: '*) INFRA_BLOCK=0 ;; esac
+fi
+# Bounded diagnostic for a failed evaluation (status>128 = killed by signal N-128, e.g. 137 = the deadline killer's SIGKILL).
 # Written to a private cache file only; never part of the decision text (the reason stays fixed and redacted).
-if [ "$STATUS" -ne 0 ]; then
+if [ "$STATUS" -ne 0 ] || [ "$INFRA_BLOCK" -eq 1 ]; then
   mkdir -p "$PROJECT_ROOT/.ukit/storage/cache" 2>/dev/null
   { printf 'status=%s elapsed_s=%s deadline_ms=%s\n' "$STATUS" "$((SECONDS - __ukit_coord_t0))" "${__ukit_coord_ms}"; head -c 400 "$__ukit_coord_err" 2>/dev/null; printf '\n'; } > "$PROJECT_ROOT/.ukit/storage/cache/completion-gate-crash.last" 2>/dev/null
 fi
 [ "$__ukit_coord_err" = /dev/null ] || rm -f "$__ukit_coord_err"
 
+CACHE_DIR="$PROJECT_ROOT/.ukit/storage/cache"
+SESSION_KEY="$(printf '%s' "$INPUT" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1 | tr -c 'A-Za-z0-9_-' '_' | cut -c1-80)"
+[ -n "$SESSION_KEY" ] || SESSION_KEY="unknown"
+INFRA_FILE="$CACHE_DIR/completion-gate-infra.$SESSION_KEY.streak"
+if [ "$INFRA_BLOCK" -eq 1 ]; then
+  # Evaluator-failure breaker. Separate from the crash breaker below on purpose:
+  #   - keyed per session, so one session's failures never count toward releasing another;
+  #   - one epoch stamp per failure, and a release needs BOTH more than the cap of consecutive failures AND
+  #     at least INFRA_MIN_SPAN_S of wall clock between the first failure and this one — an agent that
+  #     simply stops again a few times in a row cannot talk its way out;
+  #   - the release is announced as a blocked, non-complete outcome, never as a pass.
+  INFRA_MIN_SPAN_S=120
+  mkdir -p "$CACHE_DIR" 2>/dev/null
+  NOW_S="$(date +%s)"
+  # Consecutive means close in time as well: a failure left over from an earlier burst (the session then
+  # sat idle with no real verdict to clear it) must not lend its age to a new burst of quick stops.
+  INFRA_MAX_GAP_S=600
+  LAST_S="$(grep '^[0-9][0-9]*$' "$INFRA_FILE" 2>/dev/null | tail -1)"
+  case "$LAST_S" in ''|*[!0-9]*) LAST_S="$NOW_S" ;; esac
+  [ $((NOW_S - LAST_S)) -le "$INFRA_MAX_GAP_S" ] || : > "$INFRA_FILE" 2>/dev/null
+  printf '%s\n' "$NOW_S" >> "$INFRA_FILE" 2>/dev/null
+  STREAK="$(grep -c '^[0-9][0-9]*$' "$INFRA_FILE" 2>/dev/null)"
+  case "$STREAK" in ''|*[!0-9]*) STREAK=1 ;; esac
+  FIRST_S="$(grep -m1 '^[0-9][0-9]*$' "$INFRA_FILE" 2>/dev/null)"
+  case "$FIRST_S" in ''|*[!0-9]*) FIRST_S="$NOW_S" ;; esac
+  MAX_STREAK="$(sed -n 's/.*"stopGateMaxCrashStreaks"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$PROJECT_ROOT/.ukit/storage/config.json" 2>/dev/null | head -1)"
+  case "$MAX_STREAK" in ''|*[!0-9]*) MAX_STREAK=3 ;; esac
+  SPAN_S=$((NOW_S - FIRST_S))
+  if [ "$STREAK" -gt "$MAX_STREAK" ] && [ "$SPAN_S" -ge "$INFRA_MIN_SPAN_S" ]; then
+    : > "$INFRA_FILE" 2>/dev/null
+    printf '%s\n' '{"systemMessage":"UKit stop coordinator released this stop after '"$STREAK"' consecutive stops over '"$SPAN_S"'s on which the completion evaluator could not finish (out of time or failed — usually a busy machine or slow disk). Completion was NOT verified: this is a blocked, non-complete outcome, not a pass — do not report the task as done on the strength of this release. If this keeps happening on an idle machine, run `ukit install`.","outcome":"blocked","complete":false}'
+    exit 0
+  fi
+  # Under the cap: the coordinator's own fixed, redacted block goes through unchanged.
+  printf '%s\n' "$OUTPUT"
+  exit 0
+fi
+
 if [ "$STATUS" -ne 0 ]; then
-  # BUG-C22-05: a PERSISTENT coordinator crash must not block every Stop forever.
-  # Byte-append one marker per crash; a clean run deletes the file, so the count
-  # is consecutive crashes, not lifetime crashes. File-based (no node) so the
+  # BUG-C22-05: a PERSISTENT infrastructure failure must not block every Stop forever.
+  # Byte-append one marker per failure; a clean run deletes the file, so the count
+  # is consecutive failures, not lifetime failures. File-based (no node) so the
   # breaker still works when node itself is what is crashing.
-  CRASH_FILE="$PROJECT_ROOT/.ukit/storage/cache/completion-gate-crash.streak"
+  CRASH_FILE="$CACHE_DIR/completion-gate-crash.streak"
   mkdir -p "$(dirname "$CRASH_FILE")" 2>/dev/null
   printf '.' >> "$CRASH_FILE" 2>/dev/null
   STREAK="$(wc -c < "$CRASH_FILE" 2>/dev/null | tr -d '[:space:]')"
@@ -135,8 +186,10 @@ if [ "$STATUS" -ne 0 ]; then
   exit 0
 fi
 
-# A clean coordinator run resets the consecutive-crash streak.
-rm -f "$PROJECT_ROOT/.ukit/storage/cache/completion-gate-crash.streak" 2>/dev/null
+# A real verdict resets both consecutive-failure counts: the crash streak, and THIS session's
+# evaluator-failure streak (other sessions keep theirs).
+rm -f "$CACHE_DIR/completion-gate-crash.streak" 2>/dev/null
+[ -s "$INFRA_FILE" ] && : > "$INFRA_FILE" 2>/dev/null
 
 if [ -n "$OUTPUT" ]; then
   printf '%s\n' "$OUTPUT"

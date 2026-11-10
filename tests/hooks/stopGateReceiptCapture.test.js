@@ -5,6 +5,7 @@ import {
   evaluateCompletion,
   readExecutionLedger,
   recordExecutionReceipt,
+  verificationCommandLabel,
 } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { makeGitRepo } from '../fixtures/gitRepo.js';
 
@@ -86,6 +87,61 @@ describe('Stop gate receipt capture — command shapes that really ran', () => {
     expect(r.continue).toBe(true);
     expect(r.missingEvidence).toContain('verification-evidence');
     expect(JSON.stringify(r)).toMatch(/failed verification/);
+  });
+
+  // Field telemetry (3.4.81 audit): sessions repeated the same masked shape because the gate named the gap
+  // but no command that closes it. The instruction now carries one rerun the classifier itself accepts.
+  it.each([
+    ['npx vitest run tests/a.test.js 2>&1 | tail -5', 'set -o pipefail; npx vitest run tests/a.test.js 2>&1 | tail -5'],
+    ['npx vitest run tests/a.test.js > /tmp/x.log 2>&1; echo "exit=$?"', 'npx vitest run tests/a.test.js > /tmp/x.log 2>&1'],
+    // The suggestion keeps the leading `cd` / env prefix: the bare runner would run in the wrong place.
+    ['cd ROOT && FOO=1 npx vitest run tests/a.test.js; echo $?', 'cd ROOT && FOO=1 npx vitest run tests/a.test.js'],
+  ])('unproven %s names a provable rerun, and that rerun satisfies the gate', async (maskedShape, rerunShape) => {
+    const [masked, rerun] = [maskedShape, rerunShape].map((cmd) => cmd.replace('ROOT', root));
+    await write();
+    await bash(masked);
+    const blocked = await verdict();
+    expect(blocked.continue).toBe(true);
+    expect(JSON.stringify(blocked)).toMatch(/exit status is unproven/);
+    expect(blocked.instruction ?? JSON.stringify(blocked)).toContain(`Run exactly this once, in the foreground: \`${rerun}\``);
+    await bash(rerun);
+    expect((await verdict()).continue).toBe(false);
+  });
+
+  // Field report (BAGuide, 3.4.81): the label was cut at 80 chars, exactly in front of the runner, so the
+  // message read `… venv/bin/python3.12 -` — a command the agent never ran — and the pipe was invisible.
+  it('the unproven message names the runner and the masking pipe of a long real command', async () => {
+    const masked = `cd ${root} && PYTHONPATH=. venv/bin/python3.12 -m pytest tests/project_intel/test_pip_telemetry_api.py -q -p no:cacheprovider -k rate_limit --tb=long 2>&1 | grep -vE "Warning|warn\\(" | tail -40`;
+    await write();
+    await bash(masked);
+    const text = (await verdict()).instruction ?? JSON.stringify(await verdict());
+    expect(text).toMatch(/exit status is unproven/);
+    expect(text).toContain('-m pytest tests/project_intel/test_pip_telemetry_api.py');
+    expect(text).toContain('| tail -40');
+    expect(text).not.toMatch(/python3\.12 -`/);
+  });
+
+  it('the command label stays bounded, single-line, keeps both ends and cannot break its code span', () => {
+    const long = `cd /repo && npx vitest run ${Array.from({ length: 80 }, (_, i) => `tests/f${i}.test.js`).join(' ')}\n  2>&1 | tee \`date +%s\`.log | tail -5`;
+    const label = verificationCommandLabel(long);
+    expect(label.length).toBeLessThanOrEqual(242);
+    expect(label).not.toMatch(/[\n`]/);
+    expect(label.startsWith('cd /repo && npx vitest run tests/f0.test.js')).toBe(true);
+    expect(label.endsWith('| tail -5')).toBe(true);
+    expect(verificationCommandLabel('npx vitest run a.test.js | tail -3')).toBe('npx vitest run a.test.js | tail -3');
+    expect(verificationCommandLabel(undefined)).toBe('');
+  });
+
+  it.each([
+    ['for i in 1 2; do npx vitest run tests/a.test.js; done'],
+    // Two runners: a suggestion naming only the first would silently drop the second.
+    ['yarn lint; npx vitest run tests/a.test.js; echo $?'],
+  ])('offers no rerun when none is provable (generic wording kept): %s', async (masked) => {
+    await write();
+    await bash(masked);
+    const r = await verdict();
+    expect(r.continue).toBe(true);
+    expect(JSON.stringify(r)).not.toMatch(/Run exactly this once/);
   });
 
   it('pipeline-masked status is rejected and says why in the ledger', async () => {

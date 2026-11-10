@@ -1095,13 +1095,61 @@ async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolRe
   };
 }
 
-function noteUnprovenExitStatus(stage, detail = null) {
+// Field telemetry (3.4.81 audit): ~60% of unproven-verification gate blocks were a runner piped into
+// tail/grep/tee, another ~15% a "; echo exit=$?" consumer — and sessions then repeated the same masked
+// shape, because the notice named the gap but not a command that closes it. Derive ONE concrete rerun and
+// offer it only when this same classifier proves it unmasked; otherwise return null and the caller keeps
+// the generic wording. Guidance only: nothing here changes what counts as proof.
+// Label for a verification command inside a gate message. A fixed 80-char prefix cut real commands in front of
+// the runner (`cd <root> && PYTHONPATH=. venv/bin/python3.12 -` — the `-m pytest … | grep … | tail` was gone),
+// so the message named a command the agent never ran and hid the pipe that made it unproven. Keep the whole
+// command when it is short; otherwise keep both ends, because the masking wrapper (`| tail`, `; echo $?`) is
+// at the end. Single line, backticks neutralised so the label cannot break out of its code span.
+export function verificationCommandLabel(command, max = 240) {
+  const text = String(command || '').replace(/\s+/g, ' ').trim().replace(/`/g, "'");
+  if (text.length <= max) return text;
+  const tail = Math.floor(max / 3);
+  return `${text.slice(0, max - tail - 3)} … ${text.slice(-tail)}`;
+}
+
+function provableRerunCommand(command) {
+  const original = String(command || '').trim();
+  if (!original || original.length > 400 || /\n/.test(original)) return null;
+  try {
+    const detail = {};
+    const stage = maskedVerificationStage(original, 0, { detail });
+    if (!stage) return null;
+    const candidates = [];
+    // Pipe without pipefail: the same command keeps its output filter and gains the runner's status.
+    if (detail.runner && stage === detail.runner) candidates.push(`set -o pipefail; ${original}`);
+    // Sequential consumer / status echo: the command up to and including the runner is the proof.
+    // The leading part (`cd pkg &&`, env assignments) is kept — the bare runner would run elsewhere.
+    const at = detail.runner ? original.indexOf(detail.runner) : -1;
+    if (at >= 0) {
+      const head = original.slice(0, at + detail.runner.length).trim();
+      const count = (re) => (head.match(re) || []).length;
+      const balanced = count(/\(/g) === count(/\)/g) && count(/\{/g) === count(/\}/g)
+        && count(/"/g) % 2 === 0 && count(/'/g) % 2 === 0 && count(/`/g) % 2 === 0;
+      // A second runner after this one would be dropped by the suggestion: offer nothing then.
+      const rest = original.slice(at + detail.runner.length).replace(/^[\s;&|]+/, '');
+      if (balanced && !(rest && isVerificationCommand(rest))) candidates.push(head);
+    }
+    for (const candidate of candidates) {
+      if (candidate.length <= 400 && isVerificationCommand(candidate) && maskedVerificationStage(candidate) === null) return candidate;
+    }
+  } catch { /* guidance is best-effort */ }
+  return null;
+}
+
+function noteUnprovenExitStatus(stage, detail = null, command = null) {
   if (!ledgerMessageEmitter) return;
+  const rerun = provableRerunCommand(command);
   const named = detail?.runner
     ? `runner \`${detail.runner}\`${detail.consumer ? ` (masked by \`${detail.consumer}\`, which is not the runner)` : ''}` : `\`${stage}\``;
   const message =
     `UKit execution-ledger: runner exit status is unproven for ${named} — `
     + 'the shell wrapper may mask or skip the runner; it is NOT counted as passing verification. '
+    + (rerun ? `Run exactly this instead, once: \`${rerun}\` — ` : '')
     + 'Re-run the bare verification command in the same workspace, in the foreground (a host background launch acknowledgement carries no exit status), without loops or status-swallowing consumers.';
   try {
     ledgerMessageEmitter(`${JSON.stringify({ systemMessage: message })}\n`);
@@ -1134,7 +1182,22 @@ const VERDICT_KINDS = new Set(['live-verified', 'test-verified', 'check-only', '
 const VERDICT_SATISFYING_KINDS = new Set(['test-verified', 'live-verified']);
 const MAX_VERDICT_HISTORY = 8;
 
-function gitOutput(args, cwd) {
+// One `--evaluate-stop` run asks git the same read-only questions many times (HEAD up to 8x, the content
+// fingerprint up to 4x at 4 spawns each: ~31 spawns per stop). Under load that alone exceeded the
+// coordinator's evaluator budget, and the stop was reported as an evaluator failure (telemetry: 205+ blocks,
+// rising monthly). The memo exists ONLY inside one evaluate-stop process (enabled by runEvaluateStop), which
+// never mutates the work tree: same question, same instant, same answer. Receipt capture and every other
+// entry point stay unmemoized. A null (git failure) is memoized too: it stays fail-closed.
+let gitMemo = null;
+function memoGit(key, compute) {
+  if (!gitMemo) return compute();
+  if (gitMemo.has(key)) return gitMemo.get(key);
+  const value = compute();
+  gitMemo.set(key, value);
+  return value;
+}
+function gitOutput(args, cwd) { return memoGit(`out\0${cwd}\0${args.join('\0')}`, () => gitOutputRaw(args, cwd)); }
+function gitOutputRaw(args, cwd) {
   try {
     const out = execFileSync('git', args, {
       cwd,
@@ -1190,7 +1253,8 @@ function bashWorkspaceScope(command, projectRoot, shellCwd) {
 // differs from the one recorded at the previous receipt. Any git failure, timeout or
 // oversize diff yields null, and null never creates evidence (fail-closed). Untracked files
 // are deliberately excluded: runtime state under .ukit/ would otherwise look like a change.
-function workspaceFingerprint(cwd) {
+function workspaceFingerprint(cwd) { return memoGit(`ws\0${cwd}`, () => workspaceFingerprintRaw(cwd)); }
+function workspaceFingerprintRaw(cwd) {
   if (!cwd) return null;
   try {
     const run = (args) => execFileSync('git', args, {
@@ -1257,7 +1321,8 @@ function promptNamesBookkeepingFile(state, file) {
   return promptNamesBookkeeping(state);
 }
 
-function contentFingerprint(cwd) {
+function contentFingerprint(cwd) { return memoGit(`content\0${cwd}`, () => contentFingerprintRaw(cwd)); }
+function contentFingerprintRaw(cwd) {
   if (!cwd) return null;
   try {
     const opts = { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 4000, maxBuffer: 64 * 1024 * 1024 };
@@ -1288,7 +1353,8 @@ function contentFingerprint(cwd) {
   } catch { return null; }
 }
 
-function verificationDirtyFingerprint(cwd) {
+function verificationDirtyFingerprint(cwd) { return memoGit(`dirty\0${cwd}`, () => verificationDirtyFingerprintRaw(cwd)); }
+function verificationDirtyFingerprintRaw(cwd) {
   try {
     const paths = ['.', ...VERIFICATION_FINGERPRINT_EXCLUDES];
     const options = { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 1500, maxBuffer: 16 * 1024 * 1024 };
@@ -3638,7 +3704,7 @@ export async function recordExecutionReceipt({
     } else if (maskedStage && receipt.success) {
       receipt.success = false;
       receipt.exitStatusUnproven = true;
-      noteUnprovenExitStatus(maskedStage, maskDetail);
+      noteUnprovenExitStatus(maskedStage, maskDetail, toolInput.command);
     } else if (receipt.success && isVerificationCommand(toolInput.command) && malformedNativeExitPayload(payload)) {
       // F-4: a malformed native payload (exit field present but non-numeric/null, or a result
       // container of the wrong type) is unproven input — fail closed, never mint a passing
@@ -4200,7 +4266,8 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
           ? `Background verification ${id} has no ingested completion (pending or unsupported host evidence). Wait for the same job and its host task-notification; do not launch a duplicate. Then use Read on its tasks/${id}.output through the final exit footer. Bash/grep does not ingest completion; a footer without a matching host notification is not proof.`
           : `Background verification ${id} has host completion exit ${hostExit}, but no ingested completion receipt. Use Read on its tasks/${id}.output through the final exit footer (Bash/grep does not ingest completion). Do not rerun the completed job just to create evidence. If Read is rejected, check the matching launch, host notification, footer and output-file freshness; never fabricate a receipt.`;
       } else {
-        instruction = `The last verification (\`${String(lastVerification.command || '').slice(0, 80)}\`) exit status is unproven: its shell wrapper may mask or skip the runner (a pipeline is one possible cause). Run the bare verification command and inspect its exit code; for an actual pipeline, propagate the runner status with \`set -o pipefail\`.`;
+        const rerun = provableRerunCommand(lastVerification.command);
+        instruction = `The last verification (\`${verificationCommandLabel(lastVerification.command)}\`) exit status is unproven: its shell wrapper may mask or skip the runner (a pipeline is one possible cause). ${rerun ? `Run exactly this once, in the foreground: \`${rerun.replace(/`/g, "'")}\` — do not repeat the masked form. ` : ''}Run the bare verification command and inspect its exit code; for an actual pipeline, propagate the runner status with \`set -o pipefail\`.`;
       }
     }
     if (!instruction && ledger.verificationFailed) {
@@ -5392,6 +5459,7 @@ async function writeSeal(projectRoot, payload, state, result, ledger) {
   await writeJsonAtomic(file, Object.fromEntries(keep));
 }
 
+const RECONCILE_MODES = ['tiny-fix', 'local-fix', 'local-build', 'find-cause', 'shared-edit', 'map-impact', 'review-release'];
 const CLASSIFIER_OWNED_FIELDS = ['publication', 'operationGoal', 'operationGoals', 'configurationScope', 'releasePolicy', 'conditionalObligations', 'reportArtifact', 'verificationOnly', 'statusReport'];
 
 // Re-derive a router-classified contract from the task's own explicit prompt. Only a contract
@@ -5407,19 +5475,30 @@ export async function reconcileStaleContract(projectRoot, state) {
     if (!fresh?.taskKind) return state;
     const engine = await import(new URL('../index/publication-intent.mjs', import.meta.url).href);
     const identity = engine.semanticContractIdentity({ promptText: prompt, targetFile: state.routingContext?.targetFile || '', taskInstanceId: state.taskInstanceId });
-    const base = { ...stored };
-    for (const key of CLASSIFIER_OWNED_FIELDS) delete base[key];
-    // Evidence tags added by the stale classification (operation-verification, report-artifact, ...) do not
-    // describe the re-derived kind: restart from the execution mode's base evidence unless the fresh kind
-    // sets its own (MIXED/OPERATIONAL/DOCUMENTATION/READ_ONLY are rewritten by applyTaskSemantics).
-    if (fresh.taskKind === 'CODE_IMPLEMENTATION' || (fresh.taskKind === 'CONFIGURATION' && fresh.configurationScope !== 'external')) {
-      const mode = state.routeSummary?.executionMode === 'informational' ? 'local-build' : state.routeSummary?.executionMode;
-      const baseEvidence = resolver.buildExecutionContract(mode)?.completionEvidence;
-      if (Array.isArray(baseEvidence)) base.completionEvidence = baseEvidence;
+    const derive = (mode, everyKind) => {
+      const base = { ...stored };
+      for (const key of CLASSIFIER_OWNED_FIELDS) delete base[key];
+      // Evidence tags added by the stale classification (operation-verification, report-artifact, ...) do not
+      // describe the re-derived kind: restart from the execution mode's base evidence unless the fresh kind
+      // sets its own (MIXED/OPERATIONAL/DOCUMENTATION/READ_ONLY are rewritten by applyTaskSemantics).
+      if (everyKind || fresh.taskKind === 'CODE_IMPLEMENTATION' || (fresh.taskKind === 'CONFIGURATION' && fresh.configurationScope !== 'external')) {
+        const baseEvidence = resolver.buildExecutionContract(mode)?.completionEvidence;
+        if (Array.isArray(baseEvidence)) base.completionEvidence = baseEvidence;
+      }
+      const contract = resolver.applyTaskSemantics(base, fresh);
+      return { contract, comparison: engine.compareSemanticContracts({ stored, fresh: contract, previousIdentity: state.semanticIdentity, identity }) };
+    };
+    let { contract: executionContract, comparison } = derive(state.routeSummary?.executionMode === 'informational' ? 'local-build' : state.routeSummary?.executionMode, false);
+    if (comparison.status === 'invariant-violation') {
+      // The router re-scores executionMode on every tool event while the contract stays the task's own, so
+      // the mode stored now is not necessarily the mode the contract was derived under. The same
+      // task/prompt/engine is contradictory only when NO mode base reproduces the stored contract.
+      for (const mode of RECONCILE_MODES) {
+        const other = derive(mode, true);
+        if (other.comparison.status === 'equal') return { ...state, semanticIdentity: identity, semanticDiagnostic: other.comparison };
+      }
+      return { ...state, semanticDiagnostic: comparison };
     }
-    const executionContract = resolver.applyTaskSemantics(base, fresh);
-    const comparison = engine.compareSemanticContracts({ stored, fresh: executionContract, previousIdentity: state.semanticIdentity, identity });
-    if (comparison.status === 'invariant-violation') return { ...state, semanticDiagnostic: comparison };
     return { ...state, semanticIdentity: identity, semanticDiagnostic: comparison,
       routeSummary: { ...state.routeSummary, executionContract } };
   } catch { return state; }
@@ -5427,6 +5506,7 @@ export async function reconcileStaleContract(projectRoot, state) {
 
 async function runEvaluateStop() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  gitMemo = new Map();
   let payload;
   try {
     payload = JSON.parse((await readStdin()) || '{}');
