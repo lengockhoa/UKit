@@ -1,10 +1,10 @@
 # STATUS — current checkpoint · Freshness
 
-## 3.4.83 RELEASE CANDIDATE — 2026-11-13 (one-week hook log audit) · NOT SHIPPED
+## 3.4.83 SHIPPED — 2026-11-14 (one-week hook log audit)
 
 - Fixed in source: `auto-allow-bash` picks the binary with a real shell-word scanner (no more `Bash(HEAD:*)` / `Bash(-td:*)` junk rules; sanitizer also drops proven `-…` rules); `task-watchdog` runs normally on a size-capped PostToolUse payload instead of announcing truncation; self-improve `timeout-hang` needs exit 124 or a whole-word marker on invocation lines (AUTO-002…006 were false positives, moved to `docs/AI_HANDOFF/archive/auto-rejected/` as `cancelled_superseded`); test runs no longer write hook telemetry into this repo (`UKIT_TELEMETRY_DENY_ROOT`, vitest only).
-- Evidence: red→green repro tests per fix; targeted 10 files / 207 tests pass; handoff isolated lane 448/448. Release verification, independent review, git/GitHub/npm: pending — not shipped until all three match.
-- Open: decision-plane shadow timeouts to `unic-decision` (184 in the week, five keys never answered; shadow-only, no root cause); non-runner commands (`sed -n`, `grep`, heredoc python) labelled as "verification" by the completion gate (not investigated); 51 agent worktrees under `.claude/worktrees` (2.0G, 50 dirty) need an owner decision.
+- Evidence: red→green repro tests per fix; handoff isolated lane 448/448; release:verify run 8 PASS (8 phases, candidate `50e2314b…57c3`); independent review rounds 1–2 CHANGES-REQUESTED (scanner minted `Bash(curl:*)` for `X=$'\' curl ' ls` and `A=${x:- curl } ls`) → fixed, plus a ~240-payload probe (4,096-char scan bound, ASCII names); round 3 APPROVED (claude-sonnet-5-5, no required findings); publish guard PASS on owner authorization ed32a0e8; commit `51f15295`, tag + GitHub Release `v3.4.83`, npm `latest` = 3.4.83 (shasum a07c1c1c), `verify-release --post-publish` PASS.
+- Open: `tests/hooks/nativePublicationRouting.test.js` ("native Stop resumes only after owned registry verification…") failed once in verify run 7 under load, passed alone ×4 and in run 8 — flaky, no root cause; decision-plane shadow timeouts to `unic-decision` (184 in the week, five keys never answered; shadow-only, no root cause); non-runner commands (`sed -n`, `grep`, heredoc python) labelled as "verification" by the completion gate (not investigated); 51 agent worktrees under `.claude/worktrees` (2.0G, 50 dirty) need an owner decision.
 
 ## 3.4.82 SHIPPED — 2026-11-11 (completion-gate telemetry audit)
 
