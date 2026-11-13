@@ -1,6 +1,6 @@
 # AUTO-002 — self-improve: timeout-hang fix for "python3 -"
 
-- Status: `ready`
+- Status: `cancelled_superseded` — rejected 2026-11-13: false `timeout-hang` classification (substring match in command text; ledger shows no timeout). Kept only so the signature stays claimed.
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`

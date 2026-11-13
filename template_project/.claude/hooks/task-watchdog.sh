@@ -48,7 +48,19 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
     ukit_emit_input_degraded advisory "task-watchdog"
   fi
 # BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
-ukit_input_degraded && ukit_emit_input_degraded advisory "task-watchdog"
+# Exception: a payload cut ONLY by the 64 KiB size cap (not a stall) for PostToolUse. That path reads
+# nothing but hook_event_name from the payload (tasks/state/config all come from disk), so a size-truncated
+# payload is not incomplete for this hook. The event name is recovered only when provably complete
+# (ukit_salvage_tool_field); anything else - stall, unrecoverable name, non-PostToolUse (Stop forwards the
+# raw payload to the coordinator) - keeps the announced degrade.
+UKIT_WD_SALVAGED_EVENT=""
+if ukit_input_degraded; then
+  if [ "${UKIT_HOOK_INPUT_STALLED:-0}" != "1" ] && [ -n "${UKIT_INPUT_FILE:-}" ]; then
+    __ukit_wd_event="$(ukit_salvage_tool_field "$UKIT_INPUT_FILE" hook_event_name 2>/dev/null)" || __ukit_wd_event=""
+    [ "$__ukit_wd_event" = "PostToolUse" ] && UKIT_WD_SALVAGED_EVENT="PostToolUse"
+  fi
+  [ -n "$UKIT_WD_SALVAGED_EVENT" ] || ukit_emit_input_degraded advisory "task-watchdog"
+fi
 else
   # 64 KiB cap and the advisory degrade path alive.
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
@@ -89,7 +101,7 @@ else
 fi
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
-INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" SALVAGED_EVENT="${UKIT_WD_SALVAGED_EVENT:-}" node <<'NODE' || true
 'use strict';
 
 const fsp = require('fs/promises');
@@ -124,7 +136,11 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     }
   })();
 
-  const hookEvent = typeof payload.hook_event_name === 'string' ? payload.hook_event_name : '';
+  // A size-truncated payload fails JSON.parse; the wrapper then passes the provably-complete
+  // PostToolUse event name it salvaged (the only payload field this path uses).
+  const hookEvent = typeof payload.hook_event_name === 'string'
+    ? payload.hook_event_name
+    : (process.env.SALVAGED_EVENT === 'PostToolUse' ? 'PostToolUse' : '');
   const projectRoot = process.env.PROJECT_ROOT || process.cwd();
 
   // Silent degrade for non-relevant events — same posture as every other

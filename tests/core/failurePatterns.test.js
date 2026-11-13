@@ -142,6 +142,19 @@ describe('mineFailurePatterns', () => {
     expect(persisted.patterns[0].signature).toBe('yarn test');
   });
 
+  it('carries distinct non-zero exit codes onto the pattern', async () => {
+    await writeLedger('a.json', {
+      sessionId: 's1',
+      receipts: [verifyReceipt('yarn test a', false, { exitCode: 124 }), verifyReceipt('yarn test b', false, { exitCode: 1 })],
+    });
+    await writeLedger('b.json', {
+      sessionId: 's2',
+      receipts: [verifyReceipt('yarn test c', false, { exitCode: 124 }), verifyReceipt('yarn test d', false)],
+    });
+    const result = await mineFailurePatterns(tmpDir);
+    expect(result.patterns[0].exitCodes).toEqual([1, 124]);
+  });
+
   it('skips non-ledger siblings and malformed files', async () => {
     await writeLedger('gate-crash-counter.json', { crashes: 5 });
     await writeLedger('x.journal', { sessionId: 's', receipts: [verifyReceipt('yarn test a', false)] });

@@ -309,9 +309,23 @@ export function noteSweepFailure(error) {
   return message;
 }
 
+// Opt-in guard (inert when UKIT_TELEMETRY_DENY_ROOT is unset): rows whose project
+// root resolves to the denied directory are dropped. The UKit dev repo's vitest
+// config sets it to the repo root so test runs never write into the live runtime
+// storage, while tests using their own temp project roots still write normally.
+function isDeniedRoot(projectRoot) {
+  const deny = process.env.UKIT_TELEMETRY_DENY_ROOT;
+  if (!deny) return false;
+  const canon = (p) => {
+    try { return fs.realpathSync(path.resolve(String(p))); } catch { return path.resolve(String(p)); }
+  };
+  return canon(projectRoot) === canon(deny);
+}
+
 export function appendTelemetryRow(projectRoot, sessionId, row, options = {}) {
   try {
     if (!row || typeof row !== 'object') return false;
+    if (isDeniedRoot(projectRoot)) return false;
     const dir = telemetryDirFor(projectRoot);
     fs.mkdirSync(dir, { recursive: true });
     const filePath = path.join(dir, `${safeName(sessionId)}.jsonl`);

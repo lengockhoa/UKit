@@ -59,6 +59,35 @@ const timeoutPattern = (over = {}) => ({
   ...over,
 });
 
+describe('mapPatternToFixTarget — no classification from words alone', () => {
+  // Real shapes mined from this repo's ledgers (commands trimmed, trigger words kept).
+  const realShapes = [
+    ['python3 -', ["python3 -I - <<'E'\nimport re\np='CHANGELOG.md';s=open(p).read()\n# entries stay unchanged\nE"]],
+    ['python3 -i', ["python3 -I - <<'PY'\n# change the worklog; Protected6/inventory unchanged\nPY"]],
+    ['cd <arg>', ["cd /repo; python3 - <<'EOF'\nprint('Stop chain slot 12s / host timeout 22s; vitest testTimeout 15s')\nEOF"]],
+    ['node -e', ['node -e "import(\'./x.mjs\')" && yarn vitest run tests/scripts/verifyReleaseTimeout.test.js']],
+    ['node <arg>', ['node -e \'for(const k of ["VITEST","UKIT_VERIFY_STEP_TIMEOUT_MS"])delete process.env[k]\'']],
+  ];
+  it.each(realShapes)('does not classify %s (word appears only in text)', (signature, commands) => {
+    expect(mapPatternToFixTarget({
+      signature, count: 5, sessions: 3, commands, files: [], exitCodes: [1],
+    })).toBeNull();
+  });
+
+  it('classifies timeout-hang from ledger exit evidence (124 = timeout(1))', () => {
+    expect(mapPatternToFixTarget({
+      signature: 'yarn test', count: 5, sessions: 3, commands: ['yarn test'], files: [], exitCodes: [1, 124],
+    })?.id).toBe('timeout-hang');
+  });
+
+  it('ignores class phrases that only appear inside heredoc bodies', () => {
+    expect(mapPatternToFixTarget({
+      signature: 'python3 -', count: 5, sessions: 3, files: [],
+      commands: ["python3 - <<'E'\nprint('empty-output stale-doc missing-fallback decision')\nE"],
+    })).toBeNull();
+  });
+});
+
 describe('mapPatternToFixTarget (whitelist)', () => {
   it('maps timeout/hang evidence to the timeout-hang fix class', () => {
     expect(mapPatternToFixTarget(timeoutPattern())?.id).toBe('timeout-hang');
@@ -130,6 +159,7 @@ describe('proposeCodeFixTasks', () => {
     const mk = (i) => timeoutPattern({
       signature: `timeout sig${i}`,
       commands: [`cmd${i} timeout`],
+      exitCodes: [124], // bare word `timeout` no longer classifies; ledger exit 124 does
       files: [`src/hook${i}.js`],
     });
     await seedPatterns([mk(1), mk(2), mk(3), mk(4), mk(5)]);

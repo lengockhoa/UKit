@@ -33,27 +33,36 @@ const DENIED_TARGET_RES = [
   /secret|credential|token/i,
 ];
 
-// Whitelist — bounded deterministic mapping only.
+// Whitelist — bounded deterministic mapping only. Classification needs evidence,
+// not a word that happens to occur in a command's text: the ledger records no
+// timed-out/killed/signal marker, only `exitCode` (mined onto pattern.exitCodes),
+// so timeout-hang keys on exit 124 (GNU timeout(1)). Text markers are a fallback:
+// whole words only, matched against the command's invocation lines — never
+// heredoc bodies, comments, env-var names or file names.
+const TIMEOUT_EXIT_CODES = new Set([124]);
+
 const FIX_CLASSES = [
   {
     id: 'timeout-hang',
-    matches: (hay) => /timeout|timed?\s*out|hang|hung/.test(hay),
+    matches: (text, pattern) => (Array.isArray(pattern.exitCodes)
+      && pattern.exitCodes.some((code) => TIMEOUT_EXIT_CODES.has(code)))
+      || /\b(?:timed out|timeout (?:exceeded|expired)|hangs|hanging|hung)\b/.test(text.commands),
     change: 'Increase the timeout, add an explicit deadline, and retry once before giving up.',
   },
   {
     id: 'missing-fallback',
-    matches: (hay) => /missing-fallback/.test(hay)
-      || (/fallback/.test(hay) && /decision|decisionruntime/.test(hay)),
+    matches: (text) => /\bmissing-fallback\b/.test(text.all)
+      || (/\bfallback\b/.test(text.all) && /\b(?:decision|decisionruntime)\b/.test(text.all)),
     change: 'Add a `fallbackCode` path plus a deterministic default so the caller never blocks on the decision call.',
   },
   {
     id: 'empty-output',
-    matches: (hay) => /empty[-_ ]?output|no output|empty stdout/.test(hay),
+    matches: (text) => /\bempty[-_ ]?output\b|\bno output\b|\bempty stdout\b/.test(text.all),
     change: 'Keep the chain alive on empty output (`|| true` or equivalent) and log stderr for diagnosis.',
   },
   {
     id: 'stale-doc',
-    matches: (hay) => /stale[-_ ]?doc|doc drift|docs?\s+drift|out[- ]?of[- ]?date\s+doc/.test(hay),
+    matches: (text) => /\bstale[-_ ]?doc\b|\bdoc drift\b|\bdocs?\s+drift\b|\bout[- ]?of[- ]?date\s+doc\b/.test(text.all),
     change: 'Re-render or refresh the flagged documentation file to match current source.',
   },
 ];
@@ -62,21 +71,33 @@ function isObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-// Evidence haystack: signature + commands + files, lowercased.
-function haystack(pattern) {
-  return [
-    pattern.signature,
-    ...(Array.isArray(pattern.commands) ? pattern.commands : []),
-    ...(Array.isArray(pattern.files) ? pattern.files : []),
-  ].join(' ').toLowerCase();
+// Invocation text of a shell command: drop comment lines and everything from the
+// line that opens a heredoc (body = prose/data, not the command).
+function invocationText(command) {
+  const kept = [];
+  for (const line of String(command).split('\n')) {
+    if (/^\s*#/.test(line)) continue;
+    kept.push(line);
+    if (/<<-?\s*['"]?\w+/.test(line)) break;
+  }
+  return kept.join(' ');
+}
+
+// Evidence text, lowercased: `commands` = invocation text only; `all` adds signature + files.
+function evidenceText(pattern) {
+  const commands = (Array.isArray(pattern.commands) ? pattern.commands : [])
+    .filter((c) => typeof c === 'string').map(invocationText).join(' ').toLowerCase();
+  const all = [pattern.signature, commands, ...(Array.isArray(pattern.files) ? pattern.files : [])]
+    .join(' ').toLowerCase();
+  return { commands, all };
 }
 
 /** Map a mined pattern to a whitelisted fix class; null = none. */
 export function mapPatternToFixTarget(pattern) {
   if (!isObject(pattern)) return null;
-  const hay = haystack(pattern);
+  const text = evidenceText(pattern);
   for (const fixClass of FIX_CLASSES) {
-    if (fixClass.matches(hay)) return { id: fixClass.id, change: fixClass.change };
+    if (fixClass.matches(text, pattern)) return { id: fixClass.id, change: fixClass.change };
   }
   return null;
 }

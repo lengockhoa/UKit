@@ -485,3 +485,90 @@ describe('task-watchdog evaluateStopWatchdog (TASK-025 evaluator extraction)', (
     expect(result).toEqual({ kind: 'none' });
   });
 });
+
+// Oversized PostToolUse payloads (Edit/Write of large files exceed the 64 KiB staging cap) must not
+// announce a "truncated payload" degrade: the PostToolUse path reads only hook_event_name from the
+// payload, so a size-truncated prefix with a provably complete event name is enough. Stalled staging,
+// an unrecoverable event name, and the Stop path (which forwards the raw payload) keep the degrade.
+describe('task-watchdog.sh size-truncated payload handling', () => {
+  const TEMPLATE_CLAUDE = path.join(PROJECT_ROOT, 'template_project', '.claude');
+  const DEGRADE = /truncated or stalled during stdin staging/;
+  const BIG = 'x'.repeat(80 * 1024);
+
+  async function makeSandbox() {
+    const sandbox = path.join(tmpDir, 'proj');
+    await fs.mkdir(path.join(sandbox, '.claude'), { recursive: true });
+    await fs.cp(path.join(TEMPLATE_CLAUDE, 'hooks'), path.join(sandbox, '.claude', 'hooks'), { recursive: true });
+    await fs.cp(path.join(TEMPLATE_CLAUDE, 'ukit'), path.join(sandbox, '.claude', 'ukit'), { recursive: true });
+    const tasksDir = path.join(sandbox, 'docs', 'AI_HANDOFF', 'tasks');
+    await fs.mkdir(tasksDir, { recursive: true });
+    await fs.writeFile(path.join(tasksDir, 'TASK-900.md'), '# TASK-900 demo\n\n- Status: in_progress\n- Size: S\n', 'utf8');
+    const stateDir = path.join(sandbox, '.ukit', 'storage', 'cache', 'task-watchdog');
+    await fs.mkdir(stateDir, { recursive: true });
+    await fs.writeFile(
+      path.join(stateDir, 'state.json'),
+      JSON.stringify({ firstSeen: { 'TASK-900': Date.now() - 10 * 3600_000 }, hardBlocks: {} }),
+      'utf8',
+    );
+    return sandbox;
+  }
+
+  function run(sandbox, input, env = {}) {
+    return spawnSync('bash', [path.join(sandbox, '.claude', 'hooks', 'task-watchdog.sh')], {
+      cwd: sandbox,
+      input,
+      encoding: 'utf8',
+      timeout: 20_000,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, ...env },
+    });
+  }
+
+  it('PostToolUse payload over 64 KiB with a complete leading event name: no degrade, budget evaluated', async () => {
+    const sandbox = await makeSandbox();
+    const payload = JSON.stringify({
+      hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { content: BIG },
+    });
+    expect(payload.length).toBeGreaterThan(65536);
+    const result = run(sandbox, payload);
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toMatch(DEGRADE);
+    expect(result.stdout).toContain('[ukit-watchdog] TASK-900');
+  });
+
+  it('oversized PostToolUse payload whose event name is not provably complete keeps the degrade', async () => {
+    const sandbox = await makeSandbox();
+    const payload = JSON.stringify({
+      tool_input: { content: BIG }, hook_event_name: 'PostToolUse',
+    });
+    const result = run(sandbox, payload);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(DEGRADE);
+    expect(result.stdout).not.toContain('[ukit-watchdog]');
+  });
+
+  it('oversized non-PostToolUse payload keeps the degrade', async () => {
+    const sandbox = await makeSandbox();
+    const payload = JSON.stringify({
+      hook_event_name: 'Stop', last_assistant_message: BIG,
+    });
+    const result = run(sandbox, payload);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(DEGRADE);
+  });
+
+  it('stalled staging (not size) keeps the degrade even for a complete PostToolUse prefix', async () => {
+    const sandbox = await makeSandbox();
+    const hook = path.join(sandbox, '.claude', 'hooks', 'task-watchdog.sh');
+    const child = spawn('bash', [hook], {
+      cwd: sandbox,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_HOOK_STAGE_MS: '200' },
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
+    let out = '';
+    child.stdout.on('data', (c) => { out += c; });
+    child.stdin.write('{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"}, "x"');
+    const code = await new Promise((resolve) => child.on('close', resolve));
+    expect(code).toBe(0);
+    expect(out).toMatch(DEGRADE);
+  });
+});

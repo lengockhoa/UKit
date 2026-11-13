@@ -98,7 +98,9 @@ function classifyAllowRules({ allow, managedRules, auditRules, denyTokens }) {
     }
     const token = parsed[1];
     const base = token.includes('/') ? token.slice(token.lastIndexOf('/') + 1) : token;
-    if (!denyTokens.has(base)) {
+    // A token starting with `-` is an option fragment, never a binary (leftover of the
+    // old whitespace tokenizer); it is junk by shape. Provenance gates below still apply.
+    if (!token.startsWith('-') && !denyTokens.has(base)) {
       skips.push({ rule, reason: 'not a UKit auto-allow denylist token — left in place' });
       continue;
     }

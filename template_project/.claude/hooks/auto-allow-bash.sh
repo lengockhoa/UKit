@@ -81,25 +81,170 @@ if [ -z "$COMMAND" ]; then
   exit 0
 fi
 
-# set -f: unquoted $COMMAND word-splits AND glob-expands — a bare `*` or `*.sh`
-# command would otherwise resolve to cwd filenames and persist an allow rule
-# for a file that was never the invoked binary.
-set -f
-BIN=""
-for token in $COMMAND; do
-  case "$token" in
-    *=*) continue ;;
-    time|command|env) continue ;;
-    '|'|'||'|'&&'|';') break ;;
+# Binary resolution: a small shell-word scanner (NOT `for token in $COMMAND`).
+# Leading env assignments (`NAME=value`) are skipped as WHOLE shell words — the
+# value may be '...'/"..." quoted or a $(...)/`...` substitution containing
+# spaces, which plain whitespace splitting cut in half and minted junk such as
+# Bash(HEAD:*) or Bash(-td:*). If the first command word cannot be determined
+# confidently (unbalanced quote/substitution, leading operator, redirection,
+# subshell) BIN stays empty: nothing is minted and the normal permission prompt
+# applies, which is always safe. Pure bash, 3.2 compatible (no globbing involved,
+# so no `set -f` is needed either).
+__ukit_scan_sq() { # I is after the opening '
+  local rest="${COMMAND:I}"
+  case "$rest" in
+    *"'"*) rest="${rest%%\'*}"; I=$((I + ${#rest} + 1)); return 0 ;;
   esac
-  BIN="$token"
+  return 1
+}
+__ukit_scan_bt() { # I is after the opening backtick
+  local c
+  while [ "$I" -lt "$N" ]; do
+    c="${COMMAND:I:1}"
+    case "$c" in
+      '\') I=$((I + 2)) ;;
+      '`') I=$((I + 1)); return 0 ;;
+      *) I=$((I + 1)) ;;
+    esac
+  done
+  return 1
+}
+# I is AT a `$`. Only three forms are understood: `$(...)`, a plain `$NAME`-style
+# expansion, and a simple `${NAME}`. Everything else whose end this scanner
+# cannot prove — `${x:- a b }` (spaces/quotes/braces inside), `$[ ... ]`, and
+# outside double quotes ANSI-C/locale quoting ($'..\'..' / $"..") — returns 1,
+# so nothing is minted. $1 = "dq" when scanning inside double quotes, where
+# `$'` and `$"` are a literal dollar.
+# Name classes are spelled out: a locale-collated `[A-Za-z]` range also matches
+# letters such as `É`, which bash itself never accepts in a variable name.
+__ukit_n1='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_'
+__ukit_simple_brace_re="^[\$][{][${__ukit_n1}][${__ukit_n1}0123456789]*[}]"
+__ukit_assign_re="^[${__ukit_n1}][${__ukit_n1}0123456789]*[+]?="
+__ukit_scan_dollar() {
+  case "${COMMAND:I+1:1}" in
+    '(') I=$((I + 2)); __ukit_scan_paren || return 1 ;;
+    '{')
+      if [[ "${COMMAND:I}" =~ $__ukit_simple_brace_re ]]; then
+        I=$((I + ${#BASH_REMATCH[0]}))
+      else
+        return 1
+      fi
+      ;;
+    '[') return 1 ;;
+    "'"|'"')
+      [ "${1:-}" = "dq" ] || return 1
+      I=$((I + 1))
+      ;;
+    *) I=$((I + 1)) ;;
+  esac
+  return 0
+}
+__ukit_scan_dq() { # I is after the opening "
+  local c
+  while [ "$I" -lt "$N" ]; do
+    c="${COMMAND:I:1}"
+    case "$c" in
+      '\') I=$((I + 2)) ;;
+      '"') I=$((I + 1)); return 0 ;;
+      '`') I=$((I + 1)); __ukit_scan_bt || return 1 ;;
+      '$') __ukit_scan_dollar dq || return 1 ;;
+      *) I=$((I + 1)) ;;
+    esac
+  done
+  return 1
+}
+__ukit_scan_paren() { # I is after an opening ( — consume through its matching )
+  # Not a full parser: constructs whose `)`/quote does not delimit what this
+  # scanner assumes — anything __ukit_scan_dollar rejects, a `#` (comment), a
+  # heredoc (`<<`), and `case` patterns (`a)`) — make it give up (return 1 →
+  # nothing is minted) rather than guess where the substitution ends.
+  local c start=$I
+  while [ "$I" -lt "$N" ]; do
+    c="${COMMAND:I:1}"
+    case "$c" in
+      ')')
+        I=$((I + 1))
+        case "${COMMAND:start:I-start}" in
+          *case*) return 1 ;;
+        esac
+        return 0
+        ;;
+      '#') return 1 ;;
+      '<') [ "${COMMAND:I+1:1}" = "<" ] && return 1; I=$((I + 1)) ;;
+      '$') __ukit_scan_dollar || return 1 ;;
+      '(') I=$((I + 1)); __ukit_scan_paren || return 1 ;;
+      "'") I=$((I + 1)); __ukit_scan_sq || return 1 ;;
+      '"') I=$((I + 1)); __ukit_scan_dq || return 1 ;;
+      '`') I=$((I + 1)); __ukit_scan_bt || return 1 ;;
+      '\') I=$((I + 2)) ;;
+      *) I=$((I + 1)) ;;
+    esac
+  done
+  return 1
+}
+
+# Bounded scan: the per-character substring scan is quadratic in the command
+# length (a 100 KB assignment value stalled the hook for 45s+). Only the first
+# 4096 characters are scanned; if the first command word is not fully resolved
+# inside that window, nothing is minted.
+BIN=""
+__ukit_cut=0
+if [ "${#COMMAND}" -gt 4096 ]; then
+  COMMAND="${COMMAND:0:4096}"
+  __ukit_cut=1
+fi
+N=${#COMMAND}
+I=0
+while :; do
+  while [ "$I" -lt "$N" ]; do
+    case "${COMMAND:I:1}" in
+      ' '|'	') I=$((I + 1)) ;;
+      *) break ;;
+    esac
+  done
+  [ "$I" -ge "$N" ] && break
+  case "${COMMAND:I:1}" in
+    ';'|'|'|'&'|'('|')'|'<'|'>'|'
+') break ;;
+  esac
+  __ukit_ws=$I
+  __ukit_ok=1
+  while [ "$I" -lt "$N" ]; do
+    __ukit_c="${COMMAND:I:1}"
+    case "$__ukit_c" in
+      ' '|'	'|';'|'|'|'&'|'('|')'|'<'|'>'|'
+') break ;;
+      '\') I=$((I + 2)) ;;
+      "'") I=$((I + 1)); __ukit_scan_sq || { __ukit_ok=0; break; } ;;
+      '"') I=$((I + 1)); __ukit_scan_dq || { __ukit_ok=0; break; } ;;
+      '`') I=$((I + 1)); __ukit_scan_bt || { __ukit_ok=0; break; } ;;
+      '$') __ukit_scan_dollar || { __ukit_ok=0; break; } ;;
+      *) I=$((I + 1)) ;;
+    esac
+  done
+  [ "$__ukit_ok" -eq 1 ] || break
+  # The word ran into the scan window's edge: it may continue past it.
+  if [ "$__ukit_cut" -eq 1 ] && [ "$I" -ge "$N" ]; then break; fi
+  __ukit_word="${COMMAND:__ukit_ws:I-__ukit_ws}"
+  if [[ "$__ukit_word" =~ $__ukit_assign_re ]]; then
+    continue
+  fi
+  case "$__ukit_word" in
+    time|command|env) continue ;;
+  esac
+  BIN="$__ukit_word"
   break
 done
-set +f
 
 if [ -z "$BIN" ]; then
   exit 0
 fi
+
+# A leading dash is an option of a skipped wrapper (`command -v`, `env -i`,
+# `time -p`) or leftover junk, never a binary — never mint it.
+case "$BIN" in
+  -*) exit 0 ;;
+esac
 
 if [[ ! "$BIN" =~ ^[a-zA-Z0-9._/-]+$ ]]; then
   exit 0
