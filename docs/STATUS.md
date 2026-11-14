@@ -1,6 +1,6 @@
 # STATUS — current checkpoint · Freshness
 
-## 3.5.1 IN PROGRESS — 2026-11-14 (memory line: retrieval, episodes, telemetry) · NOT SHIPPED
+## 3.5.1 SHIPPED — 2026-11-15 (memory line: retrieval, episodes, telemetry)
 
 - Design and decisions: `docs/research/2026-11-14_memory-system-research.md` (section 6b is the final design: code-anchored graph memory, markdown as source, roadmap 3.5.1 → 3.5.5). Evidence tables: `docs/plans/2026-11-14-memory-index-optimization-plan.md`.
 - Integrated in the working tree (version 3.5.1, CHANGELOG entry written):
@@ -8,7 +8,9 @@
   - Episodes: one per task with prompt/files/verify (`episodes.js`, ledger spool `<ledger>.json.episodes`, orphan spools backfilled); `ukit memory archive-episodes [--dry-run|--restore]`.
   - Telemetry: CLI flushes recorders before exit; hook recall emits metadata-only `retrieval.query`.
 - Gold set (`scripts/bench/memory-gold.mjs`, 48 questions): answer in top 3 0/38 → 37/38 (q29 misses); abstention 9/10 → 10/10.
-- Not verified: Codex and omp were not run live. This repo's real store has not been archived yet (dry-run: 457 archived, 9 kept).
+- Evidence: commit `7815ba9d` (tag `v3.5.1`); `release:verify` PASS 8/8 on candidate `f3369be2…b721` (Core 740 files, 12541 passed, 3 skipped, 694 s; run with `UKIT_VERIFY_STEP_TIMEOUT_MS=1500000`, as 3.4.83–3.4.85 — two runs at the default 600 s step deadline were killed in Core with no test failure); independent review APPROVED (round 1 CHANGES-REQUESTED, round 2 APPROVED-WITH-MINOR → all fixed); guard PASS; npm `latest` = 3.5.1 (shasum `0a7e5e05`); GitHub Release v3.5.1; `verify-release --post-publish` PASS. This repo's store archived: 457 stub episodes moved, 9 kept.
+- Not verified: Codex and omp were not run live. One verify run failed Artifact smoke once (`packageArtifact` Round4 replay read stale router state under load; 5/5 standalone, passed in three other runs) — root cause not proven.
+- Carried over: gold q29 miss; untasked work never spooled as an episode; no retention for store backups; archive test checks backup existence, not content.
 - Next: 3.5.2 (graph memory, path/graph lanes) per the research doc roadmap.
 
 ## 3.4.85 SHIPPED — 2026-11-14 (publish guard: owner-authorization step removed)
