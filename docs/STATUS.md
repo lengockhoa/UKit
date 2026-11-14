@@ -2,7 +2,7 @@
 
 ## 3.4.85 — 2026-11-14 (publish guard: owner-authorization step removed) · NOT SHIPPED YET
 
-- Fixed in source: the publish guard's owner-authorization prerequisite is gone (per-version chat message since 3.4.72, standing grant since 3.4.84) — the owner never wanted an approval step. Kept: `release:verify` PASS + independent APPROVED review on the exact candidate. Rule recorded in `PROJECT_IMPORTANT.md` §4.4.
+- Fixed in source: the publish guard's owner-authorization prerequisite is gone (per-version chat message since 3.4.72, standing grant since 3.4.84) — the owner never wanted an approval step. Kept: `release:verify` PASS + independent APPROVED review on the exact candidate. The review message must now come from a separate reviewer agent's transcript (a main-session message refuses) — this replaces the session separation the owner check used to provide. Rule recorded in `PROJECT_IMPORTANT.md` §4.4.
 
 ## 3.4.84 SHIPPED — 2026-11-14 (open items from the 3.4.83 audit)
 

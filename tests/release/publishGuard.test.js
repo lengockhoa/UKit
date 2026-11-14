@@ -94,6 +94,7 @@ function buildEvidence(root, { run = {}, receipt = {}, transcript = null, review
     name: 'reviewer', cwd: root, role: 'assistant', uuid: 'a1b2c3d4-1111-4a2b-8c3d-2b3c4d5e6f7a',
     text: reviewText,
     model: 'unic-opus-review',
+    layout: 'subagent',
   });
   const resultPath = path.join(evidenceDir, 'result.json');
   writeJson(resultPath, {
@@ -132,7 +133,7 @@ const outputOf = (result) => `${result.stdout ?? ''}${result.stderr ?? ''}`;
 const guardArgs = (built) => ['--verify-result', built.resultPath, '--review-receipt', built.receiptPath];
 
 const reviewTextFor = (root) => `Independent final delta review — @ngockhoale/ukit ${VERSION}\ncandidate fingerprint: ${candidateFingerprint(root)}\nfinal delta verdict: APPROVED\n`;
-function citeReviewSession(built, { text = reviewTextFor(built.root), uuid = 'a1b2c3d4-1111-4a2b-8c3d-2b3c4d5e6f7a', role = 'assistant', model = 'unic-opus-review', cwd = built.root, host = 'claude-code', contentSha256, messageUuid = uuid, sessionId, fileName, layout = 'session', agentId, timestamp, omit = [], preamble = [], syncTranscript = true } = {}) {
+function citeReviewSession(built, { text = reviewTextFor(built.root), uuid = 'a1b2c3d4-1111-4a2b-8c3d-2b3c4d5e6f7a', role = 'assistant', model = 'unic-opus-review', cwd = built.root, host = 'claude-code', contentSha256, messageUuid = uuid, sessionId, fileName, layout = 'subagent', agentId, timestamp, omit = [], preamble = [], syncTranscript = true } = {}) {
   const store = writeStoreSession({ name: `custom-review-${++fixtureSeq}`, cwd, role, uuid, text, model, sessionId, fileName, layout, agentId, timestamp, omit, preamble });
   const receipt = JSON.parse(fs.readFileSync(built.receiptPath, 'utf8'));
   // Default: keep the receipt transcript byte-identical to the native assistant message (the
@@ -468,7 +469,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
   it('refuses session metadata whose sessionId does not match its session file', () => {
     const root = fixture();
     const built = buildEvidence(root);
-    citeReviewSession(built, { fileName: 'mismatch-2222-3333-4444-555555555555.jsonl' });
+    citeReviewSession(built, { layout: 'session', fileName: 'mismatch-2222-3333-4444-555555555555.jsonl' });
     const result = runGuard(root, guardArgs(built));
     expect(result.status).toBe(1);
     expect(outputOf(result)).toContain('does not match the session file');
@@ -547,6 +548,30 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     const result4 = runGuard(root4, guardArgs(built4));
     expect(result4.status).toBe(1);
     expect(outputOf(result4)).toContain('does not match the subagent transcript');
+  });
+
+  it('requires a separate reviewer agent: an assistant message from a main session transcript refuses', () => {
+    const root = fixture();
+    const built = buildEvidence(root);
+    citeReviewSession(built, { layout: 'session' });
+    const result = runGuard(root, guardArgs(built));
+    expect(result.status).toBe(1);
+    expect(outputOf(result)).toContain('review is not independent');
+    expect(fs.existsSync(path.join(built.evidenceDir, `publish-${VERSION}.json`))).toBe(false);
+  });
+
+  it('accepts a reviewer agent whose cwd is a linked worktree of the publishing repo', () => {
+    const root = fixture();
+    execFileSync('git', ['-C', root, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-q', '-m', 'fixture']);
+    const holder = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-publish-guard-wt-'));
+    roots.push(holder);
+    const worktree = path.join(holder, 'wt');
+    execFileSync('git', ['-C', root, 'worktree', 'add', '-q', '--detach', worktree]);
+    const built = buildEvidence(root);
+    citeReviewSession(built, { cwd: worktree });
+    const result = runGuard(root, guardArgs(built));
+    expect(result.error).toBeUndefined();
+    expect(result.status, outputOf(result)).toBe(0);
   });
 
   it('accepts a reviewer message stored as native text blocks (array content), hashing the joined text', () => {

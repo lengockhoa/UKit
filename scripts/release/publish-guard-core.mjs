@@ -15,7 +15,9 @@
 //      evidence.reviewSession must cite a real session in a recognized host store, the receipt
 //      transcript must be byte-identical to the cited assistant message text (findings, conflict
 //      and unresolved checks therefore run on the native reviewer words, never a separate
-//      markdown narrative), the native message timestamp must postdate the verified run, the
+//      markdown narrative), the cited message must live in a separate reviewer agent's own
+//      transcript (subagent layout — a main-session message is refused, so the session that did
+//      the work cannot approve itself), the native message timestamp must postdate the verified run, the
 //      reviewer.model must differ from reviewer.executorModel, and an observed
 //      model in the native message metadata must match reviewer.model (when the host exposes no
 //      model, reviewer.identityFallback + a fallbackReason must be disclosed),
@@ -23,7 +25,7 @@
 // candidate that is verified and independently approved publishes without any approval message.
 // HONEST LOCAL-INTEGRITY BOUNDARY: none of this is cryptographic authentication. Every cited
 // store is user-writable by the local operator; these checks bind structure, store location,
-// session/cwd metadata, content hashes and session distinctness — they make a hand-forged chain
+// session/cwd metadata, content hashes and the reviewer-agent layout — they make a hand-forged chain
 // consistently forge several interlocking native formats, they do not authenticate weights.
 // Identity fields stay honest DISCLOSED metadata: reviewer.model / reviewer.executorModel are
 // taken from the receipt exactly as declared (an executor alias is never re-invented into a
@@ -260,6 +262,11 @@ export async function main() {
     fail('review provenance missing: the receipt must cite a native reviewer assistant message (evidence.reviewSession with host/transcript/messageUuid/contentSha256) — the final verdict is derived from that message, not from the markdown transcript');
   }
   const inspectedReview = requireHostSource({ transcript: reviewSession.transcript, messageUuid: reviewSession.messageUuid, role: 'assistant', rootDir, host: reviewSession.host });
+  // Independence is structural: the review must come from a separate reviewer agent's own
+  // transcript, never from the main session that did the work.
+  if (inspectedReview.layout !== 'subagent') {
+    fail('review is not independent: the cited reviewer message lives in a main session transcript — the final review must come from a separate reviewer agent (<session>/subagents/agent-<id>.jsonl), never from the session that did the work.');
+  }
   if (reviewSession.contentSha256 !== inspectedReview.sha) {
     fail(`reviewer assistant message hash mismatch: receipt cites ${reviewSession.contentSha256 ?? '<missing>'}, host message hashes to ${inspectedReview.sha} — the cited review message was altered or mis-cited.`);
   }
