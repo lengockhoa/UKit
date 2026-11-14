@@ -1116,6 +1116,7 @@ function applyTaskSemantics(contract, semantic) {
 
     return {
       configPath: path.join(storageRoot, 'config.json'),
+      memoryRoot,
       userMemoryPath: path.join(memoryRoot, 'user.json'),
       projectsDir: path.join(memoryRoot, 'projects'),
       sessionsDir: path.join(memoryRoot, 'sessions'),
@@ -2187,12 +2188,6 @@ function applyTaskSemantics(contract, semantic) {
       .trim();
   }
 
-  function tokenizeMemoryText(text) {
-    return normalizeMemoryText(text)
-      .split(/\s+/)
-      .filter((token) => token && !STOPWORDS.has(token) && token.length > 1);
-  }
-
   function getMemoryTimestamp(item) {
     return item.content?.updatedAt
       ?? item.content?.endedAt
@@ -2227,33 +2222,6 @@ function applyTaskSemantics(contract, semantic) {
       { text: JSON.stringify(content.preferences ?? {}), weight: 1 },
       { text: (content.rules ?? []).join(' '), weight: 2 },
     ];
-  }
-
-  function scoreMemoryItem(item, queryTokens) {
-    if (queryTokens.length === 0) {
-      return 0;
-    }
-
-    let score = 0;
-    for (const segment of buildMemorySegments(item)) {
-      const segmentTokens = new Set(tokenizeMemoryText(segment.text));
-      for (const token of queryTokens) {
-        if (segmentTokens.has(token)) {
-          score += segment.weight;
-        }
-      }
-    }
-
-    if (score === 0) {
-      return 0;
-    }
-
-    // TASK-027 CTX-01/CTX-04: the ranking must be a pure function of the logical memory
-    // content. A recency bonus scaled by Date.now() made the score — and therefore the
-    // injected previous-context block, its persisted order, and the PreCompact reinjection —
-    // shift on every wall-clock tick. Eligibility is unchanged (still score > 0); only the
-    // volatile ordering signal is dropped.
-    return score;
   }
 
   function buildPreviousContextSnippet(item) {
@@ -2293,37 +2261,100 @@ function applyTaskSemantics(contract, semantic) {
       return null;
     }
 
+    // 3.5.1: one recall engine. This lane no longer ranks privately; it feeds
+    // the v1 items, the v2 records (eligibility-gated) and the markdown source
+    // bullets to the shared BM25 mirror (runtime/memory-recall.mjs) and cuts
+    // only after scoring. Any import/IO failure degrades to "no context".
+    let engine;
+    let policyMirror;
+    let flags;
+    const runtimeDir = path.join(projectRoot, '.claude', 'ukit', 'runtime');
+    try {
+      engine = await import(pathToFileURL(path.join(runtimeDir, 'memory-recall.mjs')).href);
+      policyMirror = await import(pathToFileURL(path.join(runtimeDir, 'memory-policy.mjs')).href);
+      flags = await import(pathToFileURL(path.join(runtimeDir, 'memory-flags.mjs')).href);
+    } catch {
+      return null;
+    }
+
     const projectId = await detectProjectId(projectRoot);
     const items = await listMemoryItems(projectRoot);
-    const queryTokens = tokenizeMemoryText(taskQuery);
-    const rankedItems = items
+    const identity = await policyMirror.resolveProjectIdentityMirror(projectRoot).catch(() => null);
+    const memoryConfig = {
+      ...config,
+      memoryV2: {
+        eligibility: { stage: 'default' },
+        writer: { stage: 'default' },
+        index: { stage: 'default' },
+        decision: { stage: 'off' },
+        canaryProjects: [],
+        killSwitch: false,
+        ...(config?.memoryV2 && typeof config.memoryV2 === 'object' ? config.memoryV2 : {}),
+      },
+    };
+    const eligibleItems = items
       .filter((item) => item.type !== 'user')
       .filter((item) => (
         item.type === 'project'
           ? (item.content?.id === projectId)
           : (item.type === 'session' ? item.content?.projectId === projectId : true)
-      ))
-      .map((item) => ({
-        item,
-        score: scoreMemoryItem(item, queryTokens),
-      }))
-      .filter((entry) => entry.score > 0)
-      // CTX-01: ties break on the stable logical id (never on a volatile timestamp), so the
-      // same memory set always yields the same injected order regardless of when the
-      // entries were last written/ended.
-      .sort((left, right) => (
-        right.score - left.score
-        || left.item.id.localeCompare(right.item.id)
-      ))
-      .slice(0, 2)
-      .map((entry) => entry.item);
+      ));
+    const docs = eligibleItems.map((item) => ({
+      id: item.id,
+      type: item.type,
+      text: buildMemorySegments(item).map((segment) => String(segment.text ?? '')).join(' '),
+      created_at: getMemoryTimestamp(item),
+    }));
+    const recordById = new Map();
+    if (flags.resolveMemoryStage(memoryConfig, 'eligibility', { projectId: identity?.projectId ?? null }) !== 'off') {
+      const doc = await readJson(path.join(buildRuntimePaths(projectRoot).memoryRoot, 'v2', 'records.json'), null);
+      const now = Date.now();
+      const eligibleCtx = {
+        projectId: identity?.projectId ?? null,
+        projectAliases: Array.isArray(identity?.aliases) ? identity.aliases : [],
+        includeUser: false,
+        now,
+      };
+      for (const record of Array.isArray(doc?.records) ? doc.records : []) {
+        if (!record || typeof record !== 'object' || record.status !== 'active') continue;
+        if (record.valid_until != null && record.valid_until <= now) continue;
+        if (!policyMirror.eligible(record, eligibleCtx).ok) continue;
+        recordById.set(`record:${record.id}`, record);
+        docs.push({
+          id: `record:${record.id}`,
+          type: record.type,
+          provenance: record.provenance,
+          text: String(record.text ?? ''),
+          created_at: record.created_at ?? 0,
+        });
+      }
+    }
+    const recalled = await engine.recallForHook({
+      projectRoot, query: taskQuery, docs, config: memoryConfig, limit: 2,
+    });
+    const itemById = new Map(eligibleItems.map((item) => [item.id, item]));
+    const rankedItems = recalled.ranked.map((entry) => {
+      if (entry.doc.type === 'markdown') return { id: entry.doc.id, type: 'markdown', doc: entry.doc };
+      const record = recordById.get(entry.doc.id);
+      if (record) return { id: entry.doc.id, type: 'record', record };
+      return itemById.get(entry.doc.id);
+    }).filter(Boolean);
 
     if (rankedItems.length === 0) {
       return null;
     }
 
+    const renderItem = (item) => {
+      if (item.type === 'markdown') return engine.renderMarkdownDoc(item.doc, 120);
+      if (item.type === 'record') {
+        const text = String(item.record.text ?? '').trim();
+        return `[${item.record.type ?? 'record'}] ${text.length > 120 ? `${text.slice(0, 117)}...` : text}`;
+      }
+      return buildPreviousContextSnippet(item);
+    };
+
     return {
-      line: rankedItems.map((item) => buildPreviousContextSnippet(item)).join(' | '),
+      line: rankedItems.map(renderItem).join(' | '),
       selectedIds: rankedItems.map((item) => item.id),
       fingerprint: buildCompactMachineKey('route-memory-v1', {
         taskQuery: normalizeMemoryText(taskQuery),

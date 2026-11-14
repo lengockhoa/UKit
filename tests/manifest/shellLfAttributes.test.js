@@ -58,7 +58,8 @@ describe('shell LF attributes', () => {
     for (const needle of ['spawn-unavailable', 'UKIT_BASH_BIN', 'Git for Windows']) {
       expect(section).toContain(needle);
     }
-    expect(changelog.match(/^## \d+\.\d+\.\d+ - .*$/m)[0].startsWith('## 3.4.')).toBe(true);
+    // The newest entry is the current release (3.4.22 itself is long past).
+    expect(changelog.match(/^## \d+\.\d+\.\d+ - .*$/m)[0].startsWith(`## ${JSON.parse(read('package.json')).version} - `)).toBe(true);
 
     const internals = read('docs/UKIT_INTERNALS.md');
     expect(internals).toBe(read('template_project/docs/UKIT_INTERNALS.md'));

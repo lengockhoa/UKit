@@ -1,0 +1,14 @@
+{
+  "label": "baseline: unchanged 3.4.85 recall via real CLI (ukit memory recall), before the 3.5.1 ranking engine",
+  "mode": "cli",
+  "gold": "scripts/bench/memoryGold.json",
+  "answerable": 38,
+  "answerInTop3": 0,
+  "answerInTop3Rate": 0,
+  "noAnswer": 10,
+  "abstained": 9,
+  "abstentionRate": 0.9,
+  "nonAbstained": ["n01"],
+  "defects": [],
+  "note": "All 38 answerable questions missed: docs/MEMORY.md was not a recall source, and the 457 content-free episodes were returned as noise (up to 5 per query)."
+}

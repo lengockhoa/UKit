@@ -191,13 +191,12 @@ test('empty v2 store is identical to a missing one (v1 path only)', async () => 
   );
 });
 
-test('25 active records → pool capped at the 20 newest by created_at', async () => {
+test('25 active records → score-before-cut: older matching records outside the newest 20 are recalled', async () => {
   const root = await seedFixtureRoot('v2-cap');
   const records = [];
-  // Oldest 5 records match the prompt token 'zebra' AND the shared 'procedure'
-  // recordType token (higher score); the newest 20 match only 'procedure' via
-  // recordType. Without the 20-record cap the oldest records would outrank; with
-  // the cap they are dropped from the pool entirely.
+  // The oldest 5 records are the only ones containing 'zebra'. The former
+  // newest-20 pre-filter dropped them before scoring; the engine now scores
+  // every eligible record and only then cuts.
   for (let index = 0; index < 25; index += 1) {
     records.push(makeRecord({
       type: 'procedure',
@@ -212,8 +211,27 @@ test('25 active records → pool capped at the 20 newest by created_at', async (
   const result = await route(root, 'procedure zebra');
   const line = result.previousContext?.line ?? '';
 
-  assert.ok(!line.includes('zebra'), `capped pool must drop oldest 5; got: ${line}`);
-  assert.ok(line.includes('[procedure]'), `expected newest records selected; got: ${line}`);
+  assert.ok(line.includes('zebra'), `older matching record must be recalled; got: ${line}`);
+  assert.ok(!line.includes('plain filler'), `non-matching newest records must not win; got: ${line}`);
+});
+
+test('legacy content-free episodes never match on their template words in the hook lane', async () => {
+  const root = await seedFixtureRoot('v2-legacy-episode');
+  const records = [];
+  for (let index = 0; index < 12; index += 1) {
+    records.push(makeRecord({
+      type: 'episode',
+      provenance: 'exec-ledger',
+      text: `Session s${index}: writeOk, verify=ok, ${index + 1} receipts, last command yarn test`,
+      created_at: 1_700_000_000_000 + index,
+    }));
+  }
+  await writeRecords(root, { schemaVersion: 2, records });
+
+  const result = await route(root, 'why does the session verify step fail on the last command');
+  const ids = result.previousContext?.selectedIds ?? [];
+
+  assert.deepEqual(ids.filter((id) => id.startsWith('record:')), [], `stub episodes must not be recalled: ${JSON.stringify(ids)}`);
 });
 
 test('archived, expired, and foreign-project records are excluded', async () => {

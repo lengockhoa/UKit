@@ -531,6 +531,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       maxArchivedSessions: 50,
       maxPatternCandidates: 50,
       redactSecrets: true,
+      sources: ['docs/MEMORY.md'],
     },
     validation: {
       enabled: true,
@@ -1188,6 +1189,11 @@ export function validateRuntimeConfig(config) {
     pushPositiveNumberError(errors, config.memory.maxArchivedSessions, 'memory.maxArchivedSessions');
     pushPositiveNumberError(errors, config.memory.maxPatternCandidates, 'memory.maxPatternCandidates');
     pushBooleanError(errors, config.memory.redactSecrets, 'memory.redactSecrets');
+    if (config.memory.sources !== undefined
+      && (!Array.isArray(config.memory.sources)
+        || config.memory.sources.some((entry) => typeof entry !== 'string'))) {
+      errors.push('memory.sources must be an array of relative .md paths.');
+    }
   }
 
   if (!isPlainObject(config.validation)) {

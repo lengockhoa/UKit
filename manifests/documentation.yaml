@@ -1234,6 +1234,18 @@ entries:
     archive_policy: never
     notes: C100 native CI matrix design (macOS/Windows/Linux); maintainer-only, not shipped to user projects
 
+  - id: docs-design-memory-io-inventory
+    path: docs/design/memory-io-inventory.md
+    class: canonical
+    audience: [maintainer]
+    owner: runtime
+    source_of_truth: docs/design/memory-io-inventory.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [test:tests/docs/memoryInventory.test.js]
+    archive_policy: never
+    notes: live reader/writer inventory of src/core/memory modules (pinned by tests/docs/memoryInventory.test.js); maintainer-only, not shipped to user projects
+
   - id: docs-release-multi-engine-release-gate
     path: docs/release/MULTI-ENGINE-RELEASE-GATE.md
     class: canonical

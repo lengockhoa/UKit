@@ -1,4 +1,7 @@
-// TASK-001 (C55 W0): doc-test for docs/AI_HANDOFF/archive/cycle-91/inventory/memory-io-inventory.md.
+// TASK-001 (C55 W0): doc-test for docs/design/memory-io-inventory.md.
+// The live inventory moved out of docs/AI_HANDOFF/archive/cycle-91/ in 3.5.1: that tree is
+// frozen history (tests/consistency/ompDocsSync.test.js), so a new src/core/memory module
+// could not be recorded there. The archived copy stays as the 3.0.8 baseline.
 // Fails if the reader/writer inventory table drifts from the required path list,
 // grows an orphan src/core/memory module, or ships TBD/empty cells.
 
@@ -9,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const INVENTORY_PATH = path.join(
   REPO_ROOT,
-  'docs/AI_HANDOFF/archive/cycle-91/inventory/memory-io-inventory.md',
+  'docs/design/memory-io-inventory.md',
 );
 
 const EXPECTED_COLUMNS = [

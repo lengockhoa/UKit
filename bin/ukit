@@ -44,6 +44,15 @@ async function main() {
       packageVersion,
     });
   } finally {
+    // emit() only queues in memory; a short-lived CLI never runs
+    // startLifecycle, so drain queued telemetry here. Bounded (2s) and
+    // never throws; the watchdog above is still armed while it runs.
+    try {
+      const { flushAllRecorders } = await import('../src/core/observability/emit/lifecycle.js');
+      await flushAllRecorders({ deadlineMs: 2000 });
+    } catch {
+      // telemetry must never change the CLI exit status
+    }
     clearTimeout(watchdog);
   }
 }

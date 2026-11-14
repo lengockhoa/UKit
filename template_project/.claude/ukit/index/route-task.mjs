@@ -38,6 +38,7 @@ import {
 } from '../runtime/memory-policy.mjs';
 import { resolveRecordFreshness } from '../runtime/memory-freshness.mjs';
 import { resolveMemoryStage } from '../runtime/memory-flags.mjs';
+import { recallForHook, renderMarkdownDoc } from '../runtime/memory-recall.mjs';
 import {
   ROUTE_VERSION,
   ROUTE_CONTRACT_VERSION,
@@ -6967,12 +6968,6 @@ function normalize(text) {
     .trim();
 }
 
-function tokenize(text) {
-  return normalize(text)
-    .split(/\s+/)
-    .filter((token) => token && !STOPWORDS.has(token) && token.length > 1);
-}
-
 function getMemoryTimestamp(item) {
   return item.content?.updatedAt
     ?? item.content?.endedAt
@@ -7014,29 +7009,6 @@ function buildMemorySegments(item) {
     { text: JSON.stringify(content.preferences ?? {}), weight: 1 },
     { text: (content.rules ?? []).join(' '), weight: 2 },
   ];
-}
-
-function scoreMemoryItem(item, queryTokens) {
-  if (queryTokens.length === 0) {
-    return 0;
-  }
-
-  let score = 0;
-  for (const segment of buildMemorySegments(item)) {
-    const segmentTokens = new Set(tokenize(segment.text));
-    for (const token of queryTokens) {
-      if (segmentTokens.has(token)) {
-        score += segment.weight;
-      }
-    }
-  }
-
-  if (score === 0) {
-    return 0;
-  }
-
-  const recencyBonus = getMemoryTimestamp(item) > 0 ? Math.min(1, getMemoryTimestamp(item) / Date.now()) : 0;
-  return score + recencyBonus;
 }
 
 async function readDirectoryJsonItems(dirPath) {
@@ -7140,8 +7112,6 @@ async function listMemoryItems(rootDir, { config, projectId } = {}) {
   ];
 }
 
-const MEMORY_V2_RECORD_POOL_LIMIT = 20;
-
 // v2 lane (SI-101): approved records live in a single records.json document.
 // Missing/malformed store → [] (same never-throw discipline as
 // readDirectoryJsonItems). Candidates: status 'active' AND (valid_until == null
@@ -7166,8 +7136,6 @@ export async function listMemoryV2RecordItems(runtimeRootOrProjectRoot, { config
     .filter((record) => record && typeof record === 'object')
     .filter((record) => record.status === 'active')
     .filter((record) => record.valid_until == null || record.valid_until > now)
-    .sort((left, right) => (right.created_at ?? 0) - (left.created_at ?? 0))
-    .slice(0, MEMORY_V2_RECORD_POOL_LIMIT)
     .map((record) => ({
       id: `record:${record.id}`,
       type: 'record',
@@ -7263,7 +7231,6 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
     },
   };
   const items = await listMemoryItems(rootDir, { config: memoryConfig, projectId: binding.projectId });
-  const queryTokens = tokenize(taskQuery);
   // v2/legacy dedup: collect the legacy-lane ids first, then drop any record
   // whose logical twin (meta.legacyId → session:<id>, project_id →
   // project:<id>) is present — the legacy item carries the richer summary.
@@ -7271,7 +7238,7 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
     items.filter((item) => item.type !== 'record').map((item) => item.id),
   );
   const eligibleCtx = { projectId: binding.projectId, projectAliases: binding.aliases, includeUser: false };
-  const rankedItems = items
+  const eligibleItems = items
     .filter((item) => item.type !== 'user')
     .filter((item) => {
       if (item.type === 'record') {
@@ -7285,18 +7252,30 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
         return matchesProjectBinding(item, binding);
       }
       return true;
-    })
-    .map((item) => ({
-      item,
-      score: scoreMemoryItem(item, queryTokens),
-    }))
-    .filter((entry) => entry.score > 0)
-    .sort((left, right) => (
-      right.score - left.score
-      || getMemoryTimestamp(right.item) - getMemoryTimestamp(left.item)
-    ))
-    .slice(0, 2)
-    .map((entry) => entry.item);
+    });
+  // Score-before-cut (3.5.1): every eligible item plus the markdown source
+  // bullets goes through the shared BM25 engine; only then is the top 2 cut.
+  const itemById = new Map();
+  const docs = eligibleItems.map((item) => {
+    itemById.set(item.id, item);
+    return {
+      id: item.id,
+      type: item.type === 'record' ? item.record.type : item.type,
+      provenance: item.type === 'record' ? item.record.provenance : undefined,
+      // Records go in as their raw text, exactly as the CLI lane passes them: a
+      // type prefix would defeat the engine's start-anchored episode shape checks.
+      text: item.type === 'record'
+        ? String(item.record.text ?? '')
+        : buildMemorySegments(item).map((segment) => String(segment.text ?? '')).join(' '),
+      created_at: getMemoryTimestamp(item),
+    };
+  });
+  const recalled = await recallForHook({
+    projectRoot: rootDir, query: taskQuery, docs, config: memoryConfig, limit: 2,
+  });
+  const rankedItems = recalled.ranked.map((entry) => (entry.doc.type === 'markdown'
+    ? { id: entry.doc.id, type: 'markdown', doc: entry.doc }
+    : itemById.get(entry.doc.id))).filter(Boolean);
 
   if (rankedItems.length === 0) {
     return null;
@@ -7313,7 +7292,9 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   }));
 
   return {
-    line: rankedItems.map((item) => buildPreviousContextSnippet(item, freshnessById.get(item.id))).join(' | '),
+    line: rankedItems.map((item) => (item.type === 'markdown'
+      ? renderMarkdownDoc(item.doc, 120)
+      : buildPreviousContextSnippet(item, freshnessById.get(item.id)))).join(' | '),
     selectedIds: rankedItems.map((item) => item.id),
     fingerprint: buildCompactMachineKey('route-memory-v2', {
       taskQuery: normalize(taskQuery),

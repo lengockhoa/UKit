@@ -61,6 +61,7 @@
  */
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRecorder } from './recorder.js';
 import { registerCrashCapture } from './crash.js';
@@ -404,6 +405,35 @@ export function recorderHealth({ projectRoot } = {}) {
     // status right after collect) — lifecycle state, not a counter.
     in_flight: lifecycle.inFlight,
   };
+}
+
+/**
+ * flushAllRecorders({ deadlineMs }) — bounded drain of every memoized
+ * recorder. For short-lived CLI processes that never call startLifecycle:
+ * emit() only queues, so the entry point must flush before exit. Never
+ * throws; a failed/late flush keeps the recorder's own error policy
+ * (counters + last_error), and the deadline bounds the exit delay.
+ */
+export async function flushAllRecorders({ deadlineMs = DEFAULT_EXIT_DEADLINE_MS } = {}) {
+  const runs = [];
+  for (const [key, rec] of recorders) {
+    try {
+      if (rec.health().queue_depth > 0) {
+        // appendRecord's root check realpaths the segment root's PARENT, which
+        // a fresh project lacks (io_enoent would drop the whole queue).
+        runs.push(
+          fs.promises
+            .mkdir(observabilityRoot(key), { recursive: true })
+            .catch(() => {})
+            .then(() => rec.flush({ deadlineMs }))
+            .catch(() => {}),
+        );
+      }
+    } catch {
+      // never-throw
+    }
+  }
+  if (runs.length > 0) await Promise.all(runs);
 }
 
 /** Test/reset seam: detach every handle and drop all memoized recorders. */

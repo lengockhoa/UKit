@@ -7,6 +7,7 @@ import {
   safeSegment,
   resolveLedger,
   episodeText,
+  buildEpisode,
   writeEpisode,
   backfillEpisodes,
 } from '../../src/core/memory/episodes.js';
@@ -93,14 +94,117 @@ describe('resolveLedger', () => {
   });
 });
 
-describe('episodeText', () => {
-  it('summarizes write/verify/receipts and truncates to 300 chars', () => {
-    const text = episodeText(ledgerFixture(), 'sess-a');
-    expect(text).toContain('Session sess-a: writeOk, verify=ok, 1 receipts');
-    const long = episodeText(
-      ledgerFixture({ receipts: [{ command: `x${'y'.repeat(400)}` }] }), 's',
+describe('episodeText / buildEpisode', () => {
+  const contentLedger = (extra = {}) => ledgerFixture({
+    taskInstanceId: 'task-1',
+    receipts: [
+      { ts: 1, kind: 'write', success: true, file: path.join(tmpDir, 'src/a.js') },
+      { ts: 2, kind: 'write', success: false, file: 'src/failed.js' },
+      { ts: 3, kind: 'verification', success: true, command: 'yarn vitest run tests/a.test.js' },
+    ],
+    ...extra,
+  });
+  const route = (prompt, taskInstanceId = 'task-1') => ({
+    taskInstanceId, routingContext: { lastExplicitUserPromptText: prompt },
+  });
+
+  it('carries task, written files, verify result and command', () => {
+    const text = episodeText(contentLedger(), 'sess-a', { routeState: route('fix the parser bug'), projectRoot: tmpDir });
+    expect(text).toContain('Task: fix the parser bug');
+    expect(text).toContain('Wrote: src/a.js');
+    expect(text).not.toContain('failed.js');
+    expect(text).toContain('Verify: ok via yarn vitest run tests/a.test.js');
+    expect(text).not.toContain('Unfinished');
+  });
+
+  it('normalises the project root out of the verification command', () => {
+    const cmdOf = (command) => buildEpisode(contentLedger({
+      receipts: [
+        { ts: 1, kind: 'write', success: true, file: 'src/a.js' },
+        { ts: 2, kind: 'verification', success: true, command },
+      ],
+    }), { projectRoot: tmpDir }).command;
+    expect(cmdOf(`cd ${tmpDir}; yarn test x`)).toBe('yarn test x');
+    expect(cmdOf(`cd "${tmpDir}" && yarn test x`)).toBe('yarn test x');
+    expect(cmdOf(`yarn test ${tmpDir}/tests/a.js`)).toBe('yarn test ./tests/a.js');
+    expect(cmdOf('yarn test tests/a.js')).toBe('yarn test tests/a.js');
+  });
+
+  it('lists what was left unfinished', () => {
+    const noVerify = buildEpisode(contentLedger({
+      verificationAttempted: false, verificationSucceeded: false,
+      receipts: [{ ts: 1, kind: 'write', success: true, file: 'src/a.js' }],
+    }), { projectRoot: tmpDir });
+    expect(noVerify.unfinished).toContain('edits written but not verified');
+    const failed = buildEpisode(contentLedger({ verificationSucceeded: false }), { projectRoot: tmpDir });
+    expect(failed.text).toContain('Unfinished: last verification failed');
+  });
+
+  it('returns null without a successful write', () => {
+    expect(buildEpisode(ledgerFixture({ writeSucceeded: false, receipts: [{ kind: 'source', success: true }] }))).toBeNull();
+    expect(buildEpisode(null)).toBeNull();
+  });
+
+  it('ignores the prompt of a different task and bounds long prompts', () => {
+    const other = buildEpisode(contentLedger(), { routeState: route('other task', 'task-2'), projectRoot: tmpDir });
+    expect(other.text).not.toContain('other task');
+    const long = buildEpisode(contentLedger(), { routeState: route('x'.repeat(2000)), projectRoot: tmpDir });
+    expect(long.text.length).toBeLessThanOrEqual(900);
+    expect(long.text).not.toContain('x'.repeat(300));
+  });
+});
+
+describe('writeEpisode content', () => {
+  async function seedRoute(sessionKey, prompt, taskInstanceId = 'task-1') {
+    const dir = path.join(tmpDir, '.ukit', 'storage', 'cache', 'route-state');
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, `${sessionKey}.json`), JSON.stringify({
+      taskInstanceId, routingContext: { lastExplicitUserPromptText: prompt },
+    }));
+  }
+  const ledger = (extra = {}) => ledgerFixture({
+    taskInstanceId: 'task-1',
+    receipts: [
+      { ts: 1, kind: 'write', success: true, file: 'src/a.js' },
+      { ts: 3, kind: 'verification', success: true, command: 'yarn test' },
+    ],
+    ...extra,
+  });
+
+  it('stores task, files in evidence and verify command from ledger + route-state', async () => {
+    await seedEmptyV2();
+    await seedRoute('sess-a', 'add retry to uploader');
+    const res = await writeEpisode(tmpDir, { ledger: ledger(), ledgerKey: 'sess-a.json', homeDir });
+    expect(res.status).toBe('recorded');
+    const [ep] = await queryRecords(tmpDir, { type: 'episode', homeDir });
+    expect(ep.text).toContain('Task: add retry to uploader');
+    expect(ep.text).toContain('Wrote: src/a.js');
+    expect(ep.text).toContain('Verify: ok via yarn test');
+    expect(ep.evidence.map((e) => `${e.kind}:${e.locator}`)).toEqual(
+      expect.arrayContaining(['file:src/a.js', 'command:yarn test', 'ledger:sess-a.json']),
     );
-    expect(long.length).toBeLessThanOrEqual(300);
+    expect(ep.scope).toBe('session');
+    expect(ep.provenance).toBe('exec-ledger');
+  });
+
+  it('writes no episode when the ledger has no successful write', async () => {
+    await seedEmptyV2();
+    const res = await writeEpisode(tmpDir, {
+      ledger: ledger({ writeSucceeded: false, receipts: [{ ts: 1, kind: 'source', success: true }] }),
+      ledgerKey: 'sess-a.json', homeDir,
+    });
+    expect(res.status).toBe('empty');
+    expect(await queryRecords(tmpDir, { type: 'episode', homeDir })).toHaveLength(0);
+  });
+
+  it('redacts a secret pasted into the prompt', async () => {
+    await seedEmptyV2();
+    const secret = `sk-ant-api03-${'A1b2C3d4'.repeat(6)}`;
+    await seedRoute('sess-a', `deploy using key ${secret} please`);
+    const res = await writeEpisode(tmpDir, { ledger: ledger(), ledgerKey: 'sess-a.json', homeDir });
+    expect(['recorded', 'rejected']).toContain(res.status);
+    const raw = await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'), 'utf8');
+    expect(raw).not.toContain(secret);
   });
 });
 
@@ -127,7 +231,7 @@ describe('backfillEpisodes', () => {
     const now = Date.now();
     const idle = new Date(now - 20 * 60 * 1000);
     await writeLedger('sess-a', ledgerFixture({ sessionId: 'sess-a' }), idle);
-    await writeLedger('sess-b', ledgerFixture({ sessionId: 'sess-b' }), idle);
+    await writeLedger('sess-b', ledgerFixture({ sessionId: 'sess-b', receipts: [{ ts: 1, kind: 'write', success: true, file: 'src/b.js' }] }), idle);
     await writeLedger('sess-live', ledgerFixture({ sessionId: 'sess-live' })); // fresh mtime
     await writeLedger('sess-empty', ledgerFixture({ sessionId: 'sess-empty', receipts: [], writeSucceeded: false }), idle);
 

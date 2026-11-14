@@ -6,12 +6,10 @@
 // eligibility and the composite score are the only gates.
 
 import { eligible } from './policy.js';
-import { scoreRecordTokens } from './recordIndex.js';
-import { LEGACY_SCOPE_MATCH, RECORD_TYPE_WEIGHTS } from './retrieval.js';
+import { rankDocs } from './recallEngine.js';
+import { LEGACY_SCOPE_MATCH } from './retrieval.js';
 
 const SNIPPET_MAX = 160;
-const TYPE_WEIGHT_SCALE = 10; // typeWeight bounded to ≤0.7 bonus
-const RECENCY_HALF_LIFE_MS = 30 * 24 * 60 * 60 * 1000; // bounded decay on created_at
 
 function firstCitation(evidence) {
   if (!Array.isArray(evidence)) return null;
@@ -90,55 +88,76 @@ function hasLocatorEvidence(record) {
 //   → MemoryHit[]
 // Eligibility first (eligible() + requested-scope narrowing), then composite
 // score = lexical + typeBonus + evidenceBonus + recencyBonus. Dedup by id.
-export function rankHits(records, {
-  queryTokens = [],
+export function rankHits(records, opts = {}) {
+  return rankHitsDetailed(records, opts).hits;
+}
+
+// Markdown-source documents (read-only bullets, provenance `path:line`) become
+// hits with a file citation; they are never records.
+export function buildMarkdownHit(doc, { score = 0 } = {}) {
+  const text = String(doc?.text ?? '');
+  const snippet = text.length > SNIPPET_MAX ? text.slice(0, SNIPPET_MAX) : text;
+  return {
+    id: doc.id,
+    type: 'markdown',
+    scope: 'repo',
+    projectId: null,
+    snippet,
+    citation: { kind: 'file', locator: doc.provenance, observedAt: null },
+    observedAt: null,
+    validFrom: null,
+    validUntil: null,
+    revision: 1,
+    freshness: null,
+    reasons: ['lexical', 'source:markdown'],
+    relevanceScore: score,
+    summary: snippet,
+    source: 'markdown',
+    timestamp: 0,
+    provenance: doc.provenance,
+  };
+}
+
+// Single ranking engine (recallEngine.js, BM25): eligibility + requested scope
+// narrow the corpus FIRST, then IDF is computed over exactly that eligible set
+// (plus `extraDocs`, e.g. markdown bullets). No wall-clock term, a score floor
+// and an explicit empty result. Type weights, the evidence bonus and the
+// half-life recency bonus were removed from the score: they only ever added a
+// query-independent constant that surfaced content-free episodes.
+export function rankHitsDetailed(records, {
+  query = '',
+  queryTokens,
   eligibleCtx = {},
   policy = {},
   scope = 'all',
   limit = 10,
   now,
+  extraDocs = [],
 } = {}) {
-  if (!Array.isArray(records) || records.length === 0) return [];
-  if (!Array.isArray(queryTokens) || queryTokens.length === 0) return [];
   const nowMs = typeof now === 'number' ? now : Date.now();
   const ctx = { ...eligibleCtx, now: nowMs };
-
   const seen = new Set();
-  const scored = [];
-  for (const record of records) {
+  const docs = [];
+  for (const record of Array.isArray(records) ? records : []) {
     if (record == null || seen.has(record.id)) continue;
     seen.add(record.id);
     if (!eligible(record, ctx, policy).ok) continue;
     if (!matchesRequestedScope(record, scope)) continue;
-
-    const lexical = scoreRecordTokens(record, queryTokens, nowMs);
-    const typeWeight = RECORD_TYPE_WEIGHTS[record.type] ?? 1;
-    const typeBonus = typeWeight / TYPE_WEIGHT_SCALE;
-    const evidenceBonus = hasLocatorEvidence(record) ? 1 : 0;
-    const age = nowMs - (record.created_at ?? 0);
-    const recencyBonus = record.created_at > 0 && age >= 0
-      ? Math.exp(-Math.LN2 * age / RECENCY_HALF_LIFE_MS)
-      : 0;
-    const score = lexical + typeBonus + evidenceBonus + recencyBonus;
-
-    const reasons = [];
-    if (lexical > 0) reasons.push('lexical');
-    reasons.push(`type:${record.type}`);
-    if (evidenceBonus > 0) reasons.push('evidence');
-    if (recencyBonus > 0) reasons.push('recency');
-
-    scored.push({ record, score, reasons });
+    docs.push(record);
   }
-
-  return scored
-    .sort((left, right) => (
-      right.score - left.score
-      || (right.record.created_at ?? 0) - (left.record.created_at ?? 0)
-      || String(left.record.text ?? '').localeCompare(String(right.record.text ?? ''))
-    ))
-    .slice(0, limit)
-    .map((entry) => buildMemoryHit(entry.record, {
+  for (const doc of extraDocs) docs.push(doc);
+  const result = rankDocs(docs, Array.isArray(queryTokens) ? queryTokens : query, { limit });
+  const hits = result.ranked.map((entry) => (entry.doc.type === 'markdown'
+    ? buildMarkdownHit(entry.doc, { score: entry.score })
+    : buildMemoryHit(entry.doc, {
       score: entry.score,
-      reasons: entry.reasons,
-    }));
+      reasons: ['lexical', `type:${entry.doc.type}`, ...(hasLocatorEvidence(entry.doc) ? ['evidence'] : [])],
+    })));
+  return {
+    hits,
+    candidateCount: result.candidateCount,
+    queryTokenCount: result.queryTokenCount,
+    topScore: result.topScore,
+    abstained: result.abstained,
+  };
 }

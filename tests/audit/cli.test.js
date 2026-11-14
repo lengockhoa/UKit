@@ -255,6 +255,6 @@ describe('audit defect regressions', () => {
     } finally {
       spy.mockRestore();
     }
-    expect(output.join('\n')).toContain('last command n/a');
+    expect(output.join('\n')).toContain('episode (dry-run): Wrote: 0 file(s). Verify: not-run');
   });
 });

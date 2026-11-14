@@ -1,21 +1,20 @@
 # STATUS — current checkpoint · Freshness
 
+## 3.5.1 IN PROGRESS — 2026-11-14 (memory line: retrieval, episodes, telemetry) · NOT SHIPPED
+
+- Design and decisions: `docs/research/2026-11-14_memory-system-research.md` (section 6b is the final design: code-anchored graph memory, markdown as source, roadmap 3.5.1 → 3.5.5). Evidence tables: `docs/plans/2026-11-14-memory-index-optimization-plan.md`.
+- Integrated in the working tree (version 3.5.1, CHANGELOG entry written):
+  - Retrieval: one BM25 engine `src/core/memory/recallEngine.js`, byte-identical mirror `runtime/memory-recall.mjs`, used by CLI + `route-task` + `reinject-context` + `skill-router`; score floor, explicit empty result, multiplicative type prior, id-only tie-break; recall reads `docs/MEMORY.md` bullets (`memory.sources`).
+  - Episodes: one per task with prompt/files/verify (`episodes.js`, ledger spool `<ledger>.json.episodes`, orphan spools backfilled); `ukit memory archive-episodes [--dry-run|--restore]`.
+  - Telemetry: CLI flushes recorders before exit; hook recall emits metadata-only `retrieval.query`.
+- Gold set (`scripts/bench/memory-gold.mjs`, 48 questions): answer in top 3 0/38 → 37/38 (q29 misses); abstention 9/10 → 10/10.
+- Not verified: Codex and omp were not run live. This repo's real store has not been archived yet (dry-run: 457 archived, 9 kept).
+- Next: 3.5.2 (graph memory, path/graph lanes) per the research doc roadmap.
+
 ## 3.4.85 SHIPPED — 2026-11-14 (publish guard: owner-authorization step removed)
 
 - Fixed in source: the publish guard's owner-authorization prerequisite is gone (per-version chat message since 3.4.72, standing grant since 3.4.84) — the owner never wanted an approval step. Kept: `release:verify` PASS + independent APPROVED review on the exact candidate. The review message must now come from a separate reviewer agent's transcript (a main-session message refuses) — this replaces the session separation the owner check used to provide. Rule recorded in `PROJECT_IMPORTANT.md` §4.4.
 - Evidence: commits `08bbbc24`, `db82e2ef` (tag `v3.4.85`); `release:verify` PASS 8/8 on candidate `3b2d1347…e832`; independent review APPROVED (round 1 CHANGES-REQUESTED → fixed); guard PASS with no authorization block; npm `latest` = 3.4.85 (shasum `0ec3328e`); GitHub Release v3.4.85; `verify-release --post-publish` PASS.
-
-## 3.4.84 SHIPPED — 2026-11-14 (open items from the 3.4.83 audit)
-
-- Fixed in source: verification is classified by the executing command word (a `grep`/`ls`/`yarn add` that mentions a runner minted a satisfying `test-verified` verdict); `reset-auto-permissions.mjs` parses arguments strictly (`--help` no longer resets); detached decision-shadow child honours `decisionPlane.timeoutMs` up to 8 s (3 s cap caused the batch timeouts + circuit-open rows); `timeout-hang` accepts a host `timedOut` receipt marker (Claude Code only).
-- Cleanup: 51 agent worktrees + `worktree-agent-*` branches removed (2.0 GB); the backup archive was deleted at the owner's request, so the never-merged `f18e3913` resume-intent sweep no longer exists. Publish guard: standing owner authorization from `PROJECT_IMPORTANT.md` §4.4 (removed again in 3.4.85).
-- Evidence: release:verify PASS (8 phases, candidate `aad64cd8…992a`); independent review APPROVED (claude-sonnet-5-5, no required findings; f2aa18dd reviewed in three earlier rounds, the standing-authorization delta in two); publish guard PASS on the standing grant; commit `c4d3c942`, tag + GitHub Release `v3.4.84`, npm `latest` = 3.4.84 (shasum 0e5bf9a2), `verify-release --post-publish` PASS. Not verified: live Codex/omp sessions; isolated consumer install/update.
-- Open: `nativePublicationRouting` foreign-session flake not reproduced (diagnostics added to the assertion); router killed by its deadline before the first route write, or session lock busy → next Stop releases silently (found, not fixed); five decision keys have no baseline (`agree=unknown`); `route-fallback no-checkpoint` rows not traced; Codex/omp timeout evidence unknown.
-
-## 3.4.83 SHIPPED — 2026-11-14 (one-week hook log audit)
-
-- Fixed in source: `auto-allow-bash` picks the binary with a real shell-word scanner (no more `Bash(HEAD:*)` / `Bash(-td:*)` junk rules; sanitizer also drops proven `-…` rules); `task-watchdog` runs normally on a size-capped PostToolUse payload instead of announcing truncation; self-improve `timeout-hang` needs exit 124 or a whole-word marker on invocation lines (AUTO-002…006 were false positives, moved to `docs/AI_HANDOFF/archive/auto-rejected/` as `cancelled_superseded`); test runs no longer write hook telemetry into this repo (`UKIT_TELEMETRY_DENY_ROOT`, vitest only).
-- Evidence: red→green repro tests per fix; handoff isolated lane 448/448; release:verify run 8 PASS (8 phases, candidate `50e2314b…57c3`); independent review rounds 1–2 CHANGES-REQUESTED (scanner minted `Bash(curl:*)` for `X=$'\' curl ' ls` and `A=${x:- curl } ls`) → fixed, plus a ~240-payload probe (4,096-char scan bound, ASCII names); round 3 APPROVED (claude-sonnet-5-5, no required findings); publish guard PASS on owner authorization ed32a0e8; commit `51f15295`, tag + GitHub Release `v3.4.83`, npm `latest` = 3.4.83 (shasum a07c1c1c), `verify-release --post-publish` PASS.
 
 ## P0 continuation / background evidence / publication scope — 2026-11-06 · SHIPPED in 3.4.77/3.4.78
 

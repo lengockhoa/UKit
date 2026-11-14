@@ -6,6 +6,7 @@ import { resolveDecisionApiKey, resolveDecisionBaseUrl } from '../../core/gatewa
 import { buildCodeIndex, buildDerivedIndexArtifacts } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
+import { archiveLegacyEpisodes } from '../../core/memory/episodeArchive.js';
 import { pathExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
 import { readInstallMetadata, removeTrackedPathsFromMetadata } from '../../core/metadata.js';
 import { provisionSupportDir } from '../../core/observability/support/provision.js';
@@ -444,6 +445,17 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.log(
       `[UKit] Index auto-refresh hooks skipped: ${error?.message ?? String(error)}`,
     );
+  }
+
+  // 3.5.1: archive pre-existing content-free episodes (backup first, never
+  // deleted, idempotent). Advisory — never fails install; not run from hooks.
+  try {
+    const archived = await archiveLegacyEpisodes(projectRoot);
+    if (archived.archived > 0) {
+      console.log(`[UKit] Memory: archived ${archived.archived} content-free episode(s) -> ${path.relative(projectRoot, archived.archivePath)} (backup: ${archived.backupDir})`);
+    }
+  } catch (error) {
+    console.log(`[UKit] Memory episode archive skipped: ${error?.message ?? String(error)}`);
   }
 
   console.log('[UKit] Install completed.');

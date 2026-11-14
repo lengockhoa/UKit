@@ -30,7 +30,7 @@ import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './me
 import { resolveProjectIdentity } from './projectIdentity.js';
 
 const JOURNAL_MAX = 256;
-const OPS = new Set(['add', 'update', 'archive', 'forget', 'purge', 'restore']);
+const OPS = new Set(['add', 'update', 'archive', 'forget', 'purge', 'restore', 'relocate']);
 
 function sha1(text) {
   return crypto.createHash('sha1').update(String(text)).digest('hex');
@@ -85,20 +85,27 @@ function findRecord(records, payload) {
 }
 
 /**
- * mutateMemory(target, envelope, {classifyAdd, guard} = {}) → Promise<result>
+ * mutateMemory(target, envelope, {classifyAdd, guard, sink} = {}) → Promise<result>
+ * op 'relocate' (payload {ids}): moves records out of the live store without a
+ * tombstone, so they stay restorable. `sink(records)` is required and runs
+ * inside the lock BEFORE the removal; if it throws, nothing is removed.
+ * Result {status:'ok', relocated, remaining}.
  * target = {kind:'project', projectRoot} | {kind:'user', homeDir}
  * envelope = {op, payload?, idempotencyKey?, expectedRevision?,
  *             expectedGeneration?, actor?, confirmScope?}
  * result = {status:'ok'|'conflict'|'rejected'|'duplicate'|'not-found'|
  *           'corrupt'|'disabled'|'review-queue-full', record?, reason?, labels?}
  */
-export async function mutateMemory(target, envelope = {}, { classifyAdd, guard } = {}) {
+export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, sink } = {}) {
   const { recordsPath, paths } = resolveTarget(target);
   const journalPath = path.join(paths.memoryV2Dir, 'mutation-journal.json');
   const { op, payload, idempotencyKey, expectedRevision, expectedGeneration,
     confirmScope } = envelope;
   if (!OPS.has(op)) {
     return { status: 'rejected', reason: `unknown-op:${String(op)}` };
+  }
+  if (op === 'relocate' && typeof sink !== 'function') {
+    return { status: 'rejected', reason: 'relocate-sink-required' };
   }
   let config = null;
   let receiptStage = null;
@@ -150,6 +157,19 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
       // 4. Optimistic checks.
       if (expectedGeneration !== undefined && expectedGeneration !== prior.generation) {
         return { result: { status: 'conflict', reason: 'generation-mismatch' } };
+      }
+      if (op === 'relocate') {
+        const wanted = new Set(Array.isArray(payload?.ids) ? payload.ids : []);
+        const moving = records.filter((r) => wanted.has(r.id));
+        if (moving.length === 0) {
+          return { result: { status: 'ok', relocated: 0, remaining: records.length } };
+        }
+        await sink(moving);
+        const keep = records.filter((r) => !wanted.has(r.id));
+        return {
+          result: { status: 'ok', relocated: moving.length, remaining: keep.length },
+          records: keep,
+        };
       }
       const existing = op === 'add' || op === 'restore' ? undefined : findRecord(records, payload);
       if (op !== 'add' && op !== 'restore' && !existing) {

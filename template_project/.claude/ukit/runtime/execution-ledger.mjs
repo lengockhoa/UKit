@@ -1890,6 +1890,7 @@ function carriedEvidenceLedger(fresh, current) {
     ...fresh,
     taskStartedAt: Number.isFinite(current.taskStartedAt) ? current.taskStartedAt : (fresh.taskStartedAt ?? null),
     parentSessionId: current.parentSessionId || fresh.parentSessionId || null,
+    taskPrompt: current.taskPrompt || fresh.taskPrompt || null,
     operationBank: current.operationBank || {},
     receiptSequence: current.receiptSequence || 0,
     sourceSucceeded: fresh.sourceSucceeded || current.sourceSucceeded === true,
@@ -1989,9 +1990,51 @@ function evidencePromptKey(routeState) {
 }
 export { evidencePromptKey };
 
+// Episode spool (3.5.1): when a task's ledger is replaced by a different task, the outgoing
+// task's compact episode inputs are appended to `<ledger>.episodes` (bounded, async, advisory).
+// The store write stays in the CLI/SessionEnd/backfill consumer (src/core/memory/episodes.js).
+const EPISODE_SPOOL_MAX = 32;
+function boundedPrompt(text) {
+  return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240) || null;
+}
+async function spoolOutgoingEpisode(target, current, next) {
+  try {
+    if (!current?.taskInstanceId || current.taskInstanceId === next?.taskInstanceId
+      || next?.adoptedFrom === current.taskInstanceId) return;
+    const receipts = Array.isArray(current.receipts) ? current.receipts : [];
+    const writes = receipts.filter((r) => r?.kind === 'write' && r.success === true && typeof r.file === 'string');
+    if (writes.length === 0 && current.writeSucceeded !== true) return;
+    const lastVerification = receipts.filter((r) => r?.kind === 'verification').slice(-1);
+    const compact = [...writes.slice(-12), ...lastVerification].map((r) => ({
+      kind: r.kind,
+      success: r.success === true,
+      ...(typeof r.file === 'string' ? { file: r.file.slice(0, 300) } : {}),
+      ...(typeof r.command === 'string' ? { command: r.command.slice(0, 300) } : {}),
+    }));
+    const spoolPath = `${target}.episodes`;
+    const list = await readJson(spoolPath, []);
+    const kept = (Array.isArray(list) ? list : []).filter((e) => e?.taskInstanceId !== current.taskInstanceId);
+    kept.push({
+      sessionKey: current.sessionKey,
+      sessionId: current.sessionId || null,
+      taskInstanceId: current.taskInstanceId,
+      taskPrompt: boundedPrompt(current.taskPrompt),
+      startedAt: current.taskStartedAt ?? null,
+      endedAt: Date.now(),
+      writeSucceeded: true,
+      verificationAttempted: current.verificationAttempted === true || lastVerification.length > 0,
+      verificationSucceeded: current.verificationSucceeded === true,
+      blocker: current.blocker ? String(current.blocker.reason || current.blocker.code || current.blocker).slice(0, 80) : null,
+      receipts: compact,
+    });
+    await writeJsonAtomic(spoolPath, kept.slice(-EPISODE_SPOOL_MAX));
+  } catch { /* advisory: a spool failure never changes the ledger event */ }
+}
+
 function freshLedger(payload, routeState, harness) {
   return {
     version: LEDGER_VERSION,
+    taskPrompt: boundedPrompt(authoritativePromptText(routeState)),
     sessionKey: sessionIdentity(payload),
     sessionId: payload.session_id || payload.sessionId || null,
     transcriptPath: payload.transcript_path || payload.transcriptPath || null,
@@ -3262,6 +3305,7 @@ function reconcilePredecessorLedger(state, ledger, cwd) {
     taskInstanceId: state.taskInstanceId,
     requestKey: state.requestKey || ledger.requestKey || null,
     promptKey: evidencePromptKey(state),
+    taskPrompt: boundedPrompt(authoritativePromptText(state)),
     routeFingerprint: state.fingerprint || ledger.routeFingerprint || null,
     adoptedFrom: ledger.taskInstanceId,
     operationBank: {},
@@ -3448,6 +3492,7 @@ export async function recordLedgerEvent(event, {
     lockedRouteState = state || null;
     const current = await readExecutionLedger(projectRoot, payload);
     let ledger = liveBaseLedger(event, current, payload, state, harness, fallbackLedger, projectRoot);
+    await spoolOutgoingEpisode(target, current, ledger);
     // Reconcile pending journaled events first — inside this caller's acquired lock and
     // before its own evidence, so a timed-out writer's receipt is never stranded.
     const drained = await drainJournal(target, { ledger, payload, signal, deadlineMs, projectRoot });

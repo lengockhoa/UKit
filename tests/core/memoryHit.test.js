@@ -64,7 +64,7 @@ describe('buildMemoryHit', () => {
 });
 
 describe('rankHits', () => {
-  it('4. mixed corpus → eligible-only, composite beats pure lexical', () => {
+  it('4. mixed corpus → eligible-only, lexical BM25 only (no recency/type composite)', () => {
     const records = [
       // eligible, evidenced, recent project_rule matching query
       record('mem_rule', 'always run lint before commit', {
@@ -85,8 +85,15 @@ describe('rankHits', () => {
     });
     const ids = hits.map((h) => h.id);
     expect(ids).not.toContain('mem_stale');
-    expect(ids[0]).toBe('mem_rule');
+    expect(ids).not.toContain('mem_other');
+    expect(ids).toContain('mem_rule');
+    expect(ids).toContain('mem_ep');
+    // Same text: age and evidence add nothing, the multiplicative type prior
+    // alone puts the curated rule above the episode.
     expect(ids.indexOf('mem_rule')).toBeLessThan(ids.indexOf('mem_ep'));
+    const rule = hits.find((h) => h.id === 'mem_rule');
+    const ep = hits.find((h) => h.id === 'mem_ep');
+    expect(rule.relevanceScore / ep.relevanceScore).toBeCloseTo(1.2, 5);
     for (const hit of hits) expect(hit.reasons.length).toBeGreaterThan(0);
   });
 
@@ -140,7 +147,7 @@ describe('rankHits', () => {
     expect(hit.reasons).toContain('lexical');
     expect(hit.reasons).toContain('type:project_rule');
     expect(hit.reasons).toContain('evidence');
-    expect(hit.reasons).toContain('recency');
+    expect(hit.reasons).not.toContain('recency');
   });
 
   it('9. empty corpus / empty query tokens → []', () => {

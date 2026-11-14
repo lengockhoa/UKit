@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// Memory recall gold bench (release 3.5.1, workstream B).
+//
+// Asks every question in scripts/bench/memoryGold.json through the real recall
+// entry point and reports:
+//   answerInTop3Rate - answerable questions whose answering docs/MEMORY.md
+//                      bullet is among the first 3 rendered recall lines
+//   abstentionRate   - no-answer questions for which recall returned nothing
+//
+// Modes: `cli` spawns `node bin/ukit memory recall <q>` (the real entry point,
+// default) and `inproc` calls getContextInjection with the arguments the CLI
+// passes (hermetic unit test).
+//
+// Usage: node scripts/bench/memory-gold.mjs [--root <dir>] [--mode cli|inproc]
+//          [--out <report.json>] [--label <text>]
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+export const GOLD_PATH = path.join(REPO_ROOT, 'scripts/bench/memoryGold.json');
+const EMPTY_MARKER = 'No relevant memory context found';
+
+export function loadGold(goldPath = GOLD_PATH) {
+  return JSON.parse(fs.readFileSync(goldPath, 'utf8'));
+}
+
+// Line of the single top-level bullet containing `answer`; null when the
+// answer is missing or ambiguous (a gold-set defect, reported not hidden).
+export function locateAnswer(markdown, answer) {
+  const lines = markdown.split('\n');
+  const hits = [];
+  lines.forEach((line, idx) => {
+    if (/^- /.test(line) && line.includes(answer)) hits.push(idx + 1);
+  });
+  return hits.length === 1 ? { line: hits[0], text: lines[hits[0] - 1] } : null;
+}
+
+function recallLines(output) {
+  return String(output ?? '').split('\n').filter((line) => line.startsWith('- '));
+}
+
+// A rendered line answers when it cites `path:line` of the bullet, or (for
+// pre-citation output) quotes the bullet's opening text.
+function lineAnswers(renderedLine, source, located) {
+  if (new RegExp(`${source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s?${located.line}(?!\\d)`).test(renderedLine)) return true;
+  const head = located.text.replace(/^- /, '').slice(0, 60);
+  return renderedLine.includes(head);
+}
+
+function askCli(root, query) {
+  const res = spawnSync(process.execPath, [path.join(REPO_ROOT, 'bin/ukit'), 'memory', 'recall', query], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 60_000,
+    env: { ...process.env, UKIT_NO_UPDATE_CHECK: '1' },
+  });
+  return `${res.stdout ?? ''}`;
+}
+
+async function makeInprocAsk(root) {
+  const imp = (rel) => import(pathToFileURL(path.join(REPO_ROOT, rel)).href);
+  const { getContextInjection } = await imp('src/core/memory/retrieval.js');
+  const { inspectRuntimeConfig } = await imp('src/core/runtimeConfig.js');
+  const { detectProjectContext } = await imp('src/context/detectProjectContext.js').catch(() => ({}));
+  return async (query) => {
+    const cfg = (await inspectRuntimeConfig(root, {})).config;
+    const project = typeof detectProjectContext === 'function'
+      ? (await detectProjectContext(root, {})).project
+      : { id: null, aliases: [] };
+    const out = await getContextInjection(query, project.id ?? null, {
+      projectAliases: project.aliases ?? [],
+      projectRoot: root,
+      maxTokens: cfg.memory.maxInjectionTokens,
+      promptCache: false,
+      inputCompression: Boolean(cfg.tokenPipeline?.inputCompression),
+    });
+    return out || `[UKit] ${EMPTY_MARKER}.`;
+  };
+}
+
+export async function runGold({ root = REPO_ROOT, mode = 'cli', goldPath = GOLD_PATH } = {}) {
+  const gold = loadGold(goldPath);
+  const markdown = fs.readFileSync(path.join(root, gold.source), 'utf8');
+  const ask = mode === 'inproc' ? await makeInprocAsk(root) : async (q) => askCli(root, q);
+
+  const answerable = [];
+  for (const q of gold.questions) {
+    const located = locateAnswer(markdown, q.answer);
+    const lines = recallLines(await ask(q.query));
+    const idx = located ? lines.findIndex((l) => lineAnswers(l, gold.source, located)) : -1;
+    answerable.push({
+      id: q.id,
+      located: located?.line ?? null,
+      defect: located ? null : 'answer-not-located-or-ambiguous',
+      rank: idx >= 0 ? idx + 1 : null,
+      hit: idx >= 0 && idx < 3,
+      returned: lines.length,
+    });
+  }
+  const abstain = [];
+  for (const q of gold.noAnswer) {
+    const lines = recallLines(await ask(q.query));
+    abstain.push({ id: q.id, returned: lines.length, empty: lines.length === 0 });
+  }
+  const hits = answerable.filter((r) => r.hit).length;
+  const abstained = abstain.filter((r) => r.empty).length;
+  return {
+    mode,
+    answerable: answerable.length,
+    answerInTop3: hits,
+    answerInTop3Rate: Number((hits / answerable.length).toFixed(4)),
+    noAnswer: abstain.length,
+    abstained,
+    abstentionRate: Number((abstained / abstain.length).toFixed(4)),
+    failingAnswerable: answerable.filter((r) => !r.hit).map((r) => r.id),
+    nonAbstained: abstain.filter((r) => !r.empty).map((r) => r.id),
+    defects: answerable.filter((r) => r.defect).map((r) => r.id),
+    details: { answerable, abstain },
+  };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const opts = { root: REPO_ROOT, mode: 'cli', out: null, label: '' };
+  for (let i = 0; i < args.length; i += 1) {
+    const take = () => {
+      i += 1;
+      if (i >= args.length) { console.error(`Missing value for ${args[i - 1]}`); process.exit(1); }
+      return args[i];
+    };
+    if (args[i] === '--root') opts.root = path.resolve(take());
+    else if (args[i] === '--mode') opts.mode = take();
+    else if (args[i] === '--out') opts.out = take();
+    else if (args[i] === '--label') opts.label = take();
+    else { console.error(`Unknown argument: ${args[i]}`); process.exit(1); }
+  }
+  const report = { label: opts.label, ...(await runGold(opts)) };
+  const { details, ...summary } = report;
+  console.log(JSON.stringify(summary, null, 2));
+  if (opts.out) fs.writeFileSync(opts.out, `${JSON.stringify(report, null, 2)}\n`);
+}
+
+const invoked = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : null;
+if (invoked === import.meta.url) {
+  main().catch((error) => { console.error(error); process.exit(2); });
+}

@@ -1095,7 +1095,7 @@ describe('memory episode', () => {
       writeAttempted: true,
       verificationAttempted: true,
       verificationSucceeded: true,
-      receipts: [{ ts: 1, kind: 'write', success: true, command: 'yarn test src/x.js' }],
+      receipts: [{ ts: 1, kind: 'write', success: true, file: `src/${overrides.sessionId ?? 'a'}.js`, command: 'yarn test src/x.js' }],
       ...overrides,
     };
   }
@@ -1118,11 +1118,8 @@ describe('memory episode', () => {
     expect(ep.meta.sessionId).toBe('sess-a');
     expect(typeof ep.valid_until).toBe('number');
     expect(ep.valid_until).toBeGreaterThan(Date.now());
-    expect(ep.text).toContain('Session sess-a');
-    expect(ep.text).toContain('writeOk');
-    expect(ep.text).toContain('verify=ok');
-    expect(ep.text).toContain('1 receipts');
-    expect(ep.text).toContain('yarn test');
+    expect(ep.text).toContain('Wrote: src/a.js');
+    expect(ep.text).toContain('Verify: ok');
   });
 
   it('dedupes on meta.ledgerKey — second run reports already recorded and writes nothing', async () => {
@@ -1456,5 +1453,26 @@ describe('memory writer rollout stage (TASK-001)', () => {
     await expect(
       fs.access(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json')),
     ).rejects.toThrow();
+  });
+
+  it('a refused purge (memoryV2 disabled) leaves the archived episode copy in place', async () => {
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.memoryV2 = { enabled: false };
+    await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+    const v2 = path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+    await fs.mkdir(v2, { recursive: true });
+    const archivePath = path.join(v2, 'episodes-archive.json');
+    await fs.writeFile(archivePath, JSON.stringify({ version: 1, records: [{ id: 'mem_aaaaaaaaaaaa', type: 'episode', text: 'x' }] }));
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await expect(runMemory({ projectRoot: tmpDir, homeDir, argv: ['purge', 'mem_aaaaaaaaaaaa'] }))
+        .rejects.toThrow(/disabled/);
+    } finally {
+      logSpy.mockRestore();
+    }
+    const archive = JSON.parse(await fs.readFile(archivePath, 'utf8'));
+    expect(archive.records.map((r) => r.id)).toEqual(['mem_aaaaaaaaaaaa']);
   });
 });

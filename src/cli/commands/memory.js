@@ -29,7 +29,8 @@ import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { buildUserPaths } from '../../core/userPaths.js';
 import { pathExists } from '../../core/fileOps.js';
 import { detectProjectContext } from '../../context/detectProjectContext.js';
-import { episodeText, resolveLedger, writeEpisode } from '../../core/memory/episodes.js';
+import { episodeText, readRouteState, resolveLedger, writeEpisode } from '../../core/memory/episodes.js';
+import { archiveLegacyEpisodes, purgeArchivedEpisode, restoreArchivedEpisodes } from '../../core/memory/episodeArchive.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -561,11 +562,17 @@ async function runMemoryEpisode(projectRoot, homeDir, args) {
 
   if (dryRun) {
     const sessionId = ledger.sessionId ?? ledger.sessionKey ?? ledgerKey.replace(/\.json$/, '');
-    console.log(`[UKit] episode (dry-run): ${episodeText(ledger, sessionId)}`);
+    const routeState = await readRouteState(projectRoot, ledger.sessionKey ?? sessionId);
+    const text = episodeText(ledger, sessionId, { routeState, projectRoot });
+    console.log(text ? `[UKit] episode (dry-run): ${text}` : '[UKit] episode (dry-run): no successful write — nothing to record');
     return;
   }
 
   const res = await writeEpisode(projectRoot, { ledger, ledgerKey, config, homeDir });
+  if (res.status === 'empty') {
+    console.log('[UKit] episode: no successful write — nothing to record');
+    return;
+  }
   if (res.status === 'duplicate') {
     console.log('[UKit] episode: already recorded');
     return;
@@ -929,6 +936,17 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     return;
   }
 
+  if (subcommand === 'archive-episodes') {
+    if (rest.includes('--restore')) {
+      const r = await restoreArchivedEpisodes(projectRoot, { homeDir });
+      console.log(`[UKit] archive-episodes --restore: status=${r.status} restored=${r.restored} archived-file=${r.archived}`);
+      return;
+    }
+    const r = await archiveLegacyEpisodes(projectRoot, { dryRun: rest.includes('--dry-run'), homeDir });
+    console.log(`[UKit] archive-episodes: status=${r.status} archived=${r.archived} remaining=${r.remaining}${r.backupDir ? ` backup=${r.backupDir}` : ''}${r.reason ? ` reason=${r.reason}` : ''}`);
+    return;
+  }
+
   if (subcommand === 'forget') {
     const memoryId = rest.join(' ').trim();
     if (!memoryId) {
@@ -955,6 +973,14 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       { kind: 'project', projectRoot, homeDir },
       { op: 'purge', payload: { id: memoryId } },
     );
+    // An archived episode is not in the live store; its copy must go too. A
+    // refused purge (disabled lane, corrupt store) leaves the archive alone.
+    const purgedFromArchive = (res.status === 'ok' || res.status === 'not-found')
+      && await purgeArchivedEpisode(projectRoot, memoryId);
+    if (res.status === 'not-found' && purgedFromArchive) {
+      console.log(`[UKit] Purged ${memoryId} from the episode archive.`);
+      return;
+    }
     const handled = handleMutationResult(res, {
       notFoundMessage: `Memory record not found: ${memoryId}`,
     });
@@ -981,7 +1007,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
 
 export function printMemoryHelp() {
   console.log('UKit Memory Commands');
-  console.log('Usage: ukit memory <list|search|expand|recall|forget|purge|export|propose|approve|reject|learn|promote|episode|hygiene|backup|restore|doctor> [args]');
+  console.log('Usage: ukit memory <list|search|expand|recall|forget|purge|export|propose|approve|reject|learn|promote|episode|archive-episodes|hygiene|backup|restore|doctor> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  list               List memory items in shared .ukit/storage/memory');
@@ -998,6 +1024,7 @@ export function printMemoryHelp() {
   console.log('  learn [--apply] [--min <n>] [--project <id>]  Propose pending candidates from mined failure patterns (dry-run by default)');
   console.log('  promote [--dry-run]   Render approved rules/procedures into the ## ukit-learned block in docs/MEMORY.md');
   console.log('  episode [--dry-run] [--session <id>]  Write a session episode record from the exec-ledger');
+  console.log('  archive-episodes [--dry-run|--restore]  Move content-free legacy episodes to episodes-archive.json (backup first; --restore re-adds them)');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
   console.log('  backup [--out <dir>] [--user]  Snapshot v2 store(s) + sha256 manifest into a backup dir');
   console.log('  restore <dir> [--dry-run] [--user]  Restore store(s) from a backup dir (plan only with --dry-run)');

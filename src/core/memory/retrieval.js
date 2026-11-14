@@ -10,8 +10,9 @@ import { loadV2Records } from './storeV2Loader.js';
 import { POLICY_VERSION, eligible, resolveEffectiveScope } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
-import { createIndex, normalize, scoreRecordTokens, tokenize } from './recordIndex.js';
-import { buildMemoryHit, rankHits } from './memoryHit.js';
+import { normalize, tokenize } from './recordIndex.js';
+import { buildMemoryHit, rankHitsDetailed } from './memoryHit.js';
+import { loadMarkdownDocs, normalizeMemorySources, renderMarkdownDoc } from './recallEngine.js';
 import { resolveRecordFreshness } from './memoryFreshness.js';
 import { getHeadSha } from '../codeintel/freshness.js';
 import { emitRetrievalQuery, emitMemoryRetrieved } from './memoryEmit.js';
@@ -233,21 +234,6 @@ export const LEGACY_SCOPE_MATCH = {
   session: (record) => record.type === 'episode' || record.scope === 'session',
 };
 
-// TASK-003 (FR-005): both v2 search paths delegate ranking to rankHits.
-// rankHits includes bonus-only (lexical=0) records; the index path can only
-// surface token-matching candidates, so the scan path pre-filters to the
-// same candidate pool (scoreRecordTokens > 0) — identical hits either way.
-// Returns {hits, candidateCount} — the count feeds retrieval.query telemetry
-// (DF2-FR08) without recomputing the pool.
-function searchRecords(records, query, scope, limit, eligibleCtx, policy, now) {
-  const queryTokens = tokenize(query);
-  const candidates = records.filter((record) => scoreRecordTokens(record, queryTokens, now) > 0);
-  return {
-    hits: rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit, now }),
-    candidateCount: candidates.length,
-  };
-}
-
 // Freshness is resolved post-limit only (≤ limit × MAX_EVIDENCE stats per
 // call). Watermarks are caller-supplied; when omitted and a hit carries
 // non-file evidence, `command` is filled lazily via getHeadSha (one bounded
@@ -269,6 +255,7 @@ async function attachFreshness(hits, records, { projectRoot, watermarks, now } =
   }
   await Promise.all(hits.map(async (hit) => {
     const record = recordById.get(hit.id);
+    if (!record) return; // markdown-source hits carry no record evidence
     hit.freshness = await resolveRecordFreshness(record, {
       projectRoot,
       watermarks: resolvedWatermarks,
@@ -287,37 +274,10 @@ const REQUESTED_SCOPE_TO_POLICY = { project: 'repo' };
 // mismatch, absence, or error falls back to the lexical scan — the index
 // narrows candidates, rankHits re-gates + scores (identical output either
 // path: the index candidate pool is exactly the score>0 set the scan uses).
-// Module-scoped index cache (in-process only, never persisted).
-const recordIndexes = new Map();
-
-export function resetRecordIndexForTests() {
-  recordIndexes.clear();
-}
-
-function searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation, now) {
-  const queryTokens = tokenize(query);
-  if (queryTokens.length === 0) {
-    return searchRecords(records, query, scope, limit, eligibleCtx, policy, now);
-  }
-  try {
-    let index = recordIndexes.get(indexKey);
-    if (!index) {
-      index = createIndex();
-      recordIndexes.set(indexKey, index);
-    }
-    if (index.stats().generation !== generation) {
-      index.build(records, { generation });
-    }
-    const candidates = index.query(queryTokens, { limit: records.length })
-      .map((hit) => hit.record);
-    return {
-      hits: rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit, now }),
-      candidateCount: candidates.length,
-    };
-  } catch {
-    return searchRecords(records, query, scope, limit, eligibleCtx, policy, now);
-  }
-}
+// 3.5.1: the persistent-less inverted index path was removed with the move to
+// one BM25 engine (IDF needs the whole eligible set anyway). Kept as a no-op
+// so existing test imports keep working.
+export function resetRecordIndexForTests() {}
 
 export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks, homeDir, now } = {}) {
   const startedAt = Date.now();
@@ -360,44 +320,27 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     includeUser: effective.includeUser,
   };
 
+  // Markdown source (docs/MEMORY.md bullets by default): read-only documents,
+  // never copied into records.json. Missing file => no documents, no error.
+  const markdownDocs = scope === 'all' || scope === 'project' || scope === 'repo'
+    ? await loadMarkdownDocs(projectRoot, normalizeMemorySources(config)).catch(() => [])
+    : [];
+
   if (!v2AllowsLegacyFallback(state)) {
-    const indexKey = `${projectRoot ?? ''}::${effective.projectId ?? ''}::${POLICY_VERSION}`;
-    // Index plane (FR-003): 'off' forces the linear scan; 'shadow' runs the
-    // indexed path for measurement, discards it, and serves the scan result
-    // (zero output change) plus a bounded receipt.
-    if (index !== false && indexStage === 'shadow') {
-      const shadowStarted = Date.now();
-      try {
-        searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation, now);
-        await appendRolloutReceipt(projectRoot, {
-          plane: 'index', stage: 'shadow', outcome: 'ok', code: 'search',
-          latencyBand: latencyBandForMs(Date.now() - shadowStarted),
-        });
-      } catch {
-        await appendRolloutReceipt(projectRoot, {
-          plane: 'index', stage: 'shadow', outcome: 'error', code: 'search',
-          latencyBand: latencyBandForMs(Date.now() - shadowStarted),
-        });
-      }
-    }
-    const useIndex = index !== false && indexStage !== 'off' && indexStage !== 'shadow';
-    const { hits, candidateCount } = useIndex
-      ? searchRecordsIndexed(
-          records, query, scope, limit, eligibleCtx, policy,
-          indexKey,
-          generation,
-          now,
-        )
-      : searchRecords(records, query, scope, limit, eligibleCtx, policy, now);
-    const results = await attachFreshness(hits, records, { projectRoot, watermarks, now });
-    emitQuery({ lane: 'v2', indexed: useIndex, candidateCount, results });
+    // One engine (recallEngine.js BM25): eligibility first, then IDF over the
+    // eligible set + markdown bullets, floor, explicit empty result.
+    const ranked = rankHitsDetailed(records, {
+      query, eligibleCtx, policy, scope, limit, now, extraDocs: markdownDocs,
+    });
+    const results = await attachFreshness(ranked.hits, records, { projectRoot, watermarks, now });
+    emitQuery({ lane: 'v2', indexed: false, candidateCount: ranked.candidateCount, results });
     return results;
   }
 
   const items = await listMemoryItems(projectRoot, { homeDir });
   const queryTokens = tokenize(query);
   const inScope = items.filter((item) => withinScope(item, scope, projectId, projectAliases));
-  const results = inScope
+  const legacyResults = inScope
     .map((item) => ({
       item,
       score: scoreItem(item, queryTokens),
@@ -410,6 +353,10 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     ))
     .slice(0, limit)
     .map((entry) => buildSearchResult(entry.item, entry.score));
+  const markdownRanked = markdownDocs.length > 0
+    ? rankHitsDetailed([], { query, limit, now, extraDocs: markdownDocs }).hits
+    : [];
+  const results = [...markdownRanked, ...legacyResults].slice(0, limit);
   emitQuery({ lane: 'legacy', indexed: false, candidateCount: inScope.length, results });
   return results;
 }
@@ -533,6 +480,7 @@ function buildInjectionSnippet(item) {
 
 
 function buildRecordSnippet(record) {
+  if (record.type === 'markdown') return renderMarkdownDoc(record);
   const text = String(record.text ?? '').trim();
   return `${record.type}=${text.length > 160 ? `${text.slice(0, 157)}...` : text}`;
 }
@@ -676,21 +624,32 @@ export async function getContextInjection(
   });
   const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases, homeDir });
   const eligibleCtx = { projectId: projectId ?? null, projectAliases, includeUser: recallPlan.includeUserMemory };
+  // Markdown-source hits (read-only bullets) are cited data with provenance
+  // `path:line`; they are never records and carry no evidence/freshness.
+  const markdownRecord = (entry) => ({
+    id: entry.id, type: 'markdown', text: entry.snippet, provenance: entry.provenance, evidence: [],
+  });
+  const markdownSelected = rankedItems.filter((entry) => entry.type === 'markdown').map(markdownRecord);
   const selectedItems = v2Active
     ? dedupeItemsById(rankedItems
-        .map((entry) => records.find((record) => record.id === entry.id))
+        .map((entry) => (entry.type === 'markdown'
+          ? markdownRecord(entry)
+          : records.find((record) => record.id === entry.id)))
         .filter(Boolean)
-        .filter((record) => eligible(record, eligibleCtx, policy).ok))
+        .filter((record) => record.type === 'markdown' || eligible(record, eligibleCtx, policy).ok))
         .slice(0, Math.max(1, recallPlan.limit))
-    : selectContextItems({
-        items,
-        rankedItems,
-        projectId,
-        projectAliases,
-        limit: recallPlan.limit,
-        includeUserMemory: recallPlan.includeUserMemory,
-        allowProjectFallback: !String(currentTask ?? '').trim(),
-      });
+    : [
+        ...markdownSelected,
+        ...selectContextItems({
+          items,
+          rankedItems: rankedItems.filter((entry) => entry.type !== 'markdown'),
+          projectId,
+          projectAliases,
+          limit: recallPlan.limit,
+          includeUserMemory: recallPlan.includeUserMemory,
+          allowProjectFallback: !String(currentTask ?? '').trim(),
+        }),
+      ].slice(0, Math.max(1, recallPlan.limit));
 
   if (selectedItems.length === 0) {
     return '';
@@ -741,10 +700,14 @@ export async function getContextInjection(
   const staleTag = (record) => (freshnessById.get(record.id)?.state === 'stale' ? ' [stale]' : '');
   const rawBodyLines = v2Active
     ? selectedItems.map((record) => `- [${record.type}] ${buildRecordSnippet(record)}${staleTag(record)}`)
-    : selectedItems.map((item) => `- [${item.type}] ${buildDetailedInjectionSnippet(item)}`);
+    : selectedItems.map((item) => (item.type === 'markdown'
+      ? `- [markdown] ${renderMarkdownDoc(item)}`
+      : `- [${item.type}] ${buildDetailedInjectionSnippet(item)}`));
   const bodyLines = v2Active
     ? selectedItems.map((record) => `- ${buildRecordSnippet(record)}${staleTag(record)}`)
-    : selectedItems.map((item) => `- ${buildInjectionSnippet(item)}`);
+    : selectedItems.map((item) => (item.type === 'markdown'
+      ? `- ${renderMarkdownDoc(item)}`
+      : `- ${buildInjectionSnippet(item)}`));
   const rawLines = ['## Previous Context', ...rawBodyLines];
   const rawText = rawLines.join('\n');
   const conciseText = ['## Previous Context', ...bodyLines].join('\n');

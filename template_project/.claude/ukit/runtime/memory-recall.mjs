@@ -1,0 +1,423 @@
+// Memory recall engine (release 3.5.1) - the ONE ranking implementation used by
+// the CLI (src/core/memory/retrieval.js, memoryHit.js) and, through the
+// byte-identical shipped mirror template_project/.claude/ukit/runtime/
+// memory-recall.mjs, by the route-task / reinject-context / skill-router hook
+// lanes. Parity is enforced by tests/consistency/memoryRecallParity.test.js:
+// this file and the mirror must stay byte-identical, so it imports only node:
+// builtins and is fully async on the I/O path (hook deadline rule, MEMORY.md
+// 2026-09-19).
+//
+// Ranking: BM25 with IDF computed over the eligible document set the caller
+// passes in, length normalisation, a multiplicative type prior, no wall-clock
+// term. A hit must clear a
+// floor (matched-token count + matched IDF mass relative to the corpus size);
+// when nothing clears it the result is explicitly empty (abstention).
+// Tokens that come from the pre-3.5.1 episode text template never count.
+//
+// Markdown source: bullets of configured .md files (default docs/MEMORY.md)
+// become read-only documents with provenance `path:line`. They are parsed on
+// demand, cached by file size + mtime, and never copied into records.json.
+
+import crypto from 'node:crypto';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+
+export const RECALL_ENGINE_VERSION = 'bm25-1';
+export const DEFAULT_MEMORY_SOURCES = Object.freeze(['docs/MEMORY.md']);
+
+const K1 = 1.2;
+const B = 0.75;
+// A document is a hit only when it matches at least this many distinct query
+// tokens (or all of them when the query has fewer) ...
+const MIN_MATCHED_TOKENS = 2;
+const SMALL_CORPUS_DOCS = 8;
+// One matched token is enough only for curated records; markdown bullets and
+// episodes (the noisy sources) must match two distinct tokens.
+const isCuratedDoc = (doc) => doc?.type !== 'markdown' && !isTemplateText(doc);
+// ... and the IDF mass of the matched tokens reaches this fraction of the
+// largest IDF the corpus can produce (a token present in exactly one doc).
+const MIN_IDF_MASS_RATIO = 0.5;
+// Results scoring below this fraction of the best hit are noise tail.
+const RELATIVE_CUTOFF = 0.35;
+// Query-dependent type prior: multiplies the lexical score, so it can only
+// reorder documents that already match (it never surfaces a non-matching one,
+// unlike the additive type/evidence/recency bonuses removed in 3.5.1). A
+// curated rule or decision outranks an episode with the same lexical match.
+const TYPE_PRIOR = Object.freeze({
+  project_rule: 1.2, procedure: 1.1, derived_fact: 1.1, markdown: 1.1,
+});
+const MAX_SOURCES = 8;
+const MAX_SOURCE_BYTES = 512 * 1024;
+const MIN_BULLET_CHARS = 12;
+
+const STOPWORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
+  'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
+  'what', 'how', 'why', 'when', 'where', 'which', 'who', 'whom', 'does', 'do', 'did',
+  'should', 'would', 'could', 'can', 'may', 'might', 'will', 'shall', 'from', 'at',
+  'into', 'than', 'then', 'was', 'were', 'been', 'has', 'have', 'had', 'not', 'no',
+  'but', 'if', 'so', 'about', 'after', 'before', 'there', 'their', 'its', 'our',
+  'we', 'you', 'your', 'any', 'all', 'each', 'per', 'via', 'up', 'out', 'over',
+  'only', 'also', 'just', 'too', 'very', 'us', 'me', 'my', 'he', 'she', 'they',
+  'them', 'these', 'those', 'am', 'being', 'both', 'more', 'most', 'some', 'such',
+  'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
+]);
+
+// Pre-3.5.1 episode text template ("Session <id>: writeOk, verify=ok, N receipts,
+// last command <cmd>") - template words must never produce a match.
+const EPISODE_TEMPLATE_TOKENS = new Set([
+  'session', 'writeok', 'writefail', 'verify', 'receipts', 'receipt', 'last', 'command',
+  'ok', 'fail', 'run', 'n/a',
+]);
+const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g;
+
+export function normalize(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(UUID_RE, ' ')
+    .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const STEM_SUFFIXES = ['ations', 'ation', 'ments', 'ment', 'ings', 'ing', 'ied', 'ed', 'ers', 'er', 'es', 's', 'ly'];
+
+// Word forms must meet on one stem: `rule`/`rules`, `file`/`files`,
+// `update`/`updated`, `call`/`called`, `add`/`adding`. So every alphabetic token
+// gets the same final normalisation (one of a doubled final consonant, then a
+// trailing `e`), whether or not a suffix was stripped first.
+function finishStem(base) {
+  let out = base;
+  if (out.length >= 3 && /(ll|tt|pp|dd|gg|nn|mm|rr)$/.test(out)) out = out.slice(0, -1);
+  if (out.length >= 4 && out.endsWith('e')) out = out.slice(0, -1);
+  return out;
+}
+
+// Forms the suffix rules get wrong: `plane` must not meet `plan`, `written` must
+// meet `write`/`writer`, and `status` must meet `statuses`.
+const STEM_EXCEPTIONS = new Map([
+  ['plane', 'plane'], ['planes', 'plane'], ['written', 'writ'], ['status', 'status'],
+]);
+
+function stem(token) {
+  if (token.length < 3 || !/^[a-z]+$/.test(token)) return token;
+  const fixed = STEM_EXCEPTIONS.get(token);
+  if (fixed) return fixed;
+  if (/ie[sd]$/.test(token) && token.length > 5) return `${token.slice(0, -3)}y`;
+  if (token.length >= 4) {
+    for (const suffix of STEM_SUFFIXES) {
+      if (token.endsWith(suffix) && token.length - suffix.length >= 3) {
+        if (suffix === 's' && token.endsWith('ss')) break;
+        return finishStem(token.slice(0, -suffix.length));
+      }
+    }
+  }
+  return finishStem(token);
+}
+
+// Tokens of `text`: whole tokens plus their separator-split parts
+// (`async-lock` -> async-lock, async, lock), stemmed, stopwords removed.
+export function tokenize(text) {
+  const out = [];
+  for (const raw of normalize(text).split(/\s+/)) {
+    if (!raw) continue;
+    const parts = raw.split(/[./:_-]+/).filter((part) => part.length > 1 && !/^\d+$/.test(part));
+    const candidates = parts.length > 1 || (parts.length === 1 && parts[0] !== raw) ? [raw, ...parts] : [raw];
+    for (const candidate of candidates) {
+      if (candidate.length < 2 || STOPWORDS.has(candidate)) continue;
+      out.push(stem(candidate));
+    }
+  }
+  return out;
+}
+
+function episodeBody(text) {
+  return String(text ?? '')
+    .replace(/^\s*Session\s+\S+?:\s*/i, '')
+    .replace(/\b(writeOk|writeFail)\b/g, ' ')
+    .replace(/\bverify=(ok|fail|not-run)\b/g, ' ')
+    .replace(/\b\d+\s+receipts?\b/g, ' ')
+    .replace(/\blast command\b/gi, ' ');
+}
+
+export function isTemplateText(doc) {
+  return doc?.type === 'episode' || doc?.provenance === 'exec-ledger';
+}
+
+// Pre-3.5.1 content-free episode shape. Only this shape gets the template-token
+// filter: a 3.5.1 episode ("Task: … . Wrote: … . Verify: …") carries the user's
+// own words, and dropping `session`/`command`/`run` from it would hide real tasks.
+const LEGACY_EPISODE_RE = /^\s*Session\s+\S+?:\s*(?:writeOk|writeFail)\b/;
+// Field labels of the 3.5.1 episode text; present in every episode, never content.
+const EPISODE_LABEL_RE = /(?:^|\.\s)(?:Task|Wrote|Verify|Unfinished):/g;
+
+// Distinct match tokens of a document.
+export function docTokens(doc) {
+  if (!isTemplateText(doc)) return tokenize(doc?.text);
+  const text = String(doc.text ?? '');
+  if (LEGACY_EPISODE_RE.test(text)) {
+    return tokenize(episodeBody(text)).filter((token) => !EPISODE_TEMPLATE_TOKENS.has(token));
+  }
+  return tokenize(text.replace(EPISODE_LABEL_RE, ' '));
+}
+
+function idf(totalDocs, docFreq) {
+  return Math.log(1 + (totalDocs - docFreq + 0.5) / (docFreq + 0.5));
+}
+
+// rankDocs(docs, query, {limit?}) -> {
+//   ranked:[{doc, score, matched}], candidateCount, queryTokenCount, topScore,
+//   abstained }
+// `docs` is the ELIGIBLE set (IDF is computed over exactly this set);
+// `query` is a string or a pre-tokenized array. Never throws.
+export function rankDocs(docs, query, { limit = 10 } = {}) {
+  const queryTokens = [...new Set(Array.isArray(query) ? query : tokenize(query))];
+  const empty = {
+    ranked: [], candidateCount: 0, queryTokenCount: queryTokens.length, topScore: 0, abstained: true,
+  };
+  if (!Array.isArray(docs) || docs.length === 0 || queryTokens.length === 0) return empty;
+
+  const stats = [];
+  const docFreq = new Map();
+  let totalLength = 0;
+  for (const doc of docs) {
+    if (doc == null) continue;
+    const tokens = docTokens(doc);
+    const tf = new Map();
+    for (const token of tokens) tf.set(token, (tf.get(token) ?? 0) + 1);
+    for (const token of tf.keys()) docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
+    totalLength += tokens.length;
+    stats.push({ doc, tf, length: tokens.length });
+  }
+  const total = stats.length;
+  if (total === 0) return empty;
+  const avgLength = totalLength / total || 1;
+  const idfMax = idf(total, 1);
+  // IDF cannot discriminate in a tiny corpus, so the multi-token requirement
+  // only applies once there are enough documents for it to mean something.
+  const wantMatched = total < SMALL_CORPUS_DOCS ? 1 : Math.min(MIN_MATCHED_TOKENS, queryTokens.length);
+
+  const scored = [];
+  let candidateCount = 0;
+  for (const { doc, tf, length } of stats) {
+    let score = 0;
+    let idfMass = 0;
+    let matched = 0;
+    for (const token of queryTokens) {
+      const freq = tf.get(token);
+      if (!freq) continue;
+      const weight = idf(total, docFreq.get(token));
+      matched += 1;
+      idfMass += weight;
+      score += weight * ((freq * (K1 + 1)) / (freq + K1 * (1 - B + B * (length / avgLength))));
+    }
+    if (matched === 0) continue;
+    candidateCount += 1;
+    if (total >= SMALL_CORPUS_DOCS && idfMass < MIN_IDF_MASS_RATIO * idfMax) continue;
+    if (total >= SMALL_CORPUS_DOCS && matched < wantMatched && !isCuratedDoc(doc)) continue;
+    scored.push({ doc, score: score * (TYPE_PRIOR[doc.type] ?? 1), matched });
+  }
+  // Ties break on the stable logical id, never on a timestamp (CTX-01): a re-saved
+  // entry must not reorder the injected block and invalidate the prompt cache.
+  scored.sort((a, b) => b.score - a.score
+    || String(a.doc.id ?? '').localeCompare(String(b.doc.id ?? '')));
+  const top = scored.length > 0 ? scored[0].score : 0;
+  const ranked = scored.filter((entry) => entry.score >= RELATIVE_CUTOFF * top).slice(0, limit);
+  return {
+    ranked,
+    candidateCount,
+    queryTokenCount: queryTokens.length,
+    topScore: top,
+    abstained: ranked.length === 0,
+  };
+}
+
+// ---- Markdown source ------------------------------------------------------
+
+export function normalizeMemorySources(config) {
+  const raw = config?.memory?.sources;
+  const list = Array.isArray(raw) ? raw : DEFAULT_MEMORY_SOURCES;
+  const seen = new Set();
+  const out = [];
+  for (const entry of list) {
+    if (typeof entry !== 'string') continue;
+    const rel = entry.trim().replace(/\\/g, '/');
+    if (!rel || path.isAbsolute(rel) || rel.split('/').includes('..')) continue;
+    if (!/\.md$/i.test(rel) || seen.has(rel)) continue;
+    seen.add(rel);
+    out.push(rel);
+    if (out.length >= MAX_SOURCES) break;
+  }
+  return out;
+}
+
+function cleanMarkdown(text) {
+  return text.replace(/<!--[\s\S]*?-->/g, ' ').replace(/\*\*|__/g, '').replace(/`/g, '').replace(/\s+/g, ' ').trim();
+}
+
+// `ukit memory promote` renders active project_rule/procedure records into this
+// block. Those records are already recall documents, so the block is skipped:
+// indexing it too would return the same rule twice (record + bullet).
+const LEARNED_START_RE = /^\s*<!--\s*ukit-learned:start\s*-->/;
+const LEARNED_END_RE = /^\s*<!--\s*ukit-learned:end\s*-->/;
+
+// Top-level bullets ("- " / "* ") with their indented continuation lines.
+export function parseMarkdownBullets(content, relPath) {
+  const docs = [];
+  const lines = String(content ?? '').split(/\r?\n/);
+  let heading = '';
+  let fenced = false;
+  let learned = false;
+  let current = null;
+  const flush = () => {
+    if (!current) return;
+    const text = cleanMarkdown(current.parts.join(' '));
+    if (text.length >= MIN_BULLET_CHARS) {
+      docs.push({
+        id: `md:${relPath}:${current.line}`,
+        type: 'markdown',
+        source: 'markdown',
+        text,
+        provenance: `${relPath}:${current.line}`,
+        line: current.line,
+        heading: current.heading,
+        created_at: 0,
+      });
+    }
+    current = null;
+  };
+  lines.forEach((line, idx) => {
+    if (/^\s*(```|~~~)/.test(line)) {
+      fenced = !fenced;
+      flush();
+      return;
+    }
+    if (fenced) return;
+    if (LEARNED_START_RE.test(line)) { learned = true; flush(); return; }
+    if (LEARNED_END_RE.test(line)) { learned = false; return; }
+    if (learned) return;
+    const headingMatch = /^#{1,6}\s+(.*)$/.exec(line);
+    if (headingMatch) {
+      flush();
+      heading = headingMatch[1].trim();
+      return;
+    }
+    if (/^[-*]\s+/.test(line)) {
+      flush();
+      current = { line: idx + 1, heading, parts: [line.replace(/^[-*]\s+/, '')] };
+      return;
+    }
+    if (current && /^\s{2,}\S/.test(line)) {
+      current.parts.push(line.trim());
+      return;
+    }
+    flush();
+  });
+  flush();
+  return docs;
+}
+
+const markdownCache = new Map(); // abs path -> {size, mtimeMs, docs}
+
+export function resetMarkdownCacheForTests() {
+  markdownCache.clear();
+}
+
+// loadMarkdownDocs(projectRoot, sources) -> docs[]; a missing/unreadable/oversized
+// file contributes nothing and is never an error. Async I/O only.
+export async function loadMarkdownDocs(projectRoot, sources = DEFAULT_MEMORY_SOURCES) {
+  if (typeof projectRoot !== 'string' || projectRoot === '') return [];
+  const root = path.resolve(projectRoot);
+  const docs = [];
+  let realRoot = null;
+  for (const rel of sources) {
+    const abs = path.resolve(root, rel);
+    if (abs !== root && !abs.startsWith(root + path.sep)) continue;
+    try {
+      // A symlinked source must still resolve inside the project.
+      realRoot ??= await fsp.realpath(root);
+      const real = await fsp.realpath(abs);
+      if (!real.startsWith(realRoot + path.sep)) continue;
+      const st = await fsp.stat(abs);
+      if (!st.isFile() || st.size > MAX_SOURCE_BYTES) continue;
+      const cached = markdownCache.get(abs);
+      if (cached && cached.size === st.size && cached.mtimeMs === st.mtimeMs) {
+        docs.push(...cached.docs);
+        continue;
+      }
+      const parsed = parseMarkdownBullets(await fsp.readFile(abs, 'utf8'), rel);
+      markdownCache.set(abs, { size: st.size, mtimeMs: st.mtimeMs, docs: parsed });
+      docs.push(...parsed);
+    } catch {
+      markdownCache.delete(abs);
+    }
+  }
+  return docs;
+}
+
+const SNIPPET_CHARS = 160;
+
+// Shared hook lane: score ALL eligible docs (no newest-N pre-filter) together
+// with the markdown source bullets, then cut. Async I/O only; never throws.
+export async function recallForHook({ projectRoot, query, docs = [], config = null, limit = 2 } = {}) {
+  let markdown = [];
+  try {
+    markdown = await loadMarkdownDocs(projectRoot, normalizeMemorySources(config));
+  } catch {
+    markdown = [];
+  }
+  let result;
+  try {
+    result = rankDocs([...docs, ...markdown], query, { limit });
+  } catch {
+    result = rankDocs([], '', { limit });
+  }
+  await emitRecallTelemetry(projectRoot, config, result);
+  return result;
+}
+
+// One metadata-only `retrieval.query` event per hook recall, through the
+// shared standalone recorder (observability-emit.mjs, a sibling in the shipped
+// runtime dir). Counts, abstention, top score and record refs only - never the
+// prompt, record text or a raw record/session id. Async, bounded, never throws; the observability stage
+// and the memoryV2 rollout stage are honoured (off/kill-switch => no event).
+const TELEMETRY_DEADLINE_MS = 120;
+
+async function emitRecallTelemetry(projectRoot, config, result) {
+  try {
+    const v2 = config?.memoryV2;
+    if (v2?.killSwitch === true || v2?.eligibility?.stage === 'off') return;
+    const emitter = await import('./observability-emit.mjs');
+    await emitter.emitOutcomeObserved({
+      projectRoot,
+      config,
+      deadlineMs: TELEMETRY_DEADLINE_MS,
+      record: {
+        semantic_name: 'retrieval.query',
+        payload: {
+          lane: 'hook',
+          engine: RECALL_ENGINE_VERSION,
+          query_token_count: result.queryTokenCount,
+          candidate_count: result.candidateCount,
+          returned_count: result.ranked.length,
+          abstained: result.abstained,
+          top_score: Number(result.topScore.toFixed(4)),
+          // Markdown refs are repo paths; record/session/project ids are hashed,
+          // as the CLI lane does (memoryEmit.js), because they can identify.
+          returned_refs: result.ranked.map((entry) => (entry.doc.provenance && entry.doc.type === 'markdown'
+            ? String(entry.doc.provenance).slice(0, 96)
+            : crypto.createHash('sha256').update(String(entry.doc.id)).digest('hex'))),
+        },
+      },
+    });
+  } catch {
+    // Telemetry never affects recall.
+  }
+}
+
+// Cited-data rendering: provenance first so truncation never drops it.
+export function renderMarkdownDoc(doc, maxChars = SNIPPET_CHARS) {
+  const text = String(doc?.text ?? '');
+  const body = text.length > maxChars ? `${text.slice(0, maxChars - 3)}...` : text;
+  return `[${doc?.provenance ?? 'markdown'}] ${body}`;
+}

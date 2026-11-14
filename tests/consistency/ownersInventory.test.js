@@ -110,10 +110,13 @@ function validateBaseline(text) {
 
   if (fields.version) {
     const pkgVersion = JSON.parse(fs.readFileSync(abs('package.json'), 'utf8')).version;
-    // The record is frozen in the archive while package.json keeps bumping patches, so the
-    // honest pin is the same major.minor line, not exact equality.
-    const line = (v) => v.split('.').slice(0, 2).join('.');
-    if (line(fields.version) !== line(pkgVersion)) {
+    // The record is frozen in the archive (docs/AI_HANDOFF/archive is immutable history)
+    // while package.json keeps moving - 3.5.1 opened a new minor line - so the honest pin
+    // is: same major, and the recorded baseline is not newer than the package.
+    const parts = (v) => v.split('.').map(Number);
+    const [docMajor, docMinor] = parts(fields.version);
+    const [pkgMajor, pkgMinor] = parts(pkgVersion);
+    if (docMajor !== pkgMajor || !(docMinor <= pkgMinor)) {
       problems.push(`version drift: doc=${fields.version} package.json=${pkgVersion}`);
     }
   }

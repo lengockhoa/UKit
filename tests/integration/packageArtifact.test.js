@@ -1551,6 +1551,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       'src/cli/commands/memory.js',
       'template_project/.claude/ukit/runtime/memory-freshness.mjs',
       'template_project/.claude/ukit/runtime/memory-policy.mjs',
+      'template_project/.claude/ukit/runtime/memory-recall.mjs',
+      'src/core/memory/recallEngine.js',
       'template_project/.claude/hooks/session-episode.sh',
       'template_project/ukit/storage/memory/user.json',
     ];
