@@ -1,8 +1,9 @@
 # STATUS — current checkpoint · Freshness
 
-## 3.4.85 — 2026-11-14 (publish guard: owner-authorization step removed) · NOT SHIPPED YET
+## 3.4.85 SHIPPED — 2026-11-14 (publish guard: owner-authorization step removed)
 
 - Fixed in source: the publish guard's owner-authorization prerequisite is gone (per-version chat message since 3.4.72, standing grant since 3.4.84) — the owner never wanted an approval step. Kept: `release:verify` PASS + independent APPROVED review on the exact candidate. The review message must now come from a separate reviewer agent's transcript (a main-session message refuses) — this replaces the session separation the owner check used to provide. Rule recorded in `PROJECT_IMPORTANT.md` §4.4.
+- Evidence: commits `08bbbc24`, `db82e2ef` (tag `v3.4.85`); `release:verify` PASS 8/8 on candidate `3b2d1347…e832`; independent review APPROVED (round 1 CHANGES-REQUESTED → fixed); guard PASS with no authorization block; npm `latest` = 3.4.85 (shasum `0ec3328e`); GitHub Release v3.4.85; `verify-release --post-publish` PASS.
 
 ## 3.4.84 SHIPPED — 2026-11-14 (open items from the 3.4.83 audit)
 
