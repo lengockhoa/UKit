@@ -199,7 +199,8 @@ export function inspectStandingGrant({ rootDir, packageName }) {
   // ("no longer authorizes") is a revocation.
   const grantLines = text.split('\n').filter((line) => /\b(?:authoriz\w*|grants?|permits?)\b/i.test(line) && /\bpublish/i.test(line));
   if (grantLines.length === 0) return refuse('standing authorization section does not explicitly grant publishing (no line both authorizes and names publish)');
-  const negated = text.split('\n').find((line) => /\b(?:not|never|no\s+longer|revoked|withdrawn|suspended)\b/i.test(line) && /\b(?:authoriz\w*|grants?|permits?)\b/i.test(line));
+  const negated = text.split('\n').find((line) => /\b(?:revoked|withdrawn|suspended|rescinded|on\s+hold)\b/i.test(line)
+    || (/\b(?:not|never|no\s+longer)\b/i.test(line) && /\b(?:authoriz\w*|grants?|permits?)\b/i.test(line)));
   if (negated) return refuse(`standing authorization section contains a negated or revoked grant ('${negated.trim().slice(0, 140)}')`);
   return { ok: true, file, commit, text, sha: createHash('sha256').update(text).digest('hex') };
 }

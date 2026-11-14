@@ -1092,8 +1092,10 @@ describe('standing owner authorization from PROJECT_IMPORTANT.md', () => {
     ['not every version', GRANT.replace('for every version, permanently', 'for 3.4.72'), 'does not state that it covers every version'],
     ['no grant word', GRANT.replace('authorizes `npm publish` of', 'may `npm publish`'), 'does not explicitly grant publishing'],
     ['no conditions', GRANT.split('\n').filter((line) => !line.startsWith('- Conditions')).join('\n'), 'must state publish conditions'],
-    ['revoked', `${GRANT}- Revoked: do not publish.\n`, 'unconditional publication denial'],
+    ['denied', `${GRANT}- Do not publish.\n`, 'unconditional publication denial'],
     ['pending', `${GRANT}- Owner approval pending.\n`, 'pending marker'],
+    ['bare revocation', `${GRANT}- Revoked.\n`, 'negated or revoked grant'],
+    ['on hold', `${GRANT}- Publishing is on hold.\n`, 'negated or revoked grant'],
     ['negated grant', GRANT.replace('authorizes', 'no longer authorizes'), 'negated or revoked grant'],
     ['grant word only in the review condition', GRANT.replace('authorizes `npm publish` of', 'ships') + '- npm publish follows.\n', 'does not explicitly grant publishing'],
   ])('refuses a standing section with %s', (_name, text, reason) => {
@@ -1147,17 +1149,15 @@ describe('standing owner authorization from PROJECT_IMPORTANT.md', () => {
   });
 
   it('the repo PROJECT_IMPORTANT.md carries a grant the guard accepts for this package', () => {
-    const lines = fs.readFileSync(path.resolve('PROJECT_IMPORTANT.md'), 'utf8').split('\n');
-    const start = lines.findIndex((line) => /standing publish authorization/i.test(line) && line.startsWith('#'));
-    expect(start).toBeGreaterThan(-1);
-    const rest = lines.slice(start + 1);
-    const end = rest.findIndex((line) => /^#{1,4}\s/.test(line) || /^---\s*$/.test(line));
-    const section = (end === -1 ? rest : rest.slice(0, end)).join('\n');
-    expect(section).toContain(PKG.name);
-    expect(section).toMatch(/\bevery version\b/);
-    expect(section).toMatch(/\bauthoriz/);
-    expect(section).toMatch(/\bpublish/);
-    expect(section).toMatch(/\b(?:verification|review)\b/);
+    // The real file, committed in a fixture that carries the real package name, through the real guard.
+    const root = fixture();
+    fs.writeFileSync(path.join(root, 'package.json'), `${JSON.stringify({ name: PKG.name, version: VERSION }, null, 2)}\n`);
+    fs.copyFileSync(path.resolve('PROJECT_IMPORTANT.md'), path.join(root, 'PROJECT_IMPORTANT.md'));
+    git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'init');
+    const built = buildEvidence(root, { authorization: { by: 'user', standing: true } });
+    const result = runGuard(root, guardArgs(built));
+    expect(outputOf(result)).toContain('owner-authorized from the standing grant in PROJECT_IMPORTANT.md');
+    expect(result.status).toBe(0);
     // The template shipped to installed projects must never carry the UKit owner's grant.
     expect(fs.readFileSync(path.resolve('template_project/PROJECT_IMPORTANT.md'), 'utf8')).not.toMatch(/standing publish authorization/i);
   });
