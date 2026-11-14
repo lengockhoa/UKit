@@ -1024,3 +1024,141 @@ describe('verify-release persists per-phase native-exit evidence', () => {
     expect(run.phases[0].candidateAfter).not.toBe(run.candidate);
   });
 });
+
+// Standing owner authorization (3.4.84): one durable grant in the git-tracked, committed
+// PROJECT_IMPORTANT.md replaces the per-version owner message. It never replaces the verified run
+// or the independent review, and an uncommitted, unscoped or revoked grant refuses.
+describe('standing owner authorization from PROJECT_IMPORTANT.md', () => {
+  const GRANT = [
+    '# Project Important Instructions', '',
+    '### 4.4 Standing publish authorization', '',
+    '- The project owner authorizes `npm publish` of `ukit-fixture` for every version, permanently.',
+    '- Conditions: release verification PASS and an independent review with final verdict APPROVED.',
+    '',
+  ].join('\n');
+  const git = (root, ...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' });
+  function standingFixture(text = GRANT, { commit = true } = {}) {
+    const root = fixture();
+    if (text !== null) fs.writeFileSync(path.join(root, 'PROJECT_IMPORTANT.md'), text);
+    if (commit) { git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'init'); }
+    const built = buildEvidence(root, { authorization: { by: 'user', standing: true } });
+    return { root, built };
+  }
+
+  it('passes without any per-version owner message and records the grant commit', () => {
+    const { root, built } = standingFixture();
+    const result = runGuard(root, guardArgs(built));
+    expect(outputOf(result)).toContain('owner-authorized from the standing grant in PROJECT_IMPORTANT.md');
+    expect(result.status).toBe(0);
+    const decision = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/release-guard', `publish-${VERSION}.json`), 'utf8'));
+    expect(decision.authorization).toMatchObject({ by: 'user', mode: 'standing', file: 'PROJECT_IMPORTANT.md' });
+    expect(decision.authorization.commit).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it('refuses a grant that is missing, untracked, uncommitted or edited after the commit', () => {
+    const missing = standingFixture(null);
+    expect(outputOf(runGuard(missing.root, guardArgs(missing.built)))).toContain('standing authorization file not found');
+
+    const uncommitted = standingFixture(GRANT, { commit: false });
+    const r2 = runGuard(uncommitted.root, guardArgs(uncommitted.built));
+    expect(r2.status).toBe(1);
+    expect(outputOf(r2)).toContain('must be git-tracked and committed unmodified at HEAD');
+
+    // Committed without the section, then the section is added only in the working tree.
+    const root = fixture();
+    fs.writeFileSync(path.join(root, 'PROJECT_IMPORTANT.md'), '# Project Important Instructions\n');
+    git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'init');
+    fs.writeFileSync(path.join(root, 'PROJECT_IMPORTANT.md'), GRANT);
+    const built = buildEvidence(root, { authorization: { by: 'user', standing: true } });
+    const r3 = runGuard(root, guardArgs(built));
+    expect(r3.status).toBe(1);
+    expect(outputOf(r3)).toContain('must be git-tracked and committed unmodified at HEAD');
+  });
+
+  it('refuses a symlinked grant file', () => {
+    const root = fixture();
+    fs.writeFileSync(path.join(root, 'elsewhere.md'), GRANT);
+    fs.symlinkSync('elsewhere.md', path.join(root, 'PROJECT_IMPORTANT.md'));
+    git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'init');
+    const built = buildEvidence(root, { authorization: { by: 'user', standing: true } });
+    const result = runGuard(root, guardArgs(built));
+    expect(result.status).toBe(1);
+    expect(outputOf(result)).toContain('not a regular non-symlink file');
+  });
+
+  it.each([
+    ['no section', '# Project Important Instructions\n\nPublish every version of ukit-fixture after verification and review are approved.\n', 'carries no "Standing publish authorization" section'],
+    ['another package', GRANT.replace('ukit-fixture', 'some-other-package'), 'does not name this package'],
+    ['not every version', GRANT.replace('for every version, permanently', 'for 3.4.72'), 'does not state that it covers every version'],
+    ['no grant word', GRANT.replace('authorizes `npm publish` of', 'may `npm publish`'), 'does not explicitly grant publishing'],
+    ['no conditions', GRANT.split('\n').filter((line) => !line.startsWith('- Conditions')).join('\n'), 'must state publish conditions'],
+    ['revoked', `${GRANT}- Revoked: do not publish.\n`, 'unconditional publication denial'],
+    ['pending', `${GRANT}- Owner approval pending.\n`, 'pending marker'],
+    ['negated grant', GRANT.replace('authorizes', 'no longer authorizes'), 'negated or revoked grant'],
+    ['grant word only in the review condition', GRANT.replace('authorizes `npm publish` of', 'ships') + '- npm publish follows.\n', 'does not explicitly grant publishing'],
+  ])('refuses a standing section with %s', (_name, text, reason) => {
+    const { root, built } = standingFixture(text);
+    const result = runGuard(root, guardArgs(built));
+    expect(result.status).toBe(1);
+    expect(outputOf(result)).toContain(reason);
+  });
+
+  it('reads only the section: a grant-looking sentence under a later heading does not count', () => {
+    const text = '# P\n\n### Standing publish authorization\n\n- ukit-fixture, every version.\n\n## Other\n\n- The owner authorizes publish after verification and review.\n';
+    const { root, built } = standingFixture(text);
+    const result = runGuard(root, guardArgs(built));
+    expect(result.status).toBe(1);
+    expect(outputOf(result)).toContain('does not explicitly grant publishing');
+  });
+
+  it('never relaxes verification or review: a failed run and a non-APPROVED verdict still refuse', () => {
+    const a = fixture();
+    fs.writeFileSync(path.join(a, 'PROJECT_IMPORTANT.md'), GRANT);
+    git(a, 'add', '-A'); git(a, 'commit', '-q', '-m', 'init');
+    const failed = buildEvidence(a, { authorization: { by: 'user', standing: true }, run: { result: 'failed', exitCode: 1 } });
+    expect(outputOf(runGuard(a, guardArgs(failed)))).toContain("not 'passed'");
+
+    const b = fixture();
+    fs.writeFileSync(path.join(b, 'PROJECT_IMPORTANT.md'), GRANT);
+    git(b, 'add', '-A'); git(b, 'commit', '-q', '-m', 'init');
+    const pending = buildEvidence(b, { authorization: { by: 'user', standing: true }, verdict: 'REVIEW_PENDING' });
+    const result = runGuard(b, guardArgs(pending));
+    expect(result.status).toBe(1);
+    expect(outputOf(result)).toContain('must be exactly APPROVED');
+  });
+
+  it('judges a cited source on that source: a refused owner message never falls back to the grant', () => {
+    const { root, built } = standingFixture();
+    const source = citeOwnerSession(built, 'UKit notes: keep the repo tidy.');
+    const receipt = JSON.parse(fs.readFileSync(built.receiptPath, 'utf8'));
+    receipt.authorization = { by: 'user', standing: true, source };
+    writeJson(built.receiptPath, receipt);
+    const result = runGuard(root, guardArgs(built));
+    expect(result.status).toBe(1);
+    expect(outputOf(result)).toContain('does not reference this candidate');
+  });
+
+  it('still requires authorization.by to be the user', () => {
+    const { root, built } = standingFixture();
+    const receipt = JSON.parse(fs.readFileSync(built.receiptPath, 'utf8'));
+    receipt.authorization = { by: 'executor-agent', standing: true };
+    writeJson(built.receiptPath, receipt);
+    expect(outputOf(runGuard(root, guardArgs(built)))).toContain("authorization.by must be 'user'");
+  });
+
+  it('the repo PROJECT_IMPORTANT.md carries a grant the guard accepts for this package', () => {
+    const lines = fs.readFileSync(path.resolve('PROJECT_IMPORTANT.md'), 'utf8').split('\n');
+    const start = lines.findIndex((line) => /standing publish authorization/i.test(line) && line.startsWith('#'));
+    expect(start).toBeGreaterThan(-1);
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((line) => /^#{1,4}\s/.test(line) || /^---\s*$/.test(line));
+    const section = (end === -1 ? rest : rest.slice(0, end)).join('\n');
+    expect(section).toContain(PKG.name);
+    expect(section).toMatch(/\bevery version\b/);
+    expect(section).toMatch(/\bauthoriz/);
+    expect(section).toMatch(/\bpublish/);
+    expect(section).toMatch(/\b(?:verification|review)\b/);
+    // The template shipped to installed projects must never carry the UKit owner's grant.
+    expect(fs.readFileSync(path.resolve('template_project/PROJECT_IMPORTANT.md'), 'utf8')).not.toMatch(/standing publish authorization/i);
+  });
+});

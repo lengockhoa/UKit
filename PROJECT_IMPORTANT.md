@@ -83,3 +83,10 @@ quality > token savings
 - After publishing, all 3 sources must be checked: `npm view @ngockhoale/ukit version`, `gh release list` (latest release = version), `git tag` — all must equal the `package.json` version; confirm with `node scripts/release/verify-release.mjs --post-publish`.
 - If publish has not happened or parity is not confirmed, it is **not done** — do not report the release as complete and do not ask again for publish permission.
 - When ending a feature/patch without running the ship chain: state clearly "not shipped — still missing push/release/npm"; never treat it as done implicitly.
+
+### 4.4 Standing publish authorization
+
+- The project owner authorizes `npm publish` of `@ngockhoale/ukit` for every version, permanently. No per-version approval message is needed.
+- Conditions, checked by the publish guard each time: release verification (`yarn release:verify`) PASS and an independent review with final verdict APPROVED, both on the exact candidate.
+- Finishing a fix means running the whole ship chain in the same cycle without stopping to ask for publish permission. Stop only when a condition above fails or a credential is missing.
+- The release receipt cites this section with `authorization: { "by": "user", "standing": true }`. It must be committed; the owner revokes it by editing this file.

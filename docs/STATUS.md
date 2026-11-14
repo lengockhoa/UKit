@@ -3,7 +3,7 @@
 ## 3.4.84 — 2026-11-14 (open items from the 3.4.83 audit) · NOT SHIPPED YET
 
 - Fixed in source: verification is classified by the executing command word (a `grep`/`ls`/`yarn add` that mentions a runner minted a satisfying `test-verified` verdict); `reset-auto-permissions.mjs` parses arguments strictly (`--help` no longer resets); detached decision-shadow child honours `decisionPlane.timeoutMs` up to 8 s (3 s cap caused the batch timeouts + circuit-open rows); `timeout-hang` accepts a host `timedOut` receipt marker (Claude Code only).
-- Cleanup: 51 agent worktrees + `worktree-agent-*` branches removed (2.0 GB); diffs and the three unmerged commits backed up outside the repo (`/tmp/ukit-worktrees-backup-2026-11-14.tgz`, includes `f18e3913` resume-intent sweep, never merged).
+- Cleanup: 51 agent worktrees + `worktree-agent-*` branches removed (2.0 GB); the backup archive was deleted at the owner's request, so the never-merged `f18e3913` resume-intent sweep no longer exists. Publish guard: standing owner authorization read from `PROJECT_IMPORTANT.md` §4.4 (per-version owner message no longer required; verify PASS + APPROVED review still are).
 - Open: `nativePublicationRouting` foreign-session flake not reproduced (diagnostics added to the assertion); router killed by its deadline before the first route write, or session lock busy → next Stop releases silently (found, not fixed); five decision keys have no baseline (`agree=unknown`); `route-fallback no-checkpoint` rows not traced; Codex/omp timeout evidence unknown.
 
 ## 3.4.83 SHIPPED — 2026-11-14 (one-week hook log audit)
