@@ -1,9 +1,10 @@
 # STATUS — current checkpoint · Freshness
 
-## 3.4.84 — 2026-11-14 (open items from the 3.4.83 audit) · NOT SHIPPED YET
+## 3.4.84 SHIPPED — 2026-11-14 (open items from the 3.4.83 audit)
 
 - Fixed in source: verification is classified by the executing command word (a `grep`/`ls`/`yarn add` that mentions a runner minted a satisfying `test-verified` verdict); `reset-auto-permissions.mjs` parses arguments strictly (`--help` no longer resets); detached decision-shadow child honours `decisionPlane.timeoutMs` up to 8 s (3 s cap caused the batch timeouts + circuit-open rows); `timeout-hang` accepts a host `timedOut` receipt marker (Claude Code only).
 - Cleanup: 51 agent worktrees + `worktree-agent-*` branches removed (2.0 GB); the backup archive was deleted at the owner's request, so the never-merged `f18e3913` resume-intent sweep no longer exists. Publish guard: standing owner authorization read from `PROJECT_IMPORTANT.md` §4.4 (per-version owner message no longer required; verify PASS + APPROVED review still are).
+- Evidence: release:verify PASS (8 phases, candidate `aad64cd8…992a`); independent review APPROVED (claude-sonnet-5-5, no required findings; f2aa18dd reviewed in three earlier rounds, the standing-authorization delta in two); publish guard PASS on the standing grant; commit `c4d3c942`, tag + GitHub Release `v3.4.84`, npm `latest` = 3.4.84 (shasum 0e5bf9a2), `verify-release --post-publish` PASS. Not verified: live Codex/omp sessions; isolated consumer install/update.
 - Open: `nativePublicationRouting` foreign-session flake not reproduced (diagnostics added to the assertion); router killed by its deadline before the first route write, or session lock busy → next Stop releases silently (found, not fixed); five decision keys have no baseline (`agree=unknown`); `route-fallback no-checkpoint` rows not traced; Codex/omp timeout evidence unknown.
 
 ## 3.4.83 SHIPPED — 2026-11-14 (one-week hook log audit)
