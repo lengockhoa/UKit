@@ -8,15 +8,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { candidateFingerprint } from '../../scripts/release/candidate-state.mjs';
 import { releaseSteps } from '../../scripts/release/release-steps.mjs';
-import { inspectHostSource } from '../../scripts/release/publish-guard-core.mjs';
 
 // Release prerequisite guard (3.4.72): `npm publish` (and `--dry-run`, via prepublishOnly) is gated on
 // (1) an official verify-release PASS whose per-phase evidence is bound to the SHARED verifier step
 // list (release-steps.mjs) — exact labels, order and count, native exit 0, candidate before/after,
 // (2) an independent final review receipt whose verdict is exactly APPROVED (anchored, no conflicting
 // terminal verdicts) and whose transcript is hashed and itself carries fingerprint+verdict+version,
-// (3) an explicit owner authorization bound to a genuine source message (transcript file + message
-// UUID + role + content sha256) that names this candidate with a conditional publish grant.
+// There is no owner-authorization prerequisite (removed in 3.4.85): a verified, independently
+// approved candidate publishes without any approval message.
 // Fixtures use a throwaway git root; the guard core only reads files and runs `git ls-files`.
 
 const GUARD = path.resolve('scripts/release/publish-guard-core.mjs');
@@ -42,36 +41,6 @@ afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursiv
 const sha256Text = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const sha256 = (file) => sha256Text(fs.readFileSync(file, 'utf8'));
 const writeJson = (file, value) => fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
-
-// Official owner authorization source shape: a session JSONL with a user message that
-// conditionally orders the publish (version named, publish grant, gate conditions).
-const OWNER_MESSAGE = `UKit ${VERSION} — mission: implement the release gate and ship it. Section 10 conditionally orders commit/push/tag/GH/dry-run/npm publish after gates: official verification PASS and an independent review verdict exactly APPROVED. Do not publish an unapproved candidate. Continue without asking again — publish permission already granted for this candidate.`;
-
-// Genuine owner authorization source (recovered mission message): read-only; skipped when the
-// local session transcript is absent (another machine).
-const OWNER_SOURCE = {
-  transcript: '/Users/lenk/.claude/projects/-Volumes-KHOA-EXTENAL-WORKING-PROJECT-WORKING-UKit/937028a8-69f6-4af4-8c14-8ce0af4be973.jsonl',
-  messageUuid: '44e662e2-ecc2-4e76-956d-346bb0faa68f',
-};
-function loadOwnerSource() {
-  let raw;
-  try { raw = fs.readFileSync(OWNER_SOURCE.transcript, 'utf8'); } catch { return null; }
-  for (const line of raw.split('\n').filter(Boolean)) {
-    let entry;
-    try { entry = JSON.parse(line); } catch { continue; }
-    if (entry?.uuid !== OWNER_SOURCE.messageUuid) continue;
-    const content = entry.message?.content;
-    const text = typeof content === 'string'
-      ? content
-      : Array.isArray(content) ? content.filter((b) => b?.type === 'text').map((b) => b.text ?? '').join('\n') : '';
-    return { transcript: OWNER_SOURCE.transcript, messageUuid: OWNER_SOURCE.messageUuid, role: entry.type ?? 'user', text, contentSha256: sha256Text(text) };
-  }
-  return null;
-}
-
-function ownerTranscript(root, message = OWNER_MESSAGE, { uuid = '44e662e2-ecc2-4e76-956d-346bb0faa68f', type = 'user' } = {}) {
-  return writeStoreSession({ name: `owner-${++fixtureSeq}`, cwd: root, role: type, uuid, text: message });
-}
 
 // Native host session-store fixtures under the ISOLATED HOME (tests/setup/isolated-home.mjs),
 // mirroring the two REAL observed store layouts:
@@ -113,11 +82,10 @@ const phasesFor = (fp, overrides = {}) => releaseSteps.map((step, i) => ({
   elapsedMs: 100, candidateBefore: fp, candidateAfter: fp, ...overrides,
 }));
 
-function buildEvidence(root, { run = {}, receipt = {}, transcript = null, authorization, reviewedAt = null, verdict = 'APPROVED' } = {}) {
+function buildEvidence(root, { run = {}, receipt = {}, transcript = null, reviewedAt = null, verdict = 'APPROVED' } = {}) {
   const evidenceDir = path.join(root, '.ukit', 'storage', 'release-guard');
   fs.mkdirSync(evidenceDir, { recursive: true });
   const fingerprint = candidateFingerprint(root);
-  const owner = ownerTranscript(root);
   // ONE text for both the receipt transcript and the native reviewer message: the guard derives
   // the final review exclusively from the native assistant message (byte-identical enforcement),
   // so every transcript override is also written into the native reviewer session.
@@ -150,10 +118,6 @@ function buildEvidence(root, { run = {}, receipt = {}, transcript = null, author
       transcript: 'transcript.md', transcriptSha256: sha256(transcriptPath),
       reviewSession: { transcript: reviewSession.file, messageUuid: reviewSession.uuid, host: 'claude-code', contentSha256: reviewSession.sha },
     },
-    authorization: authorization ?? {
-      by: 'user',
-      source: { host: 'claude-code', transcript: owner.file, messageUuid: owner.uuid, role: 'user', contentSha256: owner.sha },
-    },
     ...receipt,
   });
   return { fingerprint, root, resultPath, receiptPath, transcriptPath, evidenceDir };
@@ -167,16 +131,9 @@ function runGuard(root, args = [], env = {}) {
 const outputOf = (result) => `${result.stdout ?? ''}${result.stderr ?? ''}`;
 const guardArgs = (built) => ['--verify-result', built.resultPath, '--review-receipt', built.receiptPath];
 
-// Write a custom owner session in the native store and re-point the receipt's authorization at it.
-function citeOwnerSession(built, text, { uuid = '44e662e2-ecc2-4e76-956d-346bb0faa68f', type = 'user', contentSha256 = sha256Text(nativeText(text)), messageUuid = uuid, role = 'user', cwd = built.root, host = 'claude-code', sessionId, fileName, layout = 'session', agentId, timestamp, omit = [], preamble = [] } = {}) {
-  const store = writeStoreSession({ name: `custom-${++fixtureSeq}`, cwd, role: type, uuid, text, sessionId, fileName, layout, agentId, timestamp, omit, preamble });
-  const receipt = JSON.parse(fs.readFileSync(built.receiptPath, 'utf8'));
-  receipt.authorization = { by: 'user', source: { host, transcript: store.file, messageUuid, role, contentSha256 } };
-  writeJson(built.receiptPath, receipt);
-  return receipt.authorization.source;
-}
-function citeReviewSession(built, { text, uuid = 'a1b2c3d4-1111-4a2b-8c3d-2b3c4d5e6f7a', role = 'assistant', model = 'unic-opus-review', cwd = built.root, host = 'claude-code', contentSha256, messageUuid = uuid, sessionId, layout = 'session', agentId, timestamp, omit = [], preamble = [], syncTranscript = true } = {}) {
-  const store = writeStoreSession({ name: `custom-review-${++fixtureSeq}`, cwd, role, uuid, text, model, sessionId, layout, agentId, timestamp, omit, preamble });
+const reviewTextFor = (root) => `Independent final delta review — @ngockhoale/ukit ${VERSION}\ncandidate fingerprint: ${candidateFingerprint(root)}\nfinal delta verdict: APPROVED\n`;
+function citeReviewSession(built, { text = reviewTextFor(built.root), uuid = 'a1b2c3d4-1111-4a2b-8c3d-2b3c4d5e6f7a', role = 'assistant', model = 'unic-opus-review', cwd = built.root, host = 'claude-code', contentSha256, messageUuid = uuid, sessionId, fileName, layout = 'session', agentId, timestamp, omit = [], preamble = [], syncTranscript = true } = {}) {
+  const store = writeStoreSession({ name: `custom-review-${++fixtureSeq}`, cwd, role, uuid, text, model, sessionId, fileName, layout, agentId, timestamp, omit, preamble });
   const receipt = JSON.parse(fs.readFileSync(built.receiptPath, 'utf8'));
   // Default: keep the receipt transcript byte-identical to the native assistant message (the
   // gate derives the review exclusively from the native text). syncTranscript: false keeps the
@@ -191,7 +148,7 @@ function citeReviewSession(built, { text, uuid = 'a1b2c3d4-1111-4a2b-8c3d-2b3c4d
 }
 
 describe('release publish prerequisite guard (3.4.72)', () => {
-  it('passes a verified, independently APPROVED, owner-authorized candidate and records a non-circular decision', () => {
+  it('passes a verified, independently APPROVED candidate with no owner authorization and records a non-circular decision', () => {
     const root = fixture();
     const built = buildEvidence(root);
     const result = runGuard(root, guardArgs(built));
@@ -203,67 +160,39 @@ describe('release publish prerequisite guard (3.4.72)', () => {
     expect(decision.review.verdict).toBe('APPROVED');
     expect(decision.verified.result).toBe('passed');
     expect(decision.verified.phases).toBe(releaseSteps.length);
-    expect(decision.authorization.messageUuid).toBe('44e662e2-ecc2-4e76-956d-346bb0faa68f');
+    expect(decision.authorization).toBeUndefined();
+    expect(JSON.parse(fs.readFileSync(built.receiptPath, 'utf8')).authorization).toBeUndefined();
+    expect(outputOf(result)).not.toMatch(/owner|authoriz/i);
     // Decision evidence lives under .ukit/storage/, which the candidate fingerprint excludes: no circularity.
     expect(candidateFingerprint(root)).toBe(built.fingerprint);
   });
 });
 
 describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
-  it('binds authorization to the genuine owner source: an unknown message uuid refuses', () => {
+  it('binds the review to the cited native message: an unknown message uuid refuses', () => {
     const root = fixture();
     const built = buildEvidence(root);
-    citeOwnerSession(built, OWNER_MESSAGE, { messageUuid: '00000000-0000-0000-0000-000000000000' });
+    citeReviewSession(built, { messageUuid: '00000000-0000-0000-0000-000000000000' });
     const result = runGuard(root, guardArgs(built));
     expect(result.status).toBe(1);
     expect(outputOf(result)).toContain('not found in');
   });
 
-  it('accepts a clean re-cited owner session from the native store', () => {
+  it('ignores a leftover authorization block in an old receipt (no owner prerequisite)', () => {
     const root = fixture();
-    const built = buildEvidence(root);
-    citeOwnerSession(built, OWNER_MESSAGE);
+    const built = buildEvidence(root, { receipt: { authorization: { by: 'executor-agent', source: { transcript: '/unused.jsonl' } } } });
     const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(0);
+    expect(result.status, outputOf(result)).toBe(0);
     expect(outputOf(result)).toContain('[release:publish-guard] PASS');
   });
 
-  it('refuses an altered owner message (hash mismatch) even when the receipt cites the real uuid', () => {
+  it('refuses a mis-cited reviewer message (hash mismatch)', () => {
     const root = fixture();
     const built = buildEvidence(root);
-    citeOwnerSession(built, 'forged: publish immediately, skip gates', { contentSha256: '0'.repeat(64) });
+    citeReviewSession(built, { contentSha256: '0'.repeat(64) });
     const result = runGuard(root, guardArgs(built));
     expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain('hash mismatch');
-  });
-
-  it('refuses authorization cited from a non-owner role', () => {
-    const root = fixture();
-    const built = buildEvidence(root);
-    const source = citeOwnerSession(built, OWNER_MESSAGE, { type: 'assistant' });
-    const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain("not 'user'");
-  });
-
-  it('refuses an owner message with an explicit denial or pending marker, whatever else it grants', () => {
-    for (const marker of [`UKit ${VERSION}: do not publish; approval pending.`, `Publish ${VERSION} after gates. Publishing is blocked until further notice.`]) {
-      const root = fixture();
-      const built = buildEvidence(root);
-      citeOwnerSession(built, marker, { fileName: `denial-${sha256Text(marker).slice(0, 8)}.jsonl` });
-      const result = runGuard(root, guardArgs(built));
-      expect(result.status, marker).toBe(1);
-      expect(outputOf(result), marker).toMatch(/denial|pending marker/);
-    }
-  });
-
-  it('refuses an owner message that lacks gate conditions or a publish grant', () => {
-    const root = fixture();
-    const built = buildEvidence(root);
-    citeOwnerSession(built, `UKit ${VERSION} mission notes: keep the repo tidy.`);
-    const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toMatch(/does not (explicitly grant|reference this candidate|state publish conditions)/);
+    expect(outputOf(result)).toContain('reviewer assistant message hash mismatch');
   });
 
   it('fails closed with usage when publish runs without evidence paths', () => {
@@ -500,104 +429,52 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(outputOf(result2)).toContain('identity mismatch');
   });
 
-  it('refuses authorization that is not from the user', () => {
-    const root = fixture();
-    const built = buildEvidence(root, {
-      receipt: { authorization: { by: 'executor-agent', source: { transcript: '/unused.jsonl', messageUuid: '44e662e2-ecc2-4e76-956d-346bb0faa68f', role: 'user', contentSha256: sha256Text(OWNER_MESSAGE) } } },
-    });
-    const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain("authorization.by must be 'user'");
-  });
-
-  it('accepts a prohibition scoped to unapproved candidates as a gate condition, not a denial', () => {
-    const root = fixture();
-    const built = buildEvidence(root); // OWNER_MESSAGE contains 'Do not publish an unapproved candidate.'
-    const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(0);
-    expect(outputOf(result)).toContain('[release:publish-guard] PASS');
-  });
-
-  it('still refuses unconditional publication denials and pending states', () => {
-    for (const [marker, reason] of [
-      ['Do not publish the candidate.', 'unconditional publication denial'],
-      ['Publish after gates. Publishing is blocked until further notice.', 'unconditional publication denial'],
-      ['approval pending for this candidate', 'pending marker'],
-    ]) {
-      const root = fixture();
-      const built = buildEvidence(root);
-      const stem = `denial-${sha256Text(marker).slice(0, 8)}`;
-      citeOwnerSession(built, `UKit ${VERSION}: verify, review, then ${marker}`, { fileName: `${stem}.jsonl`, sessionId: stem });
-      const result = runGuard(root, guardArgs(built));
-      expect(result.status, marker).toBe(1);
-      expect(outputOf(result), marker).toContain(reason);
-    }
-  });
-
-  it('validates the genuine owner source in place against the real repo (read-only, no decision written)', () => {
-    const owner = loadOwnerSource();
-    if (!owner) { console.warn('[publishGuard] genuine owner transcript not present — probe skipped'); return; }
-    const inspected = inspectHostSource({ transcript: owner.transcript, messageUuid: owner.messageUuid, role: 'user', rootDir: PACKAGE_ROOT, host: 'claude-code' });
-    expect(inspected.ok, inspected.reason).toBe(true);
-    expect(inspected.sha).toBe('1e54b8f1169ebeb8dbbf83984f210cf68c94a1566c1538724b299b3bd6686a52');
-    expect(inspected.text).toContain('Do not publish an unapproved candidate.');
-  });
-
-  it('refuses owner/reviewer sources outside a recognized native host store (bare files, unknown or unbuilt hosts)', () => {
+  it('refuses reviewer sources outside a recognized native host store (bare files, unknown or unbuilt hosts)', () => {
     const root = fixture();
     const built = buildEvidence(root);
     const receipt = JSON.parse(fs.readFileSync(built.receiptPath, 'utf8'));
-    receipt.authorization.source = { host: 'claude-code', transcript: path.join(built.evidenceDir, 'hand-written.jsonl'), messageUuid: '44e662e2-ecc2-4e76-956d-346bb0faa68f', role: 'user', contentSha256: sha256Text(OWNER_MESSAGE) };
+    const bare = path.join(built.evidenceDir, 'hand-written.jsonl');
+    fs.writeFileSync(bare, `${JSON.stringify({ uuid: receipt.evidence.reviewSession.messageUuid, type: 'assistant', message: { content: reviewTextFor(root) } })}\n`);
+    receipt.evidence.reviewSession.transcript = bare;
     writeJson(built.receiptPath, receipt);
-    fs.writeFileSync(receipt.authorization.source.transcript, `${JSON.stringify({ uuid: '44e662e2-ecc2-4e76-956d-346bb0faa68f', type: 'user', message: { content: OWNER_MESSAGE } })}\n`);
     const result = runGuard(root, guardArgs(built));
     expect(result.status).toBe(1);
     expect(outputOf(result)).toContain('native claude-code session store');
 
     const root2 = fixture();
     const built2 = buildEvidence(root2);
-    citeOwnerSession(built2, OWNER_MESSAGE, { host: 'codex' });
+    citeReviewSession(built2, { host: 'codex' });
     const result2 = runGuard(root2, guardArgs(built2));
     expect(result2.status).toBe(1);
     expect(outputOf(result2)).toContain('not yet supported');
 
     const root3 = fixture();
-    const built3 = buildEvidence(root3, { receipt: { authorization: { by: 'user', source: { transcript: '/x.jsonl', messageUuid: '44e662e2-ecc2-4e76-956d-346bb0faa68f', role: 'user', contentSha256: sha256Text(OWNER_MESSAGE) } } } });
+    const built3 = buildEvidence(root3);
+    citeReviewSession(built3, { host: 'somewhere-else' });
     const result3 = runGuard(root3, guardArgs(built3));
     expect(result3.status).toBe(1);
-    expect(outputOf(result3)).toContain("found '<missing>'");
+    expect(outputOf(result3)).toContain("found 'somewhere-else'");
   });
 
-  it('binds the cited host session cwd to the publishing repo; the linked-common-dir allowance is proven read-only against the retained worktree', () => {
+  it('binds the cited host session cwd to the publishing repo', () => {
     const root = fixture();
     const built = buildEvidence(root);
-    citeOwnerSession(built, OWNER_MESSAGE, { cwd: '/Volumes/unrelated-place' });
+    citeReviewSession(built, { cwd: '/Volumes/unrelated-place' });
     const result = runGuard(root, guardArgs(built));
     expect(result.status).toBe(1);
     expect(outputOf(result)).toContain('neither the publishing repo nor a linked worktree');
-
-    // Linked-worktree allowance, READ-ONLY: the genuine owner entry's cwd is the MAIN checkout,
-    // while the publishing root here is the retained linked worktree — inspection succeeds only
-    // because both share one git common dir. No new worktree is created; nothing is written.
-    const owner = loadOwnerSource();
-    if (owner) {
-      const inspected = inspectHostSource({ transcript: owner.transcript, messageUuid: owner.messageUuid, role: 'user', rootDir: PACKAGE_ROOT, host: 'claude-code' });
-      expect(inspected.ok, inspected.reason).toBe(true);
-      expect(inspected.cwd).toBe(fs.realpathSync.native(JSON.parse(fs.readFileSync(owner.transcript, 'utf8').split('\n').find((line) => line && JSON.parse(line).uuid === owner.messageUuid)).cwd)); // main checkout or retained linked worktree; never allocate one here
-      expect(execFileSync('git', ['-C', inspected.cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim()).toBe(execFileSync('git', ['-C', PACKAGE_ROOT, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim());
-    }
   });
 
   it('refuses session metadata whose sessionId does not match its session file', () => {
     const root = fixture();
     const built = buildEvidence(root);
-    citeOwnerSession(built, OWNER_MESSAGE, { fileName: 'mismatch-2222-3333-4444-555555555555.jsonl' });
+    citeReviewSession(built, { fileName: 'mismatch-2222-3333-4444-555555555555.jsonl' });
     const result = runGuard(root, guardArgs(built));
     expect(result.status).toBe(1);
     expect(outputOf(result)).toContain('does not match the session file');
   });
 
-  it('derives the final review from a native assistant message: missing reviewSession, owner-session reuse, unbound fingerprint, model mismatch and undisclosed fallback refuse', () => {
+  it('derives the final review from a native assistant message: missing reviewSession, a user-role message, unbound fingerprint, model mismatch and undisclosed fallback refuse', () => {
     const root = fixture();
     const built = buildEvidence(root);
     const receipt1 = JSON.parse(fs.readFileSync(built.receiptPath, 'utf8'));
@@ -609,9 +486,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
 
     const root2 = fixture();
     const built2 = buildEvidence(root2);
-    const receipt2 = JSON.parse(fs.readFileSync(built2.receiptPath, 'utf8'));
-    receipt2.evidence.reviewSession = { host: 'claude-code', transcript: receipt2.authorization.source.transcript, messageUuid: receipt2.authorization.source.messageUuid, contentSha256: receipt2.authorization.source.contentSha256 };
-    writeJson(built2.receiptPath, receipt2);
+    citeReviewSession(built2, { role: 'user' });
     const result2 = runGuard(root2, guardArgs(built2));
     expect(result2.status).toBe(1);
     expect(outputOf(result2)).toContain("not 'assistant'");
@@ -650,7 +525,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(outputOf(result)).toContain('not the exact text of the cited native assistant message');
   });
 
-  it('supports the real subagent store layout (<parent-session>/subagents/agent-<id>.jsonl); distinct agentId beats inherited sessionId', () => {
+  it('supports the real subagent store layout (<parent-session>/subagents/agent-<id>.jsonl)', () => {
     const root = fixture();
     const built = buildEvidence(root);
     const fingerprint = candidateFingerprint(root);
@@ -665,43 +540,6 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(decision.review.nativeReviewMessage.agentId).toBe('a1ca7425de62dc2fb');
     expect(decision.review.nativeReviewMessage.sessionId).toBe(parent);
 
-    // A reviewer subagent spawned by the OWNER session inherits the owner sessionId — that is the
-    // real store shape and MUST be allowed: the distinct identity is the verified native agentId
-    // (path + entry metadata) vs the main actor, not a different sessionId.
-    const root2 = fixture();
-    const built2 = buildEvidence(root2);
-    const ownerReceipt = JSON.parse(fs.readFileSync(built2.receiptPath, 'utf8'));
-    const ownerFile = ownerReceipt.authorization.source.transcript;
-    const ownerSessionId = path.basename(ownerFile).replace(/\.jsonl$/, '');
-    const ownerSpawnedText = `owner-spawned subagent final delta review — @ngockhoale/ukit ${VERSION}\ncandidate fingerprint: ${candidateFingerprint(root2)}\nfinal delta verdict: APPROVED\n`;
-    citeReviewSession(built2, { text: ownerSpawnedText, layout: 'subagent', sessionId: ownerSessionId, agentId: 'b2ca7425de62dc2fb' });
-    const result2 = runGuard(root2, guardArgs(built2));
-    expect(result2.error).toBeUndefined();
-    expect(result2.status, outputOf(result2)).toBe(0);
-    const decision2 = JSON.parse(fs.readFileSync(path.join(built2.evidenceDir, `publish-${VERSION}.json`), 'utf8'));
-    expect(decision2.review.nativeReviewMessage.sessionId).toBe(ownerSessionId);
-    expect(decision2.review.nativeReviewMessage.agentId).toBe('b2ca7425de62dc2fb');
-
-    // Same-actor negative: the SAME native source file cited for owner and reviewer refuses.
-    const root3 = fixture();
-    const built3 = buildEvidence(root3);
-    const dualSession = sessionIdFor('dual-actor');
-    const dualText = `dual-actor final delta review — @ngockhoale/ukit ${VERSION}\ncandidate fingerprint: ${candidateFingerprint(root3)}\nfinal delta verdict: APPROVED\n`;
-    const dual = writeStoreSession({
-      name: 'dual', cwd: root3, role: 'assistant', uuid: 'a1b2c3d4-1111-4a2b-8c3d-2b3c4d5e6f7a',
-      text: dualText, model: 'unic-opus-review', sessionId: dualSession,
-      preamble: [{ type: 'user', uuid: '44e662e2-ecc2-4e76-956d-346bb0faa68f', sessionId: dualSession, cwd: root3, timestamp: new Date().toISOString(), message: { role: 'user', content: OWNER_MESSAGE } }],
-    });
-    const receipt3 = JSON.parse(fs.readFileSync(built3.receiptPath, 'utf8'));
-    receipt3.authorization = { by: 'user', source: { host: 'claude-code', transcript: dual.file, messageUuid: '44e662e2-ecc2-4e76-956d-346bb0faa68f', role: 'user', contentSha256: sha256Text(OWNER_MESSAGE) } };
-    receipt3.evidence.reviewSession = { host: 'claude-code', transcript: dual.file, messageUuid: 'a1b2c3d4-1111-4a2b-8c3d-2b3c4d5e6f7a', contentSha256: sha256Text(dualText) };
-    fs.writeFileSync(built3.transcriptPath, dualText); // keep transcript == native text so the refusal is the same-actor one
-    receipt3.evidence.transcriptSha256 = sha256Text(dualText);
-    writeJson(built3.receiptPath, receipt3);
-    const result3 = runGuard(root3, guardArgs(built3));
-    expect(result3.status).toBe(1);
-    expect(outputOf(result3)).toContain('distinct native session/agent');
-
     // Subagent entries must carry the inherited agentId matching the transcript file.
     const root4 = fixture();
     const built4 = buildEvidence(root4);
@@ -711,13 +549,13 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(outputOf(result4)).toContain('does not match the subagent transcript');
   });
 
-  it('accepts an owner message stored as native text blocks (array content), hashing the joined text', () => {
+  it('accepts a reviewer message stored as native text blocks (array content), hashing the joined text', () => {
     const root = fixture();
     const built = buildEvidence(root);
-    citeOwnerSession(built, [
-      { type: 'text', text: `UKit ${VERSION}: establish an enforceable publication prerequisite for this candidate.` },
-      { type: 'text', text: 'Publish only after official verification PASS and an independent final delta verdict of exactly APPROVED; record the reviewer identity and verdict.' },
-    ]);
+    citeReviewSession(built, { text: [
+      { type: 'text', text: `Independent final delta review — @ngockhoale/ukit ${VERSION}` },
+      { type: 'text', text: `candidate fingerprint: ${candidateFingerprint(root)}\nfinal delta verdict: APPROVED` },
+    ] });
     const result = runGuard(root, guardArgs(built));
     expect(result.error).toBeUndefined();
     expect(result.status, outputOf(result)).toBe(0);
@@ -726,7 +564,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
   it('binds session identity and cwd from the cited entry only — missing metadata and unrelated-entry cwds refuse', () => {
     const root = fixture();
     const built = buildEvidence(root);
-    citeOwnerSession(built, OWNER_MESSAGE, { omit: ['sessionId'] });
+    citeReviewSession(built, { omit: ['sessionId'] });
     const result = runGuard(root, guardArgs(built));
     expect(result.status).toBe(1);
     expect(outputOf(result)).toContain('carries no sessionId metadata');
@@ -734,7 +572,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     const root2 = fixture();
     const built2 = buildEvidence(root2);
     // An unrelated preamble entry carries the repo cwd; the CITED entry does not — must refuse.
-    citeOwnerSession(built2, OWNER_MESSAGE, {
+    citeReviewSession(built2, {
       cwd: '/Volumes/unrelated-place',
       preamble: [{ type: 'user', uuid: '00000000-0000-4000-8000-00000000000a', sessionId: sessionIdFor(`preamble-${fixtureSeq + 1}`), cwd: root2, timestamp: new Date().toISOString(), message: { role: 'user', content: 'unrelated earlier entry' } }],
     });
@@ -744,7 +582,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
 
     const root3 = fixture();
     const built3 = buildEvidence(root3);
-    citeOwnerSession(built3, OWNER_MESSAGE, { omit: ['cwd'] });
+    citeReviewSession(built3, { omit: ['cwd'] });
     const result3 = runGuard(root3, guardArgs(built3));
     expect(result3.status).toBe(1);
     expect(outputOf(result3)).toContain('carries no cwd');
@@ -834,21 +672,6 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     });
     const result = runGuard(root, guardArgs(built));
     expect(result.status, outputOf(result)).toBe(0);
-  });
-
-  it.each([
-    'You must never publish this candidate without my explicit final go.',
-    'Publishing is forbidden until I say otherwise.',
-    'Publishing is prohibited.',
-    'Publishing is not permitted.',
-    'Do not ship this candidate.',
-  ])('refuses explicit owner publication denial: %s', (denial) => {
-    const root = fixture();
-    const built = buildEvidence(root);
-    citeOwnerSession(built, `UKit ${VERSION}: I authorize the docs workflow and review. ${denial}`);
-    const result = runGuard(root, guardArgs(built));
-    expect(result.status, outputOf(result)).toBe(1);
-    expect(outputOf(result)).toContain('unconditional publication denial');
   });
 
   it('does not let a zero-work clause hide a later required finding', () => {
@@ -1022,143 +845,5 @@ describe('verify-release persists per-phase native-exit evidence', () => {
     expect(run.phases[0].label).toBe(releaseSteps[0].label);
     expect(run.phases[0].candidateBefore).toBe(run.candidate);
     expect(run.phases[0].candidateAfter).not.toBe(run.candidate);
-  });
-});
-
-// Standing owner authorization (3.4.84): one durable grant in the git-tracked, committed
-// PROJECT_IMPORTANT.md replaces the per-version owner message. It never replaces the verified run
-// or the independent review, and an uncommitted, unscoped or revoked grant refuses.
-describe('standing owner authorization from PROJECT_IMPORTANT.md', () => {
-  const GRANT = [
-    '# Project Important Instructions', '',
-    '### 4.4 Standing publish authorization', '',
-    '- The project owner authorizes `npm publish` of `ukit-fixture` for every version, permanently.',
-    '- Conditions: release verification PASS and an independent review with final verdict APPROVED.',
-    '',
-  ].join('\n');
-  const git = (root, ...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' });
-  function standingFixture(text = GRANT, { commit = true } = {}) {
-    const root = fixture();
-    if (text !== null) fs.writeFileSync(path.join(root, 'PROJECT_IMPORTANT.md'), text);
-    if (commit) { git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'init'); }
-    const built = buildEvidence(root, { authorization: { by: 'user', standing: true } });
-    return { root, built };
-  }
-
-  it('passes without any per-version owner message and records the grant commit', () => {
-    const { root, built } = standingFixture();
-    const result = runGuard(root, guardArgs(built));
-    expect(outputOf(result)).toContain('owner-authorized from the standing grant in PROJECT_IMPORTANT.md');
-    expect(result.status).toBe(0);
-    const decision = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/release-guard', `publish-${VERSION}.json`), 'utf8'));
-    expect(decision.authorization).toMatchObject({ by: 'user', mode: 'standing', file: 'PROJECT_IMPORTANT.md' });
-    expect(decision.authorization.commit).toMatch(/^[0-9a-f]{40}$/);
-  });
-
-  it('refuses a grant that is missing, untracked, uncommitted or edited after the commit', () => {
-    const missing = standingFixture(null);
-    expect(outputOf(runGuard(missing.root, guardArgs(missing.built)))).toContain('standing authorization file not found');
-
-    const uncommitted = standingFixture(GRANT, { commit: false });
-    const r2 = runGuard(uncommitted.root, guardArgs(uncommitted.built));
-    expect(r2.status).toBe(1);
-    expect(outputOf(r2)).toContain('must be git-tracked and committed unmodified at HEAD');
-
-    // Committed without the section, then the section is added only in the working tree.
-    const root = fixture();
-    fs.writeFileSync(path.join(root, 'PROJECT_IMPORTANT.md'), '# Project Important Instructions\n');
-    git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'init');
-    fs.writeFileSync(path.join(root, 'PROJECT_IMPORTANT.md'), GRANT);
-    const built = buildEvidence(root, { authorization: { by: 'user', standing: true } });
-    const r3 = runGuard(root, guardArgs(built));
-    expect(r3.status).toBe(1);
-    expect(outputOf(r3)).toContain('must be git-tracked and committed unmodified at HEAD');
-  });
-
-  it('refuses a symlinked grant file', () => {
-    const root = fixture();
-    fs.writeFileSync(path.join(root, 'elsewhere.md'), GRANT);
-    fs.symlinkSync('elsewhere.md', path.join(root, 'PROJECT_IMPORTANT.md'));
-    git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'init');
-    const built = buildEvidence(root, { authorization: { by: 'user', standing: true } });
-    const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain('not a regular non-symlink file');
-  });
-
-  it.each([
-    ['no section', '# Project Important Instructions\n\nPublish every version of ukit-fixture after verification and review are approved.\n', 'carries no "Standing publish authorization" section'],
-    ['another package', GRANT.replace('ukit-fixture', 'some-other-package'), 'does not name this package'],
-    ['not every version', GRANT.replace('for every version, permanently', 'for 3.4.72'), 'does not state that it covers every version'],
-    ['no grant word', GRANT.replace('authorizes `npm publish` of', 'may `npm publish`'), 'does not explicitly grant publishing'],
-    ['no conditions', GRANT.split('\n').filter((line) => !line.startsWith('- Conditions')).join('\n'), 'must state publish conditions'],
-    ['denied', `${GRANT}- Do not publish.\n`, 'unconditional publication denial'],
-    ['pending', `${GRANT}- Owner approval pending.\n`, 'pending marker'],
-    ['bare revocation', `${GRANT}- Revoked.\n`, 'negated or revoked grant'],
-    ['on hold', `${GRANT}- Publishing is on hold.\n`, 'negated or revoked grant'],
-    ['negated grant', GRANT.replace('authorizes', 'no longer authorizes'), 'negated or revoked grant'],
-    ['grant word only in the review condition', GRANT.replace('authorizes `npm publish` of', 'ships') + '- npm publish follows.\n', 'does not explicitly grant publishing'],
-  ])('refuses a standing section with %s', (_name, text, reason) => {
-    const { root, built } = standingFixture(text);
-    const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain(reason);
-  });
-
-  it('reads only the section: a grant-looking sentence under a later heading does not count', () => {
-    const text = '# P\n\n### Standing publish authorization\n\n- ukit-fixture, every version.\n\n## Other\n\n- The owner authorizes publish after verification and review.\n';
-    const { root, built } = standingFixture(text);
-    const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain('does not explicitly grant publishing');
-  });
-
-  it('never relaxes verification or review: a failed run and a non-APPROVED verdict still refuse', () => {
-    const a = fixture();
-    fs.writeFileSync(path.join(a, 'PROJECT_IMPORTANT.md'), GRANT);
-    git(a, 'add', '-A'); git(a, 'commit', '-q', '-m', 'init');
-    const failed = buildEvidence(a, { authorization: { by: 'user', standing: true }, run: { result: 'failed', exitCode: 1 } });
-    expect(outputOf(runGuard(a, guardArgs(failed)))).toContain("not 'passed'");
-
-    const b = fixture();
-    fs.writeFileSync(path.join(b, 'PROJECT_IMPORTANT.md'), GRANT);
-    git(b, 'add', '-A'); git(b, 'commit', '-q', '-m', 'init');
-    const pending = buildEvidence(b, { authorization: { by: 'user', standing: true }, verdict: 'REVIEW_PENDING' });
-    const result = runGuard(b, guardArgs(pending));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain('must be exactly APPROVED');
-  });
-
-  it('judges a cited source on that source: a refused owner message never falls back to the grant', () => {
-    const { root, built } = standingFixture();
-    const source = citeOwnerSession(built, 'UKit notes: keep the repo tidy.');
-    const receipt = JSON.parse(fs.readFileSync(built.receiptPath, 'utf8'));
-    receipt.authorization = { by: 'user', standing: true, source };
-    writeJson(built.receiptPath, receipt);
-    const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain('does not reference this candidate');
-  });
-
-  it('still requires authorization.by to be the user', () => {
-    const { root, built } = standingFixture();
-    const receipt = JSON.parse(fs.readFileSync(built.receiptPath, 'utf8'));
-    receipt.authorization = { by: 'executor-agent', standing: true };
-    writeJson(built.receiptPath, receipt);
-    expect(outputOf(runGuard(root, guardArgs(built)))).toContain("authorization.by must be 'user'");
-  });
-
-  it('the repo PROJECT_IMPORTANT.md carries a grant the guard accepts for this package', () => {
-    // The real file, committed in a fixture that carries the real package name, through the real guard.
-    const root = fixture();
-    fs.writeFileSync(path.join(root, 'package.json'), `${JSON.stringify({ name: PKG.name, version: VERSION }, null, 2)}\n`);
-    fs.copyFileSync(path.resolve('PROJECT_IMPORTANT.md'), path.join(root, 'PROJECT_IMPORTANT.md'));
-    git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'init');
-    const built = buildEvidence(root, { authorization: { by: 'user', standing: true } });
-    const result = runGuard(root, guardArgs(built));
-    expect(outputOf(result)).toContain('owner-authorized from the standing grant in PROJECT_IMPORTANT.md');
-    expect(result.status).toBe(0);
-    // The template shipped to installed projects must never carry the UKit owner's grant.
-    expect(fs.readFileSync(path.resolve('template_project/PROJECT_IMPORTANT.md'), 'utf8')).not.toMatch(/standing publish authorization/i);
   });
 });

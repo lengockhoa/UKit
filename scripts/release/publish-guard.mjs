@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Shipped prepublishOnly dispatcher for the release publish gate (3.4.72).
 // In the UKit development repository it hands over to the maintainer-only gate core
-// (scripts/release/publish-guard-core.mjs, which enforces verification PASS, independent
-// exactly-APPROVED review and genuine owner authorization before any npm publish).
+// (scripts/release/publish-guard-core.mjs, which enforces verification PASS and an independent
+// exactly-APPROVED review before any npm publish).
 // In an installed copy of @ngockhoale/ukit the core does not exist — publishing happens
 // only from the development repository — and this script must fail CLOSED with a clear
 // refusal, never a MODULE_NOT_FOUND crash.

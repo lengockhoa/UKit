@@ -10,30 +10,17 @@
 //   2. an independent review receipt (schema ukit-release-review-receipt/1) whose final verdict
 //      line is anchored, unique and exactly APPROVED, whose transcript exists and hashes to the
 //      receipt's sha256, and whose required-findings ledger is declared, resolved and
-//      transcript-bound (the owner requires unresolved required findings to block a publish).
+//      transcript-bound (unresolved required findings block a publish).
 //      The final verdict is additionally DERIVED FROM A NATIVE HOST ASSISTANT MESSAGE:
 //      evidence.reviewSession must cite a real session in a recognized host store, the receipt
 //      transcript must be byte-identical to the cited assistant message text (findings, conflict
 //      and unresolved checks therefore run on the native reviewer words, never a separate
 //      markdown narrative), the native message timestamp must postdate the verified run, the
-//      reviewer must be a distinct native session/agent from the owner session, and an observed
+//      reviewer.model must differ from reviewer.executorModel, and an observed
 //      model in the native message metadata must match reviewer.model (when the host exposes no
 //      model, reviewer.identityFallback + a fallbackReason must be disclosed),
-//   3. an explicit owner authorization bound to a GENUINE HOST SOURCE MESSAGE: the cited owner
-//      transcript must live under a recognized host session store, its session metadata must
-//      match the file and its cwd must be the publishing repo or a linked worktree sharing the
-//      same git common directory, and the cited user message must hash to the receipt's
-//      contentSha256 and name this candidate with a conditional publish grant. Denial detection
-//      is sentence-scoped: a prohibition scoped to unapproved/unreviewed candidates
-//      ("Do not publish an unapproved candidate.") is a gate condition, while an unconditional
-//      publication denial or a pending state refuses the gate.
-//      STANDING FORM (3.4.84, owner-ordered): instead of one host message per version the receipt
-//      may cite authorization.standing === true. The grant is then read from the owner-owned,
-//      git-tracked PROJECT_IMPORTANT.md of the publishing repo: a "Standing publish authorization"
-//      section that names this package, covers every version, grants publishing and states the
-//      verification + review conditions, committed and unmodified against HEAD. It replaces ONLY
-//      the per-version owner message — prerequisites 1 and 2 are never relaxed, and the same
-//      denial/pending scan applies to the section, so the owner revokes by editing that file.
+// There is NO owner-authorization prerequisite (removed in 3.4.85 at the owner's request): a
+// candidate that is verified and independently approved publishes without any approval message.
 // HONEST LOCAL-INTEGRITY BOUNDARY: none of this is cryptographic authentication. Every cited
 // store is user-writable by the local operator; these checks bind structure, store location,
 // session/cwd metadata, content hashes and session distinctness — they make a hand-forged chain
@@ -50,7 +37,7 @@
 // refuse. Evidence never feeds back into candidate identity: this gate writes only under
 // .ukit/storage/ (excluded by candidate-state.mjs) and never re-implements the fingerprint.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync, lstatSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -164,47 +151,6 @@ export function inspectHostSource({ transcript, messageUuid, role, rootDir, host
   };
 }
 
-// Standing owner authorization (3.4.84). The owner records one durable grant in the repo-owned
-// PROJECT_IMPORTANT.md instead of typing a per-version sentence. Bound checks: regular non-symlink
-// file, git-tracked, byte-identical to HEAD (an uncommitted edit never authorizes), a dedicated
-// section that names the package and covers every version. Like every other source here this is
-// local integrity, not authentication: the file is writable by the local operator.
-export const STANDING_GRANT_FILE = 'PROJECT_IMPORTANT.md';
-export function inspectStandingGrant({ rootDir, packageName }) {
-  const refuse = (reason) => ({ ok: false, reason });
-  const file = path.join(rootDir, STANDING_GRANT_FILE);
-  let stat;
-  try { stat = lstatSync(file); } catch { return refuse(`standing authorization file not found: ${STANDING_GRANT_FILE}`); }
-  if (!stat.isFile()) return refuse(`${STANDING_GRANT_FILE} is not a regular non-symlink file — it cannot carry a standing authorization`);
-  const git = (args) => execFileSync('git', ['-C', rootDir, ...args], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  let commit;
-  try {
-    git(['ls-files', '--error-unmatch', '--', STANDING_GRANT_FILE]);
-    commit = git(['rev-parse', '--verify', 'HEAD']);
-    git(['diff', '--quiet', 'HEAD', '--', STANDING_GRANT_FILE]);
-  } catch {
-    return refuse(`${STANDING_GRANT_FILE} must be git-tracked and committed unmodified at HEAD — an uncommitted standing authorization never gates a publish`);
-  }
-  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
-  const start = lines.findIndex((line) => /^#{2,4}\s.*\bstanding\s+publish\s+authorization\b/i.test(line));
-  if (start === -1) return refuse(`${STANDING_GRANT_FILE} carries no "Standing publish authorization" section`);
-  let end = lines.findIndex((line, index) => index > start && (/^#{1,4}\s/.test(line) || /^---\s*$/.test(line)));
-  if (end === -1) end = lines.length;
-  // Body only: the heading names the section, it is never itself read as the grant.
-  const text = lines.slice(start + 1, end).join('\n').trim();
-  if (!packageName || !text.includes(packageName)) return refuse(`standing authorization section does not name this package (${packageName ?? '<missing>'})`);
-  if (!/\b(?:every|all|any)\s+(?:future\s+)?(?:versions?|releases?)\b/i.test(text)) return refuse('standing authorization section does not state that it covers every version');
-  // The grant itself must be one line that both authorizes and names publishing: the word
-  // APPROVED in the review condition must never read as the owner's grant, and a negated grant
-  // ("no longer authorizes") is a revocation.
-  const grantLines = text.split('\n').filter((line) => /\b(?:authoriz\w*|grants?|permits?)\b/i.test(line) && /\bpublish/i.test(line));
-  if (grantLines.length === 0) return refuse('standing authorization section does not explicitly grant publishing (no line both authorizes and names publish)');
-  const negated = text.split('\n').find((line) => /\b(?:revoked|withdrawn|suspended|rescinded|on\s+hold)\b/i.test(line)
-    || (/\b(?:not|never|no\s+longer)\b/i.test(line) && /\b(?:authoriz\w*|grants?|permits?)\b/i.test(line)));
-  if (negated) return refuse(`standing authorization section contains a negated or revoked grant ('${negated.trim().slice(0, 140)}')`);
-  return { ok: true, file, commit, text, sha: createHash('sha256').update(text).digest('hex') };
-}
-
 function requireHostSource(options) {
   const inspected = inspectHostSource(options);
   if (!inspected.ok) fail(inspected.reason);
@@ -219,7 +165,7 @@ export async function main() {
   if (!verifyResult || !reviewReceipt) {
     console.error(`[release:publish-guard] usage: node scripts/release/publish-guard.mjs --verify-result <result.json> --review-receipt <receipt.json> [--dry-run]`);
     console.error(`  env form (used by prepublishOnly): UKIT_RELEASE_VERIFY_RESULT=<result.json> UKIT_RELEASE_REVIEW_RECEIPT=<receipt.json> npm publish`);
-    console.error(`  npm publish stays blocked until a PASSING verify-release run (per-phase native exits bound to the official step list), an independent exactly-APPROVED review derived from a native reviewer session, and an owner authorization (the standing grant in ${STANDING_GRANT_FILE}, or a genuine host-source message naming the candidate) are supplied.`);
+    console.error(`  npm publish stays blocked until a PASSING verify-release run (per-phase native exits bound to the official step list), and an independent exactly-APPROVED review derived from a native reviewer session are supplied.`);
     process.exit(EXIT_USAGE);
   }
   const now = Date.now();
@@ -292,7 +238,7 @@ export async function main() {
   const conflicting = transcriptText.match(/\b(?:verdict|decision)\s*[:—-]\s*(?:NOT\s+APPROVED|REJECTED?|CHANGES[_\s-]REQUESTED|REVIEW[_\s]PENDING|NEEDS[_\s-]CHANGES|BLOCKED|DECLINED)\b/i);
   if (conflicting) fail(`review transcript contains a conflicting terminal verdict ('${conflicting[0].trim()}') alongside the final APPROVED — publish blocked.`);
   if (!transcriptText.includes(version)) fail(`review transcript does not mention candidate version ${version}.`);
-  // Required-findings gate: the owner requires unresolved required findings to block a publish.
+  // Required-findings gate: unresolved required findings block a publish.
   const requiredFindings = receipt.findings?.required;
   if (!Array.isArray(requiredFindings)) fail('review receipt must declare findings.required (an array; use [] when the review has zero required findings).');
   for (const finding of requiredFindings) {
@@ -305,7 +251,7 @@ export async function main() {
   const unresolvedLine = transcriptText.split('\n').find((line) => /\bunresolved\s+required\b/i.test(line
     .replace(/\b(?:no|zero)\s+unresolved\s+required\s+(?:findings?|minors?|work)\b/gi, '')
     .replace(/\bunresolved\s+required\s+(?:findings?|minors?|work)\s*:\s*(?:none|0)\b/gi, '')));
-  if (unresolvedLine) fail(`review transcript declares unresolved required work ('${unresolvedLine.trim().slice(0, 140)}') — the owner requires unresolved required findings to block publish.`);
+  if (unresolvedLine) fail(`review transcript declares unresolved required work ('${unresolvedLine.trim().slice(0, 140)}') — unresolved required findings block publish.`);
 
   // Review provenance: the final verdict must be derivable from a NATIVE assistant message in an
   // independent reviewer host session — never from an arbitrary self-written markdown file.
@@ -323,28 +269,6 @@ export async function main() {
   if (transcriptText !== inspectedReview.text) {
     fail('receipt transcript is not the exact text of the cited native assistant message — the final review is derived exclusively from the native reviewer message');
   }
-  const ownerSourceRef = receipt.authorization?.source ?? {};
-  const authorization = receipt.authorization ?? {};
-  if (authorization.by !== 'user') fail(`authorization.by must be 'user' (found '${authorization.by ?? '<missing>'}') — agents cannot authorize their own publish.`);
-  // Standing form only when the receipt cites no per-version source at all: a receipt that names
-  // a source is always judged on that source (a refused message never falls back to the grant).
-  const standing = authorization.standing === true && authorization.source === undefined;
-  let standingGrant = null;
-  if (standing) {
-    standingGrant = inspectStandingGrant({ rootDir, packageName: pkg.name });
-    if (!standingGrant.ok) fail(standingGrant.reason);
-  }
-  const inspectedOwner = standing ? null : requireHostSource({ transcript: ownerSourceRef.transcript ?? '', messageUuid: ownerSourceRef.messageUuid, role: 'user', rootDir, host: ownerSourceRef.host });
-  // Distinct reviewer identity: a different native source file, and — between two subagents — a
-  // different verified native agentId. Subagents INHERIT the parent sessionId, so an equal
-  // sessionId between an owner main-session message and a reviewer subagent is expected and fine;
-  // what must differ is the acting agent (file / agentId), not the session id.
-  if (inspectedOwner && inspectedReview.realpath === inspectedOwner.realpath) {
-    fail('review provenance cites the owner authorization source — the reviewer must be a distinct native session/agent from the executor owner');
-  }
-  if (inspectedOwner && inspectedReview.layout === 'subagent' && inspectedOwner.layout === 'subagent' && inspectedReview.agentId === inspectedOwner.agentId) {
-    fail('review provenance cites the same subagent actor as the owner authorization — reviewer agentId must differ from the owner agentId');
-  }
   if (inspectedReview.observedModel) {
     if (reviewer.model !== inspectedReview.observedModel) fail(`reviewer.model '${reviewer.model}' does not match the model observed in the native reviewer message ('${inspectedReview.observedModel}')`);
   } else if (reviewer.identityFallback !== true) {
@@ -354,31 +278,6 @@ export async function main() {
   if (!Number.isFinite(nativeReviewedAt)) fail('native reviewer message carries no timestamp — review recency cannot be bound.');
   if (nativeReviewedAt < finishedAt) fail(`stale native review: reviewer message timestamp (${inspectedReview.timestamp}) predates the verified run's finishedAt (${run.finishedAt}) — re-review the current candidate.`);
   if (nativeReviewedAt > now + FUTURE_SKEW_MS) fail(`native reviewer message timestamp ${inspectedReview.timestamp} is future-dated.`);
-
-  // 3) Explicit owner authorization bound to a genuine host source message (no invented inline text).
-  // The standing grant covers every version by its own wording, so only the per-version form must
-  // name the candidate; every denial/pending/grant/condition check below runs on both forms.
-  const ownerText = standing ? standingGrant.text : inspectedOwner.text;
-  if (!standing) {
-    if (ownerSourceRef.contentSha256 !== inspectedOwner.sha) fail(`owner message hash mismatch: source cites ${ownerSourceRef.contentSha256 ?? '<missing>'}, host message hashes to ${inspectedOwner.sha} — the authorization was altered or mis-cited.`);
-    if (!(ownerText.includes(version) || ownerText.includes(candidate))) fail(`owner authorization does not reference this candidate (needs version ${version} or fingerprint ${candidate.slice(0, 12)}…) — name it, or cite the standing authorization recorded in ${STANDING_GRANT_FILE} (authorization.standing: true).`);
-  }
-  // Denial detection is sentence-scoped and deterministic: a publication-denial sentence that is
-  // explicitly scoped to unapproved/unreviewed candidates is a gate CONDITION (the genuine owner
-  // message contains "Do not publish an unapproved candidate."), not an unconditional denial.
-  // Pending markers always refuse — a pending state cannot authorize a publish now.
-  const DENIAL = /\b(?:do\s*not\s*(?:publish|ship)|don'?t\s*(?:publish|ship)|never\s+(?:publish|ship)|publish(?:ing)?\s+is\s+(?:denied|blocked|revoked|forbidden|prohibited|not\s+permitted)|not\s+authorized\s+to\s+publish)\b/i;
-  const APPROVAL_CONDITION = /\b(?:unapproved|not\s+approved|while\s+required\s+(?:fixes|findings|changes|minors)|until\s+(?:the\s+)?(?:final\s+)?(?:review|verification|approval|gates?))/i;
-  for (const sentence of ownerText.split(/(?<=[.!?])\s+/)) {
-    if (!DENIAL.test(sentence)) continue;
-    if (!APPROVAL_CONDITION.test(sentence)) {
-      fail(`owner message contains an unconditional publication denial ('${sentence.trim().slice(0, 140)}') — only a prohibition scoped to unapproved/unreviewed candidates may coexist with a publish grant.`);
-    }
-  }
-  const pending = ownerText.match(/\b(?:approval\s+pending|pending\s+approval)\b/i);
-  if (pending) fail(`owner message contains a pending marker ('${pending[0]}') — a pending state can never read as a grant.`);
-  if (!/\bpublish/i.test(ownerText) || !/\b(?:authoriz|approv|grant|consent|order|instruct)/i.test(ownerText)) fail('owner message does not explicitly grant publishing for this candidate.');
-  if (!/\b(?:verify|verification|review|gates?)/i.test(ownerText)) fail('owner authorization is not candidate-scoped conditional: the cited message must state publish conditions (official verification PASS + independent APPROVED review).');
 
   // All prerequisites hold. Decision record lives under .ukit/storage/ (fingerprint-excluded, no circularity).
   const dryRun = args.dryRun === true || /^(?:1|true)$/i.test(String(process.env.npm_config_dry_run ?? ''));
@@ -398,20 +297,13 @@ export async function main() {
         timestamp: inspectedReview.timestamp, observedModel: inspectedReview.observedModel, contentSha256: inspectedReview.sha,
       },
     },
-    authorization: standing
-      ? { by: authorization.by, mode: 'standing', file: STANDING_GRANT_FILE, commit: standingGrant.commit, contentSha256: standingGrant.sha }
-      : {
-        by: authorization.by, mode: 'message', host: ownerSourceRef.host, transcript: inspectedOwner.realpath,
-        messageUuid: ownerSourceRef.messageUuid, role: ownerSourceRef.role ?? 'user', contentSha256: inspectedOwner.sha,
-        sessionId: inspectedOwner.sessionId, layout: inspectedOwner.layout,
-      },
     decidedAt: new Date().toISOString(),
     guard: 'scripts/release/publish-guard-core.mjs',
   };
   const decisionPath = path.join(rootDir, DECISION_DIR, `publish-${version}.json`);
   mkdirSync(path.dirname(decisionPath), { recursive: true });
   writeFileSync(decisionPath, `${JSON.stringify(decision, null, 2)}\n`);
-  console.log(`[release:publish-guard] PASS: candidate ${candidate.slice(0, 12)}… (${version}) is verified (${run.phases.length} official native-exit phases), independently APPROVED (native reviewer session bound), and owner-authorized from ${standing ? `the standing grant in ${STANDING_GRANT_FILE}` : 'a genuine host source'}${dryRun ? ' (dry-run)' : ''}.`);
+  console.log(`[release:publish-guard] PASS: candidate ${candidate.slice(0, 12)}… (${version}) is verified (${run.phases.length} official native-exit phases), and independently APPROVED (native reviewer session bound)${dryRun ? ' (dry-run)' : ''}.`);
   if (fallback) console.log(`[release:publish-guard] DISCLOSED reviewer identity fallback: ${fallback}`);
   console.log(`[release:publish-guard] decision record: ${path.join(DECISION_DIR, `publish-${version}.json`)}`);
 }

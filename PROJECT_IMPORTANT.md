@@ -84,9 +84,8 @@ quality > token savings
 - If publish has not happened or parity is not confirmed, it is **not done** — do not report the release as complete and do not ask again for publish permission.
 - When ending a feature/patch without running the ship chain: state clearly "not shipped — still missing push/release/npm"; never treat it as done implicitly.
 
-### 4.4 Standing publish authorization
+### 4.4 Finished work ships without asking
 
-- The project owner authorizes `npm publish` of `@ngockhoale/ukit` for every version, permanently. No per-version approval message is needed.
-- Conditions, checked by the publish guard each time: release verification (`yarn release:verify`) PASS and an independent review with final verdict APPROVED, both on the exact candidate.
-- Finishing a fix means running the whole ship chain in the same cycle without stopping to ask for publish permission. Stop only when a condition above fails or a credential is missing.
-- The release receipt cites this section with `authorization: { "by": "user", "standing": true }`. It must be committed; the owner revokes it by editing this file.
+- When the work is finished, bump the version and run the whole ship chain in the same cycle. Do not wait for, or ask for, a publish confirmation: to the owner a release is only a new version number that lets users tell builds apart and check the change.
+- There is no owner-approval step for publishing, and none may be added again.
+- The two quality gates are mandatory and must be kept: release verification (`yarn release:verify`) PASS and an independent review with final verdict APPROVED, both on the exact candidate. Stop only when one of them fails or a credential is missing.

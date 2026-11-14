@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.85 - 2026-11-14
+
+- Release gate (repository only): **the publish guard no longer has an owner-authorization prerequisite.** Since 3.4.72 `npm publish` also required a fresh owner chat message naming the exact version, so finished, verified and reviewed work stopped to ask for a sentence. The project owner did not want that step: a release is a new version number for users to check. The per-version message check and the standing-grant form added in 3.4.84 are both removed; a receipt needs no `authorization` block and a leftover one is ignored. Unchanged and still mandatory: an official `release:verify` PASS on the exact candidate, and an independent review whose final verdict is exactly APPROVED, derived from a native reviewer session. `PROJECT_IMPORTANT.md` §4.4 now records the rule (finished work ships without asking; the two quality gates stay).
+- Tests: `tests/release/publishGuard.test.js` drops the owner-message and standing-grant cases; the session-store provenance cases (unknown uuid, hash mismatch, foreign store, cwd binding, session metadata, text blocks) now run against the reviewer message.
+
 ## 3.4.84 - 2026-11-14
 
 Follow-up to the 3.4.83 hook audit: the items that release left open.
