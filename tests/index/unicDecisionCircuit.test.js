@@ -290,3 +290,35 @@ describe('runRouteDecisionShadow circuit skip (FR-004)', () => {
     expect(spawns).toBe(1);
   });
 });
+
+describe('runRouteDecisionShadow timeout budget', () => {
+  const config = {
+    decisionPlane: { enabled: true, stage: 'shadow', timeoutMs: 5000 },
+  };
+  const capture = async (extra) => {
+    const { runRouteDecisionShadow } = await loadRouteTaskModule();
+    const seen = {};
+    await runRouteDecisionShadow({
+      rootDir: workRoot,
+      config,
+      routeSummary: { execution: { rigor: 'R2' } },
+      spawnImpl: (_n, _a, opts) => {
+        seen.timeout = opts.timeout;
+        seen.deadlineMs = JSON.parse(opts.input).deadlineMs;
+        return { status: 0, stdout: JSON.stringify({ status: 'accepted', answers: [] }) };
+      },
+      appendDecisionImpl: async () => {},
+      now: () => T0,
+      ...extra,
+    });
+    return seen;
+  };
+
+  it('inline path keeps the 3s cap', async () => {
+    expect(await capture({})).toEqual({ timeout: 4000, deadlineMs: 3000 });
+  });
+
+  it('detached path honours configured timeoutMs', async () => {
+    expect(await capture({ timeoutCapMs: 8000 })).toEqual({ timeout: 6000, deadlineMs: 5000 });
+  });
+});

@@ -236,3 +236,44 @@ describe('reset-auto-permissions unchanged flows', () => {
     expect(usage.managedRules).toEqual({});
   });
 });
+
+describe('reset-auto-permissions strict argument parsing', () => {
+  const auditPath = () => path.join(tmpDir, '.claude', 'ukit', 'permission-audit.log');
+  const seed = () => seedPermissionState({
+    allow: ['Bash(yarn:*)', 'Bash(keep:*)'],
+    managedRules: { 'Bash(yarn:*)': { added: true } },
+  });
+  const snapshot = async () => ({
+    settings: await fs.readFile(settingsPath),
+    usage: await fs.readFile(usagePath),
+    audit: await fs.readFile(auditPath()).catch(() => null),
+  });
+
+  it.each([['--help'], ['-h'], ['--help', '--sanitize']])('%s prints usage, exits 0, touches nothing', async (...args) => {
+    await seed();
+    const before = await snapshot();
+    const result = runResetSync(args);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Usage:');
+    for (const flag of ['--dry-run', '--sanitize', '--quiet', '--help']) expect(result.stdout).toContain(flag);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it.each([['--bogus'], ['--dry-runn'], ['--dry-run', '--sanitise'], ['stray']])('unknown argument %s errors non-zero, touches nothing', async (...args) => {
+    await seed();
+    const before = await snapshot();
+    const result = runResetSync(args);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Unrecognised argument');
+    expect(result.stderr).toContain('Usage:');
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('--dry-run and --quiet still work and --dry-run writes nothing', async () => {
+    await seed();
+    const before = await snapshot();
+    const result = runResetSync(['--dry-run', '--quiet']);
+    expect(result.status).toBe(0);
+    expect(await snapshot()).toEqual(before);
+  });
+});

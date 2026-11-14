@@ -641,3 +641,39 @@ describe('piped verification exit status is unproven without pipefail (micro-fix
     expect(ledger.failedVerificationStreak.fingerprint).toBe(fingerprint);
   });
 });
+
+describe('host timeout marker on Bash receipts', () => {
+  const SESSION = 'sess-timeout';
+  let root;
+  const record = (extra) => recordExecutionReceipt({
+    projectRoot: root,
+    payload: {
+      tool_name: 'Bash',
+      session_id: SESSION,
+      tool_input: { command: 'yarn vitest run tests/core/x.test.js' },
+      ...extra,
+    },
+    harness: 'claude-code',
+  });
+  const receipts = () => JSON.parse(fs.readFileSync(
+    path.join(root, '.ukit', 'storage', 'cache', 'exec-ledger', `${SESSION}.json`), 'utf8')).receipts;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-timeout-'));
+    fs.mkdirSync(path.join(root, '.claude', 'ukit'), { recursive: true });
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  it('records timedOut from the host PostToolUseFailure error text', async () => {
+    await record({ hook_event_name: 'PostToolUseFailure', error: 'Exit code 143\nCommand timed out after 30s' });
+    const [r] = receipts();
+    expect(r.timedOut).toBe(true);
+    expect(r.success).toBe(false);
+  });
+
+  it('does not mark timedOut for other failures or for command text', async () => {
+    await record({ hook_event_name: 'PostToolUseFailure', error: 'Exit code 137' });
+    await record({ hook_event_name: 'PostToolUse', tool_response: { stdout: 'Command timed out after 30s', exitCode: 1 } });
+    expect(receipts().every((r) => r.timedOut === undefined)).toBe(true);
+  });
+});

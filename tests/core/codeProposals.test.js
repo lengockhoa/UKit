@@ -80,6 +80,26 @@ describe('mapPatternToFixTarget — no classification from words alone', () => {
     })?.id).toBe('timeout-hang');
   });
 
+  it('classifies timeout-hang from a host timed-out marker on the pattern', () => {
+    expect(mapPatternToFixTarget({
+      signature: 'yarn test', count: 5, sessions: 3, commands: ['yarn test'], files: [], exitCodes: [143], timedOut: true,
+    })?.id).toBe('timeout-hang');
+  });
+
+  it('does not classify bare 137/143 exits without a timed-out marker (137 is also OOM-kill)', () => {
+    for (const code of [137, 143]) {
+      expect(mapPatternToFixTarget({
+        signature: 'yarn test', count: 5, sessions: 3, commands: ['yarn test'], files: [], exitCodes: [code],
+      })).toBeNull();
+    }
+  });
+
+  it('old patterns without timedOut/exitCodes keep working', () => {
+    expect(mapPatternToFixTarget({
+      signature: 'yarn test', count: 5, sessions: 3, commands: ['yarn test'], files: [],
+    })).toBeNull();
+  });
+
   it('ignores class phrases that only appear inside heredoc bodies', () => {
     expect(mapPatternToFixTarget({
       signature: 'python3 -', count: 5, sessions: 3, files: [],

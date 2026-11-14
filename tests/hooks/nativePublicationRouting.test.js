@@ -26,8 +26,9 @@ function hook(name, payload) {
   expect(result.status).toBe(0);
   return result;
 }
+let lastRoute = null;
 function route(prompt, session = 'publication') {
-  hook('skill-router.sh', { session_id: session, prompt });
+  lastRoute = hook('skill-router.sh', { session_id: session, prompt });
   return JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json')));
 }
 function stop(session = 'publication') {
@@ -374,8 +375,18 @@ it('native Stop resumes only after owned registry verification and rejects a new
   expect(receipt.status).toBe(0);
   const verifiedStop = stop();
   expect(verifiedStop.result.decision, JSON.stringify(verifiedStop)).toBeUndefined();
-  route('Publish the package.', 'foreign-session');
-  expect(stop('foreign-session').result.decision).toBe('block');
+  const foreignState = route('Publish the package.', 'foreign-session');
+  const foreignStop = stop('foreign-session');
+  // Failed once under full-suite load with an empty Stop result and could not be reproduced: on the next
+  // occurrence report what the router and the gate actually emitted and which session the route landed on.
+  const sidecar = path.join(root, '.ukit/storage/cache/route-state/foreign-session.json');
+  expect(foreignStop.result.decision, JSON.stringify({
+    routeStdout: lastRoute.stdout.slice(0, 2000), routeStderr: lastRoute.stderr.slice(0, 2000),
+    stopStdout: foreignStop.native.stdout.slice(0, 2000), stopStderr: foreignStop.native.stderr.slice(0, 2000),
+    sharedStateSession: foreignState.sessionId ?? foreignState.sessionKey ?? null,
+    releasePolicy: foreignState.routeSummary?.executionContract?.releasePolicy ?? null,
+    sidecarExists: fs.existsSync(sidecar),
+  })).toBe('block');
 });
 it('activates captured conditional publication only after an owned source write and accepts owned registry proof', () => {
   const prompt = fs.readFileSync('tests/fixtures/p1/consumer-conditional-verification-prompt.txt', 'utf8');

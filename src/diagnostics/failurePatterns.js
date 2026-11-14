@@ -60,7 +60,7 @@ function failureCommands(ledger) {
     const verifyFail = receipt.success === false && VERIFY_KINDS.has(receipt.kind);
     const ledgerFlagged = ledger.verificationFailed === true && receipt.success === false;
     if (verifyFail || ledgerFlagged) {
-      out.push({ command: receipt.command, file: receipt.file, exitCode: receipt.exitCode });
+      out.push({ command: receipt.command, file: receipt.file, exitCode: receipt.exitCode, timedOut: receipt.timedOut === true });
     }
   }
   return out;
@@ -87,7 +87,7 @@ async function writeArtifact(filePath, result) {
  * @returns {Promise<{generatedAt: string, ledgersScanned: number,
  *   ledgersWithFailures: number,
  *   patterns: Array<{signature: string, count: number, sessions: number,
- *     commands: string[], files: string[], exitCodes: number[]}>}>} never throws.
+ *     commands: string[], files: string[], exitCodes: number[], timedOut?: true}>}>} never throws.
  */
 export async function mineFailurePatterns(projectRoot, { limitLedgers = 500, minCount = 2 } = {}) {
   const result = {
@@ -116,17 +116,18 @@ export async function mineFailurePatterns(projectRoot, { limitLedgers = 500, min
       result.ledgersWithFailures += 1;
       const sessionId = typeof ledger.sessionId === 'string' ? ledger.sessionId : null;
 
-      for (const { command, file, exitCode } of failures) {
+      for (const { command, file, exitCode, timedOut } of failures) {
         const signature = normalizeSignature(command);
         if (!signature) continue;
         let group = groups.get(signature);
         if (!group) {
-          group = { signature, count: 0, sessions: new Set(), commands: [], files: [], exitCodes: new Set() };
+          group = { signature, count: 0, sessions: new Set(), commands: [], files: [], exitCodes: new Set(), timedOut: false };
           groups.set(signature, group);
         }
         group.count += 1;
         // Real failure evidence: non-zero exit status the host reported (e.g. 124 = timeout(1)).
         if (Number.isInteger(exitCode) && exitCode !== 0) group.exitCodes.add(exitCode);
+        if (timedOut) group.timedOut = true; // host-structured timeout marker on the receipt
         if (sessionId) group.sessions.add(sessionId);
         if (group.commands.length < MAX_EXAMPLES && !group.commands.includes(command)) {
           group.commands.push(command);
@@ -148,6 +149,7 @@ export async function mineFailurePatterns(projectRoot, { limitLedgers = 500, min
         commands: g.commands,
         files: g.files,
         exitCodes: [...g.exitCodes].sort((a, b) => a - b),
+        ...(g.timedOut ? { timedOut: true } : {}),
       }));
   } catch {
     // Any unexpected failure → return whatever was computed so far.

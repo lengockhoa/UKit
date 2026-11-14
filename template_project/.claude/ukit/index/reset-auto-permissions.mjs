@@ -3,8 +3,28 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+const USAGE = `Usage: reset-auto-permissions.mjs [--dry-run] [--quiet] [--sanitize] [--help]
+
+Run from the project root. A bare run is a REAL reset: it removes every
+UKit-managed auto-permission allow rule from .claude/settings.local.json and
+clears managedRules in .claude/ukit/permission-usage.json.
+
+Options:
+  --dry-run    Report what would be removed; write nothing.
+  --sanitize   Remove only proven UKit-minted denylist rules (not a full reset).
+  --quiet      Suppress the report output.
+  -h, --help   Print this help and exit without touching anything.
+`;
+
+const KNOWN_FLAGS = new Set(['--dry-run', '--quiet', '--sanitize', '--help', '-h']);
+
+// Strict: any argument that is not a known flag aborts BEFORE any state is read
+// or written — an unknown/typo'd flag must never fall through to a real reset.
 function parseArgs(argv) {
+  const unknown = argv.filter((arg) => !KNOWN_FLAGS.has(arg));
   return {
+    unknown,
+    help: argv.includes('--help') || argv.includes('-h'),
     dryRun: argv.includes('--dry-run'),
     quiet: argv.includes('--quiet'),
     sanitize: argv.includes('--sanitize'),
@@ -406,7 +426,17 @@ async function runSanitize({ rootDir, dryRun, quiet }) {
 }
 
 async function main() {
-  const { dryRun, quiet, sanitize } = parseArgs(process.argv.slice(2));
+  const { unknown, help, dryRun, quiet, sanitize } = parseArgs(process.argv.slice(2));
+  if (unknown.length > 0) {
+    console.error(`[UKit] Unrecognised argument(s): ${unknown.join(' ')} — nothing was changed.\n`);
+    console.error(USAGE);
+    process.exitCode = 2;
+    return;
+  }
+  if (help) {
+    console.log(USAGE);
+    return;
+  }
   const rootDir = process.cwd();
   if (sanitize) {
     await runSanitize({ rootDir, dryRun, quiet });

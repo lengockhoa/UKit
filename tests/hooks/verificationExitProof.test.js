@@ -107,9 +107,6 @@ describe('verification exit-proof: unproven shapes are never journaled as passes
     ['loop trailed by a consumer', 'for f in one two; do npx vitest run $f; done; echo finished'],
     ['wrapper hides a masked inner pipe', "bash -c 'npx vitest run tests/foo.test.js | tail -1'"],
     ['nested wrapper still hides the mask', 'bash -c "bash -c \'npx vitest run tests/foo.test.js | tail -1\'"'],
-    ['test expression is not a runner', '[[ vitest == vitest ]]'],
-    ['single bracket test is not a runner', '[ vitest = vitest ]'],
-    ['test builtin is not a runner', 'test vitest = vitest'],
     ['coprocess cannot prove runner completion', 'coproc npx vitest run tests/foo.test.js'],
     ['detached session cannot prove runner completion', 'setsid npx vitest run tests/foo.test.js'],
     ['subshell pipeline', '(npx vitest run tests/foo.test.js) | cat'],
@@ -120,6 +117,19 @@ describe('verification exit-proof: unproven shapes are never journaled as passes
     ['subshell sequential failure masked inside pipefail', 'set -o pipefail; (npx vitest run tests/foo.test.js; true) | cat'],
   ])('%s', async (_name, command) => {
     await expectUnproven(command);
+  });
+
+  // Command-word classification: a `[`/`test` expression runs no verifier, so it mints no verification
+  // receipt at all (stricter than an unproven one). Either way it can never be a pass.
+  it.each([
+    ['test expression is not a runner', '[[ vitest == vitest ]]'],
+    ['single bracket test is not a runner', '[ vitest = vitest ]'],
+    ['test builtin is not a runner', 'test vitest = vitest'],
+  ])('%s', async (_name, command) => {
+    await record(root, command).then(
+      (receipt) => { expect(receipt.success).toBe(false); },
+      () => { /* no verification receipt: not evidence */ },
+    );
   });
 
   it('unproven classification holds across payload shapes (exit_code / tool_response / omp details)', async () => {

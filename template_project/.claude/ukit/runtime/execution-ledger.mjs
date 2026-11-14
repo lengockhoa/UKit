@@ -698,6 +698,16 @@ function malformedNativeExitPayload(payload = {}) {
   return objects.some((obj) => EXIT_FIELDS.some((field) => Object.hasOwn(obj, field) && invalidExit(obj[field])));
 }
 
+// Structured host evidence of a timeout: Claude Code's Bash tool reports a killed-on-timeout call as a
+// PostToolUseFailure whose host-generated `error` reads "[Exit code N\n]Command timed out after Ns". The
+// text is the host's own error field (never the command), anchored so command output cannot spoof it.
+// Exit 137/143 alone stay unclassified (137 is also OOM-kill).
+const HOST_TIMEOUT_ERROR_RE = /^(?:Exit code \d+\s*\n)?Command timed out after \d+(?:\.\d+)?m?s\b/;
+function hostTimedOut(payload = {}) {
+  return payload.hook_event_name === 'PostToolUseFailure' && typeof payload.error === 'string'
+    && HOST_TIMEOUT_ERROR_RE.test(payload.error.trim());
+}
+
 function extractExitCode(payload = {}) {
   const candidates = [
     payload.tool_output?.exitCode,
@@ -809,27 +819,128 @@ function executableSubstitutions(command) {
   return String(command || '').replace(/'[^']*'/g, '').match(/\$\([^]*?\)|`[^`]*`/g) || [];
 }
 
-function isVerificationCommand(command, depth = 0) {
+// Verification evidence comes from the word(s) that EXECUTE (the runner invocation), never from
+// arguments, paths, comments, heredoc bodies or quoted strings: `grep -n pytest f`, `ls .bin/vitest`
+// and `sed -n 1,5p tests/jest.js` ran no verifier. Each simple command is reduced to its command
+// word (env assignments / time / sudo / timeout wrappers skipped) and judged on its own.
+const TEST_RUNNER_WORDS = new Set(['vitest', 'jest', 'mocha', 'ava', 'pytest', 'py.test']);
+const CHECK_RUNNER_WORDS = new Set(['tsc', 'eslint', 'biome', 'ruff', 'mypy']);
+const PY_RUNNER_MODULES = new Set(['pytest', 'py.test', 'mypy', 'ruff']);
+const PM_WORDS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
+const PM_SCRIPT = /^(test(?::[\w:.-]+)?|lint|typecheck|check|build|release:verify)$/;
+const UNIT_KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '(', 'time', 'command', 'exec', 'nohup', 'builtin', 'coproc', 'setsid', 'corepack']);
+// Leading options are skipped; an option known to take a value (`yarn --cwd DIR vitest`, `timeout -s KILL 60 yarn test`) also drops that value.
+function dropOptions(list, valueFlags) {
+  const copy = list.slice();
+  while (copy.length && /^-/.test(copy[0])) {
+    const flag = copy.shift();
+    if (valueFlags.has(flag) && copy.length) copy.shift();
+  }
+  return copy;
+}
+const PM_VALUE_FLAGS = new Set(['--cwd', '-C', '--dir', '--prefix', '--filter', '-F', '-w', '--workspace']);
+const NPX_VALUE_FLAGS = new Set(['-p', '--package']);
+const PM_SUBCOMMAND_VALUE_FLAGS = new Set([...PM_VALUE_FLAGS, ...NPX_VALUE_FLAGS]);
+
+function runnerWordKind(word) {
+  const base = String(word || '').replace(/^.*\//, '').replace(/\.(?:c|m)?js$/, '');
+  if (TEST_RUNNER_WORDS.has(base.toLowerCase())) return 'test';
+  if (CHECK_RUNNER_WORDS.has(base.toLowerCase())) return 'check';
+  return null;
+}
+
+function pmScriptKind(script) {
+  if (!PM_SCRIPT.test(script)) return null;
+  const isTest = /^(?:test|release:verify)$/.test(script) || (/^test:/.test(script) && !NON_TEST_SCRIPT_SUFFIX.test(script.slice(5)));
+  return isTest ? 'test' : 'check';
+}
+
+// Returns 'test' | 'check' | null for one simple command (already quote-masked).
+function simpleCommandVerifierKind(tokens) {
+  let t = tokens.slice();
+  for (;;) {
+    while (t.length && (UNIT_KEYWORDS.has(t[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0]) || /^[({]+$/.test(t[0]))) t.shift();
+    if (t[0] && /^[({]/.test(t[0]) && !t[0].startsWith('$(')) t[0] = t[0].replace(/^[({]+/, '');
+    if (!t[0]) return null;
+    const head = t[0].replace(/^.*\//, '');
+    if (head === 'env') { t.shift(); while (t.length && (/^-/.test(t[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0]))) t.shift(); continue; }
+    if (head === 'timeout') { t = dropOptions(t.slice(1), new Set(['-s', '--signal', '-k', '--kill-after'])); t.shift(); continue; }
+    if (head === 'sudo') { t = dropOptions(t.slice(1), new Set(['-u', '--user', '-g', '--group'])); continue; }
+    break;
+  }
+  const head = t[0].replace(/^.*\//, '');
+  const direct = runnerWordKind(head);
+  if (direct) return direct;
+  const rest = t.slice(1);
+  if (PM_WORDS.has(head)) {
+    let r = dropOptions(rest, PM_VALUE_FLAGS);
+    if (r[0] === 'workspace' && r.length > 2) r = dropOptions(r.slice(2), PM_VALUE_FLAGS);
+    if (r[0] === 'run' || r[0] === 'exec' || r[0] === 'dlx' || r[0] === 'x') r = dropOptions(r.slice(1), PM_SUBCOMMAND_VALUE_FLAGS);
+    if (!r[0]) return null;
+    return runnerWordKind(r[0]) || pmScriptKind(r[0]);
+  }
+  if (head === 'npx' || head === 'bunx' || head === 'pnpx') {
+    const r = dropOptions(rest, NPX_VALUE_FLAGS);
+    return r[0] ? runnerWordKind(r[0]) : null;
+  }
+  if (/^python[\d.]*$/.test(head)) {
+    // Only a `-m MOD` among the interpreter's own leading options runs a module: after a script
+    // path or `-c CODE`, `-m pytest` is just an argument to that program.
+    let mod = null;
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i];
+      if (arg === '-m') { mod = rest[i + 1] || null; break; }
+      if (arg === '-W' || arg === '-X') { i += 1; continue; }
+      if (arg === '-c' || arg === '-' || arg === '--' || !/^-/.test(arg)) break;
+    }
+    if (!mod) return null;
+    if (mod === 'pytest' || mod === 'py.test') return 'test';
+    return PY_RUNNER_MODULES.has(mod) ? 'check' : null;
+  }
+  if (['uv', 'poetry', 'pipenv', 'pdm', 'hatch', 'rye', 'pipx'].includes(head)) {
+    const at = rest.indexOf('run');
+    return at >= 0 ? simpleCommandVerifierKind(dropOptions(rest.slice(at + 1), new Set(['--with', '--python', '-p']))) : null;
+  }
+  if (head === 'node') {
+    for (let i = 0; i < rest.length; i += 1) {
+      const arg = rest[i];
+      if (arg === '--test') return 'test';
+      if (arg === '--check') return 'check';
+      if (/^(?:-e|-p|--eval|--print)$/.test(arg)) return null; // inline code: later words are its argv
+      if (/^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions)$/.test(arg)) { i += 1; continue; }
+      if (/^-/.test(arg)) continue;
+      return runnerWordKind(arg);
+    }
+  }
+  return null;
+}
+
+function classifyVerifierCommand(command, depth = 0) {
+  const result = { any: false, test: false };
   const raw = withoutInertHeredocBodies(command).trim();
-  if (!raw) return false;
+  if (!raw) return result;
+  const merge = (inner) => { if (inner.any) result.any = true; if (inner.test) result.test = true; };
   if (depth < 2) {
     for (const sub of executableSubstitutions(raw)) {
-      if (isVerificationCommand(sub.slice(sub.startsWith('$(') ? 2 : 1, -1), depth + 1)) return true;
+      merge(classifyVerifierCommand(sub.slice(sub.startsWith('$(') ? 2 : 1, -1), depth + 1));
     }
     for (const match of raw.matchAll(SHELL_C_WRAPPER)) {
       // A wrapper that is itself inside a quoted literal (`git commit -m "sh -c 'yarn test'"`) ran nothing.
       if (insideQuote(raw, match.index)) continue;
-      if (isVerificationCommand(match[1] ?? match[2] ?? '', depth + 1)) return true;
+      merge(classifyVerifierCommand(match[1] ?? match[2] ?? '', depth + 1));
     }
   }
-  const text = maskQuotedLiterals(raw);
-  return [
-    /(?:^|[\s({]|\.bin\/)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$|[;&|)])/i,
-    /(?:^|[\s({])(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test(?::[\w:.-]+)?|lint|typecheck|check|build)(?:\s|$|[;&|)])/i,
-    /(?:^|[\s({])(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+release:verify(?:\s|$|[;&|)])/i,
-    /(?:^|[\s({]|\.bin\/)(?:tsc|eslint|biome|ruff|mypy)(?:\s|$|[;&|)])/i,
-    /(?:^|[\s({])node\s+--check(?:\s|$|[;&|)])/i,
-  ].some((pattern) => pattern.test(text));
+  const units = verificationShellUnits(raw) || raw.split(/\|\||&&|[;&|\n]/).map((text) => ({ text: text.trim() }));
+  for (const unit of units) {
+    if (!unit.text) continue;
+    const kind = simpleCommandVerifierKind(maskQuotedLiterals(unit.text).trim().replace(/[)}\s]+$/, '').split(/\s+/));
+    if (kind) { result.any = true; if (kind === 'test') result.test = true; }
+  }
+  return result;
+}
+
+function isVerificationCommand(command, depth = 0) {
+  return classifyVerifierCommand(command, depth).any;
 }
 
 // Bounded shell exit-proof recognition, not a shell interpreter. Keep separators so a
@@ -1162,7 +1273,7 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha', 'timedOut']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = key === 'operation' ? compactOperation(receipt[key]) : receipt[key];
     }
@@ -1496,20 +1607,13 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
 // (a hook or subagent can attest its own kind/verifier); otherwise the kind is
 // derived from the command shape — test runners prove `test-verified`, a run that
 // only type-checks/lints is honestly `check-only`.
-const TEST_RUNNER_COMMAND = /(?:^|[\s({]|\.bin\/)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?:\s|$)/i;
 // Package-script gates that actually execute tests: `test`, `test:<suite>` and the
 // project's `release:verify` gate. Static-check / fixture-mutating variants
 // (`test:types`, `test:lint`, `test:update-snapshots`, `test:watch`, ...) stay check-only.
-const TEST_SCRIPT_COMMAND = /(?:^|[\s;&|(])(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(test(?::[\w:.-]+)?|release:verify)(?=$|[\s;&|)])/gi;
 const NON_TEST_SCRIPT_SUFFIX = /(?:^|:)(?:types?|typecheck|tsc|lint|format|fmt|snapshots?|update[\w-]*|watch|coverage-?report|clean|setup|fixtures?)(?::|$)/i;
 
 function isTestGateCommand(command) {
-  const text = String(command || '');
-  if (TEST_RUNNER_COMMAND.test(text)) return true;
-  for (const m of text.matchAll(TEST_SCRIPT_COMMAND)) {
-    if (!NON_TEST_SCRIPT_SUFFIX.test(m[1])) return true;
-  }
-  return false;
+  return classifyVerifierCommand(command).test;
 }
 
 function mintVerificationVerdict(receipt, payload, projectRoot, sessionRoot = projectRoot) {
@@ -2118,7 +2222,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'handback', 'review', 'verdict'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -3619,6 +3723,7 @@ export async function recordExecutionReceipt({
     success,
     exitCode,
   };
+  if (toolName === 'Bash' && hostTimedOut(payload)) receipt.timedOut = true;
   const featureRun = routeState?.routeSummary?.playbookId === playbookExecution.FEATURE_PLAYBOOK_ID;
 
   const policy = routeState?.routeSummary?.executionContract?.releasePolicy;

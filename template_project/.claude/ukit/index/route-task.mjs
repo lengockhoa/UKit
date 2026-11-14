@@ -1373,7 +1373,7 @@ async function main() {
   // spawns this fire-and-forget per emitted route. Self-deadline so a wedged
   // import/read can never leave an orphan (same watchdog posture as the hook).
   if (args.includes('--decision-shadow')) {
-    setTimeout(() => process.exit(0), DECISION_SHADOW_TIMEOUT_CAP_MS * 3).unref();
+    setTimeout(() => process.exit(0), DECISION_SHADOW_DETACHED_CAP_MS * 2).unref();
     await runHookPathDecisionShadow({
       rootDir,
       statePath: sharedStatePath,
@@ -1938,6 +1938,11 @@ async function prepareTaskRoute({
 // fail-silent to the deterministic baseline.
 const UNIC_DECISION_CLI_PATH = path.join(__routeTaskDir, 'unic-decision.mjs');
 const DECISION_SHADOW_TIMEOUT_CAP_MS = 3000;
+// The detached hook-path child blocks nothing (fire-and-forget, own watchdog),
+// so it may honour the configured decisionPlane.timeoutMs up to this ceiling.
+// Measured 8-question batches take ~2s typical with 3-6s tails, so the inline
+// 3s cap timed out a large share of calls and tripped the circuit breaker.
+const DECISION_SHADOW_DETACHED_CAP_MS = 8000;
 
 
 // Probability → band for receipts. Bands only; raw probabilities never leave
@@ -2111,6 +2116,7 @@ export async function runRouteDecisionShadow({
   spawnImpl = spawnSync,
   appendDecisionImpl = null,
   now = () => Date.now(),
+  timeoutCapMs = DECISION_SHADOW_TIMEOUT_CAP_MS,
 } = {}) {
   const stage = resolveDecisionPlaneStage(config);
   if (stage === 'off') return null;
@@ -2163,8 +2169,8 @@ export async function runRouteDecisionShadow({
   const timeoutMs = Math.min(
     (Number.isFinite(config?.decisionPlane?.timeoutMs)
       ? config.decisionPlane.timeoutMs
-      : DECISION_SHADOW_TIMEOUT_CAP_MS) + 1000,
-    DECISION_SHADOW_TIMEOUT_CAP_MS + 1000,
+      : timeoutCapMs) + 1000,
+    timeoutCapMs + 1000,
   );
   const batchId = `route-shadow-${now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
   // BL-017: historySignals feed laneDeepening/verificationDepth features —
@@ -2382,6 +2388,7 @@ async function runHookPathDecisionShadow({
       config,
       routeSummary,
       routingContext,
+      timeoutCapMs: DECISION_SHADOW_DETACHED_CAP_MS,
     });
   } catch {
     // Detached child: a failed shadow pass is observable via decisions.tsv

@@ -169,4 +169,16 @@ describe('mineFailurePatterns', () => {
     expect(result.ledgersScanned).toBe(1);
     expect(result.patterns.length).toBe(1);
   });
+
+  it('carries timedOut only when a receipt has the host marker', async () => {
+    await writeLedger('t1.json', { sessionId: 's1', verificationFailed: true, receipts: [verifyReceipt('yarn test t', false, { exitCode: 143, timedOut: true })] });
+    await writeLedger('t2.json', { sessionId: 's2', verificationFailed: true, receipts: [verifyReceipt('yarn test t', false, { exitCode: 143 })] });
+    await writeLedger('u1.json', { sessionId: 's3', verificationFailed: true, receipts: [verifyReceipt('yarn lint u', false, { exitCode: 137 })] });
+    await writeLedger('u2.json', { sessionId: 's4', verificationFailed: true, receipts: [verifyReceipt('yarn lint u', false, { exitCode: 137 })] });
+    const res = await mineFailurePatterns(tmpDir, { minCount: 2 });
+    const t = res.patterns.find((p) => p.signature.includes('test'));
+    const u = res.patterns.find((p) => p.signature.includes('lint'));
+    expect(t.timedOut).toBe(true);
+    expect(u.timedOut).toBeUndefined();
+  });
 });

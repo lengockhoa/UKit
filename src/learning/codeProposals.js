@@ -36,7 +36,7 @@ const DENIED_TARGET_RES = [
 // Whitelist — bounded deterministic mapping only. Classification needs evidence,
 // not a word that happens to occur in a command's text: the ledger records no
 // timed-out/killed/signal marker, only `exitCode` (mined onto pattern.exitCodes),
-// so timeout-hang keys on exit 124 (GNU timeout(1)). Text markers are a fallback:
+// so timeout-hang keys on a host timed-out marker (`pattern.timedOut`, from the receipt's `timedOut`) or exit 124 (GNU timeout(1)); 137/143 alone are not evidence (137 is also OOM-kill). Text markers are a fallback:
 // whole words only, matched against the command's invocation lines — never
 // heredoc bodies, comments, env-var names or file names.
 const TIMEOUT_EXIT_CODES = new Set([124]);
@@ -44,7 +44,7 @@ const TIMEOUT_EXIT_CODES = new Set([124]);
 const FIX_CLASSES = [
   {
     id: 'timeout-hang',
-    matches: (text, pattern) => (Array.isArray(pattern.exitCodes)
+    matches: (text, pattern) => pattern.timedOut === true || (Array.isArray(pattern.exitCodes)
       && pattern.exitCodes.some((code) => TIMEOUT_EXIT_CODES.has(code)))
       || /\b(?:timed out|timeout (?:exceeded|expired)|hangs|hanging|hung)\b/.test(text.commands),
     change: 'Increase the timeout, add an explicit deadline, and retry once before giving up.',
