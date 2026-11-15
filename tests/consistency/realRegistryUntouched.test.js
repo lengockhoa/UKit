@@ -46,7 +46,13 @@ describe('registry guard detection logic (temp stand-in)', () => {
 // temp project in the isolated HOME's registry and never touch the real ~/.ukit registry.
 describe('real project registry is never reached by test runs', () => {
   it('child-process install writes only the isolated registry', async () => {
-    const realHome = process.env[TEST_HOME_REAL_ENV];
+    // Red-proof switch (maintainers only): UKIT_REG_GUARD_PROVE_RED=1 makes the test create its own
+    // temp dir, run the child with that dir as HOME and watch it as the "real" home, i.e.
+    // deliberately broken isolation. The test must then FAIL. The dir is removed in `finally`.
+    const proveRed = process.env.UKIT_REG_GUARD_PROVE_RED
+      ? await fsp.mkdtemp(path.join(os.tmpdir(), 'ukit-reg-red-'))
+      : null;
+    const realHome = proveRed || process.env[TEST_HOME_REAL_ENV];
     expect(realHome).toBeTruthy();
     const realRegistry = path.join(realHome, '.ukit', 'storage', 'projects', 'registry.json');
     const before = stat(realRegistry);
@@ -56,13 +62,15 @@ describe('real project registry is never reached by test runs', () => {
       await fsp.writeFile(path.join(project, 'package.json'), JSON.stringify({ name: 'reg-guard', version: '0.0.0' }));
       await execFileAsync(process.execPath, [path.join(PACKAGE_ROOT, 'bin', 'ukit'), 'install'], {
         cwd: project, timeout: 180_000,
+        ...(proveRed ? { env: { ...process.env, HOME: proveRed, USERPROFILE: proveRed, UKIT_TEST_HOME: proveRed } } : {}),
       });
+      expect(stat(realRegistry)).toBe(before);
       const isolated = path.join(assertIsolatedTestHome(), '.ukit', 'storage', 'projects', 'registry.json');
       expect(fs.existsSync(isolated)).toBe(true);
       expect(isolated).not.toBe(realRegistry);
-      expect(stat(realRegistry)).toBe(before);
     } finally {
       await fsp.rm(project, { recursive: true, force: true });
+      if (proveRed) await fsp.rm(proveRed, { recursive: true, force: true });
     }
   }, 200_000);
 });

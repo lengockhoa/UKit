@@ -223,7 +223,18 @@ entries:
     validation: [manual]
     archive_policy: never
     budget: { max_lines: 110, enforcement: warning }
-    notes: 'recalibrated TASK-217: actual 82 lines; 200 was ~2.4× actual — 110 leaves ~34% headroom'
+    notes: 'recalibrated TASK-217: actual 82 lines; 200 was ~2.4× actual — 110 leaves ~34% headroom. 3.5.4: the core is capped at 150 lines / 12000 bytes by `ukit memory check`; this warning budget stays tighter'
+  - id: docs-memory-detail
+    path: docs/memory/
+    class: canonical
+    audience: [agent, maintainer]
+    owner: product
+    source_of_truth: docs/memory/
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: '3.5.4: verbatim detail for the one-line items in docs/MEMORY.md; listed in memory.sources so recall still reaches it'
   - id: docs-project
     path: docs/PROJECT.md
     class: canonical

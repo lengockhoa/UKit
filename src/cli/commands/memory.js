@@ -22,6 +22,7 @@ import { runMigration } from '../../core/memory/migrate.js';
 import { createBackup, restoreBackup, diagnoseStore } from '../../core/memory/storeBackup.js';
 import { mutateMemory } from '../../core/memory/mutateMemory.js';
 import { redactWritePayload } from '../../core/memory/writeGuard.js';
+import { checkProposalText } from '../../core/memory/writeGate.js';
 import { deletePromptCacheEntries } from '../../core/token/index.js';
 import { expand, getContextInjection, search } from '../../core/memory/retrieval.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
@@ -29,7 +30,7 @@ import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { buildUserPaths } from '../../core/userPaths.js';
 import { pathExists } from '../../core/fileOps.js';
 import { detectProjectContext } from '../../context/detectProjectContext.js';
-import { episodeText, readRouteState, resolveLedger, writeEpisode } from '../../core/memory/episodes.js';
+import { backfillEpisodes, episodeText, readRouteState, resolveLedger, writeEpisode } from '../../core/memory/episodes.js';
 import { archiveLegacyEpisodes, purgeArchivedEpisode, restoreArchivedEpisodes } from '../../core/memory/episodeArchive.js';
 import { loadMarkdownDocs, normalizeMemorySources } from '../../core/memory/recallEngine.js';
 import { captureAnchors } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
@@ -99,11 +100,25 @@ async function listAllPendingPatternCandidates(projectRoot, runtimePaths, { home
 }
 // FR-025: guard rejections surface labels only — never the matched value or
 // record body. Returns true when the result was a handled rejection.
+const GATE_FIXES = {
+  'too-large': 'shorten the text (one line); put detail in docs/memory/',
+  'no-evidence': 'name an existing file, a commit sha or an episode id as evidence',
+  'near-duplicate': 'update the existing record instead, or replace it with supersedes',
+};
 function printGuardRejection(res) {
+  // Write-gate rejections (3.5.4): one line with the typed reason and what makes
+  // it pass, and a non-zero exit so an agent cannot mistake it for success.
+  if (res.code && GATE_FIXES[res.code]) {
+    console.log(`[UKit] rejected: ${res.reason} (to pass: ${GATE_FIXES[res.code]})`);
+    process.exitCode = 1;
+    return;
+  }
   const labels = Array.isArray(res.labels) && res.labels.length > 0
     ? res.labels.join(', ')
     : 'unknown';
   console.log(`[UKit] rejected: ${res.reason ?? 'secret-detected'} (${labels})`);
+  // Secret rejections are failures too: a non-zero exit on every CLI write path.
+  if ((res.reason ?? 'secret-detected') === 'secret-detected') process.exitCode = 1;
 }
 
 // Shared mutateMemory error mapping for CLI write ops: conflict/not-found/
@@ -219,6 +234,7 @@ async function runMemoryV2(projectRoot, homeDir, args) {
       { kind: 'project', projectRoot, homeDir },
       {
         op: 'update',
+        actor: 'agent',
         payload: {
           id,
           patch: {
@@ -254,6 +270,7 @@ async function runMemoryV2(projectRoot, homeDir, args) {
       { kind: 'project', projectRoot, homeDir },
       {
         op: 'update',
+        actor: 'agent',
         payload: { id, patch: { status: 'stale' } },
         expectedRevision: record.revision,
       },
@@ -315,7 +332,17 @@ async function runMemoryV2(projectRoot, homeDir, args) {
 
 const USER_MEMORY_OPS = new Set(['list', 'add', 'get', 'update', 'forget', 'purge', 'stats']);
 
-async function runUserMemory(homeDir, args) {
+// The user store has no project config; honour the current project's memory.writeGate.
+async function userWriteGate(projectRoot, homeDir) {
+  try {
+    const { config } = await inspectRuntimeConfig(projectRoot, { homeDir });
+    return config?.memory?.writeGate;
+  } catch {
+    return undefined;
+  }
+}
+
+async function runUserMemory(homeDir, args, projectRoot = process.cwd()) {
   const rest = (args[0] ?? '').toLowerCase() === 'v2' ? args.slice(1) : args;
   const op = (rest[0] ?? 'list').toLowerCase();
   const opArgs = rest.slice(1);
@@ -358,6 +385,8 @@ async function runUserMemory(homeDir, args) {
       { kind: 'user', homeDir },
       {
         op: 'add',
+        actor: 'agent',
+        writeGate: await userWriteGate(projectRoot, homeDir),
         payload: {
           type: typeFlag.value ?? 'derived_fact',
           scope: scopeFlag.value ?? 'user',
@@ -414,7 +443,7 @@ async function runUserMemory(homeDir, args) {
     }
     const res = await mutateMemory(
       { kind: 'user', homeDir },
-      { op: 'update', payload: { id, patch } },
+      { op: 'update', actor: 'agent', writeGate: await userWriteGate(projectRoot, homeDir), payload: { id, patch } },
     );
     const handled = handleMutationResult(res, {
       notFoundMessage: `User memory record not found: ${id}`,
@@ -582,6 +611,14 @@ async function runMemoryEpisode(projectRoot, homeDir, args) {
     return;
   }
 
+  // SessionStart trigger: finished tasks of earlier ledgers (idle) and of the open session
+  // (spool only), bounded to the newest 25 ledgers. Same dedupe keys as SessionEnd.
+  if (args.includes('--start')) {
+    const s = await backfillEpisodes(projectRoot, { config, homeDir, limit: 25, spoolsOnly: true });
+    console.log(`[UKit] episode --start: recorded=${s.recorded} skipped=${s.skipped} failed=${s.failed}${s.reason ? ` reason=${s.reason}` : ''}`);
+    return;
+  }
+
   const { ledger, ledgerKey } = await resolveLedger(projectRoot, sessionFlag ?? process.env.UKIT_SESSION_ID);
   if (!ledger) {
     console.log('[UKit] episode: nothing to record');
@@ -710,6 +747,17 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     return;
   }
 
+  // 3.5.4: `check` only reads the markdown memory sources (cap, size, secrets,
+  // near-duplicates, supersession), so it runs without the runtime gate too.
+  // Exit 1 on violations; --json for machines.
+  if (subcommand === 'check') {
+    const { runMemoryCheck } = await import('../../core/memory/memoryCheckRun.js');
+    const res = await runMemoryCheck(projectRoot, rest);
+    console.log(res.output);
+    if (!res.ok) process.exitCode = 1;
+    return;
+  }
+
   // --user operates on ~/.ukit and does not require the project runtime.
   if (!isUser && !(await pathExists(runtimePaths.runtimeRoot))) {
     throw new Error('Shared UKit runtime not found. Run `ukit install` first.');
@@ -720,7 +768,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
 
 
   if (isUser) {
-    await runUserMemory(homeDir, argvRest);
+    await runUserMemory(homeDir, argvRest, projectRoot);
     return;
   }
 
@@ -764,6 +812,25 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     }
 
     const projectId = projectFlag.value ?? (await detectProjectContext(projectRoot, { homeDir })).project.name;
+    // 3.5.4 gate: size, secrets, near-duplicate of pending/approved candidates.
+    const { config: gateConfig } = await inspectRuntimeConfig(projectRoot, { homeDir });
+    const pending = await listPendingPatternCandidates(projectRoot, projectId, { homeDir });
+    const exported = await exportMemory(projectRoot, { homeDir });
+    const approved = (exported.projects.find((p) => p.id === projectId)?.conventions ?? [])
+      .map((t, i) => ({ id: `approved convention #${i + 1}`, text: t }));
+    const gate = checkProposalText({
+      text,
+      existing: [...pending.map((c) => ({ id: c.id, text: c.text })), ...approved],
+      config: gateConfig,
+      projectId,
+    });
+    if (!gate.ok) {
+      printGuardRejection(gate.code === 'secret-detected'
+        ? { reason: gate.reason, labels: gate.labels }
+        : gate);
+      process.exitCode = 1;
+      return;
+    }
     const candidate = await proposePatternCandidate(projectRoot, projectId, {
       text,
       category: categoryFlag.value,
@@ -964,6 +1031,8 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     return;
   }
 
+  if (subcommand === 'observe') { await (await import('../../core/memory/observations.js')).runObserve(projectRoot, rest); return; }
+
   if (subcommand === 'archive-episodes') {
     if (rest.includes('--restore')) {
       const r = await restoreArchivedEpisodes(projectRoot, { homeDir });
@@ -1035,7 +1104,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
 
 export function printMemoryHelp() {
   console.log('UKit Memory Commands');
-  console.log('Usage: ukit memory <list|search|expand|recall|forget|purge|export|propose|approve|reject|learn|promote|episode|archive-episodes|hygiene|backup|restore|doctor> [args]');
+  console.log('Usage: ukit memory <list|search|expand|recall|forget|purge|export|propose|approve|reject|learn|promote|episode|observe|archive-episodes|check|hygiene|backup|restore|doctor> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  list               List memory items in shared .ukit/storage/memory');
@@ -1051,7 +1120,9 @@ export function printMemoryHelp() {
   console.log('  reject <id> [--project <id>]   Reject a pending pattern candidate');
   console.log('  learn [--apply] [--min <n>] [--project <id>]  Propose pending candidates from mined failure patterns (dry-run by default)');
   console.log('  promote [--dry-run]   Render approved rules/procedures into the ## ukit-learned block in docs/MEMORY.md');
-  console.log('  episode [--dry-run] [--session <id>]  Write a session episode record from the exec-ledger');
+  console.log('  episode [--dry-run] [--session <id>|--start]  Write a session episode record from the exec-ledger');
+  console.log('  observe [--min <n>] [--json]            Propose observations from repeated content-bearing episodes (proposals only; nothing is written)');
+  console.log('  check [--json] [--file <rel>]           Check docs/MEMORY.md + memory.sources against the memory rules (core cap, size, secrets, near-duplicates, supersession); exit 1 on violations');
   console.log('  archive-episodes [--dry-run|--restore]  Move content-free legacy episodes to episodes-archive.json (backup first; --restore re-adds them)');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
   console.log('  backup [--out <dir>] [--user]  Snapshot v2 store(s) + sha256 manifest into a backup dir');

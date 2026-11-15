@@ -19,7 +19,9 @@ export const INDEX_ARTIFACTS = {
 // SQL 'column' rows with parent/schema, and calls.json gains per-object SQL
 // reference records — a v8 cached artifact must not be reused for unchanged
 // files or the new extractions silently vanish.
-export const INDEX_SCHEMA_VERSION = 9;
+// v10: symbols.json gains unexported function/class ('local-function', 'local-class'),
+// function-expression consts, class 'method' rows and TS interface/enum/type ('type') rows.
+export const INDEX_SCHEMA_VERSION = 10;
 
 export function getIndexDir(rootDir) {
   return path.join(rootDir, '.cache', 'index');

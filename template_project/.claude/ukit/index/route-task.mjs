@@ -1737,8 +1737,11 @@ async function main() {
   // with UKIT_SELF_IMPROVE=0 (tests/CI) or learning.selfImprove.enabled:false.
   if (process.env.UKIT_SELF_IMPROVE !== '0') {
     try {
-      const { triggerSelfImprove } = await import('../runtime/self-improve-trigger.mjs');
+      const { triggerSelfImprove, triggerEpisodeStart } = await import('../runtime/self-improve-trigger.mjs');
       triggerSelfImprove({ projectRoot: rootDir });
+      // Codex has no SessionStart/SessionEnd: the routed prompt is its only lifecycle point.
+      // Same 10 min marker as the other engines, so later prompts pay one async read.
+      await triggerEpisodeStart({ projectRoot: rootDir });
     } catch {
       // background work only — a missing/broken trigger never affects routing
     }

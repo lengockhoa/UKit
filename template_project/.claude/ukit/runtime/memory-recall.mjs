@@ -23,7 +23,12 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 
 export const RECALL_ENGINE_VERSION = 'bm25-1';
-export const DEFAULT_MEMORY_SOURCES = Object.freeze(['docs/MEMORY.md']);
+// Capped core + every detail file of docs/memory/ (3.5.4). An entry ending in
+// `/*.md` names one directory level, expanded by expandMemorySources; a missing
+// file or directory contributes nothing.
+export const DEFAULT_MEMORY_SOURCES = Object.freeze(['docs/MEMORY.md', 'docs/memory/*.md']);
+const DIR_GLOB_RE = /^[^*?[\]{}]+\/\*\.md$/;
+const MAX_DIR_FILES = 32;
 
 const K1 = 1.2;
 const B = 0.75;
@@ -37,6 +42,8 @@ const isCuratedDoc = (doc) => doc?.type !== 'markdown' && !isTemplateText(doc);
 // ... and the IDF mass of the matched tokens reaches this fraction of the
 // largest IDF the corpus can produce (a token present in exactly one doc).
 const MIN_IDF_MASS_RATIO = 0.5;
+// Episodes only: matched IDF mass must reach this fraction of the whole query's.
+const EPISODE_MIN_COVERAGE = 0.5;
 // Results scoring below this fraction of the best hit are noise tail.
 const RELATIVE_CUTOFF = 0.35;
 // Query-dependent type prior: multiplies the lexical score, so it can only
@@ -46,6 +53,37 @@ const RELATIVE_CUTOFF = 0.35;
 const TYPE_PRIOR = Object.freeze({
   project_rule: 1.2, procedure: 1.1, derived_fact: 1.1, markdown: 1.1,
 });
+// Core/detail twins (3.5.4): a capped-core one-liner ends in "Detail: <file>" and
+// its verbatim note sits in that file. Both score on the same words, so one fact
+// would spend two result slots. collapseTwins keeps one of each pair that is
+// present in the same ranked list: `keep` 'detail' (default: the full note) or 'core'.
+const DETAIL_POINTER_RE = /\bDetail:\s+(\S+?\.md)\b/;
+const TWIN_MIN_OVERLAP = 0.5;
+export function collapseTwins(entries, keep = 'detail') {
+  if (keep === 'off' || !Array.isArray(entries) || entries.length < 2) return entries;
+  const drop = new Set();
+  for (const core of entries) {
+    const doc = core.doc;
+    if (doc?.type !== 'markdown' || drop.has(core)) continue;
+    const m = DETAIL_POINTER_RE.exec(doc.text ?? '');
+    if (!m) continue;
+    const coreTokens = new Set(tokenize(doc.text));
+    if (coreTokens.size === 0) continue;
+    let best = null;
+    let bestOverlap = 0;
+    for (const other of entries) {
+      if (other === core || drop.has(other) || other.doc?.type !== 'markdown') continue;
+      if (!String(other.doc.provenance ?? '').startsWith(`${m[1]}:`)) continue;
+      const otherTokens = new Set(tokenize(other.doc.text));
+      let shared = 0;
+      for (const t of coreTokens) if (otherTokens.has(t)) shared += 1;
+      const overlap = shared / coreTokens.size;
+      if (overlap > bestOverlap) { bestOverlap = overlap; best = other; }
+    }
+    if (best && bestOverlap >= TWIN_MIN_OVERLAP) drop.add(keep === 'core' ? best : core);
+  }
+  return drop.size === 0 ? entries : entries.filter((e) => !drop.has(e));
+}
 const MAX_SOURCES = 8;
 const MAX_SOURCE_BYTES = 512 * 1024;
 const MIN_BULLET_CHARS = 12;
@@ -233,7 +271,7 @@ function idf(totalDocs, docFreq) {
 //   abstained }
 // `docs` is the ELIGIBLE set (IDF is computed over exactly this set);
 // `query` is a string or a pre-tokenized array. Never throws.
-export function rankDocs(docs, query, { limit = 10 } = {}) {
+export function rankDocs(docs, query, { limit = 10, twins = 'detail' } = {}) {
   const queryTokens = [...new Set(Array.isArray(query) ? query : tokenize(query))];
   const empty = {
     ranked: [], candidateCount: 0, queryTokenCount: queryTokens.length, topScore: 0, abstained: true,
@@ -261,6 +299,8 @@ export function rankDocs(docs, query, { limit = 10 } = {}) {
   // IDF cannot discriminate in a tiny corpus, so the multi-token requirement
   // only applies once there are enough documents for it to mean something.
   const wantMatched = total < SMALL_CORPUS_DOCS ? 1 : Math.min(MIN_MATCHED_TOKENS, queryTokens.length);
+  let queryMass = 0;
+  for (const token of queryTokens) queryMass += idf(total, docFreq.get(token) ?? 0);
 
   const scored = [];
   let candidateCount = 0;
@@ -280,6 +320,10 @@ export function rankDocs(docs, query, { limit = 10 } = {}) {
     candidateCount += 1;
     if (total >= SMALL_CORPUS_DOCS && idfMass < MIN_IDF_MASS_RATIO * idfMax) continue;
     if (total >= SMALL_CORPUS_DOCS && matched < wantMatched && !isCuratedDoc(doc)) continue;
+    // An episode is a long raw prompt: it holds many common words, so two of them
+    // clear the absolute floor above while the query's real subject is absent.
+    // It must also cover a fraction of the query's own IDF mass.
+    if (total >= SMALL_CORPUS_DOCS && doc?.type === 'episode' && idfMass < EPISODE_MIN_COVERAGE * queryMass) continue;
     scored.push({ doc, score: score * (TYPE_PRIOR[doc.type] ?? 1), matched });
   }
   // Ties break on the stable logical id, never on a timestamp (CTX-01): a re-saved
@@ -289,8 +333,10 @@ export function rankDocs(docs, query, { limit = 10 } = {}) {
   const top = scored.length > 0 ? scored[0].score : 0;
   // Temporal lane (3.5.3): validity is one more fusion lane over the docs that
   // cleared the floor and cutoff (see demoteByValidity); nothing is dropped.
-  const ranked = demoteByValidity(scored.filter((entry) => entry.score >= RELATIVE_CUTOFF * top), (entry) => entry.doc)
-    .slice(0, limit);
+  const ranked = collapseTwins(
+    demoteByValidity(scored.filter((entry) => entry.score >= RELATIVE_CUTOFF * top), (entry) => entry.doc),
+    twins,
+  ).slice(0, limit);
   return {
     ranked,
     candidateCount,
@@ -312,9 +358,48 @@ export function normalizeMemorySources(config) {
     const rel = entry.trim().replace(/\\/g, '/');
     if (!rel || path.isAbsolute(rel) || rel.split('/').includes('..')) continue;
     if (!/\.md$/i.test(rel) || seen.has(rel)) continue;
+    if (rel.includes('*') && !DIR_GLOB_RE.test(rel)) continue;
     seen.add(rel);
     out.push(rel);
     if (out.length >= MAX_SOURCES) break;
+  }
+  return out;
+}
+
+// matchesMemorySource(sources, rel) -> boolean. Sync, no I/O: is `rel` one of the
+// (possibly `dir/*.md`) entries? Lets a hook skip the directory listing for edits
+// that are nowhere near a memory source.
+export function matchesMemorySource(sources, rel) {
+  for (const entry of sources) {
+    if (entry === rel) return true;
+    if (entry.endsWith('/*.md') && DIR_GLOB_RE.test(entry)) {
+      const dir = entry.slice(0, -4);
+      if (rel.startsWith(dir) && !rel.slice(dir.length).includes('/') && /\.md$/i.test(rel)) return true;
+    }
+  }
+  return false;
+}
+
+// expandMemorySources(projectRoot, sources) -> concrete rel .md paths. `dir/*.md`
+// lists that one directory level (async, sorted, at most MAX_DIR_FILES, dot-files
+// skipped); a missing directory yields nothing. Explicit entries keep their order.
+export async function expandMemorySources(projectRoot, sources) {
+  const out = [];
+  const seen = new Set();
+  const push = (rel) => { if (!seen.has(rel)) { seen.add(rel); out.push(rel); } };
+  for (const entry of sources) {
+    if (!entry.includes('*')) { push(entry); continue; }
+    if (!DIR_GLOB_RE.test(entry)) continue;
+    const dir = entry.slice(0, -4);
+    let names = [];
+    try {
+      const items = await fsp.readdir(path.resolve(projectRoot, dir), { withFileTypes: true });
+      names = items.filter((d) => (d.isFile() || d.isSymbolicLink()) && /\.md$/i.test(d.name) && !d.name.startsWith('.')).map((d) => d.name);
+    } catch {
+      names = [];
+    }
+    names.sort();
+    for (const name of names.slice(0, MAX_DIR_FILES)) push(`${dir}${name}`);
   }
   return out;
 }
@@ -328,6 +413,22 @@ function cleanMarkdown(text) {
 // indexing it too would return the same rule twice (record + bullet).
 const LEARNED_START_RE = /^\s*<!--\s*ukit-learned:start\s*-->/;
 const LEARNED_END_RE = /^\s*<!--\s*ukit-learned:end\s*-->/;
+const MD_ID_TAG_RE = /\[id:\s*([a-z0-9][a-z0-9._-]*)\s*\]/gi;
+const MD_SUPERSEDES_TAG_RE = /\[supersedes:\s*([a-z0-9][a-z0-9._,\s-]*)\]/gi;
+
+// Resolve slug tags to doc ids across every loaded source: the replacing doc
+// gets `supersedes: [md:<rel>:<line>]` so dropSuperseded() removes the old one.
+// Returns copies only for docs that carry tags; cached docs are never mutated.
+function resolveMarkdownSupersession(docs) {
+  const bySlug = new Map();
+  for (const doc of docs) if (doc.slug && !bySlug.has(doc.slug)) bySlug.set(doc.slug, doc.id);
+  if (bySlug.size === 0) return docs;
+  return docs.map((doc) => {
+    if (!doc.supersedesSlugs) return doc;
+    const ids = doc.supersedesSlugs.map((s) => bySlug.get(s)).filter((id) => id && id !== doc.id);
+    return ids.length > 0 ? { ...doc, supersedes: ids } : doc;
+  });
+}
 
 // Top-level bullets ("- " / "* ") with their indented continuation lines.
 export function parseMarkdownBullets(content, relPath) {
@@ -339,9 +440,21 @@ export function parseMarkdownBullets(content, relPath) {
   let current = null;
   const flush = () => {
     if (!current) return;
-    const text = cleanMarkdown(current.parts.join(' '));
+    // Supersession tags (3.5.4): `[id: slug]` names a bullet, `[supersedes: a, b]`
+    // says it replaces the bullets so named. Tags are stripped from the text.
+    let slug = null;
+    const replacesSlugs = [];
+    const raw = current.parts.join(' ')
+      .replace(MD_ID_TAG_RE, (_m, s) => { slug ??= s.toLowerCase(); return ' '; })
+      .replace(MD_SUPERSEDES_TAG_RE, (_m, list) => {
+        for (const s of list.split(/[\s,]+/)) if (s) replacesSlugs.push(s.toLowerCase());
+        return ' ';
+      });
+    const text = cleanMarkdown(raw);
     if (text.length >= MIN_BULLET_CHARS) {
       docs.push({
+        ...(slug ? { slug } : {}),
+        ...(replacesSlugs.length > 0 ? { supersedesSlugs: replacesSlugs } : {}),
         id: `md:${relPath}:${current.line}`,
         type: 'markdown',
         source: 'markdown',
@@ -398,7 +511,7 @@ export async function loadMarkdownDocs(projectRoot, sources = DEFAULT_MEMORY_SOU
   const root = path.resolve(projectRoot);
   const docs = [];
   let realRoot = null;
-  for (const rel of sources) {
+  for (const rel of await expandMemorySources(root, sources)) {
     const abs = path.resolve(root, rel);
     if (abs !== root && !abs.startsWith(root + path.sep)) continue;
     try {
@@ -420,7 +533,7 @@ export async function loadMarkdownDocs(projectRoot, sources = DEFAULT_MEMORY_SOU
       markdownCache.delete(abs);
     }
   }
-  return docs;
+  return resolveMarkdownSupersession(docs);
 }
 
 const SNIPPET_CHARS = 160;

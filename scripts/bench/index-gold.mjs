@@ -212,7 +212,7 @@ export async function measureCoverage(root, { getFileOutline }) {
 export async function runGold({ root = REPO_ROOT, goldPath = GOLD_PATH, build = true } = {}) {
   const gold = loadGold(goldPath);
   const imp = (rel) => import(pathToFileURL(path.join(REPO_ROOT, rel)).href);
-  const { queryCodeIndex, getFileOutline } = await imp('src/index/queryIndex.js');
+  const { queryCodeIndex, getFileOutline, queryMatchedSymbolNames } = await imp('src/index/queryIndex.js');
   if (build) {
     const { buildCodeIndex } = await imp('src/index/buildIndex.js');
     await buildCodeIndex({ rootDir: root });
@@ -234,7 +234,7 @@ export async function runGold({ root = REPO_ROOT, goldPath = GOLD_PATH, build = 
     const outlines = [];
     for (const [idx, item] of results.entries()) {
       outlines.push(idx < OUTLINE_TOP_FILES_LIMIT
-        ? await getFileOutline({ rootDir: root, filePath: item.filePath, limit: Infinity })
+        ? await getFileOutline({ rootDir: root, filePath: item.filePath, limit: Infinity, focus: queryMatchedSymbolNames(item) })
         : []);
     }
     const rendered = renderResult(q.query, results, outlines);

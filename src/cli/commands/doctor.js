@@ -318,6 +318,39 @@ async function inspectCodexSurface({ projectRoot, packageRoot }) {
   };
 }
 
+// Lines for `ukit doctor`: cli.json missing / invalid / older than the installed runtime,
+// plus the last reason a hook refused to write episodes (episode-cli.json).
+export async function inspectEpisodeCli({ projectRoot, runtimeVersion = null }) {
+  const readJson = async (rel) => {
+    try { return JSON.parse(await fs.readFile(path.join(projectRoot, rel), 'utf8')); } catch { return null; }
+  };
+  const lines = [];
+  const loc = await readJson(path.join('.ukit', 'storage', 'cli.json'));
+  const vnum = (v) => (/(\d+)\.(\d+)\.(\d+)/.exec(String(v ?? '')) ?? []).slice(1).map(Number);
+  const older = (a, b) => {
+    const x = vnum(a); const y = vnum(b);
+    if (x.length !== 3 || y.length !== 3) return false;
+    for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] < y[i];
+    return false;
+  };
+  if (!loc || typeof loc.node !== 'string' || typeof loc.bin !== 'string') {
+    lines.push('WARN episode CLI locator (.ukit/storage/cli.json) missing or invalid - rerun ukit install');
+  } else if (!(await pathExists(loc.bin)) || !(await pathExists(loc.node))) {
+    lines.push('WARN episode CLI locator points at a missing node/bin - rerun ukit install');
+  } else if (runtimeVersion && older(loc.version, runtimeVersion)) {
+    lines.push(`WARN episode CLI locator is stale (cli.json ${loc.version} < runtime ${runtimeVersion}) - rerun ukit install`);
+  }
+  const state = await readJson(path.join('.ukit', 'storage', 'learning', 'episode-cli.json'));
+  if (state && state.ok === false && state.reason) lines.push(`WARN episodes not written by hooks: ${state.reason} (${state.at ?? 'unknown time'})`);
+  const last = await readJson(path.join('.ukit', 'storage', 'learning', 'episode-start-result.json'));
+  if (last) {
+    if (last.ok === true) lines.push(`episode start trigger: last run ok (recorded=${last.recorded} skipped=${last.skipped} failed=${last.failed}) at ${last.at}`);
+    else if (last.ok === false) lines.push(`WARN episode start trigger: last run failed - ${last.reason} (${last.at})`);
+    else lines.push(`WARN episode start trigger: last worker never finished (started ${last.at})`);
+  }
+  return lines;
+}
+
 function printCodexSurfaceSection(surface) {
   const mark = (v) => (v ? '✓' : '✗');
   console.log('[UKit] Codex surface checks (advisory — never affects exit code):');
@@ -778,6 +811,14 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   // what is on disk and what the manifests record. Advisory only — it never
   // enters `checks` or `projectChecks` and cannot move the exit code.
   printCodexSurfaceSection(await inspectCodexSurface({ projectRoot, packageRoot }));
+
+  // 3.5.4 — episode CLI locator. Advisory: a missing/stale cli.json makes episode hooks
+  // fall back to a PATH `ukit` (refused when older than the runtime).
+  if (installMeta) {
+    for (const line of await inspectEpisodeCli({ projectRoot, runtimeVersion: installMeta.version })) {
+      console.log(`[UKit] ${line}`);
+    }
+  }
 
 
   // TASK-C85-014 (BL-014) — verification-map recipe check. Advisory only:

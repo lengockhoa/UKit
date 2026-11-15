@@ -53,12 +53,15 @@ if (!query && !symbolQuery) {
       query,
       limit: effectiveLimit,
     });
+  // The status rides on the array as a non-enumerable prop, so the cache stores it explicitly.
+  const contentLaneTruncated = cached ? (cached.contentLaneTruncated ?? []) : [...(results.contentLaneTruncated ?? [])];
 
   if (!cached) {
     await writeRecentCacheEntry(cachePath, {
       requestKey,
       updatedAt: Date.now(),
       result: results,
+      contentLaneTruncated,
     }, {
       maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
     });
@@ -71,6 +74,7 @@ if (!query && !symbolQuery) {
 
   if (existingResults.length === 0) {
     console.log('[ukit:index:query] no matches');
+    printContentLaneNotice(contentLaneTruncated);
   } else {
     console.log(`[ukit:index:query] top ${existingResults.length} matches for: ${query}`);
     for (const [idx, item] of existingResults.entries()) {
@@ -82,9 +86,10 @@ if (!query && !symbolQuery) {
         console.log(`   reasons: ${item.reasons.join(', ')}`);
       }
       if (showOutline && idx < OUTLINE_TOP_FILES_LIMIT) {
-        await printOutlineForFile(rootDir, item.filePath);
+        await printOutlineForFile(rootDir, item.filePath, indexCore.queryMatchedSymbolNames?.(item) ?? null);
       }
     }
+    printContentLaneNotice(contentLaneTruncated);
   }
 }
 
@@ -95,6 +100,12 @@ catch (error) {
   if (fallbackRows === null) {
     console.error(error && error.message ? error.message : error);
     process.exit(1);
+  }
+}
+
+function printContentLaneNotice(truncated) {
+  if (Array.isArray(truncated) && truncated.length > 0) {
+    console.log(`content-lane: truncated (${truncated.join(',')}) — results may be incomplete`);
   }
 }
 
@@ -177,11 +188,11 @@ async function fileExists(absolutePath) {
   }
 }
 
-async function printOutlineForFile(root, filePath) {
+async function printOutlineForFile(root, filePath, focus = null) {
   if (typeof getFileOutline !== 'function') {
     return;
   }
-  const outline = await getFileOutline({ rootDir: root, filePath, limit: Infinity });
+  const outline = await getFileOutline({ rootDir: root, filePath, limit: Infinity, focus });
   if (outline.length === 0) {
     return;
   }

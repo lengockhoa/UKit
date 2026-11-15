@@ -255,6 +255,7 @@ describe('audit defect regressions', () => {
     } finally {
       spy.mockRestore();
     }
-    expect(output.join('\n')).toContain('episode (dry-run): Wrote: 0 file(s). Verify: not-run');
+    // No real project file in the receipts: nothing verifiable to record (no content-free episode).
+    expect(output.join('\n')).toContain('episode (dry-run): no successful write');
   });
 });

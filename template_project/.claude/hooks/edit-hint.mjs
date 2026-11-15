@@ -37,6 +37,34 @@ async function prune(dir, keep) {
   } catch { /* retention is best-effort */ }
 }
 
+function emit(text, p, env) {
+  if (!text) return NONE;
+  const omp = p.ukit_harness === 'omp' || env.UKIT_HARNESS === 'omp';
+  const stdout = omp
+    ? `${text}\n`
+    : `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } })}\n`;
+  return { code: 0, stdout, stderr: '' };
+}
+
+// null: not a memory source (fall through to the graph hint); '' clean; else one advisory line.
+async function memoryAdvisory(projectRoot, rel, config, signal) {
+  try {
+    const recall = await import('../ukit/runtime/memory-recall.mjs');
+    const entries = recall.normalizeMemorySources(config ?? {});
+    // Sync pre-check: no directory listing for edits that are not a memory source.
+    if (!recall.matchesMemorySource(entries, rel)) return null;
+    const sources = await recall.expandMemorySources(projectRoot, entries);
+    if (!sources.includes(rel)) return null;
+    const check = await import('../ukit/runtime/memory-check.mjs');
+    const res = await check.checkMemorySources(projectRoot, {
+      sources, engine: { tokenize: recall.tokenize, parseMarkdownBullets: recall.parseMarkdownBullets }, files: [rel],
+    });
+    return signal.aborted ? '' : check.formatCheckLine(res);
+  } catch {
+    return '';
+  }
+}
+
 async function hint(ctx, signal, commit) {
   const { payload: p = {}, projectRoot, env = {} } = ctx;
   if (env.UKIT_EDIT_HINTS === '0' || process.env.UKIT_EDIT_HINTS === '0') return NONE;
@@ -55,9 +83,42 @@ async function hint(ctx, signal, commit) {
   const task = typeof route?.taskInstanceId === 'string' && route.taskInstanceId ? route.taskInstanceId : session;
   const stateFile = path.join(projectRoot, '.ukit/storage/cache/edit-hints', `${session}.${safe(p.agent_id, 'main')}.json`);
   const prev = await readJson(stateFile);
+  const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   const st = prev && prev.task === task && Array.isArray(prev.seen)
-    ? { task, seen: prev.seen.filter((x) => typeof x === 'string'), shownMem: Array.isArray(prev.shownMem) ? prev.shownMem.filter((x) => typeof x === 'string') : [] }
-    : { task, seen: [], shownMem: [] };
+    ? { task, seen: strs(prev.seen), shownMem: strs(prev.shownMem), advised: strs(prev.advised) }
+    : { task, seen: [], shownMem: [], advised: [] };
+  const persist = async () => {
+    st.seen = st.seen.slice(-MAX_SEEN);
+    st.shownMem = st.shownMem.slice(-MAX_SEEN);
+    st.advised = st.advised.slice(-MAX_SEEN);
+    let body = JSON.stringify(st);
+    while (body.length > MAX_BYTES && st.seen.length > 1) {
+      st.seen.shift();
+      st.shownMem.shift();
+      st.advised.shift();
+      body = JSON.stringify(st);
+    }
+    try {
+      await fsp.mkdir(path.dirname(stateFile), { recursive: true });
+      const tmp = `${stateFile}.${process.pid}.tmp`;
+      await fsp.writeFile(tmp, body);
+      await fsp.rename(tmp, stateFile);
+    } catch { /* state is best-effort */ }
+    void prune(path.dirname(stateFile), path.basename(stateFile));
+  };
+  // 3.5.4: an edited memory source gets the checker's advisory line instead of a graph hint,
+  // once per task per finding (the line names file:line and the code), so a project that
+  // stays over the cap is not nagged on every edit.
+  if (/^docs\/.+\.md$/i.test(rel)) {
+    const advisory = await memoryAdvisory(projectRoot, rel, config, signal);
+    if (advisory !== null) {
+      if (!advisory || st.advised.includes(advisory) || signal.aborted) return NONE;
+      commit.on = true;
+      st.advised.push(advisory);
+      await persist();
+      return emit(advisory, p, env);
+    }
+  }
   if (st.seen.includes(rel)) return NONE;
 
   const lanes = await import('../ukit/runtime/memory-lanes.mjs');
@@ -74,21 +135,7 @@ async function hint(ctx, signal, commit) {
   commit.on = true;
   st.seen.push(rel);
   st.shownMem.push(...(out?.memoryIds || []));
-  st.seen = st.seen.slice(-MAX_SEEN);
-  st.shownMem = st.shownMem.slice(-MAX_SEEN);
-  let body = JSON.stringify(st);
-  while (body.length > MAX_BYTES && st.seen.length > 1) {
-    st.seen.shift();
-    st.shownMem.shift();
-    body = JSON.stringify(st);
-  }
-  try {
-    await fsp.mkdir(path.dirname(stateFile), { recursive: true });
-    const tmp = `${stateFile}.${process.pid}.tmp`;
-    await fsp.writeFile(tmp, body);
-    await fsp.rename(tmp, stateFile);
-  } catch { /* state is best-effort */ }
-  void prune(path.dirname(stateFile), path.basename(stateFile));
+  await persist();
 
   const text = typeof out?.text === 'string' ? out.text.trim() : '';
   if (!text) return NONE;

@@ -531,7 +531,14 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       maxArchivedSessions: 50,
       maxPatternCandidates: 50,
       redactSecrets: true,
-      sources: ['docs/MEMORY.md'],
+      // Capped core + every docs/memory/*.md detail file (3.5.4; one directory
+      // level, expanded by recallEngine.expandMemorySources). A missing directory
+      // contributes nothing, so a project with only docs/MEMORY.md behaves as before.
+      sources: ['docs/MEMORY.md', 'docs/memory/*.md'],
+      // Record write gate (3.5.4): 'strict' (default) = size cap, secrets, source
+      // evidence and near-duplicate checks on every non-generated record write;
+      // 'off' = no gate. scope user needs no file evidence. See writeGate.js.
+      writeGate: 'strict',
       editHints: { enabled: true, mirrors: [], ignoreMirrors: [], coChange: false },
     },
     validation: {
@@ -1194,6 +1201,9 @@ export function validateRuntimeConfig(config) {
       && (!Array.isArray(config.memory.sources)
         || config.memory.sources.some((entry) => typeof entry !== 'string'))) {
       errors.push('memory.sources must be an array of relative .md paths.');
+    }
+    if (config.memory.writeGate !== undefined && !['strict', 'off', false].includes(config.memory.writeGate)) {
+      errors.push('memory.writeGate must be "strict" or "off".');
     }
   }
 

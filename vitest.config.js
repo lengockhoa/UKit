@@ -39,6 +39,11 @@ export default defineConfig({
       // spawn hooks against the real root, or inherit CLAUDE_PROJECT_DIR, would pollute it).
       // Only this exact root is denied; tests using temp project roots still write telemetry.
       UKIT_TELEMETRY_DENY_ROOT: import.meta.dirname,
+      // route-task.mjs launches detached background workers (self-improve pass, episode start)
+      // that keep writing under `<project>/.ukit/storage/learning` after route-task returns; a
+      // test teardown removing its temp project then races them (ENOTEMPTY). Off for the suite;
+      // tests of the trigger itself delete it from the child env they spawn.
+      UKIT_SELF_IMPROVE: '0',
     },
     // P0 test isolation: every worker gets a throwaway HOME (tests/helpers/testHomeIsolation.mjs)
     // so installer/pipeline tests can never seed the developer's real ~/.ukit.

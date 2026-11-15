@@ -54,6 +54,23 @@ async function threeTasks({ secret = '' } = {}) {
   await receipt({ kind: 'write', success: true, toolName: 'Edit', file: path.join(root, 'src/parse.js') });
 }
 
+describe('a vanished project is never recreated by a background episode run (M8)', () => {
+  it('start mode against a root with no .ukit/storage creates nothing and does not throw', async () => {
+    const gone = path.join(root, 'deleted-project');
+    const res = await backfillEpisodes(gone, { homeDir: home, spoolsOnly: true });
+    expect(res).toMatchObject({ recorded: 0, reason: 'project gone' });
+    await expect(fs.stat(gone)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('a project whose storage was removed after ledgers existed records nothing and is not recreated', async () => {
+    await threeTasks();
+    await fs.rm(path.join(root, '.ukit', 'storage'), { recursive: true, force: true });
+    const res = await backfillEpisodes(root, { homeDir: home, spoolsOnly: true });
+    expect(res).toMatchObject({ recorded: 0, reason: 'project gone' });
+    await expect(fs.stat(path.join(root, '.ukit', 'storage'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+});
+
 describe('per-task episodes via the ledger spool', () => {
   it('three tasks (two with writes) yield exactly two episodes with their own prompt and files; rerun adds none', async () => {
     await threeTasks();
@@ -77,6 +94,79 @@ describe('per-task episodes via the ledger spool', () => {
     const again = await backfillEpisodes(root, { homeDir: home, idleMs: 0, now: Date.now() + 1000 });
     expect(again.recorded).toBe(0);
     expect(await queryRecords(root, { type: 'episode', homeDir: home })).toHaveLength(2);
+  });
+
+  it('spoolsOnly: a live (non-idle) ledger records its finished tasks, never its open task; repeat is a no-op', async () => {
+    await threeTasks();
+    const first = await backfillEpisodes(root, { homeDir: home, spoolsOnly: true });
+    expect(first.recorded).toBe(1);
+    const eps = await queryRecords(root, { type: 'episode', homeDir: home });
+    expect(eps.map((e) => e.meta.taskInstanceId)).toEqual(['task-1']);
+    expect((await backfillEpisodes(root, { homeDir: home, spoolsOnly: true })).recorded).toBe(0);
+    // The default (end-of-session style) pass still skips the live ledger entirely.
+    expect((await backfillEpisodes(root, { homeDir: home })).recorded).toBe(0);
+  });
+
+  async function seedLedger(name, ledgerBody, ageMs) {
+    await fs.mkdir(ledgerDir(), { recursive: true });
+    const file = path.join(ledgerDir(), name);
+    await fs.writeFile(file, JSON.stringify(ledgerBody));
+    const t = new Date(Date.now() - ageMs);
+    await fs.utimes(file, t, t);
+  }
+  const wr = (file) => ({ kind: 'write', success: true, toolName: 'Edit', file });
+
+  it('spoolsOnly on a store shaped like a long project: ended-session ledgers, live spool, pseudo-path-only tasks', async () => {
+    await threeTasks(); // live session: task-1 spooled, task-3 open
+    const HOUR = 3_600_000;
+    // ended sessions that never saw a SessionEnd (idle for hours): a real write, and a task-less one
+    await seedLedger('ended-a.json', { sessionId: 'ended-a', taskInstanceId: 'task-a', taskPrompt: 'old fix', writeSucceeded: true, receipts: [wr(path.join(root, 'src/old.js'))] }, 5 * HOUR);
+    await seedLedger('ended-b.json', { sessionId: 'ended-b', writeSucceeded: true, receipts: [wr('src/legacy.js')] }, 6 * HOUR);
+    // writes only to pseudo targets / outside the project: must be `empty`, never a content-free record
+    await seedLedger('ended-c.json', { sessionId: 'ended-c', taskInstanceId: 'task-c', writeSucceeded: true, receipts: [wr('agent:/Main'), wr('/elsewhere/outside.js')] }, 7 * HOUR);
+
+    const res = await backfillEpisodes(root, { homeDir: home, spoolsOnly: true });
+    const eps = await queryRecords(root, { type: 'episode', homeDir: home });
+    const byKey = Object.fromEntries(eps.map((e) => [e.meta.taskKey, e]));
+    expect(Object.keys(byKey).sort()).toEqual([
+      'ended-a.json#task-a', 'ended-b.json', `${SESSION}.json#task-1`,
+    ].sort());
+    expect(byKey['ended-a.json#task-a'].text).toContain('Wrote: src/old.js');
+    expect(eps.every((e) => e.evidence.some((v) => v.kind === 'file'))).toBe(true);
+    expect(eps.some((e) => e.meta.taskInstanceId === 'task-3')).toBe(false); // the open task
+    expect(res.failed).toBe(0);
+    expect((await backfillEpisodes(root, { homeDir: home, spoolsOnly: true })).recorded).toBe(0);
+  });
+
+  it('spoolsOnly bounds the writes per run, newest first, and finishes on the next run', async () => {
+    const HOUR = 3_600_000;
+    for (let i = 0; i < 5; i += 1) {
+      await seedLedger(`old-${i}.json`, { sessionId: `old-${i}`, taskInstanceId: `t${i}`, writeSucceeded: true, receipts: [wr(path.join(root, `src/f${i}.js`))] }, (i + 2) * HOUR);
+    }
+    expect((await backfillEpisodes(root, { homeDir: home, spoolsOnly: true, limit: 2 })).recorded).toBe(2);
+    expect((await queryRecords(root, { type: 'episode', homeDir: home })).map((e) => e.meta.ledgerKey).sort())
+      .toEqual(['old-0.json', 'old-1.json']);
+    expect((await backfillEpisodes(root, { homeDir: home, spoolsOnly: true, limit: 10 })).recorded).toBe(3);
+  });
+
+  it('a receipt spelled through a symlinked root (macOS /var vs /private/var) still counts as a project file', async () => {
+    const link = `${root}-link`;
+    await fs.symlink(root, link);
+    try {
+      await seedLedger('via-link.json', { sessionId: 'via-link', taskInstanceId: 'tl', writeSucceeded: true, receipts: [wr(path.join(link, 'src/linked.js'))] }, 5 * 3_600_000);
+      expect((await backfillEpisodes(root, { homeDir: home })).recorded).toBe(1);
+      const [e] = await queryRecords(root, { type: 'episode', homeDir: home });
+      expect(e.text).toContain('Wrote: src/linked.js');
+    } finally {
+      await fs.unlink(link);
+    }
+  });
+
+  it('a task whose writes are all pseudo/outside-project paths is empty: no record', async () => {
+    await seedLedger('only-pseudo.json', { sessionId: 'only-pseudo', taskInstanceId: 'tp', writeSucceeded: true, receipts: [wr('bash-workspace:abc:def'), wr('/tmp/elsewhere.txt')] }, 5 * 3_600_000);
+    const res = await backfillEpisodes(root, { homeDir: home });
+    expect(res.recorded).toBe(0);
+    expect(await queryRecords(root, { type: 'episode', homeDir: home })).toHaveLength(0);
   });
 
   it('consumes a spool whose ledger file was evicted, honouring the idle rule on the spool mtime', async () => {

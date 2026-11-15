@@ -1682,6 +1682,8 @@ function computeSignature(content, lineStartIndex) {
   return `${collapsed.slice(0, 199)}…`;
 }
 
+const CLASS_METHOD_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'with', 'constructor', 'super']);
+
 export function extractSymbols(filePath, content) {
   const symbols = [];
   const lineStarts = computeLineStarts(content);
@@ -1749,6 +1751,30 @@ export function extractSymbols(filePath, content) {
   addMatches(/defineOptions\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
   addMatches(/defineComponent\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
   addMatches(/export\s+default\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
+
+  // Unexported declarations (3.5.4). Line-anchored, so `export function` / `export class`
+  // (indexed above as exported) never double-count. Local types rank below exported ones.
+  addMatches(/^[ \t]*(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*[(<]/gm, 'local-function');
+  addMatches(/^[ \t]*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?function\b/gm, 'callable');
+  addMatches(/^[ \t]*(?:abstract\s+)?class\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'local-class');
+  if (/\.(?:ts|tsx|mts|cts|vue)$/.test(filePath)) {
+    addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?(?:const\s+)?(?:interface|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'type');
+    addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^=\n]*>)?\s*=/gm, 'type');
+  }
+  // Class methods: indented `name(args) {` lines inside a balanced class body.
+  for (const classMatch of content.matchAll(/(?:^|[^\w$.])class\s+[A-Za-z_$][A-Za-z0-9_$]*(?:\s+extends\s+[\w$.]+(?:\([^)]*\))?)?\s*\{/g)) {
+    const bodyStart = classMatch.index + classMatch[0].length;
+    const classBody = sliceBalancedBlock(content, bodyStart);
+    if (!classBody) {
+      continue;
+    }
+    for (const methodMatch of classBody.matchAll(/^[ \t]+(?:(?:static|async|get|set)\s+)*\*?\s*(#?[A-Za-z_$][A-Za-z0-9_$]*)\s*\([^()]*\)\s*\{/gm)) {
+      if (CLASS_METHOD_SKIP.has(methodMatch[1])) {
+        continue;
+      }
+      addSymbol(methodMatch[1], 'method', bodyStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]));
+    }
+  }
 
   // Global-registered frontend functions: reachable from anywhere without an
   // import edge, so impact analysis must treat them as verified dependencies.

@@ -10,6 +10,7 @@
 // differ, and Codex has no stop event at all.
 
 import fs from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 
 import { loadRecords } from './storeV2.js';
@@ -60,6 +61,24 @@ const LINE_MAX = 160;
 
 const oneLine = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
+// Orchestrator envelopes that precede the real task: `[ukit-task <id>]`, a bare leading
+// `TASK-xxx:` tag, "Complete assignment thoroughly:". Stripped (repeatedly) BEFORE the length
+// cut so the stored summary carries the actual task. A prompt that is only boilerplate is kept.
+const BOILERPLATE_PREFIX_RES = [
+  /^\[ukit-task[^\]]*\]\s*/i,
+  /^(?:TASK|C\d+)-[A-Za-z0-9-]*\s*[:\-–]\s+/,
+  /^complete assignment thoroughly\s*[:.\-–]?\s*/i,
+];
+export function stripPromptBoilerplate(value) {
+  let text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  for (let guard = 0; guard < 8; guard += 1) {
+    const next = BOILERPLATE_PREFIX_RES.reduce((acc, re) => acc.replace(re, ''), text);
+    if (next === text) break;
+    text = next;
+  }
+  return text || String(value ?? '').replace(/\s+/g, ' ').trim();
+}
+
 export async function readRouteState(projectRoot, sessionKey) {
   if (!sessionKey) return null;
   return readJsonIfExists(path.join(
@@ -71,10 +90,50 @@ export async function readRouteState(projectRoot, sessionKey) {
 // project (keeps home-directory paths out of the store).
 function relativeWritten(projectRoot, file) {
   if (typeof file !== 'string' || !file.trim()) return null;
+  // Ledger receipts also carry pseudo targets (`agent:/Main`, `bash-workspace:<h>:<h>`):
+  // a scheme-like prefix (2+ chars, so a Windows drive letter still passes) is not a file.
+  if (/^[A-Za-z][A-Za-z0-9._-]+:/.test(file.trim())) return null;
   const abs = path.isAbsolute(file) ? file : path.join(projectRoot, file);
-  const rel = path.relative(projectRoot, abs);
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
-  return rel.split(path.sep).join('/');
+  // A receipt may hold the unresolved spelling of the root (macOS /var vs /private/var,
+  // symlinked checkouts) while the CLI runs from the resolved one: accept either.
+  const candidates = [abs];
+  const resolved = realpathLoose(abs);
+  if (resolved !== abs) candidates.push(resolved);
+  for (const root of rootSpellings(projectRoot)) {
+    for (const candidate of candidates) {
+      const rel = path.relative(root, candidate);
+      if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return rel.split(path.sep).join('/');
+    }
+  }
+  return null;
+}
+
+// realpath of the nearest existing ancestor + the unresolved tail (the file may be gone).
+function realpathLoose(file) {
+  let head = file;
+  let tail = '';
+  for (let i = 0; i < 64; i += 1) {
+    try { return path.join(realpathSync(head), tail); } catch { /* climb */ }
+    const parent = path.dirname(head);
+    if (parent === head) return file;
+    tail = tail ? path.join(path.basename(head), tail) : path.basename(head);
+    head = parent;
+  }
+  return file;
+}
+
+const rootSpellingCache = new Map();
+function rootSpellings(projectRoot) {
+  let spellings = rootSpellingCache.get(projectRoot);
+  if (!spellings) {
+    spellings = [projectRoot];
+    try {
+      const real = realpathSync(projectRoot);
+      if (real !== projectRoot) spellings.push(real);
+    } catch { /* root vanished: the literal spelling is all there is */ }
+    rootSpellingCache.set(projectRoot, spellings);
+  }
+  return spellings;
 }
 
 // Strips a leading `cd <root>;|&&` and rewrites remaining occurrences of the
@@ -108,6 +167,9 @@ export function buildEpisode(ledger, { routeState = null, projectRoot = '' } = {
     const rel = relativeWritten(projectRoot, r.file);
     if (rel && !files.includes(rel)) files.push(rel);
   }
+  // No real project file (only pseudo targets or paths outside the project): nothing
+  // verifiable to remember. A content-free record would only crowd the store.
+  if (files.length === 0) return null;
   const verifications = receipts.filter((r) => r.kind === 'verification');
   const lastVerification = verifications.length > 0 ? verifications[verifications.length - 1] : null;
   const command = oneLine(normalizeCommand(lastVerification?.command, projectRoot), LINE_MAX) || null;
@@ -130,8 +192,10 @@ export function buildEpisode(ledger, { routeState = null, projectRoot = '' } = {
     && routeState.taskInstanceId === ledger.taskInstanceId;
   const legacyMatch = routeState && !ledger.taskInstanceId && !routeState.taskInstanceId;
   const task = oneLine(
-    ledger.taskPrompt
-      ?? (provenMatch || legacyMatch ? routeState?.routingContext?.lastExplicitUserPromptText : ''),
+    stripPromptBoilerplate(
+      ledger.taskPrompt
+        ?? (provenMatch || legacyMatch ? routeState?.routingContext?.lastExplicitUserPromptText : ''),
+    ),
     PROMPT_MAX,
   );
 
@@ -276,23 +340,54 @@ export async function backfillEpisodes(projectRoot, {
   idleMs = 10 * 60 * 1000,
   limit = 50,
   now = Date.now(),
+  // Start-trigger mode (3.5.4): a ledger that is not idle belongs to an open session.
+  // Its finished tasks (the spool) are recorded; its live task never is.
+  spoolsOnly = false,
 } = {}) {
   const summary = { scanned: 0, recorded: 0, skipped: 0, failed: 0 };
   try {
     if (config?.memoryV2?.enabled === false || config?.learning?.episodes?.autoWrite === false) {
       return { ...summary, reason: 'disabled' };
     }
+    // A deleted project must stay deleted: every store write below uses recursive mkdir, so
+    // refuse up front and re-check between ledgers (a background run outlives its project).
+    const storageDir = path.join(projectRoot, '.ukit', 'storage');
+    const storageExists = async () => { try { await fs.stat(storageDir); return true; } catch { return false; } };
+    if (!(await storageExists())) return { ...summary, reason: 'project gone' };
     const dir = path.join(projectRoot, LEDGER_DIR_REL);
-    const names = await listLedgerFiles(dir, limit);
+    // Start mode scans deeper than `limit` (already-recorded ledgers are free) and bounds the
+    // WRITE work instead, so ledgers beyond the newest `limit` are reached on later runs.
+    const names = await listLedgerFiles(dir, spoolsOnly ? Math.max(limit, 400) : limit);
+    let writeBudget = limit;
     const existingKeys = recordedEpisodeKeys(await loadRecords(projectRoot, { homeDir }));
     const projectId = (await detectProjectContext(projectRoot, { homeDir })).project.name;
     for (const name of names) {
+      if (spoolsOnly && writeBudget <= 0) break;
+      if (summary.scanned > 0 && !(await storageExists())) { summary.reason = 'project gone'; break; }
       summary.scanned += 1;
       let stat;
       try { stat = await fs.stat(path.join(dir, name)); } catch { summary.skipped += 1; continue; }
-      if (now - stat.mtimeMs < idleMs) { summary.skipped += 1; continue; }
+      const live = now - stat.mtimeMs < idleMs;
+      const before = summary.recorded;
+      try {
+      if (live && !spoolsOnly) { summary.skipped += 1; continue; }
       const ledger = await readJsonIfExists(path.join(dir, name));
       if (!ledger) { summary.skipped += 1; continue; }
+      if (live) {
+        let any = false;
+        for (const entry of await readSpool(projectRoot, name)) {
+          if (entry.taskInstanceId === ledger.taskInstanceId) continue;
+          any = true;
+          const res = await writeTaskEpisode(projectRoot, {
+            ledger: entry, ledgerKey: name, config, homeDir, projectId, existingKeys,
+          });
+          if (res.status === 'recorded') summary.recorded += 1;
+          else if (res.status === 'duplicate' || res.status === 'empty') summary.skipped += 1;
+          else summary.failed += 1;
+        }
+        if (!any) summary.skipped += 1;
+        continue;
+      }
       const res = await writeEpisode(projectRoot, {
         ledger, ledgerKey: name, config, homeDir, projectId, existingKeys,
       });
@@ -300,10 +395,14 @@ export async function backfillEpisodes(projectRoot, {
       if (res.status === 'recorded') summary.recorded += 1;
       else if (res.status === 'duplicate' || res.status === 'empty') summary.skipped += 1;
       else summary.failed += 1;
+      } finally {
+        writeBudget -= summary.recorded - before;
+      }
     }
     // Orphan spools: the ledger file was evicted by the dir sweep but its spool
     // survived. Same dedupe keys, same idle rule (on the spool's mtime).
     let dirNames = [];
+    if (summary.reason === 'project gone' || !(await storageExists())) return { ...summary, reason: 'project gone' };
     try { dirNames = await fs.readdir(dir); } catch { /* none */ }
     const present = new Set(dirNames);
     for (const spoolName of dirNames) {

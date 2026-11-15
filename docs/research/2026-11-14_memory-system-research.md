@@ -261,6 +261,15 @@ I-g (inverted index lưu đĩa) chỉ làm khi đo thấy cần ở repo lớn; 
 - Co-change: đạt một phần. Xếp hạng test theo co-change tăng recall theo commit 0,39 → 0,43, nhưng recall theo từng file nguồn chỉ 0,06 → 0,07 (trần 0,24). Dòng "thường đổi cùng" có precision 0,51 nhưng nửa lịch sử cũ chỉ 0,27 nên để tắt mặc định.
 - RRF đủ lane: không đạt. RRF đã dùng cho gợi ý lúc edit; lane neo code trên đường recall đã thử và gỡ (9 → 11/12 câu mới, nhưng abstention 2/4 và hook chậm thêm 8–10 ms ở trung vị). Thử lại sau khi ngưỡng trả rỗng của BM25 xử lý được câu hỏi nêu tên file.
 
+### Kết quả 3.5.4 so với gate (2026-11-15)
+
+- Độ phủ symbol: đạt. Khai báo hàm dưới `src/` mà index biết từ 32,5% lên 99,9% (2.334/2.336). Nhóm symbol không export 8,3/16,7 → 100/100.
+- Lane nội dung: đạt. Nhóm chuỗi lỗi 40/50 → 90/100; kết quả giống nhau qua ba lần chạy. Toàn bộ gold: vị trí 1 từ 61,2% lên 86,6%, top 3 từ 65,7% lên 92,5%; không nhóm nào giảm. Chi phí: `symbols.json` 1,06 → 2,32 MB, build đầy đủ 1,30 → 1,45 s; gói npm trong ngân sách.
+- Cổng ghi: đạt một phần. Các lệnh ghi qua CLI (`--user add/update`, `v2 promote/stale`, `propose`) từ chối bản quá dài, có secret, trùng; record dự án cần bằng chứng. Không có lệnh ghi record dự án riêng cho agent; đường ghi thật là sửa markdown, được `ukit memory check` kiểm chứ không chặn.
+- Lõi có trần: đạt. `docs/MEMORY.md` 92 dòng / 9,2 KB (trần 150 / 12 KB), chi tiết ở `docs/memory/`. Đầu ra recall giảm 14% với cùng kết quả gold (37/38, 10/10).
+- Observation: cơ chế có, giá trị chưa đo được. 37 episode thật cho 0 đề xuất ở ngưỡng 3, 2 đề xuất đúng ở ngưỡng 2.
+- Phát hiện thêm: episode tích lũy làm một câu không có đáp án trả về kết quả sai; đã thêm ngưỡng phủ câu hỏi cho episode.
+
 ## 7. Chưa kiểm chứng
 
 - Con số benchmark của Hindsight (chưa mở paper gốc).

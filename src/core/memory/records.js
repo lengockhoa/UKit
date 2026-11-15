@@ -8,6 +8,7 @@ export const RECORD_TYPES = Object.freeze([
   'derived_fact',
   'episode',
   'procedure',
+  'observation',
 ]);
 
 export const RECORD_SCOPES = Object.freeze([
@@ -64,6 +65,27 @@ const RECORD_ID_RE = /^(mem_[0-9a-f]{12}|v1-[0-9a-f]{40})$/;
 
 function newId() {
   return `mem_${crypto.randomBytes(6).toString('hex')}`;
+}
+
+// 3.5.4: an observation is a consolidated note backed by >= 2 distinct episodes.
+// Structural check only (no store lookup); existence is validateObservation's job.
+export const MIN_OBSERVATION_EVIDENCE = 2;
+export function observationEvidenceErrors(record) {
+  const ev = record?.meta?.evidence;
+  if (!ev || typeof ev !== 'object' || Array.isArray(ev) || !Array.isArray(ev.episodes)) {
+    return ['observation requires meta.evidence = { episodes: [ids], count }'];
+  }
+  const errors = [];
+  const ids = ev.episodes;
+  if (ids.some((id) => typeof id !== 'string' || !RECORD_ID_RE.test(id))) {
+    errors.push('observation evidence episodes must be record ids');
+  }
+  const distinct = new Set(ids).size;
+  if (distinct < MIN_OBSERVATION_EVIDENCE) {
+    errors.push(`observation needs at least ${MIN_OBSERVATION_EVIDENCE} distinct evidence episodes`);
+  }
+  if (ev.count !== distinct) errors.push('observation evidence count must equal the distinct episode count');
+  return errors;
 }
 
 /**
@@ -147,6 +169,7 @@ export function validateRecord(record) {
       }
     }
   }
+  if (record.type === 'observation') errors.push(...observationEvidenceErrors(record));
   if (record.valid_from != null
       && (typeof record.valid_from !== 'number' || !Number.isFinite(record.valid_from))) {
     errors.push('valid_from must be epoch ms | null');

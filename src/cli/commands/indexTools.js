@@ -8,7 +8,7 @@ import {
 import { resolveContext } from '../../index/resolveContext.js';
 import { deriveVerificationPlan } from '../../index/verificationPlan.js';
 import { deriveTaskRoute } from '../../index/taskRouting.js';
-import { queryCodeIndex, getFileOutline } from '../../index/queryIndex.js';
+import { queryCodeIndex, getFileOutline, queryMatchedSymbolNames } from '../../index/queryIndex.js';
 import { triageBug } from '../../bug/triageBug.js';
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
@@ -72,8 +72,13 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
       limit: Number.isNaN(limit) ? 5 : limit,
     });
 
+    const contentLaneNotice = results.contentLaneTruncated?.length
+      ? `content-lane: truncated (${results.contentLaneTruncated.join(',')}) — results may be incomplete`
+      : null;
+
     if (results.length === 0) {
       console.log('[UKit] No index matches found.');
+      if (contentLaneNotice) console.log(contentLaneNotice);
       return;
     }
 
@@ -88,9 +93,10 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
         console.log(`   reasons: ${item.reasons.join(', ')}`);
       }
       if (showOutline && idx < OUTLINE_TOP_FILES_LIMIT) {
-        await printOutlineForFile(projectRoot, item.filePath);
+        await printOutlineForFile(projectRoot, item.filePath, queryMatchedSymbolNames(item));
       }
     }
+    if (contentLaneNotice) console.log(contentLaneNotice);
     return;
   }
 
@@ -418,8 +424,8 @@ async function refreshIndexIfStale(rootDir) {
   return true;
 }
 
-async function printOutlineForFile(rootDir, filePath) {
-  const outline = await getFileOutline({ rootDir, filePath, limit: Infinity });
+async function printOutlineForFile(rootDir, filePath, focus = null) {
+  const outline = await getFileOutline({ rootDir, filePath, limit: Infinity, focus });
   if (outline.length === 0) {
     return;
   }

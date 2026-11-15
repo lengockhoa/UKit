@@ -10,6 +10,7 @@ import {
   buildEpisode,
   writeEpisode,
   backfillEpisodes,
+  stripPromptBoilerplate,
 } from '../../src/core/memory/episodes.js';
 import { queryRecords } from '../../src/core/memory/storeV2.js';
 
@@ -45,7 +46,7 @@ function ledgerFixture(overrides = {}) {
     writeAttempted: true,
     verificationAttempted: true,
     verificationSucceeded: true,
-    receipts: [{ ts: 1, kind: 'write', success: true, command: 'yarn test src/x.js' }],
+    receipts: [{ ts: 1, kind: 'write', success: true, file: 'src/x.js', command: 'yarn test src/x.js' }],
     ...overrides,
   };
 }
@@ -108,6 +109,26 @@ describe('episodeText / buildEpisode', () => {
     taskInstanceId, routingContext: { lastExplicitUserPromptText: prompt },
   });
 
+  it('strips orchestrator boilerplate before the length cut so the text carries the real task', () => {
+    const cases = [
+      ['Complete assignment thoroughly: Restart TASK-C101-003 implementation using test-first RED', 'Task: Restart TASK-C101-003 implementation using test-first RED'],
+      ['[ukit-task task-710ec25213f313e6ce9eb60f3712419c] Root-spelling fix please', 'Task: Root-spelling fix please'],
+      ['[ukit-task task-abc] Complete assignment thoroughly: Own and finish X', 'Task: Own and finish X'],
+      ['TASK-C101-003: tidy the docs', 'Task: tidy the docs'],
+      ['khi hoàn thành xong cũng phải dọn dẹp sạch bộ docs nhé', 'Task: khi hoàn thành xong cũng phải dọn dẹp sạch bộ docs nhé'],
+    ];
+    for (const [prompt, expected] of cases) {
+      const text = episodeText(contentLedger(), 'sess-a', { routeState: route(prompt), projectRoot: tmpDir });
+      expect(text.startsWith(expected), `${prompt} -> ${text.slice(0, 90)}`).toBe(true);
+    }
+    // a long boilerplate prefix no longer eats the 240-char budget
+    const long = `Complete assignment thoroughly: ${'x'.repeat(230)}`;
+    const text = episodeText(contentLedger(), 'sess-a', { routeState: route(long), projectRoot: tmpDir });
+    expect(text).toContain('x'.repeat(230));
+    // boilerplate-only prompt is kept rather than blanked
+    expect(stripPromptBoilerplate('Complete assignment thoroughly:')).toBe('Complete assignment thoroughly:');
+  });
+
   it('carries task, written files, verify result and command', () => {
     const text = episodeText(contentLedger(), 'sess-a', { routeState: route('fix the parser bug'), projectRoot: tmpDir });
     expect(text).toContain('Task: fix the parser bug');
@@ -115,6 +136,20 @@ describe('episodeText / buildEpisode', () => {
     expect(text).not.toContain('failed.js');
     expect(text).toContain('Verify: ok via yarn vitest run tests/a.test.js');
     expect(text).not.toContain('Unfinished');
+  });
+
+  it('lists only real project-relative files, never pseudo targets like agent:/Main or bash-workspace:<hash>', () => {
+    const built = buildEpisode(contentLedger({
+      receipts: [
+        { ts: 1, kind: 'write', success: true, file: path.join(tmpDir, 'src/a.js') },
+        { ts: 2, kind: 'write', success: true, file: 'agent:/Main' },
+        { ts: 3, kind: 'write', success: true, file: 'bash-workspace:7190c996060b:e3b0c44298fc1c14' },
+        { ts: 4, kind: 'write', success: true, file: 'docs/AI_HANDOFF/tasks/TASK-1.md' },
+      ],
+    }), { projectRoot: tmpDir });
+    expect(built.files).toEqual(['src/a.js', 'docs/AI_HANDOFF/tasks/TASK-1.md']);
+    expect(built.text).not.toContain('agent:/Main');
+    expect(built.text).not.toContain('bash-workspace');
   });
 
   it('normalises the project root out of the verification command', () => {

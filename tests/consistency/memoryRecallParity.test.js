@@ -98,7 +98,7 @@ describe('memory recall engine parity + behaviour', () => {
   });
 
   it('normalizes memory.sources (default, traversal, non-md)', () => {
-    expect(src.normalizeMemorySources({})).toEqual(['docs/MEMORY.md']);
+    expect(src.normalizeMemorySources({})).toEqual(['docs/MEMORY.md', 'docs/memory/*.md']);
     expect(src.normalizeMemorySources({ memory: { sources: ['a.md', '../x.md', '/abs.md', 'n.txt', 'a.md', 'b/c.md'] } }))
       .toEqual(['a.md', 'b/c.md']);
   });

@@ -85,7 +85,7 @@ export const HOOK_EVENT_MAP = {
   // owns the mandate-first lead (TASK-042 contract); the emit is advisory,
   // <250ms, and writes the session's `execution.started` record after the
   // context-producing scripts.
-  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'observability-emit.mjs'],
+  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'observability-emit.mjs', 'session-episode-start.mjs'],
   // TASK-002 (cycle 45): omp emits `session_stop` (no `session_end`); the chain
   // runs only on RELEASED stops inside runSessionStop — never on blocked or
   // dedupe-skipped stops, since `ukit memory episode` dedupes on meta.ledgerKey
@@ -184,6 +184,7 @@ export const ADVISORY_SCRIPTS = new Set([
   // TASK-003 (FR-003): session-start emit step, advisory — a telemetry fault
   // can never block or delay session start.
   'observability-emit.mjs',
+  'session-episode-start.mjs',
 ]);
 
 function classifyFailure(scriptName) {

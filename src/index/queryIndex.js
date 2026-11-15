@@ -53,7 +53,8 @@ function safeSchemaArtifact(artifact) {
   return normalized.schemaVersion === INDEX_SCHEMA_VERSION ? normalized : { items: [] };
 }
 
-export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5 } = {}) {
+// contentLane=false skips the error-string content search (context-resolution paths never pay for it).
+export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5, contentLane = true } = {}) {
   const normalizedQuery = String(query ?? '').trim();
   if (!normalizedQuery) {
     return [];
@@ -73,6 +74,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
     rootDir: absoluteRoot,
     query: normalizedQuery,
     limit,
+    contentLane,
   });
   if (QUERY_RESULT_CACHE.has(queryCacheKey)) {
     return QUERY_RESULT_CACHE.get(queryCacheKey);
@@ -107,8 +109,51 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
       }
     }
 
+    // Content lane: a message-like query with no confident symbol/path hit also searches
+    // file contents through the existing bounded fallback search. It only adds a bounded
+    // bonus, so it can never displace a confident hit (those skip the lane entirely).
+    let bestDirect = 0;
+    let contentLaneRan = false;
+    let contentCutShort = [];
+    for (const entry of directScores.values()) {
+      bestDirect = Math.max(bestDirect, entry.score);
+    }
+    if (contentLane && bestDirect < CONTENT_LANE_CONFIDENT_SCORE && queryDescriptor.tokens.size >= CONTENT_LANE_MIN_TOKENS && looksLikeLiteralMessage(normalizedQuery)) {
+      contentLaneRan = true;
+      // A literal message sits on one source line: every query token must share the matched
+      // line, otherwise this is a scattered token hit, not the message. The scan order and the
+      // count/byte caps are functions of the index and file contents only (never of load or of
+      // ripgrep being installed); wall-clock is a safety cap that reports 'time-budget'.
+      const messageTokens = [...new Set(normalizeIdentifierTokens(queryDescriptor.rawLower))];
+      let lineHits = [];
+      try {
+        const ordered = rankContentLaneFiles({
+          files, searchDescriptorsByFile, tokenWeights, queryTokens: queryDescriptor.tokens, includeLikelyTestFiles,
+        });
+        const scan = await scanContentLane({ absoluteRoot, ordered, tokens: messageTokens, limit: CONTENT_LANE_LIMIT });
+        lineHits = scan.hits;
+        contentCutShort = scan.truncated;
+      } catch {
+        contentCutShort = ['error'];
+      }
+      lineHits.forEach((row, index) => {
+        const existing = directScores.get(row.filePath);
+        const reason = `content_match:${row.filePath}${row.line ? `:${row.line}` : ''}`;
+        if (existing) {
+          existing.score += CONTENT_LANE_BONUS;
+          existing.reasons = dedupe([...(existing.reasons ?? []), reason]);
+        } else {
+          directScores.set(row.filePath, {
+            filePath: row.filePath,
+            score: CONTENT_LANE_ONLY_SCORE - index * 0.1,
+            reasons: [reason],
+          });
+        }
+      });
+    }
+
     if (directScores.size === 0) {
-      return Object.freeze([]);
+      return withContentLaneStatus(Object.freeze([]), contentLaneRan, contentCutShort);
     }
 
     const {
@@ -151,12 +196,12 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
       }),
     });
 
-    return freezeQueryResults(
+    return withContentLaneStatus(freezeQueryResults(
       [...finalScores.values()]
         .map((entry) => ({ ...entry, score: finalizeScore(entry) }))
         .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath))
         .slice(0, limit),
-    );
+    ), contentLaneRan, contentCutShort);
   })().catch((error) => {
     QUERY_RESULT_CACHE.delete(queryCacheKey);
     throw error;
@@ -185,7 +230,11 @@ function isFunctionLikeSignature(signature) {
 // Reads symbols.json through the existing readArtifact cache (no new file reads, no new
 // cache). Never throws: an absent file, a missing artifact, or a stale schema all resolve
 // to [] so callers can render an outline block unconditionally.
-export async function getFileOutline({ rootDir = process.cwd(), filePath, limit = 12 } = {}) {
+const OUTLINE_WINDOW = 12; // matches OUTLINE_SYMBOLS_LIMIT in the CLI printers
+
+// `focus`: symbol names the query matched (see queryMatchedSymbolNames); they are pinned into
+// the first OUTLINE_WINDOW rows even when unexported, so the printed outline shows the hit.
+export async function getFileOutline({ rootDir = process.cwd(), filePath, limit = 12, focus = null } = {}) {
   if (!filePath) {
     return Object.freeze([]);
   }
@@ -211,9 +260,26 @@ export async function getFileOutline({ rootDir = process.cwd(), filePath, limit 
     seenNames.add(item.name);
     deduped.push(item);
   }
+  // The first OUTLINE_WINDOW rows (what the CLI prints) hold exported/top-level symbols
+  // first; unexported functions and class methods only take the remaining slots. Each
+  // part stays in line order, and rows beyond the window follow in line order.
+  const window = Number.isFinite(limit) ? limit : OUTLINE_WINDOW;
+  let kept = deduped;
+  if (deduped.length > window) {
+    const pinned = new Set(focus ?? []);
+    const isPinned = (item) => pinned.has(item.name);
+    const ranked = [
+      ...deduped.filter(isPinned),
+      ...deduped.filter((item) => !isPinned(item) && !isLocalOutlineRow(item)),
+      ...deduped.filter((item) => !isPinned(item) && isLocalOutlineRow(item)),
+    ];
+    const head = ranked.slice(0, window).sort((a, b) => a.line - b.line);
+    const inHead = new Set(head);
+    kept = [...head, ...deduped.filter((item) => !inHead.has(item))];
+  }
 
   return Object.freeze(
-    deduped.slice(0, limit).map((item) => Object.freeze({
+    kept.slice(0, limit).map((item) => Object.freeze({
       line: item.line,
       name: item.name,
       type: item.type,
@@ -343,10 +409,22 @@ const PATH_EXACT_SCORE = 60;
 const PATH_SUFFIX_SCORE = 48;
 const PATH_BASENAME_SCORE = 40;
 const SYMBOL_EXACT_SCORE = 40;
+const LOCAL_SYMBOL_FACTOR = 0.85; // unexported symbols (local function/class, method, unexported type) rank below an exported symbol of the same name
 const SYMBOL_DECAY = 0.35; // k-th best symbol of a file adds score * SYMBOL_DECAY^k
 const SYMBOL_REASON_LIMIT = 3;
 const MIN_SUBSTRING_TOKEN_LENGTH = 3;
 const BOOST_LIFT_RATIO = 0.2; // import/hotspot/archetype boosts may add at most this share of a direct score (+1)
+const CONTENT_LANE_CONFIDENT_SCORE = 30; // a best direct score at/above this (exact symbol or path hit) skips the content lane
+const CONTENT_LANE_MIN_TOKENS = 3; // shorter queries are names, not messages
+const CONTENT_LANE_LIMIT = 40; // candidates only share tokens somewhere in the file; the same-line check below keeps the real ones
+const CONTENT_LANE_CODE_EXT = /\.(?:m?js|cjs|jsx?|tsx?|vue|sql|sh)$/i; // docs/data files quote queries verbatim (baselines, logs); only source carries error strings
+const CONTENT_LANE_BONUS = 14; // added to a file that already has a direct score
+const CONTENT_LANE_ONLY_SCORE = 13; // base for a file found only by content; below CONTENT_LANE_CONFIDENT_SCORE by design
+const CONTENT_LANE_MAX_FILES = 1500; // files read per query, in priority order (primary bound)
+const CONTENT_LANE_MAX_BYTES = 24 * 1024 * 1024; // characters read per query (primary bound)
+const CONTENT_LANE_MAX_FILE_BYTES = 512 * 1024; // larger files are generated/data, never scanned
+const CONTENT_LANE_BATCH = 24;
+const CONTENT_LANE_SAFETY_MS = 5000; // safety cap only: hitting it reports 'time-budget', normal runs never do
 const BOOST_ONLY_RATIO = 0.3; // files with no direct match stay below this share of the best direct score
 
 // Rarity weight per token in (0,1]: a token present in nearly every file is worth
@@ -377,10 +455,10 @@ function buildTokenWeights(searchDescriptorsByFile) {
 // hiding the mirror: root installed copies < template_project < everything else.
 function mirrorPrior(filePath) {
   if (/^\.(?:claude|codex|omp)\//.test(filePath)) {
-    return 0.88;
+    return 0.8;
   }
   if (filePath.startsWith('template_project/')) {
-    return 0.94;
+    return 0.85;
   }
   return 1;
 }
@@ -448,7 +526,7 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
       queryDescriptor.compact.length >= 4
       && symbolDescriptor.descriptor.compact === queryDescriptor.compact
     ) {
-      symbolHits.push({ score: SYMBOL_EXACT_SCORE, reasons: [`symbol_exact:${symbolDescriptor.name}`] });
+      symbolHits.push({ score: SYMBOL_EXACT_SCORE * (symbolDescriptor.local ? LOCAL_SYMBOL_FACTOR : 1), reasons: [`symbol_exact:${symbolDescriptor.name}`] });
       continue;
     }
 
@@ -488,7 +566,7 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
     }
 
     if (symbolScore > 0) {
-      symbolHits.push({ score: symbolScore, reasons: symbolReasons });
+      symbolHits.push({ score: symbolScore * (symbolDescriptor.local ? LOCAL_SYMBOL_FACTOR : 1), reasons: symbolReasons });
     }
   }
 
@@ -953,11 +1031,124 @@ function buildFileSearchDescriptors(files, symbolMap) {
   return descriptors;
 }
 
+// Rows whose declaration is not exported. 'callable' keeps its pre-3.5.4 weight.
+// Outline-only: a 'callable' const without `export` is also unexported.
+function isLocalOutlineRow(item) {
+  return isLocalSymbolRow(item) || (item?.type === 'callable' && !/^\s*export\b/.test(item?.signature ?? ''));
+}
+
+function isLocalSymbolRow(symbol) {
+  const type = symbol?.type;
+  if (type === 'local-function' || type === 'local-class' || type === 'method') {
+    return true;
+  }
+  return type === 'type' && !/^\s*export\b/.test(symbol?.signature ?? '');
+}
+
+// Single identifiers, questions and non-ASCII (Vietnamese) prose are descriptions of behaviour, not strings
+// that appear in source, so they never pay for a content search.
+function looksLikeLiteralMessage(query) {
+  return /^[\x20-\x7e]+$/.test(query)
+    && query.split(/\s+/).length >= CONTENT_LANE_MIN_TOKENS // identifiers and short phrases are symbol queries, never a message
+    && !/^(?:how|where|what|why|which|when|who|does|do|is|are|can|find|show|list)\b/i.test(query);
+}
+
+// Stable verify order: index evidence first (rarity-weighted overlap of the query tokens with
+// each file's path and symbol tokens), originals before mirrors, then path order.
+function rankContentLaneFiles({ files, searchDescriptorsByFile, tokenWeights, queryTokens, includeLikelyTestFiles }) {
+  const rows = [];
+  for (const file of safeItems(files)) {
+    const filePath = file?.filePath;
+    if (typeof filePath !== 'string' || !CONTENT_LANE_CODE_EXT.test(filePath)) {
+      continue;
+    }
+    if (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) {
+      continue;
+    }
+    let overlap = 0;
+    const descriptor = searchDescriptorsByFile.get(filePath);
+    if (descriptor) {
+      const seen = new Set(descriptor.path.tokens);
+      for (const symbol of descriptor.symbols) {
+        for (const token of symbol.descriptor.tokens) {
+          seen.add(token);
+        }
+      }
+      for (const token of queryTokens) {
+        if (seen.has(token)) {
+          overlap += tokenWeights?.get(token) ?? 1;
+        }
+      }
+    }
+    rows.push({ filePath, overlap, mirror: mirrorPrior(filePath) < 1 ? 1 : 0, size: Number.isFinite(Number(file.size)) && Number(file.size) >= 0 ? Number(file.size) : null });
+  }
+  rows.sort((a, b) => (b.overlap - a.overlap) || (a.mirror - b.mirror) || (a.filePath < b.filePath ? -1 : a.filePath > b.filePath ? 1 : 0));
+  return rows;
+}
+
+// Reads files in priority order (batched for speed, consumed in order) until the hit limit or a
+// count/byte cap. Caps are checked at batch boundaries on counts and byte totals only, so the
+// same tree yields the same hits regardless of machine load.
+async function scanContentLane({ absoluteRoot, ordered, tokens, limit }) {
+  const hits = [];
+  const truncated = new Set();
+  if (tokens.length === 0) {
+    return { hits, truncated: [] };
+  }
+  let scanned = 0;
+  let bytes = 0;
+  const deadline = Date.now() + CONTENT_LANE_SAFETY_MS;
+  for (let start = 0; start < ordered.length && hits.length < limit; start += CONTENT_LANE_BATCH) {
+    if (scanned >= CONTENT_LANE_MAX_FILES) { truncated.add('max-files'); break; }
+    if (bytes >= CONTENT_LANE_MAX_BYTES) { truncated.add('max-bytes'); break; }
+    if (Date.now() > deadline) { truncated.add('time-budget'); break; }
+    const batch = ordered.slice(start, start + Math.min(CONTENT_LANE_BATCH, CONTENT_LANE_MAX_FILES - scanned));
+    // Size comes from the index entry, else a stat; an oversized file is skipped before any read.
+    const texts = await Promise.all(batch.map(async (row) => {
+      try {
+        const absolute = path.join(absoluteRoot, row.filePath);
+        const size = row.size ?? (await fs.stat(absolute)).size;
+        if (size > CONTENT_LANE_MAX_FILE_BYTES) {
+          return { text: '', size: 0 };
+        }
+        const text = await fs.readFile(absolute, 'utf8');
+        return { text, size: Buffer.byteLength(text, 'utf8') };
+      } catch {
+        return { text: '', size: 0 };
+      }
+    }));
+    for (const [index, { text, size }] of texts.entries()) {
+      scanned += 1;
+      bytes += size;
+      if (text.length === 0 || size > CONTENT_LANE_MAX_FILE_BYTES) {
+        continue;
+      }
+      const lower = text.toLowerCase();
+      if (!tokens.every((token) => lower.includes(token))) {
+        continue;
+      }
+      const lines = lower.split('\n');
+      const lineIndex = lines.findIndex((line) => tokens.every((token) => line.includes(token)));
+      if (lineIndex >= 0) {
+        hits.push({ filePath: batch[index].filePath, line: lineIndex + 1 });
+        if (hits.length >= limit) {
+          break;
+        }
+      }
+    }
+  }
+  if (scanned >= CONTENT_LANE_MAX_FILES && scanned < ordered.length && hits.length < limit) {
+    truncated.add('max-files');
+  }
+  return { hits, truncated: [...truncated] };
+}
+
 function createFileSearchDescriptor({ filePath, symbols }) {
   return {
     path: buildTextSearchDescriptor(filePath),
     symbols: symbols.map((symbol) => ({
       name: symbol.name,
+      local: isLocalSymbolRow(symbol),
       descriptor: buildTextSearchDescriptor(symbol.name),
     })),
   };
@@ -1225,6 +1416,30 @@ export function clearIndexArtifactCache(rootDir = null) {
       ANALOG_RESULT_CACHE.delete(cacheKey);
     }
   }
+}
+
+// Names of the symbols a query result matched, parsed from its `symbol_exact:` /
+// `symbol_token:` reasons; feed to getFileOutline({ focus }).
+export function queryMatchedSymbolNames(result) {
+  const names = [];
+  for (const reason of result?.reasons ?? []) {
+    const match = /^symbol_(?:exact|compact|contains):([^:]+)$/.exec(reason) ?? /^symbol_token:([^:]+):/.exec(reason);
+    if (match) {
+      names.push(match[1]);
+    }
+  }
+  return names;
+}
+
+// Non-enumerable (array equality and JSON stay unchanged), like boundedSourceSearch rows.truncated:
+// `contentLane` is true when the content search ran; `contentLaneTruncated` lists why it was cut
+// short ('verify-cap', 'time-budget', 'max-files', ...) so a partial scan never reads as "no match".
+function withContentLaneStatus(results, ran, truncated) {
+  // results arrive frozen, so copy before attaching the status and freeze again.
+  const out = [...results];
+  Object.defineProperty(out, 'contentLane', { value: ran, enumerable: false });
+  Object.defineProperty(out, 'contentLaneTruncated', { value: Object.freeze([...truncated]), enumerable: false });
+  return Object.freeze(out);
 }
 
 function freezeQueryResults(results) {

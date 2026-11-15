@@ -26,6 +26,7 @@ import {
 import { createRecord, normalizeRecord } from './records.js';
 import { guardWritePayload, redactWritePayload } from './writeGuard.js';
 import { classifyWrite, mergeEvidence, REVIEW_QUEUE_MAX } from './writeClassification.js';
+import { checkRecordWrite } from './writeGate.js';
 import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
 import { resolveProjectIdentity } from './projectIdentity.js';
 import { captureAnchors } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
@@ -101,7 +102,7 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
   const { recordsPath, paths } = resolveTarget(target);
   const journalPath = path.join(paths.memoryV2Dir, 'mutation-journal.json');
   const { op, payload, idempotencyKey, expectedRevision, expectedGeneration,
-    confirmScope } = envelope;
+    confirmScope, actor } = envelope;
   if (!OPS.has(op)) {
     return { status: 'rejected', reason: `unknown-op:${String(op)}` };
   }
@@ -132,6 +133,18 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
     }
     receiptStage = writerStage === 'shadow' ? 'shadow' : null;
   }
+  // 3.5.4 write gate (writeGate.js), memory.writeGate: 'strict' (default) | 'off'
+  // (false is accepted as off). Strict = evidence + near-duplicate + size, applied
+  // to agent writes (envelope.actor 'agent', i.e. the CLI) and to EVERY write to
+  // the user store, with or without an actor (it is cross-project, so a duplicate
+  // there is the costliest). Other library callers (storeV2, tests, tools) get
+  // the size cap only. 'off' disables the whole gate. The user store has no
+  // project config, so the CLI passes the project's mode in envelope.writeGate.
+  const gateMode = envelope.writeGate !== undefined ? envelope.writeGate : config?.memory?.writeGate;
+  const gateOn = gateMode !== false && gateMode !== 'off';
+  // The user store has no project root, so file evidence is not required there
+  // (writeGate.js skips it); size, secrets and near-duplicates still apply.
+  const gateStrict = gateOn && (actor === 'agent' || target.kind === 'user');
   const guardFn = guard ?? ((p) => guardWritePayload(p, { config, projectId }));
 
   try {
@@ -228,6 +241,17 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
           appliedRecordId = record.id;
           return { result: { status: 'ok', record, reason: 'review' }, records: [...records, record], postWrite };
         }
+        if (gateOn && decision?.action !== 'ENRICH') {
+          const gate = await checkRecordWrite({
+            record,
+            records,
+            projectRoot: target.kind === 'project' ? target.projectRoot : null,
+            op: 'add',
+            strict: gateStrict,
+            replaces: decision?.targetIds ?? (decision?.targetId ? [decision.targetId] : []),
+          });
+          if (!gate.ok) return { result: { status: 'rejected', reason: gate.reason, code: gate.code } };
+        }
         if (decision?.action === 'ENRICH' && decision.targetId) {
           const targetRec = records.find((r) => r.id === decision.targetId);
           if (targetRec) {
@@ -268,6 +292,18 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
         const guarded = op === 'update' ? guardFn(patch) : { ok: true };
         if (guarded && guarded.ok === false) {
           return { result: { status: 'rejected', reason: guarded.reason ?? 'secret-detected', labels: guarded.labels } };
+        }
+        if (gateOn && op === 'update') {
+          const gate = await checkRecordWrite({
+            record: { ...existing, ...patch },
+            records,
+            projectRoot: target.kind === 'project' ? target.projectRoot : null,
+            op: 'update',
+            strict: gateStrict,
+            patch,
+            replaces: [existing.id],
+          });
+          if (!gate.ok) return { result: { status: 'rejected', reason: gate.reason, code: gate.code } };
         }
         const patched = applyRecordPatch(records, existing.id, {
           ...patch, revision: (existing.revision ?? 1) + 1,

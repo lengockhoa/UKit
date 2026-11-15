@@ -161,16 +161,21 @@ function runBounded(cmd, args, { timeout, cwd, env, shell } = {}) {
   try {
     trigger = await import(require("url").pathToFileURL(process.argv[4]).href);
   } catch {}
-  const located = trigger?.resolveCliLocator?.(projectRoot) ?? null;
-  const cli = located
-    ? { cmd: located.node, pre: [located.bin], shell: false }
+  // 3.5.4: one shared resolver. cli.json wins; a PATH `ukit` older than the project
+  // runtime is refused (it writes the wrong record shape) and the reason is left in
+  // .ukit/storage/learning/episode-cli.json for `ukit doctor`. The PATH version probe is
+  // cached by binary path + mtime and async, inside this armed step.
+  const cli = trigger?.resolveEpisodeCli
+    ? await trigger.resolveEpisodeCli(projectRoot)
     : { cmd: "ukit", pre: [], shell: true };
+  if (cli.reason) return;
 
-  const probe = await runBounded(cli.cmd, [...cli.pre, "--version"], { timeout: 2000 });
+  const probe = await runBounded(cli.cmd, [...cli.pre, "--version"], { timeout: 2000, shell: cli.shell });
   if (!probe.ok) return;
 
   await runBounded(cli.cmd, [...cli.pre, "memory", "episode"], {
     timeout: 4000,
+    shell: cli.shell,
     cwd: projectRoot,
     env: sessionId
       ? { ...process.env, UKIT_SESSION_ID: sessionId }

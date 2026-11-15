@@ -1654,6 +1654,18 @@ items:
     packs:
       - core
 
+  - id: hook-session-episode-start-module
+    type: hook
+    sourceTemplate: .claude/hooks/session-episode-start.mjs
+    targetPath: .claude/hooks/session-episode-start.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-session-episode
     type: hook
     sourceTemplate: .claude/hooks/session-episode.sh

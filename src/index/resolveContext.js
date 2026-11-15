@@ -83,7 +83,7 @@ export async function resolveContext({
   }
 
   if (queryWasUsed) {
-    const queryResults = await queryCodeIndex({ rootDir, query: intent, limit: budget.maxFiles });
+    const queryResults = await queryCodeIndex({ rootDir, query: intent, limit: budget.maxFiles, contentLane: false });
     for (const qr of queryResults) {
       addExplainedFile(result, 'primaryTargets', qr.filePath, buildQueryReason(qr));
     }

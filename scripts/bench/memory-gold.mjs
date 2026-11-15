@@ -29,13 +29,31 @@ export function loadGold(goldPath = GOLD_PATH) {
 
 // Line of the single top-level bullet containing `answer`; null when the
 // answer is missing or ambiguous (a gold-set defect, reported not hidden).
-export function locateAnswer(markdown, answer) {
-  const lines = markdown.split('\n');
+// `markdown` is a string (single file, legacy) or [{ file, text }] (core + detail
+// files, 3.5.4). The answer must sit in exactly one bullet across all of them.
+export function locateAnswer(markdown, answer, defaultFile = null) {
+  const files = typeof markdown === 'string' ? [{ file: defaultFile, text: markdown }] : markdown;
   const hits = [];
-  lines.forEach((line, idx) => {
-    if (/^- /.test(line) && line.includes(answer)) hits.push(idx + 1);
+  for (const { file, text } of files) {
+    const lines = text.split('\n');
+    lines.forEach((line, idx) => {
+      if (/^- /.test(line) && line.includes(answer)) hits.push({ file, line: idx + 1, text: line });
+    });
+  }
+  if (hits.length === 1) return hits[0];
+  // A moved note appears verbatim in one detail file and, shortened, as a pointer
+  // line in the core (files[0]). The detail bullet is the answer; recalling either
+  // line reaches it. Two hits inside detail files stay ambiguous (a gold defect).
+  const detail = hits.filter((h) => h.file !== files[0]?.file);
+  if (files.length > 1 && detail.length === 1) return { ...detail[0], alsoIn: hits.filter((h) => h !== detail[0]) };
+  return null;
+}
+
+function loadCorpus(root, gold) {
+  const names = Array.isArray(gold.sources) && gold.sources.length > 0 ? gold.sources : [gold.source];
+  return names.flatMap((file) => {
+    try { return [{ file, text: fs.readFileSync(path.join(root, file), 'utf8') }]; } catch { return []; }
   });
-  return hits.length === 1 ? { line: hits[0], text: lines[hits[0] - 1] } : null;
 }
 
 function recallLines(output) {
@@ -45,6 +63,7 @@ function recallLines(output) {
 // A rendered line answers when it cites `path:line` of the bullet, or (for
 // pre-citation output) quotes the bullet's opening text.
 function lineAnswers(renderedLine, source, located) {
+  if ((located.alsoIn ?? []).some((alt) => lineAnswers(renderedLine, alt.file, alt))) return true;
   if (new RegExp(`${source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s?${located.line}(?!\\d)`).test(renderedLine)) return true;
   const head = located.text.replace(/^- /, '').slice(0, 60);
   return renderedLine.includes(head);
@@ -91,14 +110,14 @@ export async function runGold({
   if (validity) delete process.env.UKIT_MEMORY_VALIDITY;
   else process.env.UKIT_MEMORY_VALIDITY = '0';
   const gold = loadGold(goldPath);
-  const markdown = fs.readFileSync(path.join(root, gold.source), 'utf8');
+  const markdown = loadCorpus(root, gold);
   const ask = mode === 'inproc' ? await makeInprocAsk(root) : async (q) => askCli(root, q);
 
   const answerable = [];
   for (const q of gold.questions) {
     const located = locateAnswer(markdown, q.answer);
     const lines = recallLines(await ask(q.query));
-    const idx = located ? lines.findIndex((l) => lineAnswers(l, gold.source, located)) : -1;
+    const idx = located ? lines.findIndex((l) => lineAnswers(l, located.file, located)) : -1;
     answerable.push({
       id: q.id,
       located: located?.line ?? null,
@@ -119,7 +138,7 @@ export async function runGold({
   for (const q of gold.anchorQuestions ?? []) {
     const located = locateAnswer(markdown, q.answer);
     const lines = recallLines(await ask(q.query));
-    const idx = located ? lines.findIndex((l) => lineAnswers(l, gold.source, located)) : -1;
+    const idx = located ? lines.findIndex((l) => lineAnswers(l, located.file, located)) : -1;
     anchorRows.push({ id: q.id, rank: idx >= 0 ? idx + 1 : null, hit: idx >= 0 && idx < 3, defect: located ? null : 'answer-not-located-or-ambiguous' });
   }
   const anchorAbstain = [];

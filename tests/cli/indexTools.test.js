@@ -22,6 +22,7 @@ vi.mock('../../src/index/buildIndex.js', () => ({
 vi.mock('../../src/index/queryIndex.js', () => ({
   queryCodeIndex: vi.fn().mockResolvedValue([]),
   getFileOutline: vi.fn().mockResolvedValue([]),
+  queryMatchedSymbolNames: vi.fn().mockReturnValue([]),
 }));
 
 vi.mock('../../src/bug/triageBug.js', () => ({
@@ -135,6 +136,35 @@ import { runIndexTools, printIndexHelp } from '../../src/cli/commands/indexTools
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe('runIndexTools query content-lane notice', () => {
+  async function runQuery(results) {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.mocked(queryCodeIndex).mockResolvedValueOnce(results);
+    try {
+      await runIndexTools({ projectRoot: '/proj', argv: ['query', 'some literal error message here', '--no-outline'] });
+      return logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+    } finally {
+      logSpy.mockRestore();
+    }
+  }
+
+  function withStatus(rows, truncated) {
+    const out = [...rows];
+    Object.defineProperty(out, 'contentLaneTruncated', { value: truncated, enumerable: false });
+    return out;
+  }
+
+  it('prints a truncation line when the content lane was cut short', async () => {
+    const output = await runQuery(withStatus([{ filePath: 'src/a.js', score: 13, tests: [], reasons: [] }], ['max-files']));
+    expect(output).toContain('content-lane: truncated (max-files) — results may be incomplete');
+  });
+
+  it('prints it even with no matches, and stays silent when the lane was complete', async () => {
+    expect(await runQuery(withStatus([], ['time-budget']))).toContain('content-lane: truncated (time-budget)');
+    expect(await runQuery(withStatus([{ filePath: 'src/a.js', score: 13, tests: [], reasons: [] }], []))).not.toContain('content-lane');
+  });
 });
 
 describe('runIndexTools query outline', () => {

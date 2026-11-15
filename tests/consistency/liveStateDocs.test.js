@@ -79,11 +79,31 @@ describe('MEMORY.md cleanup (DOC-105)', () => {
   });
 
   it('retains durable decisions verbatim', () => {
-    const t = read(MEMORY);
-    const dated = t.split('\n').filter((l) => /^- \[20\d{2}-/.test(l));
+    // 3.5.4: docs/MEMORY.md is the capped core (one line per item); the verbatim
+    // detail lives in docs/memory/*.md. Durable decisions must survive across both.
+    const core = read(MEMORY);
+    const dated = core.split('\n').filter((l) => /^- \[20\d{2}-/.test(l));
     expect(dated.length).toBeGreaterThanOrEqual(20);
-    expect(t).toContain('`PROJECT_IMPORTANT.md` ownership contract');
-    expect(t).toContain('fail-closed');
-    expect(t).toContain('deadline');
+    const detailDir = abs('docs/memory');
+    const detail = fs.readdirSync(detailDir).filter((n) => n.endsWith('.md')).sort()
+      .map((n) => fs.readFileSync(path.join(detailDir, n), 'utf8'));
+    const all = [core, ...detail].join('\n');
+    expect(all).toContain('`PROJECT_IMPORTANT.md` ownership contract');
+    expect(all).toContain('fail-closed');
+    expect(all).toContain('deadline');
+  });
+
+  // Uses the product check (`ukit memory check`, missing-detail) rather than a second regex.
+  it('every "Detail: `docs/memory/<file>`" pointer in the core resolves to an existing file', async () => {
+    const { missingDetailPointers } = await import('../../src/core/memory/memoryCheck.js');
+    expect(read(MEMORY)).toMatch(/Detail:\s+`docs\/memory\//);
+    expect(await missingDetailPointers(root, read(MEMORY))).toEqual([]);
+  });
+
+  it('the pointer check reports a pointer at a missing file (fixture)', async () => {
+    const { missingDetailPointers } = await import('../../src/core/memory/memoryCheck.js');
+    const fixture = '- note. Detail: `docs/memory/bugs.md`\n- other. Detail: `docs/memory/no-such-file.md`\n';
+    const bad = await missingDetailPointers(root, fixture);
+    expect(bad.map((b) => b.rel)).toEqual(['docs/memory/no-such-file.md']);
   });
 });

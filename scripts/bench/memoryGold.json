@@ -1,6 +1,7 @@
 {
   "version": 1,
   "source": "docs/MEMORY.md",
+  "sources": ["docs/MEMORY.md", "docs/memory/memory-system.md", "docs/memory/runtime-hooks.md", "docs/memory/models-routing.md", "docs/memory/install-security.md", "docs/memory/workflow-docs.md", "docs/memory/bugs.md"],
   "note": "Each answerable question names a unique substring (answer) of exactly one top-level bullet in docs/MEMORY.md; questions are paraphrased, not copied. noAnswer questions have no answer anywhere in the repo memory and must recall nothing.",
   "questions": [
     { "id": "q01", "query": "what should happen when a lock acquisition is cancelled right after the owner was written", "answer": "cancellation after successful owner stamping" },

@@ -36,6 +36,7 @@ const REQUIRED_PATHS = [
   'template_project/.claude/ukit/index/route-task.mjs',
   'template_project/.claude/ukit/runtime/reinject-context.mjs',
   'template_project/.claude/hooks/session-episode.sh',
+  'template_project/.claude/hooks/session-episode-start.mjs',
 ];
 
 const VALID_KINDS = new Set(['reader', 'writer', 'both']);

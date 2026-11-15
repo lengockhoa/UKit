@@ -237,7 +237,7 @@ describe('memory write guard (TASK-007)', () => {
       writeAttempted: true,
       verificationAttempted: true,
       verificationSucceeded: true,
-      receipts: [{ ts: 1, kind: 'write', success: true, command: 'yarn test src/x.js' }],
+      receipts: [{ ts: 1, kind: 'write', success: true, file: 'src/x.js', command: 'yarn test src/x.js' }],
     });
 
     await capture(['episode']);

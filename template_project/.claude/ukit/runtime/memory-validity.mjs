@@ -173,6 +173,33 @@ async function mapLimited(items, limit, fn) {
   return out;
 }
 
+// Observations (3.5.4) are backed by episodes (meta.evidence.episodes), not a file:
+// labelled with the live evidence count; with every evidence episode gone they are
+// marked validity 'missing' (STALE_MARKER, ranked last) - the same mechanism.
+const OBS_MAX_BYTES = 8 * 1024 * 1024;
+const readJsonSmall = async (file) => {
+  try {
+    const st = await fsp.stat(file);
+    return st.isFile() && st.size <= OBS_MAX_BYTES ? JSON.parse(await fsp.readFile(file, 'utf8')) : null;
+  } catch { return null; }
+};
+async function annotateObservations(root, docs) {
+  if (!docs.some((d) => d?.type === 'observation')) return docs;
+  const dir = path.join(root, '.ukit', 'storage', 'memory', 'v2');
+  const [store, archive] = await Promise.all([readJsonSmall(path.join(dir, 'records.json')), readJsonSmall(path.join(dir, 'episodes-archive.json'))]);
+  const all = [...(Array.isArray(store?.records) ? store.records : []), ...(Array.isArray(archive?.records) ? archive.records : [])];
+  const known = new Set(all.filter((r) => r?.type === 'episode').map((r) => r.id));
+  const byId = new Map(all.map((r) => [r?.id, r]));
+  return docs.map((doc) => {
+    if (doc?.type !== 'observation') return doc;
+    const rec = byId.get(String(doc.id ?? '').replace(/^record:/, ''));
+    const ids = rec?.meta?.evidence?.episodes ?? doc.meta?.evidence?.episodes;
+    const live = Array.isArray(ids) ? ids.filter((id) => known.has(id)).length : 0;
+    const label = ` (observation, seen in ${live} episode${live === 1 ? '' : 's'})`;
+    return { ...doc, text: `${doc.text ?? ''}${label}`, ...(live === 0 ? { validity: 'missing' } : {}) };
+  });
+}
+
 // Adds `validity: 'changed'|'missing'` to docs whose anchored source moved on;
 // every other doc is returned untouched (same object). `capture` also anchors
 // docs that have no anchor yet (CLI/write time only, never inside a hook).
@@ -200,7 +227,7 @@ export async function withValidity(root, docs, { capture = false } = {}) {
       return doc;
     });
     if (dirty) await saveAnchors(root, store);
-    return out;
+    return await annotateObservations(root, out);
   } catch {
     return list;
   }
