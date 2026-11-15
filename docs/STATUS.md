@@ -1,7 +1,8 @@
 # STATUS — current checkpoint · Freshness
 
-## 3.5.3 CANDIDATE — 2026-11-15 (index ranking, note validity, co-change) · NOT SHIPPED until evidence is added here
+## 3.5.3 SHIPPED — 2026-11-15 (memory line: index ranking, note validity, co-change)
 
+- Evidence: commit `923a0360` (tag `v3.5.3`); `release:verify` PASS 8/8 on candidate `91606e87…210f` (Core 753 files, 12692 passed, 3 skipped, 1083 s); independent review APPROVED (round 1 CHANGES-REQUESTED: prune ignored `gitCommonDirs`, one CHANGELOG number, 4 minors → all fixed; re-confirmed after the verified run, as the guard requires); guard PASS; npm `latest` = 3.5.3 (shasum `81e6f065`); GitHub Release v3.5.3; `verify-release --post-publish` PASS.
 - Index: new scoring in `src/index/queryIndex.js` ≡ `index/lib/index-core.mjs` (exact symbol dominates, per-file cap, IDF, substring ≥3 chars, path exact/suffix/basename, original above mirror, capped graph boosts). Gold `scripts/bench/index-gold.mjs` (67 queries): top-1 16.4 → 61.2%, top-3 32.8 → 65.7%; no group lower. Weak: unexported symbol 8.3/16.7, error string 40/50, mirror over original 3/12, symbol coverage 32.7% → 3.5.4 (symbol coverage + content lane).
 - Memory: validity sidecar `.ukit/storage/memory/v2/anchors.json` + `runtime/memory-validity.mjs` (label `[source changed since noted — verify]`, mild demotion, `ukit memory v2 confirm`, off `UKIT_MEMORY_VALIDITY=0`; hooks read only); `supersedes` drops the older record; gold 37/38 + 10/10 with validity on. Fused code-anchor recall lane tried and removed (9 → 11/12 on new questions, abstention 2/4, hook +8–10 ms p50).
 - Edit hints: co-change mined in `edit-graph.mjs` ranks tests — per-commit recall 0.39 → 0.43, any hit 97 → 116/148; per-source recall 0.06 → 0.07 (gate "clear rise" NOT met). "Often changed together" line is opt-in (`memory.editHints.coChange`), precision 0.51 overall but 0.27 on the older half.
@@ -11,8 +12,7 @@
 ## 3.5.2 SHIPPED — 2026-11-15 (memory line: edit graph, edit-time hints)
 
 - Evidence: commit `570042a0` (tag `v3.5.2`); `release:verify` PASS 8/8 on candidate `9874138e…0be1`; independent review APPROVED; guard PASS; npm `latest` = 3.5.2 (shasum `dc7bd0a1`); GitHub Release v3.5.2; `verify-release --post-publish` PASS.
-- What: after a successful Edit/Write the agent gets, once per file per task, the file's mirror copies, likely tests and attached notes (`index/edit-graph.mjs`, `runtime/memory-lanes.mjs`, `hooks/edit-hint.mjs`; Codex: `resolve-context --target <file>`). Off: `UKIT_EDIT_HINTS=0`, `memory.editHints.enabled:false`. Details: CHANGELOG 3.5.2.
-- Observed live on Claude Code only (hint delivered as PostToolUse additional context, once per file). Not verified: Codex and omp. `MultiEdit`/`NotebookEdit` get no hint.
+- What: after a successful Edit/Write the agent gets, once per file per task, the file's mirror copies, likely tests and attached notes (`index/edit-graph.mjs`, `runtime/memory-lanes.mjs`, `hooks/edit-hint.mjs`; Codex: `resolve-context --target <file>`). Off: `UKIT_EDIT_HINTS=0`, `memory.editHints.enabled:false`. Details: CHANGELOG 3.5.2. Observed live on Claude Code only (hint delivered as PostToolUse additional context, once per file). Not verified: Codex and omp. `MultiEdit`/`NotebookEdit` get no hint.
 
 ## 3.5.1 SHIPPED — 2026-11-15 (memory line: retrieval, episodes, telemetry)
 
