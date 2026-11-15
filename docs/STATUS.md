@@ -1,6 +1,6 @@
 # STATUS — current checkpoint · Freshness
 
-## 3.5.6 CANDIDATE — 2026-11-15 (cleanup + opt-in vector lane) · NOT SHIPPED until push + GitHub Release + npm
+## 3.5.6 SHIPPED — 2026-11-16 (cleanup + opt-in vector lane) · commit `5874cc2d`, tag + GitHub Release `v3.5.6`, npm `3.5.6` (shasum `d3d3b4f4b03deedd7cdaf9c63a628fb1c847d0c6`), candidate `319ab52910578955a6d0519c12a2aa92001b4d38f6e49fcfe7cda5c7370b50dd`, `release:verify` PASS, independent review APPROVED after CHANGES-REQUESTED rounds (F1 file growth, F2 changelog wording, F3 latency test), `verify-release.mjs --post-publish` PASS
 
 - Removed: `.ukit-new` sidecars (section merge `src/core/managedTemplateMerge.js`, `managedSections` hashes in install.json), seven unused modules + nine flags, 16 of 21 canvas fonts (fetch on demand, `fetch-fonts.mjs`). Added: `ukit memory learn --git` (`src/learning/reeditMiner.js`, candidates only), `learn.candidate-class.v1` for `unic-decision` (stage off), opt-in vector lane `src/index/semanticLane.js` ≡ `index/lib/semantic-lane.mjs` + `index/embed-index.mjs` (env `UKIT_INDEX_EMBED_URL`; sealed set top 3 5 → 21 of 39, top 10 9 → 32; ~655 ms/question; never in hooks). Open: no host run live, nothing on Windows; lane tested against one endpoint/model; vi top 3 on the sealed set 10/19; gold q29; lesson retraction untested. Details: CHANGELOG 3.5.6.
 

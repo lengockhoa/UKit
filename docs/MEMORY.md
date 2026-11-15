@@ -59,6 +59,7 @@ Capped core (150 lines / 12 KB, enforced by `ukit memory check`): one line per i
 
 ## Active Constraints
 
+- [2026-11-16] Owner rule, NO BUG: a bug found is fixed at once, at its cause — never re-run until green, never change a test only so it passes. A failing or flaky test is a finding: capture the assertion, prove what the test measures, then fix product or measurement. UKit supports the owner's other products.
 - Bugfix: run index triage first; escalate only after 2 failed 15-min loops or flaky/race signals.
 - Subagent: stay direct for trivial/simple/1-3 file work; delegate for noisy lanes, bounded loops, or 3+ independent lanes.
 - Delegation-hint: advisory memory on top of index-first steps; delegation must not outrank source-code index.
