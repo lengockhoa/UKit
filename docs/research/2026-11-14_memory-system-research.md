@@ -254,6 +254,13 @@ Lộ trình trên chỉ xếp lịch cho memory; phần index của `docs/plans/
 
 I-g (inverted index lưu đĩa) chỉ làm khi đo thấy cần ở repo lớn; chưa có số đo nên chưa xếp lịch.
 
+### Kết quả 3.5.3 so với gate (2026-11-15)
+
+- Index: đạt. Gold 67 truy vấn, đúng file ở vị trí 1 từ 16,4% lên 61,2%, top 3 từ 32,8% lên 65,7%; nhóm symbol export 41,7 → 100; không nhóm nào giảm. Còn yếu: symbol không export (8,3/16,7) và chuỗi lỗi (40/50) — chờ độ phủ symbol và lane nội dung ở 3.5.4.
+- Lane thời gian: đạt. Ghi chú có nguồn đã đổi được gắn nhãn và hạ nhẹ thứ hạng; gold memory giữ 37/38 và 10/10 khi bật. Hạ cứng làm mất một đáp án nên không dùng.
+- Co-change: đạt một phần. Xếp hạng test theo co-change tăng recall theo commit 0,39 → 0,43, nhưng recall theo từng file nguồn chỉ 0,06 → 0,07 (trần 0,24). Dòng "thường đổi cùng" có precision 0,51 nhưng nửa lịch sử cũ chỉ 0,27 nên để tắt mặc định.
+- RRF đủ lane: không đạt. RRF đã dùng cho gợi ý lúc edit; lane neo code trên đường recall đã thử và gỡ (9 → 11/12 câu mới, nhưng abstention 2/4 và hook chậm thêm 8–10 ms ở trung vị). Thử lại sau khi ngưỡng trả rỗng của BM25 xử lý được câu hỏi nêu tên file.
+
 ## 7. Chưa kiểm chứng
 
 - Con số benchmark của Hindsight (chưa mở paper gốc).

@@ -16,6 +16,8 @@ import { loadMarkdownDocs, normalizeMemorySources, renderMarkdownDoc } from './r
 import { resolveRecordFreshness } from './memoryFreshness.js';
 import { getHeadSha } from '../codeintel/freshness.js';
 import { emitRetrievalQuery, emitMemoryRetrieved } from './memoryEmit.js';
+import { withValidity } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
+import { STALE_MARKER } from './recallEngine.js';
 
 function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
   const normalized = [...new Set(
@@ -329,8 +331,11 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   if (!v2AllowsLegacyFallback(state)) {
     // One engine (recallEngine.js BM25): eligibility first, then IDF over the
     // eligible set + markdown bullets, floor, explicit empty result.
-    const ranked = rankHitsDetailed(records, {
-      query, eligibleCtx, policy, scope, limit, now, extraDocs: markdownDocs,
+    // Source validity (3.5.3): anchored items whose file changed/vanished are
+    // demoted and labelled. The CLI is the lazy-capture point for never-seen items.
+    const anchored = await withValidity(projectRoot, [...records, ...markdownDocs], { capture: true });
+    const ranked = rankHitsDetailed(anchored.slice(0, records.length), {
+      query, eligibleCtx, policy, scope, limit, now, extraDocs: anchored.slice(records.length),
     });
     const results = await attachFreshness(ranked.hits, records, { projectRoot, watermarks, now });
     emitQuery({ lane: 'v2', indexed: false, candidateCount: ranked.candidateCount, results });
@@ -628,7 +633,9 @@ export async function getContextInjection(
   // `path:line`; they are never records and carry no evidence/freshness.
   const markdownRecord = (entry) => ({
     id: entry.id, type: 'markdown', text: entry.snippet, provenance: entry.provenance, evidence: [],
+    ...(entry.validity ? { validity: entry.validity } : {}),
   });
+  const validityOf = new Map(rankedItems.filter((entry) => entry.validity).map((entry) => [entry.id, entry.validity]));
   const markdownSelected = rankedItems.filter((entry) => entry.type === 'markdown').map(markdownRecord);
   const selectedItems = v2Active
     ? dedupeItemsById(rankedItems
@@ -636,6 +643,7 @@ export async function getContextInjection(
           ? markdownRecord(entry)
           : records.find((record) => record.id === entry.id)))
         .filter(Boolean)
+        .map((record) => (validityOf.has(record.id) && !record.validity ? { ...record, validity: validityOf.get(record.id) } : record))
         .filter((record) => record.type === 'markdown' || eligible(record, eligibleCtx, policy).ok))
         .slice(0, Math.max(1, recallPlan.limit))
     : [
@@ -697,7 +705,8 @@ export async function getContextInjection(
 
   // FR-005: ' [stale]' appended only when freshness resolves stale; unknown
   // adds no token.
-  const staleTag = (record) => (freshnessById.get(record.id)?.state === 'stale' ? ' [stale]' : '');
+  const staleTag = (record) => (freshnessById.get(record.id)?.state === 'stale' ? ' [stale]' : '')
+    + (record.validity && record.type !== 'markdown' ? ` ${STALE_MARKER}` : '');
   const rawBodyLines = v2Active
     ? selectedItems.map((record) => `- [${record.type}] ${buildRecordSnippet(record)}${staleTag(record)}`)
     : selectedItems.map((item) => (item.type === 'markdown'

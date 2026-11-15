@@ -39,6 +39,7 @@ import {
 import { resolveRecordFreshness } from '../runtime/memory-freshness.mjs';
 import { resolveMemoryStage } from '../runtime/memory-flags.mjs';
 import { recallForHook, renderMarkdownDoc } from '../runtime/memory-recall.mjs';
+import { withValidity, staleSuffix } from '../runtime/memory-validity.mjs';
 import {
   ROUTE_VERSION,
   ROUTE_CONTRACT_VERSION,
@@ -7272,7 +7273,9 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   });
   const recalled = await recallForHook({
     projectRoot: rootDir, query: taskQuery, docs, config: memoryConfig, limit: 2,
+    annotate: (pool) => withValidity(rootDir, pool),
   });
+  const validityById = new Map(recalled.ranked.map((entry) => [entry.doc.id, entry.doc]));
   const rankedItems = recalled.ranked.map((entry) => (entry.doc.type === 'markdown'
     ? { id: entry.doc.id, type: 'markdown', doc: entry.doc }
     : itemById.get(entry.doc.id))).filter(Boolean);
@@ -7294,7 +7297,7 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   return {
     line: rankedItems.map((item) => (item.type === 'markdown'
       ? renderMarkdownDoc(item.doc, 120)
-      : buildPreviousContextSnippet(item, freshnessById.get(item.id)))).join(' | '),
+      : `${buildPreviousContextSnippet(item, freshnessById.get(item.id))}${staleSuffix(validityById.get(item.id))}`)).join(' | '),
     selectedIds: rankedItems.map((item) => item.id),
     fingerprint: buildCompactMachineKey('route-memory-v2', {
       taskQuery: normalize(taskQuery),

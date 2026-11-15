@@ -258,7 +258,15 @@ export async function renderInstructionsFromDisk({ repoRoot, write = true } = {}
 
   const sourceTexts = {};
   for (const [name, rel] of Object.entries(SOURCE_FILES)) {
+    // The repo overlay is repo-only and excluded from the npm tarball: when it is absent
+    // (packed install), skip it and every layout section that references it.
+    if (name === 'overlay:repo' && !fs.existsSync(abs(rel))) continue;
     sourceTexts[name] = readInput(rel, (text) => text);
+  }
+  if (!('overlay:repo' in sourceTexts)) {
+    for (const spec of layout.outputs || []) {
+      spec.sections = (spec.sections || []).filter((ref) => ref.from !== 'overlay:repo');
+    }
   }
 
   const vars = { ...repoVars, ukit: { ...(repoVars.ukit || {}), version: pkg.version } };

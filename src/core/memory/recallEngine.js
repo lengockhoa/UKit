@@ -161,6 +161,69 @@ export function docTokens(doc) {
   return tokenize(text.replace(EPISODE_LABEL_RE, ' '));
 }
 
+// Source-validity marker shown next to an item whose anchored file changed or
+// vanished (set on docs as `validity` by memory-validity.mjs).
+export const STALE_MARKER = '[source changed since noted — verify]';
+export const RRF_K = 60;
+export const validityRank = (doc) => (doc?.validity === 'missing' ? 2 : doc?.validity === 'changed' ? 1 : 0);
+const bareId = (id) => String(id ?? '').replace(/^record:/, '');
+
+// A doc is superseded when it says so (`superseded_by`) or another candidate
+// lists it in `supersedes`: the superseding doc wins even if the old text
+// scores higher, so the old one never reaches the ranking.
+export function dropSuperseded(docs) {
+  const replaced = new Set();
+  for (const doc of docs) {
+    if (!doc || !Array.isArray(doc.supersedes)) continue;
+    for (const id of doc.supersedes) replaced.add(bareId(id));
+  }
+  return docs.filter((doc) => doc != null && !doc.superseded_by && !replaced.has(bareId(doc.id)));
+}
+
+// Reciprocal rank fusion over ordered id lists (best first); lists are lanes.
+// Score = sum weight/(k + rank). Ties break on id, never on a timestamp.
+export function fuseRanked(lanes, { k = RRF_K, weights = [] } = {}) {
+  const scores = new Map();
+  (Array.isArray(lanes) ? lanes : []).forEach((lane, idx) => {
+    const weight = Number.isFinite(weights[idx]) ? weights[idx] : 1;
+    const seen = new Set();
+    let rank = 0;
+    for (const id of lane ?? []) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      rank += 1;
+      scores.set(id, (scores.get(id) ?? 0) + weight / (k + rank));
+    }
+  });
+  return [...scores].map(([id, score]) => ({ id, score }))
+    .sort((a, b) => b.score - a.score || String(a.id).localeCompare(String(b.id)));
+}
+
+// Validity as one more fusion lane (3.5.3). `changed` (an anchored source was
+// edited) is always labelled but only mildly demoted: lane 1 is the incoming
+// relevance order, lane 2 the same items valid-first, fused with a small weight,
+// so a clearly more relevant changed note still beats a weakly relevant valid
+// one. `missing` (file gone) is labelled and ranked last. Nothing is dropped.
+// Measurement knob UKIT_MEMORY_VALIDITY_RANK: `hard` (every changed below every
+// valid), `label` (marker only, no rank change), `mild[:<weight>]` (default).
+export const VALIDITY_WEIGHT = 0.35;
+const pad = (i) => String(i).padStart(6, '0');
+export function demoteByValidity(items, docOf = (item) => item?.doc ?? item) {
+  const list = Array.isArray(items) ? [...items] : [];
+  if (!list.some((item) => validityRank(docOf(item)) > 0)) return list;
+  const [mode, raw] = String(process.env.UKIT_MEMORY_VALIDITY_RANK ?? 'mild').split(':');
+  if (mode === 'label') return list;
+  const rank = (item) => validityRank(docOf(item));
+  if (mode === 'hard') return list.sort((a, b) => rank(a) - rank(b));
+  const weight = Number.isFinite(Number(raw)) && raw !== undefined && raw !== '' ? Number(raw) : VALIDITY_WEIGHT;
+  const byIndex = list.map((item, i) => ({ item, i }));
+  const lane1 = byIndex.map((e) => pad(e.i));
+  const lane2 = [...byIndex].sort((a, b) => rank(a.item) - rank(b.item)).map((e) => pad(e.i));
+  return fuseRanked([lane1, lane2], { weights: [1, weight] })
+    .map((e) => list[Number(e.id)])
+    .sort((a, b) => Number(rank(a) === 2) - Number(rank(b) === 2));
+}
+
 function idf(totalDocs, docFreq) {
   return Math.log(1 + (totalDocs - docFreq + 0.5) / (docFreq + 0.5));
 }
@@ -176,6 +239,8 @@ export function rankDocs(docs, query, { limit = 10 } = {}) {
     ranked: [], candidateCount: 0, queryTokenCount: queryTokens.length, topScore: 0, abstained: true,
   };
   if (!Array.isArray(docs) || docs.length === 0 || queryTokens.length === 0) return empty;
+  docs = dropSuperseded(docs);
+  if (docs.length === 0) return empty;
 
   const stats = [];
   const docFreq = new Map();
@@ -222,7 +287,10 @@ export function rankDocs(docs, query, { limit = 10 } = {}) {
   scored.sort((a, b) => b.score - a.score
     || String(a.doc.id ?? '').localeCompare(String(b.doc.id ?? '')));
   const top = scored.length > 0 ? scored[0].score : 0;
-  const ranked = scored.filter((entry) => entry.score >= RELATIVE_CUTOFF * top).slice(0, limit);
+  // Temporal lane (3.5.3): validity is one more fusion lane over the docs that
+  // cleared the floor and cutoff (see demoteByValidity); nothing is dropped.
+  const ranked = demoteByValidity(scored.filter((entry) => entry.score >= RELATIVE_CUTOFF * top), (entry) => entry.doc)
+    .slice(0, limit);
   return {
     ranked,
     candidateCount,
@@ -359,16 +427,30 @@ const SNIPPET_CHARS = 160;
 
 // Shared hook lane: score ALL eligible docs (no newest-N pre-filter) together
 // with the markdown source bullets, then cut. Async I/O only; never throws.
-export async function recallForHook({ projectRoot, query, docs = [], config = null, limit = 2 } = {}) {
+// `annotate(docs) -> Promise<docs>` is an optional caller-injected async step
+// (source validity, 3.5.3); this file stays free of non-node imports. A failing
+// or slow-to-throw annotate never affects recall.
+export async function recallForHook({
+  projectRoot, query, docs = [], config = null, limit = 2, annotate = null,
+} = {}) {
   let markdown = [];
   try {
     markdown = await loadMarkdownDocs(projectRoot, normalizeMemorySources(config));
   } catch {
     markdown = [];
   }
+  let pool = [...docs, ...markdown];
+  if (typeof annotate === 'function') {
+    try {
+      const annotated = await annotate(pool);
+      if (Array.isArray(annotated) && annotated.length === pool.length) pool = annotated;
+    } catch {
+      // keep the unannotated pool
+    }
+  }
   let result;
   try {
-    result = rankDocs([...docs, ...markdown], query, { limit });
+    result = rankDocs(pool, query, { limit });
   } catch {
     result = rankDocs([], '', { limit });
   }
@@ -419,5 +501,5 @@ async function emitRecallTelemetry(projectRoot, config, result) {
 export function renderMarkdownDoc(doc, maxChars = SNIPPET_CHARS) {
   const text = String(doc?.text ?? '');
   const body = text.length > maxChars ? `${text.slice(0, maxChars - 3)}...` : text;
-  return `[${doc?.provenance ?? 'markdown'}] ${body}`;
+  return `[${doc?.provenance ?? 'markdown'}] ${body}${doc?.validity ? ` ${STALE_MARKER}` : ''}`;
 }

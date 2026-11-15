@@ -67,6 +67,7 @@ export function buildMemoryHit(record, { freshness = null, score = 0, reasons = 
     summary: snippet,
     source: record?.type ?? null,
     timestamp: createdAt,
+    ...(record?.validity ? { validity: record.validity } : {}),
   };
 }
 
@@ -115,6 +116,7 @@ export function buildMarkdownHit(doc, { score = 0 } = {}) {
     source: 'markdown',
     timestamp: 0,
     provenance: doc.provenance,
+    ...(doc.validity ? { validity: doc.validity } : {}),
   };
 }
 

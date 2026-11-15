@@ -12,7 +12,15 @@ describe('edit-hint history replay (pinned window, parent-tree only)', () => {
     const r = await runBench({ window: DEFAULT_WINDOW });
     expect(r.mirrors.recall).toBeGreaterThanOrEqual(0.95);
     expect(r.mirrors.precision).toBeGreaterThanOrEqual(0.9);
-    expect(r.tests.recall).toBeGreaterThanOrEqual(0.3);
-    expect(r.tests.anyHit).toBeGreaterThanOrEqual(0.55);
+    // Co-change must beat the name/import-only baseline.
+    expect(r.tests.recall).toBeGreaterThanOrEqual(0.4);
+    expect(r.tests.recall).toBeGreaterThan(r.testsBaseline.recall);
+    expect(r.tests.precision).toBeGreaterThanOrEqual(r.testsBaseline.precision);
+    expect(r.tests.perSourceRecall).toBeGreaterThan(r.testsBaseline.perSourceRecall);
+    expect(r.tests.anyHit).toBeGreaterThanOrEqual(0.7);
+    // The "together" line stays opt-in: it must not drop below the whole-window precision it was measured at.
+    expect(r.together.precision).toBeGreaterThanOrEqual(0.45);
+    expect(r.tests.perSourceAnyHit).toBeGreaterThan(r.testsBaseline.perSourceAnyHit);
+    expect(r.tests.perSourcePrecision).toBeGreaterThan(r.testsBaseline.perSourcePrecision);
   }, 120000);
 });

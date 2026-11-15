@@ -2,7 +2,10 @@
 // Standalone ESM; deterministic, no LLM, async fs only, never throws to callers.
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { loadMarkdownDocs, normalizeMemorySources, rankDocs } from './memory-recall.mjs';
+import {
+  demoteByValidity, dropSuperseded, fuseRanked, loadMarkdownDocs, normalizeMemorySources, rankDocs, STALE_MARKER,
+} from './memory-recall.mjs';
+import { withValidity } from './memory-validity.mjs';
 import { eligible, resolveProjectIdentityMirror } from './memory-policy.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
 
@@ -49,17 +52,9 @@ export function extractAnchors(doc) {
 
 const byId = (a, b) => String(a.id ?? '').localeCompare(String(b.id ?? ''));
 
+// Reciprocal rank fusion (3.5.3); same signature as the 3.5.2 priority merge.
 export function fuseLanes(lanes, { limit = Infinity } = {}) {
-  const seen = new Set();
-  const out = [];
-  for (const lane of Array.isArray(lanes) ? lanes : []) {
-    for (const id of lane ?? []) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      out.push(id);
-    }
-  }
-  return out.slice(0, limit);
+  return fuseRanked(lanes).map((e) => e.id).slice(0, limit);
 }
 
 function docEligible(doc, now) {
@@ -76,7 +71,7 @@ export function recallForTarget({ target, neighbours, docs, query = '', limit = 
   const empty = { ranked: [], abstained: true };
   try {
     const now = Date.now();
-    const pool = (Array.isArray(docs) ? docs : []).filter((d) => docEligible(d, now));
+    const pool = dropSuperseded((Array.isArray(docs) ? docs : []).filter((d) => docEligible(d, now)));
     if (pool.length === 0 || !target) return empty;
     const n = neighbours ?? {};
     const mirrors = new Set(paths(n.mirrors));
@@ -106,7 +101,9 @@ export function recallForTarget({ target, neighbours, docs, query = '', limit = 
       if (!info.has(e.doc.id)) { info.set(e.doc.id, { doc: e.doc, tier: 4, via: 'query' }); }
       fill.push(e.doc.id);
     }
-    const ranked = fuseLanes([...lanes, fill], { limit }).map((id) => info.get(id));
+    // Lanes: file/graph proximity (tier order kept inside the lane) and BM25 text.
+    // Source validity then demotes changed/missing-source notes below valid ones.
+    const ranked = demoteByValidity(fuseLanes([lanes.flat(), fill]).map((id) => info.get(id)), (e) => e.doc).slice(0, limit);
     return { ranked, abstained: ranked.length === 0 };
   } catch {
     return empty;
@@ -125,15 +122,23 @@ export function renderEditHint({ target, neighbours, memory = [], maxChars = 600
     for (const m of mirrors) lines.push(`mirror (${KIND_LABEL[m.kind] ?? 'declared'}): ${flat(m.path)}`);
     const tests = [...new Set(paths(n.tests))].sort().slice(0, 3);
     if (tests.length) lines.push(`tests: ${tests.map(flat).join(', ')}`);
+    // Opt-in (memory.editHints.coChange === true): the caller passes `together` only then.
+    const shown = new Set([...mirrors.map((m) => m.path), ...tests]);
+    const together = [...(Array.isArray(n.together) ? n.together : [])]
+      .map((t) => (typeof t === 'string' ? { path: t, count: 0 } : t)).filter((t) => t?.path && !shown.has(t.path))
+      .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || String(a.path).localeCompare(String(b.path)))
+      .slice(0, 3).map((t) => flat(t.path));
+    if (together.length) lines.push(`often changed together: ${together.join(', ')}`);
     const mem = [];
     for (const entry of (Array.isArray(memory) ? memory : []).slice(0, 2)) {
       const doc = entry?.doc ?? entry;
       if (!doc) continue;
       const label = doc.type === 'markdown' ? (doc.provenance ?? doc.id) : (doc.id ?? doc.provenance);
       const head = `- [${flat(label)} | ${flat(entry.via ?? 'query')}] `;
+      const tag = doc.validity ? ` ${STALE_MARKER}` : '';
       const body = flat(doc.text);
-      const room = Math.max(0, LINE_CHARS - head.length);
-      mem.push(head + (body.length > room ? `${body.slice(0, Math.max(0, room - 3))}...` : body));
+      const room = Math.max(0, LINE_CHARS - head.length - tag.length);
+      mem.push(head + (body.length > room ? `${body.slice(0, Math.max(0, room - 3))}...` : body) + tag);
     }
     if (lines.length === 0 && mem.length === 0) return '';
     const build = (m) => [`[UKit edit-graph] ${flat(target)}`, ...lines,
@@ -170,14 +175,14 @@ async function loadRecordDocs(projectRoot, config) {
   return records.filter((r) => r && typeof r === 'object' && !r.superseded_by && eligible(r, ctx).ok)
     .map((r) => ({
       id: `record:${r.id}`, type: r.type, provenance: r.provenance, text: String(r.text ?? ''),
-      evidence: r.evidence, created_at: r.created_at ?? 0,
+      evidence: r.evidence, created_at: r.created_at ?? 0, supersedes: r.supersedes,
     }));
 }
 
 const EMPTY = { text: '', neighbours: null, memoryIds: [] };
 
 export async function editHintFor({
-  projectRoot, target, config = null, query = '', exclude = {}, signal, deps = {}, memoryBudgetMs,
+  projectRoot, target, config = null, query = '', exclude = {}, signal, deps = {}, memoryBudgetMs, capture = false,
 } = {}) {
   try {
     if (process.env.UKIT_EDIT_HINTS === '0' || !projectRoot || !target) return EMPTY;
@@ -201,23 +206,40 @@ export async function editHintFor({
     let neighbours = {
       mirrors: sorted(raw?.mirrors), tests: sorted(raw?.tests),
       importers: sorted(raw?.importers), imports: sorted(raw?.imports),
+      together: cfg?.memory?.editHints?.coChange === true
+        ? (Array.isArray(raw?.together) ? raw.together : []).filter(keep)
+          .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || String(a.path).localeCompare(String(b.path)))
+        : [],
     };
-    const probe = [...neighbours.mirrors.slice(0, 4).map((m) => m.path), ...neighbours.tests.slice(0, MAX_STAT - Math.min(4, neighbours.mirrors.length))];
-    const alive = new Set((await Promise.all(probe.slice(0, MAX_STAT).map(async (p) => ((await exists(projectRoot, p)) ? p : null)))).filter(Boolean));
-    const probed = new Set(probe.slice(0, MAX_STAT));
+    const shownPaths = new Set([...neighbours.mirrors.map((m) => m.path), ...neighbours.tests.map((t) => t?.path ?? t)]);
+    neighbours.together = neighbours.together.filter((t) => !shownPaths.has(t.path)).slice(0, 3);
+    const probe = [
+      ...neighbours.mirrors.slice(0, 4).map((m) => m.path),
+      ...neighbours.tests.slice(0, MAX_STAT - Math.min(4, neighbours.mirrors.length)),
+    ].slice(0, MAX_STAT);
+    const togetherProbe = neighbours.together.map((t) => t.path);
+    const toProbe = [...new Set([...probe, ...togetherProbe])];
+    const alive = new Set((await Promise.all(toProbe.map(async (p) => ((await exists(projectRoot, p)) ? p : null)))).filter(Boolean));
+    const probed = new Set(toProbe);
     const live = (p) => !probed.has(p) || alive.has(p);
     neighbours = {
       ...neighbours,
       mirrors: neighbours.mirrors.filter((m) => live(m.path)),
       tests: neighbours.tests.filter(live),
+      together: neighbours.together.filter((t) => live(t.path)),
     };
     if (signal?.aborted) return EMPTY;
     // Graph part is ready; memory gets its own sub-budget and never delays it.
     let timer;
-    const lookup = deps.loadMemory ? deps.loadMemory() : Promise.all([
+    // Source validity rides inside the same budget; `capture` (passed only by
+    // `resolve-context --target`) also anchors never-seen items; a hook never writes.
+    const lookup = (deps.loadMemory ? deps.loadMemory() : Promise.all([
       loadRecordDocs(projectRoot, cfg),
       loadMarkdownDocs(projectRoot, normalizeMemorySources(cfg)),
-    ]);
+    ])).then(async ([recs, mds]) => {
+      const all = await withValidity(projectRoot, [...recs, ...mds], { capture });
+      return [all.slice(0, recs.length), all.slice(recs.length)];
+    });
     lookup.catch(() => {});
     const loaded = Number.isFinite(memoryBudgetMs)
       ? await Promise.race([lookup, new Promise((resolve) => { timer = setTimeout(() => resolve(null), Math.max(1, memoryBudgetMs)); })])

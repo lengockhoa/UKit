@@ -81,7 +81,15 @@ async function makeInprocAsk(root) {
   };
 }
 
-export async function runGold({ root = REPO_ROOT, mode = 'cli', goldPath = GOLD_PATH } = {}) {
+// The default run is lexical (validity lane off): against a live checkout the
+// lane would write anchors.json into the repo and the score would drift with
+// unrelated edits. `validity: true` is only for scripts/bench/memory-gold-validity.mjs,
+// which runs it in a temp copy.
+export async function runGold({
+  root = REPO_ROOT, mode = 'cli', goldPath = GOLD_PATH, validity = false,
+} = {}) {
+  if (validity) delete process.env.UKIT_MEMORY_VALIDITY;
+  else process.env.UKIT_MEMORY_VALIDITY = '0';
   const gold = loadGold(goldPath);
   const markdown = fs.readFileSync(path.join(root, gold.source), 'utf8');
   const ask = mode === 'inproc' ? await makeInprocAsk(root) : async (q) => askCli(root, q);
@@ -105,9 +113,32 @@ export async function runGold({ root = REPO_ROOT, mode = 'cli', goldPath = GOLD_
     const lines = recallLines(await ask(q.query));
     abstain.push({ id: q.id, returned: lines.length, empty: lines.length === 0 });
   }
+  // 3.5.3 code-anchor set: the question names a file or a symbol, few words shared
+  // with the note. Reported separately; the headline numbers above never include it.
+  const anchorRows = [];
+  for (const q of gold.anchorQuestions ?? []) {
+    const located = locateAnswer(markdown, q.answer);
+    const lines = recallLines(await ask(q.query));
+    const idx = located ? lines.findIndex((l) => lineAnswers(l, gold.source, located)) : -1;
+    anchorRows.push({ id: q.id, rank: idx >= 0 ? idx + 1 : null, hit: idx >= 0 && idx < 3, defect: located ? null : 'answer-not-located-or-ambiguous' });
+  }
+  const anchorAbstain = [];
+  for (const q of gold.anchorNoAnswer ?? []) {
+    const lines = recallLines(await ask(q.query));
+    anchorAbstain.push({ id: q.id, returned: lines.length, empty: lines.length === 0 });
+  }
   const hits = answerable.filter((r) => r.hit).length;
   const abstained = abstain.filter((r) => r.empty).length;
   return {
+    anchor: {
+      questions: anchorRows.length,
+      inTop3: anchorRows.filter((r) => r.hit).length,
+      failing: anchorRows.filter((r) => !r.hit).map((r) => r.id),
+      defects: anchorRows.filter((r) => r.defect).map((r) => r.id),
+      noAnswer: anchorAbstain.length,
+      abstained: anchorAbstain.filter((r) => r.empty).length,
+      nonAbstained: anchorAbstain.filter((r) => !r.empty).map((r) => r.id),
+    },
     mode,
     answerable: answerable.length,
     answerInTop3: hits,

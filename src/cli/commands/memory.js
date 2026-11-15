@@ -31,6 +31,8 @@ import { pathExists } from '../../core/fileOps.js';
 import { detectProjectContext } from '../../context/detectProjectContext.js';
 import { episodeText, readRouteState, resolveLedger, writeEpisode } from '../../core/memory/episodes.js';
 import { archiveLegacyEpisodes, purgeArchivedEpisode, restoreArchivedEpisodes } from '../../core/memory/episodeArchive.js';
+import { loadMarkdownDocs, normalizeMemorySources } from '../../core/memory/recallEngine.js';
+import { captureAnchors } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -167,6 +169,32 @@ async function runMemoryV2(projectRoot, homeDir, args) {
     return;
   }
 
+  if (op === 'confirm') {
+    // Re-anchor a note to its named files' current state (clears the
+    // "[source changed since noted — verify]" marker). Record id or markdown path:line.
+    const id = rest.join(' ').trim();
+    if (!id) {
+      throw new Error('Missing id. Usage: ukit memory v2 confirm <record-id | path:line>');
+    }
+    let doc = null;
+    const record = await getRecord(projectRoot, id, { homeDir });
+    if (record) {
+      doc = { id: `record:${record.id}`, type: record.type, provenance: record.provenance, text: record.text, evidence: record.evidence };
+    } else {
+      const { config } = await inspectRuntimeConfig(projectRoot, { homeDir });
+      const mdDocs = await loadMarkdownDocs(projectRoot, normalizeMemorySources(config)).catch(() => []);
+      doc = mdDocs.find((d) => d.provenance === id || d.id === id) ?? null;
+    }
+    if (!doc) {
+      throw new Error(`Memory item not found: ${id}`);
+    }
+    const n = await captureAnchors(projectRoot, [doc]);
+    console.log(n > 0
+      ? `[UKit] confirmed ${id}: anchored to current source state.`
+      : `[UKit] ${id} names no existing file; nothing to anchor.`);
+    return;
+  }
+
   if (op === 'promote') {
     const id = rest.join(' ').trim();
     if (!id) {
@@ -276,7 +304,7 @@ async function runMemoryV2(projectRoot, homeDir, args) {
     console.log(`[UKit] v2 store: ${stats.total} record(s) — ${JSON.stringify(stats.byType)}`);
     return;
   }
-  throw new Error(`Unknown memory v2 op: ${op}. Expected list|show|promote|stale|migrate.`);
+  throw new Error(`Unknown memory v2 op: ${op}. Expected list|show|confirm|promote|stale|migrate.`);
 }
 
 // ---- `ukit memory --user` — user-level store at ~/.ukit (FR-011) ----
@@ -1029,6 +1057,6 @@ export function printMemoryHelp() {
   console.log('  backup [--out <dir>] [--user]  Snapshot v2 store(s) + sha256 manifest into a backup dir');
   console.log('  restore <dir> [--dry-run] [--user]  Restore store(s) from a backup dir (plan only with --dry-run)');
   console.log('  doctor [--user]        Diagnose v2 store state + counts + quarantine (read-only)');
-  console.log('  v2 <list|show|promote|stale|migrate>  Operate on the project v2 record store (migrate supports --dry-run plan output)');
+  console.log('  v2 <list|show|confirm|promote|stale|migrate>  Operate on the project v2 record store (migrate supports --dry-run plan output)');
   console.log('  --user [v2] <list|add|get|update|forget|purge|stats>  Operate on the user-level store at ~/.ukit/storage/memory/v2/records.json (purge requires --confirm)');
 }

@@ -108,6 +108,7 @@ Maintainer/debug commands (advanced workflows, not team onboarding):
 
 - `ukit diff` — preview file changes before install
 - `ukit doctor` — validate UKit state and docs baseline
+- `ukit doctor --prune-registry [--dry-run]` — drop user-registry entries whose project root provably no longer exists (unmounted volumes, stat errors and entries with user memory are kept; `--dry-run` prints counts only)
 - `ukit uninstall` — remove UKit-managed assets
 - `ukit status` — inspect shared UKit runtime state
 - `ukit memory ...` — inspect/export/forget shared memory items

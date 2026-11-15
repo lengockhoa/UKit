@@ -55,8 +55,9 @@ describe('recallForTarget', () => {
 });
 
 describe('fuseLanes', () => {
-  it('dedupes first occurrence and limits', () => {
-    expect(fuseLanes([['a', 'b'], ['b', 'c'], ['d']], { limit: 3 })).toEqual(['a', 'b', 'c']);
+  it('fuses by reciprocal rank (agreement wins, ties by id) and limits', () => {
+    // b is in two lanes -> first; a and d tie at rank 1 of one lane -> id order.
+    expect(fuseLanes([['a', 'b'], ['b', 'c'], ['d']], { limit: 3 })).toEqual(['b', 'a', 'd']);
   });
 });
 
@@ -132,6 +133,46 @@ describe('editHintFor', () => {
     const cfg = { memory: { editHints: { enabled: false } } };
     expect((await editHintFor({ projectRoot: root, target: 'src/a.js', config: cfg, deps: graph() })).text).toBe('');
   });
+  describe('often changed together', () => {
+    const on = { memory: { editHints: { coChange: true } } };
+    const touch = async (...rels) => {
+      for (const rel of rels) {
+        await fs.mkdir(path.dirname(path.join(root, rel)), { recursive: true });
+        await fs.writeFile(path.join(root, rel), '');
+      }
+    };
+    const together = [{ path: 'src/x.js', count: 2 }, { path: 'src/y.js', count: 5 }, { path: 'src/z.js', count: 3 }, { path: 'src/w.js', count: 4 }];
+
+    it('prints one line after tests, strongest first, capped at 3', async () => {
+      await touch('src/x.js', 'src/y.js', 'src/z.js', 'src/w.js');
+      const r = await editHintFor({ projectRoot: root, target: 'src/a.js', config: on, deps: graph({ together }) });
+      expect(r.text).toContain('often changed together: src/y.js, src/w.js, src/z.js');
+      expect(r.text).not.toContain('src/x.js');
+      const lines = r.text.split('\n');
+      expect(lines.findIndex((l) => l.startsWith('often changed together'))).toBe(lines.findIndex((l) => l.startsWith('tests:')) + 1);
+    });
+    it('is absent unless coChange is true (default off, explicit false)', async () => {
+      await touch('src/y.js');
+      const t = [{ path: 'src/y.js', count: 5 }];
+      expect((await editHintFor({ projectRoot: root, target: 'src/a.js', deps: graph({ together: t }) })).text).not.toContain('together');
+      const off = { memory: { editHints: { coChange: false } } };
+      expect((await editHintFor({ projectRoot: root, target: 'src/a.js', config: off, deps: graph({ together: t }) })).text).not.toContain('together');
+    });
+    it('is absent when the graph has no together, and drops dead and already-shown paths', async () => {
+      expect((await editHintFor({ projectRoot: root, target: 'src/a.js', config: on, deps: graph() })).text).not.toContain('together');
+      await touch('src/y.js');
+      const r = await editHintFor({
+        projectRoot: root,
+        target: 'src/a.js',
+        config: on,
+        deps: graph({ together: [{ path: 'src/dead.js', count: 9 }, { path: 'tests/a.test.js', count: 8 }, { path: 'src/y.js', count: 5 }] }),
+      });
+      expect(r.text).toContain('often changed together: src/y.js');
+      expect(r.text).not.toContain('dead.js');
+      const line = r.text.split('\n').find((l) => l.startsWith('often changed together'));
+      expect(line).toBe('often changed together: src/y.js');
+    });
+  });
   it('degrades with no graph, no store, or a throwing graph', async () => {
     const none = await editHintFor({ projectRoot: root, target: 'src/a.js', deps: { loadEditGraph: async () => null, neighboursOf: () => null } });
     expect(none.text).toContain('- [docs/MEMORY.md:1 | this file]');
@@ -185,6 +226,47 @@ describe('resolve-context --target hint block', () => {
       expect(off).not.toContain('edit-graph');
     } finally {
       await fs.rm(root, { recursive: true, force: true });
+      await fs.rm(home, { recursive: true, force: true });
+    }
+  }, 30000);
+
+  it('anchors a first-seen note on the real --target route; UKIT_MEMORY_VALIDITY=0 writes none', async () => {
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), 'lanes-anc-home-'));
+    const roots = [];
+    const script = path.resolve('template_project/.claude/ukit/index/resolve-context.mjs');
+    const project = async () => {
+      const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lanes-anc-'));
+      roots.push(root);
+      await fs.mkdir(path.join(root, 'docs'));
+      await fs.mkdir(path.join(root, 'src'));
+      await fs.writeFile(path.join(root, 'src/a.js'), 'export const a = 1;\n');
+      await fs.writeFile(path.join(root, 'docs/MEMORY.md'), '- Never inline src/a.js into callers; keep it separate\n');
+      return root;
+    };
+    const run = (root, validity) => promisify(execFile)('node', [script, '--root', root, '--target', 'src/a.js'], {
+      env: { ...process.env, HOME: home, USERPROFILE: home, UKIT_EDIT_HINTS: '1', UKIT_MEMORY_VALIDITY: validity },
+    });
+    const anchorsOf = async (root) => {
+      try {
+        return JSON.parse(await fs.readFile(path.join(root, '.ukit/storage/memory/v2/anchors.json'), 'utf8')).anchors;
+      } catch { return null; }
+    };
+    try {
+      const on = await project();
+      await run(on, '1');
+      const anchors = await anchorsOf(on);
+      const keys = Object.keys(anchors ?? {});
+      expect(keys).toHaveLength(1);
+      expect(keys[0]).toMatch(/^md:docs\/MEMORY\.md:/);
+      expect(Object.keys(anchors[keys[0]].files)).toEqual(['src/a.js']);
+
+      const off = await project();
+      await run(off, '0');
+      expect(await anchorsOf(off)).toBeNull();
+    } finally {
+      for (const r of roots) await fs.rm(r, { recursive: true, force: true });
       await fs.rm(home, { recursive: true, force: true });
     }
   }, 30000);

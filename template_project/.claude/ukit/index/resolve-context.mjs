@@ -79,7 +79,7 @@ async function printEditHint({ rootDir, targetFile, intent }) {
       target = path.relative(path.resolve(rootDir), target).split(path.sep).join('/');
       if (!target || target.startsWith('..') || path.isAbsolute(target)) return; // outside the project: silent
     }
-    const hint = await editHintFor({ projectRoot: rootDir, target, query: intent });
+    const hint = await editHintFor({ projectRoot: rootDir, target, query: intent, capture: true });
     if (hint.text) console.log(hint.text);
   } catch {
     // Hints are advisory; never fail the helper.

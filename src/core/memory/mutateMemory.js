@@ -28,6 +28,7 @@ import { guardWritePayload, redactWritePayload } from './writeGuard.js';
 import { classifyWrite, mergeEvidence, REVIEW_QUEUE_MAX } from './writeClassification.js';
 import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
 import { resolveProjectIdentity } from './projectIdentity.js';
+import { captureAnchors } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 
 const JOURNAL_MAX = 256;
 const OPS = new Set(['add', 'update', 'archive', 'forget', 'purge', 'restore', 'relocate']);
@@ -350,6 +351,14 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
         code: result.status,
         latencyBand: latencyBandForMs(Date.now() - startedAt),
       });
+    }
+    // 3.5.3: anchor a freshly written note to the files it names (sidecar only,
+    // outside the store lock, never fails the write).
+    if (result?.status === 'ok' && op === 'add' && target.kind === 'project' && result.record && result.reason !== 'review') {
+      await captureAnchors(target.projectRoot, [{
+        id: `record:${result.record.id}`, type: result.record.type, provenance: result.record.provenance,
+        text: result.record.text, evidence: result.record.evidence,
+      }]).catch(() => 0);
     }
     return result;
   } catch (error) {

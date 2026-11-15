@@ -1301,7 +1301,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
     return QUERY_RESULT_CACHE.get(queryCacheKey);
   }
   const queryPromise = (async () => {
-    const { files, searchDescriptorsByFile } = await loadQuerySearchBundle(absoluteRoot);
+    const { files, searchDescriptorsByFile, tokenWeights } = await loadQuerySearchBundle(absoluteRoot);
     const preferredArchetypes = inferPreferredArchetypes(queryDescriptor.tokens);
     const includeLikelyTestFiles = shouldIncludeLikelyTestFiles(queryDescriptor);
 
@@ -1312,8 +1312,10 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
       const searchDescriptor = searchDescriptorsByFile.get(filePath) ?? createFileSearchDescriptor({ filePath, symbols: [] });
       const { score, reasons } = scoreDirectFileMatch({
         queryDescriptor,
+        rawQuery: normalizedQuery,
         filePath,
         searchDescriptor,
+        tokenWeights,
       });
 
       if (score > 0) {
@@ -1355,9 +1357,12 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
       importersByTarget,
       testsMapBySource: testsBySource,
     });
-    const boosted = applyHotspotBoosts({ scores: relatedScores, hotspotScores });
+    const boosted = capBoostLift({
+      directScores,
+      scores: applyHotspotBoosts({ scores: relatedScores, hotspotScores }),
+    });
     return freezeQueryResults(
-      [...boosted.values()].sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath)).slice(0, limit),
+      [...boosted.values()].map((entry) => ({ ...entry, score: finalizeScore(entry) })).sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath)).slice(0, limit),
     );
   })().catch((error) => {
     QUERY_RESULT_CACHE.delete(queryCacheKey);
@@ -3315,9 +3320,11 @@ async function loadQuerySearchBundle(rootDir) {
           const safeFiles = safeSchemaArtifact(files);
           const safeSymbols = safeSchemaArtifact(symbols);
           const symbolMap = groupBy(safeItems(safeSymbols), (item) => item.filePath);
+          const searchDescriptorsByFile = buildFileSearchDescriptors(safeItems(safeFiles), symbolMap);
           return {
             files: safeFiles,
-            searchDescriptorsByFile: buildFileSearchDescriptors(safeItems(safeFiles), symbolMap),
+            searchDescriptorsByFile,
+            tokenWeights: buildTokenWeights(searchDescriptorsByFile),
           };
         })
         .catch((error) => {
@@ -3393,9 +3400,91 @@ function tokenize(query) {
   return tokenizeFoldedText(foldTextForSearch(addCamelBoundaries(query)));
 }
 
-function scoreDirectFileMatch({ queryDescriptor, filePath, searchDescriptor }) {
+// ── Ranking constants (kept identical in src/index/queryIndex.js) ──
+const PATH_EXACT_SCORE = 60;
+const PATH_SUFFIX_SCORE = 48;
+const PATH_BASENAME_SCORE = 40;
+const SYMBOL_EXACT_SCORE = 40;
+const SYMBOL_DECAY = 0.35; // k-th best symbol of a file adds score * SYMBOL_DECAY^k
+const SYMBOL_REASON_LIMIT = 3;
+const MIN_SUBSTRING_TOKEN_LENGTH = 3;
+const BOOST_LIFT_RATIO = 0.2; // import/hotspot/archetype boosts may add at most this share of a direct score (+1)
+const BOOST_ONLY_RATIO = 0.3; // files with no direct match stay below this share of the best direct score
+
+// Rarity weight per token in (0,1]: a token present in nearly every file is worth
+// ~ln2/ln(1+N), a token unique to one file is worth 1. Computed once per bundle.
+function buildTokenWeights(searchDescriptorsByFile) {
+  const docFrequency = new Map();
+  for (const descriptor of searchDescriptorsByFile.values()) {
+    const seen = new Set(descriptor.path.tokens);
+    for (const symbol of descriptor.symbols) {
+      for (const token of symbol.descriptor.tokens) {
+        seen.add(token);
+      }
+    }
+    for (const token of seen) {
+      docFrequency.set(token, (docFrequency.get(token) ?? 0) + 1);
+    }
+  }
+  const total = searchDescriptorsByFile.size;
+  const denominator = Math.log(1 + total) || 1;
+  const weights = new Map();
+  for (const [token, count] of docFrequency) {
+    weights.set(token, Math.max(0.05, Math.log(1 + total / count) / denominator));
+  }
+  return weights;
+}
+
+// Prior applied after scoring so an original beats its mirror copy on ties without
+// hiding the mirror: root installed copies < template_project < everything else.
+function mirrorPrior(filePath) {
+  if (/^\.(?:claude|codex|omp)\//.test(filePath)) {
+    return 0.88;
+  }
+  if (filePath.startsWith('template_project/')) {
+    return 0.94;
+  }
+  return 1;
+}
+
+function normalizePathQuery(rawQuery) {
+  const value = String(rawQuery ?? '').trim().toLowerCase().replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
+  return value.length >= 3 && !/\s/.test(value) ? value : '';
+}
+
+// Exact path / path-suffix (whole segments) / basename match for single-term queries.
+function scorePathQuery(pathQuery, filePath) {
+  if (!pathQuery) {
+    return null;
+  }
+  const lower = filePath.toLowerCase();
+  const noExt = lower.replace(/\.[a-z0-9]+$/, '');
+  if (pathQuery === lower) {
+    return { score: PATH_EXACT_SCORE, reason: `path_exact:${filePath}` };
+  }
+  if (pathQuery.includes('/')) {
+    if (noExt === pathQuery || lower.endsWith(`/${pathQuery}`) || noExt.endsWith(`/${pathQuery}`)) {
+      return { score: PATH_SUFFIX_SCORE, reason: `path_suffix:${pathQuery}` };
+    }
+    return null;
+  }
+  const base = lower.slice(lower.lastIndexOf('/') + 1);
+  if (pathQuery === base || pathQuery === base.replace(/\.[a-z0-9]+$/, '')) {
+    return { score: PATH_BASENAME_SCORE, reason: `path_basename:${pathQuery}` };
+  }
+  return null;
+}
+
+function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, searchDescriptor, tokenWeights = null }) {
   let score = 0;
   const reasons = [];
+  const weightOf = (token) => tokenWeights?.get(token) ?? 1;
+
+  const pathHit = scorePathQuery(normalizePathQuery(rawQuery), filePath);
+  if (pathHit) {
+    score += pathHit.score;
+    reasons.push(pathHit.reason);
+  }
 
   if (
     queryDescriptor.compact.length >= 6
@@ -3407,43 +3496,45 @@ function scoreDirectFileMatch({ queryDescriptor, filePath, searchDescriptor }) {
 
   for (const token of queryDescriptor.tokens) {
     if (searchDescriptor.path.tokens.has(token)) {
-      score += 3;
+      score += 3 * weightOf(token);
       reasons.push(`path_token:${token}`);
-    } else if (searchDescriptor.path.rawLower.includes(token)) {
-      score += 1;
+    } else if (token.length >= MIN_SUBSTRING_TOKEN_LENGTH && searchDescriptor.path.rawLower.includes(token)) {
+      score += weightOf(token);
       reasons.push(`path_contains:${token}`);
     }
   }
 
+  const symbolHits = [];
   for (const symbolDescriptor of searchDescriptor.symbols) {
     if (
       queryDescriptor.compact.length >= 4
       && symbolDescriptor.descriptor.compact === queryDescriptor.compact
     ) {
-      score += 8;
-      reasons.push(`symbol_exact:${symbolDescriptor.name}`);
+      symbolHits.push({ score: SYMBOL_EXACT_SCORE, reasons: [`symbol_exact:${symbolDescriptor.name}`] });
       continue;
     }
 
+    let symbolScore = 0;
+    const symbolReasons = [];
     if (
       queryDescriptor.compact.length >= 6
       && symbolDescriptor.descriptor.compact.includes(queryDescriptor.compact)
     ) {
-      score += 5;
-      reasons.push(`symbol_compact:${symbolDescriptor.name}`);
+      symbolScore += 5;
+      symbolReasons.push(`symbol_compact:${symbolDescriptor.name}`);
     }
 
     let symbolContributed = false;
 
     for (const token of queryDescriptor.tokens) {
       if (symbolDescriptor.descriptor.tokens.has(token)) {
-        score += 3;
+        symbolScore += 3 * weightOf(token);
         symbolContributed = true;
-        reasons.push(`symbol_token:${symbolDescriptor.name}:${token}`);
-      } else if (symbolDescriptor.descriptor.rawLower.includes(token)) {
-        score += 1;
+        symbolReasons.push(`symbol_token:${symbolDescriptor.name}:${token}`);
+      } else if (token.length >= MIN_SUBSTRING_TOKEN_LENGTH && symbolDescriptor.descriptor.rawLower.includes(token)) {
+        symbolScore += weightOf(token);
         symbolContributed = true;
-        reasons.push(`symbol_contains:${symbolDescriptor.name}`);
+        symbolReasons.push(`symbol_contains:${symbolDescriptor.name}`);
       }
     }
 
@@ -3453,13 +3544,52 @@ function scoreDirectFileMatch({ queryDescriptor, filePath, searchDescriptor }) {
     // from the stronger tiers above.
     if (!symbolContributed && queryDescriptor.compact.length >= 6) {
       if (symbolFuzzyMatches(queryDescriptor.compact, symbolDescriptor.descriptor.compact)) {
-        score += 3;
-        reasons.push(`symbol_fuzzy:${symbolDescriptor.name}`);
+        symbolScore += 3;
+        symbolReasons.push(`symbol_fuzzy:${symbolDescriptor.name}`);
       }
+    }
+
+    if (symbolScore > 0) {
+      symbolHits.push({ score: symbolScore, reasons: symbolReasons });
     }
   }
 
+  // Best symbol dominates; further symbols add with sharp diminishing returns so
+  // file size (symbol count) cannot outvote match quality.
+  symbolHits.sort((a, b) => b.score - a.score);
+  let decay = 1;
+  symbolHits.forEach((hit, index) => {
+    score += hit.score * decay;
+    decay *= SYMBOL_DECAY;
+    if (index < SYMBOL_REASON_LIMIT) {
+      reasons.push(...hit.reasons);
+    }
+  });
+
   return { score, reasons: [...new Set(reasons)], filePath };
+}
+
+// Import-graph, hotspot and archetype boosts are context, not evidence: they may
+// reorder near-equal direct matches but never lift a weak match over a strong one,
+// and files with no direct match stay below the best direct match.
+function capBoostLift({ directScores, scores }) {
+  let maxDirect = 0;
+  for (const entry of directScores.values()) {
+    maxDirect = Math.max(maxDirect, entry.score);
+  }
+  for (const [filePath, entry] of scores) {
+    const base = directScores.get(filePath)?.score;
+    if (base === undefined) {
+      entry.score = Math.min(entry.score, BOOST_ONLY_RATIO * maxDirect);
+    } else {
+      entry.score = base + Math.min(Math.max(entry.score - base, 0), BOOST_LIFT_RATIO * base + 1);
+    }
+  }
+  return scores;
+}
+
+function finalizeScore(entry) {
+  return Number((entry.score * mirrorPrior(entry.filePath)).toFixed(2));
 }
 
 // Fuzzy predicate shared by scoreDirectFileMatch and resolveSymbolCandidates:

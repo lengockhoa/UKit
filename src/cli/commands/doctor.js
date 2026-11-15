@@ -30,6 +30,7 @@ import { inspectPermissions } from '../../core/permissionDoctor.js';
 import { inspectHookChainHealth } from '../../core/hookChainDoctor.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from '../../core/opencodeSteer.js';
 import { buildUserPaths } from '../../core/userPaths.js';
+import { pruneRegistry } from '../../core/memory/registryPrune.js';
 import { loadPlaybooks } from '../../core/userPlaybooks.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
 import {
@@ -54,8 +55,8 @@ import {
 } from '../../core/observability/support/schedule.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
-const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs', '--permissions', '--conformance', '--json']);
-const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway, --docs, --permissions, --conformance, --json';
+const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs', '--permissions', '--conformance', '--json', '--prune-registry', '--dry-run']);
+const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway, --docs, --permissions, --conformance, --json, --prune-registry, --dry-run';
 
 export function printDoctorHelp() {
   console.log('Usage: ukit doctor [options]');
@@ -68,6 +69,8 @@ export function printDoctorHelp() {
   console.log('  --gateway       Live gateway probe (streaming + non-streaming); advisory only');
   console.log('  --docs          Run doc-contract checks (manifests/documentation.yaml projects only)');
   console.log('  --permissions   Print the full per-host permission report table');
+  console.log('  --prune-registry  Remove user-registry entries whose project root provably no longer exists');
+  console.log('                    (unmounted volumes, stat errors and entries with user memory are kept); add --dry-run to print counts only');
   console.log('  --json          Emit the permission report as JSON ({permissions:{...}})');
   console.log('  --conformance   Print the engine conformance matrix (enforcement class per host)');
 }
@@ -427,6 +430,15 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
 
   if (argv.some((flag) => DOCTOR_HELP_FLAGS.has(flag))) {
     printDoctorHelp();
+    return;
+  }
+
+  // Standalone maintenance surface: prune stale project-registry entries (counts only).
+  if (argv.includes('--prune-registry')) {
+    const dryRun = argv.includes('--dry-run');
+    const r = await pruneRegistry({ homeDir, dryRun, keepRoots: [projectRoot] });
+    console.log(`[UKit] registry prune${dryRun ? ' (dry-run, nothing written)' : ''}: status=${r.status} total=${r.total} stale=${r.stale} removed=${r.removed} keptWithMemory=${r.keptWithMemory} unproven=${r.unproven}`);
+    if (r.status !== 'ok' && r.status !== 'no-registry') process.exitCode = 1;
     return;
   }
 

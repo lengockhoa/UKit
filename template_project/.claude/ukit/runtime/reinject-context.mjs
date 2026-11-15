@@ -31,7 +31,7 @@ import {
 import { resolveRecordFreshness } from './memory-freshness.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
 import { recallForHook, renderMarkdownDoc } from './memory-recall.mjs';
-
+import { withValidity, staleSuffix } from './memory-validity.mjs';
 // Hook-context self-deadline (2.4.1 orphan-leak class): the reinject-context hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
 // budget. Non-hook usage never sets it and is never self-killed.
@@ -1253,7 +1253,9 @@ async function buildPreviousContextLines(projectRoot, state, config) {
   });
   const recalled = await recallForHook({
     projectRoot, query: taskQuery, docs, config, limit: 2,
+    annotate: (pool) => withValidity(projectRoot, pool),
   });
+  const validityById = new Map(recalled.ranked.map((entry) => [entry.doc.id, entry.doc]));
   const rankedItems = recalled.ranked.map((entry) => (entry.doc.type === 'markdown'
     ? { id: entry.doc.id, type: 'markdown', doc: entry.doc }
     : itemById.get(entry.doc.id))).filter(Boolean);
@@ -1273,7 +1275,7 @@ async function buildPreviousContextLines(projectRoot, state, config) {
 
   return [`- Previous context: ${rankedItems.map((item) => (item.type === 'markdown'
     ? renderMarkdownDoc(item.doc, 120)
-    : buildPreviousContextSnippet(item, freshnessById.get(item.id)))).join(' | ')}`];
+    : `${buildPreviousContextSnippet(item, freshnessById.get(item.id))}${staleSuffix(validityById.get(item.id))}`)).join(' | ')}`];
 }
 
 // BUG-C23-13: only run main() on direct CLI invocation — an unguarded bottom

@@ -3,8 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
+import { execFileSync } from 'node:child_process';
 import {
-  buildEditGraph, findTwinGroups, loadEditGraph, neighboursOf, rankTestsForSource, writeEditGraph,
+  buildEditGraph, coChangeFor, createCoChange, ensureEditGraph, findTwinGroups, loadEditGraph, mineCoChange, neighboursOf,
+  parseCoChangeLog, rankTestsForSource, writeEditGraph,
 } from '../../template_project/.claude/ukit/index/edit-graph.mjs';
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
 import { resolveImpactContext } from '../../src/index/impactContext.js';
@@ -71,7 +73,7 @@ describe('buildEditGraph', () => {
     expect(neighboursOf(g1, './a\\one.js').mirrors).toEqual([{ path: 'b/one.js', kind: 'twin' }]);
     expect(neighboursOf(g1, 'c/lone.js').mirrors).toEqual([{ path: 'd/decl.js', kind: 'declared' }]);
     expect(Object.keys(g1.files)).toHaveLength(4);
-    expect(neighboursOf(g1, 'nope.js')).toEqual({ mirrors: [], tests: [], importers: [], imports: [] });
+    expect(neighboursOf(g1, 'nope.js')).toEqual({ mirrors: [], tests: [], importers: [], imports: [], together: [] });
 
     await put('.ukit/storage/config.json', JSON.stringify({ memory: { editHints: { ignoreMirrors: ['b/one.js'] } } }));
     const g3 = await buildEditGraph(args);
@@ -204,5 +206,95 @@ describe('index integration', () => {
     const target = path.join(root, '.cache', 'index', 'edit-graph.json');
     if (!fsSync.existsSync(target)) return;
     expect((await fs.stat(target)).size).toBeLessThan(400 * 1024);
+  });
+});
+
+describe('co-change model', () => {
+  test('counts pairs, confidence, minCount, giant commits, add/remove window', () => {
+    const m = createCoChange();
+    m.add(['src/a.js', 'tests/a.test.js']);
+    m.add(['src/a.js', 'tests/a.test.js', 'src/b.js']);
+    m.add(['src/a.js', 'src/c.js']);
+    m.add(Array.from({ length: 51 }, (_, i) => (i ? `big/${i}.js` : 'src/a.js')));
+    expect(m.commitsOf('src/a.js')).toBe(4);
+    expect(m.peersOf('src/a.js')).toEqual([{ path: 'tests/a.test.js', count: 2, confidence: 0.5 }]);
+    expect(m.peersOf('src/a.js', { minCount: 1 }).map((p) => p.path)).toEqual(['tests/a.test.js', 'src/b.js', 'src/c.js']);
+    expect(m.peersOf('big/1.js', { minCount: 1 })).toEqual([]);
+    m.remove(['src/a.js', 'tests/a.test.js']);
+    expect(m.peersOf('src/a.js')).toEqual([]);
+    expect(m.commitsOf('src/a.js')).toBe(3);
+  });
+  test('coChangeFor splits tests from files, drops missing and fixtures', () => {
+    const m = createCoChange();
+    for (let i = 0; i < 2; i++) m.add(['src/a.js', 'tests/a.test.js', 'src/b.js', 'src/gone.js', 'tests/fixtures/x.js']);
+    const out = coChangeFor(m, 'src/a.js', { exists: (p) => p !== 'src/gone.js' });
+    expect(out.tests.map((t) => t.path)).toEqual(['tests/a.test.js']);
+    expect(out.files.map((t) => t.path)).toEqual(['src/b.js', 'tests/fixtures/x.js']);
+  });
+  test('parseCoChangeLog ignores malformed headers', () => {
+    const sha = 'a'.repeat(40);
+    expect(parseCoChangeLog(`@@${sha}\nx.js\n\ny.js\n@@nothex\nz.js\n`)).toEqual([{ sha, files: ['x.js', 'y.js'] }]);
+  });
+});
+
+describe('rankTestsForSource with co-change', () => {
+  test('confirmed name edge, then strong co-change, then name-only, then weak co-change', () => {
+    const out = rankTestsForSource({
+      source: 'src/widget.js',
+      stemMatches: ['tests/widget.test.js'],
+      importingTests: ['tests/imp.test.js'],
+      mentionCounts: { 'tests/men.test.js': 4 },
+      coTests: [{ path: 'tests/men.test.js', count: 2 }, { path: 'tests/strong.test.js', count: 5 }, { path: 'tests/weak.test.js', count: 2 }],
+    });
+    expect(out).toEqual(['tests/men.test.js', 'tests/strong.test.js', 'tests/widget.test.js', 'tests/imp.test.js', 'tests/weak.test.js']);
+  });
+});
+
+describe('co-change in the graph', () => {
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, timeout: 20000, killSignal: 'SIGKILL', stdio: 'ignore' });
+  const commit = async (files, msg) => {
+    for (const [p, c] of Object.entries(files)) await put(p, c);
+    git('add', '-A');
+    git('commit', '-m', msg, '--no-gpg-sign');
+  };
+  const files = ['src/engine.js', 'src/helper.js', 'tests/zz-suite.test.js'].map((p) => rec(p));
+
+  test('mined from git: co-changed test and file hints, rebuilt when HEAD moves', async () => {
+    git('init', '-q');
+    await commit({ 'src/engine.js': 'e1', 'src/helper.js': 'h1', 'tests/zz-suite.test.js': 't1' }, 'c1');
+    await commit({ 'src/engine.js': 'e22', 'src/helper.js': 'h22', 'tests/zz-suite.test.js': 't22' }, 'c2');
+    await put('.ukit/storage/config.json', JSON.stringify({ memory: { editHints: { coChange: true } } }));
+    const g1 = await ensureEditGraph({ rootDir: dir, indexDigest: 'd', inputs: { files } });
+    const n = neighboursOf(g1, 'src/engine.js');
+    expect(n.tests).toEqual(['tests/zz-suite.test.js']);
+    expect(n.together).toEqual([{ path: 'src/helper.js', count: 2 }]);
+    expect(g1.head).toMatch(/^[0-9a-f]{40}$/);
+    expect(await ensureEditGraph({ rootDir: dir, indexDigest: 'd', inputs: { files } })).toEqual(g1);
+    await commit({ 'src/engine.js': 'e333' }, 'c3');
+    const g2 = await ensureEditGraph({ rootDir: dir, indexDigest: 'd', inputs: { files } });
+    expect(g2.head).not.toBe(g1.head);
+  });
+
+  test('non-git dirs build without co-change; the together line is opt-in', async () => {
+    await put('src/engine.js', 'x');
+    const plain = await buildEditGraph({ rootDir: dir, files });
+    expect(plain.head).toBeNull();
+    expect(neighboursOf(plain, 'src/engine.js').together).toEqual([]);
+    expect(await mineCoChange(dir)).toBeNull();
+    git('init', '-q');
+    await commit({ 'src/engine.js': 'a1', 'src/helper.js': 'h1', 'tests/zz-suite.test.js': 't1' }, 'c1');
+    await commit({ 'src/engine.js': 'b22', 'src/helper.js': 'h22', 'tests/zz-suite.test.js': 't22' }, 'c2');
+    const def = await buildEditGraph({ rootDir: dir, files });
+    expect(def.head).toMatch(/^[0-9a-f]{40}$/);
+    expect(neighboursOf(def, 'src/engine.js').tests).toEqual(['tests/zz-suite.test.js']); // test co-change is always mined
+    expect(neighboursOf(def, 'src/engine.js').together).toEqual([]); // default: no "together" line
+    await put('.ukit/storage/config.json', JSON.stringify({ memory: { editHints: { coChange: true } } }));
+    expect(neighboursOf(await buildEditGraph({ rootDir: dir, files }), 'src/engine.js').together).toEqual([{ path: 'src/helper.js', count: 2 }]);
+  });
+
+  test('an aborted signal makes the build throw instead of hanging', async () => {
+    const ac = new AbortController();
+    ac.abort();
+    await expect(buildEditGraph({ rootDir: dir, files, signal: ac.signal })).rejects.toThrow(/aborted/);
   });
 });

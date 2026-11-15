@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { buildUserPaths } from '../userPaths.js';
+import { maybeAutoPrune } from './registryPrune.js';
 
 /**
  * Host-owned stable project identity resolver (M01-01, SPEC §5 FR-001..003).
@@ -225,7 +226,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
     if (fresh === null) return null; // became corrupt between read and lock
     const existing = findByRoot(fresh, realRoot)
       ?? (commonDir ? findByGitCommonDir(fresh, commonDir) : null);
-    if (existing) return existing;
+    if (existing) return { projectId: existing, entryCount: 0 };
 
     const now = new Date().toISOString();
     const projectId = mintProjectId(realRoot);
@@ -238,10 +239,16 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
     };
     indexAliases(fresh, projectId, aliases);
     await writeJson(regPath, fresh);
-    return projectId;
+    return { projectId, entryCount: Object.keys(fresh.projects).length };
   });
 
   if (minted === undefined || minted === null) return unverified;
+  if (typeof minted === 'object') {
+    // Amortised stale-entry cleanup (never awaited by the caller's deadline path beyond its
+    // own bounded budget; failure-proof). Runs after the lock is released.
+    await maybeAutoPrune({ homeDir, entryCount: minted.entryCount, currentRoot: realRoot });
+    return { projectId: minted.projectId, source: 'registry', ambiguous: false, aliases };
+  }
   return { projectId: minted, source: 'registry', ambiguous: false, aliases };
 }
 

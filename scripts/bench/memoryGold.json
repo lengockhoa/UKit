@@ -53,5 +53,25 @@
     { "id": "n08", "query": "npm audit vulnerabilities in transitive dependencies" },
     { "id": "n09", "query": "how to cancel a stripe subscription" },
     { "id": "n10", "query": "docker compose healthcheck timeout for the database container" }
+  ],
+  "anchorQuestions": [
+    { "id": "a01", "query": "why was detectConflict kept instead of being rebuilt", "answer": "conflict/session logic reused" },
+    { "id": "a02", "query": "where should buildConfigContracts get its tables from", "answer": "ONE canonical source" },
+    { "id": "a03", "query": "what must renderEditHint never wait for", "answer": "Edit graph 3.5.2" },
+    { "id": "a04", "query": "what constraint applies to dropSuperseded ordering", "answer": "Memory recall 3.5.1" },
+    { "id": "a05", "query": "what does resolveDecisionRuntimeStage default to in rollout", "answer": "local Lava/JEV model" },
+    { "id": "a06", "query": "why is deriveDeterministicBucket authoritative over a model", "answer": "decision plane now covers review verdicts" },
+    { "id": "a07", "query": "which rule does settingsTimeoutBudget.test.js back for hook timeouts", "answer": "No sync fs inside an armed" },
+    { "id": "a08", "query": "what else does protect-files.sh protect", "answer": "Sensitive-data gate is fail-closed" },
+    { "id": "a09", "query": "what does configDocsSync.test.js check", "answer": "Docs may point at a config key" },
+    { "id": "a10", "query": "how should edits to scripts/bench/memory-gold.mjs be judged", "answer": "Memory recall 3.5.1" },
+    { "id": "a11", "query": "what does sensitive-data-guard.sh print when it blocks", "answer": "Sensitive-data gate is fail-closed" },
+    { "id": "a12", "query": "why can route-task.mjs not import from src", "answer": "ONE canonical source" }
+  ],
+  "anchorNoAnswer": [
+    { "id": "an01", "query": "what does registryPrune.js do when a volume is unmounted" },
+    { "id": "an02", "query": "explain the restore flow in storeBackup.js" },
+    { "id": "an03", "query": "how does userPaths.js resolve the storage root" },
+    { "id": "an04", "query": "what does mutateMemory.js return when a write conflicts" }
   ]
 }

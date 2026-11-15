@@ -532,7 +532,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       maxPatternCandidates: 50,
       redactSecrets: true,
       sources: ['docs/MEMORY.md'],
-      editHints: { enabled: true, mirrors: [], ignoreMirrors: [] },
+      editHints: { enabled: true, mirrors: [], ignoreMirrors: [], coChange: false },
     },
     validation: {
       enabled: true,

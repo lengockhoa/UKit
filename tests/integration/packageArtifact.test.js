@@ -852,6 +852,20 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     '!scripts/dev/advisor-live-eval.mjs',
     '!scripts/measure-decision-gateway.mjs',
     '!scripts/probe/codex-capability-probe.mjs',
+    // 3.5.3: the repo-only Release Policy overlay (rendered into this checkout's own CLAUDE.md/AGENTS.md).
+    // It must never reach installed projects; the renderer skips the overlay when the file is absent.
+    '!template_project/instructions/overlays/repo.md',
+    // 3.5.3 size reduction (ceilings unchanged): src modules whose only importers are repo-only scripts
+    // (themselves excluded above) or tests; no shipped src/bin/template module imports them.
+    // instructionRenderer: scripts/docs/render-instructions.mjs; ompStallSnapshot: scripts/dev/capture-omp-stall.mjs;
+    // auditSkill: scripts/skill/audit-skill.mjs; perturbation: scripts/bench/data-foundation.mjs;
+    // classifyHang and experimentPlan: tests only (liveness / observability suites).
+    '!src/render/instructionRenderer.js',
+    '!src/diagnostics/ompStallSnapshot.js',
+    '!src/diagnostics/classifyHang.js',
+    '!src/skill/auditSkill.js',
+    '!src/core/observability/evaluation/perturbation.js',
+    '!src/core/observability/evaluation/experimentPlan.js',
   ]);
 
   // Ordered reinclusions: positive package.json entries declared AFTER a matching
@@ -1552,6 +1566,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       'template_project/.claude/ukit/runtime/memory-freshness.mjs',
       'template_project/.claude/ukit/runtime/memory-policy.mjs',
       'template_project/.claude/ukit/runtime/memory-recall.mjs',
+      'template_project/.claude/ukit/runtime/memory-validity.mjs',
       'src/core/memory/recallEngine.js',
       'template_project/.claude/hooks/session-episode.sh',
       'template_project/ukit/storage/memory/user.json',

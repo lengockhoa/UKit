@@ -1,0 +1,1256 @@
+{
+  "gold": "scripts/bench/indexGold.json",
+  "pinnedCommit": "4affbb11deaf49fc118f7ea860551ae24f1ba960",
+  "queryLimit": 5,
+  "entryPoint": "src/index/queryIndex.js: queryCodeIndex + getFileOutline (same calls as template query-index.mjs)",
+  "defects": [],
+  "overall": {
+    "queries": 67,
+    "top1": 0.1642,
+    "top3": 0.3284,
+    "mrr": 0.249,
+    "lenientTop1": 0.1791,
+    "lenientTop3": 0.3433,
+    "lenientMrr": 0.2652,
+    "lineHit": 0.3235,
+    "lineHitQueries": 34,
+    "mirrorQueries": 12,
+    "mirrorOverOriginal": 3
+  },
+  "categories": {
+    "exported-symbol": {
+      "queries": 12,
+      "top1": 0.4167,
+      "top3": 0.6667,
+      "mrr": 0.5444,
+      "lenientTop1": 0.5,
+      "lenientTop3": 0.6667,
+      "lenientMrr": 0.5861,
+      "lineHit": 0.6667,
+      "lineHitQueries": 12,
+      "mirrorQueries": 5,
+      "mirrorOverOriginal": 1
+    },
+    "unexported-symbol": {
+      "queries": 12,
+      "top1": 0.0833,
+      "top3": 0.0833,
+      "mrr": 0.0833,
+      "lenientTop1": 0.0833,
+      "lenientTop3": 0.1667,
+      "lenientMrr": 0.1111,
+      "lineHit": 0,
+      "lineHitQueries": 12,
+      "mirrorQueries": 2,
+      "mirrorOverOriginal": 1
+    },
+    "error-string": {
+      "queries": 10,
+      "top1": 0.2,
+      "top3": 0.3,
+      "mrr": 0.275,
+      "lenientTop1": 0.2,
+      "lenientTop3": 0.3,
+      "lenientMrr": 0.275,
+      "lineHit": 0.3,
+      "lineHitQueries": 10,
+      "mirrorQueries": 2,
+      "mirrorOverOriginal": 0
+    },
+    "path": {
+      "queries": 12,
+      "top1": 0.0833,
+      "top3": 0.0833,
+      "mrr": 0.0833,
+      "lenientTop1": 0.0833,
+      "lenientTop3": 0.0833,
+      "lenientMrr": 0.0833,
+      "lineHit": null,
+      "lineHitQueries": 0,
+      "mirrorQueries": 0,
+      "mirrorOverOriginal": 0
+    },
+    "natural-en": {
+      "queries": 11,
+      "top1": 0.1818,
+      "top3": 0.4545,
+      "mrr": 0.3212,
+      "lenientTop1": 0.1818,
+      "lenientTop3": 0.4545,
+      "lenientMrr": 0.3439,
+      "lineHit": null,
+      "lineHitQueries": 0,
+      "mirrorQueries": 2,
+      "mirrorOverOriginal": 1
+    },
+    "natural-vi": {
+      "queries": 10,
+      "top1": 0,
+      "top3": 0.4,
+      "mrr": 0.1867,
+      "lenientTop1": 0,
+      "lenientTop3": 0.4,
+      "lenientMrr": 0.1867,
+      "lineHit": null,
+      "lineHitQueries": 0,
+      "mirrorQueries": 1,
+      "mirrorOverOriginal": 0
+    }
+  },
+  "coverage": {
+    "method": "distinct (file,name) pairs under src/ from regex over `function name(` declarations and indented class-method lines; arrow consts excluded; covered = pair present in symbols.json; outlineVisible = pair returned by getFileOutline",
+    "sourceFiles": 241,
+    "declared": 2283,
+    "covered": 745,
+    "coverage": 0.3263,
+    "outlineVisible": 745,
+    "outlineVisibleCoverage": 0.3263
+  },
+  "timing": {
+    "note": "wall-clock; informational only, never asserted",
+    "latencyMsMedian": 2.87,
+    "latencyMsP95": 5.34
+  },
+  "resultBytesMedian": 7001,
+  "queries": [
+    {
+      "id": "es01",
+      "category": "exported-symbol",
+      "query": "getContextInjection",
+      "expect": [
+        "src/core/memory/retrieval.js"
+      ],
+      "rank": 3,
+      "lenientRank": 3,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/skills/frontend-vue/composables/masterApi.js",
+        "template_project/.claude/ukit/index/lib/index-core.mjs",
+        "src/core/memory/retrieval.js"
+      ]
+    },
+    {
+      "id": "es02",
+      "category": "exported-symbol",
+      "query": "createLease",
+      "expect": [
+        "src/decision/lease.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/decision/lease.js",
+        "src/core/agentRuntime/vmEngine.js",
+        "src/core/codeintel/compiler.js"
+      ]
+    },
+    {
+      "id": "es03",
+      "category": "exported-symbol",
+      "query": "boundedDamerauDistance",
+      "expect": [
+        "src/index/languageTools.js"
+      ],
+      "rank": 2,
+      "lenientRank": 1,
+      "lineHit": true,
+      "mirrorOverOriginal": true,
+      "top3Files": [
+        "template_project/.claude/ukit/index/lib/index-core.mjs",
+        "src/index/languageTools.js",
+        "src/diagnostics/ompStallSnapshot.js"
+      ]
+    },
+    {
+      "id": "es04",
+      "category": "exported-symbol",
+      "query": "classifyTask",
+      "expect": [
+        "src/index/resolveContext.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.claude/ukit/runtime/resumable-run.mjs",
+        "template_project/.claude/ukit/index/publication-intent.mjs"
+      ]
+    },
+    {
+      "id": "es05",
+      "category": "exported-symbol",
+      "query": "triageBug",
+      "expect": [
+        "src/bug/triageBug.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/bug/triageBug.js",
+        "template_project/.claude/ukit/index/lib/index-core.mjs",
+        "scripts/bug/triage.mjs"
+      ]
+    },
+    {
+      "id": "es06",
+      "category": "exported-symbol",
+      "query": "archiveLegacyEpisodes",
+      "expect": [
+        "src/core/memory/episodeArchive.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/memory/episodeArchive.js",
+        "src/cli/commands/memory.js",
+        "src/core/migrateLegacy.js"
+      ]
+    },
+    {
+      "id": "es07",
+      "category": "exported-symbol",
+      "query": "computeGateComparison",
+      "expect": [
+        "src/core/agentRuntime/evaluation.js"
+      ],
+      "rank": 2,
+      "lenientRank": 2,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/core/agentRuntime/evaluation.js",
+        "src/core/codeintel/freshness.js"
+      ]
+    },
+    {
+      "id": "es08",
+      "category": "exported-symbol",
+      "query": "detectConflict",
+      "expect": [
+        "src/core/memory/hygiene.js"
+      ],
+      "rank": 5,
+      "lenientRank": 5,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+        "scripts/install/sync-installed-mirror.mjs",
+        "src/core/runInstallPipeline.js"
+      ]
+    },
+    {
+      "id": "es09",
+      "category": "exported-symbol",
+      "query": "inspectRuntimeConfig",
+      "expect": [
+        "src/core/runtimeConfig.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/runtimeConfig.js",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/core/agentRuntime/supervisor.js"
+      ]
+    },
+    {
+      "id": "es10",
+      "category": "exported-symbol",
+      "query": "isSensitivePath",
+      "expect": [
+        "src/index/sensitivePath.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/index/taskRouting.js",
+        "template_project/.claude/ukit/index/route-resolver.mjs"
+      ]
+    },
+    {
+      "id": "es11",
+      "category": "exported-symbol",
+      "query": "rankDocs",
+      "expect": [
+        "src/core/memory/recallEngine.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/memory/recallEngine.js",
+        "template_project/.claude/ukit/runtime/memory-recall.mjs",
+        "docs/analysis/concurrency-pilot/pilot-process.mjs"
+      ]
+    },
+    {
+      "id": "es12",
+      "category": "exported-symbol",
+      "query": "isLikelyTestFilePath",
+      "expect": [
+        "src/index/paths.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/index/taskRouting.js",
+        "template_project/.claude/ukit/runtime/execution-ledger.mjs"
+      ]
+    },
+    {
+      "id": "us01",
+      "category": "unexported-symbol",
+      "query": "resolveRecallPressurePlan",
+      "expect": [
+        "src/core/memory/retrieval.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.claude/ukit/runtime/compact-threshold.mjs",
+        "src/core/compact/threshold.js"
+      ]
+    },
+    {
+      "id": "us02",
+      "category": "unexported-symbol",
+      "query": "findRelatedItemIds",
+      "expect": [
+        "src/core/memory/retrieval.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/index/relatedTests.js",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/index/impactContext.js"
+      ]
+    },
+    {
+      "id": "us03",
+      "category": "unexported-symbol",
+      "query": "collectVietnameseAliasTokens",
+      "expect": [
+        "src/index/languageTools.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/index/importResolution.js",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "scripts/audit/c100/attribution-gap.mjs"
+      ]
+    },
+    {
+      "id": "us04",
+      "category": "unexported-symbol",
+      "query": "foldTextForSearch",
+      "expect": [
+        "src/index/languageTools.js"
+      ],
+      "rank": 0,
+      "lenientRank": 3,
+      "lineHit": false,
+      "mirrorOverOriginal": true,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.claude/ukit/runtime/text-profile.mjs",
+        "template_project/.claude/ukit/index/lib/index-core.mjs"
+      ]
+    },
+    {
+      "id": "us05",
+      "category": "unexported-symbol",
+      "query": "isValidSkillName",
+      "expect": [
+        "src/skill/auditSkill.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/cli/commands/telemetry.js",
+        "src/cli/commands/doctor.js"
+      ]
+    },
+    {
+      "id": "us06",
+      "category": "unexported-symbol",
+      "query": "resolveGitCommonDir",
+      "expect": [
+        "src/core/memory/projectIdentity.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/index/taskRouting.js",
+        "template_project/.claude/ukit/index/route-resolver.mjs"
+      ]
+    },
+    {
+      "id": "us07",
+      "category": "unexported-symbol",
+      "query": "prunePatternCandidates",
+      "expect": [
+        "src/core/memory/hygiene.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/memory/store.js",
+        "src/cli/commands/install.js",
+        "src/cli/index.js"
+      ]
+    },
+    {
+      "id": "us08",
+      "category": "unexported-symbol",
+      "query": "cleanupCompaction",
+      "expect": [
+        "src/core/ompProjectConfig.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/uninstall.js",
+        "src/core/compact/index.js",
+        "src/core/compact/threshold.js"
+      ]
+    },
+    {
+      "id": "us09",
+      "category": "unexported-symbol",
+      "query": "JsonGraphStore _load",
+      "expect": [
+        "src/core/codeintel/graph.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/codeintel/graph.js",
+        "src/cli/commands/memory.js",
+        "src/cli/index.js"
+      ]
+    },
+    {
+      "id": "us10",
+      "category": "unexported-symbol",
+      "query": "NotRegularFileError",
+      "expect": [
+        "src/core/codexAdvisor.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/fileOps.js",
+        "src/index/buildIndex.js",
+        "template_project/.claude/ukit/index/lib/index-core.mjs"
+      ]
+    },
+    {
+      "id": "us11",
+      "category": "unexported-symbol",
+      "query": "evictionKey",
+      "expect": [
+        "src/core/memory/recordIndex.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/commands/install.js",
+        "src/cli/index.js",
+        "src/core/gatewayProbe.js"
+      ]
+    },
+    {
+      "id": "us12",
+      "category": "unexported-symbol",
+      "query": "buildContextRequestKey",
+      "expect": [
+        "src/core/memory/retrieval.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/index/taskRouting.js",
+        "src/index/buildIndex.js"
+      ]
+    },
+    {
+      "id": "er01",
+      "category": "error-string",
+      "query": "lease granted must be a positive integer.",
+      "expect": [
+        "src/decision/lease.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/decision/lease.js",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "scripts/release/verify-release.mjs"
+      ]
+    },
+    {
+      "id": "er02",
+      "category": "error-string",
+      "query": "cannot consume an inactive lease (expired or invalidated).",
+      "expect": [
+        "src/decision/lease.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/decision/lease.js",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "scripts/release/verify-release.mjs"
+      ]
+    },
+    {
+      "id": "er03",
+      "category": "error-string",
+      "query": "layout.outputs must be a non-empty list",
+      "expect": [
+        "src/render/instructionRenderer.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/skills/frontend-vue/composables/masterApi.js",
+        "template_project/.claude/skills/frontend-vue/composables/utils.js",
+        "src/core/agentRuntime/diagnostics.js"
+      ]
+    },
+    {
+      "id": "er04",
+      "category": "error-string",
+      "query": "comparison input missing or not an object",
+      "expect": [
+        "src/core/agentRuntime/evaluation.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.omp/hooks/pre/ukit-bridge.js",
+        "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+        "template_project/.claude/ukit/runtime/hook-input.mjs"
+      ]
+    },
+    {
+      "id": "er05",
+      "category": "error-string",
+      "query": "registerDecision requires a plain object entry.",
+      "expect": [
+        "src/decision/registry.js"
+      ],
+      "rank": 2,
+      "lenientRank": 2,
+      "lineHit": true,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/decision/registry.js",
+        "src/decision/shadow.js"
+      ]
+    },
+    {
+      "id": "er06",
+      "category": "error-string",
+      "query": "choice question requires a non-empty candidates array.",
+      "expect": [
+        "src/decision/protocol.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/agentRuntime/contract.js",
+        "src/core/agentRuntime/context.js",
+        "src/core/agentRuntime/eventStore.js"
+      ]
+    },
+    {
+      "id": "er07",
+      "category": "error-string",
+      "query": "addRecord: input could not be normalized into a valid record",
+      "expect": [
+        "src/core/memory/storeV2.js"
+      ],
+      "rank": 4,
+      "lenientRank": 4,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.omp/hooks/pre/ukit-bridge.js",
+        "src/core/memory/recordStore.js",
+        "src/core/memory/userMemory.js"
+      ]
+    },
+    {
+      "id": "er08",
+      "category": "error-string",
+      "query": "cleanupOmpProjectConfig: currentText must be a string or null",
+      "expect": [
+        "src/core/ompProjectConfig.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/core/runtimeConfig.js",
+        "src/cli/index.js"
+      ]
+    },
+    {
+      "id": "er09",
+      "category": "error-string",
+      "query": "Missing playbook id. Usage: ukit playbook show <id>",
+      "expect": [
+        "src/cli/commands/playbook.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+        "src/cli/index.js"
+      ]
+    },
+    {
+      "id": "er10",
+      "category": "error-string",
+      "query": "was still held after refusing to publish unlocked",
+      "expect": [
+        "src/index/buildIndex.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": false,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/update.js",
+        "template_project/.omp/hooks/pre/ukit-bridge.js",
+        "template_project/.claude/ukit/runtime/execution-ledger.mjs"
+      ]
+    },
+    {
+      "id": "pa01",
+      "category": "path",
+      "query": "memory/retrieval.js",
+      "expect": [
+        "src/core/memory/retrieval.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/index.js",
+        "src/cli/commands/telemetry.js",
+        "src/cli/commands/doctor.js"
+      ]
+    },
+    {
+      "id": "pa02",
+      "category": "path",
+      "query": "core/memory/hygiene",
+      "expect": [
+        "src/core/memory/hygiene.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/commands/telemetry.js",
+        "src/cli/index.js",
+        "src/cli/commands/memory.js"
+      ]
+    },
+    {
+      "id": "pa03",
+      "category": "path",
+      "query": "decision/lease.js",
+      "expect": [
+        "src/decision/lease.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/index.js",
+        "src/cli/commands/telemetry.js",
+        "src/cli/commands/doctor.js"
+      ]
+    },
+    {
+      "id": "pa04",
+      "category": "path",
+      "query": "auditSkill.js",
+      "expect": [
+        "src/skill/auditSkill.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/index.js",
+        "src/cli/commands/telemetry.js",
+        "src/cli/commands/doctor.js"
+      ]
+    },
+    {
+      "id": "pa05",
+      "category": "path",
+      "query": "instructionRenderer",
+      "expect": [
+        "src/render/instructionRenderer.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/render/instructionRenderer.js",
+        "manifests/instructionRules.yaml",
+        "scripts/docs/render-instructions.mjs"
+      ]
+    },
+    {
+      "id": "pa06",
+      "category": "path",
+      "query": "index/sensitivePath",
+      "expect": [
+        "src/index/sensitivePath.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/index/taskRouting.js",
+        "template_project/.claude/ukit/index/lib/index-core.mjs"
+      ]
+    },
+    {
+      "id": "pa07",
+      "category": "path",
+      "query": "episodeArchive.js",
+      "expect": [
+        "src/core/memory/episodeArchive.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/index.js",
+        "src/cli/commands/telemetry.js",
+        "src/cli/commands/doctor.js"
+      ]
+    },
+    {
+      "id": "pa08",
+      "category": "path",
+      "query": "codeintel/vectorProvider.js",
+      "expect": [
+        "src/core/codeintel/vectorProvider.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/index.js",
+        "src/cli/commands/telemetry.js",
+        "src/cli/commands/doctor.js"
+      ]
+    },
+    {
+      "id": "pa09",
+      "category": "path",
+      "query": "ompProjectConfig.js",
+      "expect": [
+        "src/core/ompProjectConfig.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/index.js",
+        "src/core/runtimeConfig.js",
+        "src/cli/commands/telemetry.js"
+      ]
+    },
+    {
+      "id": "pa10",
+      "category": "path",
+      "query": "memory/recordIndex",
+      "expect": [
+        "src/core/memory/recordIndex.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.claude/ukit/index/lib/index-core.mjs",
+        "src/cli/commands/memory.js"
+      ]
+    },
+    {
+      "id": "pa11",
+      "category": "path",
+      "query": "src/core/taskProgressGuard.js",
+      "expect": [
+        "src/core/taskProgressGuard.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/index.js",
+        "src/cli/commands/telemetry.js",
+        "src/cli/commands/doctor.js"
+      ]
+    },
+    {
+      "id": "pa12",
+      "category": "path",
+      "query": "codeintel/graph.js",
+      "expect": [
+        "src/core/codeintel/graph.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/index.js",
+        "src/cli/commands/telemetry.js",
+        "src/cli/commands/doctor.js"
+      ]
+    },
+    {
+      "id": "ne01",
+      "category": "natural-en",
+      "query": "where is memory context injected into the prompt",
+      "expect": [
+        "src/core/memory/retrieval.js"
+      ],
+      "rank": 2,
+      "lenientRank": 2,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/commands/memory.js",
+        "src/core/memory/retrieval.js",
+        "src/core/memory/store.js"
+      ]
+    },
+    {
+      "id": "ne02",
+      "category": "natural-en",
+      "query": "how does a decision lease get consumed or invalidated",
+      "expect": [
+        "src/decision/lease.js"
+      ],
+      "rank": 5,
+      "lenientRank": 5,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/skills/frontend-vue/composables/masterApi.js",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/decision/registry.js"
+      ]
+    },
+    {
+      "id": "ne03",
+      "category": "natural-en",
+      "query": "where do we detect which package manager a project uses",
+      "expect": [
+        "src/core/packageManager.js"
+      ],
+      "rank": 2,
+      "lenientRank": 2,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/core/packageManager.js",
+        "template_project/.omp/hooks/pre/ukit-bridge.js"
+      ]
+    },
+    {
+      "id": "ne04",
+      "category": "natural-en",
+      "query": "how does the index recognize test files",
+      "expect": [
+        "src/index/paths.js"
+      ],
+      "rank": 0,
+      "lenientRank": 4,
+      "lineHit": null,
+      "mirrorOverOriginal": true,
+      "top3Files": [
+        "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/index/buildIndex.js"
+      ]
+    },
+    {
+      "id": "ne05",
+      "category": "natural-en",
+      "query": "where are the CLAUDE.md instruction files rendered from templates",
+      "expect": [
+        "src/render/instructionRenderer.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.omp/hooks/pre/ukit-bridge.js",
+        "template_project/.claude/ukit/index/lib/index-core.mjs"
+      ]
+    },
+    {
+      "id": "ne06",
+      "category": "natural-en",
+      "query": "how does ukit classify a task as trivial, simple or non-trivial",
+      "expect": [
+        "src/index/resolveContext.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.claude/ukit/runtime/resumable-run.mjs",
+        "template_project/.omp/hooks/pre/ukit-bridge.js"
+      ]
+    },
+    {
+      "id": "ne07",
+      "category": "natural-en",
+      "query": "which code decides a path like .env or id_rsa is sensitive",
+      "expect": [
+        "src/index/sensitivePath.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/index/taskRouting.js",
+        "src/cli/index.js"
+      ]
+    },
+    {
+      "id": "ne08",
+      "category": "natural-en",
+      "query": "how is a skill audit history initialized and recorded",
+      "expect": [
+        "src/skill/auditSkill.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/skill/auditSkill.js",
+        "template_project/.claude/ukit/index/session-history-extractor.mjs",
+        "scripts/audit/subagent-cost/analyze.mjs"
+      ]
+    },
+    {
+      "id": "ne09",
+      "category": "natural-en",
+      "query": "where is the project identity minted and registered",
+      "expect": [
+        "src/core/memory/projectIdentity.js"
+      ],
+      "rank": 3,
+      "lenientRank": 3,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.omp/hooks/pre/ukit-bridge.js",
+        "src/core/memory/projectIdentity.js"
+      ]
+    },
+    {
+      "id": "ne10",
+      "category": "natural-en",
+      "query": "how are legacy episode records archived or restored",
+      "expect": [
+        "src/core/memory/episodeArchive.js"
+      ],
+      "rank": 1,
+      "lenientRank": 1,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/core/memory/episodeArchive.js",
+        "src/core/memory/episodes.js",
+        "src/core/memory/userMemory.js"
+      ]
+    },
+    {
+      "id": "ne11",
+      "category": "natural-en",
+      "query": "how is the omp project config compaction setting cleaned up on uninstall",
+      "expect": [
+        "src/core/ompProjectConfig.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/cli/index.js",
+        "src/core/runtimeConfig.js"
+      ]
+    },
+    {
+      "id": "nv01",
+      "category": "natural-vi",
+      "query": "hàm nào đưa memory context vào prompt",
+      "expect": [
+        "src/core/memory/retrieval.js"
+      ],
+      "rank": 2,
+      "lenientRank": 2,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "src/cli/commands/memory.js",
+        "src/core/memory/retrieval.js",
+        "src/core/memory/store.js"
+      ]
+    },
+    {
+      "id": "nv02",
+      "category": "natural-vi",
+      "query": "chỗ nào kiểm tra file nhạy cảm như .env",
+      "expect": [
+        "src/index/sensitivePath.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/core/fileOps.js",
+        "src/index/taskRouting.js"
+      ]
+    },
+    {
+      "id": "nv03",
+      "category": "natural-vi",
+      "query": "làm sao ukit biết dự án dùng package manager nào",
+      "expect": [
+        "src/core/packageManager.js"
+      ],
+      "rank": 3,
+      "lenientRank": 3,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.omp/hooks/pre/ukit-bridge.js",
+        "src/core/packageManager.js"
+      ]
+    },
+    {
+      "id": "nv04",
+      "category": "natural-vi",
+      "query": "nơi render file hướng dẫn CLAUDE.md từ template",
+      "expect": [
+        "src/render/instructionRenderer.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/core/fileOps.js",
+        "template_project/.omp/hooks/pre/ukit-bridge.js"
+      ]
+    },
+    {
+      "id": "nv05",
+      "category": "natural-vi",
+      "query": "lưu trữ lại các episode cũ ở đâu",
+      "expect": [
+        "src/core/memory/episodeArchive.js"
+      ],
+      "rank": 5,
+      "lenientRank": 5,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/core/memory/episodes.js",
+        "template_project/.claude/ukit/runtime/resumable-run.mjs"
+      ]
+    },
+    {
+      "id": "nv06",
+      "category": "natural-vi",
+      "query": "phân loại task là trivial hay non-trivial ở đâu",
+      "expect": [
+        "src/index/resolveContext.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/runtime/resumable-run.mjs",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/index/taskRouting.js"
+      ]
+    },
+    {
+      "id": "nv07",
+      "category": "natural-vi",
+      "query": "xử lý lease quyết định hết hạn thế nào",
+      "expect": [
+        "src/decision/lease.js"
+      ],
+      "rank": 2,
+      "lenientRank": 2,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/decision/lease.js",
+        "src/cli/commands/telemetry.js"
+      ]
+    },
+    {
+      "id": "nv08",
+      "category": "natural-vi",
+      "query": "tìm định danh dự án và thư mục git chung",
+      "expect": [
+        "src/core/memory/projectIdentity.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.omp/hooks/pre/ukit-bridge.js",
+        "src/core/agentRuntime/supervisor.js"
+      ]
+    },
+    {
+      "id": "nv09",
+      "category": "natural-vi",
+      "query": "ghi lịch sử audit của skill ở đâu",
+      "expect": [
+        "src/skill/auditSkill.js"
+      ],
+      "rank": 3,
+      "lenientRank": 3,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/cli/index.js",
+        "src/skill/auditSkill.js"
+      ]
+    },
+    {
+      "id": "nv10",
+      "category": "natural-vi",
+      "query": "dọn dẹp cấu hình omp compaction khi gỡ cài đặt",
+      "expect": [
+        "src/core/ompProjectConfig.js"
+      ],
+      "rank": 0,
+      "lenientRank": 0,
+      "lineHit": null,
+      "mirrorOverOriginal": false,
+      "top3Files": [
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "src/core/compact/threshold.js",
+        "template_project/.claude/ukit/runtime/compact-threshold.mjs"
+      ]
+    }
+  ]
+}

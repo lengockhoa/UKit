@@ -2691,7 +2691,9 @@ describe('refresh discovery snapshot reuse', () => {
     try {
       await runMeasured();
       const raw = await fs.readFile(logFile, 'utf8').catch(() => '');
-      calls = raw.trim() === '' ? [] : raw.trim().split('\n');
+      // The edit graph's co-change mining (HEAD + one bounded log) is not discovery; every other call still counts.
+      calls = (raw.trim() === '' ? [] : raw.trim().split('\n'))
+        .filter((c) => c !== 'rev-parse HEAD' && !c.includes('log --no-renames --name-only --format=@@%H'));
     } finally {
       if (previousPath === undefined) {
         delete process.env.PATH;
