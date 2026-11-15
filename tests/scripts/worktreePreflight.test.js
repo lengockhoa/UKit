@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mergeManagedTemplate } from '../../src/core/managedTemplateMerge.js';
 
 // Micro-fix #2 — a fresh `git worktree` has none of the gitignored generated runtime
 // (.claude/, .ukit/, CLAUDE.md …), so ~50 mirror/runtime tests fail for environment
@@ -111,11 +112,21 @@ describe('worktree-preflight', () => {
     expect(fs.existsSync(path.join(wt, '.claude/settings.json'))).toBe(false);
   });
 
-  it('bootstraps the worktree, reports only missing seeds and managed sidecars as visible writes, and never touches HOME', () => {
+  it('bootstraps the worktree, reports only missing seeds and section-merged managed docs as visible writes, and never touches HOME', () => {
     const originals = new Map(MANAGED_DOCS.map((rel) => [rel, fs.readFileSync(path.join(wt, rel))]));
-    const expectedSidecars = MANAGED_DOCS.filter((rel) => !originals.get(rel).equals(
-      fs.readFileSync(path.join(wt, 'template_project', rel)),
-    )).map((rel) => `${rel}.ukit-new`);
+    // The worktree is a `git archive HEAD` export running ITS OWN bin/ukit. A managed doc that
+    // differs from its template (no recorded baseline) is merged in place by `## ` section; it is
+    // visible in `git status` exactly when that merge changes it. The expectation is computed
+    // independently of the installer from the original bytes and the template.
+    const expectedMerged = new Map();
+    for (const rel of MANAGED_DOCS) {
+      const merge = mergeManagedTemplate({
+        existing: originals.get(rel).toString('utf8'),
+        template: fs.readFileSync(path.join(wt, 'template_project', rel), 'utf8'),
+        recorded: null,
+      });
+      if (merge.changed) expectedMerged.set(rel, merge.content);
+    }
     const before = git(VISIBLE_STATUS, wt).stdout;
     const res = run(wt);
     expect(res.status, res.stderr).toBe(0);
@@ -124,19 +135,28 @@ describe('worktree-preflight', () => {
     for (const rel of ['.claude/settings.json', '.claude/ukit/runtime/execution-ledger.mjs', '.ukit/storage/config.json', 'CLAUDE.md']) {
       expect(fs.existsSync(path.join(wt, rel)), rel).toBe(true);
     }
-    // Missing skip-seeds and sidecars for differing, unrecorded managed docs are the only
-    // expected visible writes. Never normalize owner docs merely to make bootstrap look clean.
+    // Missing skip-seeds and managed docs the section merge actually changes are the only expected
+    // visible writes. Never normalize owner docs merely to make bootstrap look clean.
     const newVisible = visibleDelta(before, git(VISIBLE_STATUS, wt).stdout);
     expect(out.visibleWrites.slice().sort()).toEqual(newVisible);
     const missingScaffolds = SCAFFOLDS.filter((rel) => git(['ls-files', '--error-unmatch', '--', rel], wt).status !== 0);
-    expect(newVisible).toEqual([...missingScaffolds, ...expectedSidecars].sort());
-    for (const rel of newVisible) {
-      const templateRel = rel.endsWith('.ukit-new') ? rel.slice(0, -'.ukit-new'.length) : rel;
-      expect(fs.readFileSync(path.join(wt, rel))).toEqual(
-        fs.readFileSync(path.join(wt, 'template_project', templateRel)),
-      );
+    expect(newVisible).toEqual([...missingScaffolds, ...expectedMerged.keys()].sort());
+    expect(newVisible.filter((rel) => rel.endsWith('.ukit-new'))).toEqual([]);
+    for (const rel of missingScaffolds) {
+      expect(fs.readFileSync(path.join(wt, rel))).toEqual(fs.readFileSync(path.join(wt, 'template_project', rel)));
     }
-    for (const [rel, original] of originals) expect(fs.readFileSync(path.join(wt, rel))).toEqual(original);
+    for (const [rel, original] of originals) {
+      const now = fs.readFileSync(path.join(wt, rel));
+      if (!expectedMerged.has(rel)) {
+        expect(now, rel).toEqual(original); // template-aligned or merge no-op: byte-identical
+        continue;
+      }
+      // Merged doc: equals the merge result, and no owner line was lost.
+      expect(now.toString('utf8'), rel).toBe(expectedMerged.get(rel));
+      const nowLines = new Set(now.toString('utf8').split('\n'));
+      for (const line of original.toString('utf8').split('\n')) expect(nowLines.has(line), `${rel}: lost "${line}"`).toBe(true);
+      expect(fs.existsSync(path.join(wt, `${rel}.ukit-new`))).toBe(false);
+    }
     if (newVisible.length > 0) expect(out.warnings.join('\n')).toMatch(/non-ignored file\(s\) missing from this checkout/);
     // install's user-level writes were redirected inside the worktree, not the real HOME.
     expect(out.home.startsWith(wt)).toBe(true);

@@ -273,8 +273,8 @@ export const ROUTE_SHADOW_QUESTIONS = Object.freeze([
   //   capability.impact.v1 — noul kind; no threshold baseline exists on
   //     routeSummary (capabilityPolicy.recommended is unpopulated upstream), so
   //     the question has no comparison value.
-  //   learn.candidate-class.v1 — reserved for the memoryV2 `decision` plane
-  //     (memoryFlags.js), not the route boundary.
+  //   learn.candidate-class.v1 — the `learn` family classifies mined lesson candidates
+  //     (gated by decisionPlane.families.learn.stage, off by default); it is not a route-boundary question.
 ]);
 
 // Only families whose resolved stage is not 'off' get a question.

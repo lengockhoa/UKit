@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as indexCore from './lib/index-core.mjs';
+import { embedConfig, semanticStoreSignature } from './lib/semantic-lane.mjs';
 import {
   DEFAULT_RECENT_CACHE_MAX_ENTRIES,
   readRecentCacheEntry,
@@ -42,6 +43,8 @@ if (!query && !symbolQuery) {
     query,
     limit: effectiveLimit,
     showOutline,
+    // Lane on: key on the vector store's mtime+size (or "none") so building vectors invalidates.
+    semantic: embedConfig() ? `1:${await semanticStoreSignature(rootDir)}` : 0,
   });
   const cached = await readRecentCacheEntry(cachePath, requestKey, {
     maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
@@ -52,11 +55,14 @@ if (!query && !symbolQuery) {
       rootDir,
       query,
       limit: effectiveLimit,
+      // CLI-only: the opt-in embedding lane (needs UKIT_INDEX_EMBED_URL); never passed from hooks.
+      semantic: true,
     });
   // The status rides on the array as a non-enumerable prop, so the cache stores it explicitly.
   const contentLaneTruncated = cached ? (cached.contentLaneTruncated ?? []) : [...(results.contentLaneTruncated ?? [])];
 
-  if (!cached) {
+  // A lane-on query that fell back to keywords (timeout/HTTP error/no vectors) is never persisted.
+  if (!cached && !results.semanticFellBack) {
     await writeRecentCacheEntry(cachePath, {
       requestKey,
       updatedAt: Date.now(),
@@ -244,12 +250,14 @@ function buildQueryRequestKey({
   query = '',
   limit = 5,
   showOutline = true,
+  semantic = 0,
 } = {}) {
   return buildCompactMachineKey('query-v2', {
     indexGeneratedAtMs,
     query: String(query || '').trim(),
     limit: Number(limit),
     showOutline: Boolean(showOutline),
+    ...(semantic ? { semantic } : {}),
   });
 }
 

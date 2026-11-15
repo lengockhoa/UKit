@@ -2,16 +2,15 @@
 // TASK-004 (C68 G6) — paired A/B variant runner (SPEC §2 G6-FR04/06, §4, §5).
 //
 // Replays the frozen docs/AI_HANDOFF/benchmark/corpus.yaml through the real
-// G2 supervisor with the G6 policies applied — caller-wait promotion
-// (selectWaitPolicy + DurationProfile) and the resource policy
-// (selectResourcePolicy on every supervisor event) — then compares against a
+// G2 supervisor with the caller-wait promotion policy applied
+// (selectWaitPolicy + DurationProfile) — then compares against a
 // paired baseline report via computeGateComparison and emits a VariantReport:
-//   baseline report shape + { variantId, policy:{promotion,resource},
+//   baseline report shape + { variantId, policy:{promotion},
 //   comparison: GateComparison }.
 //
 // Both arms execute the corpus under the SAME supervisor on the same host so
-// the comparison is truly paired; the baseline arm applies no policies
-// (foreground wait, emit-all). A pre-existing baseline report may be supplied
+// the comparison is truly paired; the baseline arm applies no policy
+// (foreground wait). A pre-existing baseline report may be supplied
 // via --baseline but only counts when env fields pair (SPEC §5 environment).
 //
 // Zero external model calls: every wake/token field is 'UNKNOWN' (metric-spec
@@ -31,7 +30,6 @@ import yaml from 'yaml';
 
 import { createSupervisor } from '../../src/core/agentRuntime/supervisor.js';
 import { selectWaitPolicy } from '../../src/core/agentRuntime/promotion.js';
-import { selectResourcePolicy } from '../../src/core/agentRuntime/resourcePolicy.js';
 import { computeGateComparison } from '../../src/core/agentRuntime/evaluation.js';
 import {
   UNKNOWN,
@@ -69,8 +67,8 @@ const DURATION_PROFILE = Object.freeze({
 
 const USAGE = `Usage: node scripts/bench/decision-runtime-variant.mjs [options]
 
-Replays the DR corpus through the supervisor with the G6 promotion/resource
-policies applied, pairs it against a baseline arm, and writes a VariantReport
+Replays the DR corpus through the supervisor with the G6 caller-wait promotion
+policy applied, pairs it against a baseline arm, and writes a VariantReport
 with a pre-registered GateComparison (pass | non-inferior | unknown).
 The verdict is data: a non-pass exit-0 report means the flags stay off.
 
@@ -79,8 +77,7 @@ Options:
   --corpus <file.yaml>   Corpus path (default ${DEFAULT_CORPUS})
   --out <file.json>      Report output path (default docs/AI_HANDOFF/inventory/g6-variant-report.json)
   --baseline <file.json> Pre-existing baseline report to pair against (must env-match, else a fresh baseline arm runs)
-  --pressure <level>     Injected cpuPressure for the resource policy: normal|elevated|critical (default normal)
-  --variant-id <id>      Variant identifier recorded in the report (default g6-promotion-resource)
+  --variant-id <id>      Variant identifier recorded in the report (default g6-promotion)
   --timeout <ms>         Per-operation terminal wait deadline (default ${DEFAULT_TIMEOUT_MS})
   --help                 Show this help
 
@@ -95,8 +92,7 @@ function parseArgs(argv) {
     corpus: DEFAULT_CORPUS,
     out: path.join(REPO_ROOT, 'docs/AI_HANDOFF/inventory/g6-variant-report.json'),
     baseline: null,
-    pressure: 'normal',
-    variantId: 'g6-promotion-resource',
+    variantId: 'g6-promotion',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -111,7 +107,6 @@ function parseArgs(argv) {
     else if (arg === '--baseline') opts.baseline = takeValue();
     else if (arg === '--runs') opts.runs = Number(takeValue());
     else if (arg === '--timeout') opts.timeoutMs = Number(takeValue());
-    else if (arg === '--pressure') opts.pressure = takeValue();
     else if (arg === '--variant-id') opts.variantId = takeValue();
     else throw new Error(`Unknown argument: ${arg}`);
   }
@@ -206,18 +201,13 @@ const SHELL = process.platform === 'win32'
  * time and the caller-observed wait: under a promoted ('handle') wait policy
  * the caller unblocks at promoteAfterMs while the operation finishes in the
  * background — caller wall is the promoted threshold, never fabricated.
- * Progress-class events flow through selectResourcePolicy; terminal/failure
- * class events are always emitted (DR-FR09 — the policy itself enforces it).
  */
 async function runStepSupervised(step, {
   supervisor,
   operationId,
   cwd,
   waitPolicy,
-  cpuPressure,
-  queueDepth,
   timeoutMs,
-  events,
 }) {
   const started = Date.now();
   const spec = {
@@ -237,7 +227,6 @@ async function runStepSupervised(step, {
   // hits. observe() replays the journal as it exists right now — a snapshot,
   // so liveness comes from re-polling, never from a live tail.
   let exitCode = null;
-  let coalesced = 0;
   const deadline = Date.now() + timeoutMs;
   const seenSeq = new Set();
 
@@ -246,26 +235,6 @@ async function runStepSupervised(step, {
       if (event?.seq == null || seenSeq.has(event.seq)) continue;
       seenSeq.add(event.seq);
       const isTransition = event?.eventType === 'operation.transition';
-      const eventClass = isTransition && TERMINAL_TO.has(event?.safePayload?.to)
-        ? 'terminal'
-        : 'progress';
-      const decision = selectResourcePolicy({
-        cpuPressure,
-        eventClass,
-        queueDepth: queueDepth + coalesced,
-      });
-      // Coalesced progress collapses into the pending receipt — bounded
-      // batching, never a drop. Deferred progress still lands as one event.
-      // Terminal/failure classes always emit via the policy itself (DR-FR09).
-      if (decision.action === 'emit' || eventClass === 'terminal') {
-        events.emitted += 1;
-      } else if (decision.action === 'coalesce') {
-        coalesced += 1;
-        events.coalesced += 1;
-      } else {
-        events.deferred += 1;
-        events.emitted += 1;
-      }
       if (isTransition && TERMINAL_TO.has(event.safePayload?.to)) {
         exitCode = event.safePayload?.exitCode ?? (event.safePayload?.to === 'completed' ? 0 : -1);
       }
@@ -301,7 +270,7 @@ function readOperationOutput(operationId, artifactDir) {
 
 // ---------- scenario replay ----------
 
-async function replayScenario(scenario, { runs, workDir, arm, cpuPressure, timeoutMs, supervisorFactory }) {
+async function replayScenario(scenario, { runs, workDir, arm, timeoutMs, supervisorFactory }) {
   const durations = [];
   const callerWaits = [];
   let oraclePasses = 0;
@@ -309,7 +278,6 @@ async function replayScenario(scenario, { runs, workDir, arm, cpuPressure, timeo
   let reachedTransitions = 0;
   let stepMismatches = 0;
   let promotedRuns = 0;
-  const events = { emitted: 0, coalesced: 0, deferred: 0 };
 
   for (let r = 0; r < runs; r += 1) {
     const runDir = path.join(workDir, `run-${r}`);
@@ -332,7 +300,7 @@ async function replayScenario(scenario, { runs, workDir, arm, cpuPressure, timeo
       const step = scenario.steps[s];
       const expected = step.expectExit ?? 0;
       const waitPolicy = arm === 'variant'
-        ? selectWaitPolicy(DURATION_PROFILE, { class: scenario.class }, { pressure: cpuPressure })
+        ? selectWaitPolicy(DURATION_PROFILE, { class: scenario.class }, { pressure: 'normal' })
         : { mode: 'foreground', reason: 'baseline' };
       const operationId = `${scenario.id}-r${r}-s${s}`;
       operationIds.push(operationId);
@@ -346,10 +314,7 @@ async function replayScenario(scenario, { runs, workDir, arm, cpuPressure, timeo
             ? DURATION_PROFILE.classes[scenario.class]?.promoteAfterMs ?? Infinity
             : Infinity,
         },
-        cpuPressure,
-        queueDepth: scenario.steps.length - s - 1,
         timeoutMs,
-        events,
       });
       lastExit = result.exitCode;
       callerElapsed += result.callerWaitMs;
@@ -399,7 +364,6 @@ async function replayScenario(scenario, { runs, workDir, arm, cpuPressure, timeo
       wakes: 0,
       eligible: reachedTransitions,
       coverageGap,
-      events,
       quality: {
         score: quality.score,
         satisfied: oraclePasses,
@@ -482,7 +446,7 @@ function buildReport({ corpus, corpusPath, scenarios, runs, extra }) {
   };
 }
 
-async function runArm(corpus, { runs, arm, cpuPressure, timeoutMs, tmpRoot }) {
+async function runArm(corpus, { runs, arm, timeoutMs, tmpRoot }) {
   const supervisorFactory = (runtimeDir, artifactDir) => createSupervisor({
     runtimeDir,
     artifactDir,
@@ -496,7 +460,6 @@ async function runArm(corpus, { runs, arm, cpuPressure, timeoutMs, tmpRoot }) {
       runs,
       workDir,
       arm,
-      cpuPressure: arm === 'variant' ? cpuPressure : 'normal',
       timeoutMs,
       supervisorFactory,
     });
@@ -531,10 +494,6 @@ async function main() {
     console.error('[decision-runtime-variant] --runs must be a positive integer.');
     process.exit(2);
   }
-  if (!['normal', 'elevated', 'critical'].includes(opts.pressure)) {
-    console.error('[decision-runtime-variant] --pressure must be normal|elevated|critical.');
-    process.exit(2);
-  }
 
   let corpus;
   try {
@@ -549,13 +508,12 @@ async function main() {
 
   // Baseline arm: supplied report if present (env pairing is enforced by the
   // gate), otherwise a fresh same-host arm through the supervisor with no
-  // policies — foreground wait, emit-all resource behavior.
+  // policy — foreground wait.
   let baseline = opts.baseline ? loadBaselineReport(opts.baseline) : null;
   if (baseline == null) {
     const baselineScenarios = await runArm(corpus, {
       runs: opts.runs,
       arm: 'baseline',
-      cpuPressure: 'normal',
       timeoutMs: opts.timeoutMs,
       tmpRoot,
     });
@@ -568,11 +526,10 @@ async function main() {
     });
   }
 
-  // Variant arm: same corpus, same supervisor, G6 policies applied.
+  // Variant arm: same corpus, same supervisor, G6 promotion policy applied.
   const variantScenarios = await runArm(corpus, {
     runs: opts.runs,
     arm: 'variant',
-    cpuPressure: opts.pressure,
     timeoutMs: opts.timeoutMs,
     tmpRoot,
   });
@@ -589,10 +546,6 @@ async function main() {
         promotion: {
           enabled: true,
           profile: DURATION_PROFILE,
-        },
-        resource: {
-          enabled: true,
-          cpuPressure: opts.pressure,
         },
       },
       comparable,

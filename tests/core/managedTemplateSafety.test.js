@@ -93,7 +93,7 @@ describe('managed_template diff: only a confirmed absence may create', () => {
 });
 
 describe('managed_template queued README bootstrap', () => {
-  it('preserves a legacy README and writes the exact shipped template to a recorded sidecar', async () => {
+  it('merges a legacy README in place: owner text kept, template sections added, CRLF kept, no sidecar', async () => {
     const target = path.join(tmpDir, 'docs', 'AI_HANDOFF', 'queued', 'README.md');
     const template = await fs.readFile(new URL('../../template_project/docs/AI_HANDOFF/queued/README.md', import.meta.url));
     const owner = Buffer.from('# Owner queue\r\nKeep this legacy admission policy.\r\n');
@@ -101,12 +101,22 @@ describe('managed_template queued README bootstrap', () => {
     await fs.writeFile(target, owner);
 
     const diff = await diffInstallPlan({ entries: [managedEntry({ targetPath: target, renderedContent: template })] });
-    expect(diff[0].action).toBe('sidecar');
-    const applied = await applyDiffResults(diff, { projectRoot: tmpDir });
+    expect(diff[0].action).toBe('update');
+    await applyDiffResults(diff, { projectRoot: tmpDir });
 
-    expect(await fs.readFile(target)).toEqual(owner);
-    expect(await fs.readFile(`${target}.ukit-new`)).toEqual(template);
-    expect(applied.sidecarHashes).toEqual({ [`${target}.ukit-new`]: sha(template) });
+    const merged = (await fs.readFile(target)).toString('utf8');
+    expect(merged.startsWith('# Owner queue\r\nKeep this legacy admission policy.\r\n')).toBe(true);
+    expect(merged).toContain('## Mandatory overflow (consumable)');
+    expect(merged.replace(/\r\n/g, '')).not.toContain('\n');
+    await expect(fs.lstat(`${target}.ukit-new`)).rejects.toMatchObject({ code: 'ENOENT' });
+
+    // Idempotent: planning again against the merged file (with recorded sections) is a no-op.
+    const second = await diffInstallPlan(
+      { entries: [managedEntry({ targetPath: target, renderedContent: template })] },
+      { recordedManagedSections: new Map([[target, diff[0].managedSections]]) },
+    );
+    expect(second[0].action).toBe('unchanged');
+    expect(second[0].mergeNotices).toEqual([]);
   });
 
   it('writes nothing when the queued README already matches the template without install metadata', async () => {
@@ -125,81 +135,65 @@ describe('managed_template queued README bootstrap', () => {
   });
 });
 
-describe('managed_template apply: sidecar provenance', () => {
-  const sidecarEntry = (overrides = {}) => managedEntry({
-    action: 'sidecar',
-    exists: true,
-    existingContent: Buffer.from('owner edit\n'),
-    ...overrides,
-  });
+describe('managed_template apply: legacy .ukit-new cleanup', () => {
+  const unchangedEntry = () => ({ ...managedEntry(), action: 'unchanged', exists: true });
 
-  it('does not overwrite an owner-authored .ukit-new (no recorded hash)', async () => {
+  it('never writes a sidecar and leaves an owner-authored .ukit-new alone (no provenance)', async () => {
     const dir = path.join(tmpDir, 'docs', 'AI_HANDOFF');
     await fs.mkdir(dir, { recursive: true });
     const ownerSidecar = path.join(dir, 'RULES.md.ukit-new');
     await fs.writeFile(ownerSidecar, 'OWNER FILE, NOT UKIT\n');
 
-    const result = await applyDiffResults([sidecarEntry()], { projectRoot: tmpDir });
+    const result = await applyDiffResults([unchangedEntry()], { projectRoot: tmpDir });
 
     expect(await fs.readFile(ownerSidecar, 'utf8')).toBe('OWNER FILE, NOT UKIT\n');
-    expect(result.sidecarHashes).toEqual({});
+    expect(result.sidecarHashes).toBeUndefined();
   });
 
-  it('updates a sidecar only when the recorded hash matches current bytes', async () => {
+  it('removes a legacy sidecar when its bytes equal the template render', async () => {
+    const dir = path.join(tmpDir, 'docs', 'AI_HANDOFF');
+    await fs.mkdir(dir, { recursive: true });
+    const sidecar = path.join(dir, 'RULES.md.ukit-new');
+    await fs.writeFile(sidecar, '# new template\n');
+
+    await applyDiffResults([unchangedEntry()], { projectRoot: tmpDir });
+
+    await expect(fs.lstat(sidecar)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('removes a legacy sidecar whose hash was recorded; keeps one whose bytes changed', async () => {
     const dir = path.join(tmpDir, 'docs', 'AI_HANDOFF');
     await fs.mkdir(dir, { recursive: true });
     const sidecar = path.join(dir, 'RULES.md.ukit-new');
     await fs.writeFile(sidecar, 'old generated template\n');
-    const recorded = new Map([[sidecar, sha(Buffer.from('old generated template\n'))]]);
-
-    const result = await applyDiffResults([sidecarEntry()], {
+    await applyDiffResults([unchangedEntry()], {
       projectRoot: tmpDir,
-      recordedSidecarHashes: recorded,
+      recordedSidecarHashes: new Map([[sidecar, sha(Buffer.from('old generated template\n'))]]),
     });
+    await expect(fs.lstat(sidecar)).rejects.toMatchObject({ code: 'ENOENT' });
 
-    expect(await fs.readFile(sidecar, 'utf8')).toBe('# new template\n');
-    expect(result.sidecarHashes[sidecar]).toBe(sha(Buffer.from('# new template\n')));
-  });
-
-  it('preserves an owner-modified generated sidecar (recorded hash no longer matches)', async () => {
-    const dir = path.join(tmpDir, 'docs', 'AI_HANDOFF');
-    await fs.mkdir(dir, { recursive: true });
-    const sidecar = path.join(dir, 'RULES.md.ukit-new');
     await fs.writeFile(sidecar, 'owner merged this\n');
-    const recorded = new Map([[sidecar, sha(Buffer.from('stale generated\n'))]]);
-
-    const result = await applyDiffResults([sidecarEntry()], {
+    await applyDiffResults([unchangedEntry()], {
       projectRoot: tmpDir,
-      recordedSidecarHashes: recorded,
+      recordedSidecarHashes: new Map([[sidecar, sha(Buffer.from('stale generated\n'))]]),
     });
-
     expect(await fs.readFile(sidecar, 'utf8')).toBe('owner merged this\n');
-    expect(result.sidecarHashes).toEqual({});
   });
 
-  it('cleans up an unchanged managed file’s generated sidecar, keeps an owner-authored one', async () => {
-    const dir = path.join(tmpDir, 'docs', 'AI_HANDOFF');
-    await fs.mkdir(dir, { recursive: true });
-    const generated = path.join(dir, 'RULES.md.ukit-new');
-    await fs.writeFile(generated, 'generated\n');
-    const recorded = new Map([[generated, sha(Buffer.from('generated\n'))]]);
-
-    await applyDiffResults([{ ...managedEntry(), action: 'unchanged', removeSidecar: true }], {
-      projectRoot: tmpDir,
-      recordedSidecarHashes: recorded,
-    });
-    await expect(fs.lstat(generated)).rejects.toMatchObject({ code: 'ENOENT' });
-
-    const owner = path.join(dir, 'RULES.md.ukit-new');
-    await fs.writeFile(owner, 'owner file\n');
-    await applyDiffResults([{ ...managedEntry(), action: 'unchanged', removeSidecar: true }], {
-      projectRoot: tmpDir,
-      recordedSidecarHashes: new Map(),
-    });
-    expect(await fs.readFile(owner, 'utf8')).toBe('owner file\n');
+  it('prints one notice naming file, section and version when a kept section changed upstream', async () => {
+    const logs = [];
+    const orig = console.log;
+    console.log = (m) => logs.push(String(m));
+    try {
+      await applyDiffResults([{ ...unchangedEntry(), mergeNotices: [{ heading: '## A' }] }], { projectRoot: tmpDir, packageVersion: '9.9.9' });
+    } finally {
+      console.log = orig;
+    }
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatch(/RULES\.md.*## A.*9\.9\.9/);
   });
 
-  it('never writes through or deletes a symlinked sidecar', async () => {
+  it('never deletes a symlinked sidecar', async () => {
     const dir = path.join(tmpDir, 'docs', 'AI_HANDOFF');
     await fs.mkdir(dir, { recursive: true });
     const outside = path.join(tmpDir, 'outside-sidecar.md');
@@ -207,13 +201,12 @@ describe('managed_template apply: sidecar provenance', () => {
     const sidecar = path.join(dir, 'RULES.md.ukit-new');
     await fs.symlink(outside, sidecar);
 
-    const result = await applyDiffResults([sidecarEntry()], {
+    await applyDiffResults([unchangedEntry()], {
       projectRoot: tmpDir,
-      recordedSidecarHashes: new Map([[sidecar, sha(Buffer.from('whatever\n'))]]),
+      recordedSidecarHashes: new Map([[sidecar, sha(Buffer.from('OUTSIDE\n'))]]),
     });
 
     expect(await fs.readFile(outside, 'utf8')).toBe('OUTSIDE\n');
-    expect(result.sidecarHashes).toEqual({});
     expect((await fs.lstat(sidecar)).isSymbolicLink()).toBe(true);
   });
 });

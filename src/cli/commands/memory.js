@@ -25,7 +25,7 @@ import { redactWritePayload } from '../../core/memory/writeGuard.js';
 import { checkProposalText } from '../../core/memory/writeGate.js';
 import { deletePromptCacheEntries } from '../../core/token/index.js';
 import { expand, getContextInjection, search } from '../../core/memory/retrieval.js';
-import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
+import { inspectRuntimeConfig, loadRuntimeConfig } from '../../core/runtimeConfig.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { buildUserPaths } from '../../core/userPaths.js';
 import { pathExists } from '../../core/fileOps.js';
@@ -854,7 +854,12 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
 
   if (subcommand === 'learn') {
     const applyFlag = rest.includes('--apply');
-    const knownFlags = new Set(['--apply']);
+    const gitFlag = rest.includes('--git');
+    // --dry-run is an explicit no-op alias of the default (preview only).
+    if (applyFlag && rest.includes('--dry-run')) {
+      throw new Error('memory learn: --dry-run and --apply are mutually exclusive');
+    }
+    const knownFlags = new Set(['--apply', '--git', '--dry-run']);
     const minFlag = extractFlag(rest, '--min');
     const projectFlag = extractFlag(minFlag.rest, '--project');
     for (const arg of projectFlag.rest) {
@@ -868,11 +873,31 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     }
     const projectId = projectFlag.value ?? (await detectProjectContext(projectRoot, { homeDir })).project.name;
 
-    const { proposeFromPatterns } = await import('../../learning/patternProposals.js');
+    const { proposeFromPatterns, proposeFromReedits } = await import('../../learning/patternProposals.js');
+    // Decision plane (unic-decision) only refines the ambiguous cases, downgrade-only;
+    // stage off (default) or an unreachable provider leaves the rule result.
+    const { resolveLessonStage, createLessonClient } = await import('../../learning/lessonClass.js');
+    const learnConfig = await loadRuntimeConfig(projectRoot, { homeDir }).catch(() => null);
+    const stage = resolveLessonStage(learnConfig);
+    const client = createLessonClient({ config: learnConfig, projectRoot, homeDir });
     const result = await proposeFromPatterns(projectRoot, projectId, {
       minCount,
       dryRun: !applyFlag,
+      client,
+      stage,
     });
+    if (gitFlag) {
+      // Explicit command only: spawns git, so never part of a hook path.
+      const { mineGitReedits } = await import('../../learning/reeditMiner.js');
+      const reedits = await mineGitReedits(projectRoot, { minFixes: minCount ?? 3 });
+      const git = await proposeFromReedits(projectRoot, projectId, { reedits, dryRun: !applyFlag, client, stage });
+      if (git.decision && result.decision) {
+        for (const k of ['asked', 'answered', 'changed']) result.decision[k] += git.decision[k];
+      }
+      result.proposed.push(...git.proposed);
+      result.eligible += git.proposed.filter((p) => p.status !== 'skipped').length;
+      if (git.error && !result.error) result.error = git.error;
+    }
     if (result.error) {
       console.log(`[UKit] memory learn: ${result.error}`);
     }
@@ -893,6 +918,10 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       console.log(`  [${entry.status}] ${entry.signature} — ${entry.text}`);
     }
     console.log(`[UKit] memory learn: proposed ${proposed}, duplicate ${duplicates}, skipped ${skipped} for project ${projectId}.`);
+    if (result.decision && result.decision.stage !== 'off') {
+      const d = result.decision;
+      console.log(`[UKit] decision plane (stage ${d.stage}): asked ${d.asked}, answered ${d.answered}, changed ${d.changed}${d.answered === 0 && d.asked > 0 ? ' (provider gave no valid answer; rule results kept)' : ''}.`);
+    }
     if (proposed > 0) {
       console.log('[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.');
     }
@@ -1128,7 +1157,7 @@ export function printMemoryHelp() {
   console.log('  propose "<text>" [--category <name>] [--project <id>]  Propose a project convention for human approval');
   console.log('  approve <id> [--project <id>]  Approve a pending pattern candidate into project conventions');
   console.log('  reject <id> [--project <id>]   Reject a pending pattern candidate');
-  console.log('  learn [--apply] [--min <n>] [--project <id>]  Propose pending candidates from mined failure patterns (dry-run by default)');
+  console.log('  learn [--apply|--dry-run] [--git] [--min <n>] [--project <id>]  Propose pending candidates from failure patterns, and with --git from files that keep needing fix commits (preview is the default; --apply writes)');
   console.log('  promote [--dry-run]   Render approved rules/procedures into the ## ukit-learned block in docs/MEMORY.md');
   console.log('  episode [--dry-run] [--session <id>|--start]  Write a session episode record from the exec-ledger');
   console.log('  topic build <dir>|list|show <dir>|check  Module pages under docs/memory/topics (generated skeleton; stale when the directory changed)');

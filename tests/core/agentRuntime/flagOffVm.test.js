@@ -55,7 +55,7 @@ describe('decisionRuntime.vm flag (G4-FR07, shadow default in 3.3.0)', () => {
     expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
   });
 
-  it('does not disturb the sibling contract/supervisor/scheduler flags', () => {
+  it('does not disturb the sibling contract/supervisor flags', () => {
     const config = buildDefaultRuntimeConfig({
       decisionRuntime: { vm: { stage: 'default' } },
     });
@@ -63,6 +63,5 @@ describe('decisionRuntime.vm flag (G4-FR07, shadow default in 3.3.0)', () => {
     expect(resolveConfigStage(config, FLAG_PATH)).toBe('default');
     expect(resolveConfigStage(config, 'decisionRuntime.contract.stage')).toBe('shadow');
     expect(resolveConfigStage(config, 'decisionRuntime.supervisor.stage')).toBe('shadow');
-    expect(resolveConfigStage(config, 'decisionRuntime.scheduler.stage')).toBe('shadow');
   });
 });

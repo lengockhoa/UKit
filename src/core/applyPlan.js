@@ -105,95 +105,48 @@ export async function pruneOldBackups(backupRoot, {
   return { scanned: files.length, removed };
 }
 
-// Writes the new template beside an owner-edited managed file. Returns the recorded
-// sidecar hash when UKit created/refreshed it, or null when it was preserved as owner
-// content. Absent sidecar → exclusive create (race-safe: an appearing owner file is
-// never overwritten). Existing sidecar → update ONLY when install.json recorded its
-// current hash; otherwise preserve and report a conflict.
-async function writeManagedTemplateSidecar(sidecarPath, content, recordedSidecarHash) {
-  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
-  const nextHash = sha256Hex(bytes);
-  const state = await readSidecarState(sidecarPath);
-
-  if (state.state === 'absent') {
-    try {
-      await writeFileExclusive(sidecarPath, content);
-      return nextHash;
-    } catch (error) {
-      if (error?.code === 'EEXIST') {
-        // Lost the race to an owner file — never overwrite it.
-        console.warn(`[UKit] Warning: ${sidecarPath} appeared during install; left untouched (possible owner content).`);
-        return null;
-      }
-      throw error;
-    }
-  }
-  if (state.state === 'file' && typeof recordedSidecarHash === 'string' && recordedSidecarHash === state.hash) {
-    if (state.hash === nextHash) {
-      return nextHash; // already the current template — nothing to write
-    }
-    // Re-verify immediately before the rename: an owner edit landing between the
-    // first read and this write must not be silently replaced (TOCTOU window).
-    const recheck = await readSidecarState(sidecarPath);
-    if (recheck.state !== 'file' || recheck.hash !== recordedSidecarHash) {
-      console.warn(`[UKit] Warning: ${sidecarPath} changed during install; left untouched (possible owner content).`);
-      return null;
-    }
-    await writeFileAtomic(sidecarPath, content);
-    return nextHash;
-  }
-  // Owner-authored, owner-modified, symlink, or unreadable sidecar: keep it.
-  console.warn(
-    `[UKit] Warning: ${sidecarPath} is not UKit-managed (${state.state === 'file' ? 'content changed since UKit wrote it' : state.state}); preserved. Review it manually.`,
-  );
-  return null;
-}
-
-// Removes a sidecar only when install.json recorded the hash that is on disk now.
-// Unrecorded/owner-modified/symlink sidecars are preserved and reported.
-async function removeManagedTemplateSidecar(sidecarPath, recordedSidecarHash) {
+// Legacy `.ukit-new` cleanup (sidecars are no longer written). A leftover is removed only when
+// UKit can attribute it: install.json recorded its hash, or its bytes equal a UKit template
+// render for that file. Anything else is left in place and reported once.
+async function removeLegacySidecar(sidecarPath, recordedSidecarHash, templateRender) {
   const state = await readSidecarState(sidecarPath);
   if (state.state === 'absent') {
     return true;
   }
-  if (state.state === 'file' && typeof recordedSidecarHash === 'string' && recordedSidecarHash === state.hash) {
+  const templateHash = templateRender === undefined || templateRender === null
+    ? null
+    : sha256Hex(Buffer.isBuffer(templateRender) ? templateRender : Buffer.from(templateRender, 'utf8'));
+  const recorded = typeof recordedSidecarHash === 'string' && recordedSidecarHash === state.hash;
+  if (state.state === 'file' && (recorded || (templateHash !== null && templateHash === state.hash))) {
     await fs.rm(sidecarPath, { force: true });
     return true;
   }
   console.warn(
-    `[UKit] Warning: keeping ${sidecarPath} — ${state.state === 'file' ? 'its content no longer matches the UKit-written copy' : `it is ${state.state}`}; remove it manually if it is no longer needed.`,
+    `[UKit] Note: ${sidecarPath} is a leftover from an older UKit but its content is not UKit's own; left in place. Delete it when no longer needed.`,
   );
   return false;
 }
 
-export async function applyDiffResults(diffResults, { backupRoot, projectRoot, recordedSidecarHashes = null, sidecarHashes = {} } = {}) {
+export async function applyDiffResults(diffResults, { backupRoot, projectRoot, recordedSidecarHashes = null, packageVersion = null } = {}) {
   const writes = [];
   let skippedUpdates = 0;
   const skippedByAction = { create: 0, update: 0 };
 
   for (const entry of diffResults) {
-    // CR-13: owner-edited managed template — keep the file, write the new template beside it.
-    // Provenance is the recorded sidecar hash, never the filename (see writeManagedTemplateSidecar).
-    if (entry.action === 'sidecar') {
+    // Managed templates: clean up attributable `.ukit-new` leftovers from older versions, and
+    // surface section notices (the merge itself was computed in diffPlan).
+    if (entry.mergeStrategy === 'managed_template' && entry.type !== 'link') {
       const sidecarPath = `${entry.targetPath}.ukit-new`;
-      const recorded = recordedSidecarHashes?.get(sidecarPath) ?? null;
-      const writtenHash = await writeManagedTemplateSidecar(sidecarPath, entry.renderedContent, recorded);
-      if (writtenHash) {
-        sidecarHashes[sidecarPath] = writtenHash;
-        console.log(`[UKit] Kept your edited ${path.basename(entry.targetPath)} unchanged; the new UKit template is at ${path.basename(sidecarPath)} — review and merge it.`);
-      } else {
-        console.log(`[UKit] Kept your edited ${path.basename(entry.targetPath)} unchanged; an owner file already exists at ${path.basename(sidecarPath)} and was preserved.`);
-      }
-      skippedUpdates += 1;
-      skippedByAction.update += 1;
-      continue;
-    }
-    if (entry.action === 'unchanged' && entry.removeSidecar) {
-      // Only a UKit-generated, unmodified sidecar is cleaned up; owner files stay.
-      await removeManagedTemplateSidecar(
-        `${entry.targetPath}.ukit-new`,
-        recordedSidecarHashes?.get(`${entry.targetPath}.ukit-new`) ?? null,
+      await removeLegacySidecar(
+        sidecarPath,
+        recordedSidecarHashes?.get(sidecarPath) ?? null,
+        entry.templateRender ?? entry.renderedContent,
       );
+      for (const notice of entry.mergeNotices ?? []) {
+        console.log(
+          `[UKit] ${path.basename(entry.targetPath)}: kept your edited section "${notice.heading}"; the UKit template for it changed${packageVersion ? ` in ${packageVersion}` : ''}.`,
+        );
+      }
     }
     if (entry.action !== 'create' && entry.action !== 'update') {
       continue;
@@ -243,7 +196,7 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
     // Back up the existing file before overwriting
     if (
       entry.action === 'update' &&
-      (entry.mergeStrategy === 'overwrite_with_backup' || entry.mergeStrategy === 'merge_env_overwrite_with_backup') &&
+      (entry.mergeStrategy === 'overwrite_with_backup' || entry.mergeStrategy === 'merge_env_overwrite_with_backup' || entry.mergeStrategy === 'managed_template') &&
       backupRoot &&
       projectRoot
     ) {
@@ -333,5 +286,5 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
     });
   }
 
-  return { writes, skippedUpdates, skippedByAction, sidecarHashes };
+  return { writes, skippedUpdates, skippedByAction };
 }

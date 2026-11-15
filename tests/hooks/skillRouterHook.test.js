@@ -2003,40 +2003,73 @@ export async function resolveContext({ targetFile, taskType }) {
     await installRouteResolver();
     await createSkill('frontend-vue');
 
-    // Baseline pass (plane off) → measure the hook's own latency profile.
-    await writeDecisionConfig({ decisionPlane: { enabled: false } });
-    const offDurations = [];
-    for (const prompt of corpus) {
-      const started = Date.now();
-      runHookSync({ cwd: tmpDir, input: { prompt } });
-      offDurations.push(Date.now() - started);
+    // Interleaved off/on samples: machine load shifts hit both arms of each
+    // pair equally (two sequential blocks let a load change between blocks
+    // land entirely on the on-minus-off difference). Arm order alternates per
+    // pair so neither arm is systematically first. The arms use separate
+    // fixture dirs: the route requestKey ignores config, so a shared dir would
+    // make the second run of each pair hit the debounce early-exit (no Route,
+    // no shadow emission). The on arm lives in tmpDir (where
+    // waitForDecisionsRows reads decisions.tsv); the off arm in a copy.
+    const offDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-skill-router-off-'));
+    try {
+      await fs.cp(path.join(tmpDir, '.claude'), path.join(offDir, '.claude'), { recursive: true });
+      await writeDecisionConfig({ decisionPlane: { enabled: true, stage: 'shadow' } });
+      await fs.mkdir(path.join(offDir, '.ukit', 'storage'), { recursive: true });
+      await fs.writeFile(
+        path.join(offDir, '.ukit', 'storage', 'config.json'),
+        JSON.stringify({ decisionPlane: { enabled: false } }),
+        'utf8',
+      );
+
+      let routeRuns = 0;
+      const timeArm = (arm, prompt) => {
+        const started = Date.now();
+        const output = arm === 'on'
+          ? runHookSync({ cwd: tmpDir, input: { prompt }, env: { UKIT_DECISION_CLI_PATH: fakeCli } })
+          : runHookSync({ cwd: offDir, input: { prompt } });
+        const elapsed = Date.now() - started;
+        // A debounced / early-exit run prints no Route and must never be a sample.
+        expect(output).toContain('[ukit-skill-router] Route:');
+        routeRuns += 1;
+        return elapsed;
+      };
+      const pairDeltas = [];
+      for (let index = 0; index < corpus.length; index += 1) {
+        const order = index % 2 === 0 ? ['off', 'on'] : ['on', 'off'];
+        const timings = {};
+        for (const arm of order) timings[arm] = timeArm(arm, corpus[index]);
+        pairDeltas.push(timings.on - timings.off);
+      }
+      expect(routeRuns).toBe(corpus.length * 2);
+
+      // Progress-based wait: fail only when no new route-shadow batch lands for
+      // 30 s (or after a 5 min hard cap), not when a loaded machine is merely
+      // slow. One route emits many rows sharing one batch id, so count
+      // distinct batches (= routes), not rows.
+      const need = Math.ceil(corpus.length * 0.9);
+      const countBatches = (r) => new Set(
+        r.slice(1).map((l) => l.match(/batch=(route-shadow-\S+)/)?.[1]).filter(Boolean),
+      ).size;
+      let best = 0;
+      let lastProgress = Date.now();
+      const waitStarted = Date.now();
+      while (Date.now() - waitStarted < 300_000 && Date.now() - lastProgress < 30_000) {
+        const rows = await waitForDecisionsRows((r) => countBatches(r) > best, 2_000);
+        if (rows) {
+          best = countBatches(rows);
+          lastProgress = Date.now();
+          if (best >= need) break;
+        }
+      }
+      console.log(`[route-corpus] batches=${best}/${corpus.length} routeRuns=${routeRuns} medianDelta=${[...pairDeltas].sort((a, b) => a - b)[Math.floor(pairDeltas.length / 2)]}ms`);
+      expect(best).toBeGreaterThanOrEqual(need);
+
+      const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+      expect(median(pairDeltas)).toBeLessThan(100);
+    } finally {
+      await fs.rm(offDir, { recursive: true, force: true });
     }
-
-    // Shadow pass: every distinct prompt emits a route; detached children
-    // append receipts afterwards.
-    await writeDecisionConfig({ decisionPlane: { enabled: true, stage: 'shadow' } });
-    const onDurations = [];
-    for (const prompt of corpus) {
-      const started = Date.now();
-      runHookSync({
-        cwd: tmpDir,
-        input: { prompt },
-        env: { UKIT_DECISION_CLI_PATH: fakeCli },
-      });
-      onDurations.push(Date.now() - started);
-    }
-
-    const rows = await waitForDecisionsRows(
-      (r) => r.slice(1).filter((l) => l.includes('route-')).length >= Math.ceil(corpus.length * 0.9),
-      60_000,
-    );
-    expect(rows).not.toBeNull();
-    const routeRows = rows.slice(1).filter((l) => l.includes('route-'));
-    expect(routeRows.length).toBeGreaterThanOrEqual(Math.ceil(corpus.length * 0.9));
-
-    const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-    const added = median(onDurations) - median(offDurations);
-    expect(added).toBeLessThan(100);
   }, 300_000);
 
   describe('source-resolution advisory (reuse / reference / SQL asks that match no skill)', () => {

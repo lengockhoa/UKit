@@ -25,7 +25,6 @@
     {"id": "bv01", "lang": "vi", "query": "ghi lại phản hồi thủ công của người dùng khi định tuyến sai", "expect": ["src/cli/commands/feedback.js"]},
     {"id": "bv02", "lang": "vi", "query": "báo cáo quyền hạn giữa các công cụ có bị lệch nhau hay thiếu luật từ chối không", "expect": ["src/core/permissionDoctor.js"]},
     {"id": "bv03", "lang": "vi", "query": "tự kiểm tra cổng API trung gian có dồn phản hồi dạng luồng thành một cục hay không", "expect": ["src/core/gatewayProbe.js"]},
-    {"id": "bv04", "lang": "vi", "query": "khi máy quá tải thì sự kiện nào được gộp hoặc hoãn, sự kiện nào bắt buộc phải phát ngay", "expect": ["src/core/agentRuntime/resourcePolicy.js"]},
     {"id": "bv05", "lang": "vi", "query": "từ chối lưu ghi nhớ mới khi quá dài, thiếu bằng chứng hoặc gần trùng bản đã có", "expect": ["src/core/memory/writeGate.js"]},
     {"id": "bv06", "lang": "vi", "query": "dọn các dự án đã bị xoá khỏi danh sách dự án của người dùng", "expect": ["src/core/memory/registryPrune.js"]},
     {"id": "bv07", "lang": "vi", "query": "phát hiện bất thường như chạy quá lâu hay thử lại dồn dập", "expect": ["src/core/observability/analytics/anomalies.js"]},

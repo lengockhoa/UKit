@@ -56,22 +56,9 @@ classes:
           codex:       { support: degraded, note: 'no session-start/stop hooks; resume record is advisory context, never auto-reinjected' }
           omp:         { support: enforced, evidence: tests/hooks/reinjectContextHook.test.js }
         promotionEvidence: { stage: off, evaluatedAt: null, verdict: not-evaluated, evidenceRef: null }
-      learning-overlays:
-        hosts:
-          claude-code: { support: enforced, evidence: tests/core/deltaOverlays.test.js }
-          codex:       { support: degraded, note: 'overlay approval gate lives in shared runtime; codex consumes rendered policy without a hook gate' }
-          omp:         { support: enforced, evidence: tests/core/deltaOverlays.test.js }
-        promotionEvidence: { stage: off, evaluatedAt: null, verdict: not-evaluated, evidenceRef: null }
   advisory:
     description: stdout/prompt text the model is asked to respect (routes, suppress, budgets)
     hosts:
       claude-code: { support: advisory }
       codex:       { support: advisory }
       omp:         { support: advisory }
-    mechanisms:
-      experiment-flags:
-        hosts:
-          claude-code: { support: advisory }
-          codex:       { support: advisory }
-          omp:         { support: advisory }
-        promotionEvidence: { stage: off, evaluatedAt: null, verdict: not-evaluated, evidenceRef: null }

@@ -21,9 +21,7 @@ const EXPECTED_COLUMNS = [
 ];
 
 const REQUIRED_PATHS = [
-  'src/core/memory/deltaOverlays.js',
   'src/core/memory/hygiene.js',
-  'src/core/memory/learningCandidates.js',
   'src/core/memory/migrate.js',
   'src/core/memory/recordStore.js',
   'src/core/memory/records.js',

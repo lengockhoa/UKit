@@ -122,6 +122,7 @@ async function seedHookProject() {
   await copyMirrorFile('.claude/ukit/index/session-history-extractor.mjs');
   await copyMirrorFile('.claude/ukit/index/tier-selection.mjs');
   await copyMirrorFile('.claude/ukit/index/lib/index-core.mjs');
+  await copyMirrorFile('.claude/ukit/index/lib/semantic-lane.mjs');
   // index-core.mjs → runtime/token-utils.mjs → async-lock chain: without the
   // runtime dir the resolver import fails and fields degrade to null.
   const runtimeDir = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');

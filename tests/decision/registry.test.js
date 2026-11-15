@@ -22,7 +22,6 @@ const EXPECTED_KEYS = [
   'capability.impact.v1',
   'verify.depth.v1',
   'resume.next-action.v1',
-  'learn.candidate-class.v1',
   'review.verdict.v1',
   'review.finding-bucket.v1',
   'review.panel-verdict.v1',
@@ -33,6 +32,7 @@ const EXPECTED_KEYS = [
   'workflow.compact-now.v1',
   'workflow.summarize-vs-keep.v1',
   'memory.relevance.v1',
+  'learn.candidate-class.v1',
 ];
 
 describe('initial catalog', () => {

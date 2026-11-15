@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 //  - measurement fixture: "did this change help" → the same playbook; the
 //    contract is named fixture set → control-vs-changed arms → scored
 //    comparison → verdict recorded with fixture IDs + scores + arm
-//    assignment (emitExperimentScorecard enforces the verdict enum);
+//    assignment (the verdict enum is stated in the playbook text);
 //  - confusable pair 6: "verify the audit passes" (check an artifact) →
 //    verification workGroup, never skill-evaluation;
 //  - malformed frontmatter → frontmatterValid: false + registry skip +
@@ -33,7 +33,6 @@ import {
   resolvePlaybookId,
   resolvePlaybookRoute,
 } from '../../src/index/playbookRegistry.js';
-import { emitExperimentScorecard } from '../../src/core/experiments/deliberation.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PLAYBOOK_FILE = path.join(REPO_ROOT, 'template_user', 'playbooks', 'skill-evaluation.md');
@@ -225,7 +224,7 @@ describe('case 5 (edge — confusable pair 6): check-an-artifact routes verifica
 });
 
 describe('case 6 (edge — scoring honesty): a bare vibe verdict violates the finish predicate', () => {
-  it('the playbook requires fixture IDs + scores + arm assignment; the scorecard machinery enforces the verdict enum', async () => {
+  it('the playbook requires fixture IDs + scores + arm assignment; verdict enum is stated in the playbook', async () => {
     const raw = await fs.readFile(PLAYBOOK_FILE, 'utf8');
     const collapsed = raw.replace(/\s+/g, ' ');
     // Finish predicate: every measurement verdict carries fixture IDs,
@@ -233,24 +232,6 @@ describe('case 6 (edge — scoring honesty): a bare vibe verdict violates the fi
     expect(collapsed).toMatch(/fixture IDs?/);
     expect(collapsed).toMatch(/arm assignment/);
     expect(collapsed).toMatch(/does not finish|not finish|invalid/i);
-
-    // The machinery the playbook names is real: emitExperimentScorecard
-    // rejects a vibe verdict outside the net-gain|neutral|negative enum and
-    // only net-gain is promotion-eligible.
-    expect(() => emitExperimentScorecard({ experimentId: 'exp-1', verdict: 'it-felt-better' }))
-      .toThrow(TypeError);
-    const scorecard = emitExperimentScorecard({
-      experimentId: 'exp-1',
-      taskClass: 'routing',
-      baselineRef: 'fixtures.jsonl#control',
-      deltas: { quality: 2, rework: -1, latency: 0, calls: 0 },
-      verdict: 'net-gain',
-    });
-    expect(scorecard.promotionEligible).toBe(true);
-    expect(scorecard.disposition).toBe('maintainer-review');
-    const neutral = emitExperimentScorecard({ experimentId: 'exp-2', verdict: 'neutral' });
-    expect(neutral.promotionEligible).toBe(false);
-    expect(neutral.disposition).toBe('stay-disabled');
   });
 });
 

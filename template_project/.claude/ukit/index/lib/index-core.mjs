@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
+import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticStoreSignature } from './semantic-lane.mjs';
 // edit-graph.mjs is optional: a partial install must not lose the whole index core.
 let editGraphModule;
 function loadEditGraphModule() {
@@ -1398,7 +1399,7 @@ export async function getFileOutline({ rootDir = process.cwd(), filePath, limit 
 }
 
 // contentLane=false skips the error-string content search (context-resolution paths never pay for it).
-export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5, contentLane = true } = {}) {
+export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5, contentLane = true, semantic = false } = {}) {
   const normalizedQuery = String(query ?? '').trim();
   if (!normalizedQuery) return [];
   if (limit <= 0) return Object.freeze([]);
@@ -1411,11 +1412,15 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
     query: normalizedQuery,
     limit,
     contentLane,
+    semantic: semantic && embedConfig() ? `1:${await semanticStoreSignature(absoluteRoot)}` : 0,
   });
   if (QUERY_RESULT_CACHE.has(queryCacheKey)) {
     return QUERY_RESULT_CACHE.get(queryCacheKey);
   }
   const queryPromise = (async () => {
+    // `laneStatus.fellBack`: the lane was asked for (question-shaped, lexical not decisive) and
+    // produced nothing (timeout / HTTP error / no vectors). Such a result must not be cached.
+    const laneStatus = { fellBack: false };
     const { files, searchDescriptorsByFile, tokenWeights } = await loadQuerySearchBundle(absoluteRoot);
     const preferredArchetypes = inferPreferredArchetypes(queryDescriptor.tokens);
     const includeLikelyTestFiles = shouldIncludeLikelyTestFiles(queryDescriptor);
@@ -1481,7 +1486,12 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
       });
     }
 
-    if (directScores.size === 0) return withContentLaneStatus(Object.freeze([]), contentLaneRan, contentCutShort);
+    if (directScores.size === 0) {
+      const onlySemantic = semantic ? await applySemanticLane({ absoluteRoot, query: normalizedQuery, ranked: [], includeLikelyTestFiles, files, laneStatus }) : null;
+      if (laneStatus.fellBack) QUERY_RESULT_CACHE.delete(queryCacheKey);
+      if (onlySemantic) return withContentLaneStatus(freezeQueryResults(onlySemantic.slice(0, limit)), contentLaneRan, contentCutShort);
+      return withContentLaneStatus(Object.freeze([]), contentLaneRan, contentCutShort, laneStatus.fellBack);
+    }
 
     const {
       hotspotScores,
@@ -1523,7 +1533,9 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
     const fused = contentLane && ranked.length > 0 && ranked[0].score < FUSION_WEAK_SCORE && queryDescriptor.tokens.size >= FUSION_MIN_TOKENS
       ? await fuseWeakQuery({ absoluteRoot, query: normalizedQuery, ranked, searchDescriptorsByFile, includeLikelyTestFiles })
       : null;
-    return withContentLaneStatus(freezeQueryResults((fused ?? ranked).slice(0, limit)), contentLaneRan, contentCutShort);
+    const semanticMerged = !fused && semantic ? await applySemanticLane({ absoluteRoot, query: normalizedQuery, ranked, includeLikelyTestFiles, files, laneStatus }) : null;
+    if (laneStatus.fellBack) QUERY_RESULT_CACHE.delete(queryCacheKey);
+    return withContentLaneStatus(freezeQueryResults((fused ?? semanticMerged ?? ranked).slice(0, limit)), contentLaneRan, contentCutShort, laneStatus.fellBack);
   })().catch((error) => {
     QUERY_RESULT_CACHE.delete(queryCacheKey);
     throw error;
@@ -1531,6 +1543,31 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
 
   QUERY_RESULT_CACHE.set(queryCacheKey, queryPromise);
   return queryPromise;
+}
+
+// Real-embedding lane: only when the CLI passes semantic:true AND UKIT_INDEX_EMBED_URL is set.
+// Applies to question-shaped queries only; any problem returns null (lexical result unchanged).
+const SEMANTIC_CONFIDENT_MARGIN = 2;
+async function applySemanticLane({ absoluteRoot, query, ranked, includeLikelyTestFiles, files, laneStatus = {} }) {
+  try {
+    if (!embedConfig() || !looksLikeQuestion(query)) return null;
+    // Lexical is already decisive (top-1 clear of top-2): keep it exactly, no network call.
+    if (ranked.length > 1 && ranked[0].score - ranked[1].score >= SEMANTIC_CONFIDENT_MARGIN) return null;
+    const known = new Set(safeItems(files).map((f) => f?.filePath));
+    const candidates = await semanticCandidates({
+      rootDir: absoluteRoot,
+      query,
+      // Vectors can outlive a deleted/renamed file: only paths in the current index qualify.
+      accept: (filePath) => known.has(filePath) && (includeLikelyTestFiles || !isLikelyTestFilePath(filePath)),
+      weight: mirrorPrior,
+    });
+    const fused = fuseSemantic({ ranked, candidates });
+    if (!fused) laneStatus.fellBack = true;
+    return fused;
+  } catch {
+    laneStatus.fellBack = true;
+    return null;
+  }
 }
 
 // Opt-in lane fusion (default OFF): a weak natural-language query (best score below
@@ -1741,9 +1778,11 @@ export function queryMatchedSymbolNames(result) {
 // Non-enumerable (array equality and JSON stay unchanged), like boundedSourceSearch rows.truncated:
 // `contentLane` is true when the content search ran; `contentLaneTruncated` lists why it was cut
 // short ('verify-cap', 'time-budget', 'max-files', ...) so a partial scan never reads as "no match".
-function withContentLaneStatus(results, ran, truncated) {
+function withContentLaneStatus(results, ran, truncated, semanticFellBack = false) {
   // results arrive frozen, so copy before attaching the status and freeze again.
   const out = [...results];
+  // true when the embedding lane was asked for and returned nothing: callers must not persist this result.
+  Object.defineProperty(out, 'semanticFellBack', { value: Boolean(semanticFellBack), enumerable: false });
   Object.defineProperty(out, 'contentLane', { value: ran, enumerable: false });
   Object.defineProperty(out, 'contentLaneTruncated', { value: Object.freeze([...truncated]), enumerable: false });
   return Object.freeze(out);

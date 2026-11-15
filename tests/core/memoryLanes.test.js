@@ -126,6 +126,24 @@ describe('editHintFor', () => {
     const r = await editHintFor({ projectRoot: root, target: 'src/a.js', deps: graph() });
     expect(r.text).not.toContain('r1');
   });
+  it('hints approved lessons but never records pending approval (old verified shape too)', async () => {
+    const dir = path.join(root, '.ukit/storage/memory/v2');
+    await fs.mkdir(dir, { recursive: true });
+    // The shared fixture's MEMORY.md bullets also anchor src/a.js and would take the top-2 slots.
+    await fs.rm(path.join(root, 'docs/MEMORY.md'));
+    // scope 'branch' is not repo-bound, so eligibility does not depend on a project registry here.
+    const base = { type: 'derived_fact', scope: 'branch', status: 'active', trust_tier: 'verified', project_id: null };
+    await fs.writeFile(path.join(dir, 'records.json'), JSON.stringify({ records: [
+      { ...base, id: 'mem_approved000', text: 'src/a.js needed 4 fix commits; approved lesson', provenance: 'pattern-candidate;promoted-from:x', meta: { legacyStatus: 'approved' } },
+      { ...base, id: 'mem_pendingold0', text: 'src/a.js needed 5 fix commits; pending old shape', provenance: 'pattern-candidate', meta: { legacyStatus: 'pending' } },
+      { ...base, id: 'mem_pendingnew0', text: 'src/a.js needed 6 fix commits; pending new shape', provenance: 'pattern-candidate', trust_tier: 'candidate', meta: { legacyStatus: 'pending' } },
+    ] }));
+    const config = { memoryV2: { eligibility: { stage: 'default' } } };
+    const r = await editHintFor({ projectRoot: root, target: 'src/a.js', config, deps: graph() });
+    expect(r.text).toContain('approved lesson');
+    expect(r.text).not.toContain('pending old shape');
+    expect(r.text).not.toContain('pending new shape');
+  });
   it('kill switches yield empty text', async () => {
     process.env.UKIT_EDIT_HINTS = '0';
     expect((await editHintFor({ projectRoot: root, target: 'src/a.js', deps: graph() })).text).toBe('');

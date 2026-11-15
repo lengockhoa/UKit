@@ -191,6 +191,7 @@ describe('index integration', () => {
     await fs.mkdir(path.join(root, 'index', 'lib'), { recursive: true });
     await fs.cp(path.join(tpl, 'runtime'), path.join(root, 'runtime'), { recursive: true });
     await fs.copyFile(path.join(tpl, 'index', 'lib', 'index-core.mjs'), path.join(root, 'index', 'lib', 'index-core.mjs'));
+    await fs.copyFile(path.join(tpl, 'index', 'lib', 'semantic-lane.mjs'), path.join(root, 'index', 'lib', 'semantic-lane.mjs'));
     const proj = path.join(dir, 'proj');
     await fs.mkdir(path.join(proj, 'src'), { recursive: true });
     await fs.writeFile(path.join(proj, 'src', 'a.js'), 'export const a = 1;\n');

@@ -123,7 +123,7 @@ describe('resolveDecisionRuntimeStage (V-03)', () => {
     const config = { decisionRuntime: { vm: { stage: 'canary' }, supervisor: { stage: 'shadow' } } };
     expect(resolveDecisionRuntimeStage(config, 'vm')).toBe('canary');
     expect(resolveDecisionRuntimeStage(config, 'supervisor')).toBe('shadow');
-    expect(resolveDecisionRuntimeStage(config, 'scheduler')).toBe('off');
+    expect(resolveDecisionRuntimeStage(config, 'promotion')).toBe('off');
   });
 });
 
@@ -235,8 +235,8 @@ describe('promote (V-03 stage machine)', () => {
   });
 
   it('honours the evidence family key (non-vm flag)', () => {
-    const config = { decisionRuntime: { scheduler: { stage: 'shadow' } } };
-    const r = promote(config, { key: 'scheduler', runs: passingRuns() });
+    const config = { decisionRuntime: { adapters: { stage: 'shadow' } } };
+    const r = promote(config, { key: 'adapters', runs: passingRuns() });
     expect(r).toMatchObject({ stage: 'canary', promoted: true });
     // vm is still off — same evidence does not leak across flags
     expect(promote(config, { runs: passingRuns() }).stage).toBe('off');

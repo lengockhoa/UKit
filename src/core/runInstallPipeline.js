@@ -466,14 +466,21 @@ export async function runInstallPipeline({
       .filter(([p, h]) => typeof p === 'string' && typeof h === 'string')
       .map(([p, h]) => [path.join(pathConfig.projectRoot, p), h]),
   );
-  const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration, recordedManagedHashes });
+  // Per-section template hashes recorded at the last install (absent in older install.json).
+  const recordedManagedSections = new Map(
+    Object.entries(installMetaData?.managedSections ?? {})
+      .filter(([p, m]) => typeof p === 'string' && m && typeof m === 'object')
+      .map(([p, m]) => [path.join(pathConfig.projectRoot, p), m]),
+  );
+  const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration, recordedManagedHashes, recordedManagedSections });
   const plannedSummary = summarizeDiff(diffResults);
 
   if (!dryRun) {
-    const { writes, skippedUpdates, skippedByAction, sidecarHashes } = await applyDiffResults(diffResults, {
+    const { writes, skippedUpdates, skippedByAction } = await applyDiffResults(diffResults, {
       backupRoot: pathConfig.backupRoot,
       projectRoot: pathConfig.projectRoot,
       recordedSidecarHashes,
+      packageVersion,
     });
 
     for (const entry of diffResults) {
@@ -580,18 +587,17 @@ export async function runInstallPipeline({
         .filter((e) => e.managedHash && ['create', 'update', 'unchanged'].includes(e.action))
         .map((e) => [path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/'), e.managedHash]),
     );
-    // Sidecar provenance map (relative path → sha256 UKit wrote this run). Written
-    // only after apply succeeded, so a failed create never claims ownership.
-    const sidecarRecords = Object.fromEntries(
-      Object.entries(sidecarHashes).map(([absPath, h]) => [
-        path.relative(pathConfig.projectRoot, absPath).split(path.sep).join('/'),
-        h,
-      ]),
+    // Per-section template hashes for managed templates (recorded after apply succeeded;
+    // a conflict/skipped entry has none).
+    const managedSections = Object.fromEntries(
+      diffResults
+        .filter((e) => e.managedSections && ['create', 'update', 'unchanged'].includes(e.action))
+        .map((e) => [path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/'), e.managedSections]),
     );
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,
       managedHashes,
-      sidecarHashes: sidecarRecords,
+      managedSections,
       packageVersion,
       manifest,
       stackContext,

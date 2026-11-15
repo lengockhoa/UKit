@@ -38,8 +38,6 @@ const MEMORY_TEST_SET = [
   'tests/core/memoryMigration.test.js',
   'tests/core/migrateLegacy.test.js',
   'tests/core/userMemory.test.js',
-  'tests/core/deltaOverlays.test.js',
-  'tests/core/learningCandidates.test.js',
   'tests/cli/memoryCommand.test.js',
   'tests/audit/memory.test.js',
   'tests/hooks/sessionEpisode.test.js',

@@ -1806,7 +1806,32 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/lib/index-core.mjs
     targetPath: .claude/ukit/index/lib/index-core.mjs
+    requires:
+      - ukit-index-semantic-lane-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-semantic-lane-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/semantic-lane.mjs
+    targetPath: .claude/ukit/index/lib/semantic-lane.mjs
     requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-embed-script
+    type: config
+    sourceTemplate: .claude/ukit/index/embed-index.mjs
+    targetPath: .claude/ukit/index/embed-index.mjs
+    requires:
+      - ukit-index-core-lib
+      - ukit-index-semantic-lane-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

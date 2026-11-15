@@ -1,7 +1,7 @@
 # Topic: src/core/memory
-<!-- ukit-topic dir=src/core/memory fingerprint=c96ffa4ad3cb90e2c2b4ddda50b22b106a1e80be files=34 -->
+<!-- ukit-topic dir=src/core/memory fingerprint=a35879545dd9e0ed7b35efe63878ea24efbead7d files=32 -->
 
-Generated skeleton for `src/core/memory` (34 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/memory` (32 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/core/memory/recallEngine.js`: Memory recall engine (release 3.5.1) - the ONE ranking implementation used by the CLI (src/core/memory/retrieval.js, memoryHit.js) and, through the byte-identical shipped mirror template_...
@@ -25,7 +25,7 @@ Generated skeleton for `src/core/memory` (34 files, built 2026-11-15). Facts bel
 - `src/core/memory/migrate.js` exports needsMigration, runMigration; imported by 5+ file(s)
 - `src/core/memory/policy.js` exports eligible, resolveEffectiveScope; imported by 5+ file(s)
 - `src/core/memory/projectIdentity.js` exports lookupRegisteredProjectId, resolveProjectIdentity; imported by 5+ file(s)
-- ... 20 more file(s) under `src/core/memory`.
+- ... 18 more file(s) under `src/core/memory`.
 
 ## Entry points (imported from outside the module)
 - `src/core/memory/recallEngine.js` used by `src/cli/commands/memory.js`
@@ -41,20 +41,20 @@ Generated skeleton for `src/core/memory` (34 files, built 2026-11-15). Facts bel
 - mirror: `src/core/memory/memoryCheck.js` -> `template_project/.claude/ukit/runtime/memory-check.mjs`
 - mirror: `src/core/memory/recallEngine.js` -> `template_project/.claude/ukit/runtime/memory-recall.mjs`
 - mirror: `src/core/memory/topicPages.js` -> `template_project/.claude/ukit/runtime/memory-topics.mjs`
-- tests (61): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryScopeBinding.test.js`, ...
+- tests (59): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryScopeBinding.test.js`, ...
 
 ## Notes naming this module
-- [docs/MEMORY.md:15] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
-- [docs/MEMORY.md:16] [2026-11-15] Memory write gate and capped core 3.5.4: src/core/memory/writeGate.js gates CLI writes only (no project memory add exists); core cap checked by src/core/memory/memoryCheck.js; episodes need half the query's IDF mas...
-- [docs/MEMORY.md:20] [2026-11-14] Memory recall 3.5.1: markdown is source of truth, one BM25 engine src/core/memory/recallEngine.js with byte-identical mirror template_project/.claude/ukit/runtime/memory-recall.mjs; gold scripts/bench/memory-gold.m...
+- [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
+- [docs/MEMORY.md:18] [2026-11-15] Memory write gate and capped core 3.5.4: src/core/memory/writeGate.js gates CLI writes only (no project memory add exists); core cap checked by src/core/memory/memoryCheck.js; episodes need half the query's IDF mas...
+- [docs/MEMORY.md:22] [2026-11-14] Memory recall 3.5.1: markdown is source of truth, one BM25 engine src/core/memory/recallEngine.js with byte-identical mirror template_project/.claude/ukit/runtime/memory-recall.mjs; gold scripts/bench/memory-gold.m...
 - [docs/memory/memory-system.md:10] [2026-11-14] Memory recall 3.5.1: markdown (docs/MEMORY.md, list in memory.sources) is the source of truth and is parsed on demand, never copied into records.json. One ranking implementation, src/core/memory/recallEngine.js, wi...
 - [docs/memory/memory-system.md:5] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js (mirror template_project/.claude/ukit/runtime/memory-topics.mjs, byte-identical) builds docs/memory/topics/<dir>.md; template_project/.claude/u...
 - [docs/memory/memory-system.md:6] [2026-11-15] Memory write gate and capped core 3.5.4: src/core/memory/writeGate.js is called from src/core/memory/mutateMemory.js and from ukit memory propose in src/cli/commands/memory.js. Strict mode (memory.writeGate, defaul...
 - [docs/memory/memory-system.md:8] [2026-11-15] Index ranking and note validity 3.5.3: the scoring functions in src/index/queryIndex.js and template_project/.claude/ukit/index/lib/index-core.mjs must stay equivalent and are judged only on scripts/bench/index-gol...
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 34 file(s) under `src/core/memory`
-- notes: docs/MEMORY.md:15, docs/MEMORY.md:16, docs/MEMORY.md:20, docs/memory/memory-system.md:10, docs/memory/memory-system.md:5, docs/memory/memory-system.md:6, docs/memory/memory-system.md:8
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 32 file(s) under `src/core/memory`
+- notes: docs/MEMORY.md:17, docs/MEMORY.md:18, docs/MEMORY.md:22, docs/memory/memory-system.md:10, docs/memory/memory-system.md:5, docs/memory/memory-system.md:6, docs/memory/memory-system.md:8
 
 ## Agent notes (fill in; kept across rebuilds)
 <!-- ukit-topic:agent-start -->

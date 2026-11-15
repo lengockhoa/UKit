@@ -73,7 +73,7 @@ export async function writeInstallMetadata({
   ompConfigOwnership = null,
   settingsDefaultsMigration = null,
   managedHashes = null,
-  sidecarHashes = null,
+  managedSections = null,
   lockStaleMs,
   lockMaxWaitMs,
 }) {
@@ -158,17 +158,21 @@ export async function writeInstallMetadata({
     const migrationMarker = settingsDefaultsMigration ?? (previousData?.tool === 'ukit' ? previousData.settingsDefaultsMigration : null);
     if (migrationMarker) metadata.settingsDefaultsMigration = migrationMarker;
 
-    // CR-13 provenance for `.ukit-new` sidecars. Only hashes recorded for a sidecar
-    // UKit actually created this run are kept; every other recorded sidecar is
-    // re-verified against disk so a record never outlives (or claims) owner content.
-    // A sidecar whose bytes changed is dropped — it is owner-modified from then on.
+    // Per-section template hashes (section-merge baseline for managed templates). Kept across
+    // runs; entries for files rewritten this run are replaced.
+    const prevSections = previousData?.tool === 'ukit' && previousData.managedSections && typeof previousData.managedSections === 'object'
+      ? previousData.managedSections
+      : {};
+    const mergedSections = { ...prevSections, ...(managedSections ?? {}) };
+    if (Object.keys(mergedSections).length > 0) metadata.managedSections = mergedSections;
+
+    // Legacy `.ukit-new` provenance (sidecars are no longer written). Previously recorded
+    // hashes are kept only while the file on disk still matches, so a later cleanup /
+    // uninstall can still attribute them; nothing new is ever added.
     const previousSidecars = previousData?.tool === 'ukit' && previousData.sidecars && typeof previousData.sidecars === 'object'
       ? previousData.sidecars
       : {};
     const mergedSidecars = { ...previousSidecars };
-    for (const [relPath, hash] of Object.entries(sidecarHashes ?? {})) {
-      if (typeof hash === 'string') mergedSidecars[normalizeTrackedRelativePath(relPath)] = hash;
-    }
     const verifiedSidecars = {};
     if (projectRoot) {
       for (const [relPath, hash] of Object.entries(mergedSidecars)) {

@@ -2,7 +2,7 @@
 // C65 G3-FR03/FR04 — registered semantic decisions + bounded fallback.
 //
 // createRuntimeDecider({ client, registry?, confidenceFloor?, now? }) produces
-// the `decideFn` runtimeScheduler expects: one ambiguous classified item →
+// a `decideFn`: one ambiguous classified item →
 // exactly one client.requestBatch → TypedDecision, or a typed conservative
 // Fallback on every failure mode. The gateway is contacted ONLY for items
 // classified 'model_decision' with a registered decisionKey — known signals
@@ -33,7 +33,7 @@ export const RUNTIME_DECISIONS = Object.freeze([
     decisionKey: 'runtime.stall_action.v1',
     schemaVersion: 1,
     family: 'runtime',
-    owner: 'runtimeScheduler',
+    owner: 'runtimeDecide',
     kind: 'choice',
     description: 'Action for an ambiguous stalled/timeout observation without explicit spec policy.',
     candidatePolicy: 'conservative-stall-actions',
@@ -51,7 +51,7 @@ export const RUNTIME_DECISIONS = Object.freeze([
     decisionKey: 'runtime.wake_needed.v1',
     schemaVersion: 1,
     family: 'runtime',
-    owner: 'runtimeScheduler',
+    owner: 'runtimeDecide',
     kind: 'choice',
     description: 'Whether an ambiguous runtime event needs to wake a host/human, from an unparseable or unknown payload.',
     candidatePolicy: 'conservative-wake-actions',
@@ -69,7 +69,7 @@ export const RUNTIME_DECISIONS = Object.freeze([
     decisionKey: 'runtime.safe_retry.v1',
     schemaVersion: 1,
     family: 'runtime',
-    owner: 'runtimeScheduler',
+    owner: 'runtimeDecide',
     kind: 'choice',
     description: 'Whether an ambiguous failure-adjacent event is safe to retry within registered bounds.',
     candidatePolicy: 'conservative-retry-actions',
@@ -231,7 +231,7 @@ export function createRuntimeDecider({
       return fallback('invalid', 'escalate');
     }
     // Only 'model_decision' items reach the gateway — known local signals are
-    // decided upstream by runtimeFilter and pass through untouched.
+    // decided by the caller and pass through untouched.
     if (item.action !== 'model_decision') {
       return item;
     }

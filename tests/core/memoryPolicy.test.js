@@ -182,3 +182,15 @@ describe('eligible — null-id under bound query (TASK-005 case 3)', () => {
     expect(r).toEqual({ ok: false, reason: 'null-project-id' });
   });
 });
+
+describe('eligible — pending approval never surfaces', () => {
+  const ctx = { projectId: 'prj_a', now: NOW };
+  it('denies legacy-shape pending pattern candidates (verified/active)', () => {
+    const r = eligible(rec({ provenance: 'pattern-candidate', trust_tier: 'verified', meta: { legacyStatus: 'pending' } }), ctx);
+    expect(r).toEqual({ ok: false, reason: 'pending-approval' });
+  });
+  it('admits an approved lesson', () => {
+    const r = eligible(rec({ type: 'project_rule', provenance: 'pattern-candidate;promoted-from:x', trust_tier: 'verified', meta: { legacyStatus: 'approved' } }), ctx);
+    expect(r.ok).toBe(true);
+  });
+});

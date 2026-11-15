@@ -286,9 +286,6 @@ describe('learning.* namespace (TASK-232)', () => {
       episodes: { autoWrite: true },
       tuning: { enabled: true, applyMode: 'auto' },
       selfImprove: { enabled: true, codeProposals: true, codeProposalsCommit: false },
-      // 3.3.0 zero-config: every learning plane ships 'default'.
-      candidates: { stage: 'default', minOccurrences: 3 },
-      overlays: { stage: 'default' },
     });
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
@@ -1067,9 +1064,6 @@ describe('C52 config blocks (TASK-001)', () => {
   expect(config.decisionPlane.stage).toBe('default');
   expect(config.decisionPlane.checkpoints.default).toBe('unic-decision');
     expect(config.continuity.resumableRun.stage).toBe('default');
-    expect(config.learning.candidates.minOccurrences).toBe(3);
-    expect(config.experiments.deliberation.enabled).toBe(true);
-    expect(config.experiments.dynamicWorkflow.enabled).toBe(true);
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
@@ -1088,15 +1082,10 @@ describe('C52 config blocks (TASK-001)', () => {
     const config = buildDefaultRuntimeConfig();
     delete config.decisionPlane;
     delete config.continuity;
-    delete config.experiments;
-    delete config.learning.candidates;
-    delete config.learning.overlays;
 
     expect(resolveConfigStage(config, 'decisionPlane.stage')).toBe('off');
     expect(resolveConfigStage(config, 'decisionPlane.families.preflight.stage')).toBe('off');
     expect(resolveConfigStage(config, 'continuity.resumableRun.stage')).toBe('off');
-    expect(resolveConfigStage(config, 'learning.candidates.stage')).toBe('off');
-    expect(resolveConfigStage(config, 'learning.overlays.stage')).toBe('off');
     expect(resolveConfigStage(null, 'decisionPlane.stage')).toBe('off');
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
@@ -1108,8 +1097,6 @@ describe('C52 config blocks (TASK-001)', () => {
       [{ decisionPlane: { stage: 'bogus' } }, 'decisionPlane.stage'],
       [{ decisionPlane: { families: { preflight: { stage: 'bogus' } } } }, 'decisionPlane.families.preflight.stage'],
       [{ continuity: { resumableRun: { stage: 'bogus' } } }, 'continuity.resumableRun.stage'],
-      [{ learning: { candidates: { stage: 'bogus' } } }, 'learning.candidates.stage'],
-      [{ learning: { overlays: { stage: 'bogus' } } }, 'learning.overlays.stage'],
     ];
 
     for (const [overrides, path] of cases) {
@@ -1305,5 +1292,69 @@ describe('C85 BL-018 — fix-loop escalation threshold semantics (case 5)', () =
         `bad=${String(bad)}`,
       ).toBe(2);
     }
+  });
+});
+
+// 3.5.6: scheduler/context/completion/quality were removed from decisionRuntime
+// (no reader). Old configs still carry them and must keep loading cleanly.
+describe('retired config keys (3.5.6)', () => {
+  const RETIRED = {
+    decisionRuntime: {
+      scheduler: { stage: 'shadow' },
+      context: { stage: 'shadow' },
+      completion: { stage: 'shadow' },
+      quality: { stage: 'shadow' },
+      resourcePolicy: { stage: 'shadow' },
+    },
+    experiments: {
+      deliberation: { enabled: true },
+      dynamicWorkflow: { enabled: true },
+    },
+    learning: {
+      overlays: { stage: 'default' },
+      candidates: { stage: 'default', minOccurrences: 3 },
+    },
+  };
+
+  it('a config carrying all nine removed keys validates with no error', () => {
+    const config = buildDefaultRuntimeConfig(RETIRED);
+
+    const validation = validateRuntimeConfig(config);
+    expect(validation.errors).toEqual([]);
+    expect(validation.valid).toBe(true);
+  });
+
+  it('even a malformed value under a retired key is ignored, not an error', () => {
+    const config = buildDefaultRuntimeConfig({
+      decisionRuntime: { resourcePolicy: { stage: 'bogus' }, scheduler: 'x' },
+      experiments: 'nope',
+      learning: { candidates: { stage: 'bogus' }, overlays: { stage: 'bogus' } },
+    });
+    expect(validateRuntimeConfig(config).errors).toEqual([]);
+  });
+
+  it('loadRuntimeConfig on a stored old config loads with no warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await fs.writeFile(
+        path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+        JSON.stringify(RETIRED),
+      );
+      const loaded = await loadRuntimeConfig(tmpDir);
+      expect(warn).not.toHaveBeenCalled();
+      expect(loaded.decisionRuntime.adapters).toBeDefined();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('defaults no longer carry any of the nine keys', () => {
+    const config = buildDefaultRuntimeConfig();
+    for (const key of ['scheduler', 'context', 'completion', 'quality', 'resourcePolicy']) {
+      expect(config.decisionRuntime).not.toHaveProperty(key);
+    }
+    expect(config).not.toHaveProperty('experiments');
+    expect(config.learning).not.toHaveProperty('candidates');
+    expect(config.learning).not.toHaveProperty('overlays');
   });
 });

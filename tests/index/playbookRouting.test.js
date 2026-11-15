@@ -180,6 +180,10 @@ describe('hook path emission parity (case 6)', () => {
       path.join(MIRROR_INDEX_DIR, 'lib', 'index-core.mjs'),
       path.join(indexDir, 'lib', 'index-core.mjs'),
     );
+    await fs.copyFile(
+      path.join(MIRROR_INDEX_DIR, 'lib', 'semantic-lane.mjs'),
+      path.join(indexDir, 'lib', 'semantic-lane.mjs'),
+    );
     // index-core.mjs → runtime/token-utils.mjs → async-lock.mjs chain.
     const runtimeDir = path.join(root, '.claude', 'ukit', 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });
@@ -350,6 +354,10 @@ describe('small-feature fast path end-to-end (BL-010)', () => {
     await fs.copyFile(
       path.join(MIRROR_INDEX_DIR, 'lib', 'index-core.mjs'),
       path.join(indexDir, 'lib', 'index-core.mjs'),
+    );
+    await fs.copyFile(
+      path.join(MIRROR_INDEX_DIR, 'lib', 'semantic-lane.mjs'),
+      path.join(indexDir, 'lib', 'semantic-lane.mjs'),
     );
     const runtimeDir = path.join(hookRoot, '.claude', 'ukit', 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });

@@ -712,6 +712,25 @@ describe('runMemory', () => {
     expect(combined).toMatch(/skipped/i);
   });
 
+  it('memory learn --dry-run is an accepted no-op alias of the default and writes nothing', async () => {
+    await writePatternsArtifact();
+    const combined = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, argv: ['learn', '--dry-run'] }),
+    );
+    expect(combined).toContain('yarn test');
+    const records = await queryRecords(tmpDir, {});
+    expect(records.find((r) => r.provenance === 'pattern-candidate')).toBeUndefined();
+  });
+
+  it('memory learn rejects --dry-run together with --apply and writes nothing', async () => {
+    await writePatternsArtifact();
+    await expect(
+      runMemory({ projectRoot: tmpDir, argv: ['learn', '--dry-run', '--apply'] }),
+    ).rejects.toThrow(/mutually exclusive/);
+    const records = await queryRecords(tmpDir, {});
+    expect(records.find((r) => r.provenance === 'pattern-candidate')).toBeUndefined();
+  });
+
   it('memory learn --apply writes pending derived_fact records with meta.legacyStatus pending + meta.signature', async () => {
     await writePatternsArtifact();
 
@@ -722,8 +741,9 @@ describe('runMemory', () => {
     expect(candidate).toBeDefined();
     expect(candidate.meta.legacyStatus).toBe('pending');
     expect(candidate.text).toBe(
-      'Verification pattern "yarn test" failed 4× across 3 sessions — check src/a.js before retrying.',
+      'Command "yarn test" failed 4× across 3 sessions (exit unproven); seen on src/a.js.',
     );
+    expect(candidate.trust_tier).toBe('candidate');
     // below-threshold pattern must not be written
     expect(records.find((r) => r.meta?.signature === 'yarn lint')).toBeUndefined();
   });

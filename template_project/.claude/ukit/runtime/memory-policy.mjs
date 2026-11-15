@@ -80,6 +80,11 @@ export function eligible(record, context = {}, policy = {}) {
   if (NON_AUTHORITY_TRUST_TIERS.includes(record.trust_tier)) {
     return deny('non-authority-trust-tier');
   }
+  // Records written before candidates got trust_tier 'candidate' sit as
+  // active/verified with meta.legacyStatus 'pending' — still unreviewed.
+  if (record.meta?.legacyStatus === 'pending') {
+    return deny('pending-approval');
+  }
 
   if (record.scope === 'user') {
     if (context.includeUser !== true) {

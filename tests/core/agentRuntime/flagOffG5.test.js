@@ -10,12 +10,12 @@ import {
   validateRuntimeConfig,
 } from '../../../src/core/runtimeConfig.js';
 
-const FLAG_KEYS = ['adapters', 'context', 'completion', 'quality'];
+const FLAG_KEYS = ['adapters'];
 const flagPath = (key) => `decisionRuntime.${key}.stage`;
 const AGENT_RUNTIME_DIR = path.join('.ukit', 'storage', 'agent-runtime');
 
-describe('decisionRuntime.{adapters,context,completion,quality} flags (G5-FR07, shadow default in 3.3.0)', () => {
-  it('ships all four at shadow by default and stays valid (3.3.0)', () => {
+describe('decisionRuntime.adapters flag (G5-FR07, shadow default in 3.3.0)', () => {
+  it('ships adapters at shadow by default and stays valid (3.3.0)', () => {
     const config = buildDefaultRuntimeConfig();
 
     for (const key of FLAG_KEYS) {
@@ -56,22 +56,22 @@ describe('decisionRuntime.{adapters,context,completion,quality} flags (G5-FR07, 
   });
 
   it('rejects a non-object node naming the key itself', () => {
-    const config = buildDefaultRuntimeConfig({ decisionRuntime: { quality: 'on' } });
+    const config = buildDefaultRuntimeConfig({ decisionRuntime: { adapters: 'on' } });
 
     const validation = validateRuntimeConfig(config);
     expect(validation.valid).toBe(false);
-    expect(validation.errors).toContain('decisionRuntime.quality must be an object.');
-    expect(resolveConfigStage(config, 'decisionRuntime.quality.stage')).toBe('off');
+    expect(validation.errors).toContain('decisionRuntime.adapters must be an object.');
+    expect(resolveConfigStage(config, 'decisionRuntime.adapters.stage')).toBe('off');
   });
 
   it('pinning a key leaves siblings at the shipped shadow floor', () => {
     const config = buildDefaultRuntimeConfig({
-      decisionRuntime: { quality: { stage: 'default' } },
+      decisionRuntime: { adapters: { stage: 'default' } },
     });
 
-    expect(resolveConfigStage(config, 'decisionRuntime.quality.stage')).toBe('default');
+    expect(resolveConfigStage(config, 'decisionRuntime.adapters.stage')).toBe('default');
     // siblings stay at the shipped floor
-    for (const key of ['contract', 'supervisor', 'scheduler', 'vm', 'adapters', 'context', 'completion']) {
+    for (const key of ['contract', 'supervisor', 'vm']) {
       expect(resolveConfigStage(config, `decisionRuntime.${key}.stage`)).toBe('shadow');
     }
   });

@@ -68,10 +68,10 @@ Không có database; persistence là JSON + atomic write + lock directory.
 | 5 | Handoff workflow | `docs/AI_HANDOFF/`, 6 commands, 6 agents | chạy chu kỳ đa task có review; đã tới C82 | **production-live** |
 | 6 | Memory v2 | `src/core/memory/` (23 module) | record store v2, policy, freshness, backup, write guard, episode | **live-but-was-report-only** — engine cắm được nhưng ngày 2026-09-27 vẫn 0 record (xem phần 4); 3.3.0 nối trigger |
 | 7 | Observability / flight recorder | `src/core/observability/` | telemetry cục bộ: segments, analytics, anomalies, support bundle | **live-but-was-report-only** — pipeline đầy đủ nhưng không thứ nào trong hook path gọi recorder; 3.3.0 nối ingest |
-| 8 | Decision plane (`unic-decision`) | `src/decision/` (11 module) | quyết định có chặn (classify/select/rank/score) qua model local của owner | **live-but-gated** — client đã chạy live trên UNIC từ 3.1.2, nhưng 22 registry key đều `rolloutStage: 'off'` ở mức key |
+| 8 | Decision plane (`unic-decision`) | `src/decision/` (9 module) | quyết định có chặn (classify/select/rank/score) qua model local của owner | **live-but-gated** — client đã chạy live trên UNIC từ 3.1.2, nhưng 24 registry key đều `rolloutStage: 'off'` ở mức key |
 | 9 | Agent VM runtime | `src/core/agentRuntime/` (19 module) | VM biên dịch plan (IR v1/v2), supervisor, promotion, support bundle per-run | **library-only-not-wired** — mọi flag `decisionRuntime.*` đang `off`, chạy omp-scoped trong test |
 | 10 | Learning / self-improve | `src/learning/`, `ukit metrics/feedback` | tuning, pattern proposals, route-outcome join | **live-but-report-only** → 3.3.0 biến thành chu trình tự cải tiến thật (`ukit self-improve`, auto-apply có kẹp bước) |
-| 11 | Experiments | `src/core/experiments/` | deliberation, dynamic workflow | **experimental** — `enabled: false`, 3.3.0 bật `true` nhưng vẫn là vùng chưa có consumer production |
+| 11 | Experiments | (đã xóa ở 3.5.6) | deliberation, dynamic workflow | **removed** — không có consumer production; flag `experiments.*` bị gỡ |
 
 > `unic-decision` là **model local do owner tạo trong UNIC Provider bằng công nghệ Lava/JEV, không phải LLM**. API tương thích OpenAI chỉ là lớp vận chuyển cho dễ tích hợp — không phải bằng chứng model là LLM bên ngoài hay tính phí như LLM generative. `laya` trong checkpoint ID là tên model trên API, không phải cách viết của Lava/JEV. Các đánh giá "rất nhanh, gần như miễn phí, hiệu quả hơn LLM generic cho workload quyết định có chặn" là nhận định của owner, không phải benchmark UKit đo (PROJECT_IMPORTANT §2.4, `docs/pstack/UNIC_DECISION_GUIDE.md`).
 
@@ -117,8 +117,8 @@ Kể từ 3.1.7, config mặc định đã "bật ghi dữ liệu" — nhưng đ
 
 1. **Flight recorder không được nuôi:** không có gì trong đường hook sống gọi `getRecorder`/`ingestStoredTelemetry`/`maybeRefreshSupport`; `startLifecycle` có 0 caller. Ingest chỉ chạy khi người dùng tự gõ `ukit telemetry collect`.
 2. **Episode không ghi được trên omp:** `session-episode.sh` chạy đúng (27–520 ms, exit 0) nhưng `session_id` của event `session_stop` trên omp **khác** với session key mà execution ledger dùng → `ukit memory episode --session X` không tìm thấy ledger → "nothing to record". Trước 3.1.7 autoWrite còn tắt sẵn. Codex thì không có hook lifecycle nào để móc.
-3. **Learning 100% report-only:** tuning/pattern proposals/learning candidates/delta overlays chỉ gợi ý, không tự áp; `learningCandidates`/`deltaOverlays` không có caller production; `applyMode` chỉ `manual|off`.
-4. **Flag bật nhưng không có consumer:** nhiều stage ship `off`/`shadow`; `decisionRuntime.*`, `memoryV2.decision`, `experiments.*` không có đường dùng production. `skill-router.sh` của Claude không đọc các stage `routing.*/decisionPlane` — chỉ `route-task.mjs` (đường Codex) đọc.
+3. **Learning 100% report-only:** tuning/pattern proposals chỉ gợi ý, không tự áp (module learning candidates/delta overlays đã xóa ở 3.5.6; record cũ vẫn đọc được); `applyMode` chỉ `manual|off`.
+4. **Flag bật nhưng không có consumer:** nhiều stage ship `off`/`shadow`; `decisionRuntime.*`, `memoryV2.decision` không có đường dùng production. `skill-router.sh` của Claude không đọc các stage `routing.*/decisionPlane` — chỉ `route-task.mjs` (đường Codex) đọc.
 5. **Code default lệch template:** `observability.stage` thiếu trong code default (→ `off`), `routing.rigor/fastPath/escalation` `off` trong code dù template là `shadow`, help text template vẫn ghi autoWrite mặc định false.
 
 **Kết luận trung thực:** giai đoạn 2.6.8–3.2.0 xây rất nhiều cỗ máy đúng, nhưng cỗ máy chưa được nối vào đường chạy sống — nên owner nhìn vô thấy "đã bật hết mà không có dữ liệu".
@@ -167,14 +167,10 @@ Giá trị "cũ" là config shipped 3.2.0 + code default đã kiểm chứng tro
 | `routing.fastPath.stage` | `shadow` | `default` | fast path bật hẳn |
 | `routing.escalation.stage` | `shadow` | `default` | **enforcing**: route rủi ro cao phải có bằng chứng verification trước khi Stop |
 | `continuity.resumableRun.stage` | `off` | `default` | run dài resume được |
-| `learning.candidates.stage` | `shadow` | `default` | ghi candidate từ dữ liệu thật |
-| `learning.overlays.stage` | `off` | `default` | delta overlays có caller |
 | `learning.episodes.autoWrite` | `true` | `true` (giữ) | episode tự ghi cuối session |
 | `learning.tuning.applyMode` | `manual` | **`auto`** | tuning tự áp (kẹp 1 bước, whitelist, rollback dễ) |
 | `memoryV2.decision.stage` | `off` | `default` | họ quyết định memory dùng `unic-decision` |
 | `observability.stage` | config `default`, **code `off`** | `default` **cả code** | flight recorder thực sự ghi |
-| `experiments.deliberation.enabled` | `false` | `true` | vùng thử nghiệm mở |
-| `experiments.dynamicWorkflow.enabled` | `false` | `true` | vùng thử nghiệm mở |
 | `decisionRuntime.*` | `off` | `shadow` | ghi evidence cho promotion; chưa can thiệp runtime |
 | `decisionRuntime.diagnostics.stage` | `off` | `default` | export được support bundle per-run |
 | `safePatch.advisoryOnly` | `true` | `true` (giữ) | tránh bug stall lịch sử |
@@ -212,7 +208,7 @@ Giá trị "cũ" là config shipped 3.2.0 + code default đã kiểm chứng tro
 - *Biết thành công:* fixture under-specified cho thấy arm có gate > arm không gate với chênh lệch ổn định; không còn case "claim done không có evidence" qua `completion-gate`.
 
 **P1-2. Chặn tăng bề mặt feature: wire-hoặc-xóa các module library-only.**
-- *Vì sao:* nhiều cỗ máy được xây nhưng không có caller production (`decisionRuntime`, `experiments`, `learningCandidates`/`deltaOverlays` trước 3.3.0, các decision key `rolloutStage: 'off'` ở mức key). Mỗi module không nối là một gánh nặng parity/test/docs vĩnh viễn — và chính là nguồn gốc "bật hết mà không có gì chạy".
+- *Vì sao:* nhiều cỗ máy được xây nhưng không có caller production (`decisionRuntime`; `experiments`, `learningCandidates`/`deltaOverlays` đã xóa ở 3.5.6, các decision key `rolloutStage: 'off'` ở mức key). Mỗi module không nối là một gánh nặng parity/test/docs vĩnh viễn — và chính là nguồn gốc "bật hết mà không có gì chạy".
 - *Bằng chứng:* phần 2.2 (mức trưởng thành), phần 4 (nguyên nhân gốc #3, #4).
 - *Bước đầu:* với từng module library-only, quyết định theo evidence P0-1: có kế hoạch nối + chỉ số cần nó → lên kế hoạch nối; không → xóa. "Trừ trước khi cộng."
 - *Biết thành công:* không còn module nào ở trạng thái "library-only, không caller, không kế hoạch" trong phần 2.2; test suite giảm số file mà không mất coverage hành vi thật.
@@ -292,8 +288,8 @@ Nhịp xem đề xuất: hàng ngày không cần xem gì (hệ thống tự ch�
 
 **Observability / memory / decision / VM / learning:**
 - `src/core/observability/` — rollout, emit/recorder, segments, analytics, privacy (`allowlist.js`), support; `docs/OBSERVABILITY.md` — contract stages + privacy.
-- `src/core/memory/` — storeV2, policy, freshness, writeGuard, storeBackup, learningCandidates, deltaOverlays.
-- `src/decision/` — client, registry (22 key), preflight, lease, shadow, reviewVerdict, runtimeDecide; `docs/pstack/UNIC_DECISION_GUIDE.md` — hợp đồng `unic-decision` (Lava/JEV, không phải LLM).
+- `src/core/memory/` — storeV2, policy, freshness, writeGuard, storeBackup.
+- `src/decision/` — client, registry (24 key), preflight, lease, shadow, reviewVerdict, runtimeDecide; `docs/pstack/UNIC_DECISION_GUIDE.md` — hợp đồng `unic-decision` (Lava/JEV, không phải LLM).
 - `src/core/agentRuntime/` — planCompiler (IR v1/v2), vmEngine, supervisor, promotion, diagnostics (support bundle per-run); `docs/plans/AGENT_VM_RUNTIME_PLAN.md`.
 - `src/learning/` — `tuning.js`, `patternProposals.js`; `src/learning/selfImprove.js` (3.3.0, đang thêm); hook runtime `template_project/.claude/ukit/runtime/self-improve-trigger.mjs` (3.3.0).
 

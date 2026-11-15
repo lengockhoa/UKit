@@ -18,9 +18,8 @@ const PACKAGE_ROOT = path.resolve(
 // directory must ship. Adding a module to this list needs the same evidence the exclusion needs.
 const REPO_ONLY = [
   'completionGate.js', // only qualityComparison.js (itself repo-only) imports it
-  'context.js', // tests only; flag decisionRuntime.context has no loader
+  'context.js', // tests only; its former decisionRuntime.context flag was removed in 3.5.6
   'qualityComparison.js', // tests only
-  'resourcePolicy.js', // only decision/runtimeScheduler.js (repo-only) + a bench script
   'runtimeSupport.js', // tests + a repo doc example only
 ];
 

@@ -16,16 +16,11 @@ import {
 } from '../../src/core/memory/storeV2.js';
 import { needsMigration, runMigration } from '../../src/core/memory/migrate.js';
 import {
-  applyOverlay,
-  registerOverlay,
-  rollbackOverlay,
-  listOverlays,
-} from '../../src/core/memory/deltaOverlays.js';
-import {
-  observeLearningSignal,
-  maybeCreateCandidate,
-} from '../../src/core/memory/learningCandidates.js';
-import { resolvePatternCandidate } from '../../src/core/memory/store.js';
+  resolvePatternCandidate,
+  listPendingPatternCandidates,
+  listMemoryItems,
+  exportMemory,
+} from '../../src/core/memory/store.js';
 import {
   addUserRecord,
   loadUserRecords,
@@ -38,7 +33,6 @@ const memDir = () => path.join(tmpDir, '.ukit', 'storage', 'memory');
 const v2Dir = () => path.join(memDir(), 'v2');
 const recordsPath = () => path.join(v2Dir(), 'records.json');
 const markerPath = () => path.join(v2Dir(), 'migrated-from-v1.json');
-const CONFIG_REL = path.join('.ukit', 'storage', 'config.json');
 
 async function pathExists(p) {
   try {
@@ -55,9 +49,6 @@ async function writeJson(relPath, data) {
   await fs.writeFile(target, JSON.stringify(data, null, 2));
 }
 
-async function writeConfig(learning) {
-  await writeJson(CONFIG_REL, { learning });
-}
 
 async function seedLegacyCorpus() {
   await writeJson('.ukit/storage/memory/user.json', {
@@ -75,24 +66,6 @@ async function seedLegacyCorpus() {
     updatedAt: 1713651000000,
   });
 }
-
-const basePolicy = () => ({
-  contract: 'routing-policy',
-  version: 'v3',
-  rules: { maxTokens: 320, mode: 'safe', fallback: 'legacy' },
-});
-
-const overlay = (extra = {}) => ({
-  overlayVersion: 1,
-  id: 'ov_audit_1',
-  scope: 'project',
-  baseContract: 'routing-policy',
-  baseVersion: 'v3',
-  operations: [{ op: 'replace-field', field: 'rules.maxTokens', value: 512 }],
-  enabled: true,
-  status: 'approved',
-  ...extra,
-});
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-audit-memory-'));
@@ -194,38 +167,6 @@ describe('case 3 / D3: migration over corrupt legacy files', () => {
 });
 
 // ---------------------------------------------------------------------------
-// §Test Case 4 — deltaOverlays rollback after conflicting apply restores base
-// ---------------------------------------------------------------------------
-describe('case 4: rollback after conflicting apply restores exact prior state', () => {
-  it('conflict apply mutates nothing; rollback expires the overlay; base deep-equals prior', async () => {
-    await writeConfig({ overlays: { stage: 'shadow' } });
-    const base = basePolicy();
-    const snapshot = structuredClone(base);
-    const ov = overlay({ baseVersion: 'v3' });
-    await registerOverlay(tmpDir, ov);
-
-    // Force a conflict: base moved to v4 while overlay still targets v3.
-    const moved = { ...base, version: 'v4' };
-    const conflict = await applyOverlay(moved, ov, { projectRoot: tmpDir });
-    expect(conflict.status).toBe('conflict');
-    expect(conflict.patched).toBeUndefined();
-    expect(moved).toEqual({ ...snapshot, version: 'v4' });
-
-    const stored = (await listOverlays(tmpDir)).find((o) => o.id === ov.id);
-    expect(stored.status).toBe('conflict');
-
-    await rollbackOverlay(tmpDir, ov.id);
-    const after = (await listOverlays(tmpDir)).find((o) => o.id === ov.id);
-    expect(after.status).toBe('expired');
-    expect(after.enabled).toBe(false);
-
-    const reverted = await applyOverlay(base, after);
-    expect(reverted.status).toBe('skipped');
-    expect(base).toEqual(snapshot);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // §Test Case 5 — per-defect regression tests
 // ---------------------------------------------------------------------------
 
@@ -261,105 +202,66 @@ describe('D2b: concurrent loadRecords during migration see migrated data', () =>
   });
 });
 
-// D4: observeLearningSignal must bound caller-controlled text — records.json
-// is a single document; an unbounded signal grows it without limit.
-describe('D4: observeLearningSignal bounds caller-controlled fields', () => {
-  it('oversized text/meta fields are truncated, proposedDelta stays an object', async () => {
-    await writeConfig({ candidates: { stage: 'shadow' } });
-    const huge = 'x'.repeat(5000);
-    const record = await observeLearningSignal(tmpDir, {
-      kind: 'correction',
-      text: huge,
-      sessionId: `s-${huge}`,
-      projectId: 'p1',
-      target: huge,
-      condition: huge,
-      evidenceRef: huge,
-      proposedDelta: { field: huge, value: huge },
-    });
-    expect(record).not.toBeNull();
-    expect(record.text.length).toBeLessThan(1024);
-    expect(record.meta.signature.length).toBeLessThanOrEqual(600);
-    expect(record.meta.sessionId.length).toBeLessThanOrEqual(512);
-    expect(record.meta.target.length).toBeLessThanOrEqual(512);
-    expect(record.meta.condition.length).toBeLessThanOrEqual(512);
-    expect(record.meta.evidenceRef.length).toBeLessThanOrEqual(512);
-    expect(typeof record.meta.proposedDelta).toBe('object');
-    expect(record.meta.proposedDelta.field.length).toBeLessThanOrEqual(512);
-    expect(record.meta.proposedDelta.value.length).toBeLessThanOrEqual(512);
-  });
-});
-
-// D5: an existing candidate for group A must not starve eligible group B.
-describe('D5: maybeCreateCandidate does not starve later eligible groups', () => {
-  it('returns the existing candidate for A but still creates one for B', async () => {
-    await writeConfig({ candidates: { stage: 'shadow', minOccurrences: 2, minSessions: 2 } });
-    const signal = (text, sessionId) => observeLearningSignal(tmpDir, {
-      kind: 'correction', text, sessionId, projectId: 'p1',
-    });
-    await signal('prefer ControlInput', 's1');
-    await signal('prefer ControlInput', 's2');
-    const first = await maybeCreateCandidate(tmpDir);
-    expect(first).not.toBeNull();
-    expect(first.meta.status).toBe('proposed');
-
-    await signal('always validate form', 's3');
-    await signal('always validate form', 's4');
-    const second = await maybeCreateCandidate(tmpDir);
-    expect(second).not.toBeNull();
-    expect(second.id).not.toBe(first.id);
-    expect(second.meta.signature).toContain('always validate form');
-
-    const candidates = (await queryRecords(tmpDir, {}))
-      .filter((r) => r.provenance === 'learning-candidate');
-    expect(candidates).toHaveLength(2);
-  });
-});
-
-// D6: overlay path ops must not destroy arrays — setPath/deletePath traverse
-// numeric segments instead of clobbering the array into a plain object.
-describe('D6: overlay operations preserve arrays', () => {
-  it('replace-field on rules.0 patches the element, not the array shape', async () => {
-    const base = { contract: 'c', version: 'v1', rules: ['a', 'b'] };
-    const result = await applyOverlay(base, overlay({
-      baseContract: 'c',
-      baseVersion: 'v1',
-      operations: [{ op: 'replace-field', field: 'rules.0', value: 'strict' }],
-    }));
-    expect(result.status).toBe('applied');
-    expect(result.patched.rules).toEqual(['strict', 'b']);
-    expect(base.rules).toEqual(['a', 'b']);
-  });
-
-  it('suppress on items.1 removes the element', async () => {
-    const base = { contract: 'c', version: 'v1', items: ['a', 'b', 'c'] };
-    const result = await applyOverlay(base, overlay({
-      baseContract: 'c',
-      baseVersion: 'v1',
-      operations: [{ op: 'suppress', field: 'items.1' }],
-    }));
-    expect(result.status).toBe('applied');
-    expect(result.patched.items).toEqual(['a', 'c']);
-  });
-});
-
-// D7: resolvePatternCandidate must only match candidate records — an overlay
-// record whose meta.id collides must not be promoted into a project_rule.
+// D7: resolvePatternCandidate must only match candidate records — a record from
+// a retired writer (3.5.6 removed deltaOverlays/learningCandidates, but user
+// stores may still hold 'delta-overlay' records) whose meta.id collides must
+// not be promoted into a project_rule.
 describe('D7: resolvePatternCandidate ignores non-candidate records', () => {
-  it('an overlay record id is not resolvable as a pattern candidate', async () => {
-    await writeConfig({ overlays: { stage: 'shadow' } });
-    const ov = overlay({ id: 'ov_collision', projectId: 'p1' });
-    await registerOverlay(tmpDir, ov);
+  it('a legacy delta-overlay record id is not resolvable as a pattern candidate', async () => {
+    await addRecord(tmpDir, {
+      type: 'derived_fact',
+      scope: 'repo',
+      text: 'overlay: replace rules.maxTokens',
+      provenance: 'delta-overlay',
+      createdBy: 'delta-overlay',
+      projectId: 'p1',
+      meta: { id: 'ov_collision', status: 'approved', enabled: true },
+    });
 
     await expect(resolvePatternCandidate(tmpDir, 'p1', 'ov_collision', 'approve'))
       .rejects.toThrow(/not found/i);
 
-    const stored = (await listOverlays(tmpDir)).find((o) => o.id === 'ov_collision');
-    expect(stored).toBeDefined();
     const records = await queryRecords(tmpDir, {});
     const overlayRecord = records.find((r) => r.meta?.id === 'ov_collision');
     expect(overlayRecord.type).toBe('derived_fact');
     expect(overlayRecord.status).not.toBe('archived');
+  });
+});
+
+// 3.5.6: records written by the removed writers must stay readable. Reading,
+// listing, exporting and recall over delta-overlay / learning-observation /
+// learning-candidate provenance must not throw, and a stored learning
+// candidate still resolves through the live approve/reject path.
+describe('legacy records from removed writers stay readable (3.5.6)', () => {
+  const seed = (provenance, extra = {}) => addRecord(tmpDir, {
+    type: 'derived_fact',
+    scope: 'repo',
+    text: `legacy ${provenance} record`,
+    provenance,
+    createdBy: provenance,
+    projectId: 'p1',
+    ...extra,
+  });
+
+  it('query, list, export and pending-candidate listing survive all three provenances', async () => {
+    await seed('learning-observation', { meta: { signature: 'sig', sessionId: 's1' } });
+    await seed('delta-overlay', { meta: { id: 'ov_x', status: 'approved' } });
+    const cand = await seed('learning-candidate', {
+      meta: { id: 'lc_x', status: 'proposed', proposalType: 'rule' },
+    });
+
+    const records = await queryRecords(tmpDir, {});
+    expect(records.map((r) => r.provenance).sort()).toEqual(
+      ['delta-overlay', 'learning-candidate', 'learning-observation'],
+    );
+    await expect(listMemoryItems(tmpDir)).resolves.toBeDefined();
+    await expect(exportMemory(tmpDir)).resolves.toBeDefined();
+
+    const pending = await listPendingPatternCandidates(tmpDir, 'p1');
+    expect(pending.map((p) => p.id)).toContain('lc_x');
+
+    const resolved = await resolvePatternCandidate(tmpDir, 'p1', cand.meta.id, 'approve');
+    expect(resolved.status).toBe('approved');
   });
 });
 

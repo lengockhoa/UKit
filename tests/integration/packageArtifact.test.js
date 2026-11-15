@@ -774,7 +774,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     const canvasFontBinaries = canvasFontFiles.filter((filePath) => filePath.endsWith('.ttf'));
 
     expect(canvasFontFiles).toContain('template_project/.claude/skills/canvas-design/canvas-fonts/Outfit-Regular.ttf');
-    expect(canvasFontBinaries.length).toBeLessThanOrEqual(22);
+    expect(canvasFontBinaries.length).toBeLessThanOrEqual(5);
   });
 
   // MB-1 exclusion contract: npm `files` negations (`!`-prefixed) subtract from
@@ -876,11 +876,6 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     '!src/core/agentRuntime/runtimeSupport.js',
     '!src/core/agentRuntime/completionGate.js',
     '!src/core/agentRuntime/qualityComparison.js',
-    '!src/core/agentRuntime/resourcePolicy.js',
-    '!src/core/memory/deltaOverlays.js',
-    '!src/core/memory/learningCandidates.js',
-    '!src/core/experiments/dynamicWorkflow.js',
-    '!src/core/experiments/deliberation.js',
     '!src/core/observability/evaluation/scorecard.js',
     '!src/core/observability/evaluation/replay.js',
     '!src/core/observability/emit/sessionBoot.js',
@@ -896,8 +891,6 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     '!src/index/contextPack.js',
     '!src/index/sensitivePath.js',
     '!src/decision/reviewVerdict.js',
-    '!src/decision/runtimeScheduler.js',
-    '!src/decision/runtimeFilter.js',
   ]);
 
   // Ordered reinclusions: positive package.json entries declared AFTER a matching

@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=1e500a5edbbf7de8f24793a7bb78c5096f1b3882 files=46 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=1fbda0b7e56e7bfa65cb48aa6f2c5fdf5c21cfa7 files=48 -->
 
-Generated skeleton for `template_project/.claude/ukit/index` (46 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/index` (48 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/index/edit-graph.mjs`: Edit graph: compact per-file mirror/test/import edges, written next to the other index artifacts so an edit hook can read ONE small file instead of imports.json. Measured 218 ms graph ste...
@@ -18,12 +18,12 @@ Generated skeleton for `template_project/.claude/ukit/index` (46 files, built 20
 - `template_project/.claude/ukit/index/cache-utils.mjs` exports readRecentCache, readRecentCacheEntry, writeRecentCacheEntry; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/playbook-registry.mjs` exports deriveRouteOrchestrationSignals, hasDelegationOrder, loadRegistry, resolvePlaybookId, resolvePlaybookRoute; imported by 4 file(s)
 - `template_project/.claude/ukit/index/fix-loop-escalation.mjs` exports applyFixLoopEscalation, buildFixLoopStatePacket, deterministicEscalatedLane, isFixLoopEscalationDue, isLiveSymptomRoute, resolveEscalationVerificationDepth; imported by 3 file(s)
+- `template_project/.claude/ukit/index/lib/semantic-lane.mjs` exports buildDocumentText, buildSemanticVectors, embedConfig, embedTexts, fuseSemantic, looksLikeQuestion; imported by 3 file(s)
 - `template_project/.claude/ukit/index/tier-lane.mjs` exports applyTierLaneToRouteSummary, buildTierLane, classifyModelTier, resolveMainTier; imported by 3 file(s)
 - `template_project/.claude/ukit/index/task-budget-validator.mjs` exports appendValidatorOkLine, estimateVerificationMinutes, validateTaskFile; imported by 3 file(s)
 - `template_project/.claude/ukit/index/route-catalog.mjs`; imported by 3 file(s)
 - `template_project/.claude/ukit/index/ci-check.mjs` exports StateCorruptError, assertManualOnly, budgetGuard, buildReport, defaultDeps, failureEvidence; imported by 2 file(s)
-- `template_project/.claude/ukit/index/review-verdict.mjs` exports buildReviewVerdictBatch, deriveDeterministicBucket, deriveDeterministicVerdict, parseVerdictAnswer, resolveReviewStage, runFixture; imported by 2 file(s)
-- ... 32 more file(s) under `template_project/.claude/ukit/index`.
+- ... 34 more file(s) under `template_project/.claude/ukit/index`.
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/ukit/index/route-task.mjs` used by `tests/consistency/executionContractSync.test.js`, `tests/consistency/memoryFlagsParity.test.js`, `tests/consistency/playbookStepMapDrift.test.js` (+2)
@@ -33,28 +33,30 @@ Generated skeleton for `template_project/.claude/ukit/index` (46 files, built 20
 - `template_project/.claude/ukit/index/unic-decision.mjs` used by `tests/decision/integrationP1.test.js`, `tests/index/unicDecision.test.js`, `tests/index/unicDecisionCircuit.test.js`
 - `template_project/.claude/ukit/index/playbook-registry.mjs` used by `tests/index/featureSpecRouting.test.js`, `tests/index/routingOrchestration.test.js`, `tests/orchestration/delegationOrderRouting.test.js`
 - `template_project/.claude/ukit/index/fix-loop-escalation.mjs` used by `tests/decision/integrationP1.test.js`, `tests/index/routeTaskRiskEscalation.test.js`
-- `template_project/.claude/ukit/index/tier-lane.mjs` used by `tests/orchestration/delegationOrderRouting.test.js`, `tests/orchestration/featurePlaybookTierLane.test.js`
+- `template_project/.claude/ukit/index/lib/semantic-lane.mjs` used by `tests/index/semanticLane.test.js`
 
 ## Mirrors and tests
 - mirror: `template_project/.claude/ukit/index/lib/index-core.mjs` -> `src/index/buildIndex.js`
 - mirror: `template_project/.claude/ukit/index/lib/index-core.mjs` -> `src/index/queryIndex.js`
 - mirror: `template_project/.claude/ukit/index/lib/index-core.mjs` -> `src/index/resolveContext.js`
 - mirror: `template_project/.claude/ukit/index/lib/index-core.mjs` -> `src/index/verificationPlan.js`
+- mirror: `template_project/.claude/ukit/index/lib/semantic-lane.mjs` -> `src/index/semanticLane.js`
 - mirror: `template_project/.claude/ukit/index/route-catalog.mjs` -> `src/index/routeCatalog.js`
 - mirror: `template_project/.claude/ukit/index/route-task.mjs` -> `src/index/taskRouting.js`
-- tests (122): `tests/audit/handoffContracts.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/memoryBench.test.js`, `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js`, `tests/cli/metricsCommand.test.js`, ...
+- tests (124): `tests/audit/handoffContracts.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/memoryBench.test.js`, `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js`, `tests/cli/metricsCommand.test.js`, ...
 
 ## Notes naming this module
-- [docs/MEMORY.md:18] [2026-11-15] Index ranking and note validity 3.5.3: scoring in src/index/queryIndex.js and template_project/.claude/ukit/index/lib/index-core.mjs stays equivalent, judged on scripts/bench/index-gold.mjs; validity sidecar templa...
-- [docs/MEMORY.md:19] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs + template_project/.claude/hooks/edit-hint.mjs attach notes by the paths a note names; bench scripts/bench/edit-hint-history.mjs. Detail: docs/me...
+- [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...
+- [docs/MEMORY.md:20] [2026-11-15] Index ranking and note validity 3.5.3: scoring in src/index/queryIndex.js and template_project/.claude/ukit/index/lib/index-core.mjs stays equivalent, judged on scripts/bench/index-gold.mjs; validity sidecar templa...
+- [docs/MEMORY.md:21] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs + template_project/.claude/hooks/edit-hint.mjs attach notes by the paths a note names; bench scripts/bench/edit-hint-history.mjs. Detail: docs/me...
 - [docs/memory/memory-system.md:5] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js (mirror template_project/.claude/ukit/runtime/memory-topics.mjs, byte-identical) builds docs/memory/topics/<dir>.md; template_project/.claude/u...
 - [docs/memory/memory-system.md:7] [2026-11-15] Index symbol coverage and content lane 3.5.4: src/index/buildIndex.js indexes non-exported functions, arrow consts, class methods and TS interface/type/enum (unexported weight 0.85). The content lane (rankContentLa...
 - [docs/memory/memory-system.md:8] [2026-11-15] Index ranking and note validity 3.5.3: the scoring functions in src/index/queryIndex.js and template_project/.claude/ukit/index/lib/index-core.mjs must stay equivalent and are judged only on scripts/bench/index-gol...
 - [docs/memory/memory-system.md:9] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs builds .cache/index/edit-graph.json with the index; template_project/.claude/ukit/runtime/memory-lanes.mjs attaches notes to a file by the paths ...
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 46 file(s) under `template_project/.claude/ukit/index`
-- notes: docs/MEMORY.md:18, docs/MEMORY.md:19, docs/memory/memory-system.md:5, docs/memory/memory-system.md:7, docs/memory/memory-system.md:8, docs/memory/memory-system.md:9
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 48 file(s) under `template_project/.claude/ukit/index`
+- notes: docs/MEMORY.md:15, docs/MEMORY.md:20, docs/MEMORY.md:21, docs/memory/memory-system.md:5, docs/memory/memory-system.md:7, docs/memory/memory-system.md:8, docs/memory/memory-system.md:9
 
 ## Agent notes (fill in; kept across rebuilds)
 <!-- ukit-topic:agent-start -->

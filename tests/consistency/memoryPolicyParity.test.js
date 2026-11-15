@@ -41,6 +41,7 @@ const ELIGIBLE_MATRIX = [
   { name: 'session scope bound', record: baseRecord({ type: 'episode', scope: 'session' }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
   { name: 'non-authority-trust-tier candidate', record: baseRecord({ trust_tier: 'candidate' }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
   { name: 'non-authority-trust-tier observation', record: baseRecord({ trust_tier: 'observation' }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
+  { name: 'pending-approval legacy shape', record: baseRecord({ provenance: 'pattern-candidate', meta: { legacyStatus: 'pending' } }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
   { name: 'legacy-unverified admitted', record: baseRecord({ trust_tier: 'legacy-unverified' }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
 ];
 

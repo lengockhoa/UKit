@@ -84,18 +84,6 @@ no session-start/stop hooks, so the record is advisory context, never auto-reinj
 | resumable-run-state | codex | degraded | no session-start/stop hooks; resume record is advisory context, never auto-reinjected |
 | resumable-run-state | omp | enforced | tests/hooks/reinjectContextHook.test.js |
 
-#### learning-overlays
-
-Delta overlays (C11) apply only approved deltas over a base contract/workflow
-version; the approval gate is persisted state in the shared runtime. Codex consumes
-the rendered policy without a hook gate, so the row is degraded there.
-
-| Mechanism | Host | Support | Evidence / degradation |
-|---|---|---|---|
-| learning-overlays | claude-code | enforced | tests/core/deltaOverlays.test.js |
-| learning-overlays | codex | degraded | overlay approval gate lives in shared runtime; codex consumes rendered policy without a hook gate |
-| learning-overlays | omp | enforced | tests/core/deltaOverlays.test.js |
-
 ### advisory
 
 Stdout/prompt text the model is asked to respect (routes, suppress, budgets).
@@ -106,18 +94,6 @@ Stdout/prompt text the model is asked to respect (routes, suppress, budgets).
 | codex | advisory | — |
 
 | omp | advisory | — |
-
-#### experiment-flags
-
-Deliberation/dynamic-workflow experiments behind `experiments.*` flags
-(disabled-by-default). Output is advisory scorecard text on every host; no host
-blocks on it.
-
-| Mechanism | Host | Support | Evidence / degradation |
-|---|---|---|---|
-| experiment-flags | claude-code | advisory | — |
-| experiment-flags | codex | advisory | — |
-| experiment-flags | omp | advisory | — |
 
 ## Legend
 

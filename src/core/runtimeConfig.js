@@ -207,9 +207,7 @@ export function resolveConfigStage(config = null, path) {
 
 // decisionRuntime family stage resolver (V-03): resolves
 // `decisionRuntime.<key>.stage` for one pinned family flag ('vm',
-// 'supervisor', 'scheduler', 'contract', 'adapters', 'context',
-// 'completion', 'quality', 'promotion', 'resourcePolicy',
-// 'diagnostics'). Same semantics as resolveConfigStage: absent config,
+// 'supervisor', 'contract', 'adapters', 'promotion', 'diagnostics'). Same semantics as resolveConfigStage: absent config,
 // absent family, non-string key, or malformed stage all resolve 'off'
 // — a bad config can never promote a decisionRuntime slice.
 export function resolveDecisionRuntimeStage(config = null, key = 'vm') {
@@ -573,13 +571,6 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       // codeProposalsCommit is a reserved hard-false — writing a task file is
       // the ceiling; self-improve never commits code (clamped below).
       selfImprove: { enabled: true, codeProposals: true, codeProposalsCommit: false },
-      // C52 M04.2 stage keys (SPEC §5 FR-016–FR-018). candidates: repeated
-      // corrections/suppressions/escalations promote to a LearningCandidate
-      // only after minOccurrences + cross-session evidence (status
-      // 'proposed'; rule promotion still needs approval). overlays: only
-      // approved + enabled overlays apply; base-version mismatch → conflict.
-      candidates: { stage: 'default', minOccurrences: 3 },
-      overlays: { stage: 'default' },
     },
     // C52 M04.1 compact resumable state (SPEC §5 FR-012–FR-015): a bounded
     // resumable-run record per route so a compacted session resumes mid-task.
@@ -590,14 +581,11 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     // decision-first-runtime (SPEC §2 G1-FR07, §2 G2-FR07/08, §2 G4-FR07,
     // §2 G5-FR07, §2 G7-FR04/07). Pinned keys — `decisionRuntime.contract`
     // gates the G1 contract/eventStore prototype; `decisionRuntime.supervisor`
-    // gates the G2 owned-process supervisor; `decisionRuntime.scheduler`
-    // gates the G3 scheduler; `decisionRuntime.vm` gates the G4 plan-VM
-    // engine; `decisionRuntime.adapters`, `decisionRuntime.context`,
-    // `decisionRuntime.completion`, and `decisionRuntime.quality` gate the
-    // G5 adapters/context/completion/quality slice; `decisionRuntime.promotion`
-    // gates the G6 caller-wait promotion profile and
-    // `decisionRuntime.resourcePolicy` gates the G6 pressure/coalescing
-    // policy; `decisionRuntime.diagnostics` gates the G7 explainable-trace /
+    // gates the G2 owned-process supervisor; `decisionRuntime.vm` gates the
+    // G4 plan-VM engine; `decisionRuntime.adapters` gates the G5 adapters
+    // slice; `decisionRuntime.promotion`
+    // gates the G6 caller-wait promotion profile;
+    // `decisionRuntime.diagnostics` gates the G7 explainable-trace /
     // replay / support-record readers. 3.3.0 zero-config: every family ships
     // 'shadow' — evidence is recorded while the deterministic owners stay
     // authoritative; promotion.js promotes a family only once its frozen
@@ -606,14 +594,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     decisionRuntime: {
       contract: { stage: 'shadow' },
       supervisor: { stage: 'shadow' },
-      scheduler: { stage: 'shadow' },
       vm: { stage: 'shadow' },
       adapters: { stage: 'shadow' },
-      context: { stage: 'shadow' },
-      completion: { stage: 'shadow' },
-      quality: { stage: 'shadow' },
       promotion: { stage: 'shadow' },
-      resourcePolicy: { stage: 'shadow' },
       diagnostics: { stage: 'default' },
     },
 
@@ -628,14 +611,6 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       referenceHandoff: { stage: 'off' },
       roleAdvice: { stage: 'off' },
       contextSelection: { stage: 'off' },
-    },
-
-    // C52 M06 experiments (SPEC §5 FR-021–FR-023). 3.3.0 zero-config: enabled;
-    // each experiment still runs only where a caller invokes it and never
-    // auto-promotes its own result.
-    experiments: {
-      deliberation: { enabled: true },
-      dynamicWorkflow: { enabled: true, maxAttemptsPerFailure: 2, noProgressCap: 3 },
     },
     // Flight recorder (docs/OBSERVABILITY.md): 'default' activates recorder,
     // analytics, support projection and evaluation. 'off' is the kill switch.
@@ -944,16 +919,18 @@ export function validateRuntimeConfig(config) {
   // C63 DR-02 + C64 DR-03/04 + C67 DR-07/08 + C68 DR-09 + C69 DR-10
   // decisionRuntime — optional-present; carries one stage key per prototype
   // (pinned: decisionRuntime.contract, decisionRuntime.supervisor,
-  // decisionRuntime.scheduler, decisionRuntime.vm, decisionRuntime.adapters,
-  // decisionRuntime.context, decisionRuntime.completion,
-  // decisionRuntime.quality, decisionRuntime.promotion,
-  // decisionRuntime.resourcePolicy, decisionRuntime.diagnostics). Absent →
-  // valid; malformed stage → error + resolver falls back to 'off'.
+  // decisionRuntime.vm, decisionRuntime.adapters, decisionRuntime.promotion,
+  // decisionRuntime.diagnostics). Absent →
+  // valid; malformed stage → error + resolver falls back to 'off'. Retired
+  // keys (decisionRuntime.scheduler/context/completion/quality/resourcePolicy,
+  // experiments.*, learning.candidates/overlays — no reader, removed in
+  // 3.5.6) are not validated, so old configs carrying them stay valid and
+  // their values are ignored without a warning.
   if (config.decisionRuntime !== undefined) {
     if (!isPlainObject(config.decisionRuntime)) {
       errors.push('decisionRuntime must be an object.');
     } else {
-      for (const key of ['contract', 'supervisor', 'scheduler', 'vm', 'adapters', 'context', 'completion', 'quality', 'promotion', 'resourcePolicy', 'diagnostics']) {
+      for (const key of ['contract', 'supervisor', 'vm', 'adapters', 'promotion', 'diagnostics']) {
         const stageKey = config.decisionRuntime[key];
         if (stageKey === undefined) continue;
         if (!isPlainObject(stageKey)) {
@@ -980,34 +957,6 @@ export function validateRuntimeConfig(config) {
           errors.push(`subagentOrchestrator.${key} must be an object.`);
         } else {
           pushStageError(errors, stageKey, `subagentOrchestrator.${key}`);
-        }
-      }
-    }
-  }
-  // C52 M06 experiments — optional-present; both experiments are
-  // disabled-by-default booleans plus bounded breakers.
-  if (config.experiments !== undefined) {
-    if (!isPlainObject(config.experiments)) {
-      errors.push('experiments must be an object.');
-    } else {
-      if (config.experiments.deliberation !== undefined) {
-        if (!isPlainObject(config.experiments.deliberation)) {
-          errors.push('experiments.deliberation must be an object.');
-        } else {
-          pushBooleanError(errors, config.experiments.deliberation.enabled, 'experiments.deliberation.enabled');
-        }
-      }
-      if (config.experiments.dynamicWorkflow !== undefined) {
-        if (!isPlainObject(config.experiments.dynamicWorkflow)) {
-          errors.push('experiments.dynamicWorkflow must be an object.');
-        } else {
-          pushBooleanError(errors, config.experiments.dynamicWorkflow.enabled, 'experiments.dynamicWorkflow.enabled');
-          if (config.experiments.dynamicWorkflow.maxAttemptsPerFailure !== undefined) {
-            pushPositiveNumberError(errors, config.experiments.dynamicWorkflow.maxAttemptsPerFailure, 'experiments.dynamicWorkflow.maxAttemptsPerFailure');
-          }
-          if (config.experiments.dynamicWorkflow.noProgressCap !== undefined) {
-            pushPositiveNumberError(errors, config.experiments.dynamicWorkflow.noProgressCap, 'experiments.dynamicWorkflow.noProgressCap');
-          }
         }
       }
     }
@@ -1325,24 +1274,6 @@ export function validateRuntimeConfig(config) {
           pushBooleanError(errors, learning.selfImprove.enabled, 'learning.selfImprove.enabled');
           pushBooleanError(errors, learning.selfImprove.codeProposals, 'learning.selfImprove.codeProposals');
           pushBooleanError(errors, learning.selfImprove.codeProposalsCommit, 'learning.selfImprove.codeProposalsCommit');
-        }
-      }
-      // C52 M04.2 stage keys — same optional-present contract as routing.*.
-      if (learning.candidates !== undefined) {
-        if (!isPlainObject(learning.candidates)) {
-          errors.push('learning.candidates must be an object.');
-        } else {
-          pushStageError(errors, learning.candidates, 'learning.candidates');
-          if (learning.candidates.minOccurrences !== undefined) {
-            pushPositiveNumberError(errors, learning.candidates.minOccurrences, 'learning.candidates.minOccurrences');
-          }
-        }
-      }
-      if (learning.overlays !== undefined) {
-        if (!isPlainObject(learning.overlays)) {
-          errors.push('learning.overlays must be an object.');
-        } else {
-          pushStageError(errors, learning.overlays, 'learning.overlays');
         }
       }
     }

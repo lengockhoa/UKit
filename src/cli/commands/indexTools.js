@@ -70,6 +70,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
       rootDir: projectRoot,
       query,
       limit: Number.isNaN(limit) ? 5 : limit,
+      semantic: true,
     });
 
     const contentLaneNotice = results.contentLaneTruncated?.length

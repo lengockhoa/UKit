@@ -501,7 +501,14 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       const sidecarRel = `${entry.normalizedRelative}.ukit-new`;
       const recordedSidecarHash = installData.sidecars?.[sidecarRel];
       const sidecarState = await readSidecarState(sidecarAbs);
-      if (sidecarState.state === 'file' && typeof recordedSidecarHash === 'string' && recordedSidecarHash === sidecarState.hash) {
+      // Also attributable: bytes equal to the shipped template (what old versions wrote).
+      const shippedForSidecar = managedMap.has(entry.normalizedRelative) && sidecarState.state === 'file'
+        ? await fs.readFile(managedMap.get(entry.normalizedRelative)).catch(() => null)
+        : null;
+      if (sidecarState.state === 'file' && (
+        (typeof recordedSidecarHash === 'string' && recordedSidecarHash === sidecarState.hash)
+        || (shippedForSidecar !== null && sha256Hex(shippedForSidecar) === sidecarState.hash)
+      )) {
         regularPaths.push({ abs: sidecarAbs, recursive: false });
       } else if (sidecarState.state !== 'absent') {
         preservedSidecars.push(sidecarAbs);

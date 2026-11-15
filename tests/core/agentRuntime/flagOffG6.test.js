@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createSupervisor } from '../../../src/core/agentRuntime/supervisor.js';
-import { createScheduler } from '../../../src/decision/runtimeScheduler.js';
 import {
   buildDefaultRuntimeConfig,
   loadRuntimeConfig,
@@ -14,7 +13,7 @@ import {
   validateRuntimeConfig,
 } from '../../../src/core/runtimeConfig.js';
 
-const FLAG_KEYS = ['promotion', 'resourcePolicy'];
+const FLAG_KEYS = ['promotion'];
 const flagPath = (key) => `decisionRuntime.${key}.stage`;
 const AGENT_RUNTIME_DIR = path.join('.ukit', 'storage', 'agent-runtime');
 
@@ -42,8 +41,8 @@ async function tmpdir(prefix) {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));
 }
 
-describe('decisionRuntime.{promotion,resourcePolicy} flags (G6-FR05, off default)', () => {
-  it('ships both at shadow by default and stays valid (3.3.0 zero-config)', () => {
+describe('decisionRuntime.promotion flag (G6-FR05, off default)', () => {
+  it('ships promotion at shadow by default and stays valid (3.3.0 zero-config)', () => {
     const config = buildDefaultRuntimeConfig();
 
     for (const key of FLAG_KEYS) {
@@ -125,12 +124,12 @@ describe('decisionRuntime.{promotion,resourcePolicy} flags (G6-FR05, off default
       decisionRuntime: { promotion: { stage: 'default' } },
     });
     expect(resolveConfigStage(config, 'decisionRuntime.promotion.stage')).toBe('default');
-    for (const key of ['contract', 'supervisor', 'scheduler', 'vm', 'adapters', 'context', 'completion', 'quality', 'resourcePolicy']) {
+    for (const key of ['contract', 'supervisor', 'vm', 'adapters']) {
       expect(resolveConfigStage(config, `decisionRuntime.${key}.stage`)).toBe('shadow');
     }
   });
 
-  it('rollback: flipping both keys off mid-suite restores prior behavior with pending truth preserved', async () => {
+  it('rollback: flipping the key off mid-suite restores prior behavior with pending truth preserved', async () => {
     const runtimeDir = await tmpdir('ukit-g6-rollback-');
     try {
       const config = {
@@ -138,18 +137,9 @@ describe('decisionRuntime.{promotion,resourcePolicy} flags (G6-FR05, off default
         decisionRuntime: {
           supervisor: { stage: 'shadow' },
           promotion: { stage: 'shadow' },
-          resourcePolicy: { stage: 'shadow' },
         },
       };
       const waitPolicyFn = vi.fn(() => ({ mode: 'foreground', reason: 'spy' }));
-      const resourcePolicyFn = vi.fn(() => ({ action: 'emit', reason: 'spy' }));
-      const emitted = [];
-      const scheduler = createScheduler({
-        config,
-        resourcePolicyFn,
-        decideFn: async () => ({ decidedBy: 'model', decision: 'ok' }),
-        emitFn: (item) => emitted.push(item),
-      });
       const sup = createSupervisor({
         runtimeDir,
         config,
@@ -157,27 +147,16 @@ describe('decisionRuntime.{promotion,resourcePolicy} flags (G6-FR05, off default
         waitPolicyFn,
       });
 
-      // staged on → policies consulted, receipts recorded
+      // staged on → policy consulted, receipt recorded
       await sup.start({ ...SPEC, operationId: 'op-on' }, {});
-      scheduler.submit({ action: 'x', priority: 'decision', decisionKey: 'k', id: 'on-1' });
       expect(waitPolicyFn).toHaveBeenCalledTimes(1);
-      expect(resourcePolicyFn).toHaveBeenCalledTimes(1);
       expect(sup.waitPolicyReceipts().length).toBe(1);
-      expect(scheduler.resourcePolicyReceipts().length).toBe(1);
 
-      // flip both keys off mid-suite → prior wait/enqueue behavior
+      // flip the key off mid-suite → prior wait behavior
       config.decisionRuntime.promotion.stage = 'off';
-      config.decisionRuntime.resourcePolicy.stage = 'off';
 
       await sup.start({ ...SPEC, operationId: 'op-off' }, {});
-      scheduler.submit({ action: 'x', priority: 'decision', decisionKey: 'k', id: 'off-1' });
       expect(waitPolicyFn).toHaveBeenCalledTimes(1);
-      expect(resourcePolicyFn).toHaveBeenCalledTimes(1);
-
-      // pending truth preserved: submitted item still enqueued/emitted
-      const report = await scheduler.flush();
-      expect(report.emitted).toBe(2);
-      expect(emitted).toHaveLength(2);
       await sup.close();
     } finally {
       await fs.rm(runtimeDir, { recursive: true, force: true });

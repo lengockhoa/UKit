@@ -44,6 +44,7 @@ import { collectFeedbackEvents } from '../diagnostics/feedbackEvents.js';
 import { collectSkillAccuracy } from '../diagnostics/skillAccuracy.js';
 import { computeTuningSuggestions } from './tuning.js';
 import { proposeFromPatterns } from './patternProposals.js';
+import { createLessonClient, resolveLessonStage } from './lessonClass.js';
 import { proposeCodeFixTasks } from './codeProposals.js';
 import {
   TUNABLE_KEYS,
@@ -253,10 +254,17 @@ export async function runSelfImprove(projectRoot, {
       steps.push(await step('proposals', async () => {
         const projectId = (await detectProjectContext(root, { homeDir })).project.name;
         const minCount = Number(config?.learning?.proposals?.minCount) || undefined;
-        const res = await proposeFromPatterns(root, projectId, { minCount, dryRun: false });
+        // Session end is an allowed call site for the decision plane; stage off
+        // (the default) or an unreachable provider leaves the rule result.
+        const stage = resolveLessonStage(config);
+        const client = createLessonClient({ config, projectRoot: root, homeDir });
+        const res = await proposeFromPatterns(root, projectId, { minCount, dryRun: false, client, stage });
         return {
           status: res.error ? 'failed' : 'ok',
           proposed: res.proposed.filter((p) => p.status === 'proposed').length,
+          ...(res.decision && res.decision.stage !== 'off'
+            ? { decision: { asked: res.decision.asked, answered: res.decision.answered, changed: res.decision.changed } }
+            : {}),
           reason: res.error,
         };
       }));

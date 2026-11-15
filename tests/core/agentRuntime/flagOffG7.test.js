@@ -80,8 +80,8 @@ describe('decisionRuntime.diagnostics flag (G7-FR04/07, default on in 3.3.0)', (
     });
     expect(resolveConfigStage(config, FLAG)).toBe('off');
     for (const key of [
-      'contract', 'supervisor', 'scheduler', 'vm', 'adapters',
-      'context', 'completion', 'quality', 'promotion', 'resourcePolicy',
+      'contract', 'supervisor', 'vm', 'adapters',
+      'promotion',
     ]) {
       expect(resolveConfigStage(config, `decisionRuntime.${key}.stage`)).toBe('shadow');
     }

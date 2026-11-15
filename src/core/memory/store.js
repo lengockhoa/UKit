@@ -608,6 +608,8 @@ function patternCandidateFromRecord(record) {
   };
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 async function proposePatternCandidateV2(projectRoot, projectId, candidate, { homeDir } = {}) {
   const v2 = await storeV2();
   const normalizedText = normalizePatternText(candidate?.text);
@@ -643,6 +645,19 @@ async function proposePatternCandidateV2(projectRoot, projectId, candidate, { ho
     confidence: 0.4,
     createdBy: 'propose',
     projectId,
+    // Unreviewed until `memory approve`: candidate tier keeps it out of every
+    // recall path; approval flips it to verified and clears the expiry.
+    // Only mined lessons ask for an expiry (candidate.ttlDays); a hand-written
+    // `memory propose` candidate stays pending until a person decides.
+    trustTier: 'candidate',
+    validUntil: Number(candidate?.ttlDays) > 0 ? Date.now() + Number(candidate.ttlDays) * DAY_MS : null,
+    evidence: (Array.isArray(candidate?.evidence) ? candidate.evidence : []).map((ev) => ({
+      kind: ev.kind,
+      locator: ev.locator,
+      observed_at: Date.now(),
+      fingerprint: null,
+      trust_tier: 'verified',
+    })),
     meta: { ...entry, legacyStatus: 'pending' },
   }, { homeDir });
   return entry;
@@ -684,6 +699,8 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
       provenance: `${target.provenance ?? 'pattern-candidate'};promoted-from:${target.id}`,
       // Approval is a trust transition — the promoted record is authoritative.
       trust_tier: 'verified',
+      // A promoted rule must not inherit a mined lesson's expiry.
+      valid_until: null,
       meta: {
         ...target.meta,
         legacyStatus: 'approved',

@@ -4,12 +4,11 @@
 // resolveConfigStage machinery: off → shadow → canary → default. Flags only
 // ever REDUCE capability — malformed/missing resolves 'off', killSwitch is
 // absolute, and 'canary' without an opted-in projectId resolves 'off'.
-// The `decision` plane is reserved for the memoryV2 candidate-classification
-// lane (registry key `learn.candidate-class.v1`, family 'learn'). Note the
-// decision-plane stage namespace is separate: promotion gates that key via
-// `decisionPlane.families.learn.stage`, NOT `memoryV2.decision.stage` — this
-// flag only guards the memoryV2 lane itself. Zero consumers today — do not
-// remove; user configs may pin its stage key.
+// The `decision` plane is reserved for the memoryV2 decision lane and has no
+// consumer today — do not remove; user configs may pin its stage key. Lesson
+// classification (registry key `learn.candidate-class.v1`, family 'learn',
+// owner src/learning/lessonClass.js) is a separate namespace: it is gated by
+// `decisionPlane.families.learn.stage`, NOT `memoryV2.decision.stage`.
 //
 // Shadow receipts are the only telemetry: bounded JSONL of counts/codes/
 // latency bands — never record text, prompt bodies, or secrets.

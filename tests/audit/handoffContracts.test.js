@@ -1,7 +1,8 @@
-// TASK-004 audit tests — handoff/contracts/compact/experiments machinery.
+// TASK-004 audit tests — handoff/contracts/compact machinery.
 //
 // §Test Cases 1–5 plus one regression test per defect fixed during the audit.
-// Defects are numbered D1..D10 and cross-referenced in the Executor Report.
+// Defects are numbered D1..D8 (D9/D10 covered the experiments modules removed
+// in 3.5.6) and cross-referenced in the Executor Report.
 
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
@@ -17,8 +18,6 @@ import { checkMilestoneProgress } from '../../src/core/taskProgressGuard.js';
 import { runDocContractChecks } from '../../src/core/docContracts.js';
 import { compactContextBlock, appendCompactHistory, readCompactHistory } from '../../src/core/compact/index.js';
 import { deriveAutoCompactWindow } from '../../src/core/compact/contextBudget.js';
-import { runArena } from '../../src/core/experiments/deliberation.js';
-import { runProgram } from '../../src/core/experiments/dynamicWorkflow.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NOW = Date.parse('2026-09-24T10:00:00+07:00');
@@ -388,70 +387,5 @@ describe('D8 — appendCompactHistory serializes concurrent appends', () => {
     } finally {
       fs.rmSync(projectRoot, { recursive: true, force: true });
     }
-  });
-});
-
-describe('D9 — runArena deep-freezes candidates', () => {
-  const config = { experiments: { deliberation: { enabled: true } } };
-  const candidates = [
-    { candidateId: 'a', violations: ['hard-1'], evidence: ['e1'] },
-    { candidateId: 'b', violations: [], evidence: ['e2'] },
-  ];
-  const rubric = { hardConstraints: ['hard-1'] };
-
-  it('a judge mutating a nested violations array throws instead of hiding the violation', () => {
-    const mutatingJudge = ({ findings }) => {
-      findings[0].violations.length = 0; // hide the hard-constraint violation
-      return { selected: { candidateId: 'a', citations: ['e1'] }, rejected: [] };
-    };
-    expect(() => runArena({ candidates, rubric, judge: mutatingJudge, config })).toThrow(TypeError);
-  });
-
-  it('a well-behaved judge still sees the violations and the verdict stands', () => {
-    const verdict = runArena({
-      candidates,
-      rubric,
-      judge: ({ findings }) => ({
-        selected: { candidateId: 'b', citations: ['e2'] },
-        rejected: [{ candidateId: 'a', citations: ['e1'] }],
-      }),
-      config,
-    });
-    expect(verdict.status).toBe('ok');
-    expect(verdict.selected.candidateId).toBe('b');
-  });
-});
-
-describe('D10 — runProgram budget.remaining counts unfinished tasks, not attempts', () => {
-  const config = { experiments: { dynamicWorkflow: { enabled: true } } };
-
-  it('retries do not corrupt the remaining-task count', () => {
-    const result = runProgram({
-      tasks: [
-        { id: 'a' },
-        { id: 'b', needs: ['a'] },
-        { id: 'c', needs: ['b'] },
-      ],
-      runner: ({ task, attempt }) => (task.id === 'a' && attempt === 1 ? { status: 'fail' } : { status: 'ok' }),
-      config,
-    });
-    expect(result.status).toBe('ok');
-    expect(result.attempts.a).toBe(2); // one retry happened
-    expect(result.state.budget.remaining).toBe(0); // all 3 tasks finished
-  });
-
-  it('a blocked task leaves the true unfinished count in remaining', () => {
-    const result = runProgram({
-      tasks: [
-        { id: 'a' },
-        { id: 'b', needs: ['a'] },
-        { id: 'c', needs: ['b'] },
-      ],
-      runner: ({ task }) => (task.id === 'a' ? { status: 'fail', failure: 'x' } : { status: 'ok' }),
-      config,
-    });
-    expect(result.status).toBe('blocked');
-    // a blocked after 2 identical failures; b and c skipped → 3 unfinished.
-    expect(result.state.budget.remaining).toBe(3);
   });
 });

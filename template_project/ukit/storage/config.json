@@ -385,28 +385,11 @@
     },
     "selfImprove": {
       "enabled": true
-    },
-    "candidates": {
-      "stage": "default",
-      "minOccurrences": 3
-    },
-    "overlays": {
-      "stage": "default"
     }
   },
   "continuity": {
     "resumableRun": {
       "stage": "default"
-    }
-  },
-  "experiments": {
-    "deliberation": {
-      "enabled": true
-    },
-    "dynamicWorkflow": {
-      "enabled": true,
-      "maxAttemptsPerFailure": 2,
-      "noProgressCap": 3
     }
   },
   "decisionRuntime": {
@@ -416,28 +399,13 @@
     "supervisor": {
       "stage": "shadow"
     },
-    "scheduler": {
-      "stage": "shadow"
-    },
     "vm": {
       "stage": "shadow"
     },
     "adapters": {
       "stage": "shadow"
     },
-    "context": {
-      "stage": "shadow"
-    },
-    "completion": {
-      "stage": "shadow"
-    },
-    "quality": {
-      "stage": "shadow"
-    },
     "promotion": {
-      "stage": "shadow"
-    },
-    "resourcePolicy": {
       "stage": "shadow"
     },
     "diagnostics": {

@@ -20,8 +20,6 @@ const SUPPORTS = ['enforced', 'degraded', 'advisory'];
 const MECHANISMS = {
   'decision-plane-preflight': 'state-checked',
   'resumable-run-state': 'state-checked',
-  'learning-overlays': 'state-checked',
-  'experiment-flags': 'advisory',
 };
 // FR-020 promotionEvidence enums.
 const PROMOTION_STAGES = ['off', 'shadow', 'canary', 'on'];
@@ -424,10 +422,10 @@ describe('engine conformance contract (M05.2 rescope, FR-001/FR-002)', () => {
       validateManifest(invalid).some((p) => p.includes('resumable-run-state') && p.includes('verdict')),
     ).toBe(true);
     const evaluatedNoDate = structuredClone(doc);
-    evaluatedNoDate.classes['advisory'].mechanisms['experiment-flags']
+    evaluatedNoDate.classes['state-checked'].mechanisms['resumable-run-state']
       .promotionEvidence = { stage: 'shadow', evaluatedAt: null, verdict: 'net-gain', evidenceRef: null };
     expect(
-      validateManifest(evaluatedNoDate).some((p) => p.includes('experiment-flags')),
+      validateManifest(evaluatedNoDate).some((p) => p.includes('resumable-run-state')),
     ).toBe(true);
   });
 
