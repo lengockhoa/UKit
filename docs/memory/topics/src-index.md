@@ -1,0 +1,61 @@
+# Topic: src/index
+<!-- ukit-topic dir=src/index fingerprint=abc7189bb9467184b5e5cb148d5671b551ab3c7b files=23 -->
+
+Generated skeleton for `src/index` (23 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
+
+## What it is for
+- `src/index/routeResolver.js`: routeResolver.js — shared route resolver (C84 TASK-004, BL-006). One resolver computes the rich route fields for both router surfaces: the in-process canonical path (taskRouting.js → this...
+- `src/index/fixLoopEscalation.js`: fixLoopEscalation.js — fix-loop escalation to a deeper lane (C85 TASK-018, BL-018 / SPEC FR-006 / ARCH §State Machine fix-loop transition). "Fast becomes sloppy" loops exit into rigor ins...
+
+## Key files
+- `src/index/taskRouting.js` exports ROUTE_CONTRACT_VERSION, ROUTE_EXECUTION_MODES, ROUTE_INTENT_KINDS, ROUTE_MODEL_TIERS, ROUTE_MUTABILITIES, ROUTE_RIGOR_LEVELS; imported by 5+ file(s)
+- `src/index/routeResolver.js` exports ROUTE_EFFORTS, buildCompletionState, buildExecutionContract, buildResolvedRouteFields, buildShadowDecisionQuestions, compactResolvedRoute; imported by 5+ file(s)
+- `src/index/buildIndex.js` exports IndexBuildLockTimeoutError, IndexCancelledError, IndexDiscoveryTimeoutError, buildCodeIndex, buildDerivedIndexArtifacts, classifyArchetypes; imported by 5+ file(s)
+- `src/index/queryIndex.js` exports boundedSourceSearch, clearIndexArtifactCache, getFileOutline, queryAnalog, queryCodeIndex, queryMatchedSymbolNames; imported by 5+ file(s)
+- `src/index/fixLoopEscalation.js` exports applyFixLoopEscalation, buildFixLoopStatePacket, deterministicEscalatedLane, isFixLoopEscalationDue, isLiveSymptomRoute, resolveEscalationVerificationDepth; imported by 5+ file(s)
+- `src/index/languageTools.js` exports boundedDamerauDistance, buildRouteSignalText, buildSearchDescriptor, expandIdentifierQueryVariants, isCompactCharSubsequence, isOrderedTokenSubsequence; imported by 5+ file(s)
+- `src/index/tierSelection.js` exports applyMeasuredTier, buildTierMapArtifact, deriveTierStats, evaluateTierPromotion, loadTierMap, resolveMeasuredTier; imported by 5+ file(s)
+- `src/index/impactCatalog.js` exports MIRROR_PAIRS, SHARED_IMPACT_PATTERNS, classifyImpactRisk, findMirrorCounterparts, isSharedImpactFile; imported by 5+ file(s)
+- `src/index/playbookRegistry.js` exports deriveRouteOrchestrationSignals, hasDelegationOrder, loadRegistry, resolvePlaybookId, resolvePlaybookRoute; imported by 5+ file(s)
+- `src/index/relatedTests.js` exports buildRelatedTestLookups, clearRelatedTestArtifactCache, inferRelatedTests, inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts; imported by 5+ file(s)
+- `src/index/paths.js` exports getArtifactPath, getIndexDir, isLikelyTestFilePath, normalizeRelative; imported by 5+ file(s)
+- `src/index/resolveContext.js` exports classifyTask, resolveContext; imported by 5+ file(s)
+- `src/index/crossCheckMatrix.js` exports resolveCrossCheckDepth; imported by 5+ file(s)
+- `src/index/verificationPlan.js` exports deriveVerificationPlan; imported by 5+ file(s)
+- ... 9 more file(s) under `src/index`.
+
+## Entry points (imported from outside the module)
+- `src/index/taskRouting.js` used by `scripts/bench/v3-ceremony.mjs`, `src/cli/commands/indexTools.js`, `src/core/userPlaybooks.js` (+2)
+- `src/index/routeResolver.js` used by `tests/consistency/routeResolverParity.test.js`, `tests/index/routeResolver.test.js`
+- `src/index/buildIndex.js` used by `scripts/bench/outline-savings.mjs`, `scripts/bench/v3-ceremony.mjs`, `scripts/index/build-index.mjs` (+2)
+- `src/index/queryIndex.js` used by `scripts/bench/outline-savings.mjs`, `scripts/index/query-index.mjs`, `src/bug/triageBug.js` (+2)
+- `src/index/fixLoopEscalation.js` used by `tests/core/runtimeConfig.test.js`, `tests/decision/integrationP1.test.js`, `tests/index/playbookRuntimeForensics.test.js` (+1)
+- `src/index/languageTools.js` used by `tests/index/queryVocabularyExpansion.test.js`, `tests/index/routeCatalog.test.js`
+- `src/index/tierSelection.js` used by `src/cli/commands/metrics.js`, `tests/consistency/tierSelectionParity.test.js`, `tests/core/routeOutcomes.test.js` (+1)
+- `src/index/impactCatalog.js` used by `tests/consistency/routeResolverParity.test.js`
+
+## Mirrors and tests
+- mirror: `src/index/buildIndex.js` -> `template_project/.claude/ukit/index/lib/index-core.mjs`
+- mirror: `src/index/queryIndex.js` -> `template_project/.claude/ukit/index/lib/index-core.mjs`
+- mirror: `src/index/resolveContext.js` -> `template_project/.claude/ukit/index/lib/index-core.mjs`
+- mirror: `src/index/routeCatalog.js` -> `template_project/.claude/ukit/index/route-catalog.mjs`
+- mirror: `src/index/taskRouting.js` -> `template_project/.claude/ukit/index/route-task.mjs`
+- mirror: `src/index/verificationPlan.js` -> `template_project/.claude/ukit/index/lib/index-core.mjs`
+- tests (57): `tests/audit/codeintel.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/testHealth.test.js`, `tests/cli/indexTools.test.js`, `tests/cli/installCommand.test.js`, `tests/cli/metricsCommand.test.js`, `tests/consistency/advisorReleaseDocs.test.js`, ...
+
+## Notes naming this module
+- [docs/MEMORY.md:17] [2026-11-15] Index symbol coverage and content lane 3.5.4: src/index/buildIndex.js indexes non-exported symbols; error text goes through the deterministic content lane in src/index/queryIndex.js, never on the hook path. Detail:...
+- [docs/MEMORY.md:18] [2026-11-15] Index ranking and note validity 3.5.3: scoring in src/index/queryIndex.js and template_project/.claude/ukit/index/lib/index-core.mjs stays equivalent, judged on scripts/bench/index-gold.mjs; validity sidecar templa...
+- [docs/memory/memory-system.md:5] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js (mirror template_project/.claude/ukit/runtime/memory-topics.mjs, byte-identical) builds docs/memory/topics/<dir>.md; template_project/.claude/u...
+- [docs/memory/memory-system.md:7] [2026-11-15] Index symbol coverage and content lane 3.5.4: src/index/buildIndex.js indexes non-exported functions, arrow consts, class methods and TS interface/type/enum (unexported weight 0.85). The content lane (rankContentLa...
+- [docs/memory/memory-system.md:8] [2026-11-15] Index ranking and note validity 3.5.3: the scoring functions in src/index/queryIndex.js and template_project/.claude/ukit/index/lib/index-core.mjs must stay equivalent and are judged only on scripts/bench/index-gol...
+- [docs/memory/models-routing.md:7] [2026-09-08] Decision: All execution-contract tables have ONE canonical source, src/core/executionContracts.js (modes, contracts, model tiers, risk profiles). src/index/taskRouting.js imports it, runtimeConfig derives config de...
+
+## Evidence
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 23 file(s) under `src/index`
+- notes: docs/MEMORY.md:17, docs/MEMORY.md:18, docs/memory/memory-system.md:5, docs/memory/memory-system.md:7, docs/memory/memory-system.md:8, docs/memory/models-routing.md:7
+
+## Agent notes (fill in; kept across rebuilds)
+<!-- ukit-topic:agent-start -->
+_Not filled in. The agent working in this module may replace this line with what it learned; keep it short and cite files._
+<!-- ukit-topic:agent-end -->

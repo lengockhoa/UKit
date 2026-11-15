@@ -32,9 +32,16 @@ const EXPECTED_KEYS = [
   'workflow.step-budget.v1',
   'workflow.compact-now.v1',
   'workflow.summarize-vs-keep.v1',
+  'memory.relevance.v1',
 ];
 
 describe('initial catalog', () => {
+  it('registers the memory rerank question, staged off, owned by memoryRecall', () => {
+    const entry = getDecision('memory.relevance.v1');
+    expect(entry).toMatchObject({ family: 'memory', owner: 'memoryRecall', kind: 'noul', rolloutStage: 'off' });
+    expect(entry.fallbackPolicy).toBe('bm25-order');
+  });
+
   it('registers the full initial catalog and validates clean', () => {
     const result = validateRegistry();
     expect(result.valid).toBe(true);

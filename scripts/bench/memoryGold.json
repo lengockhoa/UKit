@@ -74,5 +74,20 @@
     { "id": "an02", "query": "explain the restore flow in storeBackup.js" },
     { "id": "an03", "query": "how does userPaths.js resolve the storage root" },
     { "id": "an04", "query": "what does mutateMemory.js return when a write conflicts" }
+  ],
+  "topicNote": "3.5.5 module-orientation set: 'where do I change Y / how does module X work'. A question is answered when one of the first 3 rendered recall lines names expectFile (a key file of the module). Reported separately; the headline numbers never include it. Run with UKIT_MEMORY_TOPICS=0 and =1 to see what topic pages change.",
+  "topicQuestions": [
+    { "id": "t01", "query": "where do I change how compaction thresholds are derived", "expectFile": "src/core/compact/threshold.js" },
+    { "id": "t02", "query": "which file computes the compact context budget and auto compact window", "expectFile": "src/core/compact/contextBudget.js" },
+    { "id": "t03", "query": "where is the index build lock timeout handled", "expectFile": "src/index/buildIndex.js" },
+    { "id": "t04", "query": "which hook blocks dangerous shell commands before they run", "expectFile": "template_project/.claude/hooks/block-dangerous.mjs" },
+    { "id": "t05", "query": "where is the delegation gate for worker edits implemented", "expectFile": "template_project/.claude/hooks/delegation-gate.mjs" },
+    { "id": "t06", "query": "how does the session episode start hook work and where do I change it", "expectFile": "template_project/.claude/hooks/session-episode-start.mjs" },
+    { "id": "t07", "query": "where do I change how a task route contract is resolved", "expectFile": "src/index/routeResolver.js" },
+    { "id": "t08", "query": "which module computes whether a memory record is fresh or stale", "expectFile": "src/core/memory/memoryFreshness.js" },
+    { "id": "t09", "query": "where does the rollout stage of memory planes get resolved", "expectFile": "src/core/memory/memoryFlags.js" },
+    { "id": "t10", "query": "where do I change the cache of recent route task output", "expectFile": "template_project/.claude/ukit/index/cache-utils.mjs" },
+    { "id": "t11", "query": "how do tier lane decisions get applied to a route summary", "expectFile": "template_project/.claude/ukit/index/tier-lane.mjs" },
+    { "id": "t12", "query": "where is the review verdict batch built", "expectFile": "template_project/.claude/ukit/index/review-verdict.mjs" }
   ]
 }

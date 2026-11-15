@@ -162,7 +162,9 @@ describe('getFileOutline', () => {
 
   // The `callable` regex matches any `const x = (`, so plain parenthesised expressions land
   // in symbols.json. They are fine for fuzzy ranking but misleading in an outline.
-  it('drops non-function callables from the outline while leaving them in symbols.json', async () => {
+  // 3.5.5: the extractor no longer emits them at all; the outline filter stays as a backstop
+  // for indexes built by an older version.
+  it('keeps non-function expressions out of the outline and out of symbols.json', async () => {
     await fs.writeFile(
       path.join(tmpDir, 'src/noise.js'),
       [
@@ -180,7 +182,8 @@ describe('getFileOutline', () => {
       await fs.readFile(path.join(tmpDir, '.cache', 'index', 'symbols.json'), 'utf8'),
     );
     const names = artifact.items.filter((item) => item.filePath === 'src/noise.js').map((item) => item.name);
-    expect(names).toContain('rows');
+    expect(names).not.toContain('rows');
+    expect(names).toContain('handler');
   });
 
   // The bounded scan can swallow body text when an expression's parens balance only after

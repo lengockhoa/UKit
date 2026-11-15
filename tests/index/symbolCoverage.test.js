@@ -106,6 +106,14 @@ describe('3.5.4 symbol coverage: ranking, outline and content lane', () => {
       'src/err/guard.js',
       'export function check(v) {\n  if (!v) throw new Error(\'quota ledger rejected stale reservation token\');\n}\n',
     );
+    await write(
+      'svc/billing.py',
+      'def settle(order):\n    if not order:\n        raise ValueError("ledger shard drifted past reconciliation window")\n',
+    );
+    await write(
+      'svc/ship.go',
+      'package svc\n\nfunc Dispatch(id string) error {\n\treturn fmt.Errorf("carrier manifest refused duplicate parcel barcode")\n}\n',
+    );
     // Over the 512 KB content-lane cap and carrying the very message the lane looks for.
     await write('src/big/huge.js', `// quota ledger rejected stale reservation token\n${'x'.repeat(600 * 1024)}\n`);
     await buildCodeIndex({ rootDir: tmpDir });
@@ -154,6 +162,17 @@ describe('3.5.4 symbol coverage: ranking, outline and content lane', () => {
       });
       expect(results[0]?.filePath).toBe('src/err/guard.js');
       expect(results[0].reasons.some((reason) => reason.startsWith('content_match:'))).toBe(true);
+    });
+
+    it(`${label}: content lane finds error strings inside .py and .go files with their line`, async () => {
+      clear();
+      const py = await query({ rootDir: tmpDir, query: 'ledger shard drifted past reconciliation window', limit: 3 });
+      expect(py[0]?.filePath).toBe('svc/billing.py');
+      expect(py[0].reasons).toContain('content_match:svc/billing.py:3');
+      clear();
+      const go = await query({ rootDir: tmpDir, query: 'carrier manifest refused duplicate parcel barcode', limit: 3 });
+      expect(go[0]?.filePath).toBe('svc/ship.go');
+      expect(go[0].reasons).toContain('content_match:svc/ship.go:4');
     });
 
     it(`${label}: outline focus pins a matched local symbol into the window`, async () => {

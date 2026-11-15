@@ -74,6 +74,17 @@ if (changedFiles.length > 0 && !force) {
   }
 }
 
+// 3.5.5: keep existing topic pages current. Rebuilds only pages that already exist
+// and are stale (agent block and cited notes preserved); never creates pages; never
+// fails the refresh. Runs here (git hook, backgrounded + deadline-armed), not in a hook path.
+try {
+  if (process.env.UKIT_MEMORY_TOPICS !== '0') {
+    const { refreshTopics } = await import('../runtime/memory-topics.mjs');
+    const res = await refreshTopics(rootDir);
+    if (res.rebuilt.length > 0) console.log(`topics-rebuilt: ${res.rebuilt.length}`);
+  }
+} catch { /* topic pages are optional */ }
+
 function getRootDir(argv) {
   const value = readFlagValue(argv, '--root');
   return value ? path.resolve(value) : process.cwd();

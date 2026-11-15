@@ -13,6 +13,8 @@ import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './me
 import { normalize, tokenize } from './recordIndex.js';
 import { buildMemoryHit, rankHitsDetailed } from './memoryHit.js';
 import { loadMarkdownDocs, normalizeMemorySources, renderMarkdownDoc } from './recallEngine.js';
+import { loadTopicDocs, topicsRecallEnabled } from './topicPages.js';
+import { applyRecallLanes } from './recallLanes.js';
 import { resolveRecordFreshness } from './memoryFreshness.js';
 import { getHeadSha } from '../codeintel/freshness.js';
 import { emitRetrievalQuery, emitMemoryRetrieved } from './memoryEmit.js';
@@ -327,6 +329,11 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   const markdownDocs = scope === 'all' || scope === 'project' || scope === 'repo'
     ? await loadMarkdownDocs(projectRoot, normalizeMemorySources(config)).catch(() => [])
     : [];
+  // 3.5.5 topic pages: recall documents of their own kind, only when enabled
+  // (memory.topics.recall / UKIT_MEMORY_TOPICS); a stale page carries validity.
+  if (markdownDocs.length > 0 && topicsRecallEnabled(config)) {
+    markdownDocs.push(...await loadTopicDocs(projectRoot).catch(() => []));
+  }
 
   if (!v2AllowsLegacyFallback(state)) {
     // One engine (recallEngine.js BM25): eligibility first, then IDF over the
@@ -337,7 +344,12 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     const ranked = rankHitsDetailed(anchored.slice(0, records.length), {
       query, eligibleCtx, policy, scope, limit, now, extraDocs: anchored.slice(records.length),
     });
-    const results = await attachFreshness(ranked.hits, records, { projectRoot, watermarks, now });
+    // Optional vector / rerank lanes (3.5.5, off by default, CLI path only; an
+    // empty BM25 result stays empty so abstention is untouched).
+    const laned = await applyRecallLanes({
+      config, query, docs: ranked.docs, hits: ranked.hits, limit, projectRoot,
+    });
+    const results = await attachFreshness(laned.hits, records, { projectRoot, watermarks, now });
     emitQuery({ lane: 'v2', indexed: false, candidateCount: ranked.candidateCount, results });
     return results;
   }

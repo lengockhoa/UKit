@@ -337,6 +337,9 @@
     },
     "killSwitch": false
   },
+  "index": {
+    "fusion": false
+  },
   "memory": {
     "enabled": true,
     "progressiveRetrieval": true,
@@ -344,7 +347,19 @@
     "archiveAfterDays": 30,
     "maxSessions": 20,
     "redactSecrets": true,
-    "writeGate": "strict"
+    "writeGate": "strict",
+    "topics": {
+      "recall": true,
+      "hint": true
+    },
+    "recall": {
+      "vector": {
+        "enabled": false
+      },
+      "rerank": {
+        "stage": "off"
+      }
+    }
   },
   "validation": {
     "enabled": true,
@@ -768,7 +783,9 @@
       "archiveAfterDays": "Sau bao nhi\u00eau ng\u00e0y memory c\u00f3 th\u1ec3 \u0111\u01b0\u1ee3c archive/compact.",
       "maxSessions": "S\u1ed1 session memory g\u1ea7n \u0111\u00e2y gi\u1eef active.",
       "redactSecrets": "C\u1ed1 tr\u00e1nh l\u01b0u secret v\u00e0o memory.",
-      "writeGate": "strict (default) or off. strict: every non-generated record write is checked for size, secrets, source evidence (an existing file, commit or episode id) and near-duplicates; scope user needs no file evidence."
+      "writeGate": "strict (default) or off. strict: every non-generated record write is checked for size, secrets, source evidence (an existing file, commit or episode id) and near-duplicates; scope user needs no file evidence.",
+      "topics": "Topic pages (docs/memory/topics/*.md, built with `ukit memory topic build <dir>`). recall (default true): pages are recall documents, a page whose directory changed is labelled stale; inert until a page exists. hint (default true): the edit hint names the module page path.",
+      "recall": "Optional CLI-only recall lanes, both off. vector.enabled: embedding cosine fused with BM25 by RRF. rerank.stage (off|shadow|canary|default): unic-decision confirms the top candidates; timeout or failure keeps the BM25 order. Measured on the gold bench neither raised the numbers, so both stay off."
     },
     "validation": {
       "enabled": "B\u1eadt ki\u1ec3m tra output nh\u1eb9.",

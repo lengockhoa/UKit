@@ -522,6 +522,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       canaryProjects: [],
       killSwitch: false,
     },
+    // Index query (3.5.5): opt-in RRF fusion of the hashed-embedding lane for weak natural
+    // queries. Off by default: it lowered natural-en top-3 and mirror-over-original on the
+    // gold bench. Read by queryCodeIndex from .ukit/storage/config.json -> index.fusion.
+    index: { fusion: false },
     memory: {
       enabled: true,
       progressiveRetrieval: true,
@@ -539,6 +543,14 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       // evidence and near-duplicate checks on every non-generated record write;
       // 'off' = no gate. scope user needs no file evidence. See writeGate.js.
       writeGate: 'strict',
+      // Topic pages (3.5.5, docs/memory/topics/*.md, `ukit memory topic`): recall = pages
+      // are recall documents (inert until a page is built); hint = the edit hint names
+      // the module page (a path only, never the page text).
+      topics: { recall: true, hint: true },
+      // Optional CLI-only recall lanes (3.5.5), both off: vector = embedding
+      // cosine fused with BM25 by RRF; rerank = unic-decision confirms the top
+      // candidates (stage off|shadow|canary|default; active at canary/default).
+      recall: { vector: { enabled: false }, rerank: { stage: 'off' } },
       editHints: { enabled: true, mirrors: [], ignoreMirrors: [], coChange: false },
     },
     validation: {
@@ -1028,6 +1040,14 @@ export function validateRuntimeConfig(config) {
     }
   }
 
+  if (config.index !== undefined) {
+    if (!isPlainObject(config.index)) {
+      errors.push('index must be an object.');
+    } else if (config.index.fusion !== undefined) {
+      pushBooleanError(errors, config.index.fusion, 'index.fusion');
+    }
+  }
+
   if (!isPlainObject(config.codeIntel)) {
     errors.push('codeIntel must be an object.');
   } else {
@@ -1204,6 +1224,31 @@ export function validateRuntimeConfig(config) {
     }
     if (config.memory.writeGate !== undefined && !['strict', 'off', false].includes(config.memory.writeGate)) {
       errors.push('memory.writeGate must be "strict" or "off".');
+    }
+    if (config.memory.topics !== undefined) {
+      if (!isPlainObject(config.memory.topics)) {
+        errors.push('memory.topics must be an object.');
+      } else {
+        for (const key of ['recall', 'hint']) {
+          if (config.memory.topics[key] !== undefined) pushBooleanError(errors, config.memory.topics[key], `memory.topics.${key}`);
+        }
+      }
+    }
+    // Optional recall lanes (3.5.5): absent = both off.
+    const lanes = config.memory.recall;
+    if (lanes !== undefined) {
+      if (!isPlainObject(lanes)) {
+        errors.push('memory.recall must be an object.');
+      } else {
+        if (lanes.vector !== undefined) {
+          if (!isPlainObject(lanes.vector)) errors.push('memory.recall.vector must be an object.');
+          else pushBooleanError(errors, lanes.vector.enabled, 'memory.recall.vector.enabled');
+        }
+        if (lanes.rerank !== undefined) {
+          if (!isPlainObject(lanes.rerank)) errors.push('memory.recall.rerank must be an object.');
+          else pushStageError(errors, lanes.rerank, 'memory.recall.rerank');
+        }
+      }
     }
   }
 

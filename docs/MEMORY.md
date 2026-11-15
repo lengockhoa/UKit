@@ -12,6 +12,7 @@ Capped core (150 lines / 12 KB, enforced by `ukit memory check`): one line per i
 
 ## Architecture Decisions
 
+- [2026-11-15] Module pages and index vocabulary 3.5.5: `src/core/memory/topicPages.js` has a byte-identical mirror `template_project/.claude/ukit/runtime/memory-topics.mjs`; natural-language index changes are judged on the sealed `scripts/bench/indexBlind.json`, never tuned against it. Detail: `docs/memory/memory-system.md`.
 - [2026-11-15] Memory write gate and capped core 3.5.4: `src/core/memory/writeGate.js` gates CLI writes only (no project `memory add` exists); core cap checked by `src/core/memory/memoryCheck.js`; episodes need half the query's IDF mass in `src/core/memory/recallEngine.js`. Detail: `docs/memory/memory-system.md`.
 - [2026-11-15] Index symbol coverage and content lane 3.5.4: `src/index/buildIndex.js` indexes non-exported symbols; error text goes through the deterministic content lane in `src/index/queryIndex.js`, never on the hook path. Detail: `docs/memory/memory-system.md`.
 - [2026-11-15] Index ranking and note validity 3.5.3: scoring in `src/index/queryIndex.js` and `template_project/.claude/ukit/index/lib/index-core.mjs` stays equivalent, judged on `scripts/bench/index-gold.mjs`; validity sidecar `template_project/.claude/ukit/runtime/memory-validity.mjs`; mild demotion only. Detail: `docs/memory/memory-system.md`.

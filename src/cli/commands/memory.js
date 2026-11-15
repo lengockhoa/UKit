@@ -758,6 +758,16 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     return;
   }
 
+  // 3.5.5: topic pages (docs/memory/topics/*.md) are generated from the index and
+  // the edit graph; build/list/show/check need no runtime gate.
+  if (subcommand === 'topic') {
+    const { runTopicCommand } = await import('../../core/memory/topicCommand.js');
+    const res = await runTopicCommand(projectRoot, rest);
+    console.log(res.output);
+    if (!res.ok) process.exitCode = 1;
+    return;
+  }
+
   // --user operates on ~/.ukit and does not require the project runtime.
   if (!isUser && !(await pathExists(runtimePaths.runtimeRoot))) {
     throw new Error('Shared UKit runtime not found. Run `ukit install` first.');
@@ -1121,6 +1131,7 @@ export function printMemoryHelp() {
   console.log('  learn [--apply] [--min <n>] [--project <id>]  Propose pending candidates from mined failure patterns (dry-run by default)');
   console.log('  promote [--dry-run]   Render approved rules/procedures into the ## ukit-learned block in docs/MEMORY.md');
   console.log('  episode [--dry-run] [--session <id>|--start]  Write a session episode record from the exec-ledger');
+  console.log('  topic build <dir>|list|show <dir>|check  Module pages under docs/memory/topics (generated skeleton; stale when the directory changed)');
   console.log('  observe [--min <n>] [--json]            Propose observations from repeated content-bearing episodes (proposals only; nothing is written)');
   console.log('  check [--json] [--file <rel>]           Check docs/MEMORY.md + memory.sources against the memory rules (core cap, size, secrets, near-duplicates, supersession); exit 1 on violations');
   console.log('  archive-episodes [--dry-run|--restore]  Move content-free legacy episodes to episodes-archive.json (backup first; --restore re-adds them)');

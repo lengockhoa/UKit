@@ -1,0 +1,54 @@
+# Topic: template_project/.claude/hooks
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=ce89c270ac5d6a7155efb61dce6518874f1be439 files=32 -->
+
+Generated skeleton for `template_project/.claude/hooks` (32 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
+
+## What it is for
+- `template_project/.claude/hooks/record-execution.mjs`: record-execution.mjs — C40 TASK-004 dual-mode port of record-execution.sh (SPEC §FR-004, §8): persist session-scoped source/write/verification receipts through ukit/runtime/execution-ledg...
+- `template_project/.claude/hooks/edit-hint.mjs`: edit-hint.mjs — PostToolUse Edit|Write chain step (advisory, always code 0). After a successful edit of file X, hands the MODEL the edit-graph hint once per file per task (mirror to fix, ...
+- `template_project/.claude/hooks/delegation-gate.mjs`: delegation-gate.mjs — PreToolUse chain step (in-proc `runHook(ctx)`, Claude Code). Turns the feature-implementation Playbook's "delegate the coding to Tier 2" requirement from
+- `template_project/.claude/hooks/block-dangerous.mjs`: block-dangerous.mjs — C40 TASK-003 port of block-dangerous.sh into a dual-mode module (SPEC §FR-006, §8): * `runHook(ctx)` — in-proc chain step. ctx = { payload, payloadText,
+- `template_project/.claude/hooks/sensitive-data-guard.mjs`: sensitive-data-guard.mjs — C40 TASK-002 port of sensitive-data-guard.sh's inline-node scan + salvage glue into a dual-mode module (SPEC §FR-005, §8): * `runHook(ctx)` — in-proc chain step...
+- `template_project/.claude/hooks/owner-stop-gate.mjs`: owner-stop-gate.mjs — PreToolUse chain step (in-proc `runHook(ctx)`), wired on the catch-all `.*` matcher. While an owner STOP stands on a session (route state `ownerControl.kind === 'sto...
+
+## Key files
+- `template_project/.claude/hooks/record-execution.mjs` exports isDirectRun, runHook; imported by 5+ file(s)
+- `template_project/.claude/hooks/edit-hint.mjs` exports runHook; imported by 4 file(s)
+- `template_project/.claude/hooks/delegation-gate.mjs` exports isSourceTarget, runHook, scanBashMutations; imported by 1 file(s)
+- `template_project/.claude/hooks/block-dangerous.mjs` exports isDirectRun, runHook; imported by 1 file(s)
+- `template_project/.claude/hooks/sensitive-data-guard.mjs` exports isDirectRun, runHook; imported by 1 file(s)
+- `template_project/.claude/hooks/owner-stop-gate.mjs` exports runHook; imported by 1 file(s)
+- `template_project/.claude/hooks/session-episode-start.mjs` exports runHook; imported by 1 file(s)
+- `template_project/.claude/hooks/observability-emit.mjs` exports runHook; imported by 0 file(s)
+- `template_project/.claude/hooks/auto-allow-bash.sh`; imported by 0 file(s)
+- `template_project/.claude/hooks/auto-prune-bash.sh`; imported by 0 file(s)
+- `template_project/.claude/hooks/block-dangerous.sh`; imported by 0 file(s)
+- `template_project/.claude/hooks/completion-gate.sh`; imported by 0 file(s)
+- `template_project/.claude/hooks/compress-output.sh`; imported by 0 file(s)
+- `template_project/.claude/hooks/context-hardcap-gate.sh`; imported by 0 file(s)
+- ... 17 more file(s) under `template_project/.claude/hooks`.
+
+## Entry points (imported from outside the module)
+- `template_project/.claude/hooks/record-execution.mjs` used by `tests/handoff/taskClaimWiring.test.mjs`, `tests/hooks/adaptiveDecompositionWiring.test.js`, `tests/hooks/operationalCompletionRegression.test.js` (+2)
+- `template_project/.claude/hooks/edit-hint.mjs` used by `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/hooks/editHint.test.js` (+1)
+- `template_project/.claude/hooks/delegation-gate.mjs` used by `tests/hooks/delegationGate.test.js`
+- `template_project/.claude/hooks/block-dangerous.mjs` used by `tests/hooks/blockDangerousHeredoc.test.js`
+- `template_project/.claude/hooks/sensitive-data-guard.mjs` used by `tests/hooks/operationalCompletionRegression.test.js`
+- `template_project/.claude/hooks/owner-stop-gate.mjs` used by `tests/hooks/ownerStopPreToolGate.test.js`
+- `template_project/.claude/hooks/session-episode-start.mjs` used by `tests/hooks/sessionEpisodeStart.test.js`
+
+## Mirrors and tests
+- tests (28): `tests/audit/templateHooks.test.js`, `tests/bench/editHintHistory.test.js`, `tests/consistency/packedImportClosure.test.js`, `tests/consistency/sessionBootEmitParity.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/docs/memoryInventory.test.js`, `tests/handoff/taskClaimWiring.test.mjs`, ...
+
+## Notes naming this module
+- [docs/MEMORY.md:18] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs + template_project/.claude/hooks/edit-hint.mjs attach notes by the paths a note names; bench scripts/bench/edit-hint-history.mjs. Detail: docs/me...
+- [docs/memory/memory-system.md:8] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs builds .cache/index/edit-graph.json with the index; template_project/.claude/ukit/runtime/memory-lanes.mjs attaches notes to a file by the paths ...
+
+## Evidence
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 32 file(s) under `template_project/.claude/hooks`
+- notes: docs/MEMORY.md:18, docs/memory/memory-system.md:8
+
+## Agent notes (fill in; kept across rebuilds)
+<!-- ukit-topic:agent-start -->
+_Not filled in. The agent working in this module may replace this line with what it learned; keep it short and cite files._
+<!-- ukit-topic:agent-end -->

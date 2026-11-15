@@ -126,15 +126,11 @@ export function buildMarkdownHit(doc, { score = 0 } = {}) {
 // and an explicit empty result. Type weights, the evidence bonus and the
 // half-life recency bonus were removed from the score: they only ever added a
 // query-independent constant that surfaced content-free episodes.
-export function rankHitsDetailed(records, {
-  query = '',
-  queryTokens,
-  eligibleCtx = {},
-  policy = {},
-  scope = 'all',
-  limit = 10,
-  now,
-  extraDocs = [],
+// The eligible document set (records through the policy gate and requested
+// scope, plus `extraDocs`): the exact corpus BM25 ranks, reused by the optional
+// vector lane so both lanes see the same candidates.
+export function collectEligibleDocs(records, {
+  eligibleCtx = {}, policy = {}, scope = 'all', now, extraDocs = [],
 } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.now();
   const ctx = { ...eligibleCtx, now: nowMs };
@@ -148,14 +144,34 @@ export function rankHitsDetailed(records, {
     docs.push(record);
   }
   for (const doc of extraDocs) docs.push(doc);
+  return docs;
+}
+
+// Hit for one ranked doc (markdown bullet or record).
+export function hitForDoc(doc, score, extraReasons = []) {
+  return doc.type === 'markdown'
+    ? buildMarkdownHit(doc, { score })
+    : buildMemoryHit(doc, {
+      score,
+      reasons: ['lexical', ...extraReasons, `type:${doc.type}`, ...(hasLocatorEvidence(doc) ? ['evidence'] : [])],
+    });
+}
+
+export function rankHitsDetailed(records, {
+  query = '',
+  queryTokens,
+  eligibleCtx = {},
+  policy = {},
+  scope = 'all',
+  limit = 10,
+  now,
+  extraDocs = [],
+} = {}) {
+  const docs = collectEligibleDocs(records, { eligibleCtx, policy, scope, now, extraDocs });
   const result = rankDocs(docs, Array.isArray(queryTokens) ? queryTokens : query, { limit });
-  const hits = result.ranked.map((entry) => (entry.doc.type === 'markdown'
-    ? buildMarkdownHit(entry.doc, { score: entry.score })
-    : buildMemoryHit(entry.doc, {
-      score: entry.score,
-      reasons: ['lexical', `type:${entry.doc.type}`, ...(hasLocatorEvidence(entry.doc) ? ['evidence'] : [])],
-    })));
+  const hits = result.ranked.map((entry) => hitForDoc(entry.doc, entry.score));
   return {
+    docs,
     hits,
     candidateCount: result.candidateCount,
     queryTokenCount: result.queryTokenCount,

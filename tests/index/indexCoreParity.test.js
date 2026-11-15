@@ -113,9 +113,9 @@ describe('index-core mirror parity: extractSymbols line/signature', () => {
     const runtimeSymbols = runtimeExtractSymbols('src/fixtures/body.js', content);
 
     expect(runtimeSymbols).toEqual(srcSymbols);
-    // Not a callable signature, so it must not end with the arrow marker getFileOutline
-    // filters on — that is what keeps it out of the rendered outline.
-    expect(runtimeSymbols.find((s) => s.name === 'parsedBatch').signature.endsWith('=>')).toBe(false);
+    // 3.5.5: a parenthesised expression is not a function value, so it is no `callable` row at all
+    // (before, it was one and only the outline filter hid it).
+    expect(runtimeSymbols.some((s) => s.name === 'parsedBatch')).toBe(false);
   });
 
   it('keeps the trailing => on arrow callables in both', () => {

@@ -1,6 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+
+import { withFileLock } from '../core/fileOps.js';
 
 import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, isLikelyTestFilePath } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContext, resolveImportSpecifier } from './importResolution.js';
@@ -196,12 +199,13 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
       }),
     });
 
-    return withContentLaneStatus(freezeQueryResults(
-      [...finalScores.values()]
-        .map((entry) => ({ ...entry, score: finalizeScore(entry) }))
-        .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath))
-        .slice(0, limit),
-    ), contentLaneRan, contentCutShort);
+    const ranked = [...finalScores.values()]
+      .map((entry) => ({ ...entry, score: finalizeScore(entry) }))
+      .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath));
+    const fused = contentLane && ranked.length > 0 && ranked[0].score < FUSION_WEAK_SCORE && queryDescriptor.tokens.size >= FUSION_MIN_TOKENS
+      ? await fuseWeakQuery({ absoluteRoot, query: normalizedQuery, ranked, searchDescriptorsByFile, includeLikelyTestFiles })
+      : null;
+    return withContentLaneStatus(freezeQueryResults((fused ?? ranked).slice(0, limit)), contentLaneRan, contentCutShort);
   })().catch((error) => {
     QUERY_RESULT_CACHE.delete(queryCacheKey);
     throw error;
@@ -209,6 +213,129 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
 
   setBoundedCacheEntry(QUERY_RESULT_CACHE, queryCacheKey, queryPromise);
   return queryPromise;
+}
+
+// Opt-in lane fusion (default OFF): a weak natural-language query (best score below
+// FUSION_WEAK_SCORE, >= FUSION_MIN_TOKENS tokens) is re-ranked by RRF over the scored list
+// and a hashed-embedding lane (the retriever.js vector lane). Enabled by
+// `.ukit/storage/config.json` -> index.fusion === true or UKIT_INDEX_FUSION=1. The flag is
+// read only after the weak gate passes, and contentLane:false callers (hooks/resolveContext)
+// never reach it. Never throws; async fs only.
+const FUSION_WEAK_SCORE = 6;
+const FUSION_MIN_TOKENS = 4;
+const FUSION_RRF_K = 5;
+const FUSION_VECTOR_WEIGHT = 1;
+const FUSION_LANE_LIMIT = 100;
+const FUSION_DOC_VECTORS = new WeakMap();
+
+// Inlined copy of src/core/codeintel/vectorProvider.js hashVectorize/cosine (256 dims, FNV-1a
+// word + trigram features, L2-normalized) so the shipped index-core.mjs stays dependency-free.
+function fusionFnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function hashVectorize(text) {
+  const dims = 256;
+  const vec = new Array(dims).fill(0);
+  for (const token of String(text ?? '').split(/[^A-Za-z0-9_$]+/).map((t) => t.toLowerCase()).filter(Boolean)) {
+    vec[fusionFnv1a(`w:${token}`) % dims] += 1;
+    const padded = `#${token}#`;
+    for (let i = 0; i + 3 <= padded.length; i += 1) vec[fusionFnv1a(`t:${padded.slice(i, i + 3)}`) % dims] += 0.1;
+  }
+  const norm = Math.sqrt(vec.reduce((sum, v) => sum + v * v, 0));
+  if (norm > 0) for (let i = 0; i < dims; i += 1) vec[i] /= norm;
+  return vec;
+}
+
+function cosineSimilarity(a, b) {
+  let dot = 0;
+  for (let i = 0; i < a.length; i += 1) dot += a[i] * b[i];
+  return dot;
+}
+
+async function isFusionEnabled(absoluteRoot) {
+  if (process.env.UKIT_INDEX_FUSION === '1') return true;
+  if (process.env.UKIT_INDEX_FUSION === '0') return false;
+  try {
+    const config = JSON.parse(await fs.readFile(path.join(absoluteRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    return config?.index?.fusion === true;
+  } catch {
+    return false;
+  }
+}
+
+async function fuseWeakQuery({ absoluteRoot, query, ranked, searchDescriptorsByFile, includeLikelyTestFiles }) {
+  try {
+    if (!(await isFusionEnabled(absoluteRoot))) return null;
+    let docVectors = FUSION_DOC_VECTORS.get(searchDescriptorsByFile);
+    if (!docVectors) {
+      docVectors = new Map();
+      for (const [filePath, descriptor] of searchDescriptorsByFile) {
+        docVectors.set(filePath, hashVectorize(`${filePath} ${(descriptor.symbols ?? []).map((s) => s.name).join(' ')}`));
+      }
+      FUSION_DOC_VECTORS.set(searchDescriptorsByFile, docVectors);
+    }
+    const queryVector = hashVectorize(query);
+    const vectorLane = [];
+    for (const [filePath, vector] of docVectors) {
+      if (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) continue;
+      const similarity = cosineSimilarity(queryVector, vector);
+      if (similarity > 0) vectorLane.push([filePath, similarity]);
+    }
+    vectorLane.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const vectorPaths = vectorLane.slice(0, FUSION_LANE_LIMIT).map(([filePath]) => filePath);
+    const indexPaths = ranked.slice(0, FUSION_LANE_LIMIT).map((entry) => entry.filePath);
+    const rrf = new Map();
+    indexPaths.forEach((filePath, i) => rrf.set(filePath, (rrf.get(filePath) ?? 0) + 1 / (FUSION_RRF_K + i + 1)));
+    vectorPaths.forEach((filePath, i) => rrf.set(filePath, (rrf.get(filePath) ?? 0) + FUSION_VECTOR_WEIGHT / (FUSION_RRF_K + i + 1)));
+    const byPath = new Map(ranked.map((entry) => [entry.filePath, entry]));
+    const order = [...rrf.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([filePath]) => filePath);
+    const floor = ranked[ranked.length - 1].score;
+    const merged = order.map((filePath) => byPath.get(filePath)
+      ?? { filePath, score: Math.min(0.01, floor), reasons: ['fusion:vector'], tests: [] });
+    await emitFusionTelemetry(absoluteRoot, { query, indexPaths, vectorPaths, mergedPaths: merged.map((e) => e.filePath) });
+    return merged;
+  } catch {
+    return null;
+  }
+}
+
+// Same event shape and file as retriever.js emitRetrieverLaneTelemetry (query stored as sha256).
+async function emitFusionTelemetry(absoluteRoot, { query, indexPaths, vectorPaths, mergedPaths }) {
+  try {
+    const event = {
+      ts: Date.now(),
+      query: createHash('sha256').update(String(query ?? '')).digest('hex'),
+      mode: 'index-query',
+      lanes: {
+        index: { hits: indexPaths.length, weightUsed: 1, paths: indexPaths },
+        vector: { hits: vectorPaths.length, weightUsed: FUSION_VECTOR_WEIGHT, paths: vectorPaths },
+      },
+      mergedPaths: mergedPaths.slice(0, 100),
+      merge: 'rrf',
+    };
+    const filePath = path.join(absoluteRoot, '.ukit', 'storage', 'cache', 'retriever-lanes.jsonl');
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await withFileLock(filePath, async () => {
+      try {
+        const st = await fs.stat(filePath);
+        if (st.size > 256 * 1024) {
+          const kept = (await fs.readFile(filePath, 'utf8')).split('\n').filter(Boolean).slice(-2000);
+          await fs.writeFile(filePath, kept.length ? `${kept.join('\n')}\n` : '', 'utf8');
+        }
+      } catch {
+        // Missing file is fine; append below recreates it.
+      }
+      await fs.appendFile(filePath, `${JSON.stringify(event)}\n`, 'utf8');
+    });
+  } catch {
+    // Telemetry is advisory.
+  }
 }
 
 // The `callable` symbol regex matches any `const x = (`, so it also captures plain
@@ -417,7 +544,7 @@ const BOOST_LIFT_RATIO = 0.2; // import/hotspot/archetype boosts may add at most
 const CONTENT_LANE_CONFIDENT_SCORE = 30; // a best direct score at/above this (exact symbol or path hit) skips the content lane
 const CONTENT_LANE_MIN_TOKENS = 3; // shorter queries are names, not messages
 const CONTENT_LANE_LIMIT = 40; // candidates only share tokens somewhere in the file; the same-line check below keeps the real ones
-const CONTENT_LANE_CODE_EXT = /\.(?:m?js|cjs|jsx?|tsx?|vue|sql|sh)$/i; // docs/data files quote queries verbatim (baselines, logs); only source carries error strings
+const CONTENT_LANE_CODE_EXT = /\.(?:m?js|cjs|jsx?|tsx?|vue|svelte|sql|sh|py|go|java|cs|php|rb|rs)$/i; // docs/data files quote queries verbatim (baselines, logs); only source carries error strings
 const CONTENT_LANE_BONUS = 14; // added to a file that already has a direct score
 const CONTENT_LANE_ONLY_SCORE = 13; // base for a file found only by content; below CONTENT_LANE_CONFIDENT_SCORE by design
 const CONTENT_LANE_MAX_FILES = 1500; // files read per query, in priority order (primary bound)

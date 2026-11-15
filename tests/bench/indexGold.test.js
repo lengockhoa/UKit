@@ -6,14 +6,14 @@ import path from 'node:path';
 import { GOLD_PATH, runGold } from '../../scripts/bench/index-gold.mjs';
 
 const load = (name) => JSON.parse(fs.readFileSync(new URL(`../../scripts/bench/baselines/${name}`, import.meta.url), 'utf8'));
-// "before" is frozen (pre-3.5.3); "after" is the regression floor for 3.5.4 (node-walk,
-// no-ripgrep run; index-gold-3.5.3.json is kept as history).
+// "before" is frozen (pre-3.5.3); "after" is the regression floor for 3.5.5 (node-walk,
+// no-ripgrep run; index-gold-3.5.3.json and index-gold-3.5.4.json are kept as history).
 const BEFORE = load('index-gold.json');
-const AFTER = load('index-gold-3.5.4.json');
-// Regression floor only: committed 3.5.4 numbers, no wall-clock assertions.
+const AFTER = load('index-gold-3.5.5.json');
+// Regression floor only: committed 3.5.5 numbers, no wall-clock assertions.
 // Results are deterministic (no sampling).
 describe('source index gold gate (in-process)', () => {
-  it('does not drop below the 3.5.4 per-category floor and beats the frozen baseline', async () => {
+  it('does not drop below the 3.5.5 per-category floor and beats the frozen baseline', async () => {
     const realHome = process.env.HOME;
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-index-gold-'));
     process.env.HOME = home;

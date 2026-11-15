@@ -6,6 +6,7 @@ import {
   demoteByValidity, dropSuperseded, fuseRanked, loadMarkdownDocs, normalizeMemorySources, rankDocs, STALE_MARKER,
 } from './memory-recall.mjs';
 import { withValidity } from './memory-validity.mjs';
+import { findTopicFor } from './memory-topics.mjs';
 import { eligible, resolveProjectIdentityMirror } from './memory-policy.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
 
@@ -113,10 +114,12 @@ export function recallForTarget({ target, neighbours, docs, query = '', limit = 
 const flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const KIND_LABEL = { twin: 'identical at last index', declared: 'declared', drifted: 'differs now' };
 
-export function renderEditHint({ target, neighbours, memory = [], maxChars = 600 } = {}) {
+export function renderEditHint({ target, neighbours, memory = [], maxChars = 600, topic = null } = {}) {
   try {
     const n = neighbours ?? {};
     const lines = [];
+    // 3.5.5: pointer to the module's topic page (path only; the page is read on request).
+    if (topic?.rel) lines.push(`module page: ${flat(topic.rel)} (read it for the module overview; \`ukit memory topic list\` shows if it is stale)`);
     const mirrors = (Array.isArray(n.mirrors) ? n.mirrors : []).map((m) => (typeof m === 'string' ? { path: m, kind: 'declared' } : m))
       .filter((m) => m?.path).sort((a, b) => String(a.path).localeCompare(String(b.path))).slice(0, 2);
     for (const m of mirrors) lines.push(`mirror (${KIND_LABEL[m.kind] ?? 'declared'}): ${flat(m.path)}`);
@@ -250,7 +253,11 @@ export async function editHintFor({
     const drop = new Set(Array.isArray(exclude?.memoryIds) ? exclude.memoryIds : []);
     const docs = [...records, ...markdown].filter((d) => !drop.has(d.id));
     const { ranked } = recallForTarget({ target: rel, neighbours, docs, query });
-    const text = renderEditHint({ target: rel, neighbours, memory: ranked });
+    // Topic pointer: one header read per ancestor dir, async, never hashes the module;
+    // skipped when the memory budget already missed so the graph part stays fast.
+    const topic = memoryMissed || cfg?.memory?.topics?.hint === false || signal?.aborted
+      ? null : await findTopicFor(projectRoot, rel, { checkStale: false });
+    const text = renderEditHint({ target: rel, neighbours, memory: ranked, topic });
     if (!text) return { text: '', neighbours, memoryIds: [], memoryMissed };
     return { text, neighbours, memoryIds: ranked.slice(0, 2).map((e) => e.doc.id), memoryMissed };
   } catch {

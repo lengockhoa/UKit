@@ -146,9 +146,33 @@ export async function runGold({
     const lines = recallLines(await ask(q.query));
     anchorAbstain.push({ id: q.id, returned: lines.length, empty: lines.length === 0 });
   }
+  // 3.5.5 module-orientation set: answered when a top-3 line names the expected key file.
+  const topicRows = [];
+  for (const q of gold.topicQuestions ?? []) {
+    const lines = recallLines(await ask(q.query));
+    // A line answers when it names the file, or cites a topic page that lists it
+    // (the 160-char recall line cannot carry every key file; the page is the pointer).
+    const idx = lines.findIndex((l) => {
+      if (l.includes(q.expectFile) || l.includes(q.expectFile.split('/').pop())) return true;
+      const page = /(docs\/memory\/topics\/[A-Za-z0-9._-]+\.md)/.exec(l)?.[1];
+      if (!page) return false;
+      try { return fs.readFileSync(path.join(root, page), 'utf8').includes(q.expectFile); } catch { return false; }
+    });
+    // Strict: the returned line itself must name the expected file (or its basename).
+    const sidx = lines.findIndex((l) => l.includes(q.expectFile) || l.includes(q.expectFile.split('/').pop()));
+    topicRows.push({ id: q.id, rank: idx >= 0 ? idx + 1 : null, hit: idx >= 0 && idx < 3, strictHit: sidx >= 0 && sidx < 3, lines: lines.slice(0, 3) });
+  }
   const hits = answerable.filter((r) => r.hit).length;
   const abstained = abstain.filter((r) => r.empty).length;
   return {
+    topic: {
+      questions: topicRows.length,
+      inTop3: topicRows.filter((r) => r.hit).length,
+      failing: topicRows.filter((r) => !r.hit).map((r) => r.id),
+      strictInTop3: topicRows.filter((r) => r.strictHit).length,
+      strictFailing: topicRows.filter((r) => !r.strictHit).map((r) => r.id),
+      sample: topicRows.map((r) => ({ id: r.id, lines: r.lines })),
+    },
     anchor: {
       questions: anchorRows.length,
       inTop3: anchorRows.filter((r) => r.hit).length,

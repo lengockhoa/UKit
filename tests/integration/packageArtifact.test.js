@@ -855,6 +855,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // 3.5.3: the repo-only Release Policy overlay (rendered into this checkout's own CLAUDE.md/AGENTS.md).
     // It must never reach installed projects; the renderer skips the overlay when the file is absent.
     '!template_project/instructions/overlays/repo.md',
+    // 3.5.5 size reduction: read only by tests (instructionRules/instructionRender/payloadDocs); no src, bin,
+    // scripts, template_project or manifest reader ships it.
+    '!manifests/instructionRules.yaml',
     // 3.5.3 size reduction (ceilings unchanged): src modules whose only importers are repo-only scripts
     // (themselves excluded above) or tests; no shipped src/bin/template module imports them.
     // instructionRenderer: scripts/docs/render-instructions.mjs; ompStallSnapshot: scripts/dev/capture-omp-stall.mjs;

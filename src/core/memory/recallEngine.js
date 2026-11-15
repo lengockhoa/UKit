@@ -155,9 +155,17 @@ function stem(token) {
 
 // Tokens of `text`: whole tokens plus their separator-split parts
 // (`async-lock` -> async-lock, async, lock), stemmed, stopwords removed.
-export function tokenize(text) {
+// A camelCase identifier also yields its words (`deriveDeterministicBucket`
+// -> derive, deterministic, bucket); the whole identifier stays a token too.
+const CAMEL_RE = /\b[a-z][a-z0-9]*(?:[A-Z][a-z0-9]+)+\b/g;
+const splitCamel = (word) => `${word} ${word.replace(/([a-z0-9])([A-Z])/g, '$1 $2')}`;
+
+// Query side only (`{ camel: true }`): in a long note the split words of its many
+// identifiers (`postEditReviewPolicy`) would add common-word matches.
+export function tokenize(text, { camel = false } = {}) {
   const out = [];
-  for (const raw of normalize(text).split(/\s+/)) {
+  const source = camel ? String(text ?? '').replace(CAMEL_RE, splitCamel) : text;
+  for (const raw of normalize(source).split(/\s+/)) {
     if (!raw) continue;
     const parts = raw.split(/[./:_-]+/).filter((part) => part.length > 1 && !/^\d+$/.test(part));
     const candidates = parts.length > 1 || (parts.length === 1 && parts[0] !== raw) ? [raw, ...parts] : [raw];
@@ -167,6 +175,21 @@ export function tokenize(text) {
     }
   }
   return out;
+}
+
+// File names in a query (`name.ext`): a query that names a file is only
+// answered by a note that names it too and covers the rest of the question.
+const QUERY_FILE_RE = /[\w-]+\.(?:test\.)?(?:m?js|cjs|tsx?|jsx|sh|md|json|py|ya?ml)\b/gi;
+const FILE_EXT_TOKENS = new Set(['js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'sh', 'md', 'json', 'py', 'yml', 'yaml', 'test']);
+const FILE_REST_COVERAGE = 0.3;
+const FILE_REST_MIN_TOKENS = 2;
+function queryFileSpec(query) {
+  if (typeof query !== 'string') return null;
+  const files = query.match(QUERY_FILE_RE);
+  if (!files) return null;
+  const fileTokens = new Set(files.flatMap((f) => tokenize(f.toLowerCase())).filter((t) => !FILE_EXT_TOKENS.has(t)));
+  const restTokens = [...new Set(tokenize(query.replace(QUERY_FILE_RE, ' '), { camel: true }))];
+  return fileTokens.size > 0 ? { fileTokens, restTokens } : null;
 }
 
 function episodeBody(text) {
@@ -272,7 +295,7 @@ function idf(totalDocs, docFreq) {
 // `docs` is the ELIGIBLE set (IDF is computed over exactly this set);
 // `query` is a string or a pre-tokenized array. Never throws.
 export function rankDocs(docs, query, { limit = 10, twins = 'detail' } = {}) {
-  const queryTokens = [...new Set(Array.isArray(query) ? query : tokenize(query))];
+  const queryTokens = [...new Set(Array.isArray(query) ? query : tokenize(query, { camel: true }))];
   const empty = {
     ranked: [], candidateCount: 0, queryTokenCount: queryTokens.length, topScore: 0, abstained: true,
   };
@@ -302,6 +325,10 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail' } = {}) {
   let queryMass = 0;
   for (const token of queryTokens) queryMass += idf(total, docFreq.get(token) ?? 0);
 
+  const fileSpec = total >= SMALL_CORPUS_DOCS ? queryFileSpec(query) : null;
+  let restMass = 0;
+  if (fileSpec) for (const token of fileSpec.restTokens) restMass += idf(total, docFreq.get(token) ?? 0);
+
   const scored = [];
   let candidateCount = 0;
   for (const { doc, tf, length } of stats) {
@@ -324,6 +351,15 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail' } = {}) {
     // clear the absolute floor above while the query's real subject is absent.
     // It must also cover a fraction of the query's own IDF mass.
     if (total >= SMALL_CORPUS_DOCS && doc?.type === 'episode' && idfMass < EPISODE_MIN_COVERAGE * queryMass) continue;
+    if (fileSpec) {
+      let named = false;
+      for (const token of fileSpec.fileTokens) if (tf.has(token)) { named = true; break; }
+      let restHit = 0;
+      for (const token of fileSpec.restTokens) if (tf.has(token)) restHit += idf(total, docFreq.get(token));
+      // One leftover word ("what does X check") is too little to judge coverage by.
+      const judgeRest = fileSpec.restTokens.length >= FILE_REST_MIN_TOKENS && restMass > 0;
+      if (!named || (judgeRest && restHit < FILE_REST_COVERAGE * restMass)) continue;
+    }
     scored.push({ doc, score: score * (TYPE_PRIOR[doc.type] ?? 1), matched });
   }
   // Ties break on the stable logical id, never on a timestamp (CTX-01): a re-saved

@@ -21,7 +21,7 @@ export const INDEX_ARTIFACTS = {
 // files or the new extractions silently vanish.
 // v10: symbols.json gains unexported function/class ('local-function', 'local-class'),
 // function-expression consts, class 'method' rows and TS interface/enum/type ('type') rows.
-export const INDEX_SCHEMA_VERSION = 10;
+export const INDEX_SCHEMA_VERSION = 11;
 
 export function getIndexDir(rootDir) {
   return path.join(rootDir, '.cache', 'index');
@@ -62,5 +62,6 @@ export function isLikelyTestFilePath(filePath) {
     || lower.endsWith('.spec.jsx')
     || lower.endsWith('.spec.mjs')
     || lower.endsWith('.spec.cjs')
+    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs))$/.test(filePath)
   );
 }

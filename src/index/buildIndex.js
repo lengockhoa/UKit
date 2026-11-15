@@ -150,11 +150,11 @@ const EXCLUDED_DIR_NAMES = new Set([
   '.venv',
   'venv',
 ]);
-const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.sql']);
+const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql']);
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 // `.sh` is tracked but never parsed, like `.md`/`.json`/`.yaml` — it is matched
 // by path only. Without it every shipped hook script was invisible to the index.
-const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
+const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Bumped only when the snapshot shape itself changes; consumers must reject
@@ -1586,7 +1586,7 @@ function findScriptClose(content, startIndex) {
 }
 
 export function extractScriptContent(filePath, content) {
-  if (!filePath.endsWith('.vue')) {
+  if (!/\.(?:vue|svelte)$/.test(filePath)) {
     return content;
   }
 
@@ -1682,6 +1682,278 @@ function computeSignature(content, lineStartIndex) {
   return `${collapsed.slice(0, 199)}…`;
 }
 
+// ── Non-JS languages (3.5.5): line/indent/brace based, no parser. Rows are { name, type, index, parent? }.
+// Kinds follow the JS lane: exported/public top-level -> function|class, private -> local-*, members -> method,
+// interface/enum/struct/trait/type aliases -> type.
+const POLYGLOT_EXT = /\.(?:py|go|java|cs|php|rb|rs)$/i;
+const POLY_MEMBER_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'else', 'throw', 'using', 'lock', 'foreach', 'fixed', 'match', 'await', 'yield', 'do', 'try', 'sizeof', 'typeof', 'nameof', 'default', 'when', 'base', 'this']);
+const POLY_MODS = '(?:(?:public|protected|private|internal|static|final|abstract|sealed|partial|readonly|virtual|override|async|extern|unsafe|new|synchronized|native|strictfp|default|open)\\s+)*';
+const POLY_JAVA_TYPE_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*${POLY_MODS}(class|interface|enum|struct|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)`);
+const POLY_JAVA_METHOD_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:<[^>]+>\\s+)?(?:[\\w.<>\\[\\],?]+\\s+)*?([A-Za-z_]\\w*)[ \\t]*(?:<[^>()]*>[ \\t]*)?\\(`);
+const POLY_PHP_TYPE_RE = /^[ \t]*(?:(?:abstract|final|readonly)\s+)*(class|interface|trait|enum)\s+([A-Za-z_]\w*)/;
+const POLY_PHP_FUNC_RE = /^[ \t]*(?:(?:public|protected|private|static|abstract|final)\s+)*function[ \t]+(?:&[ \t]*)?([A-Za-z_]\w*)/;
+const POLY_RS_PUB = '(?:pub(?:\\([^)]*\\))?\\s+)?';
+const POLY_RS_FN_RE = new RegExp(`^[ \\t]*(${POLY_RS_PUB})(?:(?:default|const|async|unsafe)\\s+)*(?:extern\\s+(?:"[^"]*"\\s+)?)?fn\\s+([A-Za-z_]\\w*)`);
+const POLY_RS_TYPE_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(struct|enum|union|type)\\s+([A-Za-z_]\\w*)`);
+const POLY_RS_TRAIT_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:unsafe\\s+)?trait\\s+([A-Za-z_]\\w*)`);
+// Bounds against pathological input (regex stalls): files above 512 KB (the content-lane per-file cap) are not
+// extracted, and any line over 2000 chars is blanked in place (offsets preserved) before the per-line patterns run.
+const POLY_MAX_FILE_CHARS = 512 * 1024;
+const POLY_MAX_LINE_CHARS = 2000;
+// impl header -> implemented type name, without a backtracking pattern: skip a balanced <generics>, then the
+// type after the first `for` (trait impl) or the first identifier (inherent impl).
+function polyRsImplName(line) {
+  const head = /^[ \t]*(?:unsafe[ \t]+)?impl\b/.exec(line);
+  if (!head) return null;
+  let rest = line.slice(head[0].length).replace(/^[ \t]+/, '');
+  if (rest[0] === '<') {
+    let depth = 0;
+    let k = 0;
+    for (; k < rest.length; k += 1) {
+      if (rest[k] === '<') depth += 1;
+      else if (rest[k] === '>' && (depth -= 1) === 0) break;
+    }
+    rest = rest.slice(k + 1);
+  }
+  const cut = rest.search(/[{]|[ \t]where\b/);
+  const header = cut < 0 ? rest : rest.slice(0, cut);
+  const forAt = header.search(/(?:^|[ \t])for[ \t]/);
+  const target = forAt < 0 ? header : header.slice(forAt).replace(/^[ \t]*for[ \t]+/, '');
+  return /^[ \t]*([A-Za-z_]\w*)/.exec(target)?.[1] ?? null;
+}
+const POLY_RS_MOD_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}mod\\s+([A-Za-z_]\\w*)`);
+
+// Same-length copy with comments (and, per mode, string bodies) blanked, so offsets/lines stay valid.
+// mode 0 = comments only, 1 = + "strings", 2 = + "strings" and 'chars'.
+function maskCLike(content, mode) {
+  const out = content.split('');
+  const n = content.length;
+  const blank = (from, to) => {
+    for (let k = from; k < to; k += 1) {
+      if (out[k] !== '\n') out[k] = ' ';
+    }
+  };
+  let i = 0;
+  while (i < n) {
+    const c = content[i];
+    const d = content[i + 1];
+    if (c === '/' && d === '/') {
+      let end = content.indexOf('\n', i);
+      if (end < 0) end = n;
+      blank(i, end);
+      i = end;
+    } else if (c === '/' && d === '*') {
+      let end = content.indexOf('*/', i + 2);
+      end = end < 0 ? n : end + 2;
+      blank(i, end);
+      i = end;
+    } else if ((mode >= 1 && c === '"') || (mode >= 2 && c === "'")) {
+      let k = i + 1;
+      while (k < n && content[k] !== c && content[k] !== '\n') {
+        if (content[k] === '\\') k += 1;
+        k += 1;
+      }
+      blank(i + 1, Math.min(k, n));
+      i = k + 1;
+    } else {
+      i += 1;
+    }
+  }
+  return out.join('');
+}
+
+function extractIndentLanguageSymbols(filePath, content) {
+  const isPy = /\.py$/i.test(filePath);
+  const scopeRe = isPy ? /^([ \t]*)class[ \t]+([A-Za-z_]\w*)/ : /^([ \t]*)(?:module|class)[ \t]+([A-Z][\w:]*)/;
+  const defRe = isPy ? /^([ \t]*)(?:async[ \t]+)?def[ \t]+([A-Za-z_]\w*)/ : /^([ \t]*)def[ \t]+(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*[?!=]?)/;
+  const rows = [];
+  const stack = [];
+  let docQuote = null;
+  let offset = 0;
+  for (const line of content.split('\n')) {
+    const lineStart = offset;
+    offset += line.length + 1;
+    const startedInDoc = docQuote !== null;
+    if (isPy) {
+      for (const quote of ['"""', "'''"]) {
+        const count = line.split(quote).length - 1;
+        if (count % 2 === 1) docQuote = docQuote === quote ? null : (docQuote ?? quote);
+      }
+      if (startedInDoc) continue;
+    }
+    const scope = scopeRe.exec(line);
+    const def = scope ? null : defRe.exec(line);
+    const m = scope ?? def;
+    if (!m) continue;
+    const indent = m[1].length;
+    while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop();
+    const top = stack[stack.length - 1];
+    const name = m[2];
+    const index = lineStart + indent;
+    if (scope) {
+      if (!top || top.kind === 'scope') {
+        rows.push({ name, type: isPy && name.startsWith('_') ? 'local-class' : 'class', index, parent: top?.name });
+      }
+      stack.push({ indent, kind: 'scope', name });
+    } else {
+      if (!top) {
+        rows.push({ name, type: isPy && name.startsWith('_') ? 'local-function' : 'function', index });
+      } else if (top.kind === 'scope') {
+        rows.push({ name, type: 'method', index, parent: top.name });
+      }
+      stack.push({ indent, kind: 'def', name });
+    }
+  }
+  return rows;
+}
+
+function extractGoSymbols(content) {
+  const text = maskCLike(content, 0);
+  const rows = [];
+  for (const m of text.matchAll(/^type[ \t]+([A-Za-z_]\w*)/gm)) {
+    rows.push({ name: m[1], type: 'type', index: m.index });
+  }
+  for (const m of text.matchAll(/^func[ \t]+([A-Za-z_]\w*)[ \t]*[[(]/gm)) {
+    rows.push({ name: m[1], type: /^[A-Z]/.test(m[1]) ? 'function' : 'local-function', index: m.index });
+  }
+  for (const m of text.matchAll(/^func[ \t]*\([ \t]*(?:[A-Za-z_]\w*[ \t]+)?(?:\*[ \t]*)?([A-Za-z_]\w*)(?:\[[^\]\n]*\])?[ \t]*\)[ \t]*([A-Za-z_]\w*)/gm)) {
+    rows.push({ name: m[2], type: 'method', index: m.index, parent: m[1] });
+  }
+  return rows;
+}
+
+// Java, C#, PHP and Rust: depth-tracked on a comment/string-masked copy. A container
+// (class, trait, impl, mod ...) owns the lines exactly one brace level below its declaration.
+function extractBraceLanguageSymbols(filePath, content) {
+  const ext = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase();
+  const text = maskCLike(content, ext === 'rs' ? 1 : 2);
+  const rows = [];
+  const stack = [];
+  let depth = 0;
+  let offset = 0;
+  for (const line of text.split('\n')) {
+    const lineStart = offset;
+    offset += line.length + 1;
+    while (stack.length > 0 && stack[stack.length - 1].opened && depth <= stack[stack.length - 1].depth) stack.pop();
+    const top = stack[stack.length - 1];
+    const atMember = top ? depth === top.depth + 1 : false;
+    const index = lineStart + Math.max(0, line.search(/\S/));
+    const pushContainer = (kind, name) => {
+      if (line.includes(';') && !line.includes('{')) return;
+      stack.push({ kind, name, depth, opened: false });
+    };
+
+    if (ext === 'java' || ext === 'cs') {
+      const typeMatch = POLY_JAVA_TYPE_RE.exec(line);
+      if (typeMatch) {
+        const kind = typeMatch[1].split(/\s/)[0];
+        rows.push({ name: typeMatch[2], type: kind === 'class' ? 'class' : 'type', index, parent: top?.name });
+        pushContainer(kind, typeMatch[2]);
+      } else if (atMember) {
+        const m = POLY_JAVA_METHOD_RE.exec(line);
+        if (m && !POLY_MEMBER_SKIP.has(m[1]) && !(top.kind === 'enum' && /^[A-Z0-9_]+$/.test(m[1]))) {
+          rows.push({ name: m[1], type: 'method', index, parent: top.name });
+        }
+      }
+    } else if (ext === 'php') {
+      const typeMatch = POLY_PHP_TYPE_RE.exec(line);
+      const fn = typeMatch ? null : POLY_PHP_FUNC_RE.exec(line);
+      if (typeMatch) {
+        rows.push({ name: typeMatch[2], type: typeMatch[1] === 'class' ? 'class' : 'type', index, parent: top?.name });
+        pushContainer(typeMatch[1], typeMatch[2]);
+      } else if (fn && !top) {
+        rows.push({ name: fn[1], type: 'function', index });
+      } else if (fn && atMember) {
+        rows.push({ name: fn[1], type: 'method', index, parent: top.name });
+      }
+    } else {
+      const fn = POLY_RS_FN_RE.exec(line);
+      const trait = fn ? null : POLY_RS_TRAIT_RE.exec(line);
+      const impl = fn || trait ? null : polyRsImplName(line);
+      const mod = fn || trait || impl ? null : POLY_RS_MOD_RE.exec(line);
+      const typeMatch = fn || trait || impl || mod ? null : POLY_RS_TYPE_RE.exec(line);
+      const atModuleLevel = top ? top.kind === 'mod' && atMember : depth === 0;
+      if (fn) {
+        const container = top && (top.kind === 'impl' || top.kind === 'trait');
+        if (container && atMember) {
+          rows.push({ name: fn[2], type: 'method', index, parent: top.name });
+        } else if (atModuleLevel) {
+          rows.push({ name: fn[2], type: fn[1].trim() ? 'function' : 'local-function', index });
+        }
+      } else if (trait) {
+        if (atModuleLevel) rows.push({ name: trait[1], type: 'type', index });
+        pushContainer('trait', trait[1]);
+      } else if (impl) {
+        pushContainer('impl', impl);
+      } else if (mod) {
+        pushContainer('mod', mod[1]);
+      } else if (typeMatch && atModuleLevel) {
+        rows.push({ name: typeMatch[2], type: 'type', index });
+      }
+    }
+
+    let maxDepth = depth;
+    for (let k = 0; k < line.length; k += 1) {
+      if (line[k] === '{') {
+        depth += 1;
+        if (depth > maxDepth) maxDepth = depth;
+      } else if (line[k] === '}' && depth > 0) {
+        depth -= 1;
+      }
+    }
+    for (const entry of stack) {
+      if (!entry.opened && maxDepth > entry.depth) entry.opened = true;
+    }
+  }
+  return rows;
+}
+
+function extractPolyglotSymbols(filePath, rawContent) {
+  if (rawContent.length > POLY_MAX_FILE_CHARS) return [];
+  const parts = rawContent.split('\n');
+  const content = parts.some((l) => l.length > POLY_MAX_LINE_CHARS)
+    ? parts.map((l) => (l.length > POLY_MAX_LINE_CHARS ? ' '.repeat(l.length) : l)).join('\n')
+    : rawContent;
+  const ext = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase();
+  let rows;
+  if (ext === 'py' || ext === 'rb') rows = extractIndentLanguageSymbols(filePath, content);
+  else if (ext === 'go') rows = extractGoSymbols(content);
+  else rows = extractBraceLanguageSymbols(filePath, content);
+  const seen = new Set();
+  return rows.filter((row) => {
+    const key = `${row.type}:${row.name}:${row.parent ?? ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// `const x = (` also opens plain parenthesised expressions (`const n = (a ?? 0)`), so only a
+// parameter list whose closing paren is followed by `=>` (optionally after a return type) is a function.
+function findParenArrowDeclarations(content) {
+  const found = [];
+  for (const match of content.matchAll(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?\(/g)) {
+    const open = match.index + match[0].length - 1;
+    const limit = Math.min(content.length, open + 2000);
+    let depth = 0;
+    let close = -1;
+    for (let i = open; i < limit; i += 1) {
+      if (content[i] === '(') depth += 1;
+      else if (content[i] === ')') {
+        depth -= 1;
+        if (depth === 0) {
+          close = i;
+          break;
+        }
+      }
+    }
+    if (close >= 0 && /^\s*(?::\s*[^;\n{}=]*?(?:=>\s*[^;\n{}=]*?)?)?=>/.test(content.slice(close + 1, close + 201))) {
+      found.push({ name: match[1], index: match.index });
+    }
+  }
+  return found;
+}
+
 const CLASS_METHOD_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'with', 'constructor', 'super']);
 
 export function extractSymbols(filePath, content) {
@@ -1708,6 +1980,13 @@ export function extractSymbols(filePath, content) {
       addSymbol(symbolName, type, match.index);
     }
   };
+
+  if (POLYGLOT_EXT.test(filePath)) {
+    for (const row of extractPolyglotSymbols(filePath, content)) {
+      addSymbol(row.name, row.type, row.index, row.parent ? { parent: row.parent } : null);
+    }
+    return symbols;
+  }
 
   if (filePath.endsWith('.sql')) {
     // Capture the object name, skipping an optional schema qualifier (qas.fn_rpt_billing → fn_rpt_billing).
@@ -1743,8 +2022,10 @@ export function extractSymbols(filePath, content) {
 
   addMatches(/export\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
   addMatches(/export\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
-  addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?\(/g, 'callable');
-  addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>/g, 'callable');
+  for (const decl of findParenArrowDeclarations(content)) {
+    addSymbol(decl.name, 'callable', decl.index);
+  }
+  addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?[A-Za-z_$][A-Za-z0-9_$]*\s*=>/g, 'callable');
   addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
   addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
   addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
@@ -1757,7 +2038,7 @@ export function extractSymbols(filePath, content) {
   addMatches(/^[ \t]*(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*[(<]/gm, 'local-function');
   addMatches(/^[ \t]*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?function\b/gm, 'callable');
   addMatches(/^[ \t]*(?:abstract\s+)?class\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'local-class');
-  if (/\.(?:ts|tsx|mts|cts|vue)$/.test(filePath)) {
+  if (/\.(?:ts|tsx|mts|cts|vue|svelte)$/.test(filePath)) {
     addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?(?:const\s+)?(?:interface|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'type');
     addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^=\n]*>)?\s*=/gm, 'type');
   }

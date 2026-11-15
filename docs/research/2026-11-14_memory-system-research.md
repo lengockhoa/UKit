@@ -270,6 +270,16 @@ I-g (inverted index lưu đĩa) chỉ làm khi đo thấy cần ở repo lớn; 
 - Observation: cơ chế có, giá trị chưa đo được. 37 episode thật cho 0 đề xuất ở ngưỡng 3, 2 đề xuất đúng ở ngưỡng 2.
 - Phát hiện thêm: episode tích lũy làm một câu không có đáp án trả về kết quả sai; đã thêm ngưỡng phủ câu hỏi cho episode.
 
+### Kết quả 3.5.5 so với gate (2026-11-15)
+
+- Gợi ý test lúc edit: không đổi code. Phát lại 400 commit, 4.867 cặp (file nguồn, test đổi cùng commit): 7,2% đã nằm trong top 3; 15,3% có cạnh nhưng bị xếp ra ngoài (đây là trần 0,24); 49,8% chỉ chung một symbol được khai báo; 22,8% không có bằng chứng nào; test import qua barrel 3,4%; import trực tiếp 0,1%. Thêm bằng chứng symbol vào xếp hạng: tốt nhất recall 0,072 → 0,079, precision 0,248 → 0,266 (khoảng 25 cặp), coi là nhiễu nên không ship. Mỗi file nguồn đổi cùng khoảng 3,4 test trong khi chỉ hiện 3, nên recall theo từng file nguồn bị chặn thấp; số có nghĩa là recall theo commit 0,43 và có-ít-nhất-một-đúng 0,78. Phân tích import dùng regex, gần đúng.
+
+- Trang chủ đề: đạt, bật mặc định. 12 câu hỏi theo module: 0 → 10 trong top 3 (chấm chặt: 7); gold chính giữ 37/38 và 10/10.
+- Lane vector (hash) cho memory: không đạt, tắt mặc định (gold 37 → 35 trên 38). Rerank bằng `unic-decision`: không đổi kết quả, tắt mặc định; đo một lần trước khi engine recall chốt. Chưa có endpoint embedding nên chưa đo được lane ngữ nghĩa thật.
+- Ngôn ngữ ngoài JS: có symbol cho py/go/java/cs/php/rb/rs/svelte, chỉ kiểm bằng fixture; repo này chỉ có Python.
+- Fusion (RRF) trong index: có, tắt mặc định vì không tăng số đo. Gold index không giảm ở loại nào; top-1 86,6 → 89,5% nhờ bảng từ vựng Việt–Anh và stemming.
+- Bộ câu hỏi kín (40 câu do agent khác viết, người chỉnh search không được xem): top 3 tiếng Anh 3/20 → 2/20, tiếng Việt 2/20 → 4/20. Lane mô tả file (comment đầu file) không đổi gì trên bộ kín; 144 biến thể sinh ứng viên đều làm tụt gold; đã gỡ code. Kết luận: tìm file bằng câu hỏi thường vẫn là khoảng trống chính, cần lane ngữ nghĩa thật chứ không phải thêm luật từ vựng.
+
 ## 7. Chưa kiểm chứng
 
 - Con số benchmark của Hindsight (chưa mở paper gốc).

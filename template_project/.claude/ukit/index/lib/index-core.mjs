@@ -135,9 +135,9 @@ const EXCLUDED_DIR_NAMES = new Set([
   '.venv',
   'venv',
 ]);
-const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.sql']);
+const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql']);
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
-const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
+const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // v9: symbols.json gains global-registered ('global') and Vue 'method' rows,
 // SQL 'column' rows with parent/schema, and calls.json gains per-object SQL
@@ -145,7 +145,7 @@ const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSION
 // files or the new extractions silently vanish.
 // v10: symbols.json gains unexported function/class ('local-function', 'local-class'),
 // function-expression consts, class 'method' rows and TS interface/enum/type ('type') rows.
-export const INDEX_SCHEMA_VERSION = 10;
+export const INDEX_SCHEMA_VERSION = 11;
 export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Parse-phase read/extract concurrency — deliberately tighter than the
 // discovery stat pool because parsing holds file content in memory.
@@ -213,6 +213,46 @@ const VIETNAMESE_PHRASE_ALIASES = [
   { regex: /\bthanh phan\b/gu, expansions: ['component'] },
   { regex: /\bkiem thu\b/gu, expansions: ['test', 'testing'] },
   { regex: /\bbo cuc\b/gu, expansions: ['layout'] },
+  // General programming vocabulary (diacritics folded; matches with or without accents).
+  { regex: /\bnhay cam\b/gu, expansions: ['sensitive'] },
+  { regex: /\bbi mat\b/gu, expansions: ['secret'] },
+  { regex: /\bgia tri\b/gu, expansions: ['value'] },
+  { regex: /\bvan ban\b/gu, expansions: ['text'] },
+  { regex: /\bsao luu\b/gu, expansions: ['backup'] },
+  { regex: /\bkhoi phuc\b/gu, expansions: ['restore', 'recover'] },
+  { regex: /\bdinh danh\b/gu, expansions: ['identity', 'id'] },
+  { regex: /\bdu an\b/gu, expansions: ['project'] },
+  { regex: /\bthu muc\b/gu, expansions: ['directory', 'dir', 'folder'] },
+  { regex: /\bphan loai\b/gu, expansions: ['classify', 'category'] },
+  { regex: /\buoc tinh\b/gu, expansions: ['estimate'] },
+  { regex: /\bcong chan\b/gu, expansions: ['gate', 'guard'] },
+  { regex: /\bcap nhat\b/gu, expansions: ['update'] },
+  { regex: /\bgo cai dat\b/gu, expansions: ['uninstall'] },
+  { regex: /\bcai dat\b/gu, expansions: ['install', 'setup'] },
+  { regex: /\bcau hinh\b/gu, expansions: ['config', 'configuration'] },
+  { regex: /\bbao cao\b/gu, expansions: ['report'] },
+  { regex: /\blich su\b/gu, expansions: ['history'] },
+  { regex: /\bnhat ky\b/gu, expansions: ['log'] },
+  { regex: /\bchi muc\b/gu, expansions: ['index'] },
+  { regex: /\bxu ly\b/gu, expansions: ['handle', 'process'] },
+  { regex: /\bphan tich\b/gu, expansions: ['parse', 'analyze'] },
+  { regex: /\bhet han\b/gu, expansions: ['expire', 'expiry'] },
+  { regex: /\bchup anh\b/gu, expansions: ['snapshot'] },
+  { regex: /\bhoan tac\b/gu, expansions: ['rollback', 'revert'] },
+  { regex: /\bnguoi dung\b/gu, expansions: ['user'] },
+  { regex: /\bthong bao\b/gu, expansions: ['notify', 'message'] },
+  { regex: /\bsap xep\b/gu, expansions: ['sort'] },
+  { regex: /\bdang ky\b/gu, expansions: ['register'] },
+  { regex: /\btham so\b/gu, expansions: ['argument', 'param', 'option'] },
+  { regex: /\bket qua\b/gu, expansions: ['result'] },
+  { regex: /\bmac dinh\b/gu, expansions: ['default'] },
+  { regex: /\bdau vao\b/gu, expansions: ['input'] },
+  { regex: /\bdau ra\b/gu, expansions: ['output'] },
+  { regex: /\bhang doi\b/gu, expansions: ['queue'] },
+  { regex: /\bma hoa\b/gu, expansions: ['encode', 'encrypt'] },
+  { regex: /\bgiai ma\b/gu, expansions: ['decode', 'decrypt'] },
+  { regex: /\bbo nho\b/gu, expansions: ['memory'] },
+  { regex: /\bcanh bao\b/gu, expansions: ['warning', 'warn'] },
 ];
 const VIETNAMESE_TOKEN_ALIASES = new Map([
   ['sua', ['fix']],
@@ -233,7 +273,57 @@ const VIETNAMESE_TOKEN_ALIASES = new Map([
   ['soat', ['review', 'audit']],
   ['trien', ['implement', 'build', 'ship']],
   ['khai', ['implement', 'build', 'ship']],
+  ['kho', ['store', 'storage']],
+  ['ghi', ['write', 'record']],
+  ['doc', ['read']],
+  ['luu', ['save', 'store', 'persist']],
+  ['tim', ['find', 'search', 'resolve']],
+  ['hong', ['broken', 'repair']],
+  ['phut', ['minute', 'minutes']],
+  ['ham', ['function']],
+  ['bien', ['variable']],
+  ['lop', ['class']],
+  ['lenh', ['command']],
+  ['chay', ['run', 'execute']],
+  ['phien', ['session']],
+  ['loc', ['filter']],
+  ['gui', ['send', 'dispatch']],
+  ['khoa', ['lock']],
+  ['huy', ['cancel', 'abort']],
+  ['quyet', ['decision']],
 ]);
+
+// Query-time light stemming: adds the singular/base form of an English query word so
+// 'files' reaches `file`, 'checks' reaches `check`, 'written' reaches `write`. Added next
+// to the original token, never in place of it, and never applied to indexed text.
+const IRREGULAR_STEMS = new Map([
+  ['written', 'write'], ['wrote', 'write'], ['built', 'build'], ['ran', 'run'], ['saved', 'save'],
+  ['found', 'find'], ['sent', 'send'], ['made', 'make'], ['read', 'read'], ['began', 'begin'],
+]);
+
+const STEM_MIN_QUERY_TOKENS = 5;
+
+function stemToken(token) {
+  if (!/^[a-z]+$/.test(token) || token.length < 4) {
+    return null;
+  }
+  if (IRREGULAR_STEMS.has(token)) {
+    return IRREGULAR_STEMS.get(token);
+  }
+  let stem = null;
+  if (token.endsWith('ies') && token.length > 4) {
+    stem = `${token.slice(0, -3)}y`;
+  } else if (/(?:ches|shes|xes|sses)$/.test(token)) {
+    stem = token.slice(0, -2);
+  } else if (token.endsWith('s') && !/(?:ss|us|is|as|os)$/.test(token)) {
+    stem = token.slice(0, -1);
+  } else if (token.endsWith('ing') && token.length > 5) {
+    stem = token.slice(0, -3);
+  } else if (token.endsWith('ed') && token.length > 4) {
+    stem = token.endsWith('ied') ? `${token.slice(0, -3)}y` : token.slice(0, -2);
+  }
+  return stem && stem.length >= 3 && stem !== token ? stem : null;
+}
 
 // ── Build Index ──
 
@@ -1429,9 +1519,11 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
       directScores,
       scores: applyHotspotBoosts({ scores: relatedScores, hotspotScores }),
     });
-    return withContentLaneStatus(freezeQueryResults(
-      [...boosted.values()].map((entry) => ({ ...entry, score: finalizeScore(entry) })).sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath)).slice(0, limit),
-    ), contentLaneRan, contentCutShort);
+    const ranked = [...boosted.values()].map((entry) => ({ ...entry, score: finalizeScore(entry) })).sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath));
+    const fused = contentLane && ranked.length > 0 && ranked[0].score < FUSION_WEAK_SCORE && queryDescriptor.tokens.size >= FUSION_MIN_TOKENS
+      ? await fuseWeakQuery({ absoluteRoot, query: normalizedQuery, ranked, searchDescriptorsByFile, includeLikelyTestFiles })
+      : null;
+    return withContentLaneStatus(freezeQueryResults((fused ?? ranked).slice(0, limit)), contentLaneRan, contentCutShort);
   })().catch((error) => {
     QUERY_RESULT_CACHE.delete(queryCacheKey);
     throw error;
@@ -1439,6 +1531,129 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
 
   QUERY_RESULT_CACHE.set(queryCacheKey, queryPromise);
   return queryPromise;
+}
+
+// Opt-in lane fusion (default OFF): a weak natural-language query (best score below
+// FUSION_WEAK_SCORE, >= FUSION_MIN_TOKENS tokens) is re-ranked by RRF over the scored list
+// and a hashed-embedding lane (the retriever.js vector lane). Enabled by
+// `.ukit/storage/config.json` -> index.fusion === true or UKIT_INDEX_FUSION=1. The flag is
+// read only after the weak gate passes, and contentLane:false callers (hooks/resolveContext)
+// never reach it. Never throws; async fs only.
+const FUSION_WEAK_SCORE = 6;
+const FUSION_MIN_TOKENS = 4;
+const FUSION_RRF_K = 5;
+const FUSION_VECTOR_WEIGHT = 1;
+const FUSION_LANE_LIMIT = 100;
+const FUSION_DOC_VECTORS = new WeakMap();
+
+// Inlined copy of src/core/codeintel/vectorProvider.js hashVectorize/cosine (256 dims, FNV-1a
+// word + trigram features, L2-normalized) so the shipped index-core.mjs stays dependency-free.
+function fusionFnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function hashVectorize(text) {
+  const dims = 256;
+  const vec = new Array(dims).fill(0);
+  for (const token of String(text ?? '').split(/[^A-Za-z0-9_$]+/).map((t) => t.toLowerCase()).filter(Boolean)) {
+    vec[fusionFnv1a(`w:${token}`) % dims] += 1;
+    const padded = `#${token}#`;
+    for (let i = 0; i + 3 <= padded.length; i += 1) vec[fusionFnv1a(`t:${padded.slice(i, i + 3)}`) % dims] += 0.1;
+  }
+  const norm = Math.sqrt(vec.reduce((sum, v) => sum + v * v, 0));
+  if (norm > 0) for (let i = 0; i < dims; i += 1) vec[i] /= norm;
+  return vec;
+}
+
+function cosineSimilarity(a, b) {
+  let dot = 0;
+  for (let i = 0; i < a.length; i += 1) dot += a[i] * b[i];
+  return dot;
+}
+
+async function isFusionEnabled(absoluteRoot) {
+  if (process.env.UKIT_INDEX_FUSION === '1') return true;
+  if (process.env.UKIT_INDEX_FUSION === '0') return false;
+  try {
+    const config = JSON.parse(await fs.readFile(path.join(absoluteRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    return config?.index?.fusion === true;
+  } catch {
+    return false;
+  }
+}
+
+async function fuseWeakQuery({ absoluteRoot, query, ranked, searchDescriptorsByFile, includeLikelyTestFiles }) {
+  try {
+    if (!(await isFusionEnabled(absoluteRoot))) return null;
+    let docVectors = FUSION_DOC_VECTORS.get(searchDescriptorsByFile);
+    if (!docVectors) {
+      docVectors = new Map();
+      for (const [filePath, descriptor] of searchDescriptorsByFile) {
+        docVectors.set(filePath, hashVectorize(`${filePath} ${(descriptor.symbols ?? []).map((s) => s.name).join(' ')}`));
+      }
+      FUSION_DOC_VECTORS.set(searchDescriptorsByFile, docVectors);
+    }
+    const queryVector = hashVectorize(query);
+    const vectorLane = [];
+    for (const [filePath, vector] of docVectors) {
+      if (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) continue;
+      const similarity = cosineSimilarity(queryVector, vector);
+      if (similarity > 0) vectorLane.push([filePath, similarity]);
+    }
+    vectorLane.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const vectorPaths = vectorLane.slice(0, FUSION_LANE_LIMIT).map(([filePath]) => filePath);
+    const indexPaths = ranked.slice(0, FUSION_LANE_LIMIT).map((entry) => entry.filePath);
+    const rrf = new Map();
+    indexPaths.forEach((filePath, i) => rrf.set(filePath, (rrf.get(filePath) ?? 0) + 1 / (FUSION_RRF_K + i + 1)));
+    vectorPaths.forEach((filePath, i) => rrf.set(filePath, (rrf.get(filePath) ?? 0) + FUSION_VECTOR_WEIGHT / (FUSION_RRF_K + i + 1)));
+    const byPath = new Map(ranked.map((entry) => [entry.filePath, entry]));
+    const order = [...rrf.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([filePath]) => filePath);
+    const floor = ranked[ranked.length - 1].score;
+    const merged = order.map((filePath) => byPath.get(filePath)
+      ?? { filePath, score: Math.min(0.01, floor), reasons: ['fusion:vector'], tests: [] });
+    await emitFusionTelemetry(absoluteRoot, { query, indexPaths, vectorPaths, mergedPaths: merged.map((e) => e.filePath) });
+    return merged;
+  } catch {
+    return null;
+  }
+}
+
+// Same event shape and file as retriever.js emitRetrieverLaneTelemetry (query stored as sha256).
+async function emitFusionTelemetry(absoluteRoot, { query, indexPaths, vectorPaths, mergedPaths }) {
+  try {
+    const event = {
+      ts: Date.now(),
+      query: crypto.createHash('sha256').update(String(query ?? '')).digest('hex'),
+      mode: 'index-query',
+      lanes: {
+        index: { hits: indexPaths.length, weightUsed: 1, paths: indexPaths },
+        vector: { hits: vectorPaths.length, weightUsed: FUSION_VECTOR_WEIGHT, paths: vectorPaths },
+      },
+      mergedPaths: mergedPaths.slice(0, 100),
+      merge: 'rrf',
+    };
+    const filePath = path.join(absoluteRoot, '.ukit', 'storage', 'cache', 'retriever-lanes.jsonl');
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await withFileLock(filePath, async () => {
+      try {
+        const st = await fs.stat(filePath);
+        if (st.size > 256 * 1024) {
+          const kept = (await fs.readFile(filePath, 'utf8')).split('\n').filter(Boolean).slice(-2000);
+          await fs.writeFile(filePath, kept.length ? `${kept.join('\n')}\n` : '', 'utf8');
+        }
+      } catch {
+        // Missing file is fine; append below recreates it.
+      }
+      await fs.appendFile(filePath, `${JSON.stringify(event)}\n`, 'utf8');
+    });
+  } catch {
+    // Telemetry is advisory.
+  }
 }
 
 // ── Analog Query ──
@@ -2775,7 +2990,7 @@ function findScriptClose(content, startIndex) {
 }
 
 export function extractScriptContent(filePath, content) {
-  if (!filePath.endsWith('.vue')) {
+  if (!/\.(?:vue|svelte)$/.test(filePath)) {
     return content;
   }
 
@@ -2864,6 +3079,278 @@ function computeSignature(content, lineStartIndex) {
   return `${collapsed.slice(0, 199)}…`;
 }
 
+// ── Non-JS languages (3.5.5): line/indent/brace based, no parser. Rows are { name, type, index, parent? }.
+// Kinds follow the JS lane: exported/public top-level -> function|class, private -> local-*, members -> method,
+// interface/enum/struct/trait/type aliases -> type.
+const POLYGLOT_EXT = /\.(?:py|go|java|cs|php|rb|rs)$/i;
+const POLY_MEMBER_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'else', 'throw', 'using', 'lock', 'foreach', 'fixed', 'match', 'await', 'yield', 'do', 'try', 'sizeof', 'typeof', 'nameof', 'default', 'when', 'base', 'this']);
+const POLY_MODS = '(?:(?:public|protected|private|internal|static|final|abstract|sealed|partial|readonly|virtual|override|async|extern|unsafe|new|synchronized|native|strictfp|default|open)\\s+)*';
+const POLY_JAVA_TYPE_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*${POLY_MODS}(class|interface|enum|struct|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)`);
+const POLY_JAVA_METHOD_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:<[^>]+>\\s+)?(?:[\\w.<>\\[\\],?]+\\s+)*?([A-Za-z_]\\w*)[ \\t]*(?:<[^>()]*>[ \\t]*)?\\(`);
+const POLY_PHP_TYPE_RE = /^[ \t]*(?:(?:abstract|final|readonly)\s+)*(class|interface|trait|enum)\s+([A-Za-z_]\w*)/;
+const POLY_PHP_FUNC_RE = /^[ \t]*(?:(?:public|protected|private|static|abstract|final)\s+)*function[ \t]+(?:&[ \t]*)?([A-Za-z_]\w*)/;
+const POLY_RS_PUB = '(?:pub(?:\\([^)]*\\))?\\s+)?';
+const POLY_RS_FN_RE = new RegExp(`^[ \\t]*(${POLY_RS_PUB})(?:(?:default|const|async|unsafe)\\s+)*(?:extern\\s+(?:"[^"]*"\\s+)?)?fn\\s+([A-Za-z_]\\w*)`);
+const POLY_RS_TYPE_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(struct|enum|union|type)\\s+([A-Za-z_]\\w*)`);
+const POLY_RS_TRAIT_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:unsafe\\s+)?trait\\s+([A-Za-z_]\\w*)`);
+// Bounds against pathological input (regex stalls): files above 512 KB (the content-lane per-file cap) are not
+// extracted, and any line over 2000 chars is blanked in place (offsets preserved) before the per-line patterns run.
+const POLY_MAX_FILE_CHARS = 512 * 1024;
+const POLY_MAX_LINE_CHARS = 2000;
+// impl header -> implemented type name, without a backtracking pattern: skip a balanced <generics>, then the
+// type after the first `for` (trait impl) or the first identifier (inherent impl).
+function polyRsImplName(line) {
+  const head = /^[ \t]*(?:unsafe[ \t]+)?impl\b/.exec(line);
+  if (!head) return null;
+  let rest = line.slice(head[0].length).replace(/^[ \t]+/, '');
+  if (rest[0] === '<') {
+    let depth = 0;
+    let k = 0;
+    for (; k < rest.length; k += 1) {
+      if (rest[k] === '<') depth += 1;
+      else if (rest[k] === '>' && (depth -= 1) === 0) break;
+    }
+    rest = rest.slice(k + 1);
+  }
+  const cut = rest.search(/[{]|[ \t]where\b/);
+  const header = cut < 0 ? rest : rest.slice(0, cut);
+  const forAt = header.search(/(?:^|[ \t])for[ \t]/);
+  const target = forAt < 0 ? header : header.slice(forAt).replace(/^[ \t]*for[ \t]+/, '');
+  return /^[ \t]*([A-Za-z_]\w*)/.exec(target)?.[1] ?? null;
+}
+const POLY_RS_MOD_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}mod\\s+([A-Za-z_]\\w*)`);
+
+// Same-length copy with comments (and, per mode, string bodies) blanked, so offsets/lines stay valid.
+// mode 0 = comments only, 1 = + "strings", 2 = + "strings" and 'chars'.
+function maskCLike(content, mode) {
+  const out = content.split('');
+  const n = content.length;
+  const blank = (from, to) => {
+    for (let k = from; k < to; k += 1) {
+      if (out[k] !== '\n') out[k] = ' ';
+    }
+  };
+  let i = 0;
+  while (i < n) {
+    const c = content[i];
+    const d = content[i + 1];
+    if (c === '/' && d === '/') {
+      let end = content.indexOf('\n', i);
+      if (end < 0) end = n;
+      blank(i, end);
+      i = end;
+    } else if (c === '/' && d === '*') {
+      let end = content.indexOf('*/', i + 2);
+      end = end < 0 ? n : end + 2;
+      blank(i, end);
+      i = end;
+    } else if ((mode >= 1 && c === '"') || (mode >= 2 && c === "'")) {
+      let k = i + 1;
+      while (k < n && content[k] !== c && content[k] !== '\n') {
+        if (content[k] === '\\') k += 1;
+        k += 1;
+      }
+      blank(i + 1, Math.min(k, n));
+      i = k + 1;
+    } else {
+      i += 1;
+    }
+  }
+  return out.join('');
+}
+
+function extractIndentLanguageSymbols(filePath, content) {
+  const isPy = /\.py$/i.test(filePath);
+  const scopeRe = isPy ? /^([ \t]*)class[ \t]+([A-Za-z_]\w*)/ : /^([ \t]*)(?:module|class)[ \t]+([A-Z][\w:]*)/;
+  const defRe = isPy ? /^([ \t]*)(?:async[ \t]+)?def[ \t]+([A-Za-z_]\w*)/ : /^([ \t]*)def[ \t]+(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*[?!=]?)/;
+  const rows = [];
+  const stack = [];
+  let docQuote = null;
+  let offset = 0;
+  for (const line of content.split('\n')) {
+    const lineStart = offset;
+    offset += line.length + 1;
+    const startedInDoc = docQuote !== null;
+    if (isPy) {
+      for (const quote of ['"""', "'''"]) {
+        const count = line.split(quote).length - 1;
+        if (count % 2 === 1) docQuote = docQuote === quote ? null : (docQuote ?? quote);
+      }
+      if (startedInDoc) continue;
+    }
+    const scope = scopeRe.exec(line);
+    const def = scope ? null : defRe.exec(line);
+    const m = scope ?? def;
+    if (!m) continue;
+    const indent = m[1].length;
+    while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop();
+    const top = stack[stack.length - 1];
+    const name = m[2];
+    const index = lineStart + indent;
+    if (scope) {
+      if (!top || top.kind === 'scope') {
+        rows.push({ name, type: isPy && name.startsWith('_') ? 'local-class' : 'class', index, parent: top?.name });
+      }
+      stack.push({ indent, kind: 'scope', name });
+    } else {
+      if (!top) {
+        rows.push({ name, type: isPy && name.startsWith('_') ? 'local-function' : 'function', index });
+      } else if (top.kind === 'scope') {
+        rows.push({ name, type: 'method', index, parent: top.name });
+      }
+      stack.push({ indent, kind: 'def', name });
+    }
+  }
+  return rows;
+}
+
+function extractGoSymbols(content) {
+  const text = maskCLike(content, 0);
+  const rows = [];
+  for (const m of text.matchAll(/^type[ \t]+([A-Za-z_]\w*)/gm)) {
+    rows.push({ name: m[1], type: 'type', index: m.index });
+  }
+  for (const m of text.matchAll(/^func[ \t]+([A-Za-z_]\w*)[ \t]*[[(]/gm)) {
+    rows.push({ name: m[1], type: /^[A-Z]/.test(m[1]) ? 'function' : 'local-function', index: m.index });
+  }
+  for (const m of text.matchAll(/^func[ \t]*\([ \t]*(?:[A-Za-z_]\w*[ \t]+)?(?:\*[ \t]*)?([A-Za-z_]\w*)(?:\[[^\]\n]*\])?[ \t]*\)[ \t]*([A-Za-z_]\w*)/gm)) {
+    rows.push({ name: m[2], type: 'method', index: m.index, parent: m[1] });
+  }
+  return rows;
+}
+
+// Java, C#, PHP and Rust: depth-tracked on a comment/string-masked copy. A container
+// (class, trait, impl, mod ...) owns the lines exactly one brace level below its declaration.
+function extractBraceLanguageSymbols(filePath, content) {
+  const ext = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase();
+  const text = maskCLike(content, ext === 'rs' ? 1 : 2);
+  const rows = [];
+  const stack = [];
+  let depth = 0;
+  let offset = 0;
+  for (const line of text.split('\n')) {
+    const lineStart = offset;
+    offset += line.length + 1;
+    while (stack.length > 0 && stack[stack.length - 1].opened && depth <= stack[stack.length - 1].depth) stack.pop();
+    const top = stack[stack.length - 1];
+    const atMember = top ? depth === top.depth + 1 : false;
+    const index = lineStart + Math.max(0, line.search(/\S/));
+    const pushContainer = (kind, name) => {
+      if (line.includes(';') && !line.includes('{')) return;
+      stack.push({ kind, name, depth, opened: false });
+    };
+
+    if (ext === 'java' || ext === 'cs') {
+      const typeMatch = POLY_JAVA_TYPE_RE.exec(line);
+      if (typeMatch) {
+        const kind = typeMatch[1].split(/\s/)[0];
+        rows.push({ name: typeMatch[2], type: kind === 'class' ? 'class' : 'type', index, parent: top?.name });
+        pushContainer(kind, typeMatch[2]);
+      } else if (atMember) {
+        const m = POLY_JAVA_METHOD_RE.exec(line);
+        if (m && !POLY_MEMBER_SKIP.has(m[1]) && !(top.kind === 'enum' && /^[A-Z0-9_]+$/.test(m[1]))) {
+          rows.push({ name: m[1], type: 'method', index, parent: top.name });
+        }
+      }
+    } else if (ext === 'php') {
+      const typeMatch = POLY_PHP_TYPE_RE.exec(line);
+      const fn = typeMatch ? null : POLY_PHP_FUNC_RE.exec(line);
+      if (typeMatch) {
+        rows.push({ name: typeMatch[2], type: typeMatch[1] === 'class' ? 'class' : 'type', index, parent: top?.name });
+        pushContainer(typeMatch[1], typeMatch[2]);
+      } else if (fn && !top) {
+        rows.push({ name: fn[1], type: 'function', index });
+      } else if (fn && atMember) {
+        rows.push({ name: fn[1], type: 'method', index, parent: top.name });
+      }
+    } else {
+      const fn = POLY_RS_FN_RE.exec(line);
+      const trait = fn ? null : POLY_RS_TRAIT_RE.exec(line);
+      const impl = fn || trait ? null : polyRsImplName(line);
+      const mod = fn || trait || impl ? null : POLY_RS_MOD_RE.exec(line);
+      const typeMatch = fn || trait || impl || mod ? null : POLY_RS_TYPE_RE.exec(line);
+      const atModuleLevel = top ? top.kind === 'mod' && atMember : depth === 0;
+      if (fn) {
+        const container = top && (top.kind === 'impl' || top.kind === 'trait');
+        if (container && atMember) {
+          rows.push({ name: fn[2], type: 'method', index, parent: top.name });
+        } else if (atModuleLevel) {
+          rows.push({ name: fn[2], type: fn[1].trim() ? 'function' : 'local-function', index });
+        }
+      } else if (trait) {
+        if (atModuleLevel) rows.push({ name: trait[1], type: 'type', index });
+        pushContainer('trait', trait[1]);
+      } else if (impl) {
+        pushContainer('impl', impl);
+      } else if (mod) {
+        pushContainer('mod', mod[1]);
+      } else if (typeMatch && atModuleLevel) {
+        rows.push({ name: typeMatch[2], type: 'type', index });
+      }
+    }
+
+    let maxDepth = depth;
+    for (let k = 0; k < line.length; k += 1) {
+      if (line[k] === '{') {
+        depth += 1;
+        if (depth > maxDepth) maxDepth = depth;
+      } else if (line[k] === '}' && depth > 0) {
+        depth -= 1;
+      }
+    }
+    for (const entry of stack) {
+      if (!entry.opened && maxDepth > entry.depth) entry.opened = true;
+    }
+  }
+  return rows;
+}
+
+function extractPolyglotSymbols(filePath, rawContent) {
+  if (rawContent.length > POLY_MAX_FILE_CHARS) return [];
+  const parts = rawContent.split('\n');
+  const content = parts.some((l) => l.length > POLY_MAX_LINE_CHARS)
+    ? parts.map((l) => (l.length > POLY_MAX_LINE_CHARS ? ' '.repeat(l.length) : l)).join('\n')
+    : rawContent;
+  const ext = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase();
+  let rows;
+  if (ext === 'py' || ext === 'rb') rows = extractIndentLanguageSymbols(filePath, content);
+  else if (ext === 'go') rows = extractGoSymbols(content);
+  else rows = extractBraceLanguageSymbols(filePath, content);
+  const seen = new Set();
+  return rows.filter((row) => {
+    const key = `${row.type}:${row.name}:${row.parent ?? ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// `const x = (` also opens plain parenthesised expressions (`const n = (a ?? 0)`), so only a
+// parameter list whose closing paren is followed by `=>` (optionally after a return type) is a function.
+function findParenArrowDeclarations(content) {
+  const found = [];
+  for (const match of content.matchAll(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?\(/g)) {
+    const open = match.index + match[0].length - 1;
+    const limit = Math.min(content.length, open + 2000);
+    let depth = 0;
+    let close = -1;
+    for (let i = open; i < limit; i += 1) {
+      if (content[i] === '(') depth += 1;
+      else if (content[i] === ')') {
+        depth -= 1;
+        if (depth === 0) {
+          close = i;
+          break;
+        }
+      }
+    }
+    if (close >= 0 && /^\s*(?::\s*[^;\n{}=]*?(?:=>\s*[^;\n{}=]*?)?)?=>/.test(content.slice(close + 1, close + 201))) {
+      found.push({ name: match[1], index: match.index });
+    }
+  }
+  return found;
+}
+
 const CLASS_METHOD_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'with', 'constructor', 'super']);
 
 export function extractSymbols(filePath, content) {
@@ -2886,6 +3373,13 @@ export function extractSymbols(filePath, content) {
       addSymbol(name, type, match.index);
     }
   };
+
+  if (POLYGLOT_EXT.test(filePath)) {
+    for (const row of extractPolyglotSymbols(filePath, content)) {
+      addSymbol(row.name, row.type, row.index, row.parent ? { parent: row.parent } : null);
+    }
+    return out;
+  }
 
   if (filePath.endsWith('.sql')) {
     // Capture the object name, skipping an optional schema qualifier (qas.fn_rpt_billing → fn_rpt_billing).
@@ -2918,8 +3412,10 @@ export function extractSymbols(filePath, content) {
   } else {
     addMatches(/export\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
     addMatches(/export\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
-    addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?\(/g, 'callable');
-    addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>/g, 'callable');
+    for (const decl of findParenArrowDeclarations(content)) {
+    addSymbol(decl.name, 'callable', decl.index);
+  }
+    addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?[A-Za-z_$][A-Za-z0-9_$]*\s*=>/g, 'callable');
     addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
     addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
     addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
@@ -2932,7 +3428,7 @@ export function extractSymbols(filePath, content) {
     addMatches(/^[ \t]*(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*[(<]/gm, 'local-function');
     addMatches(/^[ \t]*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?function\b/gm, 'callable');
     addMatches(/^[ \t]*(?:abstract\s+)?class\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'local-class');
-    if (/\.(?:ts|tsx|mts|cts|vue)$/.test(filePath)) {
+    if (/\.(?:ts|tsx|mts|cts|vue|svelte)$/.test(filePath)) {
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?(?:const\s+)?(?:interface|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'type');
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^=\n]*>)?\s*=/gm, 'type');
     }
@@ -3531,7 +4027,7 @@ const BOOST_LIFT_RATIO = 0.2; // import/hotspot/archetype boosts may add at most
 const CONTENT_LANE_CONFIDENT_SCORE = 30; // a best direct score at/above this (exact symbol or path hit) skips the content lane
 const CONTENT_LANE_MIN_TOKENS = 3; // shorter queries are names, not messages
 const CONTENT_LANE_LIMIT = 40; // candidates only share tokens somewhere in the file; the same-line check below keeps the real ones
-const CONTENT_LANE_CODE_EXT = /\.(?:m?js|cjs|jsx?|tsx?|vue|sql|sh)$/i; // docs/data files quote queries verbatim (baselines, logs); only source carries error strings
+const CONTENT_LANE_CODE_EXT = /\.(?:m?js|cjs|jsx?|tsx?|vue|svelte|sql|sh|py|go|java|cs|php|rb|rs)$/i; // docs/data files quote queries verbatim (baselines, logs); only source carries error strings
 const CONTENT_LANE_BONUS = 14; // added to a file that already has a direct score
 const CONTENT_LANE_ONLY_SCORE = 13; // base for a file found only by content; below CONTENT_LANE_CONFIDENT_SCORE by design
 const CONTENT_LANE_MAX_FILES = 1500; // files read per query, in priority order (primary bound)
@@ -4357,6 +4853,16 @@ export function buildSearchDescriptor(value, { expandVietnameseAliases = false }
     for (const token of collectVietnameseAliasTokens(foldedLower, tokens)) {
       tokens.add(token);
     }
+    // Stems only for question-like queries: identifier-style queries (findRelatedItemIds,
+    // collectVietnameseAliasTokens) must keep matching exact tokens.
+    if (tokens.size >= STEM_MIN_QUERY_TOKENS) {
+      for (const token of [...tokens]) {
+        const stem = stemToken(token);
+        if (stem && !GENERIC_STOPWORDS.has(stem)) {
+          tokens.add(stem);
+        }
+      }
+    }
   }
 
   return {
@@ -4728,6 +5234,7 @@ function isLikelyTestFilePath(filePath) {
     || lower.endsWith('.spec.jsx')
     || lower.endsWith('.spec.mjs')
     || lower.endsWith('.spec.cjs')
+    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs))$/.test(filePath)
   );
 }
 
@@ -5361,6 +5868,7 @@ function isLikelyTestFile(filePath) {
     || lower.endsWith('.spec.jsx')
     || lower.endsWith('.spec.mjs')
     || lower.endsWith('.spec.cjs')
+    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs))$/.test(filePath)
   );
 }
 
