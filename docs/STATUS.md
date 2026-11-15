@@ -1,6 +1,6 @@
 # STATUS — current checkpoint · Freshness
 
-## 3.5.4 CANDIDATE — 2026-11-15 (memory line: symbol coverage, content lane, write gate, capped core) · NOT SHIPPED until push + GitHub Release + npm
+## 3.5.4 SHIPPED — 2026-11-15 (memory line: symbol coverage, content lane, write gate, capped core) · commit `92218f90`, tag + GitHub Release `v3.5.4`, npm `3.5.4` (shasum `c3e9462e…`); `release:verify` PASS 8/8 + independent review APPROVED on candidate `0eb75a19…`; `verify-release.mjs --post-publish` PASS
 
 - Index: non-exported functions, arrow consts, class methods, TS interface/type/enum are symbols (`src/index/buildIndex.js`; function coverage under `src/` 32.5 → 99.9%); deterministic content lane for error text (`rankContentLaneFiles`/`scanContentLane` in `src/index/queryIndex.js` ≡ `index/lib/index-core.mjs`; off on the hook path). Gold 67 queries, frozen `scripts/bench/baselines/index-gold-3.5.4.json`: top-1 61.2 → 86.6%, top-3 65.7 → 92.5%, line hit 47.1 → 100%; unexported 8.3 → 100, error string 40 → 90; no group lower. Cost: `symbols.json` 1.06 → 2.32 MB, full build 1.30 → 1.45 s.
 - Memory: `docs/MEMORY.md` = capped core (150 lines / 12 KB) + `docs/memory/*.md` detail; `ukit memory check`; markdown supersession `[id:]`/`[supersedes:]`; twin collapse in recall (−14% output); write gate `memory.writeGate` (`src/core/memory/writeGate.js`: size, secret, near-duplicate, evidence) on `--user add/update`, `v2 promote/stale`, `propose`; episodes for type `episode` need half the query's IDF mass (`EPISODE_MIN_COVERAGE`). Gold 37/38 + 10/10.
