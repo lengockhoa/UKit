@@ -242,6 +242,18 @@ Lấy mô hình của Hindsight (4 loại, nhiều lane, hợp nhất, bằng ch
 | 3.5.4 | Cổng ghi; lõi có trần; observation qua hợp nhất | Ghi thiếu nguồn/trùng bị từ chối; token nạp mỗi session không tăng so với baseline |
 | 3.5.5 | Trang chủ đề; lane vector và rerank `unic-decision` sau cờ | Bật mặc định chỉ khi bộ gold tăng so với 3.5.4 |
 
+### Phần source index ghép vào cùng lộ trình (bổ sung 2026-11-15)
+
+Lộ trình trên chỉ xếp lịch cho memory; phần index của `docs/plans/2026-11-14-memory-index-optimization-plan.md` (mục 1.2, I-a…I-i) chưa có bản nào nhận. Tới 3.5.2 index mới thêm một artifact (`edit-graph.json`); tìm kiếm và xếp hạng chưa đổi. Owner yêu cầu làm đủ, nên phần index đi cùng các bản còn lại:
+
+| Bản | Phần index | Gate |
+|---|---|---|
+| 3.5.3 | Bộ gold index 5 loại truy vấn (symbol export, symbol không export, chuỗi lỗi, path, câu tự nhiên Anh/Việt) + baseline (I-i); công thức điểm: exact symbol áp đảo, cap theo file, IDF, `src/` trên mirror/test, substring chỉ cho token ≥ 3 ký tự (I-c, I-e); rebuild co-change/codegraph khi refresh (I-h) | Top-1 nhóm symbol tăng so với baseline; không loại truy vấn nào giảm |
+| 3.5.4 | Độ phủ symbol: hàm không export, class method, TS interface/type/enum (I-a, hiện 35%); lane nội dung qua `boundedSourceSearch` cho chuỗi lỗi (I-d) | Độ phủ khai báo hàm dưới `src/` tăng, đo lại bằng cùng cách; nhóm chuỗi lỗi của gold tăng; thời gian refresh và kích thước gói trong ngân sách |
+| 3.5.5 | Ngôn ngữ ngoài JS (I-b); port lane + RRF của `src/core/codeintel/retriever.js` vào `index-core.mjs`, phát lane event (I-f) | Fixture đa ngôn ngữ có symbol; gold không giảm ở loại nào so với 3.5.4 |
+
+I-g (inverted index lưu đĩa) chỉ làm khi đo thấy cần ở repo lớn; chưa có số đo nên chưa xếp lịch.
+
 ## 7. Chưa kiểm chứng
 
 - Con số benchmark của Hindsight (chưa mở paper gốc).

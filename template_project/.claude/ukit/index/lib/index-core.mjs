@@ -4,6 +4,12 @@ import crypto from 'node:crypto';
 import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
+// edit-graph.mjs is optional: a partial install must not lose the whole index core.
+let editGraphModule;
+function loadEditGraphModule() {
+  editGraphModule ??= import('../edit-graph.mjs').catch(() => null);
+  return editGraphModule;
+}
 
 // One wall-clock ceiling for the WHOLE discovery phase: both `git ls-files`
 // enumerations AND the non-git fallback walk share this single budget. Every
@@ -599,6 +605,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
       [INDEX_ARTIFACTS.relations]: relations.length,
     },
   });
+  await refreshEditGraph(absoluteRoot, sourceFingerprint.digest, fileRecords, codeFiles, imports, importAliasContext, signal);
 
   return {
     indexDir,
@@ -1192,6 +1199,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     clearIndexArtifactCache(absoluteRoot);
     RELATED_TEST_LOOKUP_CACHE.delete(absoluteRoot);
   }
+  await refreshEditGraph(absoluteRoot, refreshedFingerprint.digest, mergedFileRecords, codeFiles, imports, importAliasContext, signal);
 
   return {
     indexDir,
@@ -3236,6 +3244,23 @@ function areBugIndexSnapshotsEqual(previousSnapshot, nextSnapshot) {
     && previousSnapshot.size === nextSnapshot.size;
 }
 
+// Edit graph (mirror/test/import edges): rebuilt only when missing or its digest
+// differs from the index fingerprint. Never fails the index build.
+async function refreshEditGraph(rootDir, indexDigest, fileRecords, codeFiles, imports, aliasContext, signal) {
+  const graphModule = await loadEditGraphModule();
+  if (!graphModule) return;
+  await graphModule.ensureEditGraph({
+    rootDir,
+    indexDigest,
+    signal,
+    inputs: () => ({
+      files: fileRecords,
+      imports: buildResolvedImportMap(rootDir, imports, new Set(codeFiles.map((f) => f.filePath)), aliasContext),
+      declaredMirrors: IMPACT_MIRROR_PAIRS,
+    }),
+  });
+}
+
 async function writeArtifact(rootDir, artifactName, payload) {
   const artifactPath = getArtifactPath(rootDir, artifactName);
   const temporaryPath = `${artifactPath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -5217,7 +5242,17 @@ export async function resolveImpactContext({
   const callItems = safeItems(callsArtifact);
   const importItems = safeItems(importsArtifact);
   const risk = classifyImpactRisk(normalizedChangedFiles);
-  const mirrorCounterparts = findMirrorCounterparts(normalizedChangedFiles).slice(0, budget.maxMirrors);
+  const graphModule = await loadEditGraphModule();
+  const editGraph = graphModule ? await graphModule.loadEditGraph(absoluteRoot) : null;
+  const mirrorCounterparts = [...findMirrorCounterparts(normalizedChangedFiles)];
+  for (const changed of normalizedChangedFiles) {
+    for (const mirror of graphModule?.neighboursOf(editGraph, changed).mirrors ?? []) {
+      if (!mirrorCounterparts.some((m) => m.filePath === mirror.path && m.source === changed)) {
+        mirrorCounterparts.push({ filePath: mirror.path, reason: `edit-graph ${mirror.kind} mirror`, source: changed });
+      }
+    }
+  }
+  mirrorCounterparts.splice(budget.maxMirrors);
   const changedFileSet = new Set(normalizedChangedFiles);
   const changedSymbolSet = new Set(normalizedChangedSymbols);
   const changedRecords = callItems.filter((item) => {

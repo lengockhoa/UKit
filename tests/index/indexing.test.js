@@ -94,6 +94,7 @@ describe('code index pipeline', () => {
         'archetypes.json',
         'relations.json',
         'analogs.json',
+        'edit-graph.json',
         'meta.json',
       ]));
       expect(artifactRenames.every(([temporaryPath]) => String(temporaryPath).includes('.tmp-'))).toBe(true);
@@ -223,7 +224,8 @@ describe('code index pipeline', () => {
           .filter((name) => name.endsWith('.json'))
           .sort();
 
-        expect(artifactReads).toEqual(['files.json', 'hotspots.json']);
+        // edit-graph.json: the digest check reads the previous graph before rebuilding it.
+        expect(artifactReads).toEqual(['edit-graph.json', 'files.json', 'hotspots.json']);
       } finally {
         readSpy.mockRestore();
       }

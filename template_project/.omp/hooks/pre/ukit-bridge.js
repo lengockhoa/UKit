@@ -74,7 +74,7 @@ export const HOOK_EVENT_MAP = {
   },
   tool_result: {
     'Read|Grep|Glob': ['record-execution.mjs'],
-    'Edit|Write': ['post-edit-verify.sh', 'record-execution.mjs', 'task-watchdog.sh'],
+    'Edit|Write': ['post-edit-verify.sh', 'record-execution.mjs', 'task-watchdog.sh', 'edit-hint.mjs'],
     Bash: ['compress-output.sh', 'record-execution.mjs'],
     // Delegation result: releases the per-task execution claim taken by the pre-call guard.
     'MultiEdit|NotebookEdit|Agent|Task': ['record-execution.mjs'],
@@ -167,6 +167,7 @@ export const ADVISORY_SCRIPTS = new Set([
   'record-execution.sh',
   // TASK-005: record-execution now runs as an .mjs module step (advisory).
   'record-execution.mjs',
+  'edit-hint.mjs',
   'auto-allow-bash.sh',
   'pre-edit-backup.sh',
   'vision-router.sh',

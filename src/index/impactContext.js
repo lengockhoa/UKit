@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { getArtifactPath, INDEX_ARTIFACTS, isLikelyTestFilePath } from './paths.js';
+import { loadEditGraph, neighboursOf } from '../../template_project/.claude/ukit/index/edit-graph.mjs';
 import { classifyImpactRisk, findMirrorCounterparts } from './impactCatalog.js';
 import { inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts } from './relatedTests.js';
 import { importsNeedAliasContext, loadImportAliasContext, resolveImportSpecifier } from './importResolution.js';
@@ -108,7 +109,16 @@ export async function resolveImpactContext({
   const callItems = safeItems(callsArtifact);
   const importItems = safeItems(importsArtifact);
   const risk = classifyImpactRisk(normalizedChangedFiles);
-  const mirrorCounterparts = findMirrorCounterparts(normalizedChangedFiles).slice(0, budget.maxMirrors);
+  const editGraph = await loadEditGraph(absoluteRoot);
+  const mirrorCounterparts = [...findMirrorCounterparts(normalizedChangedFiles)];
+  for (const changed of normalizedChangedFiles) {
+    for (const mirror of neighboursOf(editGraph, changed).mirrors) {
+      if (!mirrorCounterparts.some((m) => m.filePath === mirror.path && m.source === changed)) {
+        mirrorCounterparts.push({ filePath: mirror.path, reason: `edit-graph ${mirror.kind} mirror`, source: changed });
+      }
+    }
+  }
+  mirrorCounterparts.splice(budget.maxMirrors);
 
   const changedFileSet = new Set(normalizedChangedFiles);
   const changedSymbolSet = new Set(normalizedChangedSymbols);

@@ -45,7 +45,7 @@
 <!-- RULE: IDX-02 -->
 2. Open only the **top 1-3 suspect files first**, then widen — `outline:` jumps to `Read(file, offset=<line>)`.
 <!-- RULE: IDX-03 -->
-   The outline locates code, not behaviour — **code you are about to change must still be read**. Analog/reuse → `resolve-context`; non-code lanes skip.
+   The outline locates code, not behaviour — **code you are about to change must still be read**. Analog/reuse → `resolve-context`; non-code lanes skip. No edit hooks (Codex)? `resolve-context --target <file>` before editing lists its mirror, tests, attached memory.
 
 ## Automatic Skill Activation (mandatory)
 <!-- RULE: SKILL-01 -->

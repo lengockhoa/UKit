@@ -77,6 +77,7 @@ const EXPECTED = {
     ['post-edit-verify.sh', 8],
     ['record-execution.mjs', 8],
     ['task-watchdog.sh', 8],
+    ['edit-hint.mjs', 8],
   ],
   'PostToolUse/Bash': [
     ['compress-output.sh', 12],

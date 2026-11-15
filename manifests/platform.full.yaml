@@ -1322,6 +1322,19 @@ items:
     packs:
       - core
 
+  # 3.5.2 WP-C: advisory PostToolUse Edit|Write module step (edit-graph hint).
+  - id: hook-edit-hint-module
+    type: hook
+    sourceTemplate: .claude/hooks/edit-hint.mjs
+    targetPath: .claude/hooks/edit-hint.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-completion-gate
     type: hook
     sourceTemplate: .claude/hooks/completion-gate.sh
@@ -1856,6 +1869,16 @@ items:
     requires:
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-edit-graph-script
+    type: config
+    sourceTemplate: .claude/ukit/index/edit-graph.mjs
+    targetPath: .claude/ukit/index/edit-graph.mjs
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

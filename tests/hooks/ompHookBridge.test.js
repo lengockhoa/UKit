@@ -1067,6 +1067,8 @@ describe('classification tables', () => {
       'record-execution.sh',
       // TASK-005: record-execution now runs as an .mjs module step (advisory).
       'record-execution.mjs',
+      // 3.5.2 WP-C: edit-graph hint module step (advisory).
+      'edit-hint.mjs',
       // BUG-C21-16: shipped-but-unregistered dead gate; advisory PreToolUse Bash hook.
       'verification-guard.sh',
       // TASK-002 (cycle 45): session_stop → session-episode.sh, advisory.

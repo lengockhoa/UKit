@@ -239,14 +239,17 @@ async function main() {
   }
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   const runtimeConfig = await readRuntimeSafePatchConfig(projectRoot);
-  const result = await verifyPostEdit({
-    projectRoot,
-    payload: parseJsonInput(await readStdin(), {}),
-  });
+  const payload = parseJsonInput(await readStdin(), {});
+  const result = await verifyPostEdit({ projectRoot, payload });
   if (json) {
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } else if (result.status === 'ok') {
-    process.stdout.write(`[ukit-safe-patch] ${result.message}\n`);
+    // A plain-text line would make the chain's merged stdout invalid JSON and Claude Code
+    // would drop a later step's additionalContext (edit-hint). omp's bridge appends step
+    // stdout verbatim to the tool result, so omp keeps the plain line.
+    const line = `[ukit-safe-patch] ${result.message}`;
+    if (payload?.ukit_harness === 'omp' || process.env.UKIT_HARNESS === 'omp') process.stdout.write(`${line}\n`);
+    else emitSystemMessage(line);
   } else if (result.status === 'advisory') {
     process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
     process.stderr.write('[ukit-safe-patch] handoff authoring advisory — change is already written; continue updating docs/AI_HANDOFF/.\n');

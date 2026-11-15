@@ -62,11 +62,28 @@ if (!intent && !targetFile) {
   }
 
   await printContextResult(result, { rootDir, showOutline });
+  if (targetFile) await printEditHint({ rootDir, targetFile, intent });
 }
 
 catch (error) {
   console.error(error && error.message ? error.message : error);
   process.exit(1);
+}
+
+// Computed after (never inside) the result cache so memory edits are never stale.
+async function printEditHint({ rootDir, targetFile, intent }) {
+  try {
+    const { editHintFor } = await import('../runtime/memory-lanes.mjs');
+    let target = targetFile;
+    if (path.isAbsolute(target)) {
+      target = path.relative(path.resolve(rootDir), target).split(path.sep).join('/');
+      if (!target || target.startsWith('..') || path.isAbsolute(target)) return; // outside the project: silent
+    }
+    const hint = await editHintFor({ projectRoot: rootDir, target, query: intent });
+    if (hint.text) console.log(hint.text);
+  } catch {
+    // Hints are advisory; never fail the helper.
+  }
 }
 
 async function ensureFreshIndex({ rootDir, logPrefix }) {

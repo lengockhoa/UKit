@@ -11,6 +11,8 @@ import { withAsyncLock } from '../../template_project/.claude/ukit/runtime/async
 
 import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, isLikelyTestFilePath, normalizeRelative } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContextState, resolveImportSpecifier } from './importResolution.js';
+import { ensureEditGraph } from '../../template_project/.claude/ukit/index/edit-graph.mjs';
+import { MIRROR_PAIRS } from './impactCatalog.js';
 import { clearIndexArtifactCache } from './queryIndex.js';
 import { clearRelatedTestArtifactCache } from './relatedTests.js';
 
@@ -582,6 +584,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
       [INDEX_ARTIFACTS.relations]: relations.length,
     },
   });
+  await refreshEditGraph(absoluteRoot, sourceFingerprint.digest, fileRecords, codeFiles, imports, importAliasContext, signal);
   const preservedRuntimeCaches = canReuseFilesArtifact
     && canReuseAllParsedArtifacts
     && canReuseTestsMap
@@ -1241,6 +1244,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     clearIndexArtifactCache(absoluteRoot);
     clearRelatedTestArtifactCache(absoluteRoot);
   }
+  await refreshEditGraph(absoluteRoot, refreshedFingerprint.digest, mergedFileRecords, codeFiles, imports, importAliasContext, signal);
 
   return {
     indexDir,
@@ -2571,6 +2575,24 @@ function areSourceFingerprintsEqual(previousFingerprint, nextFingerprint) {
   return previousFingerprint?.fileCount === nextFingerprint?.fileCount
     && previousFingerprint?.newestMtimeMs === nextFingerprint?.newestMtimeMs
     && previousFingerprint?.digest === nextFingerprint?.digest;
+}
+
+// Edit graph (mirror/test/import edges): rebuilt only when missing or its digest
+// differs from the index fingerprint. Never fails the index build.
+async function refreshEditGraph(rootDir, indexDigest, fileRecords, codeFiles, imports, aliasContext, signal) {
+  await ensureEditGraph({
+    rootDir,
+    indexDigest,
+    signal,
+    inputs: () => {
+      const resolved = buildResolvedImportMap(rootDir, imports, new Set(codeFiles.map((f) => f.filePath)), aliasContext);
+      return {
+        files: fileRecords,
+        imports: resolved,
+        declaredMirrors: MIRROR_PAIRS,
+      };
+    },
+  });
 }
 
 async function writeArtifact(rootDir, artifactName, payload) {

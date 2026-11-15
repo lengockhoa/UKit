@@ -170,8 +170,29 @@ function splitTopLevelJsonObjects(text) {
 
 function coalesceJsonStdout(text) {
   if (typeof text !== 'string' || text.length === 0) return text;
-  const docs = splitTopLevelJsonObjects(text);
-  if (!docs || docs.length < 2) return text;
+  const split = splitTopLevelJsonObjects(text);
+  // Mixed stream: single-line JSON documents plus plain text lines. Only when every
+  // JSON line is PostToolUse context-only (and at least one exists) is the text folded
+  // into the document's additionalContext; anything else (deny + log line) stays byte-exact.
+  let plain = [];
+  let docs = split;
+  if (!split) {
+    docs = [];
+    for (const line of text.split('\n')) {
+      if (!line.trim()) continue;
+      let obj = null;
+      if (line.trimStart().startsWith('{')) { try { obj = JSON.parse(line); } catch { obj = null; } }
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) docs.push(obj); else plain.push(line.trim());
+    }
+    // A pretty-printed JSON fragment is not a log line: leave the stream untouched.
+    // Bracketed log prefixes such as "[ukit-safe-patch] OK" stay plain text.
+    if (plain.some((l) => /^[{}[\]],?$/.test(l) || l.startsWith('{') || /^"[^"]*"\s*(:|,?$)/.test(l))) return text;
+    const verdictFree = (d) => !('decision' in d) && d.continue !== false && !('stopReason' in d)
+      && (!d.hookSpecificOutput || (d.hookSpecificOutput.hookEventName === 'PostToolUse'
+        && !('permissionDecision' in d.hookSpecificOutput) && !('decision' in d.hookSpecificOutput)));
+    if (!plain.length || !docs.some((d) => d.hookSpecificOutput) || !docs.every(verdictFree)) return text;
+  }
+  if (!docs || (docs.length < 2 && !plain.length)) return text;
   const merged = {};
   const messages = [];
   for (const d of docs) {
@@ -180,11 +201,24 @@ function coalesceJsonStdout(text) {
         if (typeof value === 'string' && value) messages.push(value);
         continue;
       }
+      if (key === 'hookSpecificOutput' && value && typeof value === 'object' && merged.hookSpecificOutput
+        && typeof merged.hookSpecificOutput === 'object') {
+        // Two steps may each carry context: join with a newline, never let the later win.
+        const prev = merged.hookSpecificOutput;
+        const joined = [prev.additionalContext, value.additionalContext].filter((t) => typeof t === 'string' && t);
+        merged.hookSpecificOutput = { ...prev, ...value, ...(joined.length ? { additionalContext: joined.join('\n') } : {}) };
+        continue;
+      }
       if (key === 'continue' && merged.continue === false) continue;
       if (key === 'decision' && merged.decision === 'block') continue;
       if (key === 'reason' && merged.decision === 'block' && d.decision !== 'block') continue;
       merged[key] = value;
     }
+  }
+  if (plain.length) {
+    // Plain lines are trimmed and placed before the documents' context (original order/indentation not preserved).
+    const h = merged.hookSpecificOutput;
+    h.additionalContext = [...plain, h.additionalContext].filter((t) => typeof t === 'string' && t).join('\n');
   }
   if (messages.length) merged.systemMessage = messages.join('\n');
   return `${JSON.stringify(merged)}\n`;
@@ -195,13 +229,37 @@ function coalesceJsonStdout(text) {
 // enough — a child killed mid-write can carry the marker in a truncated
 // capture, and calling that a decision would exempt a genuinely-skipped gate
 // from the fail-closed verdict. A real decision is a clean exit-0 verdict.
+// WP-C: behaviour is exactly as at HEAD (any clean marker-carrying entry owns
+// stdout) except for ONE shape: stdout whose every document parses and is a
+// PostToolUse context-only `hookSpecificOutput` (additionalContext, no
+// permissionDecision/decision). That is advisory context, not a verdict, and
+// must merge with other steps' output instead of ending the chain.
+function isPostToolUseContextOnly(stdout) {
+  const docs = typeof stdout === 'string' ? splitTopLevelJsonObjects(stdout) : null;
+  return Boolean(docs) && docs.length > 0 && docs.every((d) => {
+    const h = d?.hookSpecificOutput;
+    return h && typeof h === 'object' && h.hookEventName === 'PostToolUse'
+      && !('permissionDecision' in h) && !('decision' in h)
+      && !('decision' in d) && d.continue !== false && !('stopReason' in d);
+  });
+}
+
 function emitsPermissionDecision(entry) {
   return Boolean(entry)
     && !entry.killed
     && entry.code === 0
     && entry.failureKind === 'ok'
     && typeof entry.stdout === 'string'
-    && entry.stdout.includes('"hookSpecificOutput"');
+    && entry.stdout.includes('"hookSpecificOutput"')
+    && !isPostToolUseContextOnly(entry.stdout);
+}
+
+// Emit-time owner lookup: HEAD's loose marker lookup, skipping only a CLEAN
+// PostToolUse context-only entry; unclean marker-carrying entries stay candidates.
+function isDecisionOwnerCandidate(r) {
+  if (!r || typeof r.stdout !== 'string' || !r.stdout.includes('"hookSpecificOutput"')) return false;
+  const clean = !r.killed && r.code === 0 && r.failureKind === 'ok';
+  return !(clean && isPostToolUseContextOnly(r.stdout));
 }
 
 function recordTiming(projectRoot, payload, timing) {
@@ -786,8 +844,7 @@ try {
     // non-zero decision emitter stays routed through the code-2/fail-closed
     // paths below, per SPEC §FR-001); the strict predicate decides whether that
     // entry may claim stdout outright.
-    const decisionResult = chain.results.find((r) =>
-      typeof r.stdout === 'string' && r.stdout.includes('"hookSpecificOutput"'));
+    const decisionResult = chain.results.find(isDecisionOwnerCandidate);
     const decisionOwnsVerdict = emitsPermissionDecision(decisionResult);
     const last = decisionResult ?? chain.results[chain.results.length - 1];
 
