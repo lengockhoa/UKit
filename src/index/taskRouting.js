@@ -1017,7 +1017,9 @@ function isInformationalPrompt({
   }
   // C85-019: consult-shape also overrides the vocabulary vetoes — the
   // mutation/debug/lỗi words are the question's SUBJECT, not the ask.
-  const implementWords = /(?<![A-Za-z0-9_])(implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|build|chạy|cài)(?![A-Za-z0-9_])/.test(raw);
+  // chạy/tạo/cài are judged by the shared position rule (ambiguousVerbOrder), not by bare presence.
+  const implementWords = /(?<![A-Za-z0-9_])(implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|xóa|đổi|thay thế|cập nhật|viết|build)(?![A-Za-z0-9_])/.test(softenEnglishNouns(raw))
+    || ambiguousVerbOrder(raw);
   if (implementWords && !consultShape) return false;
   const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
   if (investigationWords && !consultShape) return false;
@@ -1211,7 +1213,51 @@ export function classifyAdvisorRequest({ promptText = '', commandText = '' } = {
 // folding, so "Cái này là gì, tại sao…" is not read as an install order (3.4.81 telemetry audit).
 function maskTonedNonVerbs(text = '') {
   return String(text ?? '').normalize('NFC')
-    .replace(/(?<![\p{L}\p{N}_])(?:cái|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
+    .replace(/(?<![\p{L}\p{N}_])(?:cái|cải|cãi|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
+}
+// Position rule for the closed set of verbs that tone-fold onto an order verb but are ordinary
+// aspect/nominal words in progress talk: ch\u1ea1y (run / is running), t\u1ea1o (create / the creation of),
+// c\u1ea3i/c\u00e0i (improve / install). Input is folded (accent-free, lowercase) text. A verb is an ORDER when it
+// has an object or an imperative particle; it is NOT an order after a nominaliser/preposition/copula/
+// aspect marker (PREV = cua, viec, su, khi, dang) or when only a stative/degree complement follows
+// (co ve + lau, mai, hoai, cham, nhanh, xong, roi, duoc, qua, rat, hoi, ne, then end of clause or a conjunction).
+// Imperative particles (di, luon, ngay, giup, gium, ho, nhe) within 3 tokens always keep it an order.
+// Non-orders become " _ "; orders are untouched. English: a mutation word right after a determiner/possessive is
+// a noun ("the build"), unless a light verb stands before the determiner ("do the build", "finish that update").
+// Destructive verbs (x\u00f3a, delete, drop, reset) are deliberately not in this set.
+// Three copies (taskRouting.js, route-task.mjs, skill-router.sh) \u2014 keep them identical.
+function softenEnglishNouns(text = '') {
+  return String(text).replace(/(?<!\b(?:do|does|doing|perform|finish|complete|handle|start|get|try)\s+)\b(the|a|an|any|this|that|these|those|my|our|your|its|their|his|her)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|rename|change|write|build|make|install|run|deploy|execute|edit)\b/gi, '$1 _ ');
+}
+function softenAmbiguousVerbs(folded = '') {
+  const PREV = new Set(['cua', 'viec', 'su', 'khi', 'dang']);
+  const PARTICLE = new Set(['di', 'luon', 'ngay', 'giup', 'gium', 'ho', 'nhe']);
+  const COMPLEMENT = new Set(['lau', 'mai', 'hoai', 'cham', 'nhanh', 'xong', 'roi', 'duoc', 'qua', 'rat', 'hoi', 'ne']);
+  const CONJ = new Set(['ma', 'nhung', 'va', 'thi', 'hay', 'nen', 'khong', 'chua', 'but', 'and', 'so']);
+  // Each occurrence is judged on its own (a clause can hold several: "tạo ra Ukit là cải tiến ...").
+  // English: a mutation token right after a determiner/possessive is a noun ("the build", "my fix"), never an
+  // order. Only that token is softened, so "run the build" / "fix the build" still order through the verb.
+  // delete/remove are never softened.
+  return softenEnglishNouns(folded).replace(/\b(chay|tao|cai)\b/g, (match, verb, offset, whole) => {
+    const prev = whole.slice(0, offset).trimEnd().split(/\s+/).pop() || '';
+    const tokens = (whole.slice(offset + match.length).split(/[.,;!?\n]/)[0] || '').split(/\s+/).filter(Boolean);
+    if (tokens.slice(0, 3).some((token) => PARTICLE.has(token))) return match;
+    if (PREV.has(prev)) return ' _ ';
+    let index = 0;
+    let consumed = 0;
+    while (index < tokens.length) {
+      if (tokens[index] === 'co' && tokens[index + 1] === 've') { index += 2; consumed += 1; continue; }
+      if (COMPLEMENT.has(tokens[index])) { index += 1; consumed += 1; continue; }
+      break;
+    }
+    if (consumed > 0 && (index >= tokens.length || CONJ.has(tokens[index]))) return ' _ ';
+    return match;
+  });
+}
+// The shared predicate: does any ambiguous verb in this text still stand as an order?
+function ambiguousVerbOrder(text = '') {
+  const folded = maskTonedNonVerbs(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
+  return /\b(?:chay|tao|cai)\b/.test(softenAmbiguousVerbs(folded));
 }
 function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
   const folded = `${maskTonedNonVerbs(promptText)}\n${commandText ?? ''}`
@@ -1219,7 +1265,7 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\u0111/g, 'd');
-  const trimmed = folded.trim();
+  const trimmed = softenAmbiguousVerbs(folded.trim());
   if (!trimmed) return false;
   // C85-019c: clause strips must stop BEFORE a conjunction-joined imperative
   // — "giữ nguyên header và sửa lỗi login" keeps 'và sửa lỗi' as a surviving

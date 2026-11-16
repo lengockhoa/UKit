@@ -201,6 +201,11 @@ const GENERIC_STOPWORDS = new Set([
   'neu', 'nhung', 'nua', 'roi', 'toi', 'tren', 'truoc', 'va', 'voi',
 ]);
 const VIETNAMESE_PHRASE_ALIASES = [
+  // Bigrams only: the unigrams "trien"/"khai" also fold "tiến triển" (progress) / "khai" in unrelated
+  // words onto implement/build/ship, which selected the delivery skill for progress questions (3.5.8).
+  { regex: /\btrien khai\b/gu, expansions: ['implement', 'deploy', 'ship'] },
+  { regex: /\bphat trien\b/gu, expansions: ['develop', 'build'] },
+  { regex: /\bkhai bao\b/gu, expansions: ['declare'] },
   { regex: /\bbo nho dem\b/gu, expansions: ['cache'] },
   { regex: /\bduong dan\b/gu, expansions: ['route', 'path'] },
   { regex: /\bxac thuc\b/gu, expansions: ['auth', 'authentication'] },
@@ -272,8 +277,6 @@ const VIETNAMESE_TOKEN_ALIASES = new Map([
   ['component', ['component']],
   ['test', ['test', 'testing']],
   ['soat', ['review', 'audit']],
-  ['trien', ['implement', 'build', 'ship']],
-  ['khai', ['implement', 'build', 'ship']],
   ['kho', ['store', 'storage']],
   ['ghi', ['write', 'record']],
   ['doc', ['read']],

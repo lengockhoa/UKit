@@ -3109,7 +3109,9 @@ function applyTaskSemantics(contract, semantic) {
         return false;
       }
     }
-    const implementWords = /(?<![A-Za-z0-9_])(implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|build|chạy|cài)(?![A-Za-z0-9_])/.test(raw);
+    // chạy/tạo/cài are judged by the shared position rule (ambiguousVerbOrder), not by bare presence.
+    const implementWords = /(?<![A-Za-z0-9_])(implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|xóa|đổi|thay thế|cập nhật|viết|build)(?![A-Za-z0-9_])/.test(softenEnglishNouns(raw))
+      || ambiguousVerbOrder(raw);
     if (implementWords && !consultShape) return false;
     const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
     if (investigationWords && !consultShape) return false;
@@ -3229,7 +3231,51 @@ function applyTaskSemantics(contract, semantic) {
   // folding, so "Cái này là gì, tại sao…" is not read as an install order (3.4.81 telemetry audit).
   function maskTonedNonVerbs(text = '') {
     return String(text ?? '').normalize('NFC')
-      .replace(/(?<![\p{L}\p{N}_])(?:cái|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
+      .replace(/(?<![\p{L}\p{N}_])(?:cái|cải|cãi|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
+  }
+  // Position rule for the closed set of verbs that tone-fold onto an order verb but are ordinary
+  // aspect/nominal words in progress talk: ch\u1ea1y (run / is running), t\u1ea1o (create / the creation of),
+  // c\u1ea3i/c\u00e0i (improve / install). Input is folded (accent-free, lowercase) text. A verb is an ORDER when it
+  // has an object or an imperative particle; it is NOT an order after a nominaliser/preposition/copula/
+  // aspect marker (PREV = cua, viec, su, khi, dang) or when only a stative/degree complement follows
+  // (co ve + lau, mai, hoai, cham, nhanh, xong, roi, duoc, qua, rat, hoi, ne, then end of clause or a conjunction).
+  // Imperative particles (di, luon, ngay, giup, gium, ho, nhe) within 3 tokens always keep it an order.
+  // Non-orders become " _ "; orders are untouched. English: a mutation word right after a determiner/possessive is
+  // a noun ("the build"), unless a light verb stands before the determiner ("do the build", "finish that update").
+  // Destructive verbs (x\u00f3a, delete, drop, reset) are deliberately not in this set.
+  // Three copies (taskRouting.js, route-task.mjs, skill-router.sh) \u2014 keep them identical.
+  function softenEnglishNouns(text = '') {
+    return String(text).replace(/(?<!\b(?:do|does|doing|perform|finish|complete|handle|start|get|try)\s+)\b(the|a|an|any|this|that|these|those|my|our|your|its|their|his|her)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|rename|change|write|build|make|install|run|deploy|execute|edit)\b/gi, '$1 _ ');
+  }
+  function softenAmbiguousVerbs(folded = '') {
+    const PREV = new Set(['cua', 'viec', 'su', 'khi', 'dang']);
+    const PARTICLE = new Set(['di', 'luon', 'ngay', 'giup', 'gium', 'ho', 'nhe']);
+    const COMPLEMENT = new Set(['lau', 'mai', 'hoai', 'cham', 'nhanh', 'xong', 'roi', 'duoc', 'qua', 'rat', 'hoi', 'ne']);
+    const CONJ = new Set(['ma', 'nhung', 'va', 'thi', 'hay', 'nen', 'khong', 'chua', 'but', 'and', 'so']);
+    // Each occurrence is judged on its own (a clause can hold several: "tạo ra Ukit là cải tiến ...").
+    // English: a mutation token right after a determiner/possessive is a noun ("the build", "my fix"), never an
+    // order. Only that token is softened, so "run the build" / "fix the build" still order through the verb.
+    // delete/remove are never softened.
+    return softenEnglishNouns(folded).replace(/\b(chay|tao|cai)\b/g, (match, verb, offset, whole) => {
+      const prev = whole.slice(0, offset).trimEnd().split(/\s+/).pop() || '';
+      const tokens = (whole.slice(offset + match.length).split(/[.,;!?\n]/)[0] || '').split(/\s+/).filter(Boolean);
+      if (tokens.slice(0, 3).some((token) => PARTICLE.has(token))) return match;
+      if (PREV.has(prev)) return ' _ ';
+      let index = 0;
+      let consumed = 0;
+      while (index < tokens.length) {
+        if (tokens[index] === 'co' && tokens[index + 1] === 've') { index += 2; consumed += 1; continue; }
+        if (COMPLEMENT.has(tokens[index])) { index += 1; consumed += 1; continue; }
+        break;
+      }
+      if (consumed > 0 && (index >= tokens.length || CONJ.has(tokens[index]))) return ' _ ';
+      return match;
+    });
+  }
+  // The shared predicate: does any ambiguous verb in this text still stand as an order?
+  function ambiguousVerbOrder(text = '') {
+    const folded = maskTonedNonVerbs(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
+    return /\b(?:chay|tao|cai)\b/.test(softenAmbiguousVerbs(folded));
   }
   function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     const folded = `${publicationScope(maskTonedNonVerbs(promptText)).text}\n${commandText ?? ''}`
@@ -3237,7 +3283,7 @@ function applyTaskSemantics(contract, semantic) {
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/\u0111/g, 'd');
-    const trimmed = folded.trim();
+    const trimmed = softenAmbiguousVerbs(folded.trim());
     if (!trimmed) return false;
     if (ordersPublication(promptText)) return true;
     if (!String(commandText ?? '').trim() && (declaredReadOnly(promptText, classifyTaskSemantics({ promptText }).releasePolicy)
@@ -3465,7 +3511,6 @@ function applyTaskSemantics(contract, semantic) {
     // it with hasMutationOrder keeps "sửa file cho tôi?" mutating while
     // "lỗi này chưa nhỉ" / "should I fix the hook?" consult. A targetFile
     // still vetoes.
-    const consultationImplementWords = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|chạy|cài)(?![A-Za-z0-9_])/.test(trimmedPromptText);
     const consultationOnlySignal = questionShapedPrompt
       && !hasMutationOrder({ promptText, commandText })
       && !targetFile;
@@ -4760,7 +4805,7 @@ function applyTaskSemantics(contract, semantic) {
       // its own: mutationOrder recomputed from a file path / the word "continue" / guidance
       // wording says nothing about what the user ordered, so the original prompt's stamp
       // stays authoritative.
-      if ((!extractPrompt(payload) || continuationPrompt || systemOriginTurn || guidanceTurn) && typeof previous.routingContext.mutationOrder === 'boolean') {
+      if ((!extractPrompt(payload) || continuationPrompt || embeddedContinuationPrompt || systemOriginTurn || guidanceTurn) && typeof previous.routingContext.mutationOrder === 'boolean') {
         persisted.routingContext.mutationOrder = previous.routingContext.mutationOrder;
       }
     }
@@ -5443,7 +5488,45 @@ function applyTaskSemantics(contract, semantic) {
     const owned = targets(previous.routingContext?.lastExplicitUserPromptText);
     return wanted.size > 0 && [...wanted].every((target) => owned.has(target));
   })();
-  const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || handoffExpansion || continuationPrompt || ownerResumeTurn || systemOriginTurn || guidanceTurn));
+  // Clause-level continuation ("nếu có tiến triển thì tiếp tục làm", "tiếp tục. không dừng, nhớ check ..."):
+  // at least one clause is a bare continuation (optionally behind a conditional head) and EVERY other
+  // clause is a non-order by the same predicate that stamps mutationOrder. It binds only to a LIVE contract
+  // of this session (never to suspendedContract: only the whole-string explicit continuation restores that),
+  // mints nothing when there is none, and never overrides an owner STOP. Any ordering clause -> fresh task.
+  const embeddedContinuationPrompt = (() => {
+    if (explicitContinuationPrompt || payload.tool_name || ownerControlTurn || !sessionId || !previous.taskInstanceId) return false;
+    if (!previous.routeSummary?.executionContract?.completionEvidence?.length || previous.routeSummary.executionContract.statusReport) return false;
+    const raw = extractPrompt(payload);
+    if (!raw.trim() || raw.length > 1200) return false;
+    const fold = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}+/gu, '').replace(/đ/gi, 'd').toLowerCase();
+    const CONT ='(?:continue|resume|keep going|go on|proceed|tiep tuc|lam tiep)(?:\\s+(?:lam|viec|di|nhe|nao|nua|a|ha|please|pls|now|then|it|that|going|on|working))*';
+    // Group 1 = the conditional head. A head that itself carries an order ("neu xong thi sua ham login roi
+    // tiep tuc") is not a bare continuation: the head is checked WITHOUT the conditional strip hasMutationOrder applies.
+    const bare = new RegExp(`^(?:(?:neu|if|khi|when)\\s+(.{1,80}?)\\s+(?:(?:thi|then)\\s+)?)?${CONT}\\s*$`);
+    const clauses = raw.split(/[.!?;\n,]+/).map((clause) => clause.trim()).filter(Boolean);
+    if (clauses.length < 2 && !clauses.some((clause) => !new RegExp(`^${CONT}\\s*$`).test(fold(clause)) && bare.test(fold(clause)))) return false;
+    let continuation = false;
+    // Any mutation verb in the head disqualifies it (hasMutationOrder would strip a conditional tail, and reads
+    // "xong thi sua ham login roi" as already done). Ambiguous verbs go through the same position rule.
+    // The head is a CONDITION only: a consequent inside it ("thi ..."/"then ...") is an action riding the old task,
+    // and publication/operation verbs (push, commit, publish, release, merge, tag, restart) count as orders too.
+    const HEAD_VERB = /\b(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|push|commit|publish|release|merge|tag|rebase|restart|sua|them|tao|xoa|doi|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh|dang\s+len)\b/;
+    // ONE predicate for "this text carries an order": a mutation order, a publication order, or an operation verb.
+    // It judges the head AND every non-continuation clause (a plain "push luon" is OPERATIONAL, not a bare continuation).
+    const OP_VERB = /\b(?:push|commit|publish|release|merge|tag|rebase|restart|dang\s+len)\b/;
+    const carriesOrder = (text) => hasMutationOrder({ promptText: text, commandText: '' }) || ordersPublication(text) || OP_VERB.test(softenAmbiguousVerbs(fold(text)));
+    for (const clause of clauses) {
+      const match = bare.exec(fold(maskTonedNonVerbs(clause)));
+      if (match) {
+        if (match[1] && (/\b(?:thi|then)\b/.test(match[1]) || HEAD_VERB.test(softenAmbiguousVerbs(match[1])) || carriesOrder(match[1]))) return false;
+        continuation = true;
+        continue;
+      }
+      if (carriesOrder(clause)) return false;
+    }
+    return continuation && !carriesOrder(raw);
+  })();
+  const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || handoffExpansion || continuationPrompt || embeddedContinuationPrompt || ownerResumeTurn || systemOriginTurn || guidanceTurn));
   // An owner prompt that explicitly resumes the previous checkpoint (names its background job id or commit)
   // still mints a fresh task id - the contract may legitimately differ (e.g. a new deploy authorization) -
   // but records a bounded single-hop predecessor link so the ledger can reconcile current evidence. A
