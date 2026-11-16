@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/hooks
-<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=b1982e1a40521da9d9e62d870afb0cfd9d669cbe files=32 -->
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=75bed583b6282c3e60bac5addf29b638cccfab4b files=32 -->
 
 Generated skeleton for `template_project/.claude/hooks` (32 files, built 2026-11-16). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
 

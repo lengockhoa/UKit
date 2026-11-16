@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:d6e1871415baca9b7f91df143a2b94b100191b6d5c87795660a20a2718c3be7c';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:02b15877348961e92a6d682beeb94b0dde7e116fb2b2ba9b5c419147772732f8';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -23,7 +23,24 @@ export function compareSemanticContracts({ stored, fresh, previousIdentity, iden
 }
 const foldIntent = (text) => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
+// The analysers are pure functions of their arguments but one hook run asks the same question about the same
+// prompt dozens of times. Memoise per exact input (bounded, insertion-order eviction) and hand every caller its
+// own structuredClone, so no caller can mutate the cache or another caller's result.
+const SEMANTIC_MEMO_LIMIT = 16;
+const memoCloned = (cache, key, compute) => {
+  const hit = cache.get(key);
+  if (hit !== undefined) return structuredClone(hit);
+  const value = compute();
+  if (cache.size >= SEMANTIC_MEMO_LIMIT) cache.delete(cache.keys().next().value);
+  cache.set(key, structuredClone(value));
+  return value;
+};
+const analyzeMemo = new Map();
 export function analyzeTaskIntent({ promptText = '', targetFile = '', taskInstanceId = null, sessionId = null } = {}) {
+  return memoCloned(analyzeMemo, JSON.stringify([String(promptText), targetFile, taskInstanceId, sessionId]),
+    () => analyzeTaskIntentUncached({ promptText, targetFile, taskInstanceId, sessionId }));
+}
+function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInstanceId = null, sessionId = null } = {}) {
   const original = String(promptText);
   const spans = [];
   let fence = null;
@@ -212,7 +229,11 @@ function classifyProhibitionItem(item, authorized, proper) {
   return null;
 }
 
+const scopeMemo = new Map();
 export function publicationScope(promptText = '') {
+  return memoCloned(scopeMemo, String(promptText), () => publicationScopeUncached(promptText));
+}
+function publicationScopeUncached(promptText = '') {
   const plain = String(promptText).normalize('NFC')
     .replace(/\bdùng\b/giu, 'su dung').replace(/đừng/giu, 'khong')
     .replace(/(^|[\n;.]\s*)([ \t]*(?:[-*+•]|\d+[.)])?[ \t]*)dung(?=\s+(?:publish|release|npm|git|run|fix|sua)\b)/gi, '$1$2khong')
@@ -541,20 +562,24 @@ const OWNER_CONTROL_TASK_LEAD = /^(?:(?:and\s+)?then|also|afterwards?|after that
 // by "all its words are in a set", and no script is exempt: text in any alphabet that matches no form is an
 // order. Any doubt returns false (a real bug order keeps its full evidence duty; a wrong release is the worse
 // error). Global rejects first: concrete referent (path/identifier/quote/version/URL/exit code), a symptom
-// statement, a deictic aimed at a present defect, no policy marker anywhere. Clause forms (folded text):
+// statement, a deictic aimed at a present defect, no policy marker anywhere. The splitter (SP_CLAUSE_SPLIT)
+// cuts on punctuation/newline ONLY and never contains a letter, so no connector word is dropped unjudged;
+// "và" exists only inside form RC. Clause forms (judged on raw NFC text, accents exact, see below):
 //   F1  MARK                                   a marker phrase alone ("luôn nhớ", "from now on", "nguyên tắc của tôi")
 //   R1  [MARK] (có|thấy|gặp|phát hiện) DEF (là|thì) [phải|luôn] FIX ADV*
 //   R2  [MARK] mọi DEF [là|đều] phải FIX ADV*
 //   R3  [MARK] (any|every|each|all) DEF (must|should|shall|needs to|has to|gets) [be] FIX ADV*
 //   R4  [MARK] bare-plural-DEF (must|should|shall|get) [be] FIX ADV*
 //   R5  [MARK] no DEF [luôn] [là (tiêu chí|nguyên tắc|quy tắc|quan điểm) [của tôi]]       (nominal slogan)
+//   RC  (R1|R2|R3|R4) và R6                                                              (rule và purpose)
 //   R6  [phải] [tận root cause] để không (tái hiện|xảy ra|lặp lại) DEF nữa                 (purpose)
-//   F3  [MARK] [vẫn] là phải FIX ADV*                 (the rule, no defect word, no scope word anywhere)
+//   F3  MARK [vẫn] là phải FIX ADV*                   (marker REQUIRED; no defect word, no scope word anywhere)
 //   F3p quan điểm của tôi [lần chạy này] vẫn là phải FIX ADV*                           (owner's exact opening)
 //   F4  fix [trên ukit] không phải chỉ để pass [thôi] [đâu]                              (negated purpose)
-//   F5  one fixed adverb phrase ("ngay lập tức", "at its root cause", "immediately", ...)
+//   F5  one fixed adverb phrase [nhé], or "nhé" alone ("ngay lập tức", "at its root cause", ...); reachable only after punctuation
 //   V1/V2/V3 three enumerated product-rationale sentences ("ukit là sản phẩm tôi sử dụng hỗ trợ rất nhiều sản phẩm khác" ...)
-// ADV* is a closed run of adverbs (ngay, lập, tức, triệt, để, luôn, tận, gốc, immediately, right away, ...).
+// ADV* is ONE closed whole-phrase adverb (SP_PHRASE: "ngay lập tức", "triệt để", "at its root cause", ...),
+// optionally followed by "nhé"; never a run of loose words.
 // ACCENTS ARE NEVER FOLDED BEFORE MATCHING. The grammar is written once, in canonical accented spelling; spw()
 // compiles each Vietnamese word to an exact alternation of (its fully unaccented form | its ONE canonical
 // spelling). So "lập" and "lắp"/"lấp"/"lặp", "để" and "đè"/"đẻ", "thấy" and "thay"/"thầy", "nữa" and "nửa" are
@@ -660,7 +685,9 @@ export function isPeerMessagePrompt(promptText = '') {
 
 export function classifyOwnerControl(promptText = '') {
   const raw = String(promptText ?? '').normalize('NFC').trim();
-  if (!raw || OWNER_CONTROL_HOOK_TEXT.test(raw) || isPeerMessagePrompt(raw)) return { kind: null };
+  // Text shape is never provenance here: an envelope-first/banner-first text already yields kind null because
+  // OWNER_STOP_EN/VI are anchored on the first lead (proved 0 diffs vs the former isPeerMessagePrompt guard).
+  if (!raw || OWNER_CONTROL_HOOK_TEXT.test(raw)) return { kind: null };
   const stripped = raw.replace(/^[\s*#_-]+/, '');
   if (/^[>"'`\u201c\u2018]/.test(stripped)) return { kind: null };
   const sentences = stripped.split(/[.!?\n]/);
@@ -851,7 +878,13 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
   const cronOperation = actionable.some((clause) => /\b(?:delete|remove|cancel|xoa|huy|ensure|dam bao)\b/.test(clause)
     && /\bcron\b|scheduled\s+(?:cron\s+)?(?:task|job)|tac vu\s+(?:cron|dinh ky)/.test(clause))
     && (!codeChangeVerb || hasOperationId);
+  // Pure per clause and asked once by runtimeClause and once by gitClause for every clause; compute each clause once.
+  const operationNotOrderedMemo = new Map();
   const operationNotOrdered = (clause) => {
+    if (!operationNotOrderedMemo.has(clause)) operationNotOrderedMemo.set(clause, operationNotOrderedUncached(clause));
+    return operationNotOrderedMemo.get(clause);
+  };
+  const operationNotOrderedUncached = (clause) => {
     const OP = '(?:restart|redeploy|deploy(?:ment)?|trien khai|khoi dong lai|git\\s+push|push\\s+(?:to\\s+)?origin|commit|push)';
     const BAN = '(?:bi\\s+(?:cam|chan)|forbidden|prohibited|banned|not\\s+allowed|not\\s+permitted|disallowed)';
     if (/\b(?:was|were|previously|before|formerly|no\s+longer|even\s+though|although|though|now\s+allows?|now\s+permits?|owner\s+allows?|khong\s+bi|da\s+duoc\s+phep|except)\b/.test(clause)) return false;

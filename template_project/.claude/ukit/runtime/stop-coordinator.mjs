@@ -2620,6 +2620,11 @@ const RESUME_COMMAND_TAG = /^<command-name>\/?(?:ukit:)?handoff-(?:fullstack|imp
 
 function genuineUserText(entry) {
   if (!entry || entry.type !== 'user' || entry.isSidechain === true || entry.isMeta === true) return null;
+  // Host stamps beat text shape: a peer-stamped entry is never the owner; an entry the host stamped as human
+  // (origin.kind 'human' / promptSource 'typed') is the owner even if the text looks like a peer envelope.
+  // Only an UNSTAMPED entry falls back to the envelope-shape check below.
+  if (entry.origin?.kind === 'peer' || entry.turnOrigin === 'peer') return null;
+  const hostStampedHuman = entry.origin?.kind === 'human' || entry.promptSource === 'typed';
   const msg = entry.message;
   if (!msg || msg.role !== 'user') return null;
   let text = '';
@@ -2635,7 +2640,7 @@ function genuineUserText(entry) {
     return null;
   }
   text = text.trim();
-  if (!text || SYNTHETIC_USER_PREFIX.test(text) || isPeerMessagePrompt(text)) return null;
+  if (!text || SYNTHETIC_USER_PREFIX.test(text) || (!hostStampedHuman && isPeerMessagePrompt(text))) return null;
   return text;
 }
 

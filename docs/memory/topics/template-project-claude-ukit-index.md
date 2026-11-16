@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=aafe7a7ab1b85b9e99211e323962c49dac4232ee files=48 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=1e939550c9258a66b94eb263b871cec476ef64a0 files=48 -->
 
 Generated skeleton for `template_project/.claude/ukit/index` (48 files, built 2026-11-16). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -13,7 +13,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (48 files, built 20
 - `template_project/.claude/ukit/index/lib/index-core.mjs` exports IndexBuildLockTimeoutError, IndexCancelledError, IndexDiscoveryTimeoutError, boundedDamerauDistance, boundedSourceSearch, buildCodeIndex; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/route-resolver.mjs` exports applyTaskSemantics, buildCompletionState, buildExecutionContract, buildResolvedRouteFields, buildShadowDecisionQuestions, classifyTaskSemantics; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/edit-graph.mjs` exports buildEditGraph, coChangeFor, createCoChange, ensureEditGraph, findTwinGroups, gitHead; imported by 5+ file(s)
-- `template_project/.claude/ukit/index/publication-intent.mjs` exports analyzeTaskIntent, applyTaskSemantics, classifyOwnerControl, classifyTaskSemantics, compareSemanticContracts, isStateOperationRequest; imported by 5+ file(s)
+- `template_project/.claude/ukit/index/publication-intent.mjs` exports analyzeTaskIntent, applyTaskSemantics, classifyOwnerControl, classifyTaskSemantics, compareSemanticContracts, isPeerMessagePrompt; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/unic-decision.mjs` exports classifyLanguage, encodeBatch, encodeQuestion, isDecisionCircuitOpen, parseBatchResponse, readDecisionCircuit; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/cache-utils.mjs` exports readRecentCache, readRecentCacheEntry, writeRecentCacheEntry; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/lib/semantic-lane.mjs` exports buildDocumentText, buildSemanticVectors, embedConfig, embedTexts, fuseSemantic, looksLikeQuestion; imported by 4 file(s)
@@ -29,7 +29,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (48 files, built 20
 - `template_project/.claude/ukit/index/route-task.mjs` used by `tests/consistency/executionContractSync.test.js`, `tests/consistency/memoryFlagsParity.test.js`, `tests/consistency/playbookStepMapDrift.test.js` (+2)
 - `template_project/.claude/ukit/index/route-resolver.mjs` used by `tests/hooks/completionGateRequestScope.test.js`, `tests/hooks/conditionalRepairReleaseGate.test.js`
 - `template_project/.claude/ukit/index/edit-graph.mjs` used by `scripts/bench/edit-hint-history.mjs`, `src/index/buildIndex.js`, `src/index/impactContext.js` (+1)
-- `template_project/.claude/ukit/index/publication-intent.mjs` used by `src/core/executionContracts.js`, `template_project/.claude/ukit/runtime/execution-ledger.mjs`, `template_project/.omp/hooks/pre/ukit-bridge.js`
+- `template_project/.claude/ukit/index/publication-intent.mjs` used by `src/core/executionContracts.js`, `src/index/playbookRegistry.js`
 - `template_project/.claude/ukit/index/unic-decision.mjs` used by `tests/decision/integrationP1.test.js`, `tests/index/unicDecision.test.js`, `tests/index/unicDecisionCircuit.test.js`
 - `template_project/.claude/ukit/index/lib/semantic-lane.mjs` used by `tests/index/semanticLane.test.js`
 - `template_project/.claude/ukit/index/playbook-registry.mjs` used by `tests/index/featureSpecRouting.test.js`, `tests/index/routingOrchestration.test.js`, `tests/orchestration/delegationOrderRouting.test.js`
