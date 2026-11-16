@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import YAML from 'yaml';
 import { isSymlinkTo } from './fileOps.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
-import { mergeManagedTemplate, sectionHashes } from './managedTemplateMerge.js';
+import { mergeManagedTemplate, recordFor, renamesFor } from './managedTemplateMerge.js';
 import { isOmpConfigTarget, mergeOmpConfig } from './ompConfigMerge.js';
 import { mergeOmpProjectConfig } from './ompProjectConfig.js';
 import { mergeRuntimeConfigText } from './runtimeConfigMerge.js';
@@ -46,7 +46,7 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
     // ONLY a confirmed absence permits create; unreadable must never overwrite.
     return {
       ...entry, exists: false, action: 'create', existingContent: null, managedHash: templateHash,
-      managedSections: sectionHashes(template.toString('utf8'), { markdown: /\.md$/i.test(entry.targetPath) }),
+      managedSections: recordFor(template.toString('utf8'), { markdown: /\.md$/i.test(entry.targetPath) }),
     };
   }
   if (read.status !== 'ok') {
@@ -56,7 +56,7 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
   const installedHash = sha256(installed);
   const markdown = /\.md$/i.test(entry.targetPath);
   const templateText = template.toString('utf8');
-  const managedSections = sectionHashes(templateText, { markdown });
+  const managedSections = recordFor(templateText, { markdown });
   if (installedHash === templateHash) {
     return { ...entry, exists: true, action: 'unchanged', existingContent: installed, managedHash: templateHash, managedSections };
   }
@@ -69,6 +69,7 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
     template: templateText,
     recorded: recordedSections?.get(entry.targetPath) ?? null,
     markdown,
+    renames: renamesFor(entry.targetPath),
   });
   const base = { ...entry, exists: true, existingContent: installed, managedSections: merged.sections, mergeNotices: merged.notices };
   if (!merged.changed) {

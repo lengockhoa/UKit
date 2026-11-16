@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=2b7c458ed4a19b578454d9c8e25a2324f4f5fbd7 files=50 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=a35e5c07b18a46536722a90b5c49bfa8c1dc5698 files=50 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (50 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (50 files, built 2026-11-16). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/stop-coordinator.mjs`: One Stop coordinator (TASK-025, PLAN §2 H17): evaluate the ledger child, watchdog and RUN cursor once; emit at most one decision. A lock-scoped dedupe window prevents legacy double hook r...

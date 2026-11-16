@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { encodeBatch, encodeQuestion, parseBatchResponse } from '../../src/decision/protocol.js';
 import { createDecisionClient } from '../../src/decision/client.js';
@@ -136,6 +137,48 @@ describe('P1 route shadow honours request caps without an extra call', () => {
     expect(receipt.coverage).toEqual({ asked: 8, total: 10, complete: false });
     expect(receipt.outcomeClass).toBe('partial');
     expect(sent[0].questions.some(q => q.decisionKey === 'playbook.select.v1')).toBe(false);
+  });
+});
+
+describe('route shadow labels adapter failures by cause (real child processes)', () => {
+  // A killed-on-timeout child used to be reported as 'adapter-spawn-failed' —
+  // the decision log claimed the adapter could not start when it ran too long.
+  const labelFor = async (stubSource) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-shadow-label-'));
+    const previous = process.env.UKIT_DECISION_CLI_PATH;
+    try {
+      const cli = path.join(dir, 'stub.mjs');
+      if (stubSource !== null) fs.writeFileSync(cli, stubSource);
+      process.env.UKIT_DECISION_CLI_PATH = cli;
+      const rows = [];
+      await runRouteDecisionShadow({
+        rootDir: dir,
+        config: { decisionPlane: { enabled: true, stage: 'shadow' } },
+        routeSummary: {}, routingContext: {},
+        timeoutCapMs: 300,
+        appendDecisionImpl: async (_root, row) => { rows.push(row); },
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(new Set(rows.map(r => r.fallbackCode)).size).toBe(1);
+      expect(rows.every(r => r.outcomeClass === 'unavailable' && r.kind === 'fallback')).toBe(true);
+      return rows[0].fallbackCode;
+    } finally {
+      if (previous === undefined) delete process.env.UKIT_DECISION_CLI_PATH;
+      else process.env.UKIT_DECISION_CLI_PATH = previous;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('a child that outlives the timeout is deadline-exceeded', async () => {
+    expect(await labelFor('setTimeout(() => {}, 8000);\n')).toBe('deadline-exceeded');
+  }, 20_000);
+
+  it('a child that exits non-zero stays adapter-spawn-failed', async () => {
+    expect(await labelFor('process.exit(1);\n')).toBe('adapter-spawn-failed');
+  });
+
+  it('a missing adapter path stays adapter-spawn-failed', async () => {
+    expect(await labelFor(null)).toBe('adapter-spawn-failed');
   });
 });
 

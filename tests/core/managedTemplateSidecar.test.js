@@ -128,6 +128,81 @@ describe('managed AI_HANDOFF templates (RULES.md, queued/README.md)', () => {
     expect(second.out).not.toMatch(/kept your edited section/);
   });
 
+  const forgetRecord = () => { // model an install.json from a version without per-section hashes
+    const data = readMeta();
+    delete data.managedSections;
+    for (const f of data.files) if (typeof f === 'object') delete f.h;
+    fs.writeFileSync(meta, JSON.stringify(data));
+  };
+  const count = (out, re) => (out.match(re) ?? []).length;
+
+  it('MANAGED_RENAMES is empty: no shipped template has renamed a heading, so installs never rename', async () => {
+    const { MANAGED_RENAMES, renamesFor } = await import('../../src/core/managedTemplateMerge.js');
+    expect(MANAGED_RENAMES).toEqual([]);
+    expect(renamesFor(path.join(handoff, 'queued', 'README.md'))).toEqual([]);
+  });
+
+  it('prints the rename notice once through diffInstallPlan + applyDiffResults (synthetic rename)', async () => {
+    const { mergeManagedTemplate, recordFor } = await import('../../src/core/managedTemplateMerge.js');
+    const { applyDiffResults } = await import('../../src/core/applyPlan.js');
+    const file = path.join(sandbox, 'RENAME.md');
+    const tpl = '# T\n\n## New name\nbody v2\n';
+    const owner = '# T\n\n## Old name\nMY OWN TEXT\n';
+    fs.writeFileSync(file, owner);
+    const renames = [{ from: '## Old name', to: '## New name', fromHashes: [] }];
+    const lines = [];
+    const orig = console.log;
+    console.log = (...a) => lines.push(a.join(' '));
+    try {
+      let rec = null;
+      for (let run = 0; run < 2; run += 1) {
+        const text = fs.readFileSync(file, 'utf8');
+        const merged = mergeManagedTemplate({ existing: text, template: tpl, recorded: rec, renames });
+        const entry = {
+          id: 'x', type: 'file', mergeStrategy: 'managed_template', targetPath: file,
+          action: merged.changed ? 'update' : 'unchanged', renderedContent: merged.content, mergeNotices: merged.notices,
+          templateRender: tpl, existingContent: Buffer.from(text), managedHash: null, managedSections: merged.sections,
+        };
+        await applyDiffResults([entry], { projectRoot: sandbox, backupRoot: path.join(sandbox, 'bk'), packageVersion: '9.9.9' });
+        rec = merged.sections;
+      }
+    } finally {
+      console.log = orig;
+    }
+    const rename = lines.filter((l) => /\[UKit\] RENAME\.md: your section "## Old name" was renamed to "## New name"/.test(l));
+    expect(rename).toHaveLength(1);
+    expect(fs.readFileSync(file, 'utf8')).toContain('MY OWN TEXT');
+    expect(fs.readFileSync(file, 'utf8').match(/^## (Old|New) name$/gm)).toHaveLength(1);
+    expect(recordFor(tpl)['@format']).toBe('2');
+  });
+
+  it('prints one notice for a section held back by an unclosed fence, once; closing the fence adds it', () => {
+    const file = path.join(handoff, 'queued', 'README.md');
+    const owner = '# Queue\n\n```bash\n## Naming\n';
+    fs.writeFileSync(file, owner);
+    forgetRecord();
+
+    const first = ukit('update');
+    expect(first.status).toBe(0);
+    const re = /\[UKit\] README\.md: did not add the UKit section "## Naming" because your file has an unclosed code fence/g;
+    expect(count(first.out, re)).toBe(1);
+    expect(fs.readFileSync(file, 'utf8')).toBe(owner);
+
+    const second = ukit('update');
+    expect(count(second.out, re)).toBe(0);
+    expect(fs.readFileSync(file, 'utf8')).toBe(owner);
+
+    fs.writeFileSync(file, `${owner}\`\`\`\n`);
+    const third = ukit('update');
+    expect(third.status).toBe(0);
+    expect(count(third.out, re)).toBe(0);
+    const closed = fs.readFileSync(file, 'utf8');
+    expect(closed.match(/^## Mandatory overflow/gm)).toHaveLength(1);
+    expect(fs.readFileSync(file, 'utf8')).toBe(closed);
+    expect(ukit('update').out).not.toMatch(/did not add the UKit section/);
+    expect(fs.readFileSync(file, 'utf8')).toBe(closed);
+  });
+
   it('is a no-op (no sidecar) when the installed file already equals the new template', () => {
     expect(ukit('update').status).toBe(0);
     expect(anySidecar()).toEqual([]);

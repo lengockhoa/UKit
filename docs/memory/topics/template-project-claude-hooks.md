@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/hooks
-<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=ce89c270ac5d6a7155efb61dce6518874f1be439 files=32 -->
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=b1982e1a40521da9d9e62d870afb0cfd9d669cbe files=32 -->
 
-Generated skeleton for `template_project/.claude/hooks` (32 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/hooks` (32 files, built 2026-11-16). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/hooks/record-execution.mjs`: record-execution.mjs — C40 TASK-004 dual-mode port of record-execution.sh (SPEC §FR-004, §8): persist session-scoped source/write/verification receipts through ukit/runtime/execution-ledg...

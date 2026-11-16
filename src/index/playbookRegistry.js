@@ -23,6 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isRunAllRequest } from '../../template_project/.claude/ukit/runtime/handoff-intent.mjs';
+import { isStandingPolicyPrompt } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 import { deriveEscalationTriggers, deriveRiskFloor } from './routeResolver.js';
 
 const PLAYBOOK_NAME_RE = /\.md$/i;
@@ -224,7 +225,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     fastPath: 'bug-fix',
     // T-026 review fix: a skill-ask that happens to mention a fix ("make this
     // repeated fix flow a skill") is skill-authoring, not a defect order.
-    discriminator: (s) => !s.explanationAsk && !s.questionAsk && !s.forensicsSignal && !s.checkFirst && !s.skillAsk,
+    discriminator: (s) => !s.explanationAsk && !s.questionAsk && !s.forensicsSignal && !s.checkFirst && !s.skillAsk && !s.standingPolicy,
   },
   {
     workGroup: 'investigation',
@@ -398,6 +399,7 @@ function matchFirst(text, regexes) {
 
 async function buildRouteSignals({
   signalText,
+  rawPromptText = '',
   executionMode,
   escalationTriggers,
   projectRoot,
@@ -481,6 +483,8 @@ async function buildRouteSignals({
     // BL-026 review fix: ask to convert/author a skill — beats defect verbs in
     // the same sentence ("make this repeated fix flow a skill").
     skillAsk: SKILL_ASK_RE.test(signalText),
+    // A standing owner policy about bugs in general names no defect: it must not mint the bug-fix floor.
+    standingPolicy: isStandingPolicyPrompt(rawPromptText || signalText),
   };
 }
 
@@ -677,6 +681,7 @@ export async function resolvePlaybookId({
     ])];
     const signals = await buildRouteSignals({
       signalText,
+      rawPromptText: String(promptText || ''),
       executionMode,
       escalationTriggers: mergedTriggers,
       projectRoot,

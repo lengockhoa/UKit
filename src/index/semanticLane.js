@@ -263,7 +263,15 @@ export function fuseSemantic({ ranked, candidates, rrfK = 5, weight = 1, depth =
   candidates.slice(0, depth).forEach((c, i) => rrf.set(c.filePath, (rrf.get(c.filePath) ?? 0) + weight / (rrfK + i + 1)));
   const byPath = new Map(ranked.map((e) => [e.filePath, e]));
   const floor = ranked.length ? ranked[ranked.length - 1].score : 0.01;
+  // The printed `score` is the fused (RRF) value the order was sorted by, so it is monotonic
+  // with rank; the pre-fusion lexical score is kept as `lexicalScore`.
   return [...rrf.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([filePath]) => byPath.get(filePath) ?? { filePath, score: Math.min(0.01, floor), reasons: ['semantic:vector'], tests: [] });
+    .map(([filePath, fusedScore]) => {
+      const lexical = byPath.get(filePath);
+      const score = Number(fusedScore.toFixed(4));
+      return lexical
+        ? { ...lexical, score, lexicalScore: lexical.score }
+        : { filePath, score, lexicalScore: Math.min(0.01, floor), reasons: ['semantic:vector'], tests: [] };
+    });
 }

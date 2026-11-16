@@ -26,6 +26,12 @@ import { withAsyncLock } from './async-lock.mjs';
 // the SAME selector filters the completion and blocked predicates below. Sandbox
 // runtimes that copy this file by an explicit sibling list must copy this module too.
 import { selectTaskScope } from './handoff-task-scope.mjs';
+// Peer-message recogniser: ONE shared implementation (index/publication-intent.mjs). Loaded fail-open — a runtime
+// without that sibling degrades to "never a peer prompt" (old behaviour), it must not break the Stop hook import.
+let isPeerMessagePrompt = () => false;
+try {
+  ({ isPeerMessagePrompt } = await import('../index/publication-intent.mjs'));
+} catch { /* degrade: peer text then counts as user text, as before */ }
 // PreToolUse block-breaker cause matching for stop reconciliation — advisory and
 // fail-open: a missing/corrupt breaker module degrades to "no match" (a block then
 // stays a block; nothing is released), never to a changed stop verdict.
@@ -2629,7 +2635,7 @@ function genuineUserText(entry) {
     return null;
   }
   text = text.trim();
-  if (!text || SYNTHETIC_USER_PREFIX.test(text)) return null;
+  if (!text || SYNTHETIC_USER_PREFIX.test(text) || isPeerMessagePrompt(text)) return null;
   return text;
 }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { classifyTaskSemantics, applyTaskSemantics } from './route-resolver.mjs';
-import { semanticContractIdentity, ordersAdditiveChange } from './publication-intent.mjs';
+import { semanticContractIdentity, ordersAdditiveChange, isStandingPolicyPrompt } from './publication-intent.mjs';
 import fs from 'node:fs/promises';
 // `fsSync` aliases the SAME fs module — used ONLY by the process.on('exit')
 // audit-sidecar fold below (event loop is gone; async cannot run) and by the
@@ -2113,6 +2113,15 @@ async function appendPerQuestionShadowReceipts({
  * every failure degrades to a receipt with outcomeClass 'unavailable' —
  * never throws, never blocks the route.
  */
+// A spawnSync that hit its `timeout` was killed (error.code ETIMEDOUT, signal
+// SIGTERM): the adapter started but ran past its deadline. Label it with the
+// decision plane's own timeout code ('deadline-exceeded', same as client.js /
+// unic-decision.mjs) instead of claiming it could not start. Everything else
+// (spawn error, non-zero exit, empty stdout) stays 'adapter-spawn-failed'.
+function spawnFailureCode(spawned) {
+  return spawned?.error?.code === 'ETIMEDOUT' ? 'deadline-exceeded' : 'adapter-spawn-failed';
+}
+
 export async function runRouteDecisionShadow({
   rootDir = process.cwd(),
   config = null,
@@ -2232,7 +2241,7 @@ export async function runRouteDecisionShadow({
     if (spawned && !spawned.error && spawned.status === 0 && spawned.stdout) {
       result = JSON.parse(spawned.stdout);
     } else {
-      result = { status: 'unavailable', fallbackCode: 'adapter-spawn-failed' };
+      result = { status: 'unavailable', fallbackCode: spawnFailureCode(spawned) };
     }
   } catch {
     result = { status: 'unavailable', fallbackCode: 'adapter-spawn-failed' };
@@ -2349,7 +2358,7 @@ async function askUnicDecisionBatch({
     if (spawned && !spawned.error && spawned.status === 0 && spawned.stdout) {
       return JSON.parse(spawned.stdout);
     }
-    return { status: 'unavailable', fallbackCode: 'adapter-spawn-failed', answers: [] };
+    return { status: 'unavailable', fallbackCode: spawnFailureCode(spawned), answers: [] };
   } catch {
     return { status: 'unavailable', fallbackCode: 'adapter-spawn-failed', answers: [] };
   }
@@ -4724,6 +4733,8 @@ function isInformationalPrompt({
 // a bare "không biết…chưa" uncertainty is NOT an assertion and stays on the
 // plain question path.
 function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
+  // A standing owner policy about bugs in general is advisory: no defect is named, nothing to repro.
+  if (!String(commandText || '').trim() && isStandingPolicyPrompt(promptText)) return true;
   const folded = `${promptText ?? ''}\n${commandText ?? ''}`
     .toLowerCase()
     .normalize('NFD')

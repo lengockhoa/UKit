@@ -158,6 +158,57 @@ describe.each([['src', queryCodeIndex], ['index-core', coreQuery]])('semantic la
     expect(files(after)[0]).toBe('src/store.js');
   });
 
+  it('prints scores that are non-increasing down the ranked list with the lane on; lane-off is untouched', async () => {
+    await write('src/stuffKeeper.js', '// plain\nexport function keepStuff() { return 1; }\n');
+    await write('src/stuffKeeper2.js', '// plain\nexport function keepStuff2() { return 1; }\n');
+    await write('src/keeper.js', '// the secret vault\nexport function keeper() { return 1; }\n');
+    await buildCodeIndex({ rootDir: root });
+    clearIndexArtifactCache(root); coreClear(root);
+    const q = 'where do we keep the secret stuff';
+    const off = await query({ rootDir: root, query: q, limit: 10 });
+    const offJson = JSON.stringify(off);
+    enable();
+    await buildSemanticVectors({ rootDir: root, env: process.env });
+    clearIndexArtifactCache(root); coreClear(root);
+    const on = await query({ rootDir: root, query: q, limit: 10, semantic: true });
+    expect(files(on).slice(0, 3)).toEqual(['src/keeper.js', 'src/stuffKeeper.js', 'src/stuffKeeper2.js']);
+    // a LOWER lexical score sits above a higher one (the old code printed the lexical value here)
+    expect(on[0].lexicalScore).toBeLessThan(on[1].lexicalScore);
+    const scores = on.map((r) => r.score);
+    for (let i = 1; i < scores.length; i += 1) expect(scores[i]).toBeLessThanOrEqual(scores[i - 1]);
+    // lane off (env cleared) is byte-identical to the baseline
+    delete process.env.UKIT_INDEX_EMBED_URL; delete process.env.UKIT_INDEX_EMBED_MODEL;
+    clearIndexArtifactCache(root); coreClear(root);
+    expect(JSON.stringify(await query({ rootDir: root, query: q, limit: 10, semantic: true }))).toBe(offJson);
+    expect(off.every((r) => !('lexicalScore' in r))).toBe(true);
+  });
+
+  describe.each([
+    ['src', () => import('../../src/index/semanticLane.js')],
+    ['template mirror', () => import('../../template_project/.claude/ukit/index/lib/semantic-lane.mjs')],
+  ])('fuseSemantic (%s)', (_n, load) => {
+    it('returns the fused value as score, keeps lexical value and every other field', async () => {
+      const { fuseSemantic } = await load();
+      const mk = (filePath, score) => ({ filePath, score, reasons: [`r:${filePath}`], tests: [`t/${filePath}`], extra: 1 });
+      const ranked = [mk('a', 9), mk('b', 8), mk('c', 3)];
+      const out = fuseSemantic({ ranked, candidates: [{ filePath: 'v' }, { filePath: 'c' }] });
+      expect(out.map((r) => r.filePath)).toEqual(['c', 'a', 'v', 'b']);
+      expect(out.map((r) => r.score)).toEqual([0.2679, 0.1667, 0.1667, 0.1429]);
+      for (let i = 1; i < out.length; i += 1) expect(out[i].score).toBeLessThanOrEqual(out[i - 1].score);
+      for (const row of out.filter((r) => r.filePath !== 'v')) {
+        const orig = ranked.find((r) => r.filePath === row.filePath);
+        expect(row.lexicalScore).toBe(orig.score);
+        const { score, lexicalScore, ...rest } = row;
+        const { score: _s, ...origRest } = orig;
+        expect(rest).toEqual(origRest);
+      }
+      const v = out.find((r) => r.filePath === 'v');
+      expect(v.reasons).toEqual(['semantic:vector']);
+      expect(v.tests).toEqual([]);
+      expect(v.lexicalScore).toBe(0.01);
+    });
+  });
+
   it('ignores a model mismatch without calling the endpoint', async () => {
     enable();
     await buildSemanticVectors({ rootDir: root, env: process.env });

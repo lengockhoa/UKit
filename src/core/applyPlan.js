@@ -143,6 +143,18 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
         entry.templateRender ?? entry.renderedContent,
       );
       for (const notice of entry.mergeNotices ?? []) {
+        if (notice.held) {
+          console.log(
+            `[UKit] ${path.basename(entry.targetPath)}: did not add the UKit section "${notice.heading}" because your file has an unclosed code fence (a line starting with \`\`\` or ~~~ that is never closed). Close it and run install again, or add the section by hand from the template.`,
+          );
+          continue;
+        }
+        if (notice.renamedTo) {
+          console.log(
+            `[UKit] ${path.basename(entry.targetPath)}: your section "${notice.heading}" was renamed to "${notice.renamedTo}" upstream; kept yours unchanged and did not add the new one. Merge them by hand if you want the new text.`,
+          );
+          continue;
+        }
         console.log(
           `[UKit] ${path.basename(entry.targetPath)}: kept your edited section "${notice.heading}"; the UKit template for it changed${packageVersion ? ` in ${packageVersion}` : ''}.`,
         );
