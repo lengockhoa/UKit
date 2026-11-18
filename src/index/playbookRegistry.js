@@ -49,7 +49,7 @@ export const PLAYBOOK_ID_ALIASES = Object.freeze({
 // --- Shared signal vocabulary ------------------------------------------------
 // Compiled once; every row's discriminator reads the same normalized signals so
 // confusable pairs split on the discriminator column, never trigger text.
-const CREATE_VERB_RE = /\b(create|add|write|build|implement|scaffold|tạo|thêm)\b/i;
+const CREATE_VERB_RE = /\b(create|add|write|build|implement|scaffold|tạo|thêm)\b|(?<![\p{L}\p{N}_])(?:viết|viet)(?![\p{L}\p{N}_])/iu;
 // Vietnamese words never match `\b` (JS word chars are ASCII-only — 'sửa' ends
 // in a non-word char, 'đổi' starts with one), so the diacritic alternates use
 // explicit lookarounds instead. Same word list as the original literal.
@@ -397,6 +397,20 @@ function matchFirst(text, regexes) {
   return -1;
 }
 
+// "thêm" is both the order "add" and the adverb "more/additional". The order
+// leads its clause ("thêm nút Save", "giúp tôi thêm …"); the adverb trails a
+// verb/noun ("học hỏi gì thêm", "tích hợp thêm ý tưởng") or is the word under
+// discussion ("thêm cũng có nghĩa là more"). Only the order counts as create.
+const THEM_ORDER_LEAD = new Set(['hãy', 'hay', 'giúp', 'giùm', 'cho', 'tôi', 'mình', 'em', 'anh', 'bạn', 'và', 'rồi', 'thì', 'cần', 'lại', 'luôn', 'lòng', 'please']);
+function stripAdverbialThem(text) {
+  return text
+    .replace(/(^|[\s.,;:!?])thêm(?=\s+(?:cũng|có nghĩa|nghĩa là|là|nữa)(?![\p{L}\p{N}_]))/giu, '$1 ')
+    .replace(/(?<!\S)(\S{1,40})(\s+)thêm(?![\p{L}\p{N}_])/giu, (match, prev, space) => {
+      if (/[.,;:!?]$/.test(prev) || THEM_ORDER_LEAD.has(prev.toLowerCase())) return match;
+      return `${prev}${space}    `;
+    });
+}
+
 async function buildRouteSignals({
   signalText,
   rawPromptText = '',
@@ -411,10 +425,14 @@ async function buildRouteSignals({
   // because no consult pattern consumes its clause.
   const verbScanText = signalText
     .replace(/(?:^|[.!;\n]\s*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+[^\n?]*/g, ' ')
-    .replace(/[^\n.,;?]{0,80}\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|không|khong|rồi|roi|nhỉ|nhi|ạ|a)\s*[?.!]?\s*$/g, ' ')
-    .replace(/\b(?:có|co)\s+(?:nên|nen|cần|can|phải|phai)\s+[^\n?]*/g, ' ');
+    .replace(/[^\n.,;?]{0,80}\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|không|khong|rồi|roi|nhỉ|nhi|ạ|a)\s{0,16}[?.!]?\s{0,16}$/g, ' ')
+    .replace(/\b(?:có|co)\s+(?:nên|nen|cần|can|phải|phai)\s+[^\n?]*/g, ' ')
+    // A mid-prompt question clause ("học hỏi gì thêm … vậy.", "apply có tốt hơn
+    // không, …") is an ask too — only true question particles close it here
+    // ('rồi' stays out: "fix X rồi, chạy test" means "then").
+    .replace(/[^\n.,;?]{0,80}(?:\b(?:không|khong|chưa|chua|được không|duoc khong|đúng không|dung khong|nhỉ)|(?<![A-Za-z0-9_])vậy)\s*[?.!,;]/g, ' ');
   const changeIdx = verbScanText.search(CHANGE_VERB_RE);
-  const createIdx = verbScanText.search(CREATE_VERB_RE);
+  const createIdx = stripAdverbialThem(verbScanText).search(CREATE_VERB_RE);
   const explainIdx = signalText.search(EXPLAIN_ASK_RE);
   const defectIdx = signalText.search(DEFECT_TRIGGER_RE);
   const checkIdx = signalText.search(CHECK_VERB_RE);
@@ -422,7 +440,7 @@ async function buildRouteSignals({
   const consultLead = /(?:^|[.!;\n]\s*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+/
     .test(signalText)
     || /\b(?:co|có)\s+(?:nên|nen|cần|can|phải|phai)\s+/.test(signalText)
-    || /\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|nhỉ|nhi|rồi|roi)\s*[?.!]?\s*$/.test(signalText);
+    || /\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|nhỉ|nhi|rồi|roi)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
   const firstVerbIdx = [changeIdx, createIdx].filter((i) => i !== -1).sort((a, b) => a - b)[0] ?? -1;
   const explanationAsk = explainIdx !== -1 && (firstVerbIdx === -1 || explainIdx < firstVerbIdx);
   const changeRequested = !consultLead && firstVerbIdx !== -1 && (explainIdx === -1 || firstVerbIdx < explainIdx);
@@ -440,7 +458,7 @@ async function buildRouteSignals({
     || /\b(how|why|what|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(signalText)
     || /(?:có|co)\s+(?:phải|phai)\s+/.test(signalText)
     || /(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|thế nào|the nao|như thế nào|nhu the nao|tại sao|tai sao|là gì|la gi|bao giờ|bao gio|khi nào|khi nao|ở đâu|o dau|không biết|khong biet)/.test(signalText)
-    || /(?:chưa|chua|đúng không|dung khong|không|khong)\s*[?.!]?\s*$/.test(signalText);
+    || /(?:chưa|chua|đúng không|dung khong|không|khong)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
   const questionAsk = questionShaped && !changeRequested;
   const referenceTarget = REFERENCE_TARGET_RE.test(signalText);
   const cloneIntent = CLONE_INTENT_RE.test(signalText);
@@ -621,6 +639,34 @@ export async function loadRegistry({ projectRoot = null, homeDir = null, builtin
     }
   }
   return records;
+}
+
+// Delivery: the playbook body (frontmatter stripped, CRLF normalized) for
+// injection into the routed turn. Bounded so a hand-edited user playbook can
+// never flood the context; null on any read/parse failure (fail-open).
+export const PLAYBOOK_BODY_MAX_CHARS = 2400;
+export async function readPlaybookBody(filePath, { maxChars = PLAYBOOK_BODY_MAX_CHARS } = {}) {
+  if (typeof filePath !== 'string' || filePath === '') return null;
+  let raw;
+  try {
+    raw = await fs.readFile(filePath, 'utf8');
+  } catch {
+    return null;
+  }
+  const text = String(raw).replace(/\r\n/g, '\n');
+  let body = text;
+  if (text.startsWith('---\n')) {
+    const fenceIndex = text.indexOf('\n---', 3);
+    if (fenceIndex === -1) return null;
+    body = text.slice(fenceIndex + 4).replace(/^\n/, '');
+  }
+  // A body cannot close the <ukit-playbook> wrapper early.
+  body = body.trim().replace(/<\/ukit-playbook>/gi, '&lt;/ukit-playbook>');
+  if (body === '') return null;
+  if (body.length <= maxChars) return body;
+  // Cut on a code-point boundary (never split a surrogate pair).
+  const cut = Array.from(body.slice(0, maxChars + 1)).slice(0, -1).join('').slice(0, maxChars);
+  return `${cut.trimEnd()}\n[…truncated — full text: ${filePath}]`;
 }
 
 function findRegistryRecord(records, playbookId) {
@@ -814,5 +860,11 @@ export async function resolvePlaybookRoute({
     fastPath: resolution.fastPath ?? null,
     reason: resolution.reason ?? null,
     playbookLoad: resolution.reason === 'playbook-missing' ? 'missing' : null,
+    // Delivery fields: the resolved file lets the hook inject the playbook body
+    // (agents never Read a relative `playbooks/<id>.md` that does not exist in
+    // the project); ambiguous candidates let the agent pick instead of losing
+    // the playbook entirely (pstack posture — the model chooses on ties).
+    file: resolution.file ?? null,
+    candidates: Array.isArray(resolution.candidates) ? resolution.candidates : null,
   };
 }

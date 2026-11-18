@@ -59,6 +59,9 @@ const PLAYBOOK_ROUTE_KEYS = [
   'workGroup',
   'playbookReason',
   'playbookLoad',
+  // 3.5.9 delivery: resolved file path + ambiguous-route candidates (null when absent).
+  'playbookFile',
+  'playbookCandidates',
 ];
 // TASK-C85-013 (BL-013): bounded session-history field — unconditional on the
 // deriveTaskRoute surface (the canonical route always runs the extractor; the

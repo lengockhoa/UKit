@@ -1444,6 +1444,34 @@ function applyTaskSemantics(contract, semantic) {
     }
     return tierLaneModule;
   }
+  // Playbook delivery (pstack port): the selected playbook body rides the
+  // prompt turn verbatim — telemetry showed agents never Read a playbook file
+  // from a "read playbooks/<id>.md" cue (relative path absent in projects).
+  // Ambiguous routes list the candidates so the agent picks one instead of the
+  // playbook silently vanishing. Prompt turns only; fail-open.
+  async function writePlaybookLines(summary) {
+    try {
+      if (summary?.playbookId && summary.playbookFile) {
+        const registry = await loadPlaybookRegistry();
+        const body = typeof registry?.readPlaybookBody === 'function'
+          ? await registry.readPlaybookBody(summary.playbookFile)
+          : null;
+        if (body) {
+          process.stdout.write(`[ukit-skill-router] Playbook: ${summary.playbookId} — copy its numbered steps verbatim as your first todos; a step you skip stays with "skip: <reason>", a step that does not apply stays with "n/a: <reason>"; end with its Reply contract.\n<ukit-playbook id="${summary.playbookId}">\n${body}\n</ukit-playbook>\n`);
+          return;
+        }
+      }
+      const candidates = Array.isArray(summary?.playbookCandidates)
+        ? summary.playbookCandidates.filter((id) => typeof id === 'string' && id && id !== 'handoff-cycle').slice(0, 4)
+        : [];
+      if (!summary?.playbookId && summary?.playbookReason === 'ambiguous-route' && candidates.length > 1) {
+        const dir = path.join(os.homedir(), '.ukit', 'playbooks');
+        process.stdout.write(`[ukit-skill-router] Playbook candidates: ${candidates.join(', ')} — pick the one matching the user's primary intent, Read ${dir}/<id>.md and follow its steps (or note "playbook: none — <reason>").\n`);
+      }
+    } catch {
+      // delivery is advisory — never break routing
+    }
+  }
   function writeTierLaneLines(summary, taskId) {
     if (summary?.playbookId === 'bug-fix') {
       process.stdout.write('[ukit-skill-router] Bug-fix evidence (include in any worker prompt): before editing, run the failing repro once and keep its failing result; after the fix re-run that same command and keep the passing result; state the root cause with UKIT_EVIDENCE="class=root-cause;claim=<mechanism>" on a Bash call. A worker\'s own runs count for this task only through its host-linked session.\n');
@@ -1584,7 +1612,7 @@ function applyTaskSemantics(contract, semantic) {
       // bundle the hook spreads into routeSummary — hook and helper emit the
       // identical playbookId/workGroup. Missing registry degrades to
       // playbookId: null (the state still carries the field for parity).
-      const playbook = { playbookId: null, workGroup: null, playbookReason: null, playbookLoad: null, path: null, fastPathKind: null };
+      const playbook = { playbookId: null, workGroup: null, playbookReason: null, playbookLoad: null, path: null, fastPathKind: null, playbookFile: null, playbookCandidates: null };
       try {
         const registry = await loadPlaybookRegistry();
         if (registry && typeof registry.resolvePlaybookRoute === 'function') {
@@ -1607,6 +1635,10 @@ function applyTaskSemantics(contract, semantic) {
           // resolver's FR-004 fastPath eligibility object intact (M03).
           playbook.path = resolution.path ?? null;
           playbook.fastPathKind = resolution.fastPath ?? null;
+          // Delivery fields: the resolved file (body injected on the prompt turn)
+          // and ambiguous candidates (agent picks — never silently drop).
+          playbook.playbookFile = resolution.file ?? null;
+          playbook.playbookCandidates = Array.isArray(resolution.candidates) ? resolution.candidates : null;
         }
       } catch {
         playbook.playbookReason = 'registry-error';
@@ -1671,6 +1703,10 @@ function applyTaskSemantics(contract, semantic) {
       if (routeSummary.playbookReason === undefined) {
         routeSummary.playbookReason = fields.playbookReason ?? null;
       }
+      if (!onlyMissing || routeSummary.playbookFile === undefined) {
+        routeSummary.playbookFile = fields.playbookFile ?? null;
+        routeSummary.playbookCandidates = fields.playbookCandidates ?? null;
+      }
       if (routeSummary.playbookLoad === undefined) {
         routeSummary.playbookLoad = fields.playbookLoad ?? null;
       }
@@ -1686,6 +1722,7 @@ function applyTaskSemantics(contract, semantic) {
     if (!routeSummary || !prev?.playbookId) return;
     if (!taskId || previousState.taskInstanceId !== taskId) return;
     if (!routeSummary.playbookId) {
+      // playbookFile is deliberately NOT inherited: a continuation turn must not re-inject the body.
       for (const key of ['playbookId', 'workGroup', 'playbookReason', 'playbookLoad', 'path', 'fastPathKind']) {
         if (prev[key] !== undefined && prev[key] !== null) routeSummary[key] = prev[key];
       }
@@ -4154,6 +4191,8 @@ function applyTaskSemantics(contract, semantic) {
       fastPathKind: routeSummary.fastPathKind ?? null,
       ...(routeSummary.playbookReason ? { playbookReason: routeSummary.playbookReason } : {}),
       ...(routeSummary.playbookLoad ? { playbookLoad: routeSummary.playbookLoad } : {}),
+      ...(routeSummary.playbookFile ? { playbookFile: routeSummary.playbookFile } : {}),
+      ...(Array.isArray(routeSummary.playbookCandidates) && routeSummary.playbookCandidates.length ? { playbookCandidates: routeSummary.playbookCandidates } : {}),
       completionState: routeSummary.completionState || null,
       continuationState: routeSummary.continuationState || null,
       delegateHint: routeSummary.delegateHint || null,
@@ -4258,6 +4297,11 @@ function applyTaskSemantics(contract, semantic) {
       playbookId: routeSummary.playbookId ?? null,
       workGroup: routeSummary.workGroup ?? null,
       playbookLoad: routeSummary.playbookLoad ?? null,
+      // Telemetry: why a playbook did or did not resolve (ambiguous-route,
+      // no-route-match, playbook-missing …) + the tied candidates, so the
+      // selector hit rate is measurable from route-audit alone.
+      playbookReason: routeSummary.playbookReason ?? null,
+      playbookCandidates: Array.isArray(routeSummary.playbookCandidates) ? routeSummary.playbookCandidates.slice(0, 8) : null,
       // BL-010: direct/handoff path + fast-path enum on the audit row so the
       // eval join can assert `direct, fastPath=small-feature` (E-01).
       path: routeSummary.path ?? null,
@@ -6310,6 +6354,9 @@ function applyTaskSemantics(contract, semantic) {
     process.stdout.write(`[ukit-skill-router] Delegate: ${routeSummary.delegateHint}\n`);
   }
   writeTierLaneLines(routeSummary, taskInstanceId);
+  if (!payload.tool_name && promptText && routingContext.taskType !== 'trivial') {
+    await writePlaybookLines(routeSummary);
+  }
     if (
       routeSummary.helperHint
       && !routeSummary.nextActionCommand

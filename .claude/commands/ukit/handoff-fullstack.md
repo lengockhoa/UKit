@@ -692,6 +692,10 @@ no compound.)
 ```
 Read docs/AI_HANDOFF/tasks/TASK-xxx.md
 
+Playbook — if the task is a defect, read bug-fix.md from ~/.ukit/playbooks/ (perf:
+performance.md, migration: migration.md) and copy its numbered steps into your todos (skip:/n/a: <reason>,
+never drop one). This brief wins on conflict: no commits, TDD and the report shape below.
+
 TDD — mandatory:
   1. Write tests from §Test Cases
      run <test command> from the worktree root (your cwd IS .worktrees/task-xxx — no cd)

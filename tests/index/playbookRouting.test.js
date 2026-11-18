@@ -263,6 +263,75 @@ describe('hook path emission parity (case 6)', () => {
     expect(state.routeSummary?.playbookId).toBe('investigation');
     expect(state.routeSummary?.workGroup).toBe('investigation');
   });
+
+  // 3.5.9 delivery: the body rides with the prompt-turn route; tool turns and
+  // unreadable playbooks print none, and the hook still exits 0.
+  it('a prompt turn injects the <ukit-playbook> body; persisted state keeps file, not body', async () => {
+    const hookRoot = path.join(tmpDir, 'hook-project-3');
+    await stageMirrorIndex(hookRoot);
+
+    const out = runHook({ cwd: hookRoot, input: { prompt: 'fix the Save button' } });
+
+    expect(out).toContain('[ukit-skill-router] Playbook: bug-fix');
+    expect(out).toContain('<ukit-playbook id="bug-fix">\nbug body\n</ukit-playbook>');
+    const state = JSON.parse(
+      await fs.readFile(path.join(hookRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(state.routeSummary?.playbookFile).toMatch(/bug-fix\.md$/);
+    expect(JSON.stringify(state)).not.toContain('bug body');
+  });
+
+  it('a PreToolUse payload prints no playbook body', async () => {
+    const hookRoot = path.join(tmpDir, 'hook-project-4');
+    await stageMirrorIndex(hookRoot);
+
+    const out = runHook({
+      cwd: hookRoot,
+      input: { tool_name: 'Bash', tool_input: { command: 'npm test -- save-button' }, prompt: 'fix the Save button' },
+    });
+
+    expect(out).not.toContain('<ukit-playbook');
+    expect(out).not.toContain('Playbook candidates:');
+  });
+
+  it('an ambiguous prompt prints the candidate list instead of a body', async () => {
+    const hookRoot = path.join(tmpDir, 'hook-project-6');
+    await stageMirrorIndex(hookRoot);
+    await writePlaybook(path.join(hookRoot, '.ukit', 'playbooks'), 'release.md',
+      `${frontmatter('release', '[review-release]')}release body\n`);
+
+    const out = runHook({ cwd: hookRoot, input: { prompt: 'fix the bug and publish a release' } });
+
+    expect(out).toMatch(/\[ukit-skill-router\] Playbook candidates: bug-fix, release — /);
+    expect(out).not.toContain('<ukit-playbook');
+  });
+
+  it('a trivial prompt gets no playbook body even when one resolves', async () => {
+    const hookRoot = path.join(tmpDir, 'hook-project-7');
+    await stageMirrorIndex(hookRoot);
+
+    const out = runHook({ cwd: hookRoot, input: { prompt: 'fix typo in README' } });
+    const state = JSON.parse(
+      await fs.readFile(path.join(hookRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(state.routingContext?.taskType).toBe('trivial');
+    expect(out).not.toContain('<ukit-playbook');
+    expect(out).not.toContain('Playbook candidates:');
+  });
+
+  it('an unreadable playbook file degrades silently (exit 0, route still printed)', async () => {
+    const hookRoot = path.join(tmpDir, 'hook-project-5');
+    await stageMirrorIndex(hookRoot);
+    // Frontmatter-only body → readPlaybookBody returns null.
+    await writePlaybook(path.join(hookRoot, '.ukit', 'playbooks'), 'bug-fix.md',
+      `${frontmatter('bug-fix', '[find-cause]')}`);
+
+    const out = runHook({ cwd: hookRoot, input: { prompt: 'fix the Save button' } });
+
+    expect(out).toContain('[ukit-skill-router] Route:');
+    expect(out).not.toContain('<ukit-playbook');
+  });
 });
 
 describe('investigation playbook contract (BL-012)', () => {

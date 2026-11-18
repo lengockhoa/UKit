@@ -77,7 +77,7 @@ import {
   deriveRouteFields,
 } from './route-resolver.mjs';
 import { applyMeasuredTier, loadTierMap } from './tier-selection.mjs';
-import { resolvePlaybookRoute, loadRegistry, deriveRouteOrchestrationSignals } from './playbook-registry.mjs';
+import { resolvePlaybookRoute, loadRegistry, deriveRouteOrchestrationSignals, readPlaybookBody as readRegistryPlaybookBody } from './playbook-registry.mjs';
 import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
 import { carryProgress, buildDecompositionPlan, estimateContextWindow, MIN_AUTO_SPLIT_CONFIDENCE } from '../runtime/context-budget-policy.mjs';
 import {
@@ -1560,7 +1560,7 @@ async function main() {
       try { await requirePersistedRouteState(sharedStatePath, sharedState, { expectedRouteBytes }); }
       catch (error) { console.error(`route-task: state persist degraded — ${error?.message ?? error}`); }
     }
-    printRouteState(sharedState);
+    printRouteState(await withPlaybookBody(sharedState));
     return;
   }
 
@@ -1666,7 +1666,7 @@ async function main() {
         console.error(`route-task: state persist degraded — ${error?.message ?? error}`);
       }
     }
-    printRouteState(sharedState);
+    printRouteState(await withPlaybookBody(sharedState));
     return;
   }
 
@@ -1729,7 +1729,7 @@ async function main() {
     }
   }
 
-  printRouteState(sharedState);
+  printRouteState(await withPlaybookBody(sharedState));
 
   // 3.3.0: Codex has no hook lifecycle — route-task is the one helper it runs
   // per task, so it doubles as the self-improve trigger there. Fire-and-forget:
@@ -2765,6 +2765,8 @@ async function finalizeTaskRoute({
       routeSummary.workGroup = playbookResolution.workGroup;
       routeSummary.playbookReason = playbookResolution.reason;
       routeSummary.playbookLoad = playbookResolution.playbookLoad;
+      routeSummary.playbookFile = playbookResolution.file ?? null;
+      routeSummary.playbookCandidates = Array.isArray(playbookResolution.candidates) ? playbookResolution.candidates : null;
       // BL-010 (ARCH Task Contract): `path` = direct|handoff; `fastPathKind` is
       // the ARCH `none|small-feature|bug-fix` enum — named Kind because
       // routeSummary.fastPath already carries the FR-004 eligibility object.
@@ -2969,6 +2971,21 @@ async function finalizeTaskRoute({
   };
 }
 
+// Playbook delivery: Codex/omp/print consumers read stdout, not files — an
+// absolute path alone was never followed, so the body prints with the route.
+// Read here (print-only copy) so persisted state never carries the body;
+// trivial routes get no playbook (instructions: trivial edits need none).
+async function withPlaybookBody(state) {
+  try {
+    const summary = state?.routeSummary;
+    if (!summary?.playbookId || !summary.playbookFile || state?.routingContext?.taskType === 'trivial') return state;
+    const playbookBody = await readRegistryPlaybookBody(summary.playbookFile);
+    return playbookBody ? { ...state, routeSummary: { ...summary, playbookBody } } : state;
+  } catch {
+    return state;
+  }
+}
+
 function printRouteState(state) {
   const compactSummary = formatDisplayRouteSummary(state.routeSummary, state.routingContext);
   const nextDisplay = formatDisplayNextAction(state.routeSummary);
@@ -3051,13 +3068,27 @@ function printRouteState(state) {
   // TASK-007 (BL-009): playbook surface — the instruction-mediated load cue
   // Codex and print consumers read. playbookId only prints when a playbook
   // resolved; the degrade reason stays machine-side on the route record.
-  if (state.routeSummary?.playbookId) {
-    console.log(`playbook: ${state.routeSummary.playbookId} — read playbooks/${state.routeSummary.playbookId}.md and run its steps verbatim`);
+  const trivialRoute = state.routingContext?.taskType === 'trivial';
+  if (state.routeSummary?.playbookId && !trivialRoute) {
+    console.log(`playbook: ${state.routeSummary.playbookId} — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>`);
+    if (state.routeSummary.playbookBody) {
+      console.log(`<ukit-playbook id="${state.routeSummary.playbookId}">\n${state.routeSummary.playbookBody}\n</ukit-playbook>`);
+    } else if (state.routeSummary.playbookFile) {
+      console.log(`playbookFile: ${state.routeSummary.playbookFile}`);
+    }
+  } else if (!trivialRoute && state.routeSummary?.playbookReason === 'ambiguous-route' && Array.isArray(state.routeSummary.playbookCandidates)) {
+    const candidates = state.routeSummary.playbookCandidates.filter((id) => id && id !== 'handoff-cycle').slice(0, 4);
+    if (candidates.length > 1) {
+      console.log(`playbook candidates: ${candidates.join(', ')} — pick the one matching the primary intent and Read ${path.join(os.homedir(), '.ukit', 'playbooks')}/<id>.md`);
+    }
   }
-  if (state.routeSummary?.workflowPolicyName) {
+  // The injected playbook body supersedes the lane workflow policy — printing
+  // both would duplicate the step list (token waste, conflicting steps).
+  const playbookDelivered = Boolean(state.routeSummary?.playbookId && state.routeSummary?.playbookBody);
+  if (!playbookDelivered && state.routeSummary?.workflowPolicyName) {
     console.log(`workflow: ${state.routeSummary.workflowPolicyName} — copy steps verbatim into your todo list; skipped steps keep skip:<reason>`);
   }
-  if (state.routeSummary?.workflowPolicy) {
+  if (!playbookDelivered && state.routeSummary?.workflowPolicy) {
     console.log(state.routeSummary.workflowPolicy);
   }
   if (state.routeSummary?.principleIndex) {
@@ -6347,6 +6378,11 @@ export function compactRouteSummary(routeSummary = null) {
     fastPathKind: routeSummary.fastPathKind ?? null,
     ...(routeSummary.playbookReason ? { playbookReason: routeSummary.playbookReason } : {}),
     ...(routeSummary.playbookLoad ? { playbookLoad: routeSummary.playbookLoad } : {}),
+    // Playbook delivery: file/candidates survive compaction (the body is read
+    // at print time and never persisted; conditional — absent keys keep
+    // unrouted states byte-identical).
+    ...(routeSummary.playbookFile ? { playbookFile: routeSummary.playbookFile } : {}),
+    ...(Array.isArray(routeSummary.playbookCandidates) && routeSummary.playbookCandidates.length ? { playbookCandidates: routeSummary.playbookCandidates } : {}),
     // M04.1 (TASK-007): the resumable-run pointer survives compaction so
     // reinject-context resumes from the same taskId/boundary. Conditional
     // spread — stage-off output stays byte-identical (no key when absent).
@@ -6506,6 +6542,8 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
     playbookId: routeSummary.playbookId ?? null,
     workGroup: routeSummary.workGroup ?? null,
     playbookLoad: routeSummary.playbookLoad ?? null,
+    playbookReason: routeSummary.playbookReason ?? null,
+    playbookCandidates: Array.isArray(routeSummary.playbookCandidates) ? routeSummary.playbookCandidates.slice(0, 8) : null,
     path: routeSummary.path ?? null,
     fastPathKind: routeSummary.fastPathKind ?? null,
     source: state?.source ?? 'task-route',

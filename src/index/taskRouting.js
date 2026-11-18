@@ -443,6 +443,10 @@ export async function deriveTaskRoute({
   routeSummary.workGroup = playbookResolution.workGroup;
   routeSummary.playbookReason = playbookResolution.reason;
   routeSummary.playbookLoad = playbookResolution.playbookLoad;
+  // Playbook delivery parity with route-task.mjs: file/body/candidates ride
+  // the route so the printed state carries the playbook text itself.
+  routeSummary.playbookFile = playbookResolution.file ?? null;
+  routeSummary.playbookCandidates = Array.isArray(playbookResolution.candidates) ? playbookResolution.candidates : null;
   // BL-010 (ARCH Task Contract): `path` = direct|handoff; `fastPathKind` is
   // the ARCH `none|small-feature|bug-fix` enum — named Kind because
   // routeSummary.fastPath already carries the FR-004 eligibility object.

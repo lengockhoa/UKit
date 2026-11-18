@@ -21,6 +21,7 @@ describe('playbook-registry.mjs export surface stays locked to the canonical reg
     'PLAYBOOK_ROUTING_TABLE',
     'SUB_PLAYBOOK_WORKGROUP',
     'loadRegistry',
+    'readPlaybookBody',
     'resolvePlaybookId',
     'resolvePlaybookRoute',
   ];
