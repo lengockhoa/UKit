@@ -83,6 +83,30 @@ describe('--emit-verdict stdout is one valid JSON document (micro-fix #6)', () =
     expect(res.stdout).toBe(`plain context\n${doc({ systemMessage: 'x' })}`);
   });
 
+  it('3.5.10: compress-output updatedToolOutput survives the merge with record-execution output', () => {
+    const updatedToolOutput = { stdout: 'summary\n- Tee log: .ukit/storage/cache/tee/x.log', stderr: '', interrupted: false, isImage: false };
+    const res = chain([
+      { stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput } }) },
+      { stdout: doc({ systemMessage: 'ledger note' }) },
+      { stdout: doc({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'ctx' } }) },
+    ]);
+    expect(res.status).toBe(0);
+    const out = JSON.parse(res.stdout);
+    expect(out.hookSpecificOutput.updatedToolOutput).toEqual(updatedToolOutput);
+    expect(out.hookSpecificOutput.additionalContext).toBe('ctx');
+    expect(out.systemMessage).toBe('ledger note');
+  });
+
+  it('3.5.10: updatedToolOutput is context-only — the chain does not stop at it', () => {
+    const res = chain([
+      { stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: { stdout: 's', stderr: '', interrupted: false, isImage: false } } }) },
+      { stdout: doc({ systemMessage: 'second step ran' }) },
+    ]);
+    const out = JSON.parse(res.stdout);
+    expect(out.systemMessage).toBe('second step ran');
+    expect(out.hookSpecificOutput.updatedToolOutput.stdout).toBe('s');
+  });
+
   it('a timed-out step does not corrupt the surviving JSON output', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chain-json-to-'));
     dirs.push(root);

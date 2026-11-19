@@ -851,9 +851,9 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-capacity-none-'));
     try {
       const thresholds = await compactModule.buildCompactThresholds({ projectRoot: root });
-      expect(thresholds.hardCapTokens).toBe(500_000);
-      expect(thresholds.softThreshold).toBe(150_000);
-      expect(thresholds.hardThreshold).toBe(240_000);
+      expect(thresholds.hardCapTokens).toBe(235_000);
+      expect(thresholds.softThreshold).toBe(70_500);
+      expect(thresholds.hardThreshold).toBe(112_800);
       expect(thresholds.capacitySource).toBe('shipped');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

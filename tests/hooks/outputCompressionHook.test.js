@@ -9,7 +9,21 @@ const OUTPUT_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hook
 
 let tmpDir;
 
-function runHook({ cwd, input }) {
+// 3.5.10: on Claude Code (default harness) a recoverable summary is emitted as
+// hookSpecificOutput.updatedToolOutput JSON; these tests assert the summary text,
+// so unwrap it. Plain-text output (no tee, omp) passes through untouched.
+function runHook(opts) {
+  const raw = runHookRaw(opts);
+  if (!raw.startsWith('{')) return raw;
+  try {
+    const stdout = JSON.parse(raw)?.hookSpecificOutput?.updatedToolOutput?.stdout;
+    return typeof stdout === 'string' ? stdout : raw;
+  } catch {
+    return raw;
+  }
+}
+
+function runHookRaw({ cwd, input }) {
   return execFileSync(OUTPUT_HOOK, [], {
     cwd,
     env: {

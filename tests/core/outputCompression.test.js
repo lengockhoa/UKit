@@ -844,4 +844,78 @@ describe('output compression — runtime mirror unwritable tee (TASK-004)', () =
     expect(await fs.readFile(pathA, 'utf8')).toContain('marker-alpha');
     expect(await fs.readFile(pathB, 'utf8')).toContain('marker-beta');
   });
+
+  // 3.5.10 context-budget fix: on Claude Code the summary must REPLACE the tool
+  // output (hookSpecificOutput.updatedToolOutput), not just add context.
+  function claudePayload(stdout, { exitCode, ...extra } = {}) {
+    return JSON.stringify({
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+      tool_input: { command: 'npx vitest run tests/auth/login.test.js' },
+      tool_response: { stdout, stderr: 'warn: noisy', interrupted: false, isImage: false, ...extra },
+      ...(exitCode !== undefined ? { exit_code: exitCode } : {}),
+    });
+  }
+  const FAILING_STDOUT = [
+    ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+    'AssertionError: expected 401 to be 403',
+    '      Tests  1 failed | 42 passed (43)',
+  ].join('\n') + OVER_BUDGET_PAD;
+
+  it('Claude Code payload (tool_response) → JSON updatedToolOutput with the tee recovery line', async () => {
+    const projectRoot = path.join(tmpDir, 'mirror-claude-json');
+    await writeMirrorConfig(projectRoot);
+
+    const output = runMirror(projectRoot, claudePayload(FAILING_STDOUT, { exitCode: 1, noOutputExpected: false }));
+    const parsed = JSON.parse(output);
+    const updated = parsed.hookSpecificOutput.updatedToolOutput;
+    expect(parsed.hookSpecificOutput.hookEventName).toBe('PostToolUse');
+    expect(updated.stdout).toContain('AssertionError: expected 401 to be 403');
+    expect(updated.stdout).toMatch(/- Tee log: \.ukit\/storage\/cache\/tee\/.+\.log/);
+    expect(updated.stdout).not.toContain('total 9999\ntotal 9999');
+    expect(updated.stderr).toBe('');
+    expect(updated.interrupted).toBe(false);
+    expect(updated.isImage).toBe(false);
+    // Unknown keys from the real tool_response are preserved.
+    expect(updated.noOutputExpected).toBe(false);
+    const teePath = updated.stdout.match(/Tee log: (\S+\.log)/)[1];
+    expect(await fs.readFile(path.join(projectRoot, teePath), 'utf8')).toContain('total 9999');
+  });
+
+  it('omp payload → plain-text summary (bridge replaces Bash content itself)', async () => {
+    const projectRoot = path.join(tmpDir, 'mirror-omp-plain');
+    await writeMirrorConfig(projectRoot);
+
+    const input = JSON.parse(buildPayload());
+    input.ukit_harness = 'omp';
+    const output = runMirror(projectRoot, JSON.stringify(input));
+    expect(() => JSON.parse(output)).toThrow();
+    expect(output).toContain('AssertionError: expected 401 to be 403');
+    expect(output).toContain('Tee log: .ukit/storage/cache/tee/');
+  });
+
+  it('small output → no hook output at all', async () => {
+    const projectRoot = path.join(tmpDir, 'mirror-small');
+    await writeMirrorConfig(projectRoot);
+    const output = runMirror(projectRoot, claudePayload('ok\n', { exitCode: 0 }));
+    expect(output).toBe('');
+  });
+
+  it('failing command with an unwritable tee dir falls back to plain add-context (never replaces)', async () => {
+    const projectRoot = path.join(tmpDir, 'mirror-claude-no-tee');
+    await writeMirrorConfig(projectRoot);
+    await fs.writeFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee'), 'not a directory', 'utf8');
+
+    const output = runMirror(projectRoot, claudePayload(FAILING_STDOUT, { exitCode: 1 }));
+    expect(output).not.toContain('updatedToolOutput');
+    expect(output).toContain('AssertionError: expected 401 to be 403');
+  });
+
+  it('history-match path also emits updatedToolOutput on Claude Code', async () => {
+    const projectRoot = path.join(tmpDir, 'mirror-claude-history');
+    await writeMirrorConfig(projectRoot);
+    runMirror(projectRoot, claudePayload(FAILING_STDOUT, { exitCode: 1 }));
+    const second = JSON.parse(runMirror(projectRoot, claudePayload(FAILING_STDOUT, { exitCode: 1 })));
+    expect(second.hookSpecificOutput.updatedToolOutput.stdout).toMatch(/Tee log: /);
+  });
 });

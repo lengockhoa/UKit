@@ -30,7 +30,7 @@ export const CAPACITY_ENV_VAR = 'UKIT_CONTEXT_WINDOW_TOKENS';
 export const DEFAULT_CAPACITY_TOKENS = 100_000;
 // The shipped operator ceiling (compact.hardCapTokens) — only ever an UPPER bound; negotiated
 // capacity can tighten it but never raise it.
-export const SHIPPED_HARD_CAP_TOKENS = 500_000;
+export const SHIPPED_HARD_CAP_TOKENS = 235_000;
 // A verified window is only ever usable as an estimate: the response itself plus the
 // char/token estimator's own undercount must fit too, so only half the window becomes
 // the advisory cap (500k cap from a 1M window — the original tuning, made explicit).
@@ -133,8 +133,15 @@ export function resolveContextCapacity({ env = {}, config = {}, modelMetadata = 
 export function resolveContextCapTokens({ env, config, modelMetadata } = {}) {
   const capacity = resolveContextCapacity({ env, config, modelMetadata });
   const operatorHardCap = parseConfigTokenCount(config?.compact?.hardCapTokens);
-  const ceiling = operatorHardCap ?? SHIPPED_HARD_CAP_TOKENS;
-  const derived = capacity.source === 'default'
+  // Upgrade safety: an old operator hard cap (500k) never outranks a declared smaller window.
+  const declaredWindow = parseConfigTokenCount(config?.compact?.contextWindowTokens);
+  const baseCeiling = operatorHardCap ?? SHIPPED_HARD_CAP_TOKENS;
+  const ceiling = declaredWindow !== null ? Math.min(baseCeiling, declaredWindow) : baseCeiling;
+  // compact.contextWindowTokens is an operator declaration made together with hardCapTokens
+  // (the shipped pair is 250k window / 235k cap), so it is NOT halved: halving it would
+  // silently drop the gate to 125k and block tools long before Claude Code auto-compacts.
+  // Only env / model-table evidence keeps the conservative half-window estimate.
+  const derived = capacity.source === 'default' || (capacity.source === 'config' && operatorHardCap !== null)
     ? (operatorHardCap ?? capacity.tokens)
     : Math.round(capacity.tokens * CAPACITY_TO_CAP_RATIO);
   return {

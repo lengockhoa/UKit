@@ -17,7 +17,10 @@ async function readSettingsTemplate() {
 
 async function renderSettingsTemplate() {
   return renderTemplateString(await readSettingsTemplate(), {
-    compact: { autoCompactWindow: String(loadShippedCompactBudget().autoCompactWindow) },
+    compact: {
+      autoCompactWindow: String(loadShippedCompactBudget().autoCompactWindow),
+      maxContextTokens: String(loadShippedCompactBudget().contextWindowTokens),
+    },
   });
 }
 
@@ -93,6 +96,7 @@ describe('checked-in dev settings posture (.claude/settings.json)', () => {
     expect(templateRaw).not.toContain('CLAUDE_STREAM_IDLE_TIMEOUT_MS');
     const template = JSON.parse(templateRaw);
     expect(template.env).toEqual({
+      CLAUDE_CODE_MAX_CONTEXT_TOKENS: '{{compact.maxContextTokens}}',
       CLAUDE_CODE_AUTO_COMPACT_WINDOW: '{{compact.autoCompactWindow}}',
     });
   });

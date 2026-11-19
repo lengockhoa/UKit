@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// The shipped compact.tokenThreshold / compact.hardCapTokens / compact.autoCompactWindowRatio
-// trio is the ONLY place the context budget is written down. Every other number — the
-// code-side defaults, CLAUDE_CODE_AUTO_COMPACT_WINDOW in .claude/settings.json, and
+// The shipped compact.tokenThreshold / contextWindowTokens / hardCapTokens /
+// autoCompactWindowRatio numbers are the ONLY place the context budget is written down. Every other number — the
+// code-side defaults, CLAUDE_CODE_MAX_CONTEXT_TOKENS + CLAUDE_CODE_AUTO_COMPACT_WINDOW in
+// .claude/settings.json, and
 // compaction.thresholdTokens in .omp/config.yml — is read or derived from here, so retuning
-// UKit for a different model context window is a three-number edit in
+// UKit for a different model context window is a config-only edit in
 // template_project/ukit/storage/config.json and nothing else.
 const SHIPPED_CONFIG_URL = new URL('../../../template_project/ukit/storage/config.json', import.meta.url);
 
@@ -15,6 +16,7 @@ const EMERGENCY_BUDGET = {
   tokenThreshold: 50_000,
   hardCapTokens: 160_000,
   autoCompactWindowRatio: 0.7,
+  contextWindowTokens: 200_000,
 };
 
 // Auto-compact must land strictly below hardCapTokens so the client heals itself before
@@ -44,10 +46,21 @@ export function deriveCompactBudget(compact = {}) {
   const tokenThreshold = Number.isFinite(source.tokenThreshold)
     ? source.tokenThreshold
     : EMERGENCY_BUDGET.tokenThreshold;
-  const hardCapTokens = positiveInteger(source.hardCapTokens, EMERGENCY_BUDGET.hardCapTokens);
+  // compact.contextWindowTokens is the model window UKit tells the client to assume
+  // (CLAUDE_CODE_MAX_CONTEXT_TOKENS). It is a deliberate operator CEILING, not a probe of
+  // what the provider accepts: a gateway alias such as unic-opus is unknown to Claude Code,
+  // and without this it silently falls back to 200k (or 1M), ignoring UKit's budget.
+  const contextWindowTokens = positiveInteger(source.contextWindowTokens, EMERGENCY_BUDGET.contextWindowTokens);
+  // The hard cap must sit inside the window it guards; a cap above the window could never
+  // fire before the provider rejects the request.
+  const hardCapTokens = Math.min(
+    positiveInteger(source.hardCapTokens, EMERGENCY_BUDGET.hardCapTokens),
+    contextWindowTokens,
+  );
   return {
     tokenThreshold,
     hardCapTokens,
+    contextWindowTokens,
     autoCompactWindow: deriveAutoCompactWindow(hardCapTokens, source.autoCompactWindowRatio),
   };
 }

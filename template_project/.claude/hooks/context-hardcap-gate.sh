@@ -1,9 +1,9 @@
 #!/bin/bash
 # PreToolUse hook: hard-enforce an absolute context token cap (compact.hardCapTokens,
-# default 500000, sized for a 1M window — must stay below the model's real context
-# window, so lower it on a 200k/256k model), separate from the
+# default 235000 inside the shipped 250k compact.contextWindowTokens; Claude Code itself
+# auto-compacts earlier, at round(hardCap * autoCompactWindowRatio)), separate from the
 # soft/hard advisory pressure phases in
-# compact-threshold.mjs (default soft=150000/hard=240000, which only print a suggestion).
+# compact-threshold.mjs (default soft=115000/hard=184000, which only print a suggestion).
 #
 # Those advisory phases are just injected text — nothing stops the agent from ignoring
 # them and letting a session run to hundreds of thousands of tokens with no compaction.

@@ -20,7 +20,7 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
   // Derived, never hand-written: .claude/settings.json is read by Claude Code itself and so
   // cannot consult .ukit/storage/config.json at runtime. Baking the window in here keeps
   // compact.hardCapTokens the single number that retunes both.
-  const { autoCompactWindow } = loadShippedCompactBudget();
+  const { autoCompactWindow, contextWindowTokens } = loadShippedCompactBudget();
 
   // FR-004 — fail closed: `allow` only on an explicit user opt-in
   // (`orchestration.allowUnsafeEval === true`). Missing, unreadable, or
@@ -31,6 +31,7 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
   return {
     compact: {
       autoCompactWindow: String(autoCompactWindow),
+      maxContextTokens: String(contextWindowTokens),
     },
     project: {
       name: projectContext.project.name,

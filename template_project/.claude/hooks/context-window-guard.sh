@@ -132,7 +132,7 @@ if (!runtimeConfig || typeof runtimeConfig !== 'object') runtimeConfig = {};
 function operatorHardCap() {
   const value = runtimeConfig?.compact?.hardCapTokens;
   if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0) return value;
-  return 500_000;
+  return 235_000;
 }
 
 // H04: bounded async tail scan instead of a whole-transcript sync stat/read/split. The

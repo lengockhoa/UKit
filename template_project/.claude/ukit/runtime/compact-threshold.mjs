@@ -452,7 +452,7 @@ function computeEstimatedTotalTokens({
 // real serving model. This record is how negotiated capacity reaches the shared
 // threshold/gate path; without it a verified 200k route would still compact at 240k.
 export const CAPACITY_RECORD_SEGMENTS = ['.ukit', 'storage', 'cache', 'context-capacity.json'];
-// Shipped tuning as a ratio of the absolute cap (150_000 soft of a 500_000 cap), so a
+// Shipped tuning as a ratio of the absolute cap (fallback when no explicit tokenThreshold is set), so a
 // smaller verified window moves the advisory phases down with the cap they precede.
 export const SOFT_TO_CAP_RATIO = 0.3;
 
@@ -489,14 +489,18 @@ export async function resolveCompactCapacity(config = {}, { record } = {}) {
 
 export async function buildCompactThresholds(config = {}) {
   const explicitSoftThreshold = finiteNumber(config?.compact?.tokenThreshold, 0);
-  const shippedHardCap = positiveInteger(config?.compact?.hardCapTokens, 500_000);
+  const shippedHardCap = positiveInteger(config?.compact?.hardCapTokens, 235_000);
+  // Upgrade safety: an install that predates compact.contextWindowTokens still carries the
+  // old 500k hard cap; the cap must never sit above the declared window it guards.
+  const declaredWindow = positiveInteger(config?.compact?.contextWindowTokens, 0);
+  const effectiveShippedHardCap = declaredWindow > 0 ? Math.min(shippedHardCap, declaredWindow) : shippedHardCap;
   // Only tighten once a record exists: an install with no evidence yet (and every caller
   // that passes no project root) keeps the shipped tuning unchanged.
   const record = await readContextCapacityRecord(config?.projectRoot);
   const negotiated = record ? await resolveCompactCapacity(config, { record }) : null;
   const hardCapTokens = negotiated
-    ? Math.max(1, Math.min(shippedHardCap, negotiated.capTokens))
-    : shippedHardCap;
+    ? Math.max(1, Math.min(effectiveShippedHardCap, negotiated.capTokens))
+    : effectiveShippedHardCap;
   // An explicit operator tokenThreshold is honoured but still clamped under the
   // negotiated cap: an advisory soft/hard pair sitting at or above hardCapTokens can
   // never fire, because context-hardcap-gate.sh already refuses tools at the cap

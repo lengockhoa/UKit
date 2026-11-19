@@ -31,6 +31,51 @@ function emitSystemMessage(text) {
   } catch { /* stdout already gone */ }
 }
 
+// 3.5.10 context-budget fix: on Claude Code, plain PostToolUse stdout is only ADDED
+// context — the full raw Bash output still reached the model and `savedTokens` was
+// fictional. `hookSpecificOutput.updatedToolOutput` replaces the tool output before it
+// is sent to the model; its value must match the Bash tool_response shape
+// ({stdout, stderr, interrupted, isImage}). omp keeps plain text (its bridge already
+// swaps Bash content for hook stdout); Codex has no PostToolUse replacement, so plain
+// text there too. Replacement is only allowed when the full output stays recoverable:
+// a failing command whose tee persist failed (no rawPath) falls back to add-context.
+function resolveHookHarness(payload) {
+  const fromPayload = typeof payload?.ukit_harness === 'string' ? payload.ukit_harness.trim() : '';
+  if (fromPayload) return fromPayload;
+  const fromEnv = typeof process.env.UKIT_HARNESS === 'string' ? process.env.UKIT_HARNESS.trim() : '';
+  return fromEnv || 'claude-code';
+}
+
+export function buildCompressedHookOutput(payload, summary, { rawPath = '' } = {}) {
+  const text = String(summary ?? '');
+  const harness = resolveHookHarness(payload);
+  if (harness !== 'claude-code' && harness !== 'claude') return text;
+  // Quality first: only replace when the summary itself carries the recovery line for
+  // a persisted tee log. A failed tee persist (rawPath '') or a summary that could not
+  // fit the hint keeps the add-context behaviour so the raw output still reaches the
+  // model — failing commands included.
+  const recoverable = typeof rawPath === 'string' && rawPath !== ''
+    && text.includes(`Tee log: ${rawPath}`);
+  if (!recoverable) return text;
+  const original = payload?.tool_response && typeof payload.tool_response === 'object'
+    && !Array.isArray(payload.tool_response)
+    ? payload.tool_response
+    : {};
+  const updatedToolOutput = {
+    ...original,
+    stdout: text,
+    stderr: '',
+    interrupted: typeof original.interrupted === 'boolean' ? original.interrupted : false,
+    isImage: false,
+  };
+  return JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: 'PostToolUse',
+      updatedToolOutput,
+    },
+  });
+}
+
 // BUG-C23-10: bare `.catch(() => {})` swallowed every sweep failure — a
 // persistent EACCES/ENOSPC on .ukit meant silent non-convergence of the tee/
 // backlog bound (live dir observed at 2,417 files). Announce the first failure
@@ -1194,6 +1239,8 @@ function extractExitCode(payload) {
     payload?.tool_output?.exit_code,
     payload?.tool_result?.exitCode,
     payload?.tool_result?.exit_code,
+    payload?.tool_response?.exitCode,
+    payload?.tool_response?.exit_code,
     payload?.exitCode,
     payload?.exit_code,
   ];
@@ -1411,8 +1458,11 @@ async function main() {
     return;
   }
 
-  const stdout = extractText(payload?.tool_output ?? payload?.tool_result ?? payload, ['stdout', 'output', 'result']);
-  const stderr = extractText(payload?.tool_output ?? payload?.tool_result ?? payload, ['stderr', 'error']);
+  // Claude Code carries Bash output under `tool_response`; omp/legacy payloads under
+  // tool_output/tool_result.
+  const toolOutputSource = payload?.tool_output ?? payload?.tool_response ?? payload?.tool_result ?? payload;
+  const stdout = extractText(toolOutputSource, ['stdout', 'output', 'result']);
+  const stderr = extractText(toolOutputSource, ['stderr', 'error']);
   const exitCode = extractExitCode(payload);
   if (!stdout.trim() && !stderr.trim()) {
     process.exit(0);
@@ -1479,7 +1529,9 @@ async function main() {
           exitCode,
         }, sessionConfig);
       }
-      process.stdout.write(String(cached.content));
+      process.stdout.write(buildCompressedHookOutput(payload, String(cached.content), {
+        rawPath: cached.metadata?.rawPath ?? '',
+      }));
       return;
     }
   }
@@ -1511,7 +1563,9 @@ async function main() {
       recoveryReason: historyMatch.recoveryReason,
       truncated: historyMatch.truncated,
     });
-    process.stdout.write(String(historyMatch.summary));
+    process.stdout.write(buildCompressedHookOutput(payload, String(historyMatch.summary), {
+      rawPath: historyMatch.rawPath,
+    }));
     return;
   }
 
@@ -1607,7 +1661,9 @@ async function main() {
     });
   }
 
-  process.stdout.write(result.summary);
+  process.stdout.write(buildCompressedHookOutput(payload, result.summary, {
+    rawPath: rawOutputMetadata.rawPath,
+  }));
 }
 
 // BUG-C23-13: only run main() on direct CLI invocation — an unguarded bottom

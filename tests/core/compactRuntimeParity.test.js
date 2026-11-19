@@ -27,15 +27,21 @@ describe('compact runtime parity', () => {
     // Verify the actual expected values. The mirror hardcodes its fallback (it runs standalone
     // inside an installed project); source reads the same number out of the shipped config, so
     // this pins the two together.
-    expect(runtimeResult.softThreshold).toBe(150_000);
-    expect(runtimeResult.hardThreshold).toBe(240_000);
+    expect(runtimeResult.softThreshold).toBe(70_500);
+    expect(runtimeResult.hardThreshold).toBe(112_800);
+  });
+
+  it('clamps an upgraded install\'s old 500k hard cap to the declared context window in both copies', async () => {
+    const config = { projectRoot: '/nonexistent-ukit-parity-root', compact: { hardCapTokens: 500_000, contextWindowTokens: 250_000 } };
+    expect((await runtimeBuildCompactThresholds(config)).hardCapTokens).toBe(250_000);
+    expect((await srcBuildCompactThresholds(config)).hardCapTokens).toBe(250_000);
   });
 
   it('falls back to a safe hard cap for malformed operator config in both copies', async () => {
     for (const invalidHardCap of [-1, 0, null, 'not-a-number', 12.5, true, '1']) {
       const config = { projectRoot: '/nonexistent-ukit-parity-root', compact: { hardCapTokens: invalidHardCap } };
-      expect((await runtimeBuildCompactThresholds(config)).hardCapTokens).toBe(500_000);
-      expect((await srcBuildCompactThresholds(config)).hardCapTokens).toBe(500_000);
+      expect((await runtimeBuildCompactThresholds(config)).hardCapTokens).toBe(235_000);
+      expect((await srcBuildCompactThresholds(config)).hardCapTokens).toBe(235_000);
     }
   });
 

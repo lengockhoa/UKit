@@ -9,11 +9,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_PATH = path.resolve(__dirname, '../../template_project/ukit/storage/config.json');
 const ACTIVE_PATH = path.resolve(__dirname, '../../.ukit/storage/config.json');
 
-describe('compact.tokenThreshold default is 150,000', () => {
+describe('compact.tokenThreshold default is 115,000', () => {
   it('runtimeConfig default compact.tokenThreshold matches the shipped template', async () => {
     const config = buildDefaultRuntimeConfig();
 
-    expect(config.compact.tokenThreshold).toBe(150_000);
+    expect(config.compact.tokenThreshold).toBe(115_000);
   });
 
   it('user-provided compact.tokenThreshold overrides default', async () => {
@@ -27,7 +27,7 @@ describe('compact.tokenThreshold default is 150,000', () => {
     const raw = readFileSync(TEMPLATE_PATH, 'utf8');
     const templateConfig = JSON.parse(raw);
 
-    expect(templateConfig.compact.tokenThreshold).toBe(150_000);
+    expect(templateConfig.compact.tokenThreshold).toBe(115_000);
   });
 
   // The advisory soft threshold and the absolute cap are deliberately decoupled

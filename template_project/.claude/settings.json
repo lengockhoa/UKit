@@ -11,6 +11,7 @@
   "defaultView": "chat",
   "autoCompactEnabled": true,
   "env": {
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "{{compact.maxContextTokens}}",
     "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "{{compact.autoCompactWindow}}"
   },
   "permissions": {

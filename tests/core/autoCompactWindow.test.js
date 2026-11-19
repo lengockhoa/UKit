@@ -25,7 +25,10 @@ const readMirror = () => {
 const budget = loadShippedCompactBudget();
 const renderSettings = () =>
   renderTemplateString(fs.readFileSync(SETTINGS, 'utf8'), {
-    compact: { autoCompactWindow: String(budget.autoCompactWindow) },
+    compact: {
+      autoCompactWindow: String(budget.autoCompactWindow),
+      maxContextTokens: String(budget.contextWindowTokens),
+    },
   });
 const renderedWindow = () => Number(JSON.parse(renderSettings()).env.CLAUDE_CODE_AUTO_COMPACT_WINDOW);
 
@@ -53,6 +56,18 @@ describe('auto-compact window vs hard cap', () => {
   // threshold can never be reached and the only exit is a manual /compact.
   it('fires auto-compact strictly BEFORE the hard-cap gate blocks tools', () => {
     expect(renderedWindow()).toBeLessThan(readJson(CONFIG).compact.hardCapTokens);
+  });
+
+  // compact.contextWindowTokens is the operator ceiling for the model window: gateway aliases
+  // (unic-opus) are unknown to Claude Code, which otherwise assumes 200k or 1M on its own.
+  it('renders CLAUDE_CODE_MAX_CONTEXT_TOKENS from compact.contextWindowTokens', () => {
+    const { contextWindowTokens, hardCapTokens } = readJson(CONFIG).compact;
+    expect(fs.readFileSync(SETTINGS, 'utf8')).toContain('{{compact.maxContextTokens}}');
+    const rendered = Number(JSON.parse(renderSettings()).env.CLAUDE_CODE_MAX_CONTEXT_TOKENS);
+    expect(rendered).toBe(contextWindowTokens);
+    expect(contextWindowTokens).toBeLessThanOrEqual(250_000);
+    expect(hardCapTokens).toBeLessThanOrEqual(contextWindowTokens);
+    expect(renderedWindow()).toBeLessThan(rendered);
   });
 
   it('keeps the window inside the range Claude Code accepts', () => {

@@ -462,13 +462,17 @@ export async function buildCompactThresholds(config = {}) {
     config?.compact?.hardCapTokens,
     loadShippedCompactBudget().hardCapTokens,
   );
+  // Upgrade safety: an install that predates compact.contextWindowTokens still carries the
+  // old 500k hard cap; the cap must never sit above the declared window it guards.
+  const declaredWindow = positiveInteger(config?.compact?.contextWindowTokens, 0);
+  const effectiveShippedHardCap = declaredWindow > 0 ? Math.min(shippedHardCap, declaredWindow) : shippedHardCap;
   const explicitSoftThreshold = finiteNumber(config?.compact?.tokenThreshold, 0);
   // Negotiated capacity (H22): the guard publishes what it derived from the live route and
   // this shared path consumes it; without a record the shipped tuning applies unchanged.
   const negotiated = await readNegotiatedCapacity(config);
   const hardCapTokens = negotiated
-    ? Math.max(1, Math.min(shippedHardCap, negotiated.capTokens))
-    : shippedHardCap;
+    ? Math.max(1, Math.min(effectiveShippedHardCap, negotiated.capTokens))
+    : effectiveShippedHardCap;
   // An explicit operator tokenThreshold is honoured but still clamped under the
   // negotiated cap: an advisory soft/hard pair sitting at or above hardCapTokens can
   // never fire, because context-hardcap-gate.sh already refuses tools at the cap
