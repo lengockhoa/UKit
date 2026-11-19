@@ -443,6 +443,30 @@ describe('compress-output hook — output budget (TASK-001)', () => {
     );
   }
 
+  // 3.5.11: content-read / bounded / chained commands are never replaced by a summary.
+  it.each([
+    'sed -n 25,120p src/a.mjs',
+    'cat src/a.mjs',
+    'cd /repo; head -60 docs/STATUS.md',
+    'git show HEAD',
+    'git diff src/a.mjs',
+    'grep -n foo src/a.mjs | head -40',
+    'node -p 1; git log --oneline -5; git status --short',
+  ])('passes a large %s output through raw', async (command) => {
+    await writeConfig({});
+    const stdout = Array.from({ length: 200 }, (_, i) => `line ${i} const value${i} = compute(${i});`).join('\n');
+    const out = runHook({ cwd: tmpDir, input: payloadForStdout(stdout, { command }) });
+    expect(out).toBe('');
+    expect(await readHistory()).toBeNull();
+  });
+
+  it('still compresses listing-only git diff --stat and plain test runs', async () => {
+    await writeConfig({});
+    const stdout = Array.from({ length: 200 }, (_, i) => ` src/file${i}.js | 4 ++--`).join('\n');
+    expect(runHook({ cwd: tmpDir, input: payloadForStdout(stdout, { command: 'git diff --stat' }) })).not.toBe('');
+    expect(runHook({ cwd: tmpDir, input: payloadForStdout(stdout, { command: 'npx vitest run' }) })).not.toBe('');
+  });
+
   // case 1 — happy: ~400-token output passes through uncompressed
   it('passes through a ~400-token Bash output uncompressed (no tee, no history)', async () => {
     // rawText = 'run-tests\n' + stdout → 10 + stdout.length chars; ~400 tokens ≈ 1600 chars.

@@ -1388,6 +1388,81 @@ function shouldCompress(config) {
   return Boolean(config?.tokenPipeline?.outputCompression);
 }
 
+// 3.5.11 quality fix: since 3.5.10 a summary REPLACES the Bash output on Claude Code.
+// For commands whose output is the content the model asked to read (cat/sed -n/head/
+// git diff …), for output already bounded by a trailing head/tail/sed stage, and for
+// chained commands (`a; b && c`) whose sections the line picker cannot keep apart, a
+// lossy summary drops source text or misfiles sections — quality > token savings, so
+// these pass through untouched.
+const VERBATIM_READ_HEADS = new Set([
+  'cat', 'sed', 'head', 'tail', 'nl', 'bat', 'less', 'more', 'jq', 'diff', 'awk', 'cut',
+]);
+const VERBATIM_GIT_SUBCOMMANDS = new Set(['show', 'diff', 'blame', 'cat-file']);
+const BOUNDING_TAIL_STAGES = new Set(['head', 'tail', 'sed']);
+
+function splitShellCommand(command) {
+  const segments = [];
+  let current = '';
+  let ops = [];
+  let quote = '';
+  const text = String(command ?? '');
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\' && quote === '"' && i + 1 < text.length) { current += ch + text[i + 1]; i += 1; continue; }
+      if (ch === quote) quote = '';
+      current += ch;
+      continue;
+    }
+    if (ch === '\\' && i + 1 < text.length) { current += ch + text[i + 1]; i += 1; continue; }
+    if (ch === '"' || ch === "'") { quote = ch; current += ch; continue; }
+    const two = text.slice(i, i + 2);
+    if (two === '&&' || two === '||') { segments.push(current); ops.push(two); current = ''; i += 1; continue; }
+    if (ch === ';' || ch === '\n' || ch === '|') { segments.push(current); ops.push(ch === '|' ? '|' : ';'); current = ''; continue; }
+    current += ch;
+  }
+  segments.push(current);
+  return { segments: segments.map((s) => s.trim()), ops };
+}
+
+function segmentWords(segment) {
+  const words = segment.split(/\s+/).filter(Boolean);
+  while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
+  return words;
+}
+
+export function isVerbatimOutputCommand(command) {
+  const { segments, ops } = splitShellCommand(command);
+  // Group pipe stages into pipelines; drop `cd …` navigation pipelines.
+  const pipelines = [];
+  let stages = [segments[0]];
+  for (let i = 0; i < ops.length; i += 1) {
+    if (ops[i] === '|') stages.push(segments[i + 1]);
+    else { pipelines.push(stages); stages = [segments[i + 1]]; }
+  }
+  pipelines.push(stages);
+  const meaningful = pipelines
+    .map((p) => p.filter(Boolean))
+    .filter((p) => p.length > 0 && !(p.length === 1 && segmentWords(p[0])[0] === 'cd'));
+  if (meaningful.length > 1) return true;
+  if (meaningful.length === 0) return false;
+  const pipeline = meaningful[0];
+  const first = segmentWords(pipeline[0]);
+  const head = (first[0] || '').replace(/^.*\//, '');
+  if (VERBATIM_READ_HEADS.has(head)) return true;
+  if (head === 'git') {
+    const sub = first.slice(1).find((w) => !w.startsWith('-'));
+    const listingOnly = first.some((w) => /^--(stat|numstat|shortstat|name-only|name-status)\b/.test(w));
+    if (VERBATIM_GIT_SUBCOMMANDS.has(sub) && !listingOnly) return true;
+    if (sub === 'log' && first.some((w) => w === '-p' || w === '--patch')) return true;
+  }
+  if (pipeline.length > 1) {
+    const last = segmentWords(pipeline[pipeline.length - 1]);
+    if (BOUNDING_TAIL_STAGES.has((last[0] || '').replace(/^.*\//, ''))) return true;
+  }
+  return false;
+}
+
 function mergeDeep(base, override) {
   if (!override || typeof override !== 'object' || Array.isArray(override)) {
     return override === undefined ? base : override;
@@ -1478,6 +1553,12 @@ async function main() {
     config?.tokenPipeline?.outputMaxLines, DEFAULT_MAX_OUTPUT_LINES);
   const rawText = [command, stdout, stderr].filter(Boolean).join('\n');
   if (estimateTokenCount(rawText) <= outputMaxTokens) {
+    process.exit(0);
+    return;
+  }
+
+  // 3.5.11: content reads, bounded pipelines and chained commands pass through raw.
+  if (isVerbatimOutputCommand(command)) {
     process.exit(0);
     return;
   }
