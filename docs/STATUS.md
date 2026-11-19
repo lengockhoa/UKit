@@ -1,5 +1,5 @@
 # STATUS — current checkpoint · Freshness
-- 3.5.11 IN PROGRESS (output-compression hotfix, details WORKLOG): review APPROVED-WITH-MINOR; next rerun `yarn release:verify` → commit/tag/push → `gh release create v3.5.11` → `npm publish` → `--post-publish` → `npm i -g`.
+- 3.5.11 SHIPPED 2026-11-19 (output-compression hotfix: verbatim reads/diffs/chains pass through; details WORKLOG): verify PASS + independent review APPROVED on `704e9300…`; git `dc7020c4`, tag/Release v3.5.11, npm 3.5.11, post-publish PASS.
 
 ## 3.5.8 SHIPPED — 2026-11-16 (progress-question misroute) · `release:verify` PASS + independent review APPROVED on candidate `c06bd7071f21`; git `52ca44c0`, tag/GitHub Release `v3.5.8`, npm 3.5.8 (shasum `3465b0ea03990729b22b73a851fd1972144050a6`), post-publish parity PASS
 
