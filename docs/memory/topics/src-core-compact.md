@@ -1,7 +1,7 @@
 # Topic: src/core/compact
-<!-- ukit-topic dir=src/core/compact fingerprint=ed6e6e22f987144ec3dea19e7d3289af3b42ab76 files=3 -->
+<!-- ukit-topic dir=src/core/compact fingerprint=f631e26a1fa81ea27a5a3ea6d60f721614d291e7 files=3 -->
 
-Generated skeleton for `src/core/compact` (3 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/compact`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/compact` (3 files, built 2026-11-19). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/compact`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - No header comments found in the key files.

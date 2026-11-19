@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=6b8592697951c70884b0995aea83e8687ed525e5 files=50 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=3b4b8aeeb4195c16a1f88ad3e633aa70e5a90c92 files=50 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (50 files, built 2026-11-16). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (50 files, built 2026-11-19). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/stop-coordinator.mjs`: One Stop coordinator (TASK-025, PLAN §2 H17): evaluate the ledger child, watchdog and RUN cursor once; emit at most one decision. A lock-scoped dedupe window prevents legacy double hook r...
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (50 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (112): `tests/audit/diagnosticsRender.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/statusCommand.test.js`, `tests/consistency/fullstackTermination.test.js`, `tests/consistency/handoffIntentReviewNeutral.test.js`, `tests/consistency/handoffIntentSeparation.test.js`, `tests/consistency/hookWatchdogCoverage.test.js`, `tests/consistency/memoryFlagsParity.test.js`, ...
+- tests (111): `tests/audit/diagnosticsRender.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/statusCommand.test.js`, `tests/consistency/fullstackTermination.test.js`, `tests/consistency/handoffIntentReviewNeutral.test.js`, `tests/consistency/handoffIntentSeparation.test.js`, `tests/consistency/hookWatchdogCoverage.test.js`, `tests/consistency/memoryFlagsParity.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
@@ -53,7 +53,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (50 files, built 
 
 ## Evidence
 - built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 50 file(s) under `template_project/.claude/ukit/runtime`
-- notes: docs/MEMORY.md:17, docs/MEMORY.md:20, docs/MEMORY.md:22, docs/MEMORY.md:23, docs/memory/memory-system.md:5, docs/memory/memory-system.md:6, docs/memory/memory-system.md:8, docs/memory/memory-system.md:9
+- notes: docs/MEMORY.md:17, docs/MEMORY.md:20, docs/MEMORY.md:22, docs/MEMORY.md:23
 
 ## Agent notes (fill in; kept across rebuilds)
 <!-- ukit-topic:agent-start -->
