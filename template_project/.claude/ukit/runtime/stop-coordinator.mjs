@@ -9,7 +9,7 @@
  * Stalled-cursor releases are advisory, never completion evidence.
  * Completion infrastructure failures block with redacted reasons (details only
  * on stderr); watchdog failures are advisory and reported verbatim.
- * UKIT_HOOK_DEADLINE_MS bounds execution (wrapper default 5000ms), including the ledger
+ * UKIT_HOOK_DEADLINE_MS bounds execution (wrapper default 10000ms), including the ledger
  * child. Deadline expiry synchronously emits a fail-closed block and reaps the
  * child before exit0: empty stdout would incorrectly release the wrapper.
  * Exported evaluators, merge, normalization and redaction seams are tested directly.
@@ -143,14 +143,14 @@ export const DEDUPE_WINDOW_MS = 2000;
 
 // Budget slices inside the hook deadline: the ledger child gets the larger slice, each
 // watchdog lock acquisition gets a short one. The ledger slice is 1500ms under a short
-// deadline and grows with a longer one (the shipped wrapper arms 5000ms) up to 3000ms,
-// always leaving 1500ms for the advisory lanes and the decision write. Field telemetry:
+// deadline and grows with a longer one (the shipped wrapper arms 10000ms → 7000ms) capped at 8000ms:
+// min(8000, max(min(3000, d-1500), d-3000)), leaving 1500-3000ms for the advisory lanes and the decision write. Field telemetry:
 // on a loaded machine / external volume a healthy evaluation overran 1500ms and the
 // stop was blocked as an "infrastructure failure".
 export function resolveLedgerBudgetMs(deadlineMs) {
   const deadline = Number(deadlineMs);
   if (!Number.isFinite(deadline) || deadline <= 3000) return 1500;
-  return Math.min(3000, deadline - 1500);
+  return Math.min(8000, Math.max(Math.min(3000, deadline - 1500), deadline - 3000));
 }
 const LEDGER_BUDGET_MS = resolveLedgerBudgetMs(HOOK_DEADLINE_MS);
 export const LOCK_BUDGET_MS = 600;

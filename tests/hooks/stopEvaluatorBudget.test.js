@@ -87,7 +87,7 @@ describe('evaluator timeout is a distinct, still fail-closed, redacted block', (
     it('the evaluator slice scales with the deadline and always leaves room for the decision write', async () => {
       const { resolveLedgerBudgetMs } = await import(pathToFileURL(path.join(RUNTIME, 'stop-coordinator.mjs')).href);
       expect([undefined, NaN, 400, 3000].map(resolveLedgerBudgetMs)).toEqual([1500, 1500, 1500, 1500]);
-      expect([4000, 5000, 6000, 60000].map(resolveLedgerBudgetMs)).toEqual([2500, 3000, 3000, 3000]);
+      expect([4000, 5000, 6000, 60000].map(resolveLedgerBudgetMs)).toEqual([2500, 3000, 3000, 8000]); expect(resolveLedgerBudgetMs(10000)).toBe(7000);
       const gate = fs.readFileSync(path.join(TEMPLATE, 'hooks/completion-gate.sh'), 'utf8');
       const wrapperMs = Number(gate.match(/UKIT_HOOK_DEADLINE_MS:-(\d+)\}" node "\$SCRIPT"/)[1]);
       expect(resolveLedgerBudgetMs(wrapperMs)).toBeGreaterThan(1500);
