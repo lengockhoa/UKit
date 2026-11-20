@@ -29,7 +29,7 @@ const visibleDelta = (before, after) => {
   const seen = new Set(before.split('\n').filter(Boolean));
   return after.split('\n').filter((l) => l && !seen.has(l)).map((l) => l.slice(3)).sort();
 };
-const SCAFFOLDS = ['docs/AI_HANDOFF/PLAN.md', 'docs/AI_HANDOFF/SPEC.md'];
+const SCAFFOLDS = ['docs/AI_HANDOFF/PLAN.md', 'docs/AI_HANDOFF/SPEC.md', 'docs/memory/testing.md'];
 const MANAGED_DOCS = ['docs/AI_HANDOFF/RULES.md', 'docs/AI_HANDOFF/queued/README.md'];
 
 let sandbox;

@@ -193,12 +193,12 @@ describe('owner-file preservation (mergeStrategy: skip)', { timeout: 120_000 }, 
       .map((mapping) => `${mapping.id}: registry '${mapping.registryPath}' merge_strategy='${mapping.registryStrategy}'`);
     expect(mappingProblems).toEqual([]);
 
-    // Snapshot pin: 15 skip manifest items → 26 installed paths, of which 2 are
+    // Snapshot pin: 16 skip manifest items (3.5.13: + docs/memory/testing.md) → 27 installed paths, of which 2 are
     // managed_template children (docs/AI_HANDOFF/RULES.md, queued/README.md) since CR-13.
-    // Decision: the skip pin counts ONLY genuinely skip targets (26 - 2 = 24). The managed
+    // Decision: the skip pin counts ONLY genuinely skip targets (27 - 2 = 25). The managed
     // children are pinned separately below and covered by the managed_template tests.
-    expect(items.length).toBe(15);
-    expect(targets.length).toBe(24);
+    expect(items.length).toBe(16);
+    expect(targets.length).toBe(25);
     expect(managedChildren.map((c) => c.relPath).sort()).toEqual(
       ['docs/AI_HANDOFF/RULES.md', 'docs/AI_HANDOFF/queued/README.md'].sort(),
     );
@@ -393,7 +393,7 @@ describe('owner-file preservation (mergeStrategy: skip)', { timeout: 120_000 }, 
     );
 
     const mdTargets = targets.filter((target) => !target.nested && target.relPath.endsWith('.md'));
-    expect(mdTargets.length).toBe(9);
+    expect(mdTargets.length).toBe(10);
     const mismatched = [];
     for (const target of mdTargets) {
       const absPath = path.join(tmpDir, ...target.relPath.split('/'));
