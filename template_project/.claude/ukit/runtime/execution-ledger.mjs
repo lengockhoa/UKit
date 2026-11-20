@@ -330,6 +330,22 @@ export async function readRouteState(projectRoot, payload = {}) {
   return readSessionRouteState(projectRoot, sessionId);
 }
 
+// Field #14 recovery: the session sidecar is missing, but the shared single-slot route file may still
+// hold THIS session's task (unstamped by an older router, or re-stamped by a concurrent session that
+// routed afterwards). The session ledger records the taskInstanceId it was opened under; a shared
+// route carrying that exact id is the same task, so adopt it (in memory only) rather than declaring
+// the route lost. Task ids are unique per route, so a different task is never adopted.
+export async function recoverRouteStateFromLedger(projectRoot, payload = {}, ledger = {}) {
+  try {
+    const taskId = ledger?.taskInstanceId;
+    const sessionId = explicitSessionId(payload);
+    if (!taskId || !sessionId) return null;
+    const shared = await readJson(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), null);
+    if (!shared || shared.routePublicationIncomplete || shared.taskInstanceId !== taskId) return null;
+    return { ...shared, sessionId };
+  } catch { return null; }
+}
+
 export function ownerStopActive(state, payload = {}) {
   const control = state?.ownerControl;
   if (!control || control.kind !== 'stop') return false;
@@ -2671,7 +2687,7 @@ function isPlaybookRead(file, playbookId) {
  * playbookId yields the not-applicable trace (no requirements) — the greeting /
  * informational shape.
  */
-export function buildPlaybookTrace(ledger = {}, playbookId = null) {
+export function buildPlaybookTrace(ledger = {}, playbookId = null, priorTrace = null) {
   const id = playbookId || null;
   if (!id) {
     return {
@@ -2746,9 +2762,29 @@ export function buildPlaybookTrace(ledger = {}, playbookId = null) {
       stepsSkipped.push({ id: step.id, justification: PROPORTIONATE_JUSTIFICATION });
     }
   }
+  // Monotone: the receipt window is capped (MAX_RECEIPTS), so a step proven earlier in the task may have
+  // had its receipt evicted. A prior trace of the SAME playbook keeps its done steps/outputs (field #17:
+  // false "missing: analog-search, verify" after long runs).
+  let priorVerified = false;
+  if (priorTrace && priorTrace.playbookId === id) {
+    const have = new Set(stepsDone.map((step) => step.id));
+    for (const done of Array.isArray(priorTrace.stepsDone) ? priorTrace.stepsDone : []) {
+      if (done?.id && steps.some((step) => step.id === done.id) && !have.has(done.id)) {
+        stepsDone.push(done);
+        const at = stepsSkipped.findIndex((skip) => skip.id === done.id);
+        if (at !== -1) stepsSkipped.splice(at, 1);
+      }
+    }
+    stepsDone.sort((x, y) => steps.findIndex((st) => st.id === x.id) - steps.findIndex((st) => st.id === y.id));
+    for (const out of Array.isArray(priorTrace.outputs) ? priorTrace.outputs : []) {
+      if (typeof out === 'string' && !outputs.includes(out) && outputs.length < MAX_PLAYBOOK_OUTPUTS) outputs.push(out);
+    }
+    priorVerified = priorTrace.verification === 'passed';
+    if (priorTrace.loaded === true) loaded = true;
+  }
   const verification = steps.length === 0
     ? 'n/a'
-    : stepEvidence.has('post-verify') ? 'passed'
+    : stepEvidence.has('post-verify') || priorVerified ? 'passed'
       : anyVerificationFailed ? 'failed'
         : 'pending';
   return {
@@ -3259,7 +3295,7 @@ function applyReceiptCore(ledger, receipt, { vibecode = false, projectRoot } = {
   // receipt (live and journaled replay alike) so the persisted record never
   // shows an evictable window. Only playbook-routed ledgers grow the field.
   if (next.playbookId) {
-    next.playbookTrace = buildPlaybookTrace(next, next.playbookId);
+    next.playbookTrace = buildPlaybookTrace(next, next.playbookId, ledger?.playbookTrace);
   }
   next.updatedAt = Date.now();
   return { ledger: next, value: null };
@@ -5478,7 +5514,7 @@ function playbookStopAdvisory({ state = {}, ledger = {}, cwd } = {}, result = {}
   if (!playbookId || playbookId === BUGFIX_PLAYBOOK_ID) return null;
   const effectiveLedger = effectiveRequestLedger(state, ledger, cwd);
   if (effectiveLedger.writeAttempted !== true) return null;
-  const trace = buildPlaybookTrace(effectiveLedger, playbookId);
+  const trace = buildPlaybookTrace(effectiveLedger, playbookId, effectiveLedger.playbookTrace);
   const stepNote = playbookTraceMissingSteps(trace).length === 0 ? null
     : `UKit playbook note: ${formatPlaybookTrace(trace)} (advisory).`;
   // Round 5: a delegated feature run adds its acceptance verdict — advisory text only.
@@ -5743,6 +5779,31 @@ export async function reconcileStaleContract(projectRoot, state) {
   } catch { return state; }
 }
 
+// One advisory line per task for a semantic-contract invariant violation (marker under the seal cache dir).
+async function takeInvariantAdvisory(projectRoot, payload, state, diagnostic) {
+  const id = state?.taskInstanceId || 'unknown';
+  const file = path.join(path.dirname(sealPath(projectRoot, payload)), `invariant-advisory-${sessionIdentity(payload)}.json`);
+  const seen = await readJson(file, {}) || {};
+  try { process.stderr.write(`[ukit-completion] semantic contract invariant diagnostic (self-healed, stored contract kept): ${JSON.stringify(diagnostic)}\n`); } catch { /* advisory */ }
+  if (seen[id]) return null;
+  seen[id] = Date.now();
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await writeJsonAtomic(file, Object.fromEntries(Object.entries(seen).sort((x, y) => y[1] - x[1]).slice(0, SEAL_MAX)));
+  return 'UKit note: internal semantic-contract check disagreed; continuing with the task\'s stored contract (no obligations dropped).';
+}
+
+// The playbook note is advisory telemetry: show it at most once per task (marker beside the seal cache).
+async function takePlaybookNoteOnce(projectRoot, payload, state) {
+  const id = state?.taskInstanceId || state?.requestKey || 'unknown';
+  const file = path.join(path.dirname(sealPath(projectRoot, payload)), `playbook-note-${sessionIdentity(payload)}.json`);
+  const seen = await readJson(file, {}) || {};
+  if (seen[id]) return false;
+  seen[id] = Date.now();
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await writeJsonAtomic(file, Object.fromEntries(Object.entries(seen).sort((x, y) => y[1] - x[1]).slice(0, SEAL_MAX)));
+  return true;
+}
+
 async function runEvaluateStop() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   gitMemo = new Map();
@@ -5757,7 +5818,7 @@ async function runEvaluateStop() {
   // malformed payload starts blocking again.
   await resetGateCrashCounter(projectRoot);
 
-  const state = await readRouteState(projectRoot, payload);
+  let state = await readRouteState(projectRoot, payload);
   const ledger = await readExecutionLedger(projectRoot, payload) || {};
   if (state?.routePublicationIncomplete) {
     process.stdout.write(`${JSON.stringify({ decision: 'block', reason: 'UKit route publication incomplete: shared state and session route do not match; completion is unproven.' })}\n`);
@@ -5770,6 +5831,9 @@ async function runEvaluateStop() {
   // ending silently there is indistinguishable from a mid-run stall. Surface the loss so the
   // user sees WHY the run released. Sessions that were never routed (no ledger activity at
   // all) stay silent: there is nothing to report (silent-success carve-out).
+  if (!state) {
+    state = await recoverRouteStateFromLedger(projectRoot, payload, ledger);
+  }
   if (!state) {
     const hasActivity = ledger.sourceSucceeded || ledger.writeAttempted
       || ledger.verificationAttempted || (ledger.receipts || []).length > 0;
@@ -5785,11 +5849,20 @@ async function runEvaluateStop() {
   // never heals a contract classified by an older classifier. Reconcile it from the task's own
   // prompt at the gate boundary (in memory; the stored route state is left untouched).
   const reconciled = await reconcileStaleContract(projectRoot, state);
+  // Invariant violation = internal nondeterminism (the router legitimately mutates the stored contract over a task),
+  // never a reason to trap the user: evaluate with the STORED contract (reconcile keeps it untouched, so accumulated
+  // obligations such as release-publication stay enforced), keep the diagnostic, and advise once per task.
+  let advisory = null;
   if (reconciled.semanticDiagnostic?.status === 'invariant-violation') {
-    process.stdout.write(`${JSON.stringify({ decision: 'block', reason: `UKit semantic contract invariant violation: unchanged authoritative task/prompt/engine produced contradictory contracts. No new operation or publication obligation has been accepted. ${JSON.stringify(reconciled.semanticDiagnostic)}` })}\n`);
-    return;
+    try { advisory = await takeInvariantAdvisory(projectRoot, payload, state, reconciled.semanticDiagnostic); } catch { advisory = null; }
   }
+  const emit = (obj) => process.stdout.write(`${JSON.stringify(advisory && !obj.systemMessage ? { ...obj, systemMessage: advisory } : obj)}\n`);
   let result = evaluateCompletion({ state: reconciled, ledger, cwd: projectRoot, phase });
+  if (result.playbookAdvisory) {
+    let first = true;
+    try { first = await takePlaybookNoteOnce(projectRoot, payload, state); } catch { first = true; }
+    if (!first) { const { playbookAdvisory, ...rest } = result; result = rest; }
+  }
   if (result.continue && result.missingEvidence?.includes('release-publication')) {
     const progress = await noteStopProgress(projectRoot, payload);
     if (progress?.value?.reentrant === true) {
@@ -5884,7 +5957,7 @@ async function runEvaluateStop() {
   // blocker.
   if (result.gateRelease === 'handback-delivered') {
     // The one handback for this state was already shown: no message, but never a silent success either.
-    process.stdout.write(`${JSON.stringify({ outcome: 'blocked', complete: false, gateRelease: 'handback-delivered' })}\n`);
+    emit({ outcome: 'blocked', complete: false, gateRelease: 'handback-delivered' });
     return;
   }
   if (!result.continue && (result.outcome === 'handback' || result.capped === true)) {
@@ -5907,7 +5980,7 @@ async function runEvaluateStop() {
         reason: result.reason,
       });
     } catch { /* advisory */ }
-    process.stdout.write(`${JSON.stringify({ decision: 'block', reason: result.reason })}\n`);
+    emit({ decision: 'block', reason: result.reason });
     return;
   }
   if (result.capped || result.notify) {
@@ -5917,24 +5990,24 @@ async function runEvaluateStop() {
     // single line (evaluator stdout is parsed first-line-wins by the stop coordinator).
     const message = result.playbookAdvisory ? `${result.reason} ${result.playbookAdvisory}` : result.reason;
     process.stderr.write(`[ukit-completion] ${result.reason}\n`);
-    process.stdout.write(`${JSON.stringify({ systemMessage: message,
+    emit({ systemMessage: advisory ? `${message} ${advisory}` : message,
       ...(result.outcome === 'blocked' || result.outcome === 'handback' ? { outcome: 'blocked', complete: false } : {}),
-    })}\n`);
+    });
     return;
   }
   if (result.complete) {
     // A satisfied route stays a silent success — unless the routed playbook has
     // steps missing, where the trace advisory IS the one-line release message.
     if (result.playbookAdvisory) {
-      process.stdout.write(`${JSON.stringify({ systemMessage: result.playbookAdvisory })}\n`);
-    }
+      emit({ systemMessage: advisory ? `${result.playbookAdvisory} ${advisory}` : result.playbookAdvisory });
+    } else if (advisory) emit({});
     return; // silent success: route present, all evidence satisfied
   }
-  if (result.gateRelease === 'no-routable-contract') return; // Advisory release, never VERIFIED.
+  if (result.gateRelease === 'no-routable-contract') { if (advisory) emit({}); return; } // Advisory release, never VERIFIED.
   // Defensive final else: no evaluation result may ever end a routed stop silently.
   const fallback = `UKit completion gate: the stop was evaluated without a decision (missing evidence: ${(result.missingEvidence || []).join(', ') || 'none'}). If work is unfinished, re-send the task in a new message.`;
   process.stderr.write(`[ukit-completion] ${fallback}\n`);
-  process.stdout.write(`${JSON.stringify({ systemMessage: fallback })}\n`);
+  emit({ systemMessage: fallback });
 }
 
 async function main() {

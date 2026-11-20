@@ -35,12 +35,12 @@ if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
 # runtime (pre-install tree) simply leaves telemetry off.
 source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   trap ukit_cleanup_hook_input EXIT
-  # Bounded stdin (H01): the 64 KiB cap is preserved, but the payload now travels
+  # Bounded stdin (H01): the cap is 2 MiB like the other Stop hooks, but the payload now travels
   # as a staged file path — never through the exec environment, so an oversized
   # input can no longer stop node from starting (E2BIG) or stall the wrapper in
   # `cat`. A truncated payload simply fails JSON.parse inside node → {} → silent
   # degrade exit 0 (documented posture).
-  ukit_stage_hook_input 65536 truncate
+  ukit_stage_hook_input 2097152 truncate
   __ukit_main_stage_rc=$?
   if [ "$__ukit_main_stage_rc" -ne 0 ]; then
     # Infra failure during staging (mktemp/truncate): payload was never
@@ -48,7 +48,7 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
     ukit_emit_input_degraded advisory "task-watchdog"
   fi
 # BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
-# Exception: a payload cut ONLY by the 64 KiB size cap (not a stall) for PostToolUse. That path reads
+# Exception: a payload cut ONLY by the 2 MiB size cap (not a stall) for PostToolUse. That path reads
 # nothing but hook_event_name from the payload (tasks/state/config all come from disk), so a size-truncated
 # payload is not incomplete for this hook. The event name is recovered only when provably complete
 # (ukit_salvage_tool_field); anything else - stall, unrecoverable name, non-PostToolUse (Stop forwards the
@@ -62,16 +62,16 @@ if ukit_input_degraded; then
   [ -n "$UKIT_WD_SALVAGED_EVENT" ] || ukit_emit_input_degraded advisory "task-watchdog"
 fi
 else
-  # 64 KiB cap and the advisory degrade path alive.
+  # 2 MiB cap and the advisory degrade path alive.
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
   # inline - `cat >/dev/null` used to block forever on a producer that never
   # closes the pipe (R4.5). Read cap+1 in the background, bound the wait.
   UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-hook-in.XXXXXX")"
   if [ -e /dev/fd/0 ]; then
     exec 8<&0
-    head -c 65537 <&8 > "$UKIT_INPUT_FILE" 2>/dev/null &
+    head -c 2097153 <&8 > "$UKIT_INPUT_FILE" 2>/dev/null &
   else
-    head -c 65537 > "$UKIT_INPUT_FILE" 2>/dev/null &
+    head -c 2097153 > "$UKIT_INPUT_FILE" 2>/dev/null &
   fi
   __ukit_reader=$!
   __ukit_stage_ms="${UKIT_HOOK_STAGE_MS:-2000}"
@@ -88,7 +88,7 @@ else
   wait "$__ukit_waiter" 2>/dev/null
   exec 8<&-
   __ukit_size="$(wc -c < "$UKIT_INPUT_FILE" 2>/dev/null | tr -d '[:space:]')"
-  if [ "$__ukit_stage_rc" -ne 0 ] || [ "$__ukit_size" -gt 65536 ]; then
+  if [ "$__ukit_stage_rc" -ne 0 ] || [ "$__ukit_size" -gt 2097152 ]; then
     # BUG-C21-01 fallback parity (SPEC §8): a truncated/stalled staged payload
     # must be announced, never silently acted on — same shape as the helper
     # path's ukit_emit_input_degraded.

@@ -45,7 +45,7 @@ it('retains the parked implementation semantic identity across status and Contin
   expect(resumed.semanticDiagnostic?.status).not.toBe('invariant-violation');
 });
 
-it.each(['kind', 'evidence', 'verification'])('reports native Stop invariant disagreement for %s rather than silently introducing debt', async (field) => {
+it.each(['kind', 'evidence', 'verification'])('records invariant disagreement for %s but self-heals at Stop without blocking on it', async (field) => {
   const routed = route(implementation, 'invariant');
   const state = routed.state;
   expect(state.semanticIdentity?.engineVersion).toBeTruthy();
@@ -71,9 +71,13 @@ it.each(['kind', 'evidence', 'verification'])('reports native Stop invariant dis
   }
   const native = hook('completion-gate.sh', { session_id: 'invariant', hook_event_name: 'Stop', stop_hook_active: false });
   const stop = JSON.parse(native.stdout);
-  expect(stop.decision).toBe('block');
-  expect(stop.reason).toContain('semantic contract invariant violation');
-  expect(stop.reason).toContain('contradictory contracts');
+  // Self-heal: the diagnostic never blocks Stop; the stored contract's own obligations still decide.
+  expect(String(stop.reason || '')).not.toContain('invariant violation');
+  expect(String(stop.reason || '')).not.toContain('contradictory contracts');
+  const advisories = [stop.systemMessage, ...[hook('completion-gate.sh', { session_id: 'invariant', hook_event_name: 'Stop', stop_hook_active: false }).stdout]].join('\n');
+  expect(advisories.match(/internal semantic-contract check disagreed/g)?.length || 0).toBeLessThanOrEqual(1);
+  if (field === 'kind') expect(stop.decision).toBeUndefined();
+  else expect(stop.decision === 'block' ? stop.reason : '').toContain(field === 'evidence' ? 'impact-evidence' : 'write-evidence');
 });
 
 it('never silently releases a duplicate Stop while publication is still incomplete', () => {

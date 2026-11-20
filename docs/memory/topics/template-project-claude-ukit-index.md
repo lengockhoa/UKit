@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=1ebb9fbe469125015c0ca5640a1a2347a435d667 files=50 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=c71b7c96ad1c3de501853403c4a53a5d2994919e files=50 -->
 
 Generated skeleton for `template_project/.claude/ukit/index` (50 files, built 2026-11-20). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -18,11 +18,11 @@ Generated skeleton for `template_project/.claude/ukit/index` (50 files, built 20
 - `template_project/.claude/ukit/index/playbook-registry.mjs` exports deriveRouteOrchestrationSignals, hasDelegationOrder, loadRegistry, readPlaybookBody, resolvePlaybookId, resolvePlaybookRoute; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/cache-utils.mjs` exports readRecentCache, readRecentCacheEntry, writeRecentCacheEntry; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/lib/semantic-lane.mjs` exports buildDocumentText, buildSemanticVectors, embedConfig, embedTexts, fuseSemantic, looksLikeQuestion; imported by 4 file(s)
+- `template_project/.claude/ukit/index/test-batches.mjs` exports ADAPTERS, aggregate, analyzeSeries, auditFileText, auditProject, availableMemoryMb; imported by 3 file(s)
 - `template_project/.claude/ukit/index/fix-loop-escalation.mjs` exports applyFixLoopEscalation, buildFixLoopStatePacket, deterministicEscalatedLane, isFixLoopEscalationDue, isLiveSymptomRoute, resolveEscalationVerificationDepth; imported by 3 file(s)
 - `template_project/.claude/ukit/index/tier-lane.mjs` exports applyTierLaneToRouteSummary, buildTierLane, classifyModelTier, resolveMainTier; imported by 3 file(s)
 - `template_project/.claude/ukit/index/task-budget-validator.mjs` exports appendValidatorOkLine, estimateVerificationMinutes, validateTaskFile; imported by 3 file(s)
 - `template_project/.claude/ukit/index/route-catalog.mjs`; imported by 3 file(s)
-- `template_project/.claude/ukit/index/ci-check.mjs` exports StateCorruptError, assertManualOnly, budgetGuard, buildReport, defaultDeps, failureEvidence; imported by 2 file(s)
 - ... 36 more file(s) under `template_project/.claude/ukit/index`.
 
 ## Entry points (imported from outside the module)
@@ -33,7 +33,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (50 files, built 20
 - `template_project/.claude/ukit/index/unic-decision.mjs` used by `tests/decision/integrationP1.test.js`, `tests/index/unicDecision.test.js`, `tests/index/unicDecisionCircuit.test.js`
 - `template_project/.claude/ukit/index/playbook-registry.mjs` used by `tests/index/featureSpecRouting.test.js`, `tests/index/playbookDelivery.test.js`, `tests/index/routingOrchestration.test.js` (+1)
 - `template_project/.claude/ukit/index/lib/semantic-lane.mjs` used by `tests/index/semanticLane.test.js`
-- `template_project/.claude/ukit/index/fix-loop-escalation.mjs` used by `tests/decision/integrationP1.test.js`, `tests/index/routeTaskRiskEscalation.test.js`
+- `template_project/.claude/ukit/index/test-batches.mjs` used by `tests/scripts/testBatchesAudit.test.js`, `tests/scripts/testBatchesPlan.test.js`, `tests/scripts/testBatchesVerdict.test.js`
 
 ## Mirrors and tests
 - mirror: `template_project/.claude/ukit/index/lib/index-core.mjs` -> `src/index/buildIndex.js`
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (50 files, built 20
 - mirror: `template_project/.claude/ukit/index/lib/semantic-lane.mjs` -> `src/index/semanticLane.js`
 - mirror: `template_project/.claude/ukit/index/route-catalog.mjs` -> `src/index/routeCatalog.js`
 - mirror: `template_project/.claude/ukit/index/route-task.mjs` -> `src/index/taskRouting.js`
-- tests (126): `tests/audit/handoffContracts.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/memoryBench.test.js`, `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js`, `tests/cli/metricsCommand.test.js`, ...
+- tests (130): `tests/audit/handoffContracts.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/memoryBench.test.js`, `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js`, `tests/cli/metricsCommand.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...

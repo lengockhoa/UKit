@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 // Runtime receipts are outputs of verification, not release candidate inputs.
+// docs/memory/topics/ = hook-derived notes (memory-topics.mjs), not in package.json "files"; hooks rewrite them mid-gate.
 // Canonical template_project runtime sources are deliberately NOT excluded.
-const mutable = /^(?:\.ukit\/storage\/|\.claude\/ukit\/runtime\/\.ukit\/storage\/|\.cache\/|node_modules\/)/;
+const mutable = /^(?:\.ukit\/storage\/|\.claude\/ukit\/runtime\/\.ukit\/storage\/|\.cache\/|docs\/memory\/topics\/|node_modules\/)/;
 
 export function candidateFingerprint(root) {
   // `git ls-files --others` lists an untracked nested repository (a running test's temp project

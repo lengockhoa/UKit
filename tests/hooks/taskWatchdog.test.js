@@ -493,7 +493,7 @@ describe('task-watchdog evaluateStopWatchdog (TASK-025 evaluator extraction)', (
 describe('task-watchdog.sh size-truncated payload handling', () => {
   const TEMPLATE_CLAUDE = path.join(PROJECT_ROOT, 'template_project', '.claude');
   const DEGRADE = /truncated or stalled during stdin staging/;
-  const BIG = 'x'.repeat(80 * 1024);
+  const BIG = 'x'.repeat(2 * 1024 * 1024 + 16 * 1024);
 
   async function makeSandbox() {
     const sandbox = path.join(tmpDir, 'proj');
@@ -528,7 +528,7 @@ describe('task-watchdog.sh size-truncated payload handling', () => {
     const payload = JSON.stringify({
       hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { content: BIG },
     });
-    expect(payload.length).toBeGreaterThan(65536);
+    expect(payload.length).toBeGreaterThan(2 * 1024 * 1024);
     const result = run(sandbox, payload);
     expect(result.status).toBe(0);
     expect(result.stdout).not.toMatch(DEGRADE);

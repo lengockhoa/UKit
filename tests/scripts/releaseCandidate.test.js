@@ -110,6 +110,18 @@ describe('release candidate bytes, not checkpoint narration', () => {
     fs.writeFileSync(path.join(root, 'src/new.js'), 'new\n');
     expect(candidateFingerprint(root)).not.toBe(before);
   });
+  it('ignores hook-derived docs/memory/topics notes (not shipped content)', () => {
+    const root = fixture();
+    fs.mkdirSync(path.join(root, 'docs/memory/topics'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'docs/memory/topics/t.md'), 'v1');
+    execFileSync('git', ['-C', root, 'add', 'docs/memory/topics/t.md']);
+    const before = candidateFingerprint(root);
+    fs.writeFileSync(path.join(root, 'docs/memory/topics/t.md'), 'v2 rewritten by hook');
+    fs.writeFileSync(path.join(root, 'docs/memory/topics/new.md'), 'new');
+    expect(candidateFingerprint(root)).toBe(before);
+    fs.writeFileSync(path.join(root, 'docs/memory/other.md'), 'x');
+    expect(candidateFingerprint(root)).not.toBe(before);
+  });
   it('ignores mutable runtime and external logs, but includes canonical templates', () => {
     const root = fixture(), before = candidateFingerprint(root);
     fs.mkdirSync(path.join(root, '.ukit/storage'), { recursive: true });

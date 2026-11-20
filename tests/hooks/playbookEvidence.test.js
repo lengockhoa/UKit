@@ -324,6 +324,19 @@ describe('playbook trace on the real (locked) ledger', () => {
     );
   });
 
+  it('steps already derived stay done after the 24-receipt window evicts their receipts (no false analog-search/verify note)', async () => {
+    seedRouteState('sess-evict');
+    await recordRead('sess-evict', 'src/analog.ts');
+    await recordEdit('sess-evict', 'src/a.ts');
+    await recordTest('sess-evict', 'yarn vitest run src/a', 0);
+    for (let i = 0; i < 30; i += 1) await recordRead('sess-evict', `src/more-${i}.ts`);
+
+    const ledger = await readExecutionLedger(root, { session_id: 'sess-evict' });
+    expect(ledger.receipts.some((r) => r.kind === 'write')).toBe(false);
+    expect(ledger.playbookTrace.stepsDone.map((step) => step.id).sort()).toEqual(['analog-search', 'implement', 'verify']);
+    expect(ledger.playbookTrace.verification).toBe('passed');
+  });
+
   it('a trace with every step done releases with no advisory', async () => {
     seedRouteState('sess-full');
     await recordRead('sess-full', 'src/analog.ts');
@@ -498,6 +511,15 @@ describe('playbook trace CLI reporting', () => {
     expect(parsed.systemMessage).toBe(
       'UKit playbook note: playbook feature-implementation: 2/3 steps, missing: analog-search (advisory).',
     );
+  });
+
+  it('--evaluate-stop emits the playbook note at most once per task', () => {
+    recordViaCli({ hook_event_name: 'PostToolUse', tool_name: 'Edit', session_id: 'sess-cli', tool_input: { file_path: 'src/export.tsx' }, tool_output: { output: 'done' } });
+    recordViaCli({ hook_event_name: 'PostToolUse', tool_name: 'Bash', session_id: 'sess-cli', tool_input: { command: 'yarn vitest run src/export' }, tool_output: { output: 'pass', exitCode: 0 } });
+    const first = runLedger('--evaluate-stop', { session_id: 'sess-cli' });
+    expect(first).toContain('UKit playbook note');
+    const second = runLedger('--evaluate-stop', { session_id: 'sess-cli' });
+    expect(second).not.toContain('UKit playbook note');
   });
 
   it('a trace with every step done keeps the silent-success stop', () => {
