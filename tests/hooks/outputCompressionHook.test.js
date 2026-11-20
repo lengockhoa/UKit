@@ -514,3 +514,19 @@ describe('compress-output hook — output budget (TASK-001)', () => {
     expect(history?.entries?.length).toBe(1);
   });
 });
+
+// Field telemetry #11 (2026-11-20): a numerically ranked cluster list came back reordered with its
+// middle lines dropped. A count-ranked table is content whose order matters.
+describe('compress-output hook: ranked tables pass through (field-telemetry #11)', () => {
+  it('a ranked table (count-sorted, 80 lines) is returned untouched', () => {
+    const stdout = Array.from({ length: 80 }, (_, i) => `${1000 - i * 7} cluster-${i} continuation cannot progress since block ${i}`).join('\n');
+    const out = runHookRaw({ cwd: tmpDir, input: JSON.stringify({ tool_input: { command: 'node /tmp/streak.mjs' }, tool_output: { stdout, stderr: '', exitCode: 0 } }) });
+    expect(out).toBe('');
+  });
+
+  it('an unsorted long numeric listing is still compressed', () => {
+    const stdout = Array.from({ length: 200 }, (_, i) => `${(i * 37) % 101} item ${i} ${'pad '.repeat(4)}`).join('\n');
+    const out = runHookRaw({ cwd: tmpDir, input: JSON.stringify({ tool_input: { command: 'node report.mjs' }, tool_output: { stdout, stderr: '', exitCode: 0 } }) });
+    expect(out).not.toBe('');
+  });
+});

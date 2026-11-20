@@ -1463,6 +1463,32 @@ export function isVerbatimOutputCommand(command) {
   return false;
 }
 
+// Field telemetry #11 (2026-11-20): a numerically ranked cluster list (~50 lines) came back
+// reordered with its middle dropped — the line picker lifts "important" lines ahead of the
+// rest, which destroys the order a ranked/sorted table IS. rtk-ai/rtk (#582) reports the
+// same lesson: summarising content whose structure is the information costs more turns than
+// it saves. A count-ranked table (≥ 8 lines led by a number, ≥ 60% of lines, sorted
+// monotonically) up to RANKED_TABLE_MAX_TOKENS passes through raw. The configured
+// outputMaxTokens budget still governs every other output.
+const RANKED_TABLE_MAX_TOKENS = 6000;
+const RANKED_LINE_RE = /^\s*(\d+(?:\.\d+)?)(?:\s|[:|,x×]|$)/;
+export function isPassThroughOutput(text) {
+  const lines = String(text ?? '').split('\n').filter((l) => l.trim());
+  if (estimateTokenCount(String(text ?? '')) > RANKED_TABLE_MAX_TOKENS) return false;
+  const nums = [];
+  for (const line of lines) {
+    const m = RANKED_LINE_RE.exec(stripAnsi(line));
+    if (m) nums.push(Number(m[1]));
+  }
+  if (nums.length < 8 || nums.length < lines.length * 0.6) return false;
+  let asc = true; let desc = true;
+  for (let i = 1; i < nums.length; i += 1) {
+    if (nums[i] < nums[i - 1]) asc = false;
+    if (nums[i] > nums[i - 1]) desc = false;
+  }
+  return asc || desc;
+}
+
 function mergeDeep(base, override) {
   if (!override || typeof override !== 'object' || Array.isArray(override)) {
     return override === undefined ? base : override;
@@ -1558,7 +1584,8 @@ async function main() {
   }
 
   // 3.5.11: content reads, bounded pipelines and chained commands pass through raw.
-  if (isVerbatimOutputCommand(command)) {
+  // 3.5.14 (#11): count-ranked tables pass through raw (their order is the content).
+  if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout)) {
     process.exit(0);
     return;
   }

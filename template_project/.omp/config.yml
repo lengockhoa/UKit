@@ -134,7 +134,7 @@ memory:
 # edit any value here and `ukit update` keeps it. The legacy shipped 350000 is migrated
 # only when UKit's install ledger proves UKit wrote it; `ukit uninstall` reverts just
 # UKit's own additions and keeps your edits. Auto-compact must still trigger BEFORE
-# context-hardcap-gate blocks tool calls.
+# context-hardcap-gate emits its (non-blocking) advisory.
 compaction:
   enabled: true
   thresholdTokens: {{omp.compactionThresholdTokens}}

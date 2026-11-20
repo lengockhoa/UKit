@@ -243,13 +243,7 @@ async function main() {
   const result = await verifyPostEdit({ projectRoot, payload });
   if (json) {
     process.stdout.write(`${JSON.stringify(result)}\n`);
-  } else if (result.status === 'ok') {
-    // A plain-text line would make the chain's merged stdout invalid JSON and Claude Code
-    // would drop a later step's additionalContext (edit-hint). omp's bridge appends step
-    // stdout verbatim to the tool result, so omp keeps the plain line.
-    const line = `[ukit-safe-patch] ${result.message}`;
-    if (payload?.ukit_harness === 'omp' || process.env.UKIT_HARNESS === 'omp') process.stdout.write(`${line}\n`);
-    else emitSystemMessage(line);
+  // status 'ok' is silent: exit 0 with no output (Claude Code hook convention; 798x field noise).
   } else if (result.status === 'advisory') {
     process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
     process.stderr.write('[ukit-safe-patch] handoff authoring advisory — change is already written; continue updating docs/AI_HANDOFF/.\n');
@@ -276,6 +270,8 @@ async function main() {
 
 if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
   main().catch((error) => {
+    // OS temp scratch targets are never project scope: skip silently.
+    if (error?.osTemp) process.exit(0);
     process.stderr.write(`[ukit-safe-patch] post-edit ERROR: ${error?.message || error}\n`);
     // BUG-C23-01: stderr-only crash announces nothing to the user — §8 requires
     // the paired stdout systemMessage before the non-zero exit.

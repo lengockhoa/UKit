@@ -318,3 +318,52 @@ describe('P0 continuation: router predecessor link', () => {
     expect(other.predecessor).toBeUndefined();
   });
 });
+
+// Field telemetry #1 (2026-11-20): 149 of 487 consumer Stop blocks fired while a Claude Code background
+// subagent (Agent run_in_background → toolUseResult.status 'async_launched') was still running. Blocking
+// cannot produce its result; it gets the same bounded WAIT as a background shell job.
+describe('P0 continuation: background subagent WAIT (field-telemetry #1)', () => {
+  const agentLaunch = (agentId, ts = new Date().toISOString()) => fs.appendFileSync(transcript, `${JSON.stringify({ type: 'user', timestamp: ts,
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_x', content: 'Async agent launched successfully.' }] },
+    toolUseResult: { isAsync: true, status: 'async_launched', agentId, description: 'review' } })}\n`);
+  const agentDone = (agentId) => fs.appendFileSync(transcript, `${JSON.stringify({ type: 'queue-operation', operation: 'enqueue',
+    content: `<task-notification>\n<task-id>${agentId}</task-id>\n<status>completed</status>\n</task-notification>` })}\n`);
+  const editOnly = async () => {
+    writeState(T1);
+    fs.writeFileSync(path.join(root, 'src.js'), 'v2\n');
+    await rec({ tool_name: 'Edit', tool_input: { file_path: path.join(root, 'src.js') }, tool_response: { success: true } });
+  };
+
+  it('a pending subagent WAITs once without budget or edit demand; the second Stop uses the normal gate', async () => {
+    await editOnly();
+    agentLaunch('a652f00d');
+    const r = await gate();
+    expect(r).toMatchObject({ wait: true, continue: false, waitingOn: 'a652f00d' });
+    expect(r.complete).not.toBe(true);
+    expect(r.reason).not.toMatch(/Edit\/Write/);
+    const before = (await ledger()).continuationCount || 0;
+    const first = stopCli();
+    expect(first.stdout).toContain('UKit WAIT');
+    expect(first.stdout).not.toContain('"decision":"block"');
+    expect(((await ledger()).continuationCount || 0)).toBe(before);
+    expect((await ledger()).waitReleasedFor).toEqual(['a652f00d']);
+    expect(stopCli().stdout).not.toContain('UKit WAIT');
+  });
+
+  it('after the task-notification the normal gate applies (missing verification is not a pass)', async () => {
+    await editOnly();
+    agentLaunch('a652f00d');
+    agentDone('a652f00d');
+    const r = await gate();
+    expect(r.wait).toBeUndefined();
+    expect(r.complete).not.toBe(true);
+    expect(r.missingEvidence).toContain('verification-evidence');
+  });
+
+  it('an agent launched before this task ledger started does not hold the new task; sync agents never WAIT', async () => {
+    agentLaunch('aold0001', new Date(Date.now() - 3_600_000).toISOString());
+    fs.appendFileSync(transcript, `${JSON.stringify({ type: 'user', toolUseResult: { status: 'completed', agentId: 'async_launched_not' } })}\n`);
+    await editOnly();
+    expect((await gate()).wait).toBeUndefined();
+  });
+});

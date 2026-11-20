@@ -288,27 +288,19 @@ describe('safe patch protocol helpers', () => {
 
     const result = runHookResult(POST_EDIT_HOOK, { input: payload });
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('delta changedLines=');
-    expect(result.stdout).toContain(relativePath);
+    expect(result.stdout).not.toContain('delta changedLines='); // OK verdict is silent
   });
 
-  it('post-edit OK line: one systemMessage JSON on Claude Code, plain text under omp', async () => {
+  it('post-edit OK verdict is silent on Claude Code and omp (no stdout)', async () => {
     const before = 'export function demo() {\n  return 1;\n}\n';
     const after = 'export function demo() {\n  return 2;\n}\n';
-    // Separate backed-up file per branch: a run consumes its pending backup entry.
     const one = await prepareBackedUpSharedRiskFile('.claude/ukit/index/route-task.mjs', before);
     await fs.writeFile(one.target, after, 'utf8');
     const two = await prepareBackedUpSharedRiskFile('.claude/ukit/index/resolve-context.mjs', before);
     await fs.writeFile(two.target, after, 'utf8');
 
-    const doc = JSON.parse(runNode(POST_EDIT_VERIFY, [], { input: JSON.stringify(one.payload) }));
-    expect(Object.keys(doc)).toEqual(['systemMessage']);
-    expect(doc.systemMessage).toMatch(/^\[ukit-safe-patch\] OK: '\.claude\/ukit\/index\/route-task\.mjs' delta /);
-
-    const omp = runNode(POST_EDIT_VERIFY, [], { input: JSON.stringify({ ...two.payload, ukit_harness: 'omp' }) });
-    expect(() => JSON.parse(omp)).toThrow();
-    // Same message text, different file: compare after normalising the path.
-    expect(omp).toBe(`${doc.systemMessage.replace('route-task.mjs', 'resolve-context.mjs')}\n`);
+    expect(runNode(POST_EDIT_VERIFY, [], { input: JSON.stringify(one.payload) })).toBe('');
+    expect(runNode(POST_EDIT_VERIFY, [], { input: JSON.stringify({ ...two.payload, ukit_harness: 'omp' }) })).toBe('');
   });
 
   it('post-edit verifier blocks unexpected broad rewrites of shared-risk files', async () => {

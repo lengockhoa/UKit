@@ -140,9 +140,10 @@ function writeConfig(sandbox, compact) {
 
     writeRun(sandbox, 'blocked — waiting on maintainer decision');
     const res = runHook(sandbox, 'context-hardcap-gate.sh', payload);
-    check('context-hardcap-gate: Phase: blocked gets no grace window (hard block)', () => {
-      assert.equal(res.status, 2, `expected hard block exit 2, got ${res.status}; stderr: ${res.stderr.slice(0, 200)}`);
-      assert.ok(!/grace \d+\/\d+/.test(res.stderr), `grace window wrongly granted: ${res.stderr.slice(0, 300)}`);
+    check('context-hardcap-gate: Phase: blocked never blocks (advisory, exit 0)', () => {
+      assert.equal(res.status, 0, `expected exit 0, got ${res.status}; stderr: ${res.stderr.slice(0, 200)}`);
+      assert.ok(!/BLOCKED/.test(res.stderr), 'gate must not block');
+      assert.match(res.stdout, /systemMessage/);
     });
 
     // Fresh sandbox: grace slots are per-cache-dir sentinels, so the earlier call
@@ -156,9 +157,9 @@ function writeConfig(sandbox, compact) {
       );
       writeRun(sandbox2, 'I2');
       const live = runHook(sandbox2, 'context-hardcap-gate.sh', payload);
-      check('context-hardcap-gate: live phase still gets grace (control)', () => {
+      check('context-hardcap-gate: live phase also advisory only (control)', () => {
         assert.equal(live.status, 0);
-        assert.match(live.stderr, /grace 1\/\d+/);
+        assert.match(live.stdout, /systemMessage/);
       });
     } finally {
       fs.rmSync(sandbox2, { recursive: true, force: true });
@@ -234,7 +235,6 @@ check('all RUN.md consumers treat done|blocked as terminal', () => {
   for (const rel of [
     'template_project/.claude/hooks/handoff-resume.sh',
     'template_project/.claude/hooks/context-window-guard.sh',
-    'template_project/.claude/hooks/context-hardcap-gate.sh',
     'template_project/.claude/ukit/runtime/stop-coordinator.mjs',
   ]) {
     const src = fs.readFileSync(path.join(worktreeRoot, rel), 'utf8');

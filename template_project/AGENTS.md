@@ -35,7 +35,7 @@
 
 ## Long-Run Continuity
 <!-- RULES: LONG-01 LONG-02 -->
-- Near token-cap: **LAND one thing** end-to-end (edit + verify, ≤3 tool calls), **DEFER** the rest to `docs/STATUS.md` or bounded `docs/AI_HANDOFF/` tasks, **DELEGATE** broad work to subagents. Then compact.
+- Near token-cap: **LAND one thing** end-to-end (edit + verify, ≤3 tool calls), **DEFER** the rest to `docs/STATUS.md` or bounded `docs/AI_HANDOFF/` tasks, **DELEGATE** broad work to subagents, then **keep working** — never end the turn just to ask the user for `/compact`; the host auto-compacts and work resumes from disk.
 - After compact/handoff: continue from persisted disk state — never reread pre-compact context; delegate broadly, keep replies short.
 - A run ends only on completion evidence, a genuine blocker, or a user-only action — every stop names its reason.
 

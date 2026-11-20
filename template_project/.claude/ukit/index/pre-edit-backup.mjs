@@ -90,6 +90,7 @@ async function main() {
 
 if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
   main().catch((error) => {
+    if (error?.osTemp) process.exit(0); // OS temp scratch target: silent skip
     process.stderr.write(`[ukit-safe-patch] backup ERROR: ${error?.message || error}\n`);
     process.exit(1);
   });

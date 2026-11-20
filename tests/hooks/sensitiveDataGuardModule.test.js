@@ -365,6 +365,58 @@ describe('sensitive-data-guard.mjs — W2-D03 bash evasion regression', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Field-telemetry #4 (2026-11-20): false positives seen in consumer projects.
+// The segment split ignored quotes (`grep -E "a|history"` -> bare `history`),
+// grep/rg patterns were classified as files (`grep "process\.env"`), and
+// quoted heredoc bodies were scanned as commands.
+// ---------------------------------------------------------------------------
+describe('sensitive-data-guard.mjs — field-telemetry #4 false positives', () => {
+  const allowed = [
+    'curl -s https://x.io | grep -nE "process\\.env|x" | head',
+    'ls scripts | grep -E "release|history"',
+    "cat > /tmp/a.md <<'EOF'\ncopy .env.local from $(ls .env.local)\nEOF",
+    'ls -a | grep -v "^./\\.env"',
+    'grep -rn process.env src',
+    'rg -n -g "*.ts" "\\.env" src',
+    'grep -A 3 "history|env" notes.txt',
+    'npx vitest run tests 2>&1 | tail -5',
+    "printf 'a;b|history'",
+  ];
+  const denied = [
+    'cat .env',
+    'grep KEY .env',
+    'rg -e foo .env',
+    'grep -e KEY .env',
+    'grep -f .env x.txt',
+    'grep --file=.env x.txt',
+    'history',
+    'history | tail',
+    'ls; env',
+    'cat <<EOF\n$(cat .env)\nEOF',
+    'cat <<EOF && cat .env\nhello\nEOF',
+    "cat <<'EOF'\nliteral\nEOF\ncat .env",
+    'echo "$(cat .env)"',
+    'grep -rn KEY src .env.local',
+  ];
+
+  it('allows pattern operands, quoted separators and quoted heredoc bodies', async () => {
+    for (const command of allowed) {
+      const r = await runModule(bashPayload(command), { projectRoot: tempRoot });
+      expect(r.code, `expected allow for: ${command}`).toBe(0);
+    }
+  });
+
+  it('still denies real secret reads (runHook + CLI)', async () => {
+    for (const command of denied) {
+      const r = await runModule(bashPayload(command), { projectRoot: tempRoot });
+      expect(r.code, `expected deny for: ${command}`).toBe(2);
+      const cli = runCli(bashPayload(command), { projectRoot: tempRoot });
+      expect(cli.status, `expected CLI deny for: ${command}`).toBe(2);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Case 6: salvageField unit matrix — complete string, escaped quotes, missing
 // field, truncated mid-string, closed quote without boundary proof.
 // ---------------------------------------------------------------------------
@@ -408,5 +460,69 @@ describe('hook-field-salvage.mjs — salvageField unit matrix', () => {
   it('recovers a leaf inside an unclosed parent object', async () => {
     const r = await salvage('{"tool_input":{"command":"cat .env","x":"y","z":"w"', 'tool_input.command');
     expect(r).toEqual({ complete: true, value: 'cat .env' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// field-telemetry #4b: residual false positives (count/list-only shapes, jq
+// path label, placeholder fixture keys) — docs/plans/2026-11-20-field-telemetry-fix-program.md
+// ---------------------------------------------------------------------------
+describe('field-telemetry #4b', () => {
+  const sk = (body) => ['sk', body].join('-');
+  const ghp = (body) => ['ghp', body].join('_');
+  const allowed = [
+    'grep -c "" .env',
+    'env | grep -c X',
+    'ls -a | grep -E "^\\.env"',
+    'F=$(ls -a | grep -E "^\\.env"); echo "$F"',
+    'ls ~/.ssh | grep -x id_rsa',
+    "K=$(ls .ssh | grep -x 'id_rsa'); echo $K",
+    'yarn -s vitest run tests/foo.test.js',
+    `cat > t.py <<'E'\nSECRET = "${sk('claude-secret-123456')}"\nE`,
+    `cat > t.ts <<'EOF'\nconst canary = '${sk('CANARY-1234567890-abcdef')}';\nEOF`,
+    `node x.mjs memory propose "token ${ghp('abcdefghijklmnopqrstuvwxyz1234567890ab')}"`,
+  ];
+  for (const command of allowed) {
+    it(`allows ${JSON.stringify(command.slice(0, 40))}`, async () => {
+      const r = await runModule(bashPayload(command));
+      expect(r.code).toBe(0);
+    });
+  }
+
+  const blocked = [
+    "grep -oE '^KEY_' .env",
+    'env | grep -i NAME',
+    'cat .env',
+    // review 3.5.14: a flag-looking -e/-A operand is not a count-only flag
+    'grep -e -c -e . .env',
+    'grep -e -l -e . .env',
+    'grep -m1 -e -c .env',
+    'grep -A -c x .env',
+    'grep -c -o KEY .env',
+    'grep -cn KEY .env',
+    'grep -l --only-matching KEY .env',
+    // review 3.5.14: the env|grep -c exemption is per segment, not per command
+    // review 3.5.14: a placeholder word must dominate the body; sk-ant- never exempt
+    `echo ${sk('ant-example-Zx9Qw3Lm8Vb2Nc7Rt5Yh1Kd4')}`,
+    `echo ${sk('Zx9Qw3Lm8Vb2secretNc7Rt5Yh1Kd4Pf6Gs0Ja8Mn3')}`,
+    'env | grep -c X; printenv',
+    'env | grep -c X; env',
+    'env | grep -c X && env',
+    'printenv; env | grep -q X',
+    'T=$(jq -r .env.ANTHROPIC_AUTH_TOKEN ~/.claude/settings.json); echo "${#T}"',
+    `echo ${sk('proj-Zx9Qw3Lm8Vb2Nc7Rt5Yh1Kd4')}`,
+    `echo ${ghp('Zx9Qw3Lm8Vb2Nc7Rt5Yh1Kd4Pf6Gs0Ja8')}`,
+  ];
+  for (const command of blocked) {
+    it(`still blocks ${JSON.stringify(command.slice(0, 40))}`, async () => {
+      const r = await runModule(bashPayload(command));
+      expect(r.code).toBe(2);
+    });
+  }
+
+  it('jq path label does not claim a dotenv file', async () => {
+    const r = await runModule(bashPayload('T=$(jq -r .env.ANTHROPIC_AUTH_TOKEN ~/.claude/settings.json); echo "${#T}"'));
+    expect(r.code).toBe(2);
+    expect(r.stderr).not.toMatch(/dotenv/);
   });
 });

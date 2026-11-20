@@ -11,7 +11,7 @@ Switching to a model with a different context window is a **config-only edit in 
 | --- | --- | --- |
 | `contextWindowTokens` | `250000` | Operator ceiling for the model window, even when the provider accepts 1M. Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS` so gateway aliases (e.g. `unic-opus`) are not guessed as 200k/1M. Raising it is discouraged. |
 | `tokenThreshold` | `115000` | Soft advisory. Past this UKit starts recommending compaction (hard advisory = 1.6× → `184000`). |
-| `hardCapTokens` | `235000` | Absolute ceiling, `≤ contextWindowTokens`. `context-hardcap-gate` blocks Edit/Write/Bash here. |
+| `hardCapTokens` | `235000` | Absolute ceiling, `≤ contextWindowTokens`. `context-hardcap-gate` only emits a once-per-cooldown advisory here (never blocks; the host auto-compacts). |
 | `autoCompactWindowRatio` | `0.8` | Auto-compact fires at this fraction of the cap (→ `188000`). Must be `< 1`. |
 
 Everything else is derived — do **not** hand-edit these:

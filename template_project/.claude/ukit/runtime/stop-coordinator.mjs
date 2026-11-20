@@ -112,7 +112,22 @@ function writeDecisionLine(payload) {
  * Emit the fixed fail-closed block for the deadline path, exactly once, synchronously.
  * Exported so the deadline behaviour is directly testable.
  */
+// Field telemetry #2 (2026-11-20): a reentrant Stop (`stop_hook_active: true` — the host already continued
+// the turn once for a Stop block) whose fail-closed evaluator fails or overruns AGAIN cannot be helped by a
+// second block: the infrastructure, not the task, is failing. Claude Code's own default for a failed or
+// timed-out hook is non-blocking. The FIRST failure still blocks fail-closed; the repeat releases with a
+// visible "not verified" advisory (outcome blocked, never complete). Set from main() before evaluation.
+let reentrantStop = false;
+export function setReentrantStop(value) { reentrantStop = value === true; }
+export function infrastructureReleaseReason() {
+  return 'UKit stop coordinator: the completion evaluator failed or ran out of time again on a re-entered stop, so this stop is released WITHOUT verification (not complete — completion is unproven). This is usually a busy machine or slow disk; tell the user the task state is unverified. Only if this repeats across turns, run: ukit install.';
+}
+function emitReentrantInfrastructureRelease() {
+  return writeDecisionLine({ systemMessage: infrastructureReleaseReason(), policyOwner: 'fail-closed', outcome: 'blocked', complete: false });
+}
+
 export function emitDeadlineBlock() {
+  if (reentrantStop) return emitReentrantInfrastructureRelease();
   return writeDecisionLine({
     decision: 'block',
     reason: redactDeadlineReason(),
@@ -3254,6 +3269,21 @@ export async function runStopCoordinator({
   } catch {
     ownership = { status: 'UNKNOWN', reason: 'handoff provenance runtime unavailable' };
   }
+  // Field-telemetry #5 (2026-11-20): an UNKNOWN ownership beside a terminal
+  // cursor (`Phase: done`, not paused) has no run to protect. Emitting "report
+  // BLOCKED and reconcile provenance" on every stop there produced ~2,500
+  // advisories (BAGuide 1,680, CKit 283) and marked healthy stops BLOCKED.
+  // OWNED cursors still go through evaluateHandoffCursor (ExitPredicate); only
+  // the UNKNOWN advisory/blockedOutcome lane is quieted.
+  if (ownership.status === 'UNKNOWN' && ownership.reason !== 'run cursor absent') {
+    try {
+      const cursorText = await fs.readFile(path.join(runRoot, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
+      const phase = /^Phase:\s*(\S+)/im.exec(cursorText)?.[1]?.toLowerCase();
+      if (phase === 'done' && !/^Paused:\s*yes\b/im.test(cursorText)) {
+        ownership = { status: 'NOT_OWNED', reason: 'terminal run cursor (Phase: done)' };
+      }
+    } catch { /* unreadable cursor keeps the strict UNKNOWN lane */ }
+  }
   if (ownership.reason === 'run cursor absent') {
     try {
       const watchdogRuntime = await import('./task-watchdog.mjs');
@@ -3453,9 +3483,14 @@ async function main() {
   } catch {
     payload = {}; // malformed payload: forward the raw text to the ledger, which owns crash counting
   }
+  setReentrantStop(payload?.stop_hook_active === true);
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || payload?.cwd || process.cwd();
   const { skip, merged } = await runStopCoordinator({ projectRoot, payload, rawInput, now: Date.now() });
   if (skip || !merged) return;
+  if (merged.decision === 'block' && merged.policyOwner === 'fail-closed' && reentrantStop) {
+    emitReentrantInfrastructureRelease();
+    return;
+  }
 
   // Synchronous writes through the shared emission gate: the deadline timer can fire
   // between any two turns of the event loop, and an already-written decision must never
@@ -3540,6 +3575,7 @@ if (isDirectRun()) {
   main().catch((error) => {
     // Last-resort failure INSIDE the coordinator: still fail-closed, still redacted.
     process.stderr.write(`[ukit-stop-coordinator] ${error?.message || error}\n`);
+    if (reentrantStop) { emitReentrantInfrastructureRelease(); return; }
     writeDecisionLine({ decision: 'block', reason: redactInfrastructureReason(), policyOwner: 'fail-closed' });
   });
 }

@@ -1551,13 +1551,13 @@ async function runCli() {
     if (nextState?.phase === 'hard') {
       process.stdout.write(
         `[ukit-skill-router] Context pressure: hard (est ${nextState.estimatedTotalTokens} / soft ${nextState.softThreshold} / hard ${nextState.hardThreshold}). `
-          + 'FIRST THING IN YOUR REPLY, tell the user plainly — do not stay silent: "Context sắp đầy — hãy gõ /compact ngay bây giờ (run /compact now)". '
-          + 'Then hold heavy work: no new investigations, subagents, or large edits until the user has compacted.\n',
+          + 'Do NOT end the turn to ask the user for /compact — keep working: land the step in flight, persist remaining steps to docs/STATUS.md, '
+          + 'delegate broad reads/searches to subagents, and continue the task. The host auto-compacts and UKit resumes from disk.\n',
       );
     } else if (nextState?.phase === 'soft') {
       process.stdout.write(
         `[ukit-skill-router] Context pressure: soft (est ${nextState.estimatedTotalTokens} / soft ${nextState.softThreshold} / hard ${nextState.hardThreshold}). `
-          + 'Finish the current step, then tell the user to run /compact at the next natural pause instead of continuing indefinitely.\n',
+          + 'Keep working; keep replies and reads lean and persist progress to docs/STATUS.md so a host auto-compact resumes cleanly.\n',
       );
     }
   }

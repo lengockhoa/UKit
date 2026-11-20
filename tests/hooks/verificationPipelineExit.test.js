@@ -128,6 +128,61 @@ describe('attested non-runner command: authoritative exit stays a pass', () => {
   });
 });
 
+// Field-telemetry #3 (2026-11-20): `runner > log; echo "exit=$?"` and zsh `| tail; echo "${pipestatus[1]}"`
+// were the most common "unproven" storms. The status echoed IMMEDIATELY after the runner is the runner's
+// status (OpenHands PS1 `exit_code: $?`, SWE-ReX `echo $?` after each command). It is accepted only when the
+// LAST stdout line is exactly the echo's literal with a number — anything else stays unproven (fail closed).
+describe('printed runner status (field-telemetry #3)', () => {
+  let root;
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-pipeline-exit-'));
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  it.each([
+    ['redirect then echo exit=$?', 'npx vitest run > /tmp/v.log 2>&1; echo "exit=$?"', 'exit=0'],
+    ['plain echo $?', 'npx vitest run; echo $?', 'Tests 3 passed\n0'],
+    ['echo EXIT: ${?}', 'npx vitest run; echo "EXIT: ${?}"', 'ok\nEXIT: 0\n'],
+    ['bash PIPESTATUS of the runner', 'npx vitest run 2>&1 | tail -5; echo "exit=${PIPESTATUS[0]}"', 'ok\nexit=0'],
+    ['zsh pipestatus of the runner', 'npx vitest run 2>&1 | tail -5; echo "exit=${pipestatus[1]}"', 'ok\nexit=0'],
+    ['cd prefix kept', 'cd pkg && npx vitest run > log; echo "rc=$?"', 'rc=0'],
+  ])('%s → pass', async (_n, command, stdout) => {
+    const { receipt } = await record(root, command, { stdout, stderr: '', interrupted: false });
+    expect(receipt.success).toBe(true);
+    expect(receipt.exitStatusUnproven).toBeUndefined();
+    expect(receipt.exitProof).toBe('printed-status');
+    expect(receipt.exitCode).toBe(0);
+  });
+
+  it('a printed non-zero status is a real failure, not unproven', async () => {
+    const { receipt, ledger } = await record(root, 'npx vitest run > log 2>&1; echo "exit=$?"', { stdout: 'exit=1', stderr: '', interrupted: false });
+    expect(receipt.success).toBe(false);
+    expect(receipt.exitStatusUnproven).toBeUndefined();
+    expect(receipt.exitCode).toBe(1);
+    expect(ledger.verificationSucceeded).toBeFalsy();
+  });
+
+  it.each([
+    ['status line not last', 'npx vitest run; echo "exit=$?"', 'exit=0\nmore output'],
+    ['status line missing', 'npx vitest run; echo "exit=$?"', FAIL_OUTPUT],
+    ['empty pipestatus (bash reading zsh array)', 'npx vitest run | tail; echo "exit=${pipestatus[1]}"', 'exit='],
+    ['$? after a pipe is the consumer status', 'npx vitest run | tail; echo "exit=$?"', 'exit=0'],
+    ['PIPESTATUS of the consumer stage', 'npx vitest run | tail; echo "exit=${PIPESTATUS[1]}"', 'exit=0'],
+    ['zsh pipestatus of the consumer stage', 'npx vitest run | tail; echo "exit=${pipestatus[2]}"', 'exit=0'],
+    ['echo is not immediately after the runner', 'npx vitest run; true; echo "exit=$?"', 'exit=0'],
+    ['something after the echo', 'npx vitest run; echo "exit=$?"; true', 'exit=0'],
+    ['two runners', 'npx vitest run; npx vitest run b; echo "exit=$?"', 'exit=0'],
+    ['|| swallows the failure', 'npx vitest run || echo "exit=$?"', 'exit=0'],
+    ['loop', 'for f in a b; do npx vitest run $f; done; echo "exit=$?"', 'exit=0'],
+    ['echo with a substitution', 'npx vitest run; echo "exit=$(echo 0)"', 'exit=0'],
+    ['echo with two statuses', 'npx vitest run; echo "$? $?"', '0 0'],
+  ])('%s → still unproven', async (_n, command, stdout) => {
+    const { receipt } = await record(root, command, { stdout, stderr: '', interrupted: false });
+    expect(receipt.success).toBe(false);
+    expect(receipt.exitProof).not.toBe('printed-status');
+  });
+});
+
 describe('regressions: recognised runners and unattested commands', () => {
   let root;
   beforeEach(() => {

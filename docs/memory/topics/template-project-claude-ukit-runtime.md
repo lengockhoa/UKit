@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=188a747170f56232770e0f9c4cd7a5f680ec7445 files=50 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=b78d021b1363acaecc4f4a0636b99dc165cce0d6 files=50 -->
 
 Generated skeleton for `template_project/.claude/ukit/runtime` (50 files, built 2026-11-20). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (50 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (111): `tests/audit/diagnosticsRender.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/statusCommand.test.js`, `tests/consistency/fullstackTermination.test.js`, `tests/consistency/handoffIntentReviewNeutral.test.js`, `tests/consistency/handoffIntentSeparation.test.js`, `tests/consistency/hookWatchdogCoverage.test.js`, `tests/consistency/memoryFlagsParity.test.js`, ...
+- tests (110): `tests/audit/diagnosticsRender.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/statusCommand.test.js`, `tests/consistency/fullstackTermination.test.js`, `tests/consistency/handoffIntentReviewNeutral.test.js`, `tests/consistency/handoffIntentSeparation.test.js`, `tests/consistency/hookWatchdogCoverage.test.js`, `tests/consistency/memoryFlagsParity.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...

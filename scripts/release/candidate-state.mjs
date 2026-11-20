@@ -8,9 +8,12 @@ import path from 'node:path';
 const mutable = /^(?:\.ukit\/storage\/|\.claude\/ukit\/runtime\/\.ukit\/storage\/|\.cache\/|node_modules\/)/;
 
 export function candidateFingerprint(root) {
+  // `git ls-files --others` lists an untracked nested repository (a running test's temp project
+  // with its own `.git`) as one `dir/` entry. It is not a candidate input; it is dropped before
+  // hashing, so its appearing/vanishing mid-run neither crashes nor drifts the fingerprint.
   const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 30_000,
-  }).split('\0').filter((file) => file && !mutable.test(file));
+  }).split('\0').filter((file) => file && !file.endsWith('/') && !mutable.test(file));
   const hash = createHash('sha256');
   for (const file of [...new Set(files)].sort()) {
     hash.update(JSON.stringify(file));

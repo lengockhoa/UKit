@@ -217,7 +217,7 @@ describe('staging-degraded paths emit `deny` on both harness legs (edge, TASK-00
     expect(decision?.hookSpecificOutput?.permissionDecision).toBe('deny');
   });
 
-  it('case 5c: context-hardcap-gate truncated payload, direct host -> deny JSON, exit 0', async () => {
+  it('case 5c: context-hardcap-gate truncated payload -> fails open (advisory gate, no deny), exit 0', async () => {
     // Cut INSIDE tool_name so the gate's only decision field is unrecoverable.
     const result = await runHookStalled(HARD_CAP, {
       marker: false,
@@ -226,7 +226,8 @@ describe('staging-degraded paths emit `deny` on both harness legs (edge, TASK-00
     expect(result.timedOut).toBe(false);
     expect(result.status).toBe(0);
     const decision = parseStdoutJson(result.stdout);
-    expect(decision?.hookSpecificOutput?.permissionDecision).toBe('deny');
+    expect(decision?.hookSpecificOutput?.permissionDecision).toBeUndefined();
+    expect(decision?.systemMessage).toMatch(/hard-cap gate/);
   });
 });
 

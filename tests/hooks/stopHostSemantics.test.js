@@ -96,11 +96,14 @@ describe('Stop semantics: Claude Code vs omp on identical state', () => {
   it('a closed cursor (Phase: done) never holds an ordinary session on either host', async () => {
     const d = project('done');
     expect(await omp(d, 's1')).toBeUndefined();
-    // Claude: no block decision. The unproven owner is still labelled incomplete (advisory
-    // only) — a closed cursor is never read as this session's completion evidence.
+    // Claude: no block decision. Field-telemetry #5 (2026-11-20): a terminal cursor no
+    // longer labels every stop BLOCKED with an "ownership UNKNOWN" advisory (~2,500
+    // advisories in consumer projects). It is still never read as completion evidence.
     const c = claude(d, 's1');
     expect(c?.decision).toBeUndefined();
-    expect(c).toMatchObject({ outcome: 'blocked', complete: false });
+    expect(c?.outcome).not.toBe('blocked');
+    expect(c?.complete).not.toBe(true);
+    expect(JSON.stringify(c ?? {})).not.toMatch(/ownership UNKNOWN/);
     // No cursor at all: nothing to hold, nothing claimed.
     fs.rmSync(path.join(d, 'docs/AI_HANDOFF/RUN.md'));
     expect(await omp(d, 's1')).toBeUndefined();

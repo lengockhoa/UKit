@@ -60,12 +60,12 @@ describe('compact-threshold hook prompt mode', () => {
     expect(output).toContain('/compact');
   });
 
-  it('orders the model to tell the user to run /compact first when the phase is hard', async () => {
+  it('hard phase keeps the run going instead of stopping to ask the user for /compact', async () => {
     await seedConfig(tmpDir, { compact: { tokenThreshold: 10 } });
     const output = runPromptMode(tmpDir, { promptText: 'push the session over threshold' });
     expect(output).toMatch(/\[ukit-skill-router\] Context pressure: hard/);
-    expect(output).toContain('FIRST THING IN YOUR REPLY');
-    expect(output).toContain('gõ /compact');
+    expect(output).toContain('Do NOT end the turn to ask the user for /compact');
+    expect(output).not.toMatch(/gõ \/compact|FIRST THING IN YOUR REPLY/);
   });
 
   it('heals a stale hard-cap counter from a transcript compact boundary before warning', async () => {

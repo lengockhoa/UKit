@@ -42,13 +42,29 @@ describe('evaluator timeout is a distinct, still fail-closed, redacted block', (
       }
     });
     afterEach(() => fs.rmSync(sandbox, { recursive: true, force: true }));
-    const run = (stub) => {
+    const run = (stub, extra = {}, deadline = '6000') => {
       fs.writeFileSync(path.join(sandbox, '.claude/ukit/runtime/execution-ledger.mjs'), stub);
       const r = spawnSync(process.execPath, [path.join(sandbox, '.claude/ukit/runtime/stop-coordinator.mjs'), '--evaluate-stop'], {
-        cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_HOOK_DEADLINE_MS: '6000' },
-        input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'budget' }), encoding: 'utf8', timeout: 20_000 });
+        cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_HOOK_DEADLINE_MS: deadline },
+        input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'budget', ...extra }), encoding: 'utf8', timeout: 20_000 });
       return JSON.parse(r.stdout.trim().split('\n')[0]);
     };
+
+    // Field telemetry #2 (2026-11-20): the first failure blocks fail-closed; a re-entered stop
+    // (host stop_hook_active) whose evaluator fails AGAIN is released as unverified, never complete.
+    it.each([
+      ['evaluator timeout', 'await new Promise((r) => setTimeout(r, 5000));\n', '6000'],
+      ['evaluator crash', 'process.exit(3);\n', '6000'],
+      ['hook deadline overrun', 'await new Promise((r) => setTimeout(r, 5000));\n', '1200'],
+    ])('reentrant stop + %s releases unverified instead of blocking again', (_n, stub, deadline) => {
+      const first = run(stub, {}, deadline);
+      expect(first.decision).toBe('block');
+      // A distinct session: two stops of one session inside the 2 s dedupe window are one Stop (double registration).
+      const again = run(stub, { stop_hook_active: true, session_id: `re-${deadline}-${_n.length}` }, deadline);
+      expect(again.decision).toBeUndefined();
+      expect(again).toMatchObject({ outcome: 'blocked', complete: false, policyOwner: 'fail-closed' });
+      expect(again.systemMessage).toMatch(/WITHOUT verification/);
+    }, 30_000);
 
     it('an evaluator killed at its slice blocks with the timeout text', () => {
       const d = run('await new Promise((r) => setTimeout(r, 5000));\n');

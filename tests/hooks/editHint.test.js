@@ -257,7 +257,7 @@ describe('through the real chain runner', () => {
     const res = spawnSync('node', [runner(), '--emit-verdict', '-', ...steps], { input: JSON.stringify(p), env, encoding: 'utf8', timeout: 60000 });
     const doc = JSON.parse(res.stdout);
     expect(doc.hookSpecificOutput.additionalContext).toContain('[UKit edit-graph]');
-    expect(JSON.stringify(doc)).toContain('[ukit-safe-patch] OK');
+    expect(JSON.stringify(doc)).not.toContain('[ukit-safe-patch] OK'); // success is silent
   });
 
   it('a pretty-printed block verdict beside plain text and a hint document is left byte-identical', () => {

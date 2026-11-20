@@ -497,28 +497,265 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return bodies;
   };
 
+  // Field-telemetry #4 (2026-11-20): quote/substitution/heredoc-aware split of
+  // a command into its top-level list segments. The old
+  // `command.split(/\|\||&&|;|\||\n/)` cut INSIDE quotes, so `grep -E
+  // "release|history"` produced a bare `history` segment, and heredoc body
+  // lines were parsed as commands. Returns the segments, the command text with
+  // heredoc bodies removed, and the bodies of UNQUOTED heredocs (where `$(…)`
+  // still expands); quoted-delimiter heredoc bodies (`<<'EOF'`) are literal
+  // data and dropped. Unbalanced input consumes the rest of the text (bash
+  // would reject it; the scan stays pessimistic, never skips content).
+  const skipBalancedSubst = (src, i) => {
+    // src[i] === '$' && src[i+1] === '('  -> index after the matching ')'.
+    let d = 1;
+    let j = i + 2;
+    while (j < src.length && d > 0) {
+      const b = src[j];
+      if (b === '\\') { j += 2; continue; }
+      if (b === "'") { const e = src.indexOf("'", j + 1); j = e === -1 ? src.length : e + 1; continue; }
+      if (b === '"') {
+        j += 1;
+        while (j < src.length && src[j] !== '"') {
+          if (src[j] === '\\') { j += 2; continue; }
+          if (src[j] === '$' && src[j + 1] === '(') { j = skipBalancedSubst(src, j); continue; }
+          j += 1;
+        }
+        j += 1;
+        continue;
+      }
+      if (b === '`') { const e = src.indexOf('`', j + 1); j = e === -1 ? src.length : e + 1; continue; }
+      if (b === '(') d += 1;
+      else if (b === ')') d -= 1;
+      j += 1;
+    }
+    return Math.min(j, src.length);
+  };
+  const splitTopLevel = (command) => {
+    const src = String(command ?? '');
+    const segments = [];
+    const heredocBodies = [];
+    let stripped = '';
+    let cur = '';
+    const seps = []; // separator FOLLOWING each segment ('|', '||', ';', '&&', '&', '\n', '')
+    const pending = []; // { delim, quoted, stripTabs }
+    const push = (sep = '') => { segments.push(cur); seps.push(sep); cur = ''; };
+    let i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === '\\') { const s = src.slice(i, i + 2); cur += s; stripped += s; i += 2; continue; }
+      if (ch === "'") {
+        const e = src.indexOf("'", i + 1);
+        const end = e === -1 ? src.length : e + 1;
+        cur += src.slice(i, end); stripped += src.slice(i, end); i = end; continue;
+      }
+      if (ch === '"') {
+        let j = i + 1;
+        while (j < src.length && src[j] !== '"') {
+          if (src[j] === '\\') { j += 2; continue; }
+          if (src[j] === '$' && src[j + 1] === '(') { j = skipBalancedSubst(src, j); continue; }
+          if (src[j] === '`') { const e = src.indexOf('`', j + 1); j = e === -1 ? src.length : e + 1; continue; }
+          j += 1;
+        }
+        const end = Math.min(j + 1, src.length);
+        cur += src.slice(i, end); stripped += src.slice(i, end); i = end; continue;
+      }
+      if (ch === '`') {
+        const e = src.indexOf('`', i + 1);
+        const end = e === -1 ? src.length : e + 1;
+        cur += src.slice(i, end); stripped += src.slice(i, end); i = end; continue;
+      }
+      if (ch === '$' && src[i + 1] === '(') {
+        const end = skipBalancedSubst(src, i);
+        cur += src.slice(i, end); stripped += src.slice(i, end); i = end; continue;
+      }
+      if (ch === '<' && src[i + 1] === '<' && src[i + 2] !== '<') {
+        // Heredoc operator: record the delimiter; the body starts after the
+        // next unquoted newline.
+        let j = i + 2;
+        const stripTabs = src[j] === '-';
+        if (stripTabs) j += 1;
+        while (src[j] === ' ' || src[j] === '\t') j += 1;
+        const wordStart = j;
+        while (j < src.length && !/[\s;&|<>()]/.test(src[j])) {
+          if (src[j] === "'") { const e = src.indexOf("'", j + 1); j = e === -1 ? src.length : e + 1; continue; }
+          if (src[j] === '"') { const e = src.indexOf('"', j + 1); j = e === -1 ? src.length : e + 1; continue; }
+          if (src[j] === '\\') { j += 2; continue; }
+          j += 1;
+        }
+        const word = src.slice(wordStart, j);
+        if (word) {
+          pending.push({ delim: stripQuotes(word), quoted: /["'\\]/.test(word), stripTabs });
+        }
+        cur += src.slice(i, j); stripped += src.slice(i, j); i = j; continue;
+      }
+      if (ch === '\n') {
+        push('\n');
+        stripped += '\n';
+        i += 1;
+        // Consume heredoc bodies, in operator order, line by line.
+        while (pending.length) {
+          const doc = pending.shift();
+          const bodyLines = [];
+          let closed = false;
+          while (i < src.length) {
+            const nl = src.indexOf('\n', i);
+            const lineEnd = nl === -1 ? src.length : nl;
+            const line = src.slice(i, lineEnd);
+            i = nl === -1 ? src.length : nl + 1;
+            const cmp = doc.stripTabs ? line.replace(/^\t+/, '') : line;
+            if (cmp === doc.delim) { closed = true; break; }
+            bodyLines.push(line);
+          }
+          if (!doc.quoted) heredocBodies.push(bodyLines.join('\n'));
+          if (!closed) break;
+        }
+        continue;
+      }
+      if (ch === ';' || ch === '|') {
+        const two = src[i + 1] === ch || (ch === '|' && src[i + 1] === '&');
+        push(two ? ch + src[i + 1] : ch);
+        stripped += ch;
+        i += two ? 2 : 1;
+        continue;
+      }
+      if (ch === '&') {
+        const prev = src[i - 1];
+        if (src[i + 1] === '&') { push('&&'); stripped += '&&'; i += 2; continue; }
+        // `2>&1`, `&>file`, `>&2` are redirects, not list separators.
+        if (prev !== '>' && prev !== '<' && src[i + 1] !== '>') { push('&'); stripped += '&'; i += 1; continue; }
+      }
+      cur += ch; stripped += ch; i += 1;
+    }
+    push();
+    return { segments, seps, stripped, heredocBodies };
+  };
+
+  // grep-family verbs: the first positional operand is the PATTERN (unless
+  // -e/-f/--regexp/--file supplied it), never a file. `grep -v "^./\.env"`
+  // reads stdin. `-f FILE` / `--file=FILE` does read FILE, so it stays
+  // classified like any file operand.
+  const PATTERN_VERBS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'zgrep']);
+  const PATTERN_FLAG_OPERANDS = new Set([
+    '-A', '-B', '-C', '-m', '-d', '-D', '-g', '-t', '-T', '-M', '-j',
+    '--include', '--exclude', '--exclude-dir', '--glob', '--type', '--type-not',
+    '--max-count', '--context', '--after-context', '--before-context',
+  ]);
+  const patternOperandIndex = (tokens, verbIdx) => {
+    let explicit = false;
+    let firstPositional = -1;
+    let endOfFlags = false;
+    for (let k = verbIdx + 1; k < tokens.length; k += 1) {
+      const t = stripQuotes(tokens[k]);
+      if (!endOfFlags && t === '--') { endOfFlags = true; continue; }
+      if (!endOfFlags && t.startsWith('-') && t.length > 1) {
+        if (/^--(regexp|file)(=|$)/.test(t) || /^-[^-]*[ef]/.test(t)) explicit = true;
+        // -e PATTERN as a separate word: that word is a pattern, skip it.
+        // Flags whose operand is a separate word (`-A 3`, `rg -g '*.ts'`)
+        // also consume it, so the operand is never mistaken for the pattern.
+        if (/^(-[^-]*e|--regexp)$/.test(t) || PATTERN_FLAG_OPERANDS.has(t)) k += 1;
+        continue;
+      }
+      if (firstPositional === -1) firstPositional = k;
+    }
+    return explicit ? -1 : firstPositional;
+  };
+  const regexpOperandIndexes = (tokens, verbIdx) => {
+    const idx = new Set();
+    for (let k = verbIdx + 1; k < tokens.length; k += 1) {
+      const t = stripQuotes(tokens[k]);
+      if (t === '--') break;
+      if (/^(-[^-]*e|--regexp)$/.test(t)) { idx.add(k + 1); k += 1; }
+    }
+    return idx;
+  };
+
+  const JQ_SECRET_FIELD_RE = /(token|secret|password|passwd|api[_-]?key|auth|credential|private)/i;
+  // Count-only / list-only grep flags (-c, -q, -l, -L, --count, --quiet,
+  // --files-with-matches) print a number or file names, never matched text.
+  // `-o`/`-n`/`-h` and friends are NOT in this set, so `grep -oE '^KEY_' .env`
+  // stays blocked (it prints key names/values).
+  // Only REAL flag words count: the operand of -e/--regexp and of operand-taking
+  // flags (-A/-m/...) is skipped, so `grep -e -c -e . .env` is not count-only.
+  // Any value-printing flag (-o/-n/-b/-A/-B/-C/-f, --only-matching, ...) next to
+  // -c/-l/-q disqualifies the call: the guard stays conservative.
+  const VALUE_PRINT_LONG_RE = /^--(only-matching|line-number|byte-offset|context|after-context|before-context|file|replace|passthru|json|vimgrep)(=|$)/;
+  const isCountOnlyGrep = (tokens, verbIdx) => {
+    let countOnly = false;
+    for (let k = verbIdx + 1; k < tokens.length; k += 1) {
+      const t = stripQuotes(tokens[k]);
+      if (t === '--') break;
+      if (!t.startsWith('-') || t.length < 2) continue;
+      if (/^(-[^-]*e|--regexp)$/.test(t) || PATTERN_FLAG_OPERANDS.has(t)) { k += 1; }
+      if (t.startsWith('--')) {
+        if (VALUE_PRINT_LONG_RE.test(t)) return false;
+        if (/^--(count|quiet|silent|files-with-matches|files-without-match)$/.test(t)) countOnly = true;
+        continue;
+      }
+      // Short cluster: letters up to the first operand-taking letter are flags;
+      // the rest of the word is that flag's attached operand.
+      const flags = t.slice(1).replace(/([efmABCdDgtTMj]).*$/, '$1');
+      if (/[onbABCf]/.test(flags)) return false;
+      if (/[cqlL]/.test(flags)) countOnly = true;
+    }
+    return countOnly;
+  };
+  // `env | grep -c X` / `printenv | grep -q X`: decided per segment — only an
+  // env/printenv segment whose OWN pipe feeds a count-only grep is exempt.
+  const envPipedToCountGrep = (segments, seps, si) => {
+    if (seps[si] !== '|' || si + 1 >= segments.length) return false;
+    const next = splitShellWords(String(segments[si + 1]).trim()).filter((t) => stripQuotes(t) !== '');
+    if (!next.length) return false;
+    const nextHead = cleanPathToken(next[0]).replace(/^.*\//, '');
+    return PATTERN_VERBS.has(nextHead) && isCountOnlyGrep(next, 0);
+  };
+
   const scanBashShapes = (command, depth = 0) => {
     const found = [];
+    const { segments, seps, stripped, heredocBodies } = splitTopLevel(command);
     // Substitution bodies are extracted BEFORE segment splitting — a `;`
     // inside `$(…)` belongs to the substitution, not the top level. Each body
     // is scanned recursively AND its words are classified directly: `cat
     // $(echo .env)` produces the file via substitution, a route no segment
-    // split can see.
+    // split can see. Quoted heredoc bodies are literal (already dropped);
+    // unquoted heredoc bodies still expand `$(…)`/backticks, and quotes there
+    // are literal characters, so they are neutralised before extraction.
+    const substSources = [stripped, ...heredocBodies.map((b) => b.replace(/["']/g, ' '))];
     if (depth < MAX_SUBST_DEPTH) {
-      for (const body of extractSubstBodies(command)) {
+      for (const body of substSources.flatMap((s) => extractSubstBodies(s))) {
         for (const inner of scanBashShapes(body, depth + 1)) found.push(inner);
-        for (const rawTok of splitShellWords(body)) {
-          const cleaned = cleanPathToken(rawTok);
-          const kind = classifySecretFile(cleaned);
-          if (kind && !pathAllowed(cleaned)) {
-            found.push({ label: `${kind} referenced in command substitution`, value: cleaned, isPath: true });
+        // Per segment: a grep-family PATTERN operand (`grep -x id_rsa`,
+        // `grep -E "^\.env"`) is a regexp, not a file; a `jq` path
+        // (`.env.FOO`) is a JSON path, not a dotenv file.
+        for (const bodySeg of splitTopLevel(body).segments) {
+          const segTokens = splitShellWords(bodySeg.trim()).filter((t) => stripQuotes(t) !== '');
+          if (!segTokens.length) continue;
+          const segHead = cleanPathToken(segTokens[0]).replace(/^.*\//, '');
+          const skip = new Set();
+          if (PATTERN_VERBS.has(segHead)) {
+            const pi = patternOperandIndex(segTokens, 0);
+            if (pi !== -1) skip.add(pi);
+            for (const ri of regexpOperandIndexes(segTokens, 0)) skip.add(ri);
           }
+          segTokens.forEach((rawTok, ti) => {
+            if (skip.has(ti)) return;
+            const cleaned = cleanPathToken(rawTok);
+            const kind = classifySecretFile(cleaned);
+            if (!kind || pathAllowed(cleaned)) return;
+            if (segHead === 'jq' && /^\.env\./.test(cleaned)) {
+              // jq path into a JSON document: only credential-named fields matter.
+              if (JQ_SECRET_FIELD_RE.test(cleaned)) {
+                found.push({ label: 'jq path reads a credential field of a JSON document referenced in command substitution', value: cleaned, isPath: true });
+              }
+              return;
+            }
+            found.push({ label: `${kind} referenced in command substitution`, value: cleaned, isPath: true });
+          });
         }
       }
     }
-    const segments = command.split(/\|\||&&|;|\||\n/);
-    for (const rawSegment of segments) {
-      const segment = rawSegment.trim();
+    for (let si = 0; si < segments.length; si += 1) {
+      const segment = segments[si].trim();
       if (!segment) continue;
       // Shell word semantics: whitespace AND `<`/`>` split words, quoted runs
       // (`"a b"`), escapes and `${IFS}` separators behave like the shell —
@@ -536,6 +773,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
       const unquote = stripQuotes;
 
       if ((head === 'env' || head === 'printenv' || head === 'history') && tokens.length === 1) {
+        if (head !== 'history' && envPipedToCountGrep(segments, seps, si)) continue;
         found.push({ label: `bare \`${head}\` dumps environment/history (may contain tokens)`, value: segment });
         continue;
       }
@@ -674,8 +912,19 @@ async function evaluate({ rawInput, projectRoot, env }) {
       const headBase = effectiveHead.replace(/^.*\//, '');
 
       if (DUMP_VERBS.has(headBase)) {
-        for (const token of tokens.slice(headIdx + 1)) {
-          const cleaned = cleanPathToken(token);
+        const isPatternVerb = PATTERN_VERBS.has(headBase);
+        const patternIdx = isPatternVerb ? patternOperandIndex(tokens, headIdx) : -1;
+        const regexpIdx = isPatternVerb ? regexpOperandIndexes(tokens, headIdx) : new Set();
+        const countOnly = isPatternVerb && isCountOnlyGrep(tokens, headIdx);
+        for (let k = headIdx + 1; k < tokens.length; k += 1) {
+          if (k === patternIdx || regexpIdx.has(k) || countOnly) continue;
+          const token = tokens[k];
+          // Attached pattern-file operand (`--file=.env`, `-f.env`) reads that
+          // file: classify the value, not the whole flag word.
+          const attachedFile = isPatternVerb
+            ? /^(?:--file=|-[^-]*f)(.+)$/.exec(stripQuotes(token))
+            : null;
+          const cleaned = cleanPathToken(attachedFile ? attachedFile[1] : token);
           const kind = classifySecretFile(cleaned);
           if (kind && !pathAllowed(cleaned)) {
             found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
@@ -789,6 +1038,41 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return verdict && Array.isArray(verdict.labels) ? verdict.labels : [];
   };
 
+  // Fixture/doc keys in a Bash command (heredoc test files, `memory propose`
+  // examples) are not secrets: gitleaks/trufflehog ship the same kind of
+  // stopword/placeholder allowlist. A vendor-shaped match whose body holds an
+  // alphabet/digit run or an obvious placeholder word is neutralised before the
+  // scan; random-looking keys are untouched. Bash channel only.
+  const PLACEHOLDER_KEY_RE = /\b(?:sk-|gh[pousr]_)[A-Za-z0-9_-]{20,}/g;
+  const PLACEHOLDER_WORD_RE = /(claude|secret|canary|example|sample|fake|dummy|placeholder|redacted|changeme|your[_-]?key|x{6,})/gi;
+  // A placeholder word must be a real share of the body (>= 1/4), so a random
+  // key that merely contains "secret" somewhere is not exempted.
+  const placeholderShare = (body) => (body.match(PLACEHOLDER_WORD_RE) || []).join('').length / Math.max(1, body.length);
+  // Longest ascending alphabet/digit run (a-b-c-d..., 1-2-3-4...) in a key body.
+  const longestSequentialRun = (body) => {
+    const lower = body.toLowerCase();
+    let run = 1;
+    let best = 1;
+    for (let i = 1; i < lower.length; i += 1) {
+      const sameClass = /[a-z]/.test(lower[i]) === /[a-z]/.test(lower[i - 1]);
+      run = lower.charCodeAt(i) - lower.charCodeAt(i - 1) === 1 && sameClass && /[a-z0-9]/.test(lower[i]) ? run + 1 : 1;
+      if (run > best) best = run;
+    }
+    return best;
+  };
+  const stripPlaceholderKeys = (text) => {
+    const inHeredoc = text.includes('<<');
+    return text.replace(PLACEHOLDER_KEY_RE, (m) => {
+      // Anthropic-shaped keys are never treated as fixtures.
+      if (/^sk-ant-/i.test(m)) return m;
+      const body = m.replace(/^(?:sk-|gh[pousr]_)/, '');
+      const run = longestSequentialRun(body);
+      // Full-alphabet run (26) is never random; a shorter ascending run only
+      // counts as a fixture inside a heredoc body (test file being written).
+      return placeholderShare(body) >= 0.25 || run >= 26 || (inHeredoc && run >= 8) ? '<placeholder-key>' : m;
+    });
+  };
+
   const seenLabels = new Set();
   for (const { channel, text } of textChannels) {
     for (const label of scanTextLabels(text)) {
@@ -808,7 +1092,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
       if (allowedValueHashes.has(sha256(finding.value))) continue;
       findings.push({ label: `${finding.label} in bash command`, value: finding.value });
     }
-    for (const label of scanTextLabels(bashCommand)) {
+    for (const label of scanTextLabels(stripPlaceholderKeys(bashCommand))) {
       const key = `bash:${label}`;
       if (seenLabels.has(key)) continue;
       seenLabels.add(key);

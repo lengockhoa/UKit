@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 
 export const DEFAULT_SAFE_PATCH_CONFIG = {
@@ -80,6 +81,26 @@ export function resolveProjectFile(projectRoot, filePath) {
   };
 }
 
+function osTempRoots() {
+  const roots = ['/tmp', '/private/tmp', os.tmpdir(), process.env.TMPDIR].filter(Boolean);
+  for (const r of [...roots]) { try { roots.push(fsSync.realpathSync(r)); } catch { /* absent root */ } }
+  return [...new Set(roots.map((r) => path.resolve(r)))].filter((r) => r !== path.parse(r).root);
+}
+
+/** True when an absolute target lies strictly inside an OS temp dir (scratch files; never project scope). */
+export function isOsTempPath(filePath, projectRoot) {
+  const raw = String(filePath || '').trim();
+  if (!raw || !path.isAbsolute(raw)) return false;
+  const candidates = [path.resolve(raw), realpathNearest(path.resolve(raw))].filter(Boolean);
+  // A project that itself lives inside a temp root (sandboxes) gets no exemption for that root.
+  const home = projectRoot ? [path.resolve(projectRoot), realpathNearest(path.resolve(projectRoot))].filter(Boolean) : [];
+  const insideRoot = (c, root) => { const rel = path.relative(root, c); return rel && !rel.startsWith('..') && !path.isAbsolute(rel); };
+  return candidates.some((c) => osTempRoots().filter((root) => !home.some((h) => insideRoot(h, root) || h === root)).some((root) => {
+    const rel = path.relative(root, c);
+    return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+  }));
+}
+
 function realpathNearest(absolute) {
   // Real path of the deepest existing ancestor + the not-yet-existing tail, so a Write
   // that creates a new file is judged by where it would actually land (symlinks resolved).
@@ -145,6 +166,7 @@ export function resolveEditTarget(projectRoot, filePath) {
         };
       }
     }
+    if (isOsTempPath(filePath, root)) error.osTemp = true;
     throw error;
   }
 }

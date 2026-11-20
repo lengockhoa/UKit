@@ -1042,6 +1042,56 @@ function maskedVerificationStage(command, depth = 0, options = {}) {
   return sawRunner ? null : text;
 }
 
+// Field telemetry #3 (2026-11-20): `runner > log 2>&1; echo "exit=$?"` and zsh
+// `runner | tail; echo "exit=${pipestatus[1]}"` were the top "unproven" storms. A status echoed
+// IMMEDIATELY after the runner IS the runner's status — the same proof OpenHands (PS1 `"exit_code": "$?"`)
+// and SWE-ReX (`echo $?` after each command) rely on. Accepted only when: the echo is the LAST unit, holds
+// exactly one status reference and no other expansion, the reference points at the single runner (bash
+// PIPESTATUS is 0-based, zsh pipestatus 1-based; `$?` only after a non-pipeline runner), the command before
+// the echo is itself unmasked, and the LAST stdout line is exactly the echo literal with a number. Anything
+// else returns null and the caller keeps the fail-closed "unproven" verdict.
+const STATUS_ECHO_RE = /^echo\s+(?:"([^"$`\\]*)(\$\?|\$\{\?\}|\$\{PIPESTATUS\[(\d)\]\}|\$\{pipestatus\[(\d)\]\})([^"$`\\]*)"|([^\s"'$`\\;|&<>()]*)(\$\?|\$\{\?\}|\$\{PIPESTATUS\[(\d)\]\}|\$\{pipestatus\[(\d)\]\})([^\s"'$`\\;|&<>()]*))$/;
+function bashStdoutText(response) {
+  if (typeof response === 'string') return response;
+  if (!response || typeof response !== 'object' || Array.isArray(response)) return '';
+  for (const key of ['stdout', 'output', 'content']) if (typeof response[key] === 'string') return response[key];
+  return '';
+}
+function printedRunnerStatus(command, toolResponse) {
+  const text = String(command || '').trim();
+  if (!text || /\n/.test(text) || executableSubstitutions(text).length) return null;
+  const units = verificationShellUnits(text);
+  if (!units || units.length < 2) return null;
+  const echo = units[units.length - 1];
+  const m = STATUS_ECHO_RE.exec(echo.text);
+  if (!m || echo.separator) return null;
+  const before = m[1] ?? m[6] ?? '';
+  const ref = m[2] ?? m[7];
+  const after = m[5] ?? m[10] ?? '';
+  const bashIdx = m[3] ?? m[8];
+  const zshIdx = m[4] ?? m[9];
+  const end = units.length - 2;
+  if (units[end].separator !== ';') return null;
+  let start = end;
+  while (start > 0 && (units[start - 1].separator === '|' || units[start - 1].separator === '|&')) start -= 1;
+  let stage;
+  if (bashIdx !== undefined) stage = Number(bashIdx);
+  else if (zshIdx !== undefined) stage = Number(zshIdx) - 1;
+  else if (ref === '$?' || ref === '${?}') stage = start === end ? 0 : -1;
+  if (!(stage >= 0) || start + stage > end) return null;
+  const runner = units[start + stage];
+  if (!isVerificationCommand(runner.text)) return null;
+  for (let i = start; i <= end; i += 1) if (i !== start + stage && isVerificationCommand(units[i].text)) return null;
+  // The prefix plus the runner alone must already be an unmasked verification command.
+  const head = [...units.slice(0, start).map((u) => `${u.text} ${u.separator}`), runner.text].join(' ');
+  if (maskedVerificationStage(head) !== null) return null;
+  const lines = bashStdoutText(toolResponse).replace(/\s+$/, '').split(/\r?\n/);
+  const last = lines[lines.length - 1] ?? '';
+  if (!last.startsWith(before) || !last.endsWith(after)) return null;
+  const digits = last.slice(before.length, last.length - after.length);
+  return /^\d{1,3}$/.test(digits) ? Number(digits) : null;
+}
+
 // Announce through the in-proc hook emitter only (never fd 1 from library callers).
 // Host launch acknowledgement of a backgrounded Bash call (Claude Code: structured
 // `backgroundTaskId`, or the fixed "running in background" text). Structured field first.
@@ -1134,7 +1184,7 @@ function hostCompletionExit(transcriptPath, id) {
 // ANY notification, with or without an exit code, ends the pending state), memoized per (path, mtimeMs, size) so repeated Stop checks do not re-read the file.
 const HOST_SCAN_CACHE = [];
 function scanHostNotifications(transcriptPath) {
-  const empty = { notified: new Set(), exits: new Map() };
+  const empty = { notified: new Set(), exits: new Map(), asyncAgents: new Map() };
   if (!transcriptPath) return empty;
   let st;
   try { st = fsSync.statSync(transcriptPath); } catch { return empty; }
@@ -1142,11 +1192,22 @@ function scanHostNotifications(transcriptPath) {
   if (hit) return hit.scan;
   let raw;
   try { raw = fsSync.readFileSync(transcriptPath, 'utf8'); } catch { return empty; }
-  const scan = { notified: new Set(), exits: new Map() };
+  const scan = { notified: new Set(), exits: new Map(), asyncAgents: new Map() };
   for (const line of raw.split('\n')) {
-    if (!line.includes('<task-id>')) continue;
+    const asyncLaunch = line.includes('"async_launched"');
+    if (!asyncLaunch && !line.includes('<task-id>')) continue;
     let o;
     try { o = JSON.parse(line); } catch { continue; }
+    // Field telemetry #1 (2026-11-20): Claude Code background subagents (`Agent` with run_in_background) are
+    // host-written `toolUseResult: { isAsync, status: 'async_launched', agentId }` tool results, finished by the
+    // same <task-notification> as a background shell. 149 of 487 Stop blocks fired while such an agent was still
+    // running — blocking cannot produce its result, so it gets the same bounded WAIT as a background shell.
+    const tur = o?.type === 'user' ? o.toolUseResult : null;
+    if (asyncLaunch && tur && tur.isAsync === true && tur.status === 'async_launched'
+      && typeof tur.agentId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(tur.agentId)) {
+      scan.asyncAgents.set(tur.agentId, Date.parse(o.timestamp) || 0);
+      continue;
+    }
     let text = null;
     if (o?.type === 'queue-operation' && o.operation === 'enqueue' && typeof o.content === 'string') text = o.content;
     else if (o?.type === 'user' && typeof o.message?.content === 'string') text = o.message.content;
@@ -3357,6 +3418,21 @@ function pendingBackgroundJob(ledger, { unreleasedOnly = false } = {}) {
   return null;
 }
 
+// A host background subagent launched during this task ledger and not yet finished (no task-notification).
+// Claude Code only (host-written transcript); other hosts return null and keep their existing behaviour.
+function pendingAsyncAgent(ledger, { unreleasedOnly = false } = {}) {
+  if (!ledger?.transcriptPath) return null;
+  const scan = scanHostNotifications(ledger.transcriptPath);
+  const since = Number(ledger.startedAt) || 0;
+  let latest = null;
+  for (const [id, ts] of scan.asyncAgents) {
+    if (scan.notified.has(id) || (since && ts && ts + 2000 < since)) continue;
+    if (unreleasedOnly && (ledger.waitReleasedFor || []).includes(id)) continue;
+    latest = id;
+  }
+  return latest;
+}
+
 function liveBaseLedger(event, current, payload, routeState, harness, fallbackLedger, projectRoot = null) {
   if (current && routeState?.taskInstanceId && current.taskInstanceId !== routeState.taskInstanceId
     && routeState.predecessor && current.taskInstanceId === routeState.predecessor.predecessorTaskInstanceId) {
@@ -3851,6 +3927,14 @@ export async function recordExecutionReceipt({
       if (ledgerMessageEmitter) {
         try { ledgerMessageEmitter(`${JSON.stringify({ systemMessage: isOmpBackgroundId(receipt.backgroundTaskId) ? `UKit execution-ledger: UNSUPPORTED_EVIDENCE — omp job ${receipt.backgroundTaskId} has no exit status and cannot count as a pass; run the verification once in the foreground (async:false) for a native exit.` : `UKit execution-ledger: background verification ${receipt.backgroundTaskId || '(unknown id)'} is pending. Wait for the same job; do not launch a duplicate. After the host task-notification, Read its tasks/<id>.output through the final exit footer to ingest completion; Bash/grep does not ingest it.` })}\n`); } catch { /* advisory */ }
       }
+    } else if (maskedStage && receipt.success && recognizedRunner
+      && (exitCode === 0 || (exitCode === null && hostProvesCleanBashExit(harness, payload, toolResponse)))
+      && printedRunnerStatus(toolInput.command, toolResponse) !== null) {
+      // The wrapper exited cleanly AND printed the runner's own status as its last line.
+      const printed = printedRunnerStatus(toolInput.command, toolResponse);
+      receipt.exitCode = printed;
+      receipt.exitProof = 'printed-status';
+      receipt.success = printed === 0;
     } else if (maskedStage && receipt.success) {
       receipt.success = false;
       receipt.exitStatusUnproven = true;
@@ -5140,6 +5224,11 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     // At most ONE WAIT release per (task, job id): the CLI records it (`wait-released`), after which a job that
     // is still pending falls back to the normal gate (finite cap, pending-job wording, never an edit demand).
     const waitingOn = pendingBackgroundJob(effectiveLedger, { unreleasedOnly: true });
+    const waitingAgent = waitingOn ? null : pendingAsyncAgent(effectiveLedger, { unreleasedOnly: true });
+    if (waitingAgent) {
+      return { continue: false, notify: true, complete: false, wait: true, outcome: 'waiting', waitingOn: waitingAgent, missingEvidence,
+        reason: `UKit WAIT: a background subagent this task launched is still running. Blocking this Stop cannot produce its result, so it is released without spending continuation budget. Missing ${missingEvidence.join(', ')} until the subagent reports back; when its task-notification arrives, review its result, then run the verification yourself and continue. Do not launch a duplicate agent.` };
+    }
     if (waitingOn) {
       return { continue: false, notify: true, complete: false, wait: true, outcome: 'waiting', waitingOn, missingEvidence,
         reason: `UKit WAIT: background job ${waitingOn} is pending. Wait for the same job; do not launch a duplicate. This Stop is released without spending continuation budget and without demanding an edit. Missing ${missingEvidence.join(', ')} until the host task-notification arrives; then Read tasks/${waitingOn}.output through the exit footer and continue with the next milestone (artifact verification, authorized deploy, live verification). Do not relaunch the job.` };

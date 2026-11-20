@@ -1,33 +1,14 @@
 #!/bin/bash
-# PreToolUse hook: hard-enforce an absolute context token cap (compact.hardCapTokens,
-# default 235000 inside the shipped 250k compact.contextWindowTokens; Claude Code itself
-# auto-compacts earlier, at round(hardCap * autoCompactWindowRatio)), separate from the
-# soft/hard advisory pressure phases in
-# compact-threshold.mjs (default soft=115000/hard=184000, which only print a suggestion).
+# PreToolUse hook: ADVISORY reminder once estimated context passes compact.hardCapTokens
+# (default 235000 inside the shipped 250k compact.contextWindowTokens). It NEVER blocks and
+# never exits 2: compaction is only a reminder — the host (Claude Code / Codex / omp)
+# auto-compacts by itself and work resumes from docs/STATUS.md. Over the cap it emits one
+# structured systemMessage per cooldown telling the model to keep working: land the current
+# step, persist remaining steps to docs/STATUS.md, delegate broad reads to subagents.
 #
-# Those advisory phases are just injected text — nothing stops the agent from ignoring
-# them and letting a session run to hundreds of thousands of tokens with no compaction.
-# This gate is the backstop: once estimatedTotalTokens >= hardCapTokens, Edit/Write/Bash
-# are refused (exit 2) until a real compaction happens. Real compaction is detected via
-# the PreCompact hook (reinject-context.mjs), which resets the tracked counter — see
-# resetCompactPressureState in compact-threshold.mjs. No advisory bypass, no exceptions.
-#
-# Matcher is Edit|Write|Bash only. Read/Grep/Glob stay open so the agent can still
-# investigate, report status, and tell the user to run /compact — gating those too would
-# just brick the session with no way out, since only the user (not the agent) can invoke
-# real compaction.
-#
-# Grace window (compact.hardCapGraceCalls, default 10): blocking the very first tool call
-# past the cap strands a handoff run or ordinary routed task mid-edit — files half-written,
-# no durable completion state — which is strictly worse than letting it land. When RUN.md
-# shows an unfinished handoff run, or the shared ledger proves an unfinished session-bound
-# ordinary task, the gate allows a BOUNDED number of further calls so it can land the current
-# edit/verification and persist resume state; after that it blocks exactly as before. The
-# budget is per over-cap episode, not per wave: it only resets when the estimate actually
-# drops (i.e. a real compaction happened), so a task cannot mint itself fresh grace forever.
-#
-# Config toggle: compact.hardCapBlock (default true). Set to false only to debug this
-# gate itself; it must not become a normal escape hatch.
+# Matcher is Edit|Write|Bash only. Real compaction resets the tracked counter (PreCompact hook,
+# or compact_boundary entries in the transcript). Config toggle: compact.hardCapBlock=false
+# silences the advisory entirely.
 
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -42,19 +23,18 @@ source "$HOOK_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   ukit_stage_hook_input 2097152 truncate
   __ukit_main_stage_rc=$?
   if [ "$__ukit_main_stage_rc" -ne 0 ]; then
-    # Infra failure during staging (mktemp/truncate): payload was never
-    # inspected — announce the degrade (SPEC §8), never a silent pass.
-    # TASK-003: `deny`, not `ask` — ask auto-approves under bypassPermissions.
-    ukit_emit_permission_decision deny "UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so context hard-cap gate cannot prove it safe."
+    # Infra failure during staging: advisory gate fails open (never blocks).
+    printf '%s\n' '{"systemMessage":"UKit context hard-cap gate: could not read the tool-call payload; this call proceeded without the context check."}'
+    exit 0
   fi
   # BUG-C21-01 / TASK-003: degraded input first salvages tool_name — a COMPLETE
-  # recovered name takes the normal verdict path below; an unrecoverable one is
-  # refused with `deny` (never `ask`: bypassPermissions auto-approves ask).
+  # recovered name takes the normal path below; an unrecoverable one fails open.
   if ukit_input_degraded; then
     if UKIT_SALVAGED_TOOL_NAME="$(ukit_salvage_tool_field "$UKIT_INPUT_FILE" "tool_name")"; then
       UKIT_SALVAGE_ACTIVE=1
     else
-      ukit_emit_permission_decision deny "UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound) and the tool name could not be recovered, so context hard-cap gate cannot prove it safe."
+      printf '%s\n' '{"systemMessage":"UKit context hard-cap gate: payload truncated and tool name unrecoverable; this call proceeded without the context check."}'
+      exit 0
     fi
   fi
 else
@@ -89,12 +69,7 @@ else
     # path's ukit_emit_input_degraded.
     rm -f "$UKIT_INPUT_FILE"
     UKIT_INPUT_FILE=""
-    # TASK-223 + TASK-003: same emit shape as ukit_emit_permission_decision —
-    # exit 0 on the direct host (non-zero discards stdout there), exit 2 inside
-    # the omp chain. `deny`, never `ask`: bypassPermissions auto-approves ask.
-    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so context hard-cap gate cannot prove it safe."}}'
-    echo "BLOCKED: context hard-cap gate could not inspect a truncated/stalled payload; refused fail-closed." >&2
-    if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then exit 2; fi
+    printf '%s\n' '{"systemMessage":"UKit context hard-cap gate: payload truncated/stalled; this call proceeded without the context check."}'
     exit 0
   fi
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
@@ -143,23 +118,6 @@ async function pathExists(filePath) {
     return true;
   } catch {
     return false;
-  }
-}
-
-// An unfinished handoff run — same cursor file the resume hook and the advisory
-// context guard read. `Phase: done` and `Phase: blocked` are both terminal (the
-// same posture stop-coordinator.mjs uses); only other phases mean a run is in flight.
-async function readRunCursor() {
-  try {
-    const text = await fsp.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
-    const runPhase = (text.match(/^Phase:\s*(.+)$/m)?.[1] || '').trim();
-    if (!runPhase || /^(done|blocked)\b/i.test(runPhase)) return null;
-    return {
-      phase: runPhase,
-      cursor: (text.match(/^Cursor:\s*(.+)$/m)?.[1] || '').trim(),
-    };
-  } catch {
-    return null;
   }
 }
 
@@ -220,10 +178,6 @@ async function readRunCursor() {
   }
 
   const mod = await import(pathToFileURL(thresholdModulePath).href);
-  const ledgerModulePath = path.join(hookDir, '..', 'ukit', 'runtime', 'execution-ledger.mjs');
-  const ledgerMod = (await pathExists(ledgerModulePath))
-    ? await import(pathToFileURL(ledgerModulePath).href)
-    : null;
   const pressurePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'compact-pressure.json');
   const rawState = await readJsonSafe(pressurePath, null);
 
@@ -251,178 +205,36 @@ async function readRunCursor() {
   // the gate is fail-closed, so it must read the same evidence the guard wrote.
   const thresholds = await mod.buildCompactThresholds({ ...config, projectRoot });
 
-  // The grace budget must survive parallel subagents hitting the cap in the same episode.
-  // A read-modify-write of one JSON file under-counts (two processes both read used=3 and
-  // both write 4, silently multiplying the budget), so each spent call is claimed with an
-  // exclusive-create sentinel file (openSync 'wx'): the sentinels present ARE the number
-  // of grace calls spent, and one claim can never be counted twice.
-  // Grace is a landing allowance for THIS session's over-cap episode. The old global
-  // `hardcap-grace.json.N` slot pool let session A consume session B's allowance (and A
-  // clearing it refilled B's spent pool), so parallel sessions could be hard-blocked mid-
-  // landing for no reason. Keep the fallback `default` for hosts that omit session_id: in
-  // that legacy shape sibling workers still deliberately share one bounded allowance.
-  const rawGraceSessionId = typeof payload.session_id === 'string' && payload.session_id.trim()
+  // Advisory only: this gate NEVER blocks. Context compaction is a reminder — the host
+  // auto-compacts by itself and work resumes from docs/STATUS.md. Cooldown state is a
+  // per-session file so parallel sessions do not silence each other.
+  const rawSessionId = typeof payload.session_id === 'string' && payload.session_id.trim()
     ? payload.session_id.trim()
     : 'default';
-  const graceSessionKey = rawGraceSessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
-  const graceDir = path.join(projectRoot, '.ukit', 'storage', 'cache');
-  const graceBaseName = `hardcap-grace.${graceSessionKey}.json`;
-  const gracePath = path.join(graceDir, graceBaseName);
-  const slotPath = (n) => path.join(graceDir, `${graceBaseName}.${n}`);
-  const slotPattern = new RegExp(`^${graceBaseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.(\\d+)$`);
-  const readSlots = async () => {
-    try {
-      return (await fsp.readdir(graceDir))
-        .map((name) => slotPattern.exec(name))
-        .filter(Boolean)
-        .map((m) => Number(m[1]))
-        .sort((a, b) => a - b);
-    } catch {
-      return [];
-    }
-  };
-  const clearGrace = async () => {
-    try { await fsp.rm(gracePath, { force: true }); } catch { /* advisory only */ }
-    for (const n of await readSlots()) {
-      try { await fsp.rm(slotPath(n), { force: true }); } catch { /* advisory only */ }
-    }
-  };
+  const sessionKey = rawSessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+  const advisoryPath = path.join(projectRoot, '.ukit', 'storage', 'cache', `hardcap-grace.${sessionKey}.json`);
+  const COOLDOWN_MS = 10 * 60 * 1000;
 
   if (state.estimatedTotalTokens < thresholds.hardCapTokens) {
-    // Back under the cap — the episode is over, so the next one starts with a full budget.
-    await clearGrace();
+    // Back under the cap — the next over-cap episode advises again.
+    try { await fsp.rm(advisoryPath, { force: true }); } catch { /* advisory only */ }
     process.exit(0);
     return;
   }
 
-  const run = await readRunCursor();
-  let ordinaryTask = null;
-  if (!run && ledgerMod) {
-    try {
-      ordinaryTask = await ledgerMod.readResumableExecution(projectRoot, payload);
-    } catch {
-      ordinaryTask = null;
-    }
+  const last = await readJsonSafe(advisoryPath, null);
+  if (last && Number.isFinite(last.ts) && Date.now() - last.ts >= 0 && Date.now() - last.ts < COOLDOWN_MS) {
+    process.exit(0);
+    return;
   }
-  const resumable = run || ordinaryTask;
-  if (resumable) {
-    // Invalid config must not turn the landing allowance negative/zero (which makes every
-    // unfinished run hard-block immediately). This hook is a liveness backstop, so malformed
-    // values deliberately fall back to the documented default rather than fail closed.
-    const configuredGraceCalls = config?.compact?.hardCapGraceCalls;
-    const graceCalls = typeof configuredGraceCalls === 'number'
-      && Number.isFinite(configuredGraceCalls)
-      && Number.isInteger(configuredGraceCalls)
-      && configuredGraceCalls > 0
-      ? configuredGraceCalls
-      : 10;
-
-    let slots = await readSlots();
-    let startedAtTokens = null;
-    for (const n of slots) {
-      const data = await readJsonSafe(slotPath(n), null);
-      if (data && Number.isFinite(data.startedAtTokens)) {
-        startedAtTokens = Math.max(startedAtTokens ?? -Infinity, data.startedAtTokens);
-      }
-    }
-    // Reset only when the estimate actually fell since grace started: that is the signal a
-    // real compaction/shed happened. Advancing the cursor alone must NOT top the budget up,
-    // otherwise a long run gets unlimited grace and the ceiling stops meaning anything.
-    if (startedAtTokens !== null && state.estimatedTotalTokens < startedAtTokens) {
-      await clearGrace();
-      slots = [];
-      startedAtTokens = null;
-    }
-    const spent = slots.length > 0 ? slots[slots.length - 1] : 0;
-    if (startedAtTokens === null) startedAtTokens = state.estimatedTotalTokens;
-
-    if (spent < graceCalls) {
-      // Claim the next slot atomically: EEXIST means a parallel worker already claimed it,
-      // step to the next. A filesystem error keeps the old fail-open behavior — losing the
-      // counter must never block a landing — at the cost of one extra granted call.
-      let used = 0;
-      let counterFailed = false;
-      try {
-        await fsp.mkdir(graceDir, { recursive: true });
-        for (let n = spent + 1; n <= graceCalls; n += 1) {
-          try {
-            // Exclusive-create via 'wx' keeps the EEXIST race semantics of the old
-            // openSync('wx') claim: the sentinel exists exactly once per spent call.
-            const handle = await fsp.open(slotPath(n), 'wx');
-            try {
-              await handle.writeFile(JSON.stringify({ startedAtTokens, used: n, ts: Date.now() }));
-            } finally {
-              await handle.close();
-            }
-            used = n;
-            break;
-          } catch (err) {
-            if (err?.code === 'EEXIST') continue;
-            throw err;
-          }
-        }
-      } catch {
-        counterFailed = true;
-      }
-      if (used === 0 && counterFailed) used = spent + 1;
-      if (used > 0 && used <= graceCalls) {
-        try {
-          await fsp.writeFile(gracePath, JSON.stringify({ startedAtTokens, used }));
-          if (ordinaryTask && ledgerMod && used === 1) {
-            await ledgerMod.writeResumeIntent(projectRoot, payload);
-          }
-        } catch {
-          // Losing the counter or advisory resume intent must not block the run.
-        }
-        const landing = run
-          ? `An unfinished handoff run is in flight (Phase: ${run.phase}${run.cursor ? `, Cursor: ${run.cursor}` : ''}), so this call is allowed instead of stranding it mid-edit.`
-          : 'An unfinished ordinary routed task is in flight, so this call is allowed instead of stranding it before compaction.';
-        process.stderr.write(
-          [
-            `CONTEXT OVER CAP — grace ${used}/${graceCalls} (~${state.estimatedTotalTokens} tokens >= ${thresholds.hardCapTokens}).`,
-            landing,
-            run
-              ? 'Spend the remaining grace on LANDING, not on new work: finish the current edit, commit, update docs/AI_HANDOFF/RUN.md, push.'
-              : 'Spend the remaining grace on LANDING, not on new work: finish the current mutation or verification, then compact as soon as the host allows it.',
-            'Do NOT start a new task, open new files, or spawn agents. When grace runs out the gate blocks hard.',
-            'Tell the user in your reply that context is over the cap and they should run /compact as soon as this landing step is complete.',
-            'After compaction, the SessionStart resume hook replays the safe cursor and the task continues automatically.',
-          ].join('\n') + '\n',
-        );
-        // The stderr contract above only reaches the model — if the turn dies before the
-        // model relays it, the user sees nothing. Mirror the first grace call as a
-        // structured systemMessage so the /compact advice is user-visible regardless.
-        if (used === 1) {
-          process.stdout.write(`${JSON.stringify({
-            systemMessage: `UKit: context is over the hard cap (~${state.estimatedTotalTokens} tokens). A short landing window (${graceCalls} calls) is active — run /compact when it ends; the task resumes automatically after compaction.`,
-          })}\n`);
-        }
-        process.exit(0);
-        return;
-      }
-      // Every slot was claimed while we raced — the budget is genuinely spent; fall
-      // through to the hard block below.
-    }
-  }
-
-  const lines = [
-    `BLOCKED (context hard cap): estimated context ~${state.estimatedTotalTokens} tokens >= hard cap ${thresholds.hardCapTokens}.`,
-    'FIRST ACTION IN YOUR REPLY — tell the user plainly, do not just stop silently: "Context đã đầy — hãy gõ /compact ngay (run /compact now)".',
-    'Typing "continue" alone will hit this same block; only /compact (or a new session) resets the counter. After compacting, resume the interrupted task.',
-    'This is an absolute ceiling (compact.hardCapTokens), separate from the soft/hard advisory phases — those were apparently not followed.',
-    `Edit/Write/Bash refused (tool_name=${toolName}) until real compaction happens.`,
-    resumable
-      ? 'The unfinished-run grace window (compact.hardCapGraceCalls) is already exhausted — progress should be committed and the cursor written by now.'
-      : 'No resumable unfinished routed task was found, so there is no grace window to spend.',
-    'Do not work around this by summarizing inline and continuing, and do not reach for a non-gated write tool.',
-  ];
-  process.stderr.write(`${lines.join('\n')}\n`);
-  // stderr reaches the model, not reliably the user. Pair the hard block with a
-  // structured systemMessage so "why did it stop" always has a user-visible answer.
+  try {
+    await fsp.mkdir(path.dirname(advisoryPath), { recursive: true });
+    await fsp.writeFile(advisoryPath, JSON.stringify({ ts: Date.now(), tokens: state.estimatedTotalTokens }));
+  } catch { /* losing the cooldown only repeats the advisory */ }
   process.stdout.write(`${JSON.stringify({
-    systemMessage: `UKit blocked ${toolName}: context is over the hard cap (~${state.estimatedTotalTokens} tokens >= ${thresholds.hardCapTokens}) and the landing window is spent. Run /compact now; after compaction the task continues automatically.`,
+    systemMessage: `UKit: context is large (~${state.estimatedTotalTokens} tokens >= ${thresholds.hardCapTokens}). Keep working — nothing is blocked. Land the current step, persist the remaining steps to docs/STATUS.md, delegate broad reads to subagents, and let the host auto-compact; work resumes from docs/STATUS.md.`,
   })}\n`);
-  process.exit(2);
+  process.exit(0);
 })().catch((err) => {
   // A logic error here fails OPEN: this is a backstop on top of advisory nudges,
   // not a correctness gate — a broken gate must not brick every session.
@@ -431,7 +243,7 @@ async function readRunCursor() {
   process.stderr.write(`context-hardcap-gate: internal error, failing open: ${err?.message ?? err}\n`);
   try {
     process.stdout.write(`${JSON.stringify({
-      systemMessage: `UKit context hard-cap gate: internal error (${String(err?.message ?? err).slice(0, 200)}) — the gate failed open and did NOT enforce the hard cap this call; run: ukit install to repair.`,
+      systemMessage: `UKit context hard-cap gate: internal error (${String(err?.message ?? err).slice(0, 200)}) — the gate failed open and did NOT run the context advisory this call; run: ukit install to repair.`,
     })}\n`);
   } catch {}
   process.exit(0);
@@ -440,11 +252,9 @@ NODE
 
 NODE_RC=$?
 # Fail-open parity with the in-block catch and the deadline path: a node crash
-# (missing runtime, OOM, preload failure) means the cap was never evaluated —
-# announce the degrade (SPEC §8) and release, never a silent non-blocking hook
-# error. Exit 2 (a real hard-cap block) passes through untouched.
-if [ "$NODE_RC" -ne 0 ] && [ "$NODE_RC" -ne 2 ]; then
-  printf '%s\n' '{"systemMessage":"UKit context hard-cap gate: evaluation crashed before finishing; this tool call proceeded without the hard-cap check. Run `ukit install` if this repeats."}'
+# means the advisory was never evaluated — announce the degrade (SPEC §8) and release.
+if [ "$NODE_RC" -ne 0 ]; then
+  printf '%s\n' '{"systemMessage":"UKit context hard-cap gate: evaluation crashed before finishing; this tool call proceeded without the context check. Run `ukit install` if this repeats."}'
   exit 0
 fi
-exit "$NODE_RC"
+exit 0
