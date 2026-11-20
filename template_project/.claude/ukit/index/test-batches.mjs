@@ -1,0 +1,829 @@
+#!/usr/bin/env node
+// Memory-safe test execution + test-design audit (UKit testing standard).
+//
+//   node .claude/ukit/index/test-batches.mjs plan   [opts]   discover + print the batch plan (runs nothing)
+//   node .claude/ukit/index/test-batches.mjs run    [opts]   run the FULL suite: sequential fresh-process batches
+//   node .claude/ukit/index/test-batches.mjs audit  [opts]   design-time audit: case budgets, fixture teardown, real paths
+//   node .claude/ukit/index/test-batches.mjs detect-leaks --file <test file> [opts]   in-process memory growth evidence
+//
+// Contract (never relaxed):
+//   * Every discovered test file runs. Memory/time thresholds only FLAG; they never skip, filter or kill tests.
+//   * One batch at a time, one fresh OS process per batch, no parallel workers added by this runner.
+//   * Batches are whole files (native file paths, never name regexes) so module/file fixtures keep their lifecycle.
+//   * Verdict: PASS only when every inventory test is accounted for, no failure/error, every batch completed and no
+//     guarded path changed. Resource warnings never turn a pass into a failure; an incomplete run is never a pass.
+//   Exit codes: 0 PASS · 1 FAIL (test failures/errors) · 2 INCOMPLETE (runner/infra, unaccounted, deferred) · 3 UNSAFE.
+// No dependencies beyond node: builtins. No network. No background jobs.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN } from './test-batches-adapters.mjs';
+
+export { ADAPTERS };
+export const DEFAULTS = Object.freeze({
+  batchFiles: 10,
+  heavyMb: 1024,
+  criticalFreeMb: 200,
+  lowMemWaitMs: 120_000,
+  lowMemPollMs: 5_000,
+  timeoutMs: 30 * 60 * 1000,
+  targetBatchMb: 1536,
+  keepRuns: 5,
+  guardMaxEntries: 20_000,
+});
+
+// Starting design budgets (cases per file / cases per batch). Defaults, not physical limits:
+// override per project in .ukit/storage/test-batches.json → { "budgets": { "unit": { "file": 50 } } }.
+export const BUDGETS = Object.freeze({
+  unit: Object.freeze({ file: 40, batch: 100 }),
+  integration: Object.freeze({ file: 20, batch: 40 }),
+  'app-heavy': Object.freeze({ file: 10, batch: 20 }),
+  e2e: Object.freeze({ file: 10, batch: 10 }),
+});
+
+export const EXIT = Object.freeze({ PASS: 0, FAIL: 1, INCOMPLETE: 2, UNSAFE: 3 });
+const MODES = new Set(['plan', 'run', 'audit', 'detect-leaks']);
+const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
+
+// ---------------------------------------------------------------- args / config
+
+export function parseArgs(argv) {
+  const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false,
+    batchCases: null, batchFiles: null, heavyMb: null, timeoutMs: null, file: null, python: null,
+    resourceWarnings: false, criticalFreeMb: null, extra: [], errors: [] };
+  const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    const next = () => { i += 1; if (i >= argv.length) { out.errors.push(`${a} needs a value`); return ''; } return argv[i]; };
+    if (a === '--') { out.extra = argv.slice(i + 1); break; }
+    if (i === 0 && MODES.has(a)) { out.mode = a; continue; }
+    switch (a) {
+      case '--framework': out.framework = next(); break;
+      case '--root': out.root = next(); break;
+      case '--out': out.out = next(); break;
+      case '--json': out.json = true; break;
+      case '--guard': out.guard.push(next()); break;
+      case '--changed': out.changed = true; break;
+      case '--batch-size': out.batchCases = num(a, next()); break;
+      case '--batch-files': out.batchFiles = num(a, next()); break;
+      case '--heavy-mb': out.heavyMb = num(a, next()); break;
+      case '--timeout-ms': out.timeoutMs = num(a, next()); break;
+      case '--critical-free-mb': { const n = Number(next()); if (!Number.isFinite(n) || n < 0) out.errors.push(`${a} needs a number >= 0`); out.criticalFreeMb = n; break; }
+      case '--file': out.file = next(); break;
+      case '--python': out.python = next(); break;
+      case '--resource-warnings': out.resourceWarnings = true; break;
+      default: out.errors.push(`unknown argument: ${a}`);
+    }
+  }
+  if (out.framework && !ADAPTERS[out.framework]) out.errors.push(`--framework must be one of: ${Object.keys(ADAPTERS).join(', ')}`);
+  if (out.mode === 'detect-leaks' && !out.file) out.errors.push('detect-leaks needs --file <test file>');
+  return out;
+}
+
+export function loadProjectConfig(root) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/test-batches.json'), 'utf8'));
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch { return {}; }
+}
+
+export function resolveBudgets(config = {}) {
+  const merged = {};
+  for (const [cat, b] of Object.entries(BUDGETS)) merged[cat] = { ...b, ...(config.budgets?.[cat] ?? {}) };
+  return merged;
+}
+
+// ---------------------------------------------------------------- framework detection
+
+const exists = (root, rel) => fs.existsSync(path.join(root, rel));
+function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
+
+export function detectFrameworks(root) {
+  const found = [];
+  const pyproject = exists(root, 'pyproject.toml') ? fs.readFileSync(path.join(root, 'pyproject.toml'), 'utf8') : '';
+  const setupCfg = exists(root, 'setup.cfg') ? fs.readFileSync(path.join(root, 'setup.cfg'), 'utf8') : '';
+  if (exists(root, 'pytest.ini') || exists(root, 'conftest.py') || /\[tool\.pytest/.test(pyproject)
+    || /\[tool:pytest\]/.test(setupCfg) || (exists(root, 'tox.ini') && /\[pytest\]/.test(fs.readFileSync(path.join(root, 'tox.ini'), 'utf8')))) {
+    found.push('pytest');
+  }
+  const pkg = readJson(path.join(root, 'package.json')) ?? {};
+  const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+  const hasConfig = (base) => ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].some((ext) => exists(root, `${base}.${ext}`));
+  if (deps.vitest || hasConfig('vitest.config')) found.push('vitest');
+  if (deps.jest || hasConfig('jest.config') || pkg.jest) found.push('jest');
+  return found;
+}
+
+export function chooseFramework(root, explicit) {
+  if (explicit) return { framework: explicit };
+  const found = detectFrameworks(root);
+  if (found.length === 1) return { framework: found[0] };
+  if (!found.length) return { error: 'no supported test framework detected (pytest, vitest, jest); pass --framework or see the adapter contract in .claude/skills/testing-quality/memory-safe-tests.md' };
+  return { error: `several test frameworks detected (${found.join(', ')}); pass --framework <name> and run once per framework` };
+}
+
+// ---------------------------------------------------------------- inventory / classification / planning
+
+// Category from path conventions only (cheap, deterministic). Projects override with config.categories:
+// { "app-heavy": ["tests/api/"], "e2e": ["tests/browser/"] } — prefix matches win over the heuristic.
+export function classifyFile(file, config = {}) {
+  const f = toPosix(file).toLowerCase();
+  for (const [cat, prefixes] of Object.entries(config.categories ?? {})) {
+    if ((prefixes ?? []).some((p) => f.startsWith(toPosix(p).toLowerCase()))) return cat;
+  }
+  if (/(^|\/)(e2e|playwright|cypress|browser)(\/|[._-])/.test(f)) return 'e2e';
+  if (/(^|\/)(api|routes?|endpoints?|apps?|server|views)(\/|[._-])/.test(f)) return 'app-heavy';
+  if (/(^|\/)(integration|it)(\/|[._-])/.test(f)) return 'integration';
+  return 'unit';
+}
+
+// Deterministic manifest: files sorted, ids in native collection order within each file.
+export function buildInventory(discovered) {
+  const files = [...new Set(discovered.files ?? [])].map(toPosix).sort();
+  const caseCounts = new Map(files.map((f) => [f, null]));
+  const ids = [];
+  const duplicates = [];
+  if (Array.isArray(discovered.tests)) {
+    const seen = new Set();
+    for (const f of files) caseCounts.set(f, 0);
+    for (const t of discovered.tests) {
+      const file = toPosix(t.file);
+      if (!caseCounts.has(file)) { caseCounts.set(file, 0); files.push(file); }
+      if (seen.has(t.id)) { duplicates.push(t.id); continue; }
+      seen.add(t.id);
+      ids.push(t.id);
+      caseCounts.set(file, caseCounts.get(file) + 1);
+    }
+    files.sort();
+  }
+  return { files, caseCounts, ids: Array.isArray(discovered.tests) ? ids : null, duplicates };
+}
+
+// History: .ukit/storage/test-batches/history.json → { files: { "<file>": { isolatedPeakMb, ms } } }.
+// isolatedPeakMb is recorded ONLY from single-file batches or detect-leaks — a multi-file batch peak is
+// never attributed to its members.
+export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb } = {}) {
+  const batches = [];
+  let cur = null;
+  const close = () => { if (cur && cur.files.length) batches.push(cur); cur = null; };
+  for (const file of inventory.files) {
+    const category = classifyFile(file, config);
+    const cases = inventory.caseCounts.get(file);
+    const caseCap = batchCases ?? budgets[category]?.batch ?? BUDGETS.unit.batch;
+    const knownMb = history.files?.[file]?.isolatedPeakMb ?? null;
+    // Measured-heavy and e2e files run alone: no other file shares their process.
+    const solo = category === 'e2e' || (knownMb != null && knownMb >= targetBatchMb / 2);
+    if (solo) { close(); batches.push({ files: [file], cases, categories: [category], memMb: knownMb, solo: true }); continue; }
+    const fits = cur && cur.files.length < batchFiles
+      && (cases == null || cur.cases == null || cur.cases + cases <= caseCap || cur.files.length === 0)
+      && (knownMb == null || cur.memMb == null || cur.memMb + knownMb <= targetBatchMb);
+    if (!fits) { close(); cur = { files: [], cases: cases == null ? null : 0, categories: [], memMb: null, solo: false }; }
+    cur.files.push(file);
+    if (cur.cases != null && cases != null) cur.cases += cases; else cur.cases = null;
+    if (!cur.categories.includes(category)) cur.categories.push(category);
+    if (knownMb != null) cur.memMb = (cur.memMb ?? 0) + knownMb;
+  }
+  close();
+  return batches.map((b, i) => ({ index: i + 1, ...b }));
+}
+
+// Plan invariant: every inventory file appears in exactly one batch.
+export function verifyPlan(inventory, batches) {
+  const seen = new Map();
+  for (const b of batches) for (const f of b.files) seen.set(f, (seen.get(f) ?? 0) + 1);
+  return {
+    missing: inventory.files.filter((f) => !seen.has(f)),
+    duplicated: [...seen].filter(([, n]) => n > 1).map(([f]) => f),
+    extra: [...seen.keys()].filter((f) => !inventory.files.includes(f)),
+  };
+}
+
+// ---------------------------------------------------------------- RSS units
+
+// `/usr/bin/time -l` (macOS/BSD) prints bytes; GNU `/usr/bin/time -v` prints KiB. Unknown → null, never 0.
+export function parseTimeRss(text, platform = process.platform) {
+  const s = String(text ?? '');
+  const bsd = s.match(/(\d+)\s+maximum resident set size/);
+  if (bsd) return platform === 'darwin' ? Number(bsd[1]) : Number(bsd[1]) * 1024;
+  const gnu = s.match(/Maximum resident set size \(kbytes\):\s*(\d+)/);
+  if (gnu) return Number(gnu[1]) * 1024;
+  return null;
+}
+
+export const toMb = (bytes) => (bytes == null || !Number.isFinite(bytes) ? null : Math.round(bytes / 1048576));
+
+export function timeWrapper(platform = process.platform, fileExists = fs.existsSync) {
+  if (platform === 'darwin' && fileExists('/usr/bin/time')) return { cmd: '/usr/bin/time', flag: '-l' };
+  if (platform === 'linux' && fileExists('/usr/bin/time')) return { cmd: '/usr/bin/time', flag: '-v' };
+  return null; // Windows / no GNU time: peak RSS comes from the in-process plugin when available, else unknown.
+}
+
+// ---------------------------------------------------------------- aggregation / verdict
+
+const OUTCOMES = ['passed', 'failed', 'error', 'skipped', 'xfailed', 'xpassed'];
+
+export function aggregate({ inventory, batches, batchResults, guard = null, heavyMb = DEFAULTS.heavyMb, framework, version, runId, startedAt, finishedAt, deferred = null }) {
+  const counts = Object.fromEntries(OUTCOMES.map((o) => [o, 0]));
+  const failedIds = [];
+  const outcomeById = new Map();
+  const fileErrors = [];
+  const heavy = [];
+  const warnings = [];
+  const completed = [];
+  const incomplete = [];
+  let maxRss = null;
+  for (const br of batchResults) {
+    (br.complete ? completed : incomplete).push(br.index);
+    if (br.peakRss != null) maxRss = Math.max(maxRss ?? 0, br.peakRss);
+    for (const r of br.results ?? []) {
+      if (outcomeById.has(r.id)) continue; // a re-reported id never double counts
+      outcomeById.set(r.id, r.outcome);
+      counts[r.outcome] = (counts[r.outcome] ?? 0) + 1;
+      if (r.outcome === 'failed' || r.outcome === 'error') failedIds.push(r.id);
+    }
+    for (const fe of br.fileErrors ?? []) fileErrors.push({ batch: br.index, ...fe });
+    const mb = toMb(br.peakRss);
+    if (mb != null && mb >= heavyMb) {
+      // Attribution is honest: a single-file batch measures that file; a multi-file batch only the batch.
+      heavy.push(br.files.length === 1
+        ? { file: br.files[0], peakMb: mb, attribution: 'isolated' }
+        : { batch: br.index, files: br.files, peakMb: mb, attribution: 'batch — profile files alone (detect-leaks) before blaming one' });
+    }
+    if (br.liveThreads?.length) warnings.push({ batch: br.index, kind: 'live-threads-at-exit', detail: br.liveThreads });
+    if (br.liveChildren?.length) warnings.push({ batch: br.index, kind: 'live-child-processes-at-exit', detail: br.liveChildren });
+  }
+  const growth = rssGrowthWarnings(batchResults);
+  warnings.push(...growth);
+  const unaccounted = inventory.ids ? inventory.ids.filter((id) => !outcomeById.has(id)) : [];
+  const unaccountedFiles = inventory.ids ? [] : inventory.files.filter((f) => !batchResults.some((b) => b.complete && b.files.includes(f)));
+  const total = inventory.ids ? inventory.ids.length : null;
+  const notRun = batches.filter((b) => !batchResults.some((r) => r.index === b.index)).map((b) => b.index);
+  const unsafe = guard?.changed?.length ? guard.changed : [];
+  let verdict;
+  if (unsafe.length) verdict = 'UNSAFE';
+  else if (incomplete.length || notRun.length || unaccounted.length || unaccountedFiles.length || deferred) verdict = 'INCOMPLETE';
+  else if (counts.failed || counts.error || fileErrors.length) verdict = 'FAIL';
+  else verdict = 'PASS';
+  return {
+    runId, framework, frameworkVersion: version ?? null, startedAt, finishedAt,
+    durationMs: finishedAt && startedAt ? Date.parse(finishedAt) - Date.parse(startedAt) : null,
+    inventory: { files: inventory.files.length, tests: total, idLevel: Boolean(inventory.ids), duplicateIds: inventory.duplicates },
+    batches: { planned: batches.length, completed: completed.length, incomplete, notRun },
+    counts, reported: outcomeById.size, failedIds, fileErrors, unaccounted, unaccountedFiles,
+    maxBatchRssMb: toMb(maxRss), heavy, warnings, isolation: guard ? { guarded: guard.roots, changed: unsafe } : null,
+    deferred, verdict, exitCode: EXIT[verdict],
+  };
+}
+
+// ---------------------------------------------------------------- real-data guard
+
+// Snapshot of a guarded tree (real data dirs, auth/system DBs, shared logs): relPath → "size:mtimeMs".
+// A run whose tests change any guarded entry is UNSAFE regardless of test results.
+export function snapshotTree(target, maxEntries = DEFAULTS.guardMaxEntries) {
+  const map = new Map();
+  let truncated = false;
+  const walk = (p, relp) => {
+    if (map.size >= maxEntries) { truncated = true; return; }
+    let st; try { st = fs.lstatSync(p); } catch { return; }
+    if (st.isDirectory()) {
+      let names = []; try { names = fs.readdirSync(p).sort(); } catch { return; }
+      for (const n of names) walk(path.join(p, n), relp ? `${relp}/${n}` : n);
+    } else {
+      map.set(relp || '.', `${st.size}:${Math.trunc(st.mtimeMs)}`);
+    }
+  };
+  if (fs.existsSync(target)) walk(target, '');
+  return { map, truncated, existed: fs.existsSync(target) };
+}
+
+export function diffSnapshots(root, before, after) {
+  const changed = [];
+  if (before.existed !== after.existed) changed.push(`${root} ${after.existed ? 'created' : 'deleted'}`);
+  for (const [k, v] of before.map) if (after.map.get(k) !== v) changed.push(`${root}/${k} ${after.map.has(k) ? 'modified' : 'deleted'}`);
+  for (const k of after.map.keys()) if (!before.map.has(k)) changed.push(`${root}/${k} created`);
+  return changed;
+}
+
+export function createGuard(projectRoot, roots) {
+  const abs = [...new Set(roots)].map((r) => path.resolve(projectRoot, r));
+  const before = abs.map((r) => snapshotTree(r));
+  return {
+    roots: abs.map((r) => toPosix(path.relative(projectRoot, r) || '.')),
+    truncated: before.some((s) => s.truncated),
+    check() {
+      const changed = [];
+      abs.forEach((r, i) => changed.push(...diffSnapshots(toPosix(path.relative(projectRoot, r) || '.'), before[i], snapshotTree(r))));
+      return { roots: this.roots, changed };
+    },
+  };
+}
+
+// ---------------------------------------------------------------- free memory
+
+// macOS os.freemem() counts only "free" pages and reads near zero on a healthy machine; reclaimable
+// inactive/speculative/purgeable pages are available too. Unknown → null (treated as "do not defer").
+export function availableMemoryMb({ platform = process.platform, run = spawnSync, freemem = os.freemem } = {}) {
+  if (platform === 'darwin') {
+    try {
+      const res = run('vm_stat', [], { encoding: 'utf8', timeout: 5000 });
+      const text = res.stdout ?? '';
+      const page = Number((text.match(/page size of (\d+) bytes/) ?? [])[1] ?? 4096);
+      const pick = (label) => Number((text.match(new RegExp(`Pages ${label}:\\s+(\\d+)`)) ?? [])[1] ?? 0);
+      const pages = pick('free') + pick('inactive') + pick('speculative') + pick('purgeable');
+      if (pages > 0) return Math.round((pages * page) / 1048576);
+    } catch { /* fall through */ }
+  }
+  if (platform === 'linux') {
+    try {
+      const m = fs.readFileSync('/proc/meminfo', 'utf8').match(/MemAvailable:\s+(\d+)\s+kB/);
+      if (m) return Math.round(Number(m[1]) / 1024);
+    } catch { /* fall through */ }
+  }
+  const free = freemem();
+  return Number.isFinite(free) ? Math.round(free / 1048576) : null;
+}
+
+// Bounded wait for memory before starting a batch. Never kills/skips; after the bound the run stops as
+// INCOMPLETE ("deferred") so the gate can never read green while batches remain.
+export async function waitForMemory({ criticalFreeMb, maxWaitMs, pollMs, probe = availableMemoryMb, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now }) {
+  if (!criticalFreeMb) return { ok: true, waitedMs: 0 };
+  const start = now();
+  for (;;) {
+    const free = probe();
+    if (free == null || free >= criticalFreeMb) return { ok: true, waitedMs: now() - start, freeMb: free };
+    if (now() - start >= maxWaitMs) return { ok: false, waitedMs: now() - start, freeMb: free };
+    await sleep(pollMs);
+  }
+}
+
+// ---------------------------------------------------------------- batch execution
+
+function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap }) {
+  return new Promise((resolve) => {
+    const finalCmd = wrap ? wrap.cmd : cmd;
+    const finalArgs = wrap ? [wrap.flag, cmd, ...args] : args;
+    const log = fs.openSync(logFile, 'w');
+    let child;
+    try {
+      child = spawn(finalCmd, finalArgs, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', log, log], detached: process.platform !== 'win32', windowsHide: true });
+    } catch (error) { fs.closeSync(log); resolve({ code: null, signal: null, error: error.message, timedOut: false }); return; }
+    let timedOut = false;
+    const killTree = (sig) => { try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']); else process.kill(-child.pid, sig); } catch { /* gone */ } };
+    const timer = setTimeout(() => { timedOut = true; killTree('SIGTERM'); setTimeout(() => killTree('SIGKILL'), 5000).unref(); }, timeoutMs);
+    child.on('error', (error) => { clearTimeout(timer); fs.closeSync(log); resolve({ code: null, signal: null, error: error.message, timedOut }); });
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      fs.closeSync(log);
+      // Reap anything the batch left behind (servers, workers) so the next batch starts clean.
+      if (process.platform !== 'win32') { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* none left */ } }
+      resolve({ code, signal, error: null, timedOut });
+    });
+  });
+}
+
+export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {}) {
+  const dir = path.join(ctx.runDir, `batch-${String(batch.index).padStart(3, '0')}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const report = path.join(dir, 'report.json');
+  const logFile = path.join(dir, 'output.log');
+  const tmp = path.join(dir, 'tmp');
+  fs.mkdirSync(tmp, { recursive: true });
+  const command = adapter.batchCommand(ctx, batch.files, report);
+  const t0 = Date.now();
+  const proc = await spawnBatch({ ...command, env: { ...command.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap });
+  const durationMs = Date.now() - t0;
+  const log = (() => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } })();
+  const parsed = adapter.parseReport(ctx, batch.files, report);
+  const timeRss = wrap ? parseTimeRss(log) : null;
+  const perTestPeak = Math.max(0, ...(parsed.results ?? []).map((r) => r.peakRss ?? 0));
+  const pluginRss = parsed.session?.peakRss ?? (perTestPeak > 0 ? perTestPeak : null);
+  const peakRss = timeRss ?? pluginRss ?? null;
+  // Complete = the framework process ended on its own AND wrote a parsable report. Ordinary test failures keep
+  // complete=true (non-zero exit); crashes, signals, timeouts and missing reports do not.
+  // pytest: 1 = test failures, 5 = nothing collected; 2/3/4 = interrupted/internal/usage error → incomplete.
+  const crashed = Boolean(proc.error || proc.timedOut || proc.signal || !parsed.ok
+    || proc.code == null || (proc.code > 1 && proc.code !== 5));
+  const result = {
+    index: batch.index, files: batch.files, cases: batch.cases, durationMs, exitCode: proc.code, signal: proc.signal,
+    timedOut: proc.timedOut, complete: !crashed, error: crashed ? (proc.error ?? (proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : parsed.error ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
+    peakRss, peakRssSource: timeRss != null ? `${wrap.cmd} ${wrap.flag}` : pluginRss != null ? 'in-process ru_maxrss' : 'unknown',
+    results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [],
+    liveThreads: parsed.session?.liveThreads ?? [], liveChildren: parsed.session?.liveChildren ?? [],
+    logTail: crashed ? log.slice(-2000) : undefined,
+  };
+  const reportedFiles = new Set(result.results.map((r) => r.file));
+  result.msPerTest = result.results.length ? Math.round(durationMs / result.results.length) : null;
+  result.silentFiles = batch.files.filter((f) => !reportedFiles.has(f) && !result.fileErrors.some((e) => e.file === f));
+  fs.writeFileSync(path.join(dir, 'batch.json'), `${JSON.stringify({ ...result, results: undefined, resultCount: result.results.length }, null, 2)}\n`);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  return result;
+}
+
+// Cross-batch drift: if each later batch starts from a higher floor something outlives its process (e.g. a
+// shared server, cache file, or tmpfs) — per-batch processes should return to a flat baseline.
+export function rssGrowthWarnings(batchResults) {
+  const mbs = batchResults.map((b) => toMb(b.peakRss)).filter((v) => v != null);
+  if (mbs.length < 4) return [];
+  const half = Math.floor(mbs.length / 2);
+  const avg = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const first = avg(mbs.slice(0, half));
+  const second = avg(mbs.slice(half));
+  return second > first * 1.5 && second - first > 200
+    ? [{ kind: 'batch-peak-drift', detail: `later batches average ${Math.round(second)} MB vs ${Math.round(first)} MB earlier — check per-test leaks or growing shared fixtures` }]
+    : [];
+}
+
+// ---------------------------------------------------------------- context / history / retention
+
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
+
+export function makeContext(args, root) {
+  const config = loadProjectConfig(root);
+  const storage = path.join(root, '.ukit', 'storage', 'test-batches');
+  const runId = `${args.mode}-${stamp()}`;
+  const runDir = path.resolve(root, args.out ?? path.join(storage, 'runs', runId));
+  fs.mkdirSync(runDir, { recursive: true });
+  const pluginDir = path.join(runDir, '.plugin');
+  fs.mkdirSync(pluginDir, { recursive: true });
+  fs.writeFileSync(path.join(pluginDir, 'ukit_batch_report.py'), PYTEST_PLUGIN);
+  const samplerFile = path.join(pluginDir, 'ukit-leak-sampler.cjs');
+  fs.writeFileSync(samplerFile, NODE_SAMPLER);
+  return {
+    root, config, storage, runId, runDir, pluginDir, samplerFile, tmpDir: pluginDir,
+    extra: args.extra.length ? args.extra : (config.extraArgs ?? []),
+    python: args.python ?? config.python ?? null,
+    resourceWarnings: args.resourceWarnings || config.resourceWarnings === true,
+    timeoutMs: args.timeoutMs ?? config.timeoutMs ?? DEFAULTS.timeoutMs,
+    heavyMb: args.heavyMb ?? config.heavyMb ?? DEFAULTS.heavyMb,
+    batchFiles: args.batchFiles ?? config.batchFiles ?? DEFAULTS.batchFiles,
+    batchCases: args.batchCases ?? config.batchCases ?? null,
+    criticalFreeMb: args.criticalFreeMb ?? config.criticalFreeMb ?? DEFAULTS.criticalFreeMb,
+    guard: [...(config.guard ?? []), ...args.guard],
+  };
+}
+
+export function readHistory(storage) {
+  try { const h = JSON.parse(fs.readFileSync(path.join(storage, 'history.json'), 'utf8')); return h && typeof h === 'object' ? h : { files: {} }; } catch { return { files: {} }; }
+}
+
+// Only single-file batches give per-file truth; multi-file peaks stay batch-level evidence.
+export function updateHistory(history, batchResults) {
+  const next = { files: { ...(history.files ?? {}) }, updatedAt: new Date().toISOString() };
+  for (const b of batchResults) {
+    if (b.complete && b.files.length === 1 && b.peakRss != null) {
+      next.files[b.files[0]] = { isolatedPeakMb: toMb(b.peakRss), ms: b.durationMs, at: next.updatedAt };
+    }
+  }
+  return next;
+}
+
+// Keep the newest N run directories; superseded runs (and their logs) are removed so nothing piles up.
+export function pruneRuns(storage, keep = DEFAULTS.keepRuns) {
+  const runs = path.join(storage, 'runs');
+  let names = [];
+  const RUN_RE = /^(?:run|plan|audit|detect-leaks)-(.+)$/;
+  const when = (n) => n.match(RUN_RE)[1];
+  try { names = fs.readdirSync(runs).filter((n) => RUN_RE.test(n)).sort((a, b) => (when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0)); } catch { return []; }
+  const drop = names.slice(0, Math.max(0, names.length - keep));
+  for (const n of drop) fs.rmSync(path.join(runs, n), { recursive: true, force: true });
+  return drop;
+}
+
+function discoverAndPlan(ctx, adapter) {
+  const discovered = adapter.discover(ctx);
+  if (!discovered.ok) return { error: discovered.error, version: discovered.version };
+  const inventory = buildInventory(discovered);
+  const history = readHistory(ctx.storage);
+  const batches = planBatches(inventory, { batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history });
+  const check = verifyPlan(inventory, batches);
+  if (check.missing.length || check.duplicated.length || check.extra.length) return { error: `internal plan invariant broken: ${JSON.stringify(check)}`, version: discovered.version };
+  return { inventory, batches, version: discovered.version };
+}
+
+// ---------------------------------------------------------------- modes
+
+export async function runSuite(ctx, framework, deps = {}) {
+  const adapter = ADAPTERS[framework];
+  const startedAt = new Date().toISOString();
+  const planned = discoverAndPlan(ctx, adapter);
+  if (planned.error) {
+    return { runId: ctx.runId, framework, frameworkVersion: planned.version ?? null, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
+  }
+  const { inventory, batches } = planned;
+  fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases })) }, null, 2)}\n`);
+  const guard = ctx.guard.length ? createGuard(ctx.root, ctx.guard) : null;
+  const batchResults = [];
+  let deferred = null;
+  for (const batch of batches) {
+    const mem = await (deps.waitForMemory ?? waitForMemory)({ criticalFreeMb: ctx.criticalFreeMb, maxWaitMs: DEFAULTS.lowMemWaitMs, pollMs: DEFAULTS.lowMemPollMs });
+    if (!mem.ok) { deferred = `available memory ${mem.freeMb} MB stayed below ${ctx.criticalFreeMb} MB for ${Math.round(mem.waitedMs / 1000)} s before batch ${batch.index}; remaining batches not started — free memory and rerun`; break; }
+    const result = await (deps.runBatch ?? runBatch)(ctx, adapter, batch);
+    batchResults.push(result);
+    deps.onBatch?.(result, batches.length);
+  }
+  const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred });
+  if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
+  summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, silentFiles: b.silentFiles }));
+  fs.mkdirSync(ctx.storage, { recursive: true });
+  fs.writeFileSync(path.join(ctx.storage, 'history.json'), `${JSON.stringify(updateHistory(readHistory(ctx.storage), batchResults), null, 2)}\n`);
+  fs.writeFileSync(path.join(ctx.runDir, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
+  return summary;
+}
+
+export function planOnly(ctx, framework) {
+  const planned = discoverAndPlan(ctx, ADAPTERS[framework]);
+  if (planned.error) return { framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
+  const { inventory, batches } = planned;
+  return {
+    framework, frameworkVersion: planned.version, files: inventory.files.length, tests: inventory.ids?.length ?? null,
+    duplicateIds: inventory.duplicates, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, categories: b.categories, solo: b.solo })),
+    verdict: 'PLANNED', exitCode: EXIT.PASS,
+  };
+}
+
+// ---------------------------------------------------------------- audit (design-time guard)
+
+const PY_APP_RE = /\b(Sanic|FastAPI|Flask|Starlette|Quart|Litestar|web\.Application|create_app|make_app|build_app|get_application)\s*\(/;
+const JS_APP_RE = /\b(express\(\)|new\s+Koa\(|Fastify\(|fastify\(|createServer\(|\.listen\(|NestFactory\.create|createApp\(|buildApp\(|chromium\.launch|puppeteer\.launch|new\s+(?:Pool|Client|PrismaClient)\()/;
+const PY_TEARDOWN_RE = /\b(\.close\(|\.cancel\(|\.stop\(|\.shutdown\(|\.dispose\(|\.aclose\(|_app_registry|gc\.collect|\.clear\(\)|unregister|reset_)/;
+const JS_TEARDOWN_RE = /\b(after(Each|All)|onTestFinished)\s*\(/;
+const REAL_PATH_RE = /(['"`])(\/Users\/[^'"`]+|\/home\/[^'"`]+|[A-Za-z]:\\\\[^'"`]+|~\/[^'"`]+)\1/;
+const UNIQUE_APP_NAME_RE = /\b(Sanic|FastAPI|Flask)\s*\(\s*(f['"][^'"]*\{|.*uuid|.*random|.*time\(\)|.*next\()/;
+
+// Static estimate when the framework cannot list cases: decorators/params are expanded only when the
+// parametrize list is a literal on one line; otherwise the base count is reported with `estimated: true`.
+export function estimateCases(text, lang) {
+  if (lang === 'py') {
+    let n = 0;
+    const lines = text.split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      if (!/^\s*(async\s+)?def\s+test_/.test(lines[i])) continue;
+      let mult = 1;
+      for (let j = i - 1; j >= 0 && /^\s*@/.test(lines[j]); j -= 1) {
+        const m = lines[j].match(/parametrize\([^,]+,\s*\[(.*)\]\s*\)/);
+        if (m) mult *= Math.max(1, splitTopLevel(m[1]).length);
+      }
+      n += mult;
+    }
+    return n;
+  }
+  return (text.match(/^\s*(it|test)(\.each\([^)]*\))?\s*\(/gm) ?? []).length
+    + (text.match(/^\s*(it|test)\.(skip|only|todo|concurrent)\s*\(/gm) ?? []).length;
+}
+
+function splitTopLevel(s) {
+  const out = []; let depth = 0; let cur = ''; let quote = null;
+  for (const ch of s) {
+    if (quote) { cur += ch; if (ch === quote) quote = null; continue; }
+    if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
+    if ('([{'.includes(ch)) depth += 1;
+    if (')]}'.includes(ch)) depth -= 1;
+    if (ch === ',' && depth === 0) { if (cur.trim()) out.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur);
+  return out;
+}
+
+// Python fixture bodies: decorator @pytest.fixture / @pytest_asyncio.fixture followed by def ... up to next top-level def.
+export function pythonFixtures(text) {
+  const lines = text.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!/^\s*@(pytest|pytest_asyncio)\.fixture/.test(lines[i])) continue;
+    let j = i + 1;
+    while (j < lines.length && /^\s*@/.test(lines[j])) j += 1;
+    const header = lines[j] ?? '';
+    const indent = header.match(/^(\s*)/)[1].length;
+    const m = header.match(/def\s+(\w+)/);
+    let k = j + 1;
+    while (k < lines.length && (lines[k].trim() === '' || lines[k].match(/^(\s*)/)[1].length > indent)) k += 1;
+    out.push({ name: m?.[1] ?? '?', line: j + 1, scope: (lines.slice(i, j).join(' ').match(/scope\s*=\s*['"](\w+)['"]/) ?? [])[1] ?? 'function', body: lines.slice(j + 1, k).join('\n') });
+    i = k - 1;
+  }
+  return out;
+}
+
+export function auditFileText(file, text, { cases = null, budgets = BUDGETS, config = {} } = {}) {
+  const lang = /\.py$/.test(file) ? 'py' : 'js';
+  const category = classifyFile(file, config);
+  const findings = [];
+  const add = (code, line, message) => findings.push({ file, line, code, message });
+  const count = cases ?? estimateCases(text, lang);
+  const budget = budgets[category]?.file ?? BUDGETS.unit.file;
+  if (count > budget) add('file-over-budget', 1, `${count} cases${cases == null ? ' (static estimate)' : ''} > ${category} budget ${budget}/file — split by feature/behaviour into focused files that keep fixture lifecycles intact`);
+  if (lang === 'py') {
+    for (const fx of pythonFixtures(text)) {
+      if (!PY_APP_RE.test(fx.body)) continue;
+      const yieldIdx = fx.body.search(/^\s*yield\b/m);
+      if (yieldIdx === -1) add('fixture-no-teardown', fx.line, `fixture "${fx.name}" builds an app/client and returns it — use yield + teardown (cancel background tasks, close clients/DB, unregister from global app registries, clear doc/OpenAPI singletons)`);
+      else if (!PY_TEARDOWN_RE.test(fx.body.slice(yieldIdx))) add('fixture-weak-teardown', fx.line, `fixture "${fx.name}" yields an app but nothing after yield closes, cancels, unregisters or clears it`);
+      if (fx.scope === 'function' && /(Sanic|FastAPI|Flask|create_app|make_app|build_app)\s*\(/.test(fx.body)) add('app-per-test', fx.line, `fixture "${fx.name}" builds a full app for every test — prefer scope="module" when tests do not mutate app state, otherwise make teardown complete`);
+      if (UNIQUE_APP_NAME_RE.test(fx.body)) add('registry-growth', fx.line, `fixture "${fx.name}" gives each app a unique name — framework app registries keep every instance alive; unregister it in teardown`);
+    }
+  } else if (JS_APP_RE.test(text) && /\bbefore(Each|All)\s*\(/.test(text) && !JS_TEARDOWN_RE.test(text)) {
+    const line = text.split('\n').findIndex((l) => /\bbefore(Each|All)\s*\(/.test(l)) + 1;
+    add('fixture-no-teardown', line, 'setup creates a server/app/browser/DB client but the file has no afterEach/afterAll — close it, stop timers, and await shutdown');
+  }
+  text.split('\n').forEach((l, i) => {
+    if (REAL_PATH_RE.test(l)) add('real-path', i + 1, 'hardcoded absolute user path in a test — use a temp dir (tmp_path / mkdtemp) wired through app config');
+    if (lang === 'js' && /\bsetInterval\s*\(/.test(l) && !/clearInterval|\.unref\(\)/.test(text)) add('timer-leak', i + 1, 'setInterval without clearInterval/unref keeps the worker alive and retains closures');
+  });
+  return { file, category, cases: count, casesSource: cases == null ? 'static-estimate' : 'collected', findings };
+}
+
+const SCAN_SKIP = new Set(['node_modules', '.git', '.venv', 'venv', '.tox', '.ukit', '.claude', '.codex', '.omp', 'dist', 'build', '__pycache__', '.cache', 'coverage']);
+const TEST_FILE_RE = /(^|\/)(test_[^/]*\.py|[^/]*_test\.py|conftest\.py|[^/]*\.(test|spec)\.[cm]?[jt]sx?)$/;
+
+export function scanTestFiles(root, limit = 20_000) {
+  const out = [];
+  const walk = (dir, relp) => {
+    if (out.length >= limit) return;
+    let entries = []; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (e.isSymbolicLink()) continue;
+      const r = relp ? `${relp}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (!SCAN_SKIP.has(e.name)) walk(path.join(dir, e.name), r); } else if (TEST_FILE_RE.test(r)) out.push(r);
+    }
+  };
+  walk(root, '');
+  return out;
+}
+
+function gitLines(root, args) {
+  const res = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 15000 });
+  return res.status === 0 ? res.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : null;
+}
+
+// New = untracked or added since HEAD. Only new files are enforced; existing files are legacy (reported).
+export function gitTestFileStatus(root) {
+  const added = gitLines(root, ['diff', '--name-only', '--diff-filter=A', 'HEAD']) ?? [];
+  const untracked = gitLines(root, ['ls-files', '--others', '--exclude-standard']) ?? [];
+  const modified = gitLines(root, ['diff', '--name-only', '--diff-filter=M', 'HEAD']) ?? [];
+  return { isGit: gitLines(root, ['rev-parse', '--is-inside-work-tree']) != null, newFiles: new Set([...added, ...untracked].map(toPosix)), modified: new Set(modified.map(toPosix)) };
+}
+
+export function auditProject(ctx, framework, { changedOnly = false, discover = true } = {}) {
+  let files = [];
+  let caseCounts = new Map();
+  if (framework && discover) {
+    const d = ADAPTERS[framework].discover(ctx);
+    if (d.ok) { const inv = buildInventory(d); files = inv.files; caseCounts = inv.caseCounts; }
+    else return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: d.error };
+  }
+  // Fixtures live in conftest.py / setup files that collect zero tests — scan the tree for them too.
+  files = [...new Set([...files, ...scanTestFiles(ctx.root)])].sort();
+  const git = gitTestFileStatus(ctx.root);
+  if (changedOnly) files = files.filter((f) => git.newFiles.has(f) || git.modified.has(f));
+  const budgets = resolveBudgets(ctx.config);
+  const exceptions = ctx.config.exceptions ?? {};
+  const reports = [];
+  for (const f of files) {
+    let text = ''; try { text = fs.readFileSync(path.join(ctx.root, f), 'utf8'); } catch { continue; }
+    const r = auditFileText(f, text, { cases: caseCounts.get(f) ?? null, budgets, config: ctx.config });
+    r.status = git.newFiles.has(f) ? 'new' : 'legacy';
+    r.exception = exceptions[f] ?? null;
+    reports.push(r);
+  }
+  const errors = reports.filter((r) => r.status === 'new' && !r.exception).flatMap((r) => r.findings);
+  const warnings = reports.filter((r) => r.status !== 'new' || r.exception).flatMap((r) => r.findings);
+  return {
+    framework, files: reports.length, errors, warnings,
+    budgets, verdict: errors.length ? 'FAIL' : 'PASS', exitCode: errors.length ? EXIT.FAIL : EXIT.PASS,
+    note: 'Only NEW test files are enforced; legacy findings are reported for refactoring and never deleted, rewritten or excluded. Exceptions: .ukit/storage/test-batches.json → exceptions { "<file>": "<reason>" }.',
+  };
+}
+
+// ---------------------------------------------------------------- detect-leaks
+
+// Evidence, not root cause. pytest: the file runs twice in ONE process; per-test RSS after teardown is sampled.
+// Pass 1 includes import/cache warm-up; growth that continues through pass 2 is the retention signal.
+// JS: every process samples RSS/heap every 250 ms; a monotonic rise of the worker across the file is the signal.
+export function analyzeSeries(values) {
+  const v = values.filter((x) => Number.isFinite(x));
+  if (v.length < 4) return { samples: v.length, verdict: 'insufficient-samples' };
+  const half = Math.floor(v.length / 2);
+  const pass1 = v.slice(0, half);
+  const pass2 = v.slice(half);
+  const growth1 = pass1[pass1.length - 1] - pass1[0];
+  const growth2 = pass2[pass2.length - 1] - pass2[0];
+  const perStep2 = growth2 / Math.max(1, pass2.length - 1);
+  const mb = (b) => Math.round((b / 1048576) * 10) / 10;
+  const verdict = growth2 > 32 * 1048576 && growth2 >= growth1 * 0.5 ? 'likely-unbounded-growth'
+    : growth2 > 8 * 1048576 ? 'some-growth-recheck'
+      : 'warmup-then-flat';
+  return { samples: v.length, pass1GrowthMb: mb(growth1), pass2GrowthMb: mb(growth2), perTestPass2Mb: mb(perStep2), verdict };
+}
+
+export async function detectLeaks(ctx, framework, file) {
+  const adapter = ADAPTERS[framework];
+  if (!adapter.leakCommand) return { verdict: 'UNSUPPORTED', exitCode: EXIT.INCOMPLETE, error: `${framework} adapter has no leak sampler` };
+  const samples = path.join(ctx.runDir, 'leak-samples.jsonl');
+  const cmd = adapter.leakCommand(ctx, toPosix(file), samples);
+  const logFile = path.join(ctx.runDir, 'leak.log');
+  const proc = await spawnBatch({ ...cmd, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap: null });
+  let rows = [];
+  try { rows = fs.readFileSync(samples, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { rows = []; }
+  let series; let resourceFindings = [];
+  if (framework === 'pytest') {
+    const tests = rows.filter((r) => !r.session);
+    series = analyzeSeries(tests.map((r) => r.rss ?? r.peakRss));
+    series.rssSource = tests.some((r) => r.rss != null) ? 'current RSS (/proc)' : 'peak RSS (ru_maxrss; monotonic by definition — growth shows only new highs)';
+    const session = rows.find((r) => r.session);
+    if (session?.liveThreads?.length) resourceFindings.push(`threads alive at session end: ${session.liveThreads.join(', ')}`);
+    if (session?.liveChildren?.length) resourceFindings.push(`child processes alive at session end: ${session.liveChildren.join(', ')}`);
+  } else {
+    const byPid = new Map();
+    for (const r of rows) { if (!byPid.has(r.pid)) byPid.set(r.pid, []); byPid.get(r.pid).push(r.heap); }
+    const worker = [...byPid.entries()].sort((a, b) => b[1].length - a[1].length)[0];
+    series = { ...analyzeSeries(worker?.[1] ?? []), rssSource: 'heapUsed of the busiest process (sampled every 250 ms)' };
+  }
+  const log = (() => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } })();
+  const rw = (log.match(/ResourceWarning: [^\n]+/g) ?? []).slice(0, 10);
+  if (rw.length) resourceFindings.push(...rw);
+  if (/MaxListenersExceededWarning|open handle|did not exit one second/i.test(log)) resourceFindings.push('open handles reported by the runner (see leak.log)');
+  return {
+    file: toPosix(file), framework, exitCode: proc.error || proc.timedOut ? EXIT.INCOMPLETE : EXIT.PASS,
+    verdict: proc.error || proc.timedOut ? 'INCOMPLETE' : series.verdict, series, resourceFindings,
+    note: 'Peak RSS of two fresh processes does not prove a leak; this mode samples inside one process. Confirm a suspect with tracemalloc / --expose-gc heap snapshots before changing code.',
+    log: toPosix(path.relative(ctx.root, logFile)),
+  };
+}
+
+// ---------------------------------------------------------------- rendering / main
+
+export function renderSummary(s) {
+  if (s.error) return `[test-batches] ${s.verdict}: ${s.error}`;
+  const L = [];
+  if (s.verdict === 'PLANNED') {
+    L.push(`[test-batches] plan ${s.framework}${s.frameworkVersion ? ` ${s.frameworkVersion}` : ''}: ${s.files} files, ${s.tests ?? 'unknown (file-level)'} tests, ${s.batches.length} batches`);
+    for (const b of s.batches) L.push(`  #${b.index} ${b.files.length} files${b.cases != null ? `, ${b.cases} cases` : ''}${b.solo ? ' (solo)' : ''} [${b.categories.join(',')}]`);
+    return L.join('\n');
+  }
+  if ('series' in s) {
+    L.push(`[test-batches] detect-leaks ${s.file}: ${s.verdict}`);
+    L.push(`  ${JSON.stringify(s.series)}`);
+    for (const f of s.resourceFindings) L.push(`  resource: ${f}`);
+    L.push(`  ${s.note}`);
+    return L.join('\n');
+  }
+  if ('errors' in s) {
+    L.push(`[test-batches] audit: ${s.verdict} — ${s.files} files, ${s.errors.length} enforced (new files), ${s.warnings.length} advisory (legacy/excepted)`);
+    for (const f of s.errors) L.push(`  ERROR ${f.file}:${f.line} ${f.code} — ${f.message}`);
+    for (const f of s.warnings.slice(0, 40)) L.push(`  warn  ${f.file}:${f.line} ${f.code} — ${f.message}`);
+    if (s.warnings.length > 40) L.push(`  … ${s.warnings.length - 40} more advisory findings (--json for all)`);
+    return L.join('\n');
+  }
+  const c = s.counts;
+  L.push(`[test-batches] ${s.verdict} ${s.framework}${s.frameworkVersion ? ` ${s.frameworkVersion}` : ''} run ${s.runId}`);
+  L.push(`  inventory: ${s.inventory.files} files, ${s.inventory.tests ?? 'n/a (file-level)'} tests · reported ${s.reported}`);
+  L.push(`  batches: ${s.batches.completed}/${s.batches.planned} complete${s.batches.incomplete.length ? ` · incomplete #${s.batches.incomplete.join(',#')}` : ''}${s.batches.notRun.length ? ` · not run #${s.batches.notRun.join(',#')}` : ''}`);
+  L.push(`  passed ${c.passed} · failed ${c.failed} · error ${c.error} · skipped ${c.skipped} · xfailed ${c.xfailed} · xpassed ${c.xpassed}`);
+  L.push(`  duration ${Math.round((s.durationMs ?? 0) / 1000)} s · max batch RSS ${s.maxBatchRssMb ?? 'unknown'} MB`);
+  for (const id of s.failedIds.slice(0, 50)) L.push(`  FAILED ${id}`);
+  if (s.failedIds.length > 50) L.push(`  … ${s.failedIds.length - 50} more failed ids in summary.json`);
+  for (const e of s.fileErrors) L.push(`  FILE ERROR ${e.file}: ${e.message.split('\n')[0]}`);
+  for (const id of s.unaccounted.slice(0, 20)) L.push(`  UNACCOUNTED ${id}`);
+  for (const f of s.unaccountedFiles) L.push(`  UNACCOUNTED FILE ${f}`);
+  for (const h of s.heavy) L.push(`  HEAVY ${h.file ?? `batch #${h.batch} (${h.files.length} files)`}: ${h.peakMb} MB (${h.attribution})`);
+  for (const w of s.warnings) L.push(`  warn ${w.kind}: ${Array.isArray(w.detail) ? w.detail.join(', ') : w.detail}`);
+  for (const ch of s.isolation?.changed ?? []) L.push(`  UNSAFE guarded path changed: ${ch}`);
+  if (s.deferred) L.push(`  DEFERRED: ${s.deferred}`);
+  return L.join('\n');
+}
+
+export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
+  const args = parseArgs(argv);
+  if (args.errors.length) { process.stderr.write(`${args.errors.join('\n')}\n`); return EXIT.INCOMPLETE; }
+  const root = path.resolve(args.root ?? cwd);
+  const ctx = makeContext(args, root);
+  const chosen = chooseFramework(root, args.framework ?? ctx.config.framework);
+  let result;
+  try {
+    if (chosen.error && !(args.mode === 'audit')) result = { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: chosen.error };
+    else if (args.mode === 'plan') result = planOnly(ctx, chosen.framework);
+    else if (args.mode === 'audit') result = auditProject(ctx, chosen.framework ?? null, { changedOnly: args.changed });
+    else if (args.mode === 'detect-leaks') result = await detectLeaks(ctx, chosen.framework, args.file);
+    else {
+      result = await runSuite(ctx, chosen.framework, {
+        onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`),
+      });
+      result.runDir = toPosix(path.relative(root, ctx.runDir));
+    }
+  } finally {
+    fs.rmSync(ctx.pluginDir, { recursive: true, force: true });
+    if (args.mode !== 'run' && !args.out) fs.rmSync(ctx.runDir, { recursive: true, force: true });
+    if (!args.out) pruneRuns(ctx.storage);
+  }
+  process.stdout.write(`${args.json ? JSON.stringify(result, null, 2) : renderSummary(result)}\n`);
+  return result.exitCode ?? EXIT.INCOMPLETE;
+}
+
+const isEntry = () => {
+  try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+};
+if (process.argv[1] && isEntry()) {
+  main().then((c) => { process.exitCode = c; }, (e) => { process.stderr.write(`${e.stack || e}\n`); process.exitCode = EXIT.INCOMPLETE; });
+}

@@ -1,0 +1,261 @@
+// Framework adapters for test-batches.mjs. node: builtins only.
+//
+// Adapter contract (implement this for any other framework — see
+// .claude/skills/testing-quality/memory-safe-tests.md):
+//   discover(ctx)                   → { ok, version, files: [relPosix], tests: [{ id, file }] | null, error }
+//                                     tests === null means the framework cannot list case ids (file-level batching).
+//   batchCommand(ctx, files, report) → { cmd, args, env }   one fresh process running exactly `files`
+//   parseReport(ctx, files, report)  → { ok, results: [{ id, file, outcome }], fileErrors: [{ file, message }], error }
+//   outcome ∈ passed | failed | error | skipped | xfailed | xpassed
+//   leakCommand(ctx, file, samples)  → { cmd, args, env }   optional: in-process sampling for detect-leaks
+// Ids returned by discover and parseReport for the same test MUST be equal strings.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
+const rel = (root, p) => toPosix(path.isAbsolute(p) ? path.relative(root, p) : p);
+const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+const tail = (s, n = 1500) => String(s ?? '').slice(-n);
+
+function run(cmd, args, { cwd, env, timeoutMs = 10 * 60 * 1000 } = {}) {
+  const res = spawnSync(cmd, args, { cwd, env: { ...process.env, ...(env ?? {}) }, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024, windowsHide: true });
+  return { code: res.status, signal: res.signal, stdout: res.stdout ?? '', stderr: res.stderr ?? '', error: res.error };
+}
+
+// ------------------------------------------------------------------ pytest
+
+// Written into the run directory and loaded with `-p ukit_batch_report`. Records one JSON line per test
+// (final outcome after teardown) plus an RSS sample, and a session-end line listing live threads/children.
+// ru_maxrss units: bytes on macOS, KiB on Linux; the resource module does not exist on Windows (→ null).
+export const PYTEST_PLUGIN = String.raw`import json, os, sys, threading
+try:
+    import resource
+except ImportError:
+    resource = None
+
+_OUT = os.environ.get("UKIT_BATCH_REPORT")
+_state = {}
+_RANK = {"passed": 0, "skipped": 1, "xfailed": 1, "xpassed": 2, "failed": 3, "error": 4}
+
+def _rss():
+    peak = cur = None
+    if resource is not None:
+        r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        peak = r if sys.platform == "darwin" else r * 1024
+    try:
+        with open("/proc/self/statm") as f:
+            cur = int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except Exception:
+        pass
+    return peak, cur
+
+def _write(obj):
+    if not _OUT:
+        return
+    with open(_OUT, "a", encoding="utf-8") as f:
+        f.write(json.dumps(obj) + "\n")
+
+def _outcome(rep):
+    xf = hasattr(rep, "wasxfail")
+    if rep.when == "call":
+        if rep.passed:
+            return "xpassed" if xf else "passed"
+        if rep.skipped:
+            return "xfailed" if xf else "skipped"
+        return "failed"
+    if rep.failed:
+        return "error"
+    if rep.skipped:
+        return "xfailed" if xf else "skipped"
+    return None
+
+def pytest_runtest_logreport(report):
+    o = _outcome(report)
+    if o is not None:
+        prev = _state.get(report.nodeid)
+        if prev is None or _RANK[o] > _RANK[prev]:
+            _state[report.nodeid] = o
+    if report.when == "teardown":
+        peak, cur = _rss()
+        _write({"id": report.nodeid, "outcome": _state.pop(report.nodeid, "passed"), "peakRss": peak, "rss": cur})
+
+def pytest_sessionfinish(session, exitstatus):
+    names = [t.name for t in threading.enumerate() if t is not threading.main_thread() and t.is_alive()]
+    kids = []
+    try:
+        import multiprocessing
+        kids = [p.pid for p in multiprocessing.active_children()]
+    except Exception:
+        pass
+    peak, cur = _rss()
+    _write({"session": True, "exitstatus": int(exitstatus), "liveThreads": names, "liveChildren": kids, "peakRss": peak, "rss": cur})
+`;
+
+export function pythonCmd(ctx) {
+  if (ctx.python) return ctx.python;
+  for (const c of [path.join(ctx.root, '.venv', 'bin', 'python'), path.join(ctx.root, 'venv', 'bin', 'python'), path.join(ctx.root, '.venv', 'Scripts', 'python.exe')]) {
+    if (fs.existsSync(c)) return c;
+  }
+  return process.platform === 'win32' ? 'python' : 'python3';
+}
+
+// `--collect-only -q` prints one node id per line, then a blank line and a summary.
+export function parsePytestCollect(stdout) {
+  const ids = [];
+  for (const raw of String(stdout).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) break;
+    if (line.includes('::')) ids.push(line);
+  }
+  return ids;
+}
+
+const pytest = {
+  name: 'pytest',
+  discover(ctx) {
+    const py = pythonCmd(ctx);
+    const ver = run(py, ['-m', 'pytest', '--version'], { cwd: ctx.root });
+    const version = (`${ver.stdout}${ver.stderr}`.match(/pytest\s+([\d.]+)/) ?? [])[1] ?? null;
+    const res = run(py, ['-m', 'pytest', '--collect-only', '-q', '-p', 'no:cacheprovider', ...ctx.extra], { cwd: ctx.root });
+    if (res.error) return { ok: false, error: `pytest discovery could not start: ${res.error.message}` };
+    if (res.code === 5) return { ok: true, version, files: [], tests: [] };
+    if (res.code !== 0) return { ok: false, version, error: `pytest collection failed (exit ${res.code}) — collection errors must be fixed before a full run:\n${tail(res.stdout + res.stderr)}` };
+    const tests = parsePytestCollect(res.stdout).map((id) => ({ id, file: id.split('::')[0] }));
+    return { ok: true, version, files: [...new Set(tests.map((t) => t.file))], tests };
+  },
+  batchCommand(ctx, files, report) {
+    const args = ['-m', 'pytest', '-p', 'no:cacheprovider', '-p', 'ukit_batch_report', '-q', '-rN'];
+    if (ctx.resourceWarnings) args.push('-W', 'error::ResourceWarning');
+    args.push(...ctx.extra, ...files);
+    const pp = [ctx.pluginDir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
+    return { cmd: pythonCmd(ctx), args, env: { UKIT_BATCH_REPORT: report, PYTHONPATH: pp, PYTHONDONTWRITEBYTECODE: '1' } };
+  },
+  parseReport(ctx, files, report) {
+    const text = readText(report);
+    if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no result file written (process died before the first test finished?)' };
+    const results = [];
+    let session = null;
+    for (const line of text.split('\n')) {
+      if (!line.trim()) continue;
+      let row; try { row = JSON.parse(line); } catch { continue; }
+      if (row.session) { session = row; continue; }
+      results.push({ id: row.id, file: row.id.split('::')[0], outcome: row.outcome, rss: row.rss, peakRss: row.peakRss });
+    }
+    return { ok: true, results, fileErrors: [], session };
+  },
+  leakCommand(ctx, file, samples) {
+    // Same file twice in ONE process: pass 2 growth after pass-1 warm-up is the in-process retention signal.
+    const cmd = this.batchCommand(ctx, [file, file], samples);
+    cmd.args.splice(cmd.args.indexOf('-q'), 0, '--keep-duplicates');
+    return cmd;
+  },
+};
+
+// ------------------------------------------------------------------ vitest / jest (shared JSON report shape)
+
+// Explains the common "framework not installed locally" failure instead of a bare npx error.
+function missingHint(ctx, name) {
+  return fs.existsSync(path.join(ctx.root, 'node_modules', name)) ? '' : ` — ${name} is not installed locally (no node_modules/${name}); install project dependencies first`;
+}
+
+function nodeBin(ctx, name, entry) {
+  const local = path.join(ctx.root, 'node_modules', name, entry);
+  return fs.existsSync(local) ? { cmd: process.execPath, pre: [local] } : { cmd: process.platform === 'win32' ? 'npx.cmd' : 'npx', pre: ['--no-install', name] };
+}
+
+// Jest-compatible JSON (vitest --reporter=json mirrors it): testResults[].name = file, assertionResults[].
+export function parseJestLikeReport(root, files, json) {
+  const results = [];
+  const fileErrors = [];
+  const map = { passed: 'passed', failed: 'failed', pending: 'skipped', skipped: 'skipped', todo: 'skipped', disabled: 'skipped' };
+  const seenFiles = new Set();
+  for (const suite of json?.testResults ?? []) {
+    const file = rel(root, suite.name);
+    seenFiles.add(file);
+    const asserts = suite.assertionResults ?? [];
+    for (const a of asserts) {
+      const id = `${file} > ${[...(a.ancestorTitles ?? []), a.title].join(' > ')}`;
+      results.push({ id, file, outcome: map[a.status] ?? 'error' });
+    }
+    if (suite.status === 'failed' && suite.message && !asserts.some((a) => a.status === 'failed')) {
+      fileErrors.push({ file, message: tail(suite.message, 600) });
+    }
+  }
+  for (const f of files) if (!seenFiles.has(f)) fileErrors.push({ file: f, message: 'file missing from the framework report' });
+  return { results, fileErrors };
+}
+
+const vitest = {
+  name: 'vitest',
+  discover(ctx) {
+    const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
+    const ver = run(bin.cmd, [...bin.pre, '--version'], { cwd: ctx.root });
+    const version = (`${ver.stdout}`.match(/(\d+\.\d+\.\d+)/) ?? [])[1] ?? null;
+    const filesOut = path.join(ctx.tmpDir, 'vitest-files.json');
+    const fr = run(bin.cmd, [...bin.pre, 'list', '--filesOnly', `--json=${filesOut}`, ...ctx.extra], { cwd: ctx.root });
+    let fileList = null;
+    try { fileList = JSON.parse(fs.readFileSync(filesOut, 'utf8')); } catch { /* handled below */ }
+    if (!Array.isArray(fileList)) return { ok: false, version, error: `vitest list --filesOnly failed (exit ${fr.code})${missingHint(ctx, 'vitest')}:\n${tail(fr.stdout + fr.stderr)}` };
+    const files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
+    // Case ids: `vitest list` collects (imports) files; skipped/todo cases are not listed — they are reported, not lost.
+    const listOut = path.join(ctx.tmpDir, 'vitest-list.json');
+    run(bin.cmd, [...bin.pre, 'list', `--json=${listOut}`, ...ctx.extra], { cwd: ctx.root });
+    let list = null;
+    try { list = JSON.parse(fs.readFileSync(listOut, 'utf8')); } catch { list = null; }
+    const tests = Array.isArray(list) ? list.map((r) => { const file = rel(ctx.root, r.file); return { id: `${file} > ${r.name}`, file }; }) : null;
+    return { ok: true, version, files, tests };
+  },
+  batchCommand(ctx, files, report) {
+    const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
+    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--reporter=json', `--outputFile=${report}`, '--no-file-parallelism', '--passWithNoTests', ...ctx.extra], env: {} };
+  },
+  parseReport(ctx, files, report) {
+    const text = readText(report);
+    if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no JSON report written' };
+    let json; try { json = JSON.parse(text); } catch (e) { return { ok: false, results: [], fileErrors: [], error: `unreadable JSON report: ${e.message}` }; }
+    return { ok: true, ...parseJestLikeReport(ctx.root, files, json) };
+  },
+  leakCommand(ctx, file, samples) {
+    const cmd = this.batchCommand(ctx, [file], path.join(ctx.tmpDir, 'leak-report.json'));
+    return { ...cmd, env: { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require ${JSON.stringify(ctx.samplerFile)}`.trim(), UKIT_LEAK_SAMPLES: samples } };
+  },
+};
+
+const jest = {
+  name: 'jest',
+  discover(ctx) {
+    const bin = nodeBin(ctx, 'jest', path.join('bin', 'jest.js'));
+    const ver = run(bin.cmd, [...bin.pre, '--version'], { cwd: ctx.root });
+    const version = (`${ver.stdout}`.match(/(\d+\.\d+\.\d+)/) ?? [])[1] ?? null;
+    const res = run(bin.cmd, [...bin.pre, '--listTests', '--json', ...ctx.extra], { cwd: ctx.root });
+    let list = null;
+    try { list = JSON.parse(res.stdout.trim().split('\n').filter((l) => l.startsWith('[')).pop() ?? ''); } catch { list = null; }
+    if (!Array.isArray(list)) return { ok: false, version, error: `jest --listTests failed (exit ${res.code})${missingHint(ctx, 'jest')}:\n${tail(res.stdout + res.stderr)}` };
+    // Jest cannot list case ids without running files → file-level inventory (tests: null).
+    return { ok: true, version, files: [...new Set(list.map((f) => rel(ctx.root, f)))].sort(), tests: null };
+  },
+  batchCommand(ctx, files, report) {
+    const bin = nodeBin(ctx, 'jest', path.join('bin', 'jest.js'));
+    return { cmd: bin.cmd, args: [...bin.pre, '--runInBand', '--json', `--outputFile=${report}`, '--passWithNoTests', ...ctx.extra, '--runTestsByPath', ...files], env: {} };
+  },
+  parseReport: vitest.parseReport,
+  leakCommand(ctx, file, samples) {
+    const cmd = this.batchCommand(ctx, [file], path.join(ctx.tmpDir, 'leak-report.json'));
+    return { ...cmd, env: { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require ${JSON.stringify(ctx.samplerFile)}`.trim(), UKIT_LEAK_SAMPLES: samples } };
+  },
+};
+
+// In-process sampler for JS detect-leaks: every node process in the tree appends {pid,t,rss,heap} every 250 ms.
+export const NODE_SAMPLER = String.raw`const fs = require('fs');
+const out = process.env.UKIT_LEAK_SAMPLES;
+if (out) {
+  const t0 = Date.now();
+  const tick = () => { try { const m = process.memoryUsage(); fs.appendFileSync(out, JSON.stringify({ pid: process.pid, t: Date.now() - t0, rss: m.rss, heap: m.heapUsed }) + '\n'); } catch {} };
+  tick();
+  setInterval(tick, 250).unref();
+  process.on('exit', tick);
+}
+`;
+
+export const ADAPTERS = Object.freeze({ pytest, vitest, jest });

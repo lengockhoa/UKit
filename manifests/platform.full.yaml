@@ -44,6 +44,19 @@ items:
     packs:
       - core
 
+  # Default testing patterns for memory recall (docs/memory/*.md is a recall source). Seed-once:
+  # created only when absent (new installs AND updates of existing projects), never overwritten.
+  - id: docs-memory-testing
+    type: config
+    sourceTemplate: docs/memory/testing.md
+    targetPath: docs/memory/testing.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: runtime-readme
     type: config
     sourceTemplate: ukit/README.md
@@ -474,8 +487,8 @@ items:
 
   - id: testing-quality-skill
     type: skill
-    sourceTemplate: .claude/skills/testing-quality/SKILL.md
-    targetPath: .claude/skills/testing-quality/SKILL.md
+    sourceTemplate: .claude/skills/testing-quality
+    targetPath: .claude/skills/testing-quality
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -1695,6 +1708,30 @@ items:
     targetPath: .claude/ukit/index/safe-patch.mjs
     requires:
       - ukit-index-anchor-search-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # Memory-safe test execution + test-design audit (testing-quality skill § Memory-Safe Full Suite).
+  - id: ukit-test-batches-script
+    type: config
+    sourceTemplate: .claude/ukit/index/test-batches.mjs
+    targetPath: .claude/ukit/index/test-batches.mjs
+    requires:
+      - ukit-test-batches-adapters-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-test-batches-adapters-script
+    type: config
+    sourceTemplate: .claude/ukit/index/test-batches-adapters.mjs
+    targetPath: .claude/ukit/index/test-batches-adapters.mjs
+    requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

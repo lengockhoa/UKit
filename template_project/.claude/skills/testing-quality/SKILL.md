@@ -1,6 +1,6 @@
 ---
 name: testing-quality
-description: Quality-driven testing methodology combining Test-Driven Development (TDD) principles with common anti-pattern prevention - enforces test-first implementation and clean, reliable test practices
+description: Quality-driven testing methodology combining Test-Driven Development (TDD) principles with common anti-pattern prevention - enforces test-first implementation and clean, reliable test practices. Also use when writing or planning tests (small focused files, fixture teardown, isolated test data) and when running a full or large test suite, or when tests are slow, swap, or grow in RAM (memory-safe sequential batches).
 ---
 
 # Testing Quality & TDD
@@ -77,6 +77,33 @@ After green only:
 **Good:** TDD cycle includes integration tests.
 **Fix:** Write failing integration test first.
 
+## Writing Memory-Safe Tests
+
+Applies whenever you create or substantially change tests. Full rules + examples: `memory-safe-tests.md` (same folder).
+
+1. **Plan the test layout before writing.** Note the feature, category (unit / integration / app-heavy / e2e), expected case count *including parametrize expansion*, the files you will create, and how fixtures are torn down. Default per-file budgets: unit 40 · integration 20 · app-heavy 10 · e2e 10. Over budget → split by behaviour into focused files. Never write one 200-case file when the cases group into smaller modules. Do not split if it breaks a fixture lifecycle.
+2. **Every fixture that builds something releases it.** App, server, client, DB, browser, thread, subprocess, async task: use `yield` + `try/finally` (pytest) or `afterEach`/`afterAll` (JS). Cancel background tasks, close connections, unregister the app from global registries, clear docs/OpenAPI singletons. Prefer one app per module (`scope="module"`) when tests do not mutate app state. Never give each test a uniquely named app without unregistering it.
+3. **Isolate data before import.** Point data, DB, log and telemetry paths to a temp dir *before* the app module is imported. Disable schedulers, sweeps and auto-fetch. App code reads paths from config at call time, not at import. Tests never touch real project data, real auth/system DBs or shared logs.
+4. **Tests stay independent.** No shared mutable state, no order dependence, and each test passes when run alone.
+
+Check your work: `node .claude/ukit/index/test-batches.mjs audit --changed`. It enforces budgets and fixture teardown on **new** test files only. Legacy files are reported, never rewritten, deleted or excluded.
+
+## Memory-Safe Full Suite
+
+When the whole suite must run (release gate, "run all tests", large suites, or any suite that has swapped or grown in RAM):
+
+```
+node .claude/ukit/index/test-batches.mjs run --guard <real-data-dir>
+```
+
+- Runs **sequentially in small batches, one fresh process per batch**, so the OS gets RAM back after each batch. Do not add parallel workers (`-n`, `--maxWorkers`) as a memory fix — workers multiply RAM.
+- **Every file always runs.** The RAM threshold only flags heavy batches/files (MB) in the report. It never skips or kills tests. If free RAM is critically low, the runner waits a bounded time and then stops as `INCOMPLETE`. It never reports green with batches left.
+- The aggregated report gives total time, max batch RSS, pass/fail/skip/xfail/error totals, every failed id, unaccounted ids, heavy files and isolation findings. Exit codes: `0 PASS · 1 FAIL · 2 INCOMPLETE · 3 UNSAFE`. Only `PASS` satisfies a release gate.
+- Suspected leak → `detect-leaks --file <heavy file>` for in-process growth evidence, plus `--resource-warnings` to surface unclosed DB connections. Fix the fixture teardown; smaller batches alone do not fix a per-test leak.
+- After the work: delete probe scripts, temp logs and superseded run logs, and remove tools you tried and abandoned (for example xdist). Nothing left over.
+
+Never skip, deselect or `xfail` tests to save RAM or time. Never loosen trust/permission settings to make tests pass.
+
 ## Quick Reference
 
 | Quality | Good | Bad |
@@ -95,3 +122,6 @@ Before marking work complete:
 - [ ] All tests pass (green)
 - [ ] No test-only methods in production code
 - [ ] Mocks mirror real API structure
+- [ ] New test files within the case budget (or a recorded exception); app/client fixtures torn down
+- [ ] Test paths/env isolated before app import; no real data touched
+- [ ] Full-suite claims backed by a `test-batches.mjs run` verdict of `PASS` (not "the last batch passed")

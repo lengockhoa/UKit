@@ -914,6 +914,17 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+  - id: tpl-docs-memory-testing
+    path: template_project/docs/memory/testing.md
+    class: canonical
+    audience: [agent, maintainer]
+    owner: product
+    source_of_truth: template_project/docs/memory/testing.md
+    merge_strategy: skip
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: '3.5.13: seed-once default testing patterns (memory-safe tests) so memory recall surfaces them on test tasks; user-owned after install'
   - id: tpl-docs-worklog
     path: template_project/docs/WORKLOG.md
     class: canonical

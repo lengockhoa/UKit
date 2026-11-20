@@ -46,6 +46,20 @@ Check in this order:
    - misleading naming
    - drift between docs/tests/source
 
+## Test Diffs (when the change adds or edits tests)
+
+Run `node .claude/ukit/index/test-batches.mjs audit --changed` first. It statically enforces case budgets and fixture teardown on new test files. Then verify by reading:
+
+- **Fixture builds an app/server/client/DB/browser without teardown** → **P1**. Flag `return app` fixtures, `yield` with nothing after it, missing `afterAll`/`afterEach` close, and uncancelled background tasks. These leak per test and caused multi-GB suites in the field.
+- **App per test with unique names / global registries** (`Sanic(f"app_{uuid}")`, OpenAPI/docs singletons, module-level routers keeping app refs) → **P1**, unless teardown unregisters and clears them.
+- **Real data reachable** → **P0** if it writes, P1 if it reads. Examples: hardcoded user/project paths, app paths captured at import time, test env set after the app import, background sweeps/fetch left enabled.
+- **Oversized new test file** over the category budget (count parametrize expansion) without a recorded exception → **P2**. Suggest a split by behaviour that keeps fixture lifecycles intact.
+- **Shared mutable state / order dependence / unclosed files, sessions or subprocesses** → P2 (P1 if it already flakes).
+- **Tests skipped, deselected or xfailed to save time or RAM**, or a full-suite claim backed only by the last batch → **P1**.
+- **Legacy test files**: report violations for refactoring. Never ask to delete, exclude or bulk-rewrite their tests.
+
+Details and remediation patterns: `.claude/skills/testing-quality/memory-safe-tests.md`.
+
 ## Workflow
 
 ### 1. Gather minimal context

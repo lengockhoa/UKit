@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=21abffd6e158496f7a02fc79b31c2c3c1d79bb58 files=48 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=1ebb9fbe469125015c0ca5640a1a2347a435d667 files=50 -->
 
-Generated skeleton for `template_project/.claude/ukit/index` (48 files, built 2026-11-18). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/index` (50 files, built 2026-11-20). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/index/edit-graph.mjs`: Edit graph: compact per-file mirror/test/import edges, written next to the other index artifacts so an edit hook can read ONE small file instead of imports.json. Measured 218 ms graph ste...
@@ -23,7 +23,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (48 files, built 20
 - `template_project/.claude/ukit/index/task-budget-validator.mjs` exports appendValidatorOkLine, estimateVerificationMinutes, validateTaskFile; imported by 3 file(s)
 - `template_project/.claude/ukit/index/route-catalog.mjs`; imported by 3 file(s)
 - `template_project/.claude/ukit/index/ci-check.mjs` exports StateCorruptError, assertManualOnly, budgetGuard, buildReport, defaultDeps, failureEvidence; imported by 2 file(s)
-- ... 34 more file(s) under `template_project/.claude/ukit/index`.
+- ... 36 more file(s) under `template_project/.claude/ukit/index`.
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/ukit/index/route-task.mjs` used by `tests/consistency/executionContractSync.test.js`, `tests/consistency/memoryFlagsParity.test.js`, `tests/consistency/playbookStepMapDrift.test.js` (+2)
@@ -55,7 +55,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (48 files, built 20
 - [docs/memory/memory-system.md:9] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs builds .cache/index/edit-graph.json with the index; template_project/.claude/ukit/runtime/memory-lanes.mjs attaches notes to a file by the paths ...
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 48 file(s) under `template_project/.claude/ukit/index`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 50 file(s) under `template_project/.claude/ukit/index`
 - notes: docs/MEMORY.md:15, docs/MEMORY.md:20, docs/MEMORY.md:21, docs/memory/memory-system.md:5, docs/memory/memory-system.md:7, docs/memory/memory-system.md:8, docs/memory/memory-system.md:9
 
 ## Agent notes (fill in; kept across rebuilds)

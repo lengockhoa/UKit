@@ -1,0 +1,10 @@
+# Testing patterns (UKit default)
+
+Seeded once by UKit; this file is yours — edit, extend or delete entries. Full rules: `.claude/skills/testing-quality/memory-safe-tests.md`.
+
+- Pattern: run the full test suite with `node .claude/ukit/index/test-batches.mjs run` — sequential small batches, one fresh process per batch, every test file runs; only verdict PASS satisfies a release gate (FAIL/INCOMPLETE/UNSAFE do not). Do not add parallel workers (pytest-xdist -n, maxWorkers) to fix test memory: workers multiply RAM.
+- Pattern: test suite memory blow-up / swap is usually a per-test leak, not runner speed — a fixture builds a fresh app per test that is never freed (global app registry, OpenAPI/docs singleton, module-level routers holding app refs, background tasks never cancelled). Fix fixture teardown; smaller batches or files alone do not fix it.
+- Pattern: every test fixture that builds an app, server, client, DB connection, browser, thread or async task tears it down (yield + finally / afterAll): cancel tasks, close connections, unregister from registries, clear singletons. Prefer one app per module (scope=module) when tests do not mutate app state.
+- Pattern: plan test files before writing them — count cases including parametrize expansion; budgets per file: unit 40, integration 20, app-heavy 10, e2e 10; split by behaviour, never into one 200-case test file. Check with `test-batches.mjs audit --changed`.
+- Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app code reads paths from config at call time, not at import; disable schedulers, sweeps and auto-fetch in tests. Tests must never touch real project data, auth/system DBs or shared logs; prove it with `test-batches.mjs run --guard <data dir>`.
+- Pattern: never skip, deselect or xfail tests to save RAM or time; RAM thresholds only flag heavy test files. Suspected test memory leak → `test-batches.mjs detect-leaks --file <file>` and `--resource-warnings` for unclosed DB connections.
