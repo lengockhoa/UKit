@@ -413,6 +413,6 @@ describe('defaults', () => {
     expect(res.violations).toEqual([]);
     expect(res.stats.coreBytes).toBeLessThanOrEqual(12000);
     expect(res.stats.coreLines).toBeLessThanOrEqual(CORE_MAX_LINES);
-    expect(res.stats.files).toBe(7);
+    expect(res.stats.files).toBe(8); // 3.5.13: + docs/memory/testing.md seed
   });
 });
