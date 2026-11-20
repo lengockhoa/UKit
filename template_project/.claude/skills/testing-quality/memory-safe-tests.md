@@ -28,7 +28,7 @@ Starting budgets (defaults, override in `.ukit/storage/test-batches.json` → `b
 - Count **expanded** cases: `parametrize([...30 items])` is 30 cases, not 1.
 - Split by feature/behaviour (`test_orders_create.py`, `test_orders_refund.py`), never by arbitrary halves.
 - Do not split when it would break a module-scoped fixture's lifecycle or scatter one behaviour across files.
-- A justified exception goes in config: `"exceptions": { "tests/test_x.py": "<reason>" }`.
+- A justified exception goes in config: `"exceptions": { "<test file>": "<reason>" }`.
 
 ## 2. Fixture lifecycle rules
 
@@ -82,7 +82,7 @@ Every test must still pass alone and in any order.
 node .claude/ukit/index/test-batches.mjs plan                 # inventory + batches, runs nothing
 node .claude/ukit/index/test-batches.mjs run --guard data     # full suite, sequential fresh-process batches
 node .claude/ukit/index/test-batches.mjs audit [--changed]    # design-time budgets + fixture teardown + real paths
-node .claude/ukit/index/test-batches.mjs detect-leaks --file tests/test_heavy.py
+node .claude/ukit/index/test-batches.mjs detect-leaks --file <heavy test file>
 ```
 Options: `--framework pytest|vitest|jest`, `--batch-files N` (default 10), `--batch-size <cases>`,
 `--heavy-mb N` (flag only, default 1024), `--critical-free-mb N` (default 200), `--timeout-ms N`,

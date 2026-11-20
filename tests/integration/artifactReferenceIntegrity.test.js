@@ -34,6 +34,8 @@ const ALLOWLIST = {
   '.ukit/storage/cache/vision/': 'runtime-generated vision-analysis cache dir, created at session time',
   'docs/AI_HANDOFF/RUN.md': 'runtime handoff run cursor created per cycle in the consumer project and deleted at close, never shipped',
   '.ukit/playbooks/': 'project-level playbook dir seeded/managed at runtime, not a packed file',
+  '.ukit/storage/test-batches.json': 'optional user-created test-batches.mjs project config (budgets/categories/exceptions), never shipped',
+  '.ukit/storage/test-batches/runs/': 'runtime-generated test-batches.mjs run reports dir, created by a run',
   '.ukit/storage/memory/v2/records.json': 'runtime-generated memory store, created at session time',
 
   // Consumer-project docs referenced as conventions, not shipped/owned by ukit
