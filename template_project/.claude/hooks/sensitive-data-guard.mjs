@@ -761,19 +761,9 @@ async function evaluate({ rawInput, projectRoot, env }) {
             if (pi !== -1) skip.add(pi);
             for (const ri of regexpOperandIndexes(segTokens, 0)) skip.add(ri);
           }
-          // ssh/scp `-i` only authenticates (its operand is never printed).
-          // Digest/metadata heads (shasum/stat/wc) are NOT exempt: they echo
-          // the filename, which an outer `cat $(…)` or a later `cat $L` reads.
-          if (/^(ssh|scp|sftp)$/.test(segHead)) {
-            segTokens.forEach((rawTok, ti) => {
-              const w = stripQuotes(rawTok);
-              if (w === '-i') skip.add(ti + 1);
-              else if (/^-i.+/.test(w)) skip.add(ti);
-              // The remote command string is scanned as a nested command by
-              // the recursive pass; as a whole word it is not a path.
-              else if (/\s/.test(w)) skip.add(ti);
-            });
-          }
+          // No head is exempt here: digest/metadata verbs (shasum/stat/wc) and
+          // `ssh -v -i KEY … 2>&1` all echo the filename, which an outer
+          // `cat $(…)` or a later `cat $L` then reads (3.5.19 review rounds 4-5).
           segTokens.forEach((rawTok, ti) => {
             if (skip.has(ti)) return;
             const files0 = /^--files0-from=(.+)$/.exec(stripQuotes(rawTok));

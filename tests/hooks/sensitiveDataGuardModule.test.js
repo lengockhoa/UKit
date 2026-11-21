@@ -537,9 +537,7 @@ describe('field-telemetry round 5', () => {
     "grep -o 'DATABASE_URL=' .env",
     "grep -oE '^SMOKE_TOKEN=' .env.local",
     "grep -o 'KEY=' .env -E",
-    'R=$(ssh -i .ssh/id_rsa -o StrictHostKeyChecking=no host \'uptime\'); echo "$R"',
     'ssh -i .ssh/id_rsa host uptime',
-    "R=$(ssh -i .ssh/id_rsa h 'sha256sum /d/.env | cut -c1-64; stat -c %y /d/.env' 2>/dev/null); echo \"$R\"",
   ];
   for (const command of allowed) {
     it(`allows ${JSON.stringify(command.slice(0, 50))}`, async () => {
@@ -628,6 +626,13 @@ describe('field-telemetry round 5', () => {
     'cat $(md5 .env)',
     'cat $(wc -l id_rsa)',
     'L=$(stat -c %n .env); cat $L',
+    // reviewer 3.5.19 #5: `ssh -v -i KEY … 2>&1` echoes the identity filename into an outer reader
+    'R=$(ssh -i .ssh/id_rsa -o StrictHostKeyChecking=no host \'uptime\'); echo "$R"',
+    "R=$(ssh -i .ssh/id_rsa h 'sha256sum /d/.env | cut -c1-64; stat -c %y /d/.env' 2>/dev/null); echo \"$R\"",
+    'cat $(ssh -v -i .env host 2>&1)',
+    'cat $(ssh -i ~/.ssh/id_rsa host 2>&1)',
+    'L=$(ssh -i .env host ls); cat $L',
+    "cat $(ssh host '.env  ')",
   ];
   for (const command of blocked) {
     it(`still blocks ${JSON.stringify(command.slice(0, 50))}`, async () => {
