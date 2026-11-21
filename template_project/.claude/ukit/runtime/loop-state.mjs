@@ -53,6 +53,19 @@ async function coherentRoutingContext(root, sessionId) {
   return state.routingContext || {};
 }
 
+// Git HEAD sha read straight from .git (no spawn). A commit moves HEAD, which stales prior
+// verification verdicts, so re-verifying after a commit is progress, not a stalled retry.
+async function gitHead(root) {
+  try {
+    const head = (await fs.readFile(path.join(root, '.git', 'HEAD'), 'utf8')).trim();
+    const m = /^ref:\s*(\S+)$/.exec(head);
+    if (!m) return head.slice(0, 40);
+    try { return (await fs.readFile(path.join(root, '.git', ...m[1].split('/')), 'utf8')).trim().slice(0, 40); } catch {}
+    const packed = await fs.readFile(path.join(root, '.git', 'packed-refs'), 'utf8');
+    return packed.split('\n').find((l) => l.endsWith(` ${m[1]}`))?.split(' ')[0] || '';
+  } catch { return ''; }
+}
+
 export async function progressFingerprint(root, runRoot = root, payload = {}) {
   let cur = 'no-run';
   try {
@@ -66,7 +79,7 @@ export async function progressFingerprint(root, runRoot = root, payload = {}) {
   const led = await readJson(cache(root, path.join('exec-ledger', `${id || 'default'}.json`)), {});
   const bank = (f) => Object.keys(led[f] && typeof led[f] === 'object' ? led[f] : {}).sort();
   const rc = await coherentRoutingContext(root, payload.session_id);
-  return sha(JSON.stringify([cur, bank('bankedWrites'), bank('bankedVerifications'), rc.lastExplicitUserPromptText || '', rc.mutationOrder, rc.planOnly]));
+  return sha(JSON.stringify([cur, bank('bankedWrites'), bank('bankedVerifications'), rc.lastExplicitUserPromptText || '', rc.mutationOrder, rc.planOnly, await gitHead(root)]));
 }
 
 // Mode: router-stamped routingContext only.
@@ -142,8 +155,10 @@ export async function applyLoopBreak({ merged, projectRoot, runRoot, payload, se
   });
   if (!res?.limitReached) return merged;
   const minutes = Math.max(0, Math.round((now - res.firstBlockedAt) / 60_000));
+  // attemptCount includes the current block, which is released rather than refused.
+  const refused = Math.max(1, res.attemptCount - 1);
   const note = [
-    `[ukit-loop-breaker] BLOCKED/ESCALATED: ${merged.policyOwner} refused this stop ${res.attemptCount - 1} consecutive times with no change in the work state (~${minutes} min, mode ${mode || 'UNKNOWN'}).`,
+    `[ukit-loop-breaker] BLOCKED/ESCALATED: ${merged.policyOwner} refused this stop ${refused} consecutive ${refused === 1 ? 'time' : 'times'} with no change in the work state (~${minutes} min, mode ${mode || 'UNKNOWN'}).`,
     `Unresolved blocker: ${String(merged.reason || '').split('\n', 1)[0].slice(0, 200)}`,
     'Stop released. This is NOT approval: completion evidence was not accepted by the blocking policy; this does not mean no verification ran; no safety/permission denial is lifted.',
     'Report it verbatim; do not retry, wake up, or resume any handoff.',

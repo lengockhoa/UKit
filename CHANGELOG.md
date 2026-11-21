@@ -2,6 +2,29 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.19 - 2026-11-21
+
+Field-telemetry fix round 5 and faster batched test runs.
+
+- **Secret guard false positives (R5-1..R5-4).** Key-name-only shapes are now allowed:
+  - grep on `.env` piped straight into `cut -d= -f1` or `sed 's/=.*/…/'`;
+  - `grep -oE '^[A-Z_]*=' .env`;
+  - `env | grep X | sed 's/=.*//'`.
+  - Inside `$()`, digest and metadata verbs (`shasum`, `sha*sum`, `md5sum`, `stat`, `wc`, `test`) and the `ssh`/`scp`/`sftp -i` identity operand no longer count as reads.
+  - Anything that could still print a value stays blocked: an intermediate `tee`, other sed scripts, `cut -f2`, and name producers such as `cat $(echo .env)`.
+- **Loop-breaker (R5-5).** A commit (git HEAD change) now counts as progress. The refused-stop count and its grammar are correct ("1 consecutive time").
+- **Shell watch (R5-8).** Never reports or kills a shell owned by another live Claude Code, Codex or omp session.
+- **Field audit tools (R5-6, R5-7).**
+  - `field-telemetry --json` no longer truncates large output on a pipe.
+  - `--sample-chars N` controls the sample length for field-telemetry and field-replay.
+- **Release core batches (R5-9).** An empty batch or a missing listed file fails before vitest starts.
+- **Faster full-suite batches.** `test-batches.mjs` gains a `workers` setting (`--workers N` or `.ukit/storage/test-batches.json`). The default of 1 keeps the old serial behaviour, so projects that leave it unset are unaffected.
+  - With N>1, each fresh batch process runs up to N files at once (`vitest --maxWorkers`, `jest --maxWorkers`). Batches stay sequential, and every file still runs.
+  - Case and file budgets scale per worker, and memory is predicted from the top N peaks.
+  - Per-file durations from every report feed longest-first balancing, so one slow file no longer leaves a long tail.
+  - The UKit repo runs with 3 workers.
+  - No test was removed or skipped, and the verdict rules are unchanged.
+
 ## 3.5.18 - 2026-11-21
 
 - **Auto-compaction fix:** context budget sized to the real ~200k route window (hard cap 185k, host auto-compact 148k; was 250k/235k/188k). The context guard measures from the API-reported usage of the newest assistant turn and ignores transcript-only hook attachments (previously ~3x overcount). The over-cap advisory no longer says "keep working"; it says to stop stacking new work, defer to disk, and add one trailing /compact note.

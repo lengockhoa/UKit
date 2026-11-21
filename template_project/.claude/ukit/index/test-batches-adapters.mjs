@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 const rel = (root, p) => toPosix(path.isAbsolute(p) ? path.relative(root, p) : p);
 const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+const workersOf = (ctx) => (Number.isInteger(ctx.workers) && ctx.workers > 1 ? ctx.workers : 1);
 const tail = (s, n = 1500) => String(s ?? '').slice(-n);
 
 function run(cmd, args, { cwd, env, timeoutMs = 10 * 60 * 1000 } = {}) {
@@ -170,9 +171,13 @@ export function parseJestLikeReport(root, files, json) {
   const fileErrors = [];
   const map = { passed: 'passed', failed: 'failed', pending: 'skipped', skipped: 'skipped', todo: 'skipped', disabled: 'skipped' };
   const seenFiles = new Set();
+  // Per-file wall time from the report (planning hint only: it balances batches, never decides a verdict).
+  const fileMs = {};
   for (const suite of json?.testResults ?? []) {
     const file = rel(root, suite.name);
     seenFiles.add(file);
+    const ms = Number(suite.endTime) - Number(suite.startTime);
+    if (Number.isFinite(ms) && ms >= 0) fileMs[file] = Math.round(ms);
     const asserts = suite.assertionResults ?? [];
     for (const a of asserts) {
       const id = `${file} > ${[...(a.ancestorTitles ?? []), a.title].join(' > ')}`;
@@ -183,7 +188,7 @@ export function parseJestLikeReport(root, files, json) {
     }
   }
   for (const f of files) if (!seenFiles.has(f)) fileErrors.push({ file: f, message: 'file missing from the framework report' });
-  return { results, fileErrors };
+  return { results, fileErrors, fileMs };
 }
 
 const vitest = {
@@ -208,7 +213,7 @@ const vitest = {
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--reporter=json', `--outputFile=${report}`, '--no-file-parallelism', '--passWithNoTests', ...ctx.extra], env: {} };
+    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--reporter=json', `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...ctx.extra], env: {} };
   },
   parseReport(ctx, files, report) {
     const text = readText(report);
@@ -237,7 +242,7 @@ const jest = {
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'jest', path.join('bin', 'jest.js'));
-    return { cmd: bin.cmd, args: [...bin.pre, '--runInBand', '--json', `--outputFile=${report}`, '--passWithNoTests', ...ctx.extra, '--runTestsByPath', ...files], env: {} };
+    return { cmd: bin.cmd, args: [...bin.pre, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`] : ['--runInBand']), '--json', `--outputFile=${report}`, '--passWithNoTests', ...ctx.extra, '--runTestsByPath', ...files], env: {} };
   },
   parseReport: vitest.parseReport,
   leakCommand(ctx, file, samples) {

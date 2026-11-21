@@ -30,6 +30,15 @@ export function partition(files, count, cwd = process.cwd()) {
   return batches;
 }
 
+// Guard: an empty batch would make `vitest run` receive no file filter and run the WHOLE suite;
+// a listed path missing on disk would match nothing (vitest filters are substrings) and could
+// silently run 0 tests. Both must fail the batch rather than pass or over-run.
+export function assertBatchRunnable(batch, cwd = process.cwd()) {
+  if (!Array.isArray(batch) || batch.length === 0) throw new Error('core batch is empty (no file filter would run the entire suite)');
+  const missing = batch.filter((f) => { try { return !statSync(path.join(cwd, f)).isFile(); } catch { return true; } });
+  if (missing.length) throw new Error(`core batch lists file(s) not found on disk (would run 0 tests): ${missing.join(', ')}`);
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const index = Number(process.argv[2]);
   const count = Number(process.argv[3]);
@@ -40,6 +49,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const files = listCoreFiles();
   if (files.length === 0) { console.error('[core-batch] no test files listed'); process.exit(1); }
   const batch = partition(files, count)[index - 1];
+  try { assertBatchRunnable(batch); } catch (e) { console.error(`[core-batch] ${e.message}`); process.exit(1); }
   console.log(`[core-batch] ${index}/${count}: ${batch.length} of ${files.length} files`);
   const child = spawn('yarn', ['vitest', 'run', ...batch, '--bail', '5'], { stdio: 'inherit' });
   // Backstop watchdog (same budget as the verifier's per-step deadline; the verifier kills the whole tree first).

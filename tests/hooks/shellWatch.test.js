@@ -122,4 +122,35 @@ describe('shell-watch', () => {
     expect(r.code).toBe(0);
     expect(parseEtimeMinutes('1-02:03:04')).toBeCloseTo(26 * 60 + 3 + 4 / 60);
   });
+
+describe('shell-watch cross-session safety (R5-8)', () => {
+  it('skips (no kill, no report) a loop whose ancestor is another live claude host', async () => {
+    const kills = [];
+    const out = await run([
+      row(500, 1, '05:00:00', '/usr/local/bin/claude --resume'),
+      row(501, 500, '05:00:00', 'zsh -c source x/.claude/shell-snapshots/snapshot-zsh-1.sh && eval \'until ! pgrep -f "vitest run"; do sleep 5; done\''),
+    ], { killer: (p) => kills.push(p) });
+    expect(kills).toEqual([]);
+    expect(out).toBe('');
+  });
+  it('skips node .../claude, codex and omp hosts', async () => {
+    for (const host of ['node /opt/lib/node_modules/@anthropic-ai/claude-code/cli/claude', '/opt/bin/codex exec', 'omp']) {
+      const out = await run([row(500, 1, '05:00:00', host), row(501, 500, '05:00:00', 'bash -c while true; do sleep 5; done')]);
+      expect(out).toBe('');
+    }
+  });
+  it('still auto-kills orphaned (ppid 1) self-matching loops', async () => {
+    const kills = [];
+    await run([row(500, 1, '05:00:00', 'claude'), row(600, 1, '05:00:00', LOOP)], { killer: (p) => kills.push(p) });
+    expect(kills).toEqual([600]);
+  });
+  it('our own session tree is never reported', async () => {
+    const out = await run([
+      row(500, 1, '05:00:00', 'claude'),
+      row(501, 500, '05:00:00', 'bash -c while true; do sleep 5; done'),
+      row(502, 500, '00:10', 'node hook.mjs'),
+    ], { selfPid: 502, killer: () => {} });
+    expect(out).toBe('');
+  });
+});
 });

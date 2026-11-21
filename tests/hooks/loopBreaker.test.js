@@ -422,4 +422,24 @@ describe('interruption, hooks, safety, progress', () => {
     const src = fs.readFileSync(path.join(RUNTIME, 'loop-state.mjs'), 'utf8');
     expect(src).not.toMatch(/fetch\(|node:https?|node:net|anthropic|openai/i);
   });
+
+  it('R5-5 loop-break message counts refused stops grammatically', async () => {
+    const { applyLoopBreak } = await import(pathToFileURL(path.join(RUNTIME, 'loop-state.mjs')).href);
+    const go = () => applyLoopBreak({ projectRoot: sandbox, runRoot: sandbox, payload: { session_id: 'g', stop_hook_active: true }, sessionKey: 'g', now: (clock += 10000),
+      merged: { decision: 'block', policyOwner: 'completion-gate', reason: 'missing write-evidence' } });
+    await go();
+    const r = await go();
+    expect(r.loopBreak).toBe(true);
+    expect(r.systemMessage).toMatch(/refused this stop 1 consecutive time with/);
+    expect(r.systemMessage).not.toMatch(/1 consecutive times/);
+  });
+
+  it('R5-5 a git HEAD move counts as progress (stale verdict after commit)', async () => {
+    const { progressFingerprint } = await import(`${pathToFileURL(path.join(RUNTIME, 'loop-state.mjs')).href}?h=${Math.random()}`);
+    fs.mkdirSync(path.join(sandbox, '.git'), { recursive: true });
+    fs.writeFileSync(path.join(sandbox, '.git', 'HEAD'), 'a'.repeat(40));
+    const a = await progressFingerprint(sandbox, sandbox, { session_id: 'h' });
+    fs.writeFileSync(path.join(sandbox, '.git', 'HEAD'), 'b'.repeat(40));
+    expect(await progressFingerprint(sandbox, sandbox, { session_id: 'h' })).not.toBe(a);
+  });
 });

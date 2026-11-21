@@ -526,3 +526,65 @@ describe('field-telemetry #4b', () => {
     expect(r.stderr).not.toMatch(/dotenv/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// field-telemetry round 5: key-name-only pipelines, digest/metadata verbs and
+// ssh identity operands inside command substitution.
+// ---------------------------------------------------------------------------
+describe('field-telemetry round 5', () => {
+  const allowed = [
+    "grep -E '^(PUBLIC|SITE)_URL|DOMAIN' .env | sed 's/=.*/=.../'",
+    'grep -rn "admin.*password" WebApp/Backend/.env 2>/dev/null | sed \'s/=.*/=<redacted>/\' | head -3',
+    "grep -oE '^[A-Z_]*(SMOKE|TEST)[A-Z_]*=' .env",
+    'grep KEY .env | cut -d= -f1',
+    'env | grep -i telem | sed s/=.*//',
+    "ssh host 'env | grep -i telem | sed s/=.*//'",
+    'L=$(shasum -a 256 .env | cut -c1-64); echo "$L"',
+    "ssh host 'sha256sum /x/.env | cut -c1-64; stat -c %y /x/.env'",
+    'M=$(stat -f %m .env); echo $M',
+    'N=$(wc -l < .env); echo $N',
+    'R=$(ssh -i .ssh/id_rsa -o StrictHostKeyChecking=no host \'uptime\'); echo "$R"',
+    'ssh -i .ssh/id_rsa host uptime',
+    "R=$(ssh -i .ssh/id_rsa h 'sha256sum /d/.env | cut -c1-64; stat -c %y /d/.env' 2>/dev/null); echo \"$R\"",
+  ];
+  for (const command of allowed) {
+    it(`allows ${JSON.stringify(command.slice(0, 50))}`, async () => {
+      const r = await runModule(bashPayload(command));
+      expect(r.code).toBe(0);
+    });
+  }
+
+  const blocked = [
+    'cat .env',
+    'X=$(cat .env)',
+    'grep KEY .env',
+    "grep KEY .env | sed 's/foo/bar/'",
+    "grep KEY .env | sed 's/=.*/&/'",
+    "grep KEY .env | sed 's/=.*/\\1/'",
+    "grep KEY .env | sed 's/=/:/'",
+    "grep KEY .env | tee out | sed 's/=.*//'",
+    "grep KEY .env | cut -d= -f2",
+    "grep -oE '^[A-Z_]*.*=' .env",
+    "grep -oE '^[A-Z_]*[^x]*=' .env",
+    "grep -oE '^KEY=.*' .env",
+    "grep -oE '^KEY|[A-Z]*' .env",
+    "grep -oE 'KEY' .env",
+    'env | grep -i NAME',
+    "env | tee out | grep -i x | sed 's/=.*//'",
+    'cat ~/.ssh/id_rsa',
+    'x=$(cat ~/.ssh/id_rsa)',
+    'base64 .env',
+    'cat $(echo .env)',
+    'cat $(printf %s .env.local)',
+    'L=$(echo .env); cat $L',
+    'X=$(base64 .env)',
+    "R=$(ssh -i .ssh/id_rsa h 'cat /d/.env')",
+    'X=$(sha256sum .env | base64 .env)',
+  ];
+  for (const command of blocked) {
+    it(`still blocks ${JSON.stringify(command.slice(0, 50))}`, async () => {
+      const r = await runModule(bashPayload(command));
+      expect(r.code).toBe(2);
+    });
+  }
+});

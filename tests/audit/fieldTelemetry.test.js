@@ -136,4 +136,31 @@ describe('field-replay helpers', () => {
     expect(rep.blocked).toBe(1);
     expect(rep.classes).toEqual([{ cls: 'bare `env` dumps environment/history in bash command', count: 1, samples: ['env | grep X'] }]);
   });
+
+describe('R5-6/R5-7', () => {
+  it('--sample-chars controls sample length (redacted)', () => {
+    const cmd = `echo ${'x'.repeat(500)} API_KEY=abc123`;
+    const res = [{ command: cmd, verdict: { code: 2, stderr: 'BLOCKED\n  - label: (v)\n' } }];
+    expect(classifyResults(res, HOOKS.sensitive).classes[0].samples[0].length).toBeLessThanOrEqual(200);
+    const long = classifyResults(res, HOOKS.sensitive, { sampleChars: 700 }).classes[0].samples[0];
+    expect(long.length).toBeGreaterThan(200);
+    expect(long).not.toContain('abc123');
+  });
+
+  it('--json output survives a pipe fully (no process.exit truncation)', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ft-pipe-'));
+    const proj = path.join(dir, 'KHOA-EXTENAL-p');
+    await fsp.mkdir(proj, { recursive: true });
+    const lines = [];
+    for (let i = 0; i < 3000; i += 1) lines.push(JSON.stringify({ type: 'assistant', timestamp: '2026-11-21T00:00:00Z', message: { content: [{ type: 'tool_use', id: `t${i}`, name: 'Bash', input: { command: `echo ${i}` } }] } }));
+    await fsp.writeFile(path.join(proj, 's.jsonl'), lines.join('\n'));
+    const r = spawnSync(process.execPath, ['-e', `
+      const {spawn}=require('node:child_process');
+      const c=spawn(process.execPath,[${JSON.stringify(path.resolve('scripts/audit/field-telemetry.mjs'))},'--projects-dir',${JSON.stringify(dir)},'--json'],{stdio:['ignore','pipe','inherit']});
+      let d='';c.stdout.on('data',x=>{d+=x});c.on('close',()=>{JSON.parse(d);process.stdout.write('OK '+d.length)});`], { encoding: 'utf8' });
+    await fsp.rm(dir, { recursive: true, force: true });
+    expect(r.stdout).toMatch(/^OK \d+/);
+  });
+});
 });

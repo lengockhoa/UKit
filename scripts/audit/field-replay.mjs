@@ -10,7 +10,7 @@
  * sample commands per class (redacted + truncated; values never printed).
  *
  * Usage: node scripts/audit/field-replay.mjs [--projects-dir DIR] [--match SUBSTR]...
- *          [--since YYYY-MM-DD] [--limit N] [--hook sensitive] [--mode inproc|cli] [--json]
+ *          [--since YYYY-MM-DD] [--limit N] [--sample-chars N] [--hook sensitive] [--mode inproc|cli] [--json]
  *
  * Hooks are registered in HOOKS below; add block-dangerous / execution-ledger
  * (PostToolUse) by adding an entry with its own payload builder + verdict parser.
@@ -108,7 +108,7 @@ function runCli(hook, payload, projectRoot, tmpDir, idx) {
 }
 
 // --- aggregation -------------------------------------------------------------------
-export function classifyResults(results, hook, { samples = 40 } = {}) {
+export function classifyResults(results, hook, { samples = 40, sampleChars = 200 } = {}) {
   const classes = new Map();
   let blocked = 0;
   for (const { command, verdict } of results) {
@@ -120,7 +120,7 @@ export function classifyResults(results, hook, { samples = 40 } = {}) {
       let c = classes.get(k);
       if (!c) classes.set(k, (c = { cls: k, count: 0, samples: [] }));
       c.count += 1;
-      if (c.samples.length < samples) c.samples.push(truncate(redact(command), 200));
+      if (c.samples.length < samples) c.samples.push(truncate(redact(command), sampleChars));
     }
   }
   return { blocked, classes: [...classes.values()].sort((a, b) => b.count - a.count || a.cls.localeCompare(b.cls)) };
@@ -129,7 +129,7 @@ export function classifyResults(results, hook, { samples = 40 } = {}) {
 export async function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
   if (opts.help) {
-    process.stdout.write('Usage: field-replay.mjs [--projects-dir DIR] [--match SUBSTR]... [--since YYYY-MM-DD] [--limit N] [--hook sensitive] [--mode inproc|cli] [--json]\n');
+    process.stdout.write('Usage: field-replay.mjs [--projects-dir DIR] [--match SUBSTR]... [--since YYYY-MM-DD] [--limit N] [--sample-chars N] [--hook sensitive] [--mode inproc|cli] [--json]\n');
     return 0;
   }
   const hook = HOOKS[opts.hook];
@@ -161,7 +161,7 @@ export async function main(argv = process.argv.slice(2)) {
     await fsp.rm(projectRoot, { recursive: true, force: true });
     await fsp.rm(tmpDir, { recursive: true, force: true });
   }
-  const rep = classifyResults(results, hook);
+  const rep = classifyResults(results, hook, { sampleChars: opts.sampleChars });
   const meta = { hook: opts.hook, mode: opts.mode, files, since: opts.since, replayed: commands.length, blocked: rep.blocked, errors, ms: Date.now() - t0 };
   if (opts.json) {
     process.stdout.write(`${JSON.stringify({ meta, classes: rep.classes }, null, 2)}\n`);
@@ -185,10 +185,10 @@ const isDirect = (() => {
 })();
 if (isDirect) {
   main().then(
-    (code) => process.exit(code),
+    (code) => { process.exitCode = code; },
     (err) => {
       process.stderr.write(`field-replay: ${err && err.message ? err.message : err}\n`);
-      process.exit(1);
+      process.exitCode = 1;
     },
   );
 }

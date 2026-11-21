@@ -105,12 +105,28 @@ function selfTree(rows, selfPid) {
   return set;
 }
 
+// Agent host processes (Claude Code / codex / omp). A shell whose ancestor chain reaches a live
+// host outside our own tree belongs to ANOTHER live session: never kill or report it.
+const HOST_RE = /^(?:\S*\/)?(?:claude|codex|omp)(?:\s|$)|^(?:\S*\/)?node\s+(?:\S+\s+)*\S*\/(?:claude|codex|omp)(?:\.m?js)?(?:\s|$)/;
+function ownedByOtherLiveHost(row, byPid, selfSet) {
+  for (let p = row.ppid, n = 0; p > 1 && n < 64; n += 1) {
+    if (selfSet.has(p)) return false;
+    const a = byPid.get(p);
+    if (!a) return false;
+    if (HOST_RE.test(a.command.trimStart())) return true;
+    p = a.ppid;
+  }
+  return false;
+}
+
 /** Pure classification of ps rows -> [{ kind, pid, ageMin, text, deterministic }]. */
 export function classifyShells(rows, { staleMinutes, uid = null, selfPid = process.pid }) {
   const selfSet = selfTree(rows, selfPid);
+  const byPid = new Map(rows.map((r) => [r.pid, r]));
   const out = [];
   for (const row of rows) {
     if (excluded(row, selfSet, uid)) continue;
+    if (ownedByOtherLiveHost(row, byPid, selfSet)) continue; // another live session's shell: skip, never kill
     const cmd = row.command;
     const isShell = SHELL_C_RE.test(cmd) || cmd.includes(SNAPSHOT_MARKER);
     const old = row.ageMin >= staleMinutes;

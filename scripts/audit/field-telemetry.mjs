@@ -236,7 +236,7 @@ export function aggregate(acc, { top = 15, cmdTop = 20 } = {}) {
 
 // --- file discovery ---------------------------------------------------------------
 export function parseArgs(argv) {
-  const opts = { projectsDir: path.join(os.homedir(), '.claude', 'projects'), match: [], since: null, json: false, limit: 20000, hook: 'sensitive', mode: 'inproc' };
+  const opts = { projectsDir: path.join(os.homedir(), '.claude', 'projects'), match: [], since: null, json: false, limit: 20000, hook: 'sensitive', mode: 'inproc', sampleChars: 200 };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     const next = () => argv[++i];
@@ -245,6 +245,7 @@ export function parseArgs(argv) {
     else if (a === '--since') opts.since = next();
     else if (a === '--json') opts.json = true;
     else if (a === '--limit') opts.limit = Number.parseInt(next(), 10) || opts.limit;
+    else if (a === '--sample-chars') opts.sampleChars = Math.max(1, Number.parseInt(next(), 10) || 200);
     else if (a === '--hook') opts.hook = next();
     else if (a === '--mode') opts.mode = next();
     else if (a === '--help' || a === '-h') opts.help = true;
@@ -332,10 +333,10 @@ const isDirect = (() => {
 })();
 if (isDirect) {
   main().then(
-    (code) => process.exit(code),
+    (code) => { process.exitCode = code; },
     (err) => {
       process.stderr.write(`field-telemetry: ${err && err.message ? err.message : err}\n`);
-      process.exit(1);
+      process.exitCode = 1;
     },
   );
 }

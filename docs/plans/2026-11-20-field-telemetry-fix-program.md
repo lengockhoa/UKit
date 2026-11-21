@@ -83,6 +83,33 @@ Field data only arrives after users run a release, so each round measures OFFLIN
 | 1 | ownership UNKNOWN advisory | ~2,500 | 0 for closed cursors | 3.5.14 |
 | 1 | evaluator failure re-block on reentry | 58 + 27 | 1 block then release | 3.5.14 |
 
+## Round 5 (2026-11-21, on 3.5.18 field data `--since 2026-11-21`, 379 hook msgs; replay 1,922 cmds → 7 blocked)
+Owner: ~10 bugs per round → root cause → GitHub check → fix → release → next round.
+- R5-1 guard: grep on .env piped to a value-stripping `sed 's/=.*/…/'` / `cut -d= -f1` prints key names only (BAGuide 2×).
+- R5-2 guard: `env | grep X | sed s/=.*//` (inside ssh remote string) blocked as bare env.
+- R5-3 guard: digest/metadata verbs in `$()` (`shasum`/`sha256sum`/`md5sum`/`stat`/`wc -c`) flagged as reading .env.
+- R5-4 guard: `ssh -i .ssh/id_rsa` operand inside `$()` flagged as reading the key (it authenticates, prints nothing).
+- R5-5 loop-breaker: "refused this stop 1 consecutive times" — count/wording wrong on the quick (stop_hook_active) path.
+- R5-6 field-telemetry `--json` emits truncated JSON (Unterminated string) on large output.
+- R5-7 field-replay samples truncated to 200 chars → classes not diagnosable; labels collapse to "undefined" via `cls` key mismatch in consumers.
+- R5-8 shell-watch flags another live session's wait loop and says "kill" (pid 94911, BAGuide deploy wait) — cross-session kill risk.
+- R5-9 run-core-batch.mjs:17 unmatched-file guard (round-5 queue).
+- R5-10 STATUS.md line 2 still "release in progress" for shipped 3.5.18.
+- Kept as true positives: `| tail -N` masked runners; sk-ant- shaped literals in heredocs (Anthropic shape never exempt).
+- Result: all 10 fixed (3.5.19). Replay sensitive 7 → 2 blocked (the 2 sk-ant true positives). Targeted 9+4 files GREEN.
+- Test-suite speed (owner: no test cut): 30.0 min / 156 serial batches; per-batch overhead ~0.9 s, so the cost was
+  `--no-file-parallelism`. Fix: runner `workers` (repo = 3, default 1), per-worker case/file budgets, top-N memory
+  prediction, per-file ms from every report → LPT balancing. Full suite 30.0 min → 16.8 min (1010 s, 59 packed batches); every file still planned once.
+
+## Round 6 queue (2026-11-21, live session + field `--since 2026-11-21`, 407 hook msgs)
+- R6-1 mission gate blocks Stop while a host background job (full suite `run_in_background`) is pending; the completion gate's async WAIT is not honoured by the mission gate (reproduced live twice).
+- R6-2 mission graph turns status questions ("…đã xong tới đâu rồi", "vậy là xong chưa") into requirements that need verified acceptance evidence.
+- R6-3 field-telemetry does not normalize job ids (`background verification b0efx3x02 is pending` → one class per id).
+- R6-4 destructive guard blocks `rm -r "$P"` when `P=$(mktemp -d)` in the same command (temp dir it just created; live + 2 field).
+- R6-5 field-telemetry `--since` rejects ISO datetimes (`2026-11-21T06:00`); post-release windows need hour precision.
+- R6-6 batch planner: per-file `ms` history only from single-file batches before 3.5.19 → first workers run unbalanced (fixed in 3.5.19; verify next run self-seeds).
+- Next: replay + telemetry after 3.5.19 to fill the remaining slots, GitHub check per item.
+
 ## Status
 - Investigation done; findings 4 and 11 reproduced live; #4 and #5 fixed (uncommitted).
 - Next: T0, then wave 1 = items 1, 2, 4, 5, 11 (biggest block volume + confirmed repros), each with its own GitHub check + RED→GREEN test. Then re-measure → wave 2 (3, 6, 7, 8, 9, 10, 14) → wave 3 (12, 13, 15).

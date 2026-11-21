@@ -702,14 +702,83 @@ async function evaluate({ rawInput, projectRoot, env }) {
   };
   // `env | grep -c X` / `printenv | grep -q X`: decided per segment — only an
   // env/printenv segment whose OWN pipe feeds a count-only grep is exempt.
+  const segmentWords = (segments, i) => (i < segments.length
+    ? splitShellWords(String(segments[i]).trim()).filter((t) => stripQuotes(t) !== '')
+    : []);
+  // Value-stripping stage: after it only KEY NAMES of `KEY=value` lines remain.
+  // `cut -d= -f1` and a single `sed 's/=.*/<repl>/'` (replace from the first
+  // `=` to end of line; replacement has no `&`/backslash/delimiter so no value
+  // can be re-emitted). Any other sed script, field list, or extra operand
+  // (a file) is not a stripper.
+  const isValueStripper = (words) => {
+    if (!words.length) return false;
+    const base = cleanPathToken(words[0]).replace(/^.*\//, '');
+    const args = words.slice(1).map((w) => stripQuotes(w));
+    if (base === 'cut') {
+      let delim = null;
+      let fields = null;
+      for (let k = 0; k < args.length; k += 1) {
+        const a = args[k];
+        if (a === '-d' && delim === null) { delim = args[k + 1]; k += 1; }
+        else if (/^-d.$/.test(a) && delim === null) delim = a.slice(2);
+        else if (/^--delimiter=.$/.test(a) && delim === null) delim = a.slice(12);
+        else if (a === '-f' && fields === null) { fields = args[k + 1]; k += 1; }
+        else if (/^-f\d+$/.test(a) && fields === null) fields = a.slice(2);
+        else return false;
+      }
+      return delim === '=' && fields === '1';
+    }
+    if (base === 'sed') {
+      const scripts = args.filter((a) => !/^-[Ere]+$/.test(a));
+      if (scripts.length !== 1 || scripts.length + args.filter((a) => /^-[Ere]+$/.test(a)).length !== args.length) return false;
+      const sc = scripts[0];
+      if (!/^s[\/|#,]=\.\*/.test(sc)) return false;
+      const d = sc[1];
+      if (sc[5] !== d) return false;
+      let rest = sc.slice(6);
+      if (rest.endsWith(`${d}g`)) rest = rest.slice(0, -1);
+      if (!rest.endsWith(d)) return false;
+      const repl = rest.slice(0, -1);
+      return !/[&\\\n]/.test(repl) && !repl.includes(d);
+    }
+    return false;
+  };
+  const stripperFollows = (segments, seps, si) => seps[si] === '|' && isValueStripper(segmentWords(segments, si + 1));
+  // `grep -oE '^[A-Z_]*TEST[A-Z_]*=' .env`: with -o the output is only the
+  // matched text. Provably key-name-only when the regexp ends with a literal
+  // `=`, has no other `=`, and has no construct that can cross it (`.`,
+  // negated class, alternation, backslash escapes, -P/-e/-f/-v/context flags).
+  const isKeyNameOnlyGrep = (tokens, verbIdx) => {
+    const words = tokens.slice(verbIdx + 1).map((w) => stripQuotes(w));
+    let sawO = false;
+    let pattern = null;
+    for (const w of words) {
+      if (pattern === null && w.startsWith('-')) {
+        if (!/^-[oEirnHhsI]+$/.test(w)) return false;
+        if (w.includes('o')) sawO = true;
+      } else if (pattern === null) pattern = w;
+    }
+    if (!sawO || pattern === null || !pattern.endsWith('=')) return false;
+    const body = pattern.slice(0, -1);
+    if (/[=.\\]/.test(body) || body.includes('[^') || body.includes('[:') || /\(\?/.test(body)) return false;
+    // A bracket range spanning 0x3D ('=') could match '=' itself.
+    for (const cls of body.matchAll(/\[([^\]]*)\]/g)) {
+      for (const r of cls[1].matchAll(/(.)-(.)/g)) {
+        if (r[1].charCodeAt(0) <= 0x3d && r[2].charCodeAt(0) >= 0x3d) return false;
+      }
+    }
+    return true;
+  };
   const envPipedToCountGrep = (segments, seps, si) => {
     if (seps[si] !== '|' || si + 1 >= segments.length) return false;
-    const next = splitShellWords(String(segments[si + 1]).trim()).filter((t) => stripQuotes(t) !== '');
+    const next = segmentWords(segments, si + 1);
     if (!next.length) return false;
     const nextHead = cleanPathToken(next[0]).replace(/^.*\//, '');
-    return PATTERN_VERBS.has(nextHead) && isCountOnlyGrep(next, 0);
+    if (!PATTERN_VERBS.has(nextHead)) return false;
+    return isCountOnlyGrep(next, 0) || stripperFollows(segments, seps, si + 1);
   };
 
+  const NON_CONTENT_HEADS = /^(shasum|sha\d*sum|md5sum|md5|cksum|b2sum|stat|wc|test|\[)$/;
   const scanBashShapes = (command, depth = 0) => {
     const found = [];
     const { segments, seps, stripped, heredocBodies } = splitTopLevel(command);
@@ -736,6 +805,21 @@ async function evaluate({ rawInput, projectRoot, env }) {
             const pi = patternOperandIndex(segTokens, 0);
             if (pi !== -1) skip.add(pi);
             for (const ri of regexpOperandIndexes(segTokens, 0)) skip.add(ri);
+          }
+          // Digest/metadata verbs print a hash or stat line, never file
+          // content; ssh/scp `-i` only authenticates. Their path operands are
+          // not reads. Name-producing heads (echo/printf/ls/...) and unknown
+          // heads still flag: `cat $(echo .env)` feeds the name to a dump verb.
+          if (NON_CONTENT_HEADS.test(segHead)) continue;
+          if (/^(ssh|scp|sftp)$/.test(segHead)) {
+            segTokens.forEach((rawTok, ti) => {
+              const w = stripQuotes(rawTok);
+              if (w === '-i') skip.add(ti + 1);
+              else if (/^-i.+/.test(w)) skip.add(ti);
+              // The remote command string is scanned as a nested command by
+              // the recursive pass; as a whole word it is not a path.
+              else if (/\s/.test(w)) skip.add(ti);
+            });
           }
           segTokens.forEach((rawTok, ti) => {
             if (skip.has(ti)) return;
@@ -915,7 +999,9 @@ async function evaluate({ rawInput, projectRoot, env }) {
         const isPatternVerb = PATTERN_VERBS.has(headBase);
         const patternIdx = isPatternVerb ? patternOperandIndex(tokens, headIdx) : -1;
         const regexpIdx = isPatternVerb ? regexpOperandIndexes(tokens, headIdx) : new Set();
-        const countOnly = isPatternVerb && isCountOnlyGrep(tokens, headIdx);
+        const countOnly = isPatternVerb && (isCountOnlyGrep(tokens, headIdx)
+          || (PATTERN_VERBS.has(headBase)
+            && (stripperFollows(segments, seps, si) || isKeyNameOnlyGrep(tokens, headIdx))));
         for (let k = headIdx + 1; k < tokens.length; k += 1) {
           if (k === patternIdx || regexpIdx.has(k) || countOnly) continue;
           const token = tokens[k];
