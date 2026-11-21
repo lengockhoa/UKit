@@ -194,6 +194,12 @@ describe('R8-6/R8-7 restrictions and reclassification', () => {
     'Must keep API stable',
     "don't forget to add tests",
     'never use var, rewrite utils.js',
+    // re-review: order verbs outside any allow-list, with then/but/afterwards/rồi
+    'do not delete files, then refactor auth',
+    'never touch prod and then deploy to staging',
+    "don't edit config, afterwards refactor auth",
+    'đừng xóa file, rồi refactor auth',
+    'do not delete files, but refactor auth',
   ])('R8-6 review: "%s" keeps a task and blocks isComplete', (text) => {
     const g = createGraph();
     g.applyPrompt({ promptId: 'P-1', text });
