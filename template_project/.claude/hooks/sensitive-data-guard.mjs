@@ -705,59 +705,12 @@ async function evaluate({ rawInput, projectRoot, env }) {
   const segmentWords = (segments, i) => (i < segments.length
     ? splitShellWords(String(segments[i]).trim()).filter((t) => stripQuotes(t) !== '')
     : []);
-  // Value-stripping stage: after it only KEY NAMES of `KEY=value` lines remain.
-  // Lines WITHOUT `=` (private-key bodies, JSON, multi-line values) must be
-  // suppressed too, so only the suppressing forms count:
-  // `cut -s -d= -f1` (-s drops undelimited lines) and `sed -n 's/=.*/<repl>/p'`
-  // (-n + p prints only substituted lines; the replacement has no
-  // `&`/backslash/delimiter so no value can be re-emitted). Plain
-  // `cut -d= -f1` / `sed 's/=.*//'` pass `=`-less lines through unchanged and
-  // are NOT strippers. Any other sed script, field list, or extra operand
-  // (a file) is not a stripper.
-  const isValueStripper = (words) => {
-    if (!words.length) return false;
-    const base = cleanPathToken(words[0]).replace(/^.*\//, '');
-    const args = words.slice(1).map((w) => stripQuotes(w));
-    if (base === 'cut') {
-      let delim = null;
-      let fields = null;
-      let onlyDelimited = false;
-      for (let k = 0; k < args.length; k += 1) {
-        const a = args[k];
-        if (a === '-s' || a === '--only-delimited') onlyDelimited = true;
-        else if (a === '-d' && delim === null) { delim = args[k + 1]; k += 1; }
-        else if (/^-d.$/.test(a) && delim === null) delim = a.slice(2);
-        else if (/^--delimiter=.$/.test(a) && delim === null) delim = a.slice(12);
-        else if (a === '-f' && fields === null) { fields = args[k + 1]; k += 1; }
-        else if (/^-f\d+$/.test(a) && fields === null) fields = a.slice(2);
-        else return false;
-      }
-      return onlyDelimited && delim === '=' && fields === '1';
-    }
-    if (base === 'sed') {
-      const flagWords = args.filter((a) => /^-[Eren]+$/.test(a));
-      const scripts = args.filter((a) => !/^-[Eren]+$/.test(a));
-      if (scripts.length !== 1 || scripts.length + flagWords.length !== args.length) return false;
-      if (!flagWords.some((a) => a.includes('n'))) return false;
-      const sc = scripts[0];
-      if (!/^s[\/|#,]=\.\*/.test(sc)) return false;
-      const d = sc[1];
-      if (sc[5] !== d) return false;
-      let rest = sc.slice(6);
-      const flags = /[gp]*$/.exec(rest)[0];
-      if (!/^(p|gp|pg)$/.test(flags)) return false;
-      rest = rest.slice(0, rest.length - flags.length);
-      if (!rest.endsWith(d)) return false;
-      const repl = rest.slice(0, -1);
-      return !/[&\\\n]/.test(repl) && !repl.includes(d);
-    }
-    return false;
-  };
-  const stripperFollows = (segments, seps, si) => seps[si] === '|' && isValueStripper(segmentWords(segments, si + 1));
-  // `grep -oE '^[A-Z_]*TEST[A-Z_]*=' .env`: with -o the output is only the
-  // matched text. Provably key-name-only when the regexp ends with a literal
-  // `=`, has no other `=`, and has no construct that can cross it (`.`,
-  // negated class, alternation, backslash escapes, -P/-e/-f/-v/context flags).
+  // `grep -o 'KEY=' .env`: with -o the output is only the matched text, and a
+  // LITERAL pattern can only ever print itself. No regexp/class form and no
+  // downstream "stripper" (`cut -s -d= -f1`, `sed -n 's/=.*//p'`) is exempt:
+  // continuation lines of a multi-line value (PEM/base64 body) contain `=` as
+  // padding, so any `…=` match or pre-`=` prefix can print value text
+  // (independent review of the 3.5.19 candidate, three rounds).
   const isKeyNameOnlyGrep = (tokens, verbIdx) => {
     const words = tokens.slice(verbIdx + 1).map((w) => stripQuotes(w));
     let sawO = false;
@@ -766,38 +719,11 @@ async function evaluate({ rawInput, projectRoot, env }) {
     // so EVERY dash word is validated, not only those before the pattern.
     for (const w of words) {
       if (w.startsWith('-')) {
-        if (!/^-[oEirnHhsI]+$/.test(w)) return false;
+        if (!/^-[oEFirnHhsIw]+$/.test(w)) return false;
         if (w.includes('o')) sawO = true;
       } else if (pattern === null) pattern = w;
     }
-    if (!sawO || pattern === null || !pattern.endsWith('=')) return false;
-    // A plain literal (`KEY=`) only ever prints that literal text.
-    if (/^\^?[A-Za-z0-9_]+=$/.test(pattern)) return true;
-    // Any regexp body must be ANCHORED at line start (`^`): with -o an
-    // unanchored class like `[A-Za-z0-9+/]+=` also matches the tail of a
-    // base64 value (`…UA=`). Anchored, and unable to match `=`, the match ends
-    // at the FIRST `=` — the key name — and `^` cannot match again mid-line.
-    if (!pattern.startsWith('^')) return false;
-    const body = pattern.slice(1, -1);
-    if (/[=.\\^$]/.test(body) || body.includes('[^') || body.includes('[:') || /\(\?/.test(body)) return false;
-    // A top-level `|` (`^A|B=`) leaves the second branch unanchored.
-    let depth = 0;
-    let inClass = false;
-    for (const ch of body) {
-      if (inClass) { if (ch === ']') inClass = false; continue; }
-      if (ch === '[') inClass = true;
-      else if (ch === '(') depth += 1;
-      else if (ch === ')') { depth -= 1; if (depth < 0) return false; }
-      else if (ch === '|' && depth === 0) return false;
-    }
-    if (depth !== 0 || inClass) return false;
-    // A bracket range spanning 0x3D ('=') could match '=' itself.
-    for (const cls of body.matchAll(/\[([^\]]*)\]/g)) {
-      for (const r of cls[1].matchAll(/(.)-(.)/g)) {
-        if (r[1].charCodeAt(0) <= 0x3d && r[2].charCodeAt(0) >= 0x3d) return false;
-      }
-    }
-    return true;
+    return sawO && pattern !== null && /^\^?[A-Za-z0-9_]+=$/.test(pattern);
   };
   const envPipedToCountGrep = (segments, seps, si) => {
     if (seps[si] !== '|' || si + 1 >= segments.length) return false;
@@ -805,7 +731,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
     if (!next.length) return false;
     const nextHead = cleanPathToken(next[0]).replace(/^.*\//, '');
     if (!PATTERN_VERBS.has(nextHead)) return false;
-    return isCountOnlyGrep(next, 0) || stripperFollows(segments, seps, si + 1);
+    return isCountOnlyGrep(next, 0);
   };
 
   const NON_CONTENT_HEADS = /^(shasum|sha\d*sum|md5sum|md5|cksum|b2sum|stat|wc|test|\[)$/;
@@ -840,7 +766,9 @@ async function evaluate({ rawInput, projectRoot, env }) {
           // content; ssh/scp `-i` only authenticates. Their path operands are
           // not reads. Name-producing heads (echo/printf/ls/...) and unknown
           // heads still flag: `cat $(echo .env)` feeds the name to a dump verb.
-          if (NON_CONTENT_HEADS.test(segHead)) continue;
+          // `wc --files0-from FILE` reads FILE as a name list and echoes its
+          // lines in error messages — that is a content read.
+          if (NON_CONTENT_HEADS.test(segHead) && !segTokens.some((t) => /^--files0-from/.test(stripQuotes(t)))) continue;
           if (/^(ssh|scp|sftp)$/.test(segHead)) {
             segTokens.forEach((rawTok, ti) => {
               const w = stripQuotes(rawTok);
@@ -853,7 +781,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
           }
           segTokens.forEach((rawTok, ti) => {
             if (skip.has(ti)) return;
-            const cleaned = cleanPathToken(rawTok);
+            const files0 = /^--files0-from=(.+)$/.exec(stripQuotes(rawTok));
+            const cleaned = cleanPathToken(files0 ? files0[1] : rawTok);
             const kind = classifySecretFile(cleaned);
             if (!kind || pathAllowed(cleaned)) return;
             if (segHead === 'jq' && /^\.env\./.test(cleaned)) {
@@ -1030,10 +959,9 @@ async function evaluate({ rawInput, projectRoot, env }) {
         const patternIdx = isPatternVerb ? patternOperandIndex(tokens, headIdx) : -1;
         const regexpIdx = isPatternVerb ? regexpOperandIndexes(tokens, headIdx) : new Set();
         const countOnly = isPatternVerb && isCountOnlyGrep(tokens, headIdx);
-        // Key-name-only output is meaningful for `KEY=value` dotenv files only:
-        // key/credential files (PEM bodies, JSON) stay blocked regardless.
-        const keyNamesOnly = !countOnly && isPatternVerb
-          && (stripperFollows(segments, seps, si) || isKeyNameOnlyGrep(tokens, headIdx));
+        // Literal key-name output is exempt for dotenv files only:
+        // key/credential files stay blocked regardless.
+        const keyNamesOnly = !countOnly && isPatternVerb && isKeyNameOnlyGrep(tokens, headIdx);
         for (let k = headIdx + 1; k < tokens.length; k += 1) {
           if (k === patternIdx || regexpIdx.has(k) || countOnly) continue;
           if (keyNamesOnly && classifySecretFile(cleanPathToken(tokens[k])) === 'dotenv/secret env file') continue;

@@ -6,12 +6,10 @@ All notable changes to UKit are documented here.
 
 Field-telemetry fix round 5 and faster batched test runs.
 
-- **Secret guard false positives (R5-1..R5-4).** Key-name-only shapes are now allowed:
-  - grep on `.env` piped straight into a suppressing stripper: `cut -s -d= -f1` or `sed -n 's/=.*/…/p'` (lines without `=` are dropped, so multi-line values never print);
-  - `grep -o 'KEY=' .env` and line-anchored `grep -oE '^[A-Z_]*=' .env` (unanchored classes such as `[A-Za-z0-9+/]+=` stay blocked because they match the tail of base64 values; every option is validated, including ones after the pattern such as `-e`/`-f`);
-  - `env | grep X | sed -n 's/=.*//p'`.
-  - The key-name exemption covers dotenv files only; SSH keys, credential JSON and `.aws/credentials` stay blocked even behind a stripper. Plain `cut -d= -f1` / `sed 's/=.*//'` (which pass `=`-less lines through) stay blocked.
-  - Inside `$()`, digest and metadata verbs (`shasum`, `sha*sum`, `md5sum`, `stat`, `wc`, `test`) and the `ssh`/`scp`/`sftp -i` identity operand no longer count as reads.
+- **Secret guard false positives (R5-1..R5-4).**
+  - `grep -o 'KEY=' .env` (a literal key name, optionally `^`-anchored) is allowed: it can only print that literal. Every grep option is validated, including ones after the pattern (`-e`/`-f`/`-P`).
+  - Pipes that try to strip values (`| cut -d= -f1`, `| sed 's/=.*//'`, with or without `-s`/`-n …p`) and regexp classes (`grep -oE '^[A-Z_]*='`) stay blocked. Independent review showed continuation lines of a multi-line value (PEM/base64) carry `=` padding, so these forms can print value text.
+  - Inside `$()`, digest and metadata verbs (`shasum`, `sha*sum`, `md5sum`, `stat`, `wc`, `test`) and the `ssh`/`scp`/`sftp -i` identity operand no longer count as reads. `wc --files0-from FILE` (either form) is a read and stays blocked.
   - Anything that could still print a value stays blocked: an intermediate `tee`, other sed scripts, `cut -f2`, and name producers such as `cat $(echo .env)`.
 - **Loop-breaker (R5-5).** A commit (git HEAD change) now counts as progress. The refused-stop count and its grammar are correct ("1 consecutive time").
 - **Shell watch (R5-8).** Never reports or kills a shell owned by another live Claude Code, Codex or omp session.
