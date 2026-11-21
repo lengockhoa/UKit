@@ -200,12 +200,30 @@ describe('R8-6/R8-7 restrictions and reclassification', () => {
     "don't edit config, afterwards refactor auth",
     'đừng xóa file, rồi refactor auth',
     'do not delete files, but refactor auth',
+    // re-review 2: connectors without punctuation
+    'never push to main but open a PR',
+    'đừng xóa file nhưng hãy thêm test',
+    'do not edit config afterwards refactor auth',
+    'do not delete files however refactor auth',
+    'do not touch prod but deploy to staging',
   ])('R8-6 review: "%s" keeps a task and blocks isComplete', (text) => {
     const g = createGraph();
     g.applyPrompt({ promptId: 'P-1', text });
     expect(Object.keys(g.state.tasks).length).toBeGreaterThan(0);
     expect(g.isComplete().complete).toBe(false);
     expect(g.reclassifyLive()).toBe(0);
+  });
+
+  it.each([
+    'do not delete files, do not touch prod',
+    'đừng xóa file và đừng sửa config',
+    'never commit secrets',
+    'không được xóa dữ liệu',
+  ])('R8-6 review: pure prohibition "%s" mints no task', (text) => {
+    const g = createGraph();
+    g.applyPrompt({ promptId: 'P-1', text });
+    expect(Object.keys(g.state.tasks)).toEqual([]);
+    expect(g.isComplete().complete).toBe(true);
   });
 
   it('R8-7 review: loadGraph never cancels a stored constraint-phrased work order', async () => {

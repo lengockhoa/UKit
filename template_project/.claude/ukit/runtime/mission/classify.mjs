@@ -49,7 +49,7 @@ export function overlapScore(a, b) {
 }
 
 const RE = {
-  question: /^(?:what|how|why|where|when|which|who|whom|is|are|was|were|does|do|did|can|could|should|would|will|la gi|tai sao|nhu the nao|o dau|bao nhieu|co phai|lam sao)\b|\?\s*$/,
+  question: /^(?:what|how|why|where|when|which|who|whom|is|are|was|were|does|do(?!\s+not\b)|did|can|could|should|would|will|la gi|tai sao|nhu the nao|o dau|bao nhieu|co phai|lam sao)\b|\?\s*$/,
   // R6-2: Vietnamese status questions rarely end with '?' — a trailing question particle marks them.
   viQuestionTail: /\b(?:chua|khong|ko|nhi|chua nhi|duoc chua|phai khong)\s*[?!.]*$/,
   // Accent-bearing tail particles are tested on the unfolded text: folded "chu"/"ha"/"a" collide with chủ/hạ/a (English article).
@@ -117,13 +117,15 @@ function kindOf(segment) {
 // ("you must implement login", "phải thêm nút") is a work order and keeps its task; a prohibition that
 // also carries a positive order ("never use var, rewrite utils.js", "don't forget to add tests") is work too.
 const FORGET_RE = /\b(?:forget|quen)\b/;
+// Wider than CLAUSE_SPLIT (shared with the question logic): contrast/sequence connectors also start a new order.
+const RESTRICTION_SPLIT = /\s*[,;!]\s*|\s*[.:](?=\s|$)\s*|\s+(?:va|roi|and|then|thi|sau do|but|however|instead|afterwards|after that|nhung|tuy nhien|thay vao do|sau khi|sau day|ma|con|plus)\s+/;
 export function isRestrictionReq(kind, text) {
   try {
     if (kind === 'question') return true;
     if (kind !== 'prohibition') return false;
     const f = foldIntent(String(text ?? ''));
     if (FORGET_RE.test(f)) return false;
-    const clauses = f.split(CLAUSE_SPLIT).map((c) => c.trim()).filter(Boolean);
+    const clauses = f.split(RESTRICTION_SPLIT).map((c) => c.trim()).filter(Boolean);
     // Pure only when EVERY clause is itself a prohibition: any clause without one ("…, then refactor auth",
     // "…, but deploy") is a positive order, whatever its verb, so the requirement stays work.
     return clauses.length > 0 && clauses.every((c) => RE.prohibition.test(c) || isProhibition(c, c));
