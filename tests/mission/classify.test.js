@@ -137,3 +137,26 @@ describe('Vietnamese tail-particle questions (not requirements)', () => {
     expect(live).toHaveLength(1);
   });
 });
+
+describe('R8 classifier field fixes', () => {
+  const kind = (t) => extractRequirements(t).requirements[0].kind;
+  it.each([
+    'vậy còn vấn đề test cũng đã fix rồi chứ',
+    'bug đó đã fix rồi phải không',
+    'sau vài vòng giờ có thấy bớt bug chưa',
+  ])('R8-4/5: status question stays a question: %s', (t) => { expect(kind(t)).toBe('question'); });
+  it.each([
+    'Fix lỗi đăng nhập đi chứ',
+    'tạo file config đi hả',
+    'Refactor lại hàm này đi chứ',
+  ])('R8-4: imperative with tail particle is not a question: %s', (t) => { expect(kind(t)).not.toBe('question'); });
+  it.each([
+    'cảm ơn, làm tiếp phần export',
+    'kết quả cần đúng nhé',
+  ])('R8-5: folding collision is not a prohibition: %s', (t) => {
+    expect(extractRequirements(t).prohibitions).toEqual([]);
+  });
+  it.each([
+    'cấm xóa file này', 'đừng xóa file này', 'không được xoá file này', 'khong duoc xoa', 'dung xoa file',
+  ])('R8-5: real prohibition still detected: %s', (t) => { expect(kind(t)).toBe('prohibition'); });
+});

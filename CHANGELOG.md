@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.22 - 2026-11-21
+
+Field-telemetry round 8.
+
+- **Loops and tests before the runner no longer mask it (R8-1).** `for f in a b; do cp ...; done; yarn vitest run t.js` and `[ -d node_modules ] && yarn vitest run t.js` are proven: the runner's status is the command's status. Masking is kept when the runner sits inside the loop or a later segment (`| tail`) masks it, and that segment is named as the masker.
+- **Suggested rerun never turns a pass into a failure (R8-2).** `set -o pipefail; runner | ...` is suggested only when every consumer always exits 0 (tail, head, cut, sed, wc, cat, tee, sort, uniq); for `grep` and anything else the bare runner is suggested.
+- **Read-only turns are not blocked by the mission gate (R8-3).** The completion gate's read-only release (`no-mutation-order` and similar) now reaches the mission gate, and a latest user prompt classified as a question makes it advise instead of block, so the loop-breaker no longer escalates on question turns.
+- **"đã fix rồi chứ / phải không" are questions (R8-4).** A clause with an accented tail particle is a question unless some clause starts with an imperative; "Fix lỗi đăng nhập đi chứ" and "tạo file config đi hả" stay orders.
+- **Folding collisions fixed (R8-5).** cảm/cấm, đúng/đừng and thấy/thay are told apart on the accented text: "cảm ơn, làm tiếp" and "kết quả cần đúng nhé" are not prohibitions, "có thấy bớt bug chưa" is a question. Fully unaccented "dung xoa file" / "cam xoa" keep reading as prohibitions (no accent to disambiguate); "cam on" does not.
+- **Prohibitions and constraints are restrictions only (R8-6).** They mint no task or acceptance criterion and are excluded from the mission gate's live set and `isComplete`, so the gate no longer demands evidence for them forever.
+- **Older-version requirements are re-checked on load (R8-7).** `loadGraph` and the mission gate re-run the current classifier on live requirements; those now question/prohibition/constraint stop counting and their open tasks are cancelled (history kept). Idempotent, never throws.
+
 ## 3.5.21 - 2026-11-21
 
 Field-telemetry round 7 (transcripts since 3.5.19).

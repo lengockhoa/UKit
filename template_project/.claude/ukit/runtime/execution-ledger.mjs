@@ -1067,7 +1067,21 @@ function maskedVerificationStage(command, depth = 0, options = {}) {
     // turn the status of an earlier runner into PASS, even when it prints that status.
     if (sawRunner && units[i - 1]?.separator === ';' && !/^[)}]+$/.test(plain)) return hit(unit.text);
     // Command position only: `vitest -t case` is an argument, not a loop.
-    if (/^(?:\[|(?:for|while|until|case|function|done|test|coproc|setsid)\b)/.test(plain)) return hit(unit.text);
+    if (/^(?:\[|(?:for|while|until|case|function|done|test|coproc|setsid)\b)/.test(plain)) {
+      // R8-1: a test or a loop that finishes BEFORE any runner cannot change the runner's status.
+      // Masking stays when the runner sits inside the loop (condition or body) or the loop never closes.
+      let benign = false;
+      if (!sawRunner) {
+        if (/^(?:\[|test\b)/.test(plain)) benign = true;
+        else if (/^done\b/.test(plain)) benign = true;
+        else if (/^(?:for|while|until)\b/.test(plain)) {
+          const end = units.findIndex((u, k) => k > i && /^done\b/.test(maskQuotedLiterals(u.text)));
+          benign = end > i && !units.slice(i, end).some((u) => isVerificationCommand(u.text.replace(/^(?:while|until|do|then)\s+/, '')));
+        }
+      }
+      if (!benign || unit.separator === '||' || unit.separator === '&') return hit(unit.text);
+      continue;
+    }
     // A later `exit 0`/`true`/`:` replaces the runner's status; a leading `!` inverts it.
     if (sawRunner && /^(?:exit\s+0|true|:)$/.test(plain)) return hit(unit.text);
     if (/^!\s/.test(plain) && (i === attestedIdx || isVerificationCommand(unit.text))) return hit(unit.text);
@@ -1386,7 +1400,14 @@ function provableRerunCommand(command) {
     if (!stage) return null;
     const candidates = [];
     // Pipe without pipefail: the same command keeps its output filter and gains the runner's status.
-    if (detail.runner && stage === detail.runner) candidates.push(`set -o pipefail; ${original}`);
+    // R8-2: only consumers that always exit 0 are safe to pair with pipefail; `grep` exits 1 on no match,
+    // so pipefail would turn a pass into a failure. Anything else falls through to the bare runner.
+    const alwaysZero = (() => {
+      const rest = original.slice(original.indexOf(detail.runner || '') + (detail.runner || '').length);
+      const consumers = rest.split(/\|&?/).slice(1).map((c) => c.trim().split(/\s+/)[0]);
+      return consumers.length > 0 && consumers.every((c) => /^(?:tail|head|cut|sed|wc|cat|tee|sort|uniq)$/.test(c));
+    })();
+    if (detail.runner && stage === detail.runner && alwaysZero) candidates.push(`set -o pipefail; ${original}`);
     // Sequential consumer / status echo: the command up to and including the runner is the proof.
     // The leading part (`cd pkg &&`, env assignments) is kept — the bare runner would run elsewhere.
     const at = detail.runner ? original.indexOf(detail.runner) : -1;
@@ -6116,6 +6137,8 @@ async function runEvaluateStop() {
       ...(result.outcome === 'blocked' || result.outcome === 'handback' ? { outcome: 'blocked', complete: false } : {}),
       // R6-1: a WAIT release names the pending job/agent so later Stop lanes (mission gate) honour it.
       ...(result.wait === true && result.waitingOn ? { outcome: 'waiting', complete: false, waitingOn: result.waitingOn } : {}),
+      // R8-3: a read-only / no-mutation release names its valve so the mission gate advises instead of blocking.
+      ...(typeof result.gateRelease === 'string' && /no-mutation|planning-only/.test(result.gateRelease) ? { gateRelease: result.gateRelease } : {}),
     });
     return;
   }

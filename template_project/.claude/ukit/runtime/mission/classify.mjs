@@ -17,6 +17,16 @@ export function foldText(s) {
   return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 }
 
+// R8-5: tone-bearing words whose folded form collides with a command word (cảm/cấm, đúng/đừng,
+// thấy/thay, đối/đổi, dùng/dung, lắm/lam). Rename them on the accented NFC text BEFORE folding so
+// the intent regexes never see the colliding spelling; fully unaccented input is untouched.
+const COLLISIONS = [[/cảm/gu, 'caam'], [/đúng/gu, 'duung'], [/thấy/gu, 'thaay'], [/đối/gu, 'dooi'], [/dùng/gu, 'duung'], [/lắm/gu, 'laam']];
+export function foldIntent(s) {
+  let t = String(s ?? '').normalize('NFC').toLowerCase();
+  for (const [re, to] of COLLISIONS) t = t.replace(re, to);
+  return foldText(t);
+}
+
 const STOP = new Set(('a an the to of in on for and or with is are be it this that these those at by from as into our my your their ' +
   'please also include plus new all some any can could should would will do does did how what why when where which who ' +
   'fix bug add implement change update make create build thay vi doi them sua tao lam cho cua va la co khong duoc cac nhung mot ' +
@@ -52,11 +62,21 @@ const RE = {
   extend: /\b(?:also|include|including|plus|additionally|as well|in addition|them|cung|bao gom|nua)\b/,
   edit: /\b(?:update|modify|change|edit|refine|improve|adjust|sua|cap nhat|chinh)\b/,
   priority: /\b(?:urgent|asap|critical|highest priority|high priority|top priority|priority|first|uu tien|gap|truoc tien)\b/,
-  prohibition: /\b(?:khong duoc|dung\b|cam|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b/,
+  prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b/,
   constraint: /\b(?:must|always|only|should|required?|phai|chi|bat buoc|need to|needs to)\b/,
   test: /\b(?:tests?|testing|coverage|spec|specs|e2e|kiem thu|unit)\b/,
   ui: /\b(?:ui|ux|design|layout|css|style|styling|theme|giao dien|screen|page|component)\b/,
 };
+
+// R8-5: cấm / đừng are matched on the accented text. Fully unaccented input ("dung xoa file", "cam xoa")
+// has no accent to disambiguate, so it keeps the legacy reading (prohibition), except the common "cam on" (thanks).
+const PROHIBIT_ACCENTED = /(?:^|[^\p{L}])(?:cấm|đừng)(?![\p{L}])/u;
+function isProhibition(segment, f) {
+  if (RE.prohibition.test(f)) return true;
+  const raw = String(segment).normalize('NFC').toLowerCase();
+  if (PROHIBIT_ACCENTED.test(raw)) return true;
+  return raw === f && /\b(?:dung|cam(?! on\b))\b/.test(f);
+}
 
 const FILE_RE = /(?:[\w@.-]+\/)+[\w@.-]+|\b[\w-]+\.(?:mjs|cjs|js|jsx|ts|tsx|json|md|css|scss|html|py|sh|yml|yaml|go|rs|java|sql)\b/g;
 
@@ -76,15 +96,26 @@ function isStatusQuestion(f) {
 }
 
 function kindOf(segment) {
-  const f = foldText(segment);
+  const f = foldIntent(segment);
   if (isStatusQuestion(f)) return 'question';
-  if ((RE.question.test(f) || RE.viQuestionTail.test(f) || RE.viQuestionTailRaw.test(String(segment).normalize('NFC').toLowerCase())) && !RE.imperative.test(f)) return 'question';
-  if (RE.prohibition.test(f)) return 'prohibition';
+  const raw = String(segment).normalize('NFC').toLowerCase();
+  if ((RE.question.test(f) || RE.viQuestionTail.test(f)) && !RE.imperative.test(f)) return 'question';
+  // R8-4: an accented tail particle ("... đã fix rồi chứ") is a question unless some clause STARTS with an order.
+  if (RE.viQuestionTailRaw.test(raw)) {
+    const clauses = f.split(CLAUSE_SPLIT).map((c) => c.trim()).filter(Boolean);
+    if (!clauses.some((c) => IMPERATIVE_START.test(c))) return 'question';
+  }
+  if (isProhibition(segment, f)) return 'prohibition';
   if (RE.defect.test(f)) return 'defect';
   if (RE.test.test(f)) return 'test';
   if (RE.ui.test(f)) return 'ui';
   if (RE.constraint.test(f)) return 'constraint';
   return 'feature';
+}
+
+/** Current classifier verdict for one requirement text (used to re-check requirements stored by an older version). */
+export function classifyKind(text) {
+  try { return kindOf(String(text ?? '')); } catch { return 'feature'; }
 }
 
 function splitSegments(text) {
@@ -135,7 +166,7 @@ export function classifyPrompt({ text, requirements = [], origin = 'user' } = {}
   try {
     if (origin === 'system') return { relation: null, extracted: null };
     const extracted = extractRequirements(text);
-    const f = foldText(text);
+    const f = foldIntent(text);
     const live = (Array.isArray(requirements) ? requirements : []).filter((r) => r && (r.status === 'active' || r.status === 'conflict' || !r.status)
       && r.kind !== 'question');
     const ranked = rank(text, live);

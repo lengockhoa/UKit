@@ -28,7 +28,7 @@
 //   edges() -> all edges incl. derived IMPLEMENTS (task->req, from task.reqIds) and VERIFIED_BY (task->ac)
 //   snapshot() -> {v,rev,lastSeq,counters,reqs,tasks,acs,edges,workstreams} open items only; closedItems() -> archive candidates
 //   drainEvents() -> pending events (used by persistGraph)
-import { classifyPrompt } from './classify.mjs';
+import { classifyKind, classifyPrompt } from './classify.mjs';
 import {
   appendEvent, appendJsonlSync, missionDir, readEvents, readSnapshot, writeSnapshot,
 } from './store.mjs';
@@ -41,7 +41,9 @@ const READY_FROM = new Set(['pending', 'ready', 'invalidated']);
 const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit']);
 const BIND_LRU = 2000;
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
-const live = (r) => r && (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question';
+// R8-6: prohibitions/constraints are restrictions (checkpoint `restrictions`), never work to verify.
+const RESTRICTION_KINDS = new Set(['question', 'prohibition', 'constraint']);
+const live = (r) => r && (r.status === 'active' || r.status === 'conflict') && !RESTRICTION_KINDS.has(r.kind);
 
 function pathsOverlap(a, b) {
   const x = String(a).replace(/\/+$/, '');
@@ -103,6 +105,26 @@ export function createGraph(snap) {
     state: s,
     apply: (kind, data) => { try { reduce(kind, data); } catch { /* ignore malformed replay event */ } },
     drainEvents: () => pending.splice(0),
+
+    // R8-7: requirements stored by an older classifier are re-checked against the current one. A live
+    // requirement that is now a question/prohibition/constraint stops counting and its open tasks are
+    // cancelled (history kept, nothing deleted). Idempotent (a changed kind is skipped next time); never throws.
+    reclassifyLive() {
+      let n = 0;
+      try {
+        for (const r of Object.values(s.reqs)) {
+          if (!r || (r.status !== 'active' && r.status !== 'conflict') || RESTRICTION_KINDS.has(r.kind)) continue;
+          const next = classifyKind(r.text);
+          if (!RESTRICTION_KINDS.has(next)) continue;
+          emit('req.update', { id: r.id, patch: { kind: next, reclassifiedFrom: r.kind } });
+          for (const t of [...(reqTasks.get(r.id) || [])].map((id) => s.tasks[id]).filter(Boolean)) {
+            if (t.status !== 'verified' && t.status !== 'cancelled') emit('task.update', { id: t.id, patch: { status: 'cancelled', ts: Date.now() } });
+          }
+          n += 1;
+        }
+      } catch { /* best-effort */ }
+      return n;
+    },
 
     addWorkstream(title) { const id = `W-${s.counters.W + 1}`; emit('ws.add', { ws: { id, title: String(title).slice(0, 80) } }); return id; },
     addRequirement({ promptId, text, kind = 'feature', priority = 'normal', workstream, parent, scope } = {}) {
@@ -261,7 +283,7 @@ export function createGraph(snap) {
           const req = g.addRequirement({ promptId: pid, text: c.text, kind, priority: c.priority, workstream: ws, parent });
           if (!req) continue;
           reqIds.push(req.id);
-          if (kind === 'question') { reduce('req.update', { id: req.id, patch: { status: 'active' } }); continue; }
+          if (RESTRICTION_KINDS.has(kind)) { reduce('req.update', { id: req.id, patch: { status: 'active' } }); continue; }
           const task = g.addTask({ reqIds: [req.id], title: c.text, workstream: ws, paths: c.files });
           const ac = task && g.addAc({ taskId: task.id, reqId: req.id });
           if (task) taskIds.push(task.id);
@@ -354,6 +376,7 @@ export async function loadGraph({ projectRoot, missionId } = {}) {
     const events = readEvents(projectRoot, missionId, g.state.lastSeq);
     for (const e of events) if (e.kind !== 'prompt' && e.data) { g.apply(e.kind, e.data); g.state.lastSeq = Math.max(g.state.lastSeq, e.seq); }
     for (const e of events) g.state.lastSeq = Math.max(g.state.lastSeq, e.seq);
+    g.reclassifyLive();
     return g;
   } catch { return createGraph(); }
 }

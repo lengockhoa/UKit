@@ -249,6 +249,7 @@ export function normalizeEvaluatorStdout(stdout) {
       ...(parsed.outcome === 'blocked' && parsed.complete === false ? { outcome: 'blocked', complete: false } : {}),
       ...(parsed.outcome === 'waiting' && parsed.complete === false && typeof parsed.waitingOn === 'string' && parsed.waitingOn
         ? { outcome: 'waiting', complete: false, waitingOn: parsed.waitingOn.slice(0, 80) } : {}),
+      ...(typeof parsed.gateRelease === 'string' && /^[a-z-]{1,40}$/.test(parsed.gateRelease) ? { gateRelease: parsed.gateRelease } : {}),
     };
   }
   // A message-less non-completion release (the finite handback was already delivered) is never a pass.
@@ -377,6 +378,8 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, ha
     policies,
     ...(completion?.outcome === 'blocked' && completion?.complete === false ? { blockedOutcome: true } : {}),
     ...(completion?.outcome === 'waiting' && completion?.waitingOn ? { waitingOn: completion.waitingOn } : {}),
+    // R8-3: the completion gate's read-only release reason reaches the mission gate (like waitingOn).
+    ...(typeof completion?.gateRelease === 'string' ? { gateRelease: completion.gateRelease } : {}),
   };
 }
 
@@ -3202,12 +3205,29 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     if (!mid) return merged;
     const gm = await import('./mission/graph.mjs');
     const g = await gm.loadGraph({ projectRoot, missionId: mid });
-    const live = (r) => (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question';
+    // R8-6/R8-7: questions, prohibitions and constraints are never work to verify; older-version kinds are re-checked.
+    try { g.reclassifyLive?.(); } catch { /* best-effort */ }
+    const live = (r) => (r.status === 'active' || r.status === 'conflict') && !['question', 'prohibition', 'constraint'].includes(r.kind);
     if (!Object.values(g.state.reqs).some(live)) return merged;
     // R6-1: the completion gate released this Stop as a WAIT on a pending host background job/agent.
     // Blocking cannot produce that result, so the mission gate releases too (advisory, no block budget).
     if (typeof merged.waitingOn === 'string' && merged.waitingOn) {
       return { ...merged, systemMessage: [merged.systemMessage, `[ukit-mission] waiting on ${merged.waitingOn}; the mission continues when its task-notification arrives (not completion).`].filter(Boolean).join('\n') };
+    }
+
+    // R8-3: a read-only turn (completion gate released a no-mutation stop, or the latest user prompt is a
+    // question) asked for an answer, not a change: advise, never block or count against the loop-breaker.
+    const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
+    let questionTurn = false;
+    try {
+      const lastUser = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' }).slice(-1)[0];
+      if (lastUser?.text) {
+        const cm = await import('./mission/classify.mjs');
+        questionTurn = cm.classifyPrompt({ text: lastUser.text, requirements: [] })?.relation?.type === 'question';
+      }
+    } catch { /* classification is advisory */ }
+    if (readOnlyRelease || questionTurn) {
+      return { ...merged, systemMessage: [merged.systemMessage, '[ukit-mission] read-only turn: no change was requested, so open mission items are not enforced on this stop (not completion).'].filter(Boolean).join('\n') };
     }
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.

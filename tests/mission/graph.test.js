@@ -172,3 +172,33 @@ describe('mission graph', () => {
     expect(s.reqs['R-2']).toBeDefined();
   });
 });
+
+describe('R8-6/R8-7 restrictions and reclassification', () => {
+  it('R8-6: prohibition/constraint mint no task/AC and never block isComplete', () => {
+    const g = createGraph();
+    g.applyPrompt({ promptId: 'P-1', text: 'Never touch src/core/a.js. Must keep API stable.' });
+    expect(Object.keys(g.state.tasks)).toEqual([]);
+    expect(Object.keys(g.state.acs)).toEqual([]);
+    expect(g.isComplete().complete).toBe(true);
+  });
+
+  it('R8-7: loadGraph cancels open tasks of a requirement the current classifier calls a question; idempotent', async () => {
+    const root = tmp();
+    const { missionId } = ensureMission({ projectRoot: root, sessionKey: 's' });
+    const g = createGraph();
+    const r = g.addRequirement({ promptId: 'P-1', text: 'bug đó đã fix rồi phải không', kind: 'defect' });
+    const t = g.addTask({ reqIds: [r.id], title: r.text });
+    g.addAc({ taskId: t.id, reqId: r.id });
+    await persistGraph(g, { projectRoot: root, missionId });
+    const g2 = await loadGraph({ projectRoot: root, missionId });
+    expect(g2.state.reqs[r.id].kind).toBe('question');
+    expect(g2.state.tasks[t.id].status).toBe('cancelled');
+    expect(g2.isComplete().complete).toBe(true);
+    expect(g2.reclassifyLive()).toBe(0);
+    await persistGraph(g2, { projectRoot: root, missionId });
+    const g3 = await loadGraph({ projectRoot: root, missionId });
+    // closed items are archived (history kept in graph-archive), never revived
+    expect(g3.state.tasks[t.id]?.status ?? 'cancelled').toBe('cancelled');
+    expect(g3.isComplete().complete).toBe(true);
+  });
+});

@@ -125,4 +125,33 @@ describe('evaluateMissionGate', () => {
     expect(await evaluateMissionGate({})).toBeUndefined();
     expect((await evaluateMissionGate({ merged: RELEASE, projectRoot: '/nonexistent/zzz' })).decision).toBeNull();
   });
+
+  it('R8-3: a no-mutation read-only release advises instead of blocking', async () => {
+    const c = await setup();
+    await withTask(c);
+    const out = await gate(c, { ...RELEASE, gateRelease: 'no-mutation-order' });
+    expect(out.decision).toBeNull();
+    expect(out.systemMessage).toMatch(/read-only turn/);
+  });
+  it('R8-3: a latest user prompt classified as question advises instead of blocking', async () => {
+    const c = await setup();
+    await withTask(c);
+    await feed(c, 'bug đó đã fix rồi phải không');
+    const out = await gate(c);
+    expect(out.decision).toBeNull();
+    expect(out.systemMessage).toMatch(/read-only turn/);
+  });
+  it('R8-3: the completion gate release reason survives the coordinator merge', async () => {
+    const { coordinateStopDecisions } = await import('../../template_project/.claude/ukit/runtime/stop-coordinator.mjs');
+    const m = coordinateStopDecisions({ completion: { kind: 'advisory', systemMessage: 'x', gateRelease: 'no-mutation-order' }, watchdog: { kind: 'complete' }, handoff: { kind: 'complete' } });
+    expect(m.gateRelease).toBe('no-mutation-order');
+  });
+  it('R8-7: the gate ignores requirements an older classifier stored as defects but are questions', async () => {
+    const c = await setup();
+    const g = await loadGraph(c);
+    const r = g.addRequirement({ promptId: 'P-1', text: 'bug đó đã fix rồi phải không', kind: 'defect' });
+    g.addTask({ reqIds: [r.id], title: r.text });
+    await persistGraph(g, c);
+    expect((await gate(c)).decision).toBeNull();
+  });
 });
