@@ -20,6 +20,12 @@ describe.each([['mirror', mirrorResolve], ['src', srcResolve]])('standing condit
   it.each([
     'fix the Save button',
     'fix bug trong quá trình login, login crashes on submit',
+    // review 3.5.21: the standing clause must not swallow a following defect
+    'fix bugs during login: crash on submit',
+    'fix bug while login fails',
+    'fix bug during login page rendering',
+    'fix bugs in the course of login 500 error',
+    'fix bug during checkout (payment broken)',
   ])('a real defect order still mints bug-fix: %s', async (text) => {
     expect((await resolve(args(text))).playbookId).toBe('bug-fix');
   });

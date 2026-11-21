@@ -59,7 +59,7 @@ const DEFECT_TRIGGER_RE = /\b(fix|bug|defect|broken|crash(?:es|ed)?|regression|n
 // A standing/conditional instruction ("fix bug trong quá trình code và test", "fix bugs during development")
 // names no defect: it is a working policy, not a defect order. Only a clause of this shape counts, and only
 // when no OTHER defect trigger remains once it is removed ("fix bug trong quá trình" + "login crashes" stays a defect).
-const STANDING_CONDITIONAL_RE = /\b(?:fix|sửa|sua)\s+(?:các\s+|cac\s+)?(?:bugs?|lỗi|loi)\s+(?:trong\s+(?:quá|qua)\s+(?:trình|trinh)|(?:during|while|as you|in the course of)\b)[^\n.,;!?]*/i;
+const STANDING_CONDITIONAL_RE = /\b(?:fix|sửa|sua)\s+(?:các\s+|cac\s+)?(?:bugs?|lỗi|loi)\s+(?:trong\s+(?:quá|qua)\s+(?:trình|trinh)|during|while|as you|in the course of)\s+(?:(?:the|your|my|mình|minh|của\s+bạn|cua\s+ban|code|coding|test|tests|testing|dev|development|implementation|implementing|build|building|làm|lam|viết|viet|chạy|chay|và|va|and|or|hoặc|hoac|work|working|it)\s*)+(?=$|[\n.,;!?])/i;
 function isStandingConditionalDefect(text) {
   const raw = String(text || '');
   return STANDING_CONDITIONAL_RE.test(raw) && !DEFECT_TRIGGER_RE.test(raw.replace(STANDING_CONDITIONAL_RE, ' '));
