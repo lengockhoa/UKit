@@ -7,9 +7,10 @@ All notable changes to UKit are documented here.
 Field-telemetry fix round 5 and faster batched test runs.
 
 - **Secret guard false positives (R5-1..R5-4).** Key-name-only shapes are now allowed:
-  - grep on `.env` piped straight into `cut -d= -f1` or `sed 's/=.*/…/'`;
-  - `grep -oE '^[A-Z_]*=' .env`;
-  - `env | grep X | sed 's/=.*//'`.
+  - grep on `.env` piped straight into a suppressing stripper: `cut -s -d= -f1` or `sed -n 's/=.*/…/p'` (lines without `=` are dropped, so multi-line values never print);
+  - `grep -oE '^[A-Z_]*=' .env` (every option is validated, including ones after the pattern such as `-e`/`-f`);
+  - `env | grep X | sed -n 's/=.*//p'`.
+  - The key-name exemption covers dotenv files only; SSH keys, credential JSON and `.aws/credentials` stay blocked even behind a stripper. Plain `cut -d= -f1` / `sed 's/=.*//'` (which pass `=`-less lines through) stay blocked.
   - Inside `$()`, digest and metadata verbs (`shasum`, `sha*sum`, `md5sum`, `stat`, `wc`, `test`) and the `ssh`/`scp`/`sftp -i` identity operand no longer count as reads.
   - Anything that could still print a value stays blocked: an intermediate `tee`, other sed scripts, `cut -f2`, and name producers such as `cat $(echo .env)`.
 - **Loop-breaker (R5-5).** A commit (git HEAD change) now counts as progress. The refused-stop count and its grammar are correct ("1 consecutive time").

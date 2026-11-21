@@ -95,6 +95,7 @@ Owner: ~10 bugs per round → root cause → GitHub check → fix → release �
 - R5-8 shell-watch flags another live session's wait loop and says "kill" (pid 94911, BAGuide deploy wait) — cross-session kill risk.
 - R5-9 run-core-batch.mjs:17 unmatched-file guard (round-5 queue).
 - R5-10 STATUS.md line 2 still "release in progress" for shipped 3.5.18.
+- Independent review (3.5.19 candidate 4f18aace) found 2 bypasses, fixed before ship: trailing `-e/-f` after the -o pattern; non-suppressing strippers passing `=`-less lines (PEM/JSON). Now only `cut -s` / `sed -n …p`, dotenv-only, every grep option validated.
 - Kept as true positives: `| tail -N` masked runners; sk-ant- shaped literals in heredocs (Anthropic shape never exempt).
 - Result: all 10 fixed (3.5.19). Replay sensitive 7 → 2 blocked (the 2 sk-ant true positives). Targeted 9+4 files GREEN.
 - Test-suite speed (owner: no test cut): 30.0 min / 156 serial batches; per-batch overhead ~0.9 s, so the cost was

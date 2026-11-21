@@ -706,9 +706,13 @@ async function evaluate({ rawInput, projectRoot, env }) {
     ? splitShellWords(String(segments[i]).trim()).filter((t) => stripQuotes(t) !== '')
     : []);
   // Value-stripping stage: after it only KEY NAMES of `KEY=value` lines remain.
-  // `cut -d= -f1` and a single `sed 's/=.*/<repl>/'` (replace from the first
-  // `=` to end of line; replacement has no `&`/backslash/delimiter so no value
-  // can be re-emitted). Any other sed script, field list, or extra operand
+  // Lines WITHOUT `=` (private-key bodies, JSON, multi-line values) must be
+  // suppressed too, so only the suppressing forms count:
+  // `cut -s -d= -f1` (-s drops undelimited lines) and `sed -n 's/=.*/<repl>/p'`
+  // (-n + p prints only substituted lines; the replacement has no
+  // `&`/backslash/delimiter so no value can be re-emitted). Plain
+  // `cut -d= -f1` / `sed 's/=.*//'` pass `=`-less lines through unchanged and
+  // are NOT strippers. Any other sed script, field list, or extra operand
   // (a file) is not a stripper.
   const isValueStripper = (words) => {
     if (!words.length) return false;
@@ -717,26 +721,32 @@ async function evaluate({ rawInput, projectRoot, env }) {
     if (base === 'cut') {
       let delim = null;
       let fields = null;
+      let onlyDelimited = false;
       for (let k = 0; k < args.length; k += 1) {
         const a = args[k];
-        if (a === '-d' && delim === null) { delim = args[k + 1]; k += 1; }
+        if (a === '-s' || a === '--only-delimited') onlyDelimited = true;
+        else if (a === '-d' && delim === null) { delim = args[k + 1]; k += 1; }
         else if (/^-d.$/.test(a) && delim === null) delim = a.slice(2);
         else if (/^--delimiter=.$/.test(a) && delim === null) delim = a.slice(12);
         else if (a === '-f' && fields === null) { fields = args[k + 1]; k += 1; }
         else if (/^-f\d+$/.test(a) && fields === null) fields = a.slice(2);
         else return false;
       }
-      return delim === '=' && fields === '1';
+      return onlyDelimited && delim === '=' && fields === '1';
     }
     if (base === 'sed') {
-      const scripts = args.filter((a) => !/^-[Ere]+$/.test(a));
-      if (scripts.length !== 1 || scripts.length + args.filter((a) => /^-[Ere]+$/.test(a)).length !== args.length) return false;
+      const flagWords = args.filter((a) => /^-[Eren]+$/.test(a));
+      const scripts = args.filter((a) => !/^-[Eren]+$/.test(a));
+      if (scripts.length !== 1 || scripts.length + flagWords.length !== args.length) return false;
+      if (!flagWords.some((a) => a.includes('n'))) return false;
       const sc = scripts[0];
       if (!/^s[\/|#,]=\.\*/.test(sc)) return false;
       const d = sc[1];
       if (sc[5] !== d) return false;
       let rest = sc.slice(6);
-      if (rest.endsWith(`${d}g`)) rest = rest.slice(0, -1);
+      const flags = /[gp]*$/.exec(rest)[0];
+      if (!/^(p|gp|pg)$/.test(flags)) return false;
+      rest = rest.slice(0, rest.length - flags.length);
       if (!rest.endsWith(d)) return false;
       const repl = rest.slice(0, -1);
       return !/[&\\\n]/.test(repl) && !repl.includes(d);
@@ -752,8 +762,10 @@ async function evaluate({ rawInput, projectRoot, env }) {
     const words = tokens.slice(verbIdx + 1).map((w) => stripQuotes(w));
     let sawO = false;
     let pattern = null;
+    // GNU grep permutes options after operands (`grep -o 'K=' .env -e '.*'`),
+    // so EVERY dash word is validated, not only those before the pattern.
     for (const w of words) {
-      if (pattern === null && w.startsWith('-')) {
+      if (w.startsWith('-')) {
         if (!/^-[oEirnHhsI]+$/.test(w)) return false;
         if (w.includes('o')) sawO = true;
       } else if (pattern === null) pattern = w;
@@ -999,11 +1011,14 @@ async function evaluate({ rawInput, projectRoot, env }) {
         const isPatternVerb = PATTERN_VERBS.has(headBase);
         const patternIdx = isPatternVerb ? patternOperandIndex(tokens, headIdx) : -1;
         const regexpIdx = isPatternVerb ? regexpOperandIndexes(tokens, headIdx) : new Set();
-        const countOnly = isPatternVerb && (isCountOnlyGrep(tokens, headIdx)
-          || (PATTERN_VERBS.has(headBase)
-            && (stripperFollows(segments, seps, si) || isKeyNameOnlyGrep(tokens, headIdx))));
+        const countOnly = isPatternVerb && isCountOnlyGrep(tokens, headIdx);
+        // Key-name-only output is meaningful for `KEY=value` dotenv files only:
+        // key/credential files (PEM bodies, JSON) stay blocked regardless.
+        const keyNamesOnly = !countOnly && isPatternVerb
+          && (stripperFollows(segments, seps, si) || isKeyNameOnlyGrep(tokens, headIdx));
         for (let k = headIdx + 1; k < tokens.length; k += 1) {
           if (k === patternIdx || regexpIdx.has(k) || countOnly) continue;
+          if (keyNamesOnly && classifySecretFile(cleanPathToken(tokens[k])) === 'dotenv/secret env file') continue;
           const token = tokens[k];
           // Attached pattern-file operand (`--file=.env`, `-f.env`) reads that
           // file: classify the value, not the whole flag word.

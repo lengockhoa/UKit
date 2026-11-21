@@ -533,12 +533,13 @@ describe('field-telemetry #4b', () => {
 // ---------------------------------------------------------------------------
 describe('field-telemetry round 5', () => {
   const allowed = [
-    "grep -E '^(PUBLIC|SITE)_URL|DOMAIN' .env | sed 's/=.*/=.../'",
-    'grep -rn "admin.*password" WebApp/Backend/.env 2>/dev/null | sed \'s/=.*/=<redacted>/\' | head -3',
+    "grep -E '^(PUBLIC|SITE)_URL|DOMAIN' .env | sed -n 's/=.*/=.../p'",
+    'grep -rn "admin.*password" WebApp/Backend/.env 2>/dev/null | sed -n \'s/=.*/=<redacted>/p\' | head -3',
     "grep -oE '^[A-Z_]*(SMOKE|TEST)[A-Z_]*=' .env",
-    'grep KEY .env | cut -d= -f1',
-    'env | grep -i telem | sed s/=.*//',
-    "ssh host 'env | grep -i telem | sed s/=.*//'",
+    'grep KEY .env | cut -s -d= -f1',
+    'grep KEY .env | cut -d= -f1 -s',
+    'env | grep -i telem | sed -n s/=.*//p',
+    "ssh host 'env | grep -i telem | sed -n s/=.*//p'",
     'L=$(shasum -a 256 .env | cut -c1-64); echo "$L"',
     "ssh host 'sha256sum /x/.env | cut -c1-64; stat -c %y /x/.env'",
     'M=$(stat -f %m .env); echo $M',
@@ -580,6 +581,21 @@ describe('field-telemetry round 5', () => {
     'X=$(base64 .env)',
     "R=$(ssh -i .ssh/id_rsa h 'cat /d/.env')",
     'X=$(sha256sum .env | base64 .env)',
+    // reviewer 3.5.19: non-suppressing strippers pass `=`-less lines (multi-line values, PEM bodies)
+    "grep KEY .env | sed 's/=.*//'",
+    'grep KEY .env | cut -d= -f1',
+    'env | grep -i telem | sed s/=.*//',
+    "grep KEY .env | sed -n 's/=.*//'",
+    "grep KEY .env | sed -n 's/=.*//gx'",
+    'grep . ~/.ssh/id_rsa | cut -s -d= -f1',
+    'grep -i token credentials.json | cut -s -d= -f1',
+    'grep -r . .aws/credentials | cut -s -d= -f1',
+    'grep . ~/.ssh/id_rsa | cut -d= -f1',
+    // reviewer 3.5.19: options after the pattern add patterns / pattern files
+    "grep -o 'KEY=' .env -e '.*'",
+    "grep -o 'KEY=' .env --regexp='.*'",
+    "grep -o 'KEY=' .env -f /tmp/p",
+    "grep -o 'KEY=' .env -P",
   ];
   for (const command of blocked) {
     it(`still blocks ${JSON.stringify(command.slice(0, 50))}`, async () => {
