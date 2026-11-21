@@ -135,7 +135,7 @@ async function emitOrdinaryResume(payload, source) {
   if (!runtimeExists) return false;
   try {
     const runtime = await import(pathToFileURL(runtimePath).href);
-    const intent = await runtime.readResumeIntent(projectRoot, payload, { consume: true });
+    const intent = await runtime.readResumeIntent(projectRoot, payload, { consume: true, compact: source === 'compact' });
     if (!intent) return false;
     const out = [
       'UKIT ROUTED TASK RESUME — an unfinished ordinary routed task was preserved before context compaction.',
@@ -146,7 +146,16 @@ async function emitOrdinaryResume(payload, source) {
     ];
     if (source === 'compact') {
       out.push('');
-      out.push('The session was just compacted, so the window is clean — resume immediately rather than reporting status and waiting.');
+      out.push('=== POST-COMPACTION RESUME ===');
+      // Snapshot fields come from the PreCompact checkpoint; absent on legacy intents.
+      if (intent.goal) out.push(`Goal: ${intent.goal.replace(/\s+/g, ' ').slice(0, 1200)}`);
+      if (intent.contract) out.push(`Contract: ${intent.contract}`);
+      if (intent.observedEvidence?.length) out.push(`Evidence observed: ${intent.observedEvidence.join(', ')}`);
+      if (intent.unmetEvidence?.length) out.push(`Unmet evidence: ${intent.unmetEvidence.join(', ')}`);
+      if (intent.nextStep) out.push(`Next step: ${intent.nextStep}`);
+      if (intent.git?.head) out.push(`Git at compaction: HEAD ${String(intent.git.head).slice(0, 12)}, ${intent.git.dirtyFiles || 0} dirty file(s) — re-check git status before mutating.`);
+      out.push('Compaction is not completion — continue the work now; the window is clean. Do not report status and wait, and do not ask the user to /compact or start a new session.');
+      out.push('=== END ===');
     }
     process.stdout.write(`${out.join('\n')}\n`);
     return true;

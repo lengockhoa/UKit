@@ -90,6 +90,23 @@ describe('context-window-guard.sh', () => {
     expect(res.stdout).not.toMatch(/UKIT CONTEXT ALERT/);
   });
 
+  it('measures real API usage and ignores transcript-only hook attachments', async () => {
+    setCap(120_000);
+    const hookNoise = { type: 'attachment', attachment: { type: 'hook_success', stdout: 'h'.repeat(2_000_000) } };
+    const assistant = { type: 'assistant', message: { model: 'claude-opus-5-5', usage: { input_tokens: 2, cache_read_input_tokens: 100_000, cache_creation_input_tokens: 0, output_tokens: 100 }, content: [{ type: 'text', text: 'ok' }] } };
+    const res = runHook({ transcript_path: writeTranscript([userEntry(100), hookNoise, assistant, hookNoise]) });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/live context ~100,10\d tokens/);
+    expect(res.stdout).not.toMatch(/UKIT CONTEXT ALERT/);
+  });
+
+  it('does not tell the agent to run on past the cap while waiting for auto-compact', async () => {
+    setCap(50_000);
+    const res = runHook({ transcript_path: writeTranscript([userEntry(400_000)]) });
+    expect(res.stdout).toMatch(/Do NOT keep stacking new work/);
+    expect(res.stdout).not.toMatch(/KEEP WORKING on the task/);
+  });
+
   it('escalates to ALERT at or over the cap', async () => {
     setCap(50_000);
     const transcript = writeTranscript([userEntry(400_000)]);
@@ -293,7 +310,8 @@ describe('context-window-guard.sh', () => {
     expect(first.stdout).toMatch(/POST-COMPACT CHECK/);
     expect(first.stdout).toMatch(/did not shrink/);
     expect(first.stdout).toMatch(/DELEGATE/);
-    expect(first.stdout).toMatch(/FRESH session/);
+    expect(first.stdout).not.toMatch(/FRESH session/);
+    expect(first.stdout).toMatch(/Never stop to ask/);
 
     // Same boundary → not repeated (the directive itself must not re-inflate context).
     const second = runHook({ transcript_path: transcript });
@@ -851,9 +869,9 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-capacity-none-'));
     try {
       const thresholds = await compactModule.buildCompactThresholds({ projectRoot: root });
-      expect(thresholds.hardCapTokens).toBe(235_000);
-      expect(thresholds.softThreshold).toBe(70_500);
-      expect(thresholds.hardThreshold).toBe(112_800);
+      expect(thresholds.hardCapTokens).toBe(185_000);
+      expect(thresholds.softThreshold).toBe(55_500);
+      expect(thresholds.hardThreshold).toBe(88_800);
       expect(thresholds.capacitySource).toBe('shipped');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

@@ -79,13 +79,13 @@ export const HOOK_EVENT_MAP = {
     // Delegation result: releases the per-task execution claim taken by the pre-call guard.
     'MultiEdit|NotebookEdit|Agent|Task': ['record-execution.mjs'],
   },
-  before_agent_start: ['sensitive-data-guard.mjs', 'record-execution.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh'],
+  before_agent_start: ['sensitive-data-guard.mjs', 'record-execution.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh', 'shell-watch.mjs'],
   'session.compacting': ['reinject-context.sh'],
   // TASK-003 (FR-003): the in-proc emit step runs LAST — project-important.sh
   // owns the mandate-first lead (TASK-042 contract); the emit is advisory,
   // <250ms, and writes the session's `execution.started` record after the
   // context-producing scripts.
-  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'observability-emit.mjs', 'session-episode-start.mjs'],
+  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'reinject-context.sh', 'observability-emit.mjs', 'session-episode-start.mjs'],
   // TASK-002 (cycle 45): omp emits `session_stop` (no `session_end`); the chain
   // runs only on RELEASED stops inside runSessionStop — never on blocked or
   // dedupe-skipped stops, since `ukit memory episode` dedupes on meta.ledgerKey
@@ -168,6 +168,7 @@ export const ADVISORY_SCRIPTS = new Set([
   // TASK-005: record-execution now runs as an .mjs module step (advisory).
   'record-execution.mjs',
   'edit-hint.mjs',
+  'shell-watch.mjs',
   'auto-allow-bash.sh',
   'pre-edit-backup.sh',
   'vision-router.sh',
@@ -1381,6 +1382,10 @@ export async function runSessionStart(pi, event, { projectRoot, context: extensi
 export async function runSessionCompact(pi, event, { projectRoot, context: extensionContext = {} }) {
   const metadata = runtimeMetadata(event, extensionContext);
   const payload = buildHookPayload('SessionStart', { ...metadata, source: 'compact' });
+  // The session_start chain includes reinject-context.sh, which rebuilds the restoration block
+  // on source=compact only (session_compact is where omp keeps model-visible context);
+  // session.compacting only checkpoints (reinject returns early there for harness=omp), so the
+  // block is delivered exactly once.
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
   // VERIFIED (2026-08-29, source read of omp v18.0.10 pi-coding-agent/src) PLAN.md §3 D3:
   // session_compact fires only after agent.replaceMessages()/rebaseAfterCompaction() already

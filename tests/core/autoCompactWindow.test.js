@@ -65,7 +65,7 @@ describe('auto-compact window vs hard cap', () => {
     expect(fs.readFileSync(SETTINGS, 'utf8')).toContain('{{compact.maxContextTokens}}');
     const rendered = Number(JSON.parse(renderSettings()).env.CLAUDE_CODE_MAX_CONTEXT_TOKENS);
     expect(rendered).toBe(contextWindowTokens);
-    expect(contextWindowTokens).toBeLessThanOrEqual(250_000);
+    expect(contextWindowTokens).toBeLessThanOrEqual(200_000);
     expect(hardCapTokens).toBeLessThanOrEqual(contextWindowTokens);
     expect(renderedWindow()).toBeLessThan(rendered);
   });

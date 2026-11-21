@@ -171,7 +171,9 @@ describe('handoff-resume.sh ordinary routed-task recovery', () => {
       expiresAt: Date.now() - 1,
     }));
 
-    const expired = runHook({ source: 'compact', session_id: 'session-a' });
+    // Expiry bounds cross-session reuse only; a same-session compact restore ignores age
+    // (see compactionContinuity.test.js), so the expiry check uses a non-compact source.
+    const expired = runHook({ source: 'resume', session_id: 'session-a' });
     expect(expired.status).toBe(0);
     expect(expired.stdout).toBe('');
     expect(expired.stdout).not.toContain('secret-command-should-not-appear');

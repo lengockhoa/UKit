@@ -1679,6 +1679,18 @@ items:
     packs:
       - core
 
+  - id: hook-shell-watch-module
+    type: hook
+    sourceTemplate: .claude/hooks/shell-watch.mjs
+    targetPath: .claude/hooks/shell-watch.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-session-episode
     type: hook
     sourceTemplate: .claude/hooks/session-episode.sh

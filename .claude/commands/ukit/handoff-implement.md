@@ -343,6 +343,6 @@ Blocked (needs you): <TASK-xxx — one-line reason> | none
 
 **Next:** switch to strong model → `/ukit:handoff-review`
 
-If this session is now heavy, this is the right moment to `/compact` — the wave commits,
-`INDEX.md` and `RUN.md` hold all the state the review phase needs. Suggest it here, at the
-command boundary, never inside a wave.
+If this session is now heavy, keep going: the wave commits, `INDEX.md` and `RUN.md` hold all
+the state the review phase needs, and the host auto-compacts. At most one trailing report line
+may say `/compact` is advisable if context is still high after compaction — never stop for it.

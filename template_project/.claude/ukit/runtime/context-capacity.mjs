@@ -30,7 +30,7 @@ export const CAPACITY_ENV_VAR = 'UKIT_CONTEXT_WINDOW_TOKENS';
 export const DEFAULT_CAPACITY_TOKENS = 100_000;
 // The shipped operator ceiling (compact.hardCapTokens) — only ever an UPPER bound; negotiated
 // capacity can tighten it but never raise it.
-export const SHIPPED_HARD_CAP_TOKENS = 235_000;
+export const SHIPPED_HARD_CAP_TOKENS = 185_000;
 // A verified window is only ever usable as an estimate: the response itself plus the
 // char/token estimator's own undercount must fit too, so only half the window becomes
 // the advisory cap (500k cap from a 1M window — the original tuning, made explicit).

@@ -817,6 +817,8 @@ describe('case 10: compaction lane maps both events in settings.json order', () 
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
+      // compaction continuity: restoration block rebuilt on source=compact only.
+      'reinject-context.sh',
       // TASK-003 (FR-003): session-start emit step is the trailing entry —
       // project-important.sh owns the mandate-first lead.
       'observability-emit.mjs',
@@ -843,6 +845,7 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
+      'reinject-context.sh',
       'observability-emit.mjs',
       'session-episode-start.mjs',
     ]);
@@ -1072,6 +1075,7 @@ describe('classification tables', () => {
       'record-execution.mjs',
       // 3.5.2 WP-C: edit-graph hint module step (advisory).
       'edit-hint.mjs',
+      'shell-watch.mjs',
       // BUG-C21-16: shipped-but-unregistered dead gate; advisory PreToolUse Bash hook.
       'verification-guard.sh',
       // TASK-002 (cycle 45): session_stop → session-episode.sh, advisory.

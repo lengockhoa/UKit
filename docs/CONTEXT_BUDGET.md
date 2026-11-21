@@ -9,10 +9,10 @@ Switching to a model with a different context window is a **config-only edit in 
 
 | Key | Default | What it means |
 | --- | --- | --- |
-| `contextWindowTokens` | `250000` | Operator ceiling for the model window, even when the provider accepts 1M. Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS` so gateway aliases (e.g. `unic-opus`) are not guessed as 200k/1M. Raising it is discouraged. |
+| `contextWindowTokens` | `200000` | Operator ceiling for the model window, even when the provider accepts 1M. Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS` so gateway aliases (e.g. `unic-opus`) are not guessed as 200k/1M. Raising it is discouraged. |
 | `tokenThreshold` | `115000` | Soft advisory. Past this UKit starts recommending compaction (hard advisory = 1.6× → `184000`). |
-| `hardCapTokens` | `235000` | Absolute ceiling, `≤ contextWindowTokens`. `context-hardcap-gate` only emits a once-per-cooldown advisory here (never blocks; the host auto-compacts). |
-| `autoCompactWindowRatio` | `0.8` | Auto-compact fires at this fraction of the cap (→ `188000`). Must be `< 1`. |
+| `hardCapTokens` | `185000` | Absolute ceiling, `≤ contextWindowTokens`. `context-hardcap-gate` only emits a once-per-cooldown advisory here (never blocks; the host auto-compacts). |
+| `autoCompactWindowRatio` | `0.8` | Auto-compact fires at this fraction of the cap (→ `148000`). Must be `< 1`. |
 
 Everything else is derived — do **not** hand-edit these:
 
@@ -30,5 +30,5 @@ halved); only env/model-table evidence uses the conservative half-window estimat
 
 | Model window | `contextWindowTokens` | `hardCapTokens` | derived auto-compact |
 | --- | --- | --- | --- |
-| default (opus-class) | `250000` | `235000` | `188000` |
+| default (opus-class) | `200000` | `185000` | `148000` |
 | 200k | `200000` | `185000` | `148000` |

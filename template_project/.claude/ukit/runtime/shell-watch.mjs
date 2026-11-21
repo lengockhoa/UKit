@@ -1,0 +1,273 @@
+// shell-watch.mjs - on every user prompt, find hung/orphaned shells and stalled host
+// background tasks, auto-kill only deterministic hangs, and emit an ACTION directive.
+//
+// Suspects (one `ps`, bounded 300 ms):
+//   (a) self-matching wait loops: shell `-c` with until/while + `pgrep -f` (never ends,
+//       the pattern matches the loop's own command line). Auto-killed when owned by the
+//       current user and older than staleMinutes (config shellWatch.autoKillSelfMatchingLoops).
+//   (b) agent-launched shells older than staleMinutes running a loop/wait
+//       (while/until/tail -f/sleep): Claude Code marker `.claude/shell-snapshots/snapshot-`,
+//       or a generic `sh|bash|zsh -c` loop whose parent is PID 1 (orphaned). Codex and omp
+//       expose no known command-line marker: only the generic orphan rule covers them.
+//   (c) orphaned (ppid 1) vitest/jest/mocha older than staleMinutes.
+//   (d) stalled Claude Code background tasks: `<tmp>/claude-<uid>/<slug>/<session>/tasks/*.output`
+//       whose (symlink-resolved) mtime is older than staleMinutes while the transcript
+//       is unfinished (last message is not a final assistant turn).
+// Report-only except (a). Fail-open: any error -> no output. Result cached ~60 s.
+// Engines: Claude Code + omp share the UserPromptSubmit chain step (hooks/shell-watch.mjs);
+// Codex has no hook surface (not covered); omp does not use the Claude tasks dir (no task scan).
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+
+export const DEFAULTS = Object.freeze({
+  enabled: true,
+  staleMinutes: 20,
+  autoKillSelfMatchingLoops: true,
+});
+const CACHE_TTL_MS = 60_000;
+const PS_TIMEOUT_MS = 300;
+const MAX_CMD = 100;
+const SNAPSHOT_MARKER = '.claude/shell-snapshots/snapshot-';
+
+export function resolveConfig(config) {
+  const c = config && typeof config.shellWatch === 'object' && config.shellWatch ? config.shellWatch : {};
+  const stale = Number(c.staleMinutes);
+  return {
+    enabled: c.enabled !== false,
+    staleMinutes: Number.isFinite(stale) && stale > 0 ? stale : DEFAULTS.staleMinutes,
+    autoKillSelfMatchingLoops: c.autoKillSelfMatchingLoops !== false,
+  };
+}
+
+export function redact(text) {
+  return String(text)
+    .replace(/\b(sk|pk|rk)-[A-Za-z0-9_-]{8,}/g, '[redacted]')
+    .replace(/\bgh[pousr]_[A-Za-z0-9]{10,}/g, '[redacted]')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/\b([A-Za-z0-9_.-]*(?:key|token|secret|password|passwd|pwd|auth)[A-Za-z0-9_.-]*)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1$2[redacted]')
+    .replace(/\b[0-9a-fA-F]{32,}\b/g, '[redacted]')
+    .replace(/[A-Za-z0-9+/_-]{40,}={0,2}/g, '[redacted]');
+}
+
+function brief(command) {
+  const one = redact(command.replace(/\s+/g, ' ').trim());
+  return one.length > MAX_CMD ? `${one.slice(0, MAX_CMD)}...` : one;
+}
+
+export function parseEtimeMinutes(etime) {
+  const m = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/.exec(String(etime || '').trim());
+  if (!m) return null;
+  const [, d = 0, h = 0, mi, s] = m;
+  return Number(d) * 1440 + Number(h) * 60 + Number(mi) + Number(s) / 60;
+}
+
+const fmtAge = (min) => (min >= 60 ? `${Math.floor(min / 60)}h${String(Math.floor(min % 60)).padStart(2, '0')}m` : `${Math.floor(min)}m`);
+
+export function parsePs(text) {
+  const rows = [];
+  for (const line of String(text || '').split('\n')) {
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line);
+    if (!m) continue;
+    const ageMin = parseEtimeMinutes(m[4]);
+    if (ageMin === null) continue;
+    rows.push({ pid: Number(m[1]), ppid: Number(m[2]), uid: Number(m[3]), ageMin, command: m[5] });
+  }
+  return rows;
+}
+
+const SHELL_C_RE = /(?:^|[\s/])(?:sh|bash|zsh|dash)\s+(?:-\w+\s+)*-\w*c\b/;
+const LOOP_RE = /\b(?:while|until)\b|\btail\s+-[A-Za-z]*f|\bsleep\s+\d/;
+const SELF_MATCH_RE = /\bpgrep\s+(?:-\w*f\w*|--full)\b/;
+const RUNNER_RE = /\b(?:vitest|jest|mocha)\b/;
+
+function excluded(row, selfSet, uid) {
+  if (selfSet.has(row.pid)) return true;
+  if (uid !== null && row.uid !== uid) return true;
+  const c = row.command.trimStart();
+  return c.startsWith('-') || /^(?:\S*\/)?login\s+-f/.test(c) || /\bps\s+-[A-Za-z]*o\b/.test(c.slice(0, 40));
+}
+
+function selfTree(rows, selfPid) {
+  const set = new Set([selfPid]);
+  const byPid = new Map(rows.map((r) => [r.pid, r]));
+  for (let p = byPid.get(selfPid)?.ppid, n = 0; p > 1 && !set.has(p) && n < 64; n += 1) {
+    set.add(p);
+    p = byPid.get(p)?.ppid;
+  }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const r of rows) if (!set.has(r.pid) && set.has(r.ppid) && r.ppid > 1) { set.add(r.pid); grew = true; }
+  }
+  return set;
+}
+
+/** Pure classification of ps rows -> [{ kind, pid, ageMin, text, deterministic }]. */
+export function classifyShells(rows, { staleMinutes, uid = null, selfPid = process.pid }) {
+  const selfSet = selfTree(rows, selfPid);
+  const out = [];
+  for (const row of rows) {
+    if (excluded(row, selfSet, uid)) continue;
+    const cmd = row.command;
+    const isShell = SHELL_C_RE.test(cmd) || cmd.includes(SNAPSHOT_MARKER);
+    const old = row.ageMin >= staleMinutes;
+    if (isShell && /\b(?:until|while)\b/.test(cmd) && SELF_MATCH_RE.test(cmd)) {
+      out.push({ kind: 'shell', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: old });
+    } else if (isShell && old && LOOP_RE.test(cmd) && (cmd.includes(SNAPSHOT_MARKER) || row.ppid === 1)) {
+      out.push({ kind: 'shell', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: false });
+    } else if (old && row.ppid === 1 && RUNNER_RE.test(cmd) && !isShell) {
+      out.push({ kind: 'runner', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: false });
+    }
+  }
+  return out;
+}
+
+async function lastTurnFinished(file) {
+  let fh;
+  try {
+    fh = await fsp.open(file, 'r');
+    const { size } = await fh.stat();
+    const len = Math.min(size, 65536);
+    const buf = Buffer.alloc(len);
+    await fh.read(buf, 0, len, size - len);
+    const lines = buf.toString('utf8').split('\n').filter(Boolean).reverse();
+    for (const l of lines) {
+      let j;
+      try { j = JSON.parse(l); } catch { continue; }
+      if (j?.type !== 'assistant' && j?.type !== 'user') continue;
+      if (j.type === 'user') return false;
+      const stop = j.message?.stop_reason;
+      return stop !== 'tool_use' && stop != null;
+    }
+    return true; // undeterminable: conservative, never flag
+  } catch {
+    return true;
+  } finally {
+    await fh?.close().catch(() => {});
+  }
+}
+
+export function claudeTaskDirs(projectRoot, uid, tmpRoots = ['/tmp', os.tmpdir()]) {
+  const slug = path.resolve(projectRoot).replace(/[^A-Za-z0-9]/g, '-');
+  const dirs = [];
+  for (const root of new Set(tmpRoots)) {
+    const base = path.join(root, `claude-${uid}`, slug);
+    let sessions = [];
+    try { sessions = fs.readdirSync(base); } catch { continue; }
+    for (const s of sessions.slice(0, 40)) dirs.push(path.join(base, s, 'tasks'));
+  }
+  return dirs;
+}
+
+/** Stalled Claude Code background tasks: stale mtime + unfinished transcript. */
+export async function findStalledTasks({ taskDirs, now, staleMinutes, deadline }) {
+  const out = [];
+  const maxAgeMs = 7 * 864e5;
+  let budget = 120;
+  for (const dir of taskDirs) {
+    let names;
+    try { names = await fsp.readdir(dir); } catch { continue; }
+    for (const n of names) {
+      if (!n.endsWith('.output') || budget <= 0 || Date.now() > deadline) continue;
+      budget -= 1;
+      try {
+        const f = path.join(dir, n);
+        const st = await fsp.stat(f); // follows the symlink to the live transcript
+        const idleMs = now - st.mtimeMs;
+        if (idleMs < staleMinutes * 60_000 || idleMs > maxAgeMs) continue;
+        if (!(await fsp.lstat(f)).isSymbolicLink()) continue; // plain bash output has no completion marker
+        if (await lastTurnFinished(f)) continue;
+        out.push({ kind: 'task', id: n.replace(/\.output$/, ''), ageMin: idleMs / 60_000, text: 'host background task (subagent)' });
+      } catch { /* skip entry */ }
+    }
+  }
+  return out;
+}
+
+const defaultReadPs = () => new Promise((resolve) => {
+  execFile('ps', ['-Ao', 'pid=,ppid=,uid=,etime=,command='], { timeout: PS_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
+    resolve(err ? null : String(stdout));
+  });
+});
+
+export function formatDirective(pending, killed) {
+  const items = pending.map((s) => (s.kind === 'task'
+    ? `- task ${s.id} (${fmtAge(s.ageMin)} idle): ${s.text}`
+    : `- ${s.kind} pid ${s.pid} (${fmtAge(s.ageMin)}): ${s.text}`));
+  const lines = [];
+  const tail = 'Do not leave pending work across days.';
+  if (pending.length === 0) {
+    lines.push(`[ukit-shell-watch] ACTION before the new prompt: auto-killed ${killed.length} self-matching pgrep -f wait loop(s): pid ${killed.map((k) => k.pid).join(', ')} (log .ukit/storage/logs/shell-watch.log).`);
+    lines.push(`Re-run or finish the work they were doing (relaunch with a correct wait: pidfile/\`kill -0 <pid>\`, never \`pgrep -f\`), and report what was cleaned up. ${tail}`);
+    return lines.join('\n');
+  }
+  lines.push(`[ukit-shell-watch] ACTION before the new prompt: ${pending.length} hung shell(s)/stalled task(s):`);
+  if (killed.length) lines.push(`Auto-killed ${killed.length} self-matching pgrep -f loop(s): pid ${killed.map((k) => k.pid).join(', ')}.`);
+  const room = killed.length ? 1 : 2;
+  if (items.length <= room) lines.push(...items);
+  else lines.push(...items.slice(0, room - 1), `- +${items.length - room + 1} more`);
+  lines.push(`Kill the hung ones (\`kill <pid>\`; TaskStop for host tasks), then re-run or finish the work they were doing (relaunch with a correct wait: pidfile/\`kill -0 <pid>\`, never \`pgrep -f\`), and report what was cleaned up. ${tail}`);
+  return lines.join('\n');
+}
+
+async function logKill(projectRoot, entry) {
+  try {
+    const dir = path.join(projectRoot, '.ukit', 'storage', 'logs');
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.appendFile(path.join(dir, 'shell-watch.log'), `${JSON.stringify(entry)}\n`);
+  } catch { /* logging is best-effort */ }
+}
+
+/**
+ * @returns {Promise<string>} directive text, or '' when nothing is found / disabled / any error.
+ * Injectables for tests: readPs, killer, now, uid, selfPid, taskDirs, platform.
+ */
+export async function runShellWatch({
+  projectRoot, config, readPs = defaultReadPs, killer = (pid) => process.kill(pid, 'SIGTERM'),
+  now = Date.now(), uid = typeof process.getuid === 'function' ? process.getuid() : null,
+  selfPid = process.pid, taskDirs, platform = process.platform, useCache = true,
+}) {
+  try {
+    const cfg = resolveConfig(config);
+    if (!cfg.enabled || platform === 'win32') return '';
+    const cacheFile = path.join(projectRoot, '.ukit', 'storage', 'cache', 'shell-watch.json');
+    if (useCache) {
+      try {
+        const c = JSON.parse(await fsp.readFile(cacheFile, 'utf8'));
+        if (typeof c?.at === 'number' && now - c.at >= 0 && now - c.at < CACHE_TTL_MS && typeof c.text === 'string') return c.text;
+      } catch { /* no cache */ }
+    }
+    const deadline = Date.now() + 250;
+    const psText = await readPs();
+    if (typeof psText !== 'string') return '';
+    const suspects = classifyShells(parsePs(psText), { staleMinutes: cfg.staleMinutes, uid, selfPid });
+    const killed = [];
+    const pending = [];
+    for (const s of suspects) {
+      if (s.deterministic && cfg.autoKillSelfMatchingLoops && s.pid > 1 && s.pid !== selfPid) {
+        try {
+          await killer(s.pid);
+          killed.push(s);
+          await logKill(projectRoot, { at: new Date(now).toISOString(), pid: s.pid, ageMin: Math.round(s.ageMin), reason: 'self-matching pgrep -f loop', command: s.text });
+          continue;
+        } catch { /* fall through to directive-only */ }
+      }
+      pending.push(s);
+    }
+    const dirs = taskDirs ?? claudeTaskDirs(projectRoot, uid);
+    pending.push(...await findStalledTasks({ taskDirs: dirs, now, staleMinutes: cfg.staleMinutes, deadline: deadline + 150 }));
+    const text = pending.length || killed.length ? formatDirective(pending, killed) : '';
+    if (useCache) {
+      try {
+        await fsp.mkdir(path.dirname(cacheFile), { recursive: true });
+        await fsp.writeFile(cacheFile, JSON.stringify({ at: now, text }));
+      } catch { /* cache is best-effort */ }
+    }
+    return text;
+  } catch {
+    return '';
+  }
+}

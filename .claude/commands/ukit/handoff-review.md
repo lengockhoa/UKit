@@ -264,10 +264,10 @@ Blocked (needs you): <TASK-xxx> | none
 
 Then, as the last line:
 
-> Cycle finished. Run `/compact` before starting the next cycle — this session carries the
-> whole review history and the next cycle deserves a clean window.
+> Cycle finished. State is persisted (git, INDEX.md, RUN.md); the host auto-compacts and the
+> next cycle resumes from disk. (Optional: `/compact` is advisable only if context is still high.)
 
-This is the only place this command may ask for a compaction. All state lives in git,
+Never stop to ask for a compaction — at most this one trailing line. All state lives in git,
 `INDEX.md` and `RUN.md`, so a compacted or fresh session resumes with nothing lost.
 
 > Orchestrator (this session) handles Step 1, 2e, 2f, and 3 directly — those are not delegated.

@@ -58,7 +58,9 @@ if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   }, HOOK_DEADLINE_MS).unref();
 }
 
-const STATE_TTL_MS = 30 * 60 * 1000;
+// Cross-session bound only: route state owned by the CALLING session is restored at any age
+// (multi-hour runs compact long after their last prompt).
+const STATE_TTL_MS = 24 * 60 * 60 * 1000;
 const STOPWORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
   'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
@@ -155,12 +157,26 @@ async function main() {
       return {};
     }
   })();
+  const hookEvent = typeof hookPayload.hook_event_name === 'string' ? hookPayload.hook_event_name : '';
+  // Claude Code only injects SessionStart stdout into model context, so the restoration block
+  // is emitted there (source=compact). PreCompact is the checkpoint writer.
+  if (hookEvent === 'SessionStart' && hookPayload.source !== 'compact') return;
   const sessionConfig = {
     ...config,
     sessionId: typeof hookPayload.session_id === 'string' && hookPayload.session_id.trim()
       ? hookPayload.session_id.trim()
       : undefined,
   };
+  if (hookEvent !== 'SessionStart') {
+    // PreCompact checkpoint: persist the durable resume intent for the post-compaction session.
+    try {
+      const ledgerRuntime = await import('./execution-ledger.mjs');
+      await ledgerRuntime.writeResumeIntent(projectRoot, hookPayload);
+    } catch { /* checkpoint is best-effort; the block below still builds */ }
+    // omp delivers the block from its session_compact chain (SessionStart/compact) — emitting it
+    // here too would inject the same context twice.
+    if (hookEvent === 'PreCompact' && hookPayload.ukit_harness === 'omp') return;
+  }
   const state = await loadFreshRouteState(projectRoot, sessionConfig.sessionId);
   const compressEnabled = shouldCompress(config);
   const header = '=== PROJECT CONTEXT (post-compaction) ===';
@@ -393,13 +409,14 @@ async function loadRuntimeConfig(projectRoot) {
 async function loadFreshRouteState(projectRoot, sessionId) {
   const statePath = path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json');
   const state = await readJson(statePath, {});
-  if (typeof state?.ts === 'number' && (Date.now() - state.ts) > STATE_TTL_MS) {
-    return {};
-  }
   if (!state || typeof state !== 'object') return {};
   const ownerId = typeof state.sessionId === 'string' && state.sessionId.trim()
     ? state.sessionId.trim()
     : null;
+  const sameSession = ownerId !== null && ownerId === (sessionId ?? null);
+  if (!sameSession && typeof state?.ts === 'number' && (Date.now() - state.ts) > STATE_TTL_MS) {
+    return {};
+  }
   if (ownerId !== (sessionId ?? null)) {
     try {
       process.stderr.write(

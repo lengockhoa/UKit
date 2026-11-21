@@ -489,7 +489,7 @@ export async function resolveCompactCapacity(config = {}, { record } = {}) {
 
 export async function buildCompactThresholds(config = {}) {
   const explicitSoftThreshold = finiteNumber(config?.compact?.tokenThreshold, 0);
-  const shippedHardCap = positiveInteger(config?.compact?.hardCapTokens, 235_000);
+  const shippedHardCap = positiveInteger(config?.compact?.hardCapTokens, 185_000);
   // Upgrade safety: an install that predates compact.contextWindowTokens still carries the
   // old 500k hard cap; the cap must never sit above the declared window it guards.
   const declaredWindow = positiveInteger(config?.compact?.contextWindowTokens, 0);

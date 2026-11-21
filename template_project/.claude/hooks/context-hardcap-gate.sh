@@ -1,6 +1,6 @@
 #!/bin/bash
 # PreToolUse hook: ADVISORY reminder once estimated context passes compact.hardCapTokens
-# (default 235000 inside the shipped 250k compact.contextWindowTokens). It NEVER blocks and
+# (default 185000 inside the shipped 200k compact.contextWindowTokens). It NEVER blocks and
 # never exits 2: compaction is only a reminder — the host (Claude Code / Codex / omp)
 # auto-compacts by itself and work resumes from docs/STATUS.md. Over the cap it emits one
 # structured systemMessage per cooldown telling the model to keep working: land the current

@@ -313,6 +313,11 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       affectVerification: true,
       affectDelegation: true,
     },
+    shellWatch: {
+      enabled: true,
+      staleMinutes: 20,
+      autoKillSelfMatchingLoops: true,
+    },
     security: {
       sensitiveDataGate: true,
       allowlistPath: '.ukit/storage/security/allowlist.json',
@@ -715,6 +720,16 @@ export function validateRuntimeConfig(config) {
     }
     pushBooleanError(errors, config.autonomy.affectVerification, 'autonomy.affectVerification');
     pushBooleanError(errors, config.autonomy.affectDelegation, 'autonomy.affectDelegation');
+  }
+
+  if (config.shellWatch !== undefined) {
+    if (!isPlainObject(config.shellWatch)) {
+      errors.push('shellWatch must be an object.');
+    } else {
+      pushBooleanError(errors, config.shellWatch.enabled, 'shellWatch.enabled');
+      pushPositiveNumberError(errors, config.shellWatch.staleMinutes, 'shellWatch.staleMinutes');
+      pushBooleanError(errors, config.shellWatch.autoKillSelfMatchingLoops, 'shellWatch.autoKillSelfMatchingLoops');
+    }
   }
 
   if (!isPlainObject(config.security)) {

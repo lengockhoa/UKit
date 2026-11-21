@@ -19,7 +19,9 @@ import { operationCompletionPolicy, foldOperationEvidence, compactOperation, con
 
 const LEDGER_VERSION = 1;
 const RESUME_INTENT_VERSION = 1;
-const RESUME_INTENT_TTL_MS = 30 * 60 * 1000;
+// Cross-session reuse bound only. A same-session compaction restore (`compact: true` read)
+// ignores age: multi-hour runs compact long after the intent's PreCompact write.
+const RESUME_INTENT_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_RECEIPTS = 24;
 // TASK-005 (FR-005): bounded OutcomeRecord dedupe slot — a resumable-run
 // pointer (interrupted run) emits `outcome.observed` once per task; replays
@@ -482,13 +484,17 @@ export async function readResumableExecution(projectRoot, payload = {}) {
   return { state, ledger, sessionId };
 }
 
-export async function readResumeIntent(projectRoot, payload = {}, { consume = false, now = Date.now() } = {}) {
+export async function readResumeIntent(projectRoot, payload = {}, { consume = false, now = Date.now(), compact = false } = {}) {
   const sessionId = explicitSessionId(payload);
   if (!sessionId) return null;
   const intent = await readJson(resumeIntentPath(projectRoot, sessionId), null);
   if (!intent || intent.version !== RESUME_INTENT_VERSION) return null;
   if (intent.sessionKey !== safeSegment(sessionId) || intent.sessionHash !== resumeSessionHash(sessionId)) return null;
-  if (!intent.promptKey || !intent.requestKey || !Number.isFinite(intent.expiresAt) || intent.expiresAt <= now) return null;
+  if (!intent.promptKey || !intent.requestKey) return null;
+  // The file is keyed by session id and re-checked against sessionHash above, so a compact
+  // read is same-session by construction: age is irrelevant there.
+  if (!compact && (!Number.isFinite(intent.expiresAt) || intent.expiresAt <= now)) return null;
+  if (intent.cwd && intent.cwd !== projectRoot) return null;
 
   const state = await readRouteState(projectRoot, payload);
   const ledger = await readExecutionLedger(projectRoot, payload);
@@ -515,6 +521,39 @@ export async function readResumeIntent(projectRoot, payload = {}, { consume = fa
   return intent;
 }
 
+// Durable mission snapshot persisted at PreCompact so the post-compaction session can
+// re-orient without the host summary: goal, contract, evidence, next step, git state.
+function resumeIntentSnapshot(state, ledger, cwd) {
+  const routing = state?.routingContext || {};
+  const goal = String(routing.lastExplicitUserPromptText ?? routing.promptText ?? '').slice(0, 4000);
+  const contract = state?.routeSummary?.executionContract?.taskKind
+    || state?.routeSummary?.taskKind || state?.routeSummary?.executionMode || null;
+  let unmet = [];
+  let reason = '';
+  try {
+    if (state?.routeSummary?.executionContract?.taskKind) {
+      const verdict = evaluateCompletion({ state, ledger, cwd });
+      unmet = verdict.missingEvidence || [];
+      reason = String(verdict.reason || '').slice(0, 400);
+    } else {
+      unmet = requiredEvidence(state).filter((item) => !evidenceSatisfied(item, ledger, state));
+    }
+  } catch { /* snapshot is best-effort; the identity fields above stay authoritative */ }
+  const observed = [ledger?.sourceSucceeded && 'source-read', ledger?.writeSucceeded && 'write-receipt',
+    ledger?.verificationSucceeded && 'verification-receipt'].filter(Boolean);
+  const dirty = gitOutputRaw(['status', '--porcelain'], cwd);
+  return {
+    goal,
+    contract,
+    observedEvidence: observed,
+    unmetEvidence: unmet.slice(0, 12),
+    nextStep: unmet.length
+      ? `Produce the missing evidence (${unmet.slice(0, 6).join(', ')}) for the goal above${reason ? ` — ${reason}` : ''}`
+      : 'Re-check completion evidence against the goal, then finish or continue the next missing milestone',
+    git: { head: gitOutputRaw(['rev-parse', 'HEAD'], cwd), dirtyFiles: dirty ? dirty.split('\n').length : 0 },
+  };
+}
+
 export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.now() } = {}) {
   const sessionId = explicitSessionId(payload);
   if (!sessionId) return null;
@@ -533,6 +572,8 @@ export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.
     taskInstanceId: state.taskInstanceId || null,
     requestKey: ledger.requestKey,
     routeFingerprint: state.fingerprint || null,
+    cwd: projectRoot,
+    ...resumeIntentSnapshot(state, ledger, projectRoot),
     createdAt: now,
     expiresAt: now + RESUME_INTENT_TTL_MS,
   };

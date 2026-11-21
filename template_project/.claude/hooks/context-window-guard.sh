@@ -132,7 +132,7 @@ if (!runtimeConfig || typeof runtimeConfig !== 'object') runtimeConfig = {};
 function operatorHardCap() {
   const value = runtimeConfig?.compact?.hardCapTokens;
   if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0) return value;
-  return 235_000;
+  return 185_000;
 }
 
 // H04: bounded async tail scan instead of a whole-transcript sync stat/read/split. The
@@ -184,6 +184,8 @@ for (let i = entries.length - 1; i >= 0; i -= 1) {
 const estimatePartial = Boolean(tail?.truncated) && boundaryTs === null;
 
 let contentChars = 0;
+let usageTokens = 0;
+let charsAfterUsage = 0;
 let sidechainEntries = 0;
 const modelSequence = [];
 for (let i = start; i < entries.length; i += 1) {
@@ -200,12 +202,30 @@ for (let i = start; i < entries.length; i += 1) {
     if (typeof model === 'string' && model.trim()) modelSequence.push(model.trim());
   }
   if (entry?.type !== 'user' && entry?.type !== 'assistant' && entry?.type !== 'attachment') continue;
+  // Hook bookkeeping attachments (hook_success carries the hook's full command line + stdout)
+  // are transcript-only: Claude Code never sends them to the model. Counting them inflated the
+  // estimate ~3x (400k reported vs ~134k real), so the alerts were noise and the real window
+  // was never tracked.
+  if (entry?.type === 'attachment' && /^hook_/.test(String(entry?.attachment?.type ?? ''))
+    && entry.attachment.type !== 'hook_additional_context') continue;
+  // Real usage reported by the API for the newest main-chain assistant turn is the ground
+  // truth for everything sent before it; only entries after it are estimated from chars.
+  const usage = entry?.type === 'assistant' ? entry?.message?.usage : null;
+  if (usage && typeof usage === 'object') {
+    const real = (Number(usage.input_tokens) || 0) + (Number(usage.cache_read_input_tokens) || 0)
+      + (Number(usage.cache_creation_input_tokens) || 0) + (Number(usage.output_tokens) || 0);
+    if (real > 0) { usageTokens = real; charsAfterUsage = 0; continue; }
+  }
   try {
-    contentChars += JSON.stringify(entry.message ?? entry.attachment ?? '').length;
+    const chars = JSON.stringify(entry.message ?? entry.attachment ?? '').length;
+    contentChars += chars;
+    charsAfterUsage += chars;
   } catch { /* unserialisable entry */ }
 }
 
-const estimatedTokens = Math.round(contentChars / CHARS_PER_TOKEN);
+const estimatedTokens = usageTokens > 0
+  ? usageTokens + Math.round(charsAfterUsage / CHARS_PER_TOKEN)
+  : Math.round(contentChars / CHARS_PER_TOKEN);
 
 // Latest assistant model in the live window — this is the model that must fit the NEXT
 // request, so capacity negotiation follows it. A mid-session gateway swap to a smaller
@@ -350,8 +370,8 @@ if (swapDetected && persistedState.lastSwapModel !== currentModel) {
 // prompts right after a fresh compact already measure >= 60% of the cap, the summary did
 // not shrink the session enough — and re-compacting the same session recovers very little.
 // The honest recovery moves are: stop re-inflating it with rereads, delegate broad work to
-// subagents (separate windows), or finish in a FRESH session (UKit resume state carries
-// the goal across). Fires once per compact boundary.
+// subagents (separate windows), or keep going on disk state (UKit resume state carries
+// the goal across the next auto-compaction). Fires once per compact boundary.
 const POST_COMPACT_RATIO = 0.6;
 const POST_COMPACT_WINDOW_MS = 10 * 60 * 1000;
 const boundaryAgeMs = boundaryTs !== null ? Date.now() - boundaryTs : null;
@@ -365,7 +385,7 @@ if (justCompacted && ratio >= POST_COMPACT_RATIO && persistedState.lastPostCompa
       'The compact did not shrink this session enough. Recover context now, in this order:',
       '1) STOP re-reading old files, logs and tool outputs — durable state is in the PROJECT CONTEXT block or on disk. Rereads are what re-inflate a just-compacted session.',
       '2) DELEGATE remaining broad work (searches, big reads, multi-file edits) to subagents: their tool output lives in their own windows; keep this context for decisions and short summaries only.',
-      '3) If substantial work still remains: land the current step, persist docs/STATUS.md, then ask the user to start a FRESH session — UKit resume state carries the goal forward with a near-empty window. Another /compact here recovers far less.',
+      '3) If substantial work still remains: land the current step, persist docs/STATUS.md, then keep working in this session: the host auto-compacts and UKit resume state (PROJECT CONTEXT block + docs/STATUS.md) carries the goal forward. Never stop to ask the user for /compact or a new session.',
     ].join('\n') + '\n',
   );
 }
@@ -428,7 +448,7 @@ if (withinCooldown) {
   lines_out.push('1) Finish the step in flight, then update docs/AI_HANDOFF/RUN.md so the cursor is current.');
   lines_out.push('2) At the next wave boundary, collapse the finished wave to one line per task and stop re-reading task files, executor reports, and earlier diffs — that detail is already on disk.');
   lines_out.push('3) Make sure spawned agents are returning their short summary form (<=10 lines), not pasted RED/verification logs. Pasted subagent logs are the usual cause of this warning.');
-  lines_out.push('4) Continue to the next wave/phase. The user is asked to /compact once, at the end of the cycle — not now.');
+  lines_out.push('4) Continue to the next wave/phase. Never stop to ask for /compact; the host auto-compacts and RUN.md carries the run across it.');
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch. Keep concurrency at or below handoff.maxParallelAgents and keep returns short; do not widen the batch while this warning stands.`);
   }
@@ -438,7 +458,7 @@ if (withinCooldown) {
   lines_out.push('1) LAND ONE THING: pick the smallest in-flight item you can finish end-to-end in ≤3 tool calls (edit + verify), complete exactly that one, and report it done. Do not open anything new.');
   lines_out.push('2) DEFER THE REST: write each remaining step as one line into docs/STATUS.md (update-status skill), or split what remains into bounded docs/AI_HANDOFF tasks — a fresh context then continues from disk without re-reading this thread.');
   lines_out.push('3) DELEGATE anything broad that must still run (searches, big reads, multi-file edits) to subagents instead of doing it inline — their tool output stays in their own windows, not this one.');
-  lines_out.push('4) Then KEEP WORKING on the task — do NOT end your turn to ask the user to /compact. The host auto-compacts when the window fills and UKit resumes from docs/STATUS.md; a stop that only asks for /compact is a stalled run. Mention the context pressure in one line at your next natural report, never as the reason to stop.');
+  lines_out.push(`4) Do NOT keep stacking new work past the cap: the host auto-compacts near ~${Math.round(hardCap*0.8).toLocaleString()} tokens, but once the transcript passes the real model window even /compact fails ("Prompt is too long · automatic compaction failed") and the session is stuck. Land the one item and defer the rest to disk; keep working. At most one trailing line in your final report may say /compact is advisable if context is still high after compaction. Never end a turn just to ask for it.`);
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch — each teammate carries its own context window, and every finished report is injected back here, so running many at once is the fastest way to overflow this session. Avoid spawning more until context drops back under the cap.`);
   }

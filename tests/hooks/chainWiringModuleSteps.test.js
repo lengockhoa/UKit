@@ -89,6 +89,7 @@ const EXPECTED = {
     ['skill-router.sh', 20],
     ['vision-router.sh', 12],
     ['context-window-guard.sh', 10],
+    ['shell-watch.mjs', 8],
   ],
 };
 
