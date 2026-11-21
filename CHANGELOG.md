@@ -21,7 +21,7 @@ Field-telemetry fix round 5 and faster batched test runs.
   - With N>1, each fresh batch process runs up to N files at once (`vitest --maxWorkers`, `jest --maxWorkers`). Batches stay sequential, and every file still runs.
   - Case and file budgets scale per worker, and memory is predicted from the top N peaks.
   - Per-file durations from every report feed longest-first balancing, so one slow file no longer leaves a long tail.
-  - The UKit repo runs with 3 workers.
+  - Maintainers set `workers` locally (this file is not shipped); the 30.0 → 16.8 min figure used 3 workers.
   - No test was removed or skipped, and the verdict rules are unchanged.
 
 ## 3.5.18 - 2026-11-21
