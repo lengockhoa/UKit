@@ -86,6 +86,8 @@ for (const [label, text] of COPIES) {
   // `ukit diff`, `ukit uninstall`, `ukit status`, `ukit memory export/recall`, `ukit index`).
   const EXISTING_UKIT_COMMANDS = new Set([
     'install', 'doctor', 'diff', 'uninstall', 'status', 'memory', 'index', 'update',
+    // 3.5.18: agent-run continuity commands for hookless Codex (the agent runs them, users never do).
+    'mission',
   ]);
   const ukitCommandMatches = [...text.matchAll(/`ukit ([a-z-]+)/g)].map((m) => m[1]);
   const unknownCommands = ukitCommandMatches.filter((cmd) => !EXISTING_UKIT_COMMANDS.has(cmd));

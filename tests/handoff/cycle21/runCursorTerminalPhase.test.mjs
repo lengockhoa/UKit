@@ -90,6 +90,11 @@ function runHook(sandbox, hookName, payload, { timeoutMs = 20_000 } = {}) {
   };
 }
 
+// Owner tiers (3.5.18): legacy hardCapTokens maps to stopTokens, which now blocks new work by
+// design. These terminal-phase checks are about advisories, so stay over the mandatory line
+// but below the stop tier.
+const ADVISORY_ONLY = { bestTokens: 5, okTokens: 8, mandatoryTokens: 10, stopTokens: 100_000_000 };
+
 function writeConfig(sandbox, compact) {
   fs.writeFileSync(
     path.join(sandbox, '.ukit', 'storage', 'config.json'),
@@ -131,7 +136,7 @@ function writeConfig(sandbox, compact) {
 {
   const sandbox = makeSandbox();
   try {
-    writeConfig(sandbox, { hardCapTokens: 1000 });
+    writeConfig(sandbox, ADVISORY_ONLY); // owner tiers: over mandatory, below the stop (block) tier
     fs.writeFileSync(
       path.join(sandbox, '.ukit', 'storage', 'cache', 'compact-pressure.json'),
       JSON.stringify({ estimatedTotalTokens: 5000 }),
@@ -150,7 +155,7 @@ function writeConfig(sandbox, compact) {
     // would otherwise report `grace 2/10`.
     const sandbox2 = makeSandbox();
     try {
-      writeConfig(sandbox2, { hardCapTokens: 1000 });
+      writeConfig(sandbox2, ADVISORY_ONLY);
       fs.writeFileSync(
         path.join(sandbox2, '.ukit', 'storage', 'cache', 'compact-pressure.json'),
         JSON.stringify({ estimatedTotalTokens: 5000 }),
@@ -173,7 +178,7 @@ function writeConfig(sandbox, compact) {
 {
   const sandbox = makeSandbox();
   try {
-    writeConfig(sandbox, { hardCapTokens: 10 }); // any transcript lands over the cap
+    writeConfig(sandbox, ADVISORY_ONLY); // any transcript lands over the mandatory line
     const transcriptPath = path.join(sandbox, 'transcript.jsonl');
     fs.writeFileSync(
       transcriptPath,
@@ -195,7 +200,7 @@ function writeConfig(sandbox, compact) {
     // phase in the same sandbox would collapse to a reminder line.
     const sandbox2 = makeSandbox();
     try {
-      writeConfig(sandbox2, { hardCapTokens: 10 });
+      writeConfig(sandbox2, ADVISORY_ONLY);
       const transcript2 = path.join(sandbox2, 'transcript.jsonl');
       fs.writeFileSync(
         transcript2,
