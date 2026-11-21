@@ -247,10 +247,13 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
 
   // R6-4: a quoted `"$P"` target is a directory this same command just created with
   // `P=$(mktemp -d …)` — safe to remove. Only when that assignment is the ONLY place the
-  // name appears unexpanded (no for/read/unset/eval/reassignment can retarget it).
+  // name appears unexpanded, and no builtin that can assign through a COMPUTED name
+  // (read/eval/printf -v/declare/typeset/source/mapfile) appears anywhere in the command.
   const segments = scan.split(/[;&|\n]/);
   const mktempVars = new Map(); // name -> index of the segment that assigned it
-  segments.forEach((seg, idx) => {
+  const indirectAssign = /(?:^|[\s;&|(`{])(?:read|eval|declare|typeset|source|\.|mapfile|readarray|let|export|local)(?=\s)|\bprintf\s+(?:-\S+\s+)*-v\b/;
+  const scanWithoutAssigns = scan.replace(/(^|[;&|\n]\s*)(?:export\s+|local\s+)?[A-Za-z_]\w*=\$\(\s*mktemp[^)]*\)/g, '$1');
+  if (!indirectAssign.test(scanWithoutAssigns)) segments.forEach((seg, idx) => {
     const m = /^\s*(?:export\s+|local\s+)?([A-Za-z_]\w*)=\$\(\s*mktemp((?:\s+[-\w.\/]+)*)\s*\)\s*$/.exec(seg);
     if (!m || !/(^|\s)-[a-zA-Z]*d/.test(m[2]) || /(^|\s)-[a-zA-Z]*u/.test(m[2])) return;
     const bare = scan.match(new RegExp(`(^|[^$\\w{])${m[1]}(?!\\w)`, 'g')) || [];

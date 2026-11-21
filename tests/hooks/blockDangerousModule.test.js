@@ -376,6 +376,11 @@ describe('block-dangerous.mjs — same-command mktemp -d cleanup (R6-4)', () => 
     'P=$(mktemp -u -d); rm -rf "$P"',
     'P=$(mktemp -d); export P=~; rm -rf "$P"',
     'P=$(mktemp -d); for P in / ; do rm -rf "$P"; done',
+    // review 3.5.20: computed-name assignment cannot retarget the fresh temp var
+    "P=$(mktemp -d); IFS= read -r $'\\x50' <<< /; rm -rf \"$P\"",
+    "P=$(mktemp -d); n=$'\\x50'; printf -v \"$n\" %s /; rm -rf \"$P\"",
+    'P=$(mktemp -d); eval "$(echo UD0v|base64 -d)"; rm -rf "$P"',
+    'P=$(mktemp -d); declare -n R=P; R=/; rm -rf "$P"',
   ])('blocks: %s', async (command) => {
     const v = await runModule(command);
     expect(v.stdout).toContain('"permissionDecision":"deny"');

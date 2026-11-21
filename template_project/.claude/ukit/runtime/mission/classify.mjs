@@ -59,9 +59,19 @@ const RE = {
 const FILE_RE = /(?:[\w@.-]+\/)+[\w@.-]+|\b[\w-]+\.(?:mjs|cjs|js|jsx|ts|tsx|json|md|css|scss|html|py|sh|yml|yaml|go|rs|java|sql)\b/g;
 
 const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/[.,;:]+$/, '')))];
+// A status check only owns the segment when no other clause carries a work request:
+// "da fix chua?" is a question, "them nut export, chay test chua" is still work.
+const CLAUSE_SPLIT = /\s*[,;]\s*/;
+function isStatusQuestion(f) {
+  if (!RE.statusQuestion.test(f)) return false;
+  const clauses = f.split(CLAUSE_SPLIT).filter(Boolean);
+  if (clauses.length < 2) return true;
+  return !clauses.some((c) => !RE.statusQuestion.test(c) && RE.imperative.test(c));
+}
+
 function kindOf(segment) {
   const f = foldText(segment);
-  if (RE.statusQuestion.test(f)) return 'question';
+  if (isStatusQuestion(f)) return 'question';
   if ((RE.question.test(f) || RE.viQuestionTail.test(f)) && !RE.imperative.test(f)) return 'question';
   if (RE.prohibition.test(f)) return 'prohibition';
   if (RE.defect.test(f)) return 'defect';

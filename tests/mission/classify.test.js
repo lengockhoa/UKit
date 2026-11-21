@@ -100,6 +100,10 @@ describe('R6-2 status questions are questions, not requirements', () => {
     ['sửa lại cho chạy được không cần hỏi', 'independent'],
     ['fix the login bug', 'defect'],
     ['sao chép file config sang thư mục mới', 'independent'],
+    // review 3.5.20: a trailing status check must not swallow a work clause
+    ['tai sao van loi, sua di', 'defect'],
+    ['Fix login bug and run tests, xong chua', 'defect'],
+    ['them nut export vao trang bao cao, chay test chua', 'independent'],
   ])('work request stays a requirement: %s', (text, type) => {
     expect(classifyPrompt({ text }).relation.type).toBe(type);
   });
