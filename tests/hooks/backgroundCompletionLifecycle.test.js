@@ -165,3 +165,43 @@ describe('background completion capture', () => {
     expect({ m: r.missingEvidence, c: r.complete }).toEqual({ m: [], c: true });
   });
 });
+
+describe('background log wrapper `<runner> > F 2>&1; echo TAG=$? >> F`', () => {
+  const wrapped = (log) => `yarn vitest run > ${log} 2>&1; echo EXIT=$? >> ${log}`;
+  const run = async (id, logBody, mkCmd = wrapped) => {
+    const log = path.join(root, 'run.log');
+    if (logBody !== null) fs.writeFileSync(log, logBody);
+    await launch(id, mkCmd(log));
+    await read(out(id, 'x\n[exited with code 0]\n'));
+    return log;
+  };
+  it('EXIT=0 in the log proves success', async () => {
+    await run('lw0', 'tests ok\nEXIT=0\n');
+    expect((await gate()).complete).toBe(true);
+  });
+  it('EXIT=1 in the log proves failure', async () => {
+    await run('lw1', 'FAIL\nEXIT=1\n');
+    const r = await gate();
+    expect(r.complete).not.toBe(true);
+    expect(r.reason).toContain('failed verification output');
+  });
+  it('missing log stays unproven and guidance names the log file, not a full rerun', async () => {
+    await run('lw2', null);
+    const r = await gate();
+    expect(r.complete).not.toBe(true);
+    expect(r.reason).toContain('Use Read on the log file');
+    expect(r.reason).toContain('run.log');
+  });
+  it('a directory at the log path is never followed', async () => {
+    const dir = path.join(root, 'd.log'); fs.mkdirSync(dir);
+    await launch('lw3', wrapped(dir));
+    await read(out('lw3', 'x\n[exited with code 0]\n'));
+    expect((await gate()).complete).not.toBe(true);
+  });
+  it('different append file is not the same shape and stays unproven', async () => {
+    const a = path.join(root, 'a.log'); fs.writeFileSync(a, 'EXIT=0\n');
+    await launch('lw4', `yarn vitest run > ${a} 2>&1; echo EXIT=$? >> ${path.join(root, 'b.log')}`);
+    await read(out('lw4', 'x\n[exited with code 0]\n'));
+    expect((await gate()).complete).not.toBe(true);
+  });
+});

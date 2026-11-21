@@ -41,7 +41,9 @@ export function overlapScore(a, b) {
 const RE = {
   question: /^(?:what|how|why|where|when|which|who|whom|is|are|was|were|does|do|did|can|could|should|would|will|la gi|tai sao|nhu the nao|o dau|bao nhieu|co phai|lam sao)\b|\?\s*$/,
   // R6-2: Vietnamese status questions rarely end with '?' — a trailing question particle marks them.
-  viQuestionTail: /\b(?:chua|khong|ko|nhi|chua nhi|duoc chua)\s*[?!.]*$/,
+  viQuestionTail: /\b(?:chua|khong|ko|nhi|chua nhi|duoc chua|phai khong)\s*[?!.]*$/,
+  // Accent-bearing tail particles are tested on the unfolded text: folded "chu"/"ha"/"a" collide with chủ/hạ/a (English article).
+  viQuestionTailRaw: /(?:chứ|hả|à|vậy|phải không)\s*[?!.]*$/u,
   // Progress/status checks are questions even when they name a work verb ("đã fix chưa", "xong tới đâu rồi").
   statusQuestion: /\b(?:da|xong|fix|sua|chay|lam|done)\b.*\bchua\s*[?!.]*$|\b(?:toi dau|den dau|the nao|ra sao|sao) roi\s*[?!.]*$|\btien do\b.*\b(?:roi|the nao|ra sao)\b|\broi sao\s*[?!.]*$|^(?:sao|tai sao) (?:van|lai|chua|khong|ko|con)\b|^(?:is it|are we|is this) (?:done|finished|ready)\b/,
   imperative: /\b(?:implement|add|fix|create|make|build|change|update|remove|delete|write|refactor|include|replace|rename|move|thay|doi|them|sua|xoa|tao|lam|cap nhat|viet)\b/,
@@ -76,7 +78,7 @@ function isStatusQuestion(f) {
 function kindOf(segment) {
   const f = foldText(segment);
   if (isStatusQuestion(f)) return 'question';
-  if ((RE.question.test(f) || RE.viQuestionTail.test(f)) && !RE.imperative.test(f)) return 'question';
+  if ((RE.question.test(f) || RE.viQuestionTail.test(f) || RE.viQuestionTailRaw.test(String(segment).normalize('NFC').toLowerCase())) && !RE.imperative.test(f)) return 'question';
   if (RE.prohibition.test(f)) return 'prohibition';
   if (RE.defect.test(f)) return 'defect';
   if (RE.test.test(f)) return 'test';

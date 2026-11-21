@@ -119,3 +119,11 @@ Owner: ~10 bugs per round → root cause → GitHub check → fix → release �
 ## Status
 - Investigation done; findings 4 and 11 reproduced live; #4 and #5 fixed (uncommitted).
 - Next: T0, then wave 1 = items 1, 2, 4, 5, 11 (biggest block volume + confirmed repros), each with its own GitHub check + RED→GREEN test. Then re-measure → wave 2 (3, 6, 7, 8, 9, 10, 14) → wave 3 (12, 13, 15).
+
+## Round 7 queue (2026-11-21, field `--since 2026-11-21T00:00`, 233 hook msgs)
+
+- R7-1 Vietnamese tail-particle questions ("…rồi chứ", "hả", "à", "vậy", "phải không") minted mission requirements → classify on accented text.
+- R7-2 background `runner > F 2>&1; echo EXIT=$? >> F` stayed unproven and guidance demanded a full gate rerun → read F's final EXIT line; guidance points at the log.
+- R7-3 bug-fix floor on READ_ONLY contract / standing "fix bug trong quá trình…" policy → skip floor on READ_ONLY; standing conditional is policy.
+- Rejected: pause-sticky (BAGuide ran 3.5.18; fixed by R6-7), loop-breaker escalations (downstream of R7-1/R7-3), UKIT_EVIDENCE masking (real maskers), WAIT releases (by design).
+- Result: shipped as 3.5.21.

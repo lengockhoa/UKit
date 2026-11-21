@@ -459,7 +459,7 @@ export function hasUnfinishedCompletion(state = {}, ledger = {}, { cwd } = {}) {
   if (unfinished) return true;
   // TASK-009 (BL-011): a bug-fix route is also unfinished while its floor is
   // missing — the generic evidence alone never releases a bug fix.
-  if (state?.routeSummary?.playbookId === BUGFIX_PLAYBOOK_ID) {
+  if (state?.routeSummary?.playbookId === BUGFIX_PLAYBOOK_ID && state.routeSummary.executionContract?.taskKind !== 'READ_ONLY') {
     return bugFixFloorMissing(bugFixFloorStatus(ledger, BUGFIX_PLAYBOOK_ID, cwd)).length > 0;
   }
   return false;
@@ -1153,6 +1153,34 @@ function printedRunnerStatus(command, toolResponse) {
   return /^\d{1,3}$/.test(digits) ? Number(digits) : null;
 }
 
+// Background wrapper `<runner> > FILE 2>&1; echo <TAG>=$? >> FILE`: the host footer only covers the echo, but the
+// echo prints the runner's status into FILE. Recognise exactly that shape (one runner, same FILE, nothing else),
+// read at most the last 4 KB of a regular file, and reuse printedRunnerStatus on the final `<TAG>=<n>` line.
+// Anything else (other shape, missing/unreadable/non-regular file) returns null and stays unproven.
+const BG_LOG_WRAPPER_RE = /^(.+?)\s+>\s*([^\s"'$`\\;|&<>()]+)\s+2>&1\s*;\s*(echo\s+"?[A-Za-z_][A-Za-z0-9_-]*=\$\?"?)\s*>>\s*([^\s"'$`\\;|&<>()]+)$/;
+const BG_LOG_TAIL_BYTES = 4096;
+function backgroundLogWrapper(command) {
+  const text = String(command || '').trim();
+  if (!text || /\n/.test(text)) return null;
+  const m = BG_LOG_WRAPPER_RE.exec(text);
+  if (!m || m[2] !== m[4] || !isVerificationCommand(m[1]) || /[>]/.test(m[1])) return null;
+  return { file: m[2], synthetic: `${m[1]} > ${m[2]} 2>&1; ${m[3]}` };
+}
+function backgroundLogStatus(projectRoot, command) {
+  const wrap = backgroundLogWrapper(command);
+  if (!wrap) return null;
+  let fd = null;
+  try {
+    fd = fsSync.openSync(path.resolve(projectRoot, wrap.file), fsSync.constants.O_RDONLY | (fsSync.constants.O_NONBLOCK || 0));
+    const st = fsSync.fstatSync(fd);
+    if (!st.isFile()) return null;
+    const len = Math.min(st.size, BG_LOG_TAIL_BYTES);
+    const buf = Buffer.alloc(len);
+    fsSync.readSync(fd, buf, 0, len, st.size - len);
+    return printedRunnerStatus(wrap.synthetic, buf.toString('utf8'));
+  } catch { return null; } finally { if (fd !== null) try { fsSync.closeSync(fd); } catch { /* ignore */ } }
+}
+
 // Announce through the in-proc hook emitter only (never fd 1 from library callers).
 // Host launch acknowledgement of a backgrounded Bash call (Claude Code: structured
 // `backgroundTaskId`, or the fixed "running in background" text). Structured field first.
@@ -1314,8 +1342,12 @@ async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolRe
   let mtime = null;
   try { mtime = fsSync.statSync(file).mtimeMs; } catch { return { rejected: 'output-file-missing' }; }
   if (mtime + 2000 < launch.ts) return { rejected: 'output-predates-launch' };
-  const exitCode = Number(footer[1]);
-  const masked = Boolean(maskedVerificationStage(launch.command));
+  let exitCode = Number(footer[1]);
+  let masked = Boolean(maskedVerificationStage(launch.command));
+  if (masked && exitCode === 0) {
+    const printed = backgroundLogStatus(projectRoot, launch.command);
+    if (printed !== null) { masked = false; exitCode = printed; }
+  }
   const success = exitCode === 0 && !masked;
   const lv = launch.verdict || {};
   const kind = masked ? 'unproven' : success ? (isTestGateCommand(launch.command) ? 'test-verified' : 'check-only') : 'failed';
@@ -4621,6 +4653,9 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
         instruction = hostExit === null
           ? `Background verification ${id} has no ingested completion (pending or unsupported host evidence). Wait for the same job and its host task-notification; do not launch a duplicate. Then use Read on its tasks/${id}.output through the final exit footer. Bash/grep does not ingest completion; a footer without a matching host notification is not proof.`
           : `Background verification ${id} has host completion exit ${hostExit}, but no ingested completion receipt. Use Read on its tasks/${id}.output through the final exit footer (Bash/grep does not ingest completion). Do not rerun the completed job just to create evidence. If Read is rejected, check the matching launch, host notification, footer and output-file freshness; never fabricate a receipt.`;
+      } else if (lastVerification.backgroundCompletion && backgroundLogWrapper(lastVerification.command)) {
+        const wrap = backgroundLogWrapper(lastVerification.command);
+        instruction = `Background verification ${lastVerification.backgroundTaskId} finished, but its exit status is unproven (the host footer covers only the echo). Use Read on the log file \`${wrap.file.replace(/`/g, "'")}\` and check its final \`<TAG>=\` line, or rerun the bare runner command once in the foreground. Do not rerun the wrapped form.`;
       } else {
         const rerun = provableRerunCommand(lastVerification.command);
         instruction = `The last verification (\`${verificationCommandLabel(lastVerification.command)}\`) exit status is unproven: its shell wrapper may mask or skip the runner (a pipeline is one possible cause). ${rerun ? `Run exactly this once, in the foreground: \`${rerun.replace(/`/g, "'")}\` — do not repeat the masked form. ` : ''}Run the bare verification command and inspect its exit code; for an actual pipeline, propagate the runner status with \`set -o pipefail\`.`;
@@ -5181,7 +5216,8 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // bug-fix only: every other playbook and plain-mode route keeps the generic
   // completion behavior (false-block = 0 on the P2 gate).
   const playbookId = routeSummary.playbookId || null;
-  if (playbookId === BUGFIX_PLAYBOOK_ID) {
+  // A READ_ONLY contract orders no change, so there is no defect to reproduce: never demand the repro/root-cause floor.
+  if (playbookId === BUGFIX_PLAYBOOK_ID && routeSummary.executionContract?.taskKind !== 'READ_ONLY') {
     const floor = bugFixFloorStatus(effectiveLedger, playbookId, cwd);
     missingEvidence.push(...bugFixFloorMissing(floor));
     // An unreproducible defect ends INCONCLUSIVE, never a fabricated pass and

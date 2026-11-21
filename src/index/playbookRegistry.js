@@ -56,6 +56,14 @@ const CREATE_VERB_RE = /\b(create|add|write|build|implement|scaffold|tạo|thêm
 const CHANGE_VERB_RE = /(?:\b(?:fix|update|modify|change|rename|refactor|restructure|remove|delete|move|migrate|improve|patch|rework)\b|(?<![A-Za-z0-9_])(?:sửa|sua|đổi|doi|cập\s+nhật|cap\s+nhat|thay\s+thế|thay\s+the|thay|chỉnh(?:\s+sửa|\s+sua)?|chinh(?:\s+sua)?|xóa|xoa)(?![A-Za-z0-9_]))/i;
 const INVESTIGATION_TRIGGER_RE = /\b(how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|tại sao|như thế nào|thế nào)\b/i;
 const DEFECT_TRIGGER_RE = /\b(fix|bug|defect|broken|crash(?:es|ed)?|regression|not working|doesn['’]?t work|won['’]?t work|fails?|failing|không hoạt động|lỗi)\b/i;
+// A standing/conditional instruction ("fix bug trong quá trình code và test", "fix bugs during development")
+// names no defect: it is a working policy, not a defect order. Only a clause of this shape counts, and only
+// when no OTHER defect trigger remains once it is removed ("fix bug trong quá trình" + "login crashes" stays a defect).
+const STANDING_CONDITIONAL_RE = /\b(?:fix|sửa|sua)\s+(?:các\s+|cac\s+)?(?:bugs?|lỗi|loi)\s+(?:trong\s+(?:quá|qua)\s+(?:trình|trinh)|(?:during|while|as you|in the course of)\b)[^\n.,;!?]*/i;
+function isStandingConditionalDefect(text) {
+  const raw = String(text || '');
+  return STANDING_CONDITIONAL_RE.test(raw) && !DEFECT_TRIGGER_RE.test(raw.replace(STANDING_CONDITIONAL_RE, ' '));
+}
 const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b/i;
 const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b/i;
 const INTERMITTENT_RE = /\b(sometimes|intermittent|flaky|occasionally|random|sporadic|hangs?|hang|leak|in 5|one in \d+|about \d+ in \d+)\b/i;
@@ -502,7 +510,7 @@ async function buildRouteSignals({
     // the same sentence ("make this repeated fix flow a skill").
     skillAsk: SKILL_ASK_RE.test(signalText),
     // A standing owner policy about bugs in general names no defect: it must not mint the bug-fix floor.
-    standingPolicy: isStandingPolicyPrompt(rawPromptText || signalText),
+    standingPolicy: isStandingPolicyPrompt(rawPromptText || signalText) || isStandingConditionalDefect(rawPromptText || signalText),
   };
 }
 

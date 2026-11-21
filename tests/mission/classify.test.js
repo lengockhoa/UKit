@@ -114,3 +114,26 @@ describe('R6-2 status questions are questions, not requirements', () => {
     expect(classifyPrompt({ text }).relation.type).toBe(type);
   });
 });
+
+describe('Vietnamese tail-particle questions (not requirements)', () => {
+  it.each([
+    'việc cải tiến bộ test cũng đã hoàn thành rồi chứ',
+    'bộ test này đã xong rồi hả',
+    'phần debug xong rồi à',
+    'việc đó đã ổn rồi vậy',
+    'cái này ổn rồi phải không',
+  ])('%s', (text) => {
+    expect(classifyPrompt({ text }).relation.type).toBe('question');
+  });
+  it('does not misfire on English or chủ/work orders', () => {
+    expect(classifyPrompt({ text: 'add a' }).relation.type).not.toBe('question');
+    expect(extractRequirements('thêm trường chủ').requirements[0].kind).not.toBe('question');
+  });
+  it('one real order plus a "...rồi chứ" clause mints exactly one requirement/task', () => {
+    const g = createGraph();
+    const res = g.applyPrompt({ promptId: 'p1', text: 'thêm nút export vào trang báo cáo. việc cải tiến bộ test cũng đã hoàn thành rồi chứ', origin: 'user' });
+    expect(res.taskIds).toHaveLength(1);
+    const live = Object.values(g.state.reqs).filter((r) => r.kind !== 'question');
+    expect(live).toHaveLength(1);
+  });
+});

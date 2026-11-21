@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.21 - 2026-11-21
+
+Field-telemetry round 7 (transcripts since 3.5.19).
+
+- **Vietnamese tail-particle questions are questions (R7-1).** Clauses ending in "chứ", "hả", "à", "vậy" or "phải không" ("việc cải tiến bộ test cũng đã hoàn thành rồi chứ") are classified as questions, so they no longer become mission requirements that block stops until the no-progress release. Matching runs on the accented text, so "chủ", "hạ" and English "add a" do not misfire.
+- **Background log wrapper proves its status (R7-2).** A background verification launched as `<runner> > FILE 2>&1; echo EXIT=$? >> FILE` is proven from FILE's final `EXIT=<n>` line (regular file only, last 4 KB) once the host footer reports completion. When it stays unproven, the stop gate now says to Read that log line instead of rerunning the whole gate.
+- **No bug-fix floor on read-only turns (R7-3).** A READ_ONLY contract never demands repro-before/repro-after/root-cause, and a standing instruction such as "fix bug trong quá trình code và test" no longer selects the bug-fix playbook unless the prompt also reports a concrete defect.
+
 ## 3.5.20 - 2026-11-21
 
 Field-telemetry fix round 6 (live session + field data since 3.5.19).

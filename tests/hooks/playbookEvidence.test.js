@@ -382,6 +382,22 @@ describe('playbook trace on the real (locked) ledger', () => {
     expect(result.playbookAdvisory).toBeUndefined();
   });
 
+  it('a READ_ONLY contract never demands the bug-fix repro/root-cause floor', () => {
+    const state = {
+      requestKey: 'req-ro',
+      routingContext: { lastExplicitUserPromptText: 'relay the layout answer' },
+      routeSummary: {
+        executionMode: 'informational',
+        playbookId: 'bug-fix',
+        executionContract: { taskKind: 'READ_ONLY', completionEvidence: ['verification-evidence'] },
+      },
+    };
+    const ledger = { requestKey: 'req-ro', playbookId: 'bug-fix', receipts: [] };
+    const result = evaluateCompletion({ state, ledger });
+    expect(result.missingEvidence || []).not.toContain('repro-before');
+    expect(result.missingEvidence || []).not.toContain('root-cause');
+  });
+
   it('the advisory rides the notify release without changing its decision', () => {
     const state = {
       requestKey: 'req-review',
