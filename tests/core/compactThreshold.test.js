@@ -320,8 +320,9 @@ describe('compact threshold planning', () => {
 
   it('buildCompactThresholds falls back to the shipped soft threshold', async () => {
     const thresholds = await buildCompactThresholds({ projectRoot: '/nonexistent-ukit-test-root' });
-    expect(thresholds.softThreshold).toBe(55_500);
-    expect(thresholds.hardThreshold).toBe(88_800);
+    expect(thresholds.softThreshold).toBe(100_000);
+    expect(thresholds.hardThreshold).toBe(160_000);
+    expect(thresholds.hardCapTokens).toBe(250_000);
   });
 
   it('cumulative pressure escalates monitor to soft over many small prompts', async () => {
@@ -449,91 +450,48 @@ describe('compact thresholds under negotiated capacity (C92-H-01/H-02)', () => {
     expect(thresholds.hardCapTokens).toBe(500_000);
   });
 
-  it('clamps an explicit tokenThreshold under the negotiated cap (C92-H-01)', async () => {
+  it('never lowers the UKit tiers to the negotiated model window', async () => {
     await seedCapacityRecord();
     const thresholds = await buildCompactThresholds({
       projectRoot: tmpDir,
-      compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 },
+      compact: { contextWindowTokens: 120_000 },
     });
-    expect(thresholds.hardCapTokens).toBe(100_000);
-    expect(thresholds.softThreshold).toBeLessThan(thresholds.hardCapTokens);
-    expect(thresholds.hardThreshold).toBeLessThanOrEqual(thresholds.hardCapTokens);
-    expect(await resolveCompactPhase(100_000, thresholds)).not.toBe('monitor');
+    expect(thresholds.hardCapTokens).toBe(250_000);
+    expect(thresholds.softThreshold).toBe(100_000);
+    expect(thresholds.tiers).toEqual({
+      bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 250_000,
+    });
   });
 
-  it('escalates at the negotiated cap boundary, never past it', async () => {
+  it('maps legacy hardCapTokens -> stopTokens and tokenThreshold -> bestTokens', async () => {
     await seedCapacityRecord();
-    const config = { projectRoot: tmpDir, compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 } };
-    const thresholds = await buildCompactThresholds(config);
+    const thresholds = await buildCompactThresholds({
+      projectRoot: tmpDir,
+      compact: { tokenThreshold: 60_000, hardCapTokens: 180_000 },
+    });
+    expect(thresholds.hardCapTokens).toBe(180_000);
+    expect(thresholds.tiers.stopTokens).toBe(180_000);
+    expect(thresholds.tiers.mandatoryTokens).toBe(180_000);
+    expect(thresholds.tiers.bestTokens).toBe(60_000);
+    expect(thresholds.softThreshold).toBe(60_000);
+  });
+
+  it('escalates at the stop boundary, never past it', async () => {
+    const thresholds = await buildCompactThresholds({ projectRoot: tmpDir });
     expect(await resolveCompactPhase(thresholds.hardCapTokens, thresholds)).toBe('hard');
-    const below = await resolveCompactPhase(thresholds.hardCapTokens - 1, thresholds);
-    expect(below).not.toBe('hard');
+    expect(await resolveCompactPhase(thresholds.softThreshold - 1, thresholds)).toBe('monitor');
   });
 
-  it('ignores a stale pressure record that pins thresholds above the cap (C92-H-02)', async () => {
-    await seedCapacityRecord();
-    const config = {
-      projectRoot: tmpDir,
-      sessionId: 'sess-1',
-      compact: { hardCapTokens: 500_000 },
-    };
-    const stale = {
+  it('keeps a persisted pair only while it sits below stopTokens (C92-H-02)', async () => {
+    const config = { projectRoot: tmpDir, sessionId: 'sess-1' };
+    const pair = (soft, hard) => ({
       v: 2,
-      sessions: {
-        'sess-1': {
-          softThreshold: 150_000,
-          hardThreshold: 240_000,
-          estimatedTotalTokens: 117_000,
-          updatedAt: Date.now(),
-        },
-      },
-    };
-
-    const state = await buildCompactPressureState(stale, config);
-    // Derived from the negotiated 100k cap, not the stale 150k/240k pair.
-    expect(state.softThreshold).toBeLessThanOrEqual(30_000);
-    expect(state.hardThreshold).toBeLessThanOrEqual(100_000);
-    expect(state.phase).toBe('hard');
-
-    const fresh = await buildCompactPressureState({
-      v: 2,
-      sessions: { 'sess-1': { estimatedTotalTokens: 117_000, updatedAt: Date.now() } },
-    }, config);
-    expect(state.softThreshold).toBe(fresh.softThreshold);
-    expect(state.hardThreshold).toBe(fresh.hardThreshold);
-    expect(state.phase).toBe(fresh.phase);
-  });
-
-  it('self-heals the persisted record so a second pass agrees with the first', async () => {
-    await seedCapacityRecord();
-    const config = {
-      projectRoot: tmpDir,
-      sessionId: 'sess-1',
-      compact: { hardCapTokens: 500_000 },
-    };
-    const pressurePath = path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json');
-    await fs.mkdir(path.dirname(pressurePath), { recursive: true });
-    await fs.writeFile(pressurePath, JSON.stringify({
-      v: 2,
-      sessions: {
-        'sess-1': {
-          softThreshold: 150_000,
-          hardThreshold: 240_000,
-          sessionTokens: 117_000,
-          updatedAt: 1,
-        },
-      },
-    }), 'utf8');
-
-    await updateCompactPressureFromPrompt(tmpDir, { promptText: 'continue the task', sessionId: 'sess-1' }, config);
-
-    const onDisk = JSON.parse(await fs.readFile(pressurePath, 'utf8'));
-    const healed = onDisk.sessions['sess-1'];
-    expect(healed.softThreshold).toBeLessThanOrEqual(30_000);
-    expect(healed.hardThreshold).toBeLessThanOrEqual(100_000);
-
-    const secondPass = await buildCompactPressureState(onDisk, config);
-    expect(secondPass.softThreshold).toBe(healed.softThreshold);
-    expect(secondPass.hardThreshold).toBe(healed.hardThreshold);
+      sessions: { 'sess-1': { softThreshold: soft, hardThreshold: hard, estimatedTotalTokens: 117_000, updatedAt: Date.now() } },
+    });
+    const kept = await buildCompactPressureState(pair(120_000, 190_000), config);
+    expect(kept.softThreshold).toBe(120_000);
+    const stale = await buildCompactPressureState(pair(400_000, 640_000), config);
+    expect(stale.softThreshold).toBe(100_000);
+    expect(stale.hardThreshold).toBe(160_000);
   });
 });

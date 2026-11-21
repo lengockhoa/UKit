@@ -16,6 +16,7 @@ let recordAllowedSuccess = () => 0;
 try { ({ adviseOnBlock, recordAllowedSuccess } = await import('./block-breaker.mjs')); } catch { /* advisory only */ }
 // TASK-019: chain rows and direct-hook rows share one versioned schema and one
 // append API (hook-telemetry.mjs) — including safeName for session files.
+import { capPromptInjection, DEFAULT_MAX_PROMPT_INJECTION_CHARS } from './prompt-injection-cap.mjs';
 import { appendTelemetryRow, recordHookTiming, TELEMETRY_VERSION } from './hook-telemetry.mjs';
 // TASK-018 review fix round 1: the chain budget is resolved by ONE shared module
 // so the runner's inner deadline and the bridge's outer pi.exec timeout can never
@@ -222,6 +223,24 @@ function coalesceJsonStdout(text) {
   }
   if (messages.length) merged.systemMessage = messages.join('\n');
   return `${JSON.stringify(merged)}\n`;
+}
+
+function readPromptInjectionCap(projectRoot) {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    const n = Number(cfg?.compact?.maxPromptInjectionChars);
+    return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_PROMPT_INJECTION_CHARS;
+  } catch { return DEFAULT_MAX_PROMPT_INJECTION_CHARS; }
+}
+
+function capPromptOutput(out, payloadText, firstScriptArg) {
+  try {
+    const payload = JSON.parse(payloadText || '{}');
+    if (payload?.hook_event_name !== 'UserPromptSubmit') return out;
+    const first = firstScriptArg ? parseScriptArg(firstScriptArg).scriptPath : '';
+    const projectRoot = first ? path.resolve(path.dirname(first), '../..') : (payload.cwd || process.cwd());
+    return capPromptInjection(out, readPromptInjectionCap(projectRoot));
+  } catch { return out; }
 }
 
 // B1 (TASK-001, SPEC §FR-001): a child that emits a `hookSpecificOutput`
@@ -980,7 +999,7 @@ try {
         else process.stderr.write(breakerAdvice(`${last.scriptName} blocked (exit 2) with no reason`));
         process.exitCode = 2;
       } else {
-        process.stdout.write(coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`));
+        process.stdout.write(capPromptOutput(coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`), payloadText, scriptPaths[0]));
         // A spawn-unavailable `last` carries only the warning already written above.
         if (last.stderr && last.failureKind !== 'spawn-unavailable') process.stderr.write(last.stderr);
         process.exitCode = last.code === 0 ? 0 : (lastIsFailClosed ? 2 : 0);

@@ -1,0 +1,182 @@
+// Mission classifier (WP1). Pure, deterministic, no model calls, never throws. Contract:
+//   foldText(s) -> lowercase, diacritics stripped (Vietnamese d-stroke handled)
+//   extractRequirements(text) -> { requirements:[{text,kind,priority,files}], constraints[], prohibitions[],
+//                                  files[], features[], priority:'high'|'normal' }
+//        kind: feature|constraint|prohibition|test|ui|defect|question
+//   classifyPrompt({text, requirements=[{id,text,kind,status,workstream}], origin='user'})
+//       -> { relation:{type,targets[],score,method}, extracted }
+//        type: question|supersedes|defect|priority|extends|refines|independent|ambiguous
+//        origin 'system' -> { relation:null, extracted:null } (system text is never classified)
+//        independent prompts of kind ui/test list the active feature reqs as targets (graph links them RELATES_TO).
+//        ambiguous = keep both, graph marks status conflict, never blocks.
+//   registerReclassifier(fn) -> unregister(); fn({text, base, requirements}) may return a replacement
+//        {relation, extracted?} ; reclassifyPrompt(input) (async) applies them, off the hot path. Failures ignored.
+//   overlapScore(aText, bText) -> 0..1 stem-overlap used for target resolution.
+
+export function foldText(s) {
+  return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
+}
+
+const STOP = new Set(('a an the to of in on for and or with is are be it this that these those at by from as into our my your their ' +
+  'please also include plus new all some any can could should would will do does did how what why when where which who ' +
+  'fix bug add implement change update make create build thay vi doi them sua tao lam cho cua va la co khong duoc cac nhung mot ' +
+  'loi hay can phai voi trong khi se da dang cung bao gom nua').split(/\s+/));
+
+function stem(w) {
+  return w.replace(/(?:ations?|ation|ing|ed|es|s)$/, (m, off) => (off >= 3 ? '' : m));
+}
+function tokens(text) {
+  return [...new Set(foldText(text).replace(/[^a-z0-9_]+/g, ' ').split(' ').filter((w) => w.length > 1 && !STOP.has(w)).map(stem).filter((w) => w.length > 1))];
+}
+
+export function overlapScore(a, b) {
+  const ta = tokens(a);
+  const tb = new Set(tokens(b));
+  if (!ta.length || !tb.size) return 0;
+  let common = 0;
+  for (const t of ta) if (tb.has(t)) common += 1;
+  return common / Math.min(ta.length, tb.size);
+}
+
+const RE = {
+  question: /^(?:what|how|why|where|when|which|who|whom|is|are|was|were|does|do|did|can|could|should|would|will|la gi|tai sao|nhu the nao|o dau|bao nhieu|co phai|lam sao)\b|\?\s*$/,
+  imperative: /\b(?:implement|add|fix|create|make|build|change|update|remove|delete|write|refactor|include|replace|rename|move|thay|doi|them|sua|xoa|tao|lam|cap nhat|viet)\b/,
+  supersede: /\b(?:instead of|no longer|rather than|replace|replaced|switch from|change\b.+\bto|thay vi|khong con|doi\b.+\bsang|doi\b.+\bthanh|bo\b.+\bdung)\b/,
+  defect: /\b(?:fix|bug|bugs|broken|crash|crashes|regress\w*|fails?|failing|loi|hong|khong chay|sua loi)\b/,
+  extend: /\b(?:also|include|including|plus|additionally|as well|in addition|them|cung|bao gom|nua)\b/,
+  edit: /\b(?:update|modify|change|edit|refine|improve|adjust|sua|cap nhat|chinh)\b/,
+  priority: /\b(?:urgent|asap|critical|highest priority|high priority|top priority|priority|first|uu tien|gap|truoc tien)\b/,
+  prohibition: /\b(?:khong duoc|dung\b|cam|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b/,
+  constraint: /\b(?:must|always|only|should|required?|phai|chi|bat buoc|need to|needs to)\b/,
+  test: /\b(?:tests?|testing|coverage|spec|specs|e2e|kiem thu|unit)\b/,
+  ui: /\b(?:ui|ux|design|layout|css|style|styling|theme|giao dien|screen|page|component)\b/,
+};
+
+const FILE_RE = /(?:[\w@.-]+\/)+[\w@.-]+|\b[\w-]+\.(?:mjs|cjs|js|jsx|ts|tsx|json|md|css|scss|html|py|sh|yml|yaml|go|rs|java|sql)\b/g;
+
+const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/[.,;:]+$/, '')))];
+function kindOf(segment) {
+  const f = foldText(segment);
+  if (RE.question.test(f) && !RE.imperative.test(f)) return 'question';
+  if (RE.prohibition.test(f)) return 'prohibition';
+  if (RE.defect.test(f)) return 'defect';
+  if (RE.test.test(f)) return 'test';
+  if (RE.ui.test(f)) return 'ui';
+  if (RE.constraint.test(f)) return 'constraint';
+  return 'feature';
+}
+
+function splitSegments(text) {
+  const out = [];
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const clean = line.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim();
+    if (!clean) continue;
+    for (const s of clean.split(/(?<=[.!?;])\s+/)) {
+      const t = s.trim().replace(/[.;]+$/, '').trim();
+      if (t.length >= 3) out.push(t);
+    }
+  }
+  return out;
+}
+
+export function extractRequirements(text) {
+  try {
+    const src = String(text ?? '');
+    const requirements = splitSegments(src).map((seg) => ({
+      text: seg, kind: kindOf(seg),
+      priority: RE.priority.test(foldText(seg)) ? 'high' : 'normal',
+      files: cleanFiles(seg.match(FILE_RE)),
+    }));
+    return {
+      requirements,
+      constraints: requirements.filter((r) => r.kind === 'constraint').map((r) => r.text),
+      prohibitions: requirements.filter((r) => r.kind === 'prohibition').map((r) => r.text),
+      files: cleanFiles(src.match(FILE_RE)),
+      features: tokens(src).slice(0, 12),
+      priority: RE.priority.test(foldText(src)) ? 'high' : 'normal',
+    };
+  } catch {
+    return { requirements: [], constraints: [], prohibitions: [], files: [], features: [], priority: 'normal' };
+  }
+}
+
+const SUPERSEDE_MIN = 0.4;
+const AMBIGUOUS_MIN = 0.15;
+const EXTEND_MIN = 0.25;
+const REFINE_MIN = 0.5;
+
+function rank(text, reqs) {
+  return reqs.map((r) => ({ id: r.id, score: overlapScore(text, r.text), r }))
+    .filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
+}
+
+export function classifyPrompt({ text, requirements = [], origin = 'user' } = {}) {
+  try {
+    if (origin === 'system') return { relation: null, extracted: null };
+    const extracted = extractRequirements(text);
+    const f = foldText(text);
+    const live = (Array.isArray(requirements) ? requirements : []).filter((r) => r && (r.status === 'active' || r.status === 'conflict' || !r.status)
+      && r.kind !== 'question');
+    const ranked = rank(text, live);
+    const best = ranked[0];
+    const mk = (type, targets, score, method) => ({ relation: { type, targets, score: Math.round(score * 100) / 100, method }, extracted });
+    const kinds = extracted.requirements.map((r) => r.kind);
+    const allQuestions = kinds.length > 0 && kinds.every((k) => k === 'question');
+
+    if (allQuestions || (!kinds.length && RE.question.test(f))) return mk('question', [], 1, 'question-no-imperative');
+
+    if (RE.supersede.test(f) && best && best.score >= AMBIGUOUS_MIN) {
+      const second = ranked[1];
+      const tie = second && best.score - second.score < 0.05;
+      if (best.score >= SUPERSEDE_MIN && !tie) return mk('supersedes', [best.id], best.score, 'supersede-cue+overlap');
+      const targets = tie ? ranked.filter((x) => best.score - x.score < 0.05).map((x) => x.id) : [best.id];
+      return mk('ambiguous', targets, best.score, tie ? 'supersede-tie' : 'supersede-sub-threshold');
+    }
+
+    if (RE.defect.test(f)) {
+      return best && best.score >= AMBIGUOUS_MIN
+        ? mk('defect', [best.id], best.score, 'defect-cue+overlap')
+        : mk('defect', [], 0, 'defect-cue');
+    }
+
+    if (RE.priority.test(f) && best && best.score >= EXTEND_MIN && !RE.imperative.test(f.replace(RE.priority, ''))) {
+      return mk('priority', [best.id], best.score, 'priority-cue+overlap');
+    }
+
+    const cue = RE.extend.test(f);
+    if (best && best.score >= REFINE_MIN && RE.edit.test(f)) return mk('refines', [best.id], best.score, 'overlap+edit-verb');
+    if (best && best.score >= EXTEND_MIN && cue) return mk('extends', [best.id], best.score, 'extend-cue+overlap');
+    if (best && best.score >= REFINE_MIN) return mk('extends', [best.id], best.score, 'high-overlap');
+    if (cue) {
+      const recent = [...live].reverse().find((r) => r.kind === 'feature' || r.kind === 'defect') || live[live.length - 1];
+      if (recent) return mk('extends', [recent.id], 0.1, 'extend-cue-recent');
+    }
+
+    const primary = kinds.find((k) => k === 'ui' || k === 'test');
+    if (primary) {
+      const scope = live.filter((r) => r.kind === 'feature' || r.kind === 'defect').map((r) => r.id).slice(-12);
+      return mk('independent', scope, 0, `scope-${primary}`);
+    }
+    return mk('independent', [], 0, 'no-match');
+  } catch {
+    return { relation: { type: 'independent', targets: [], score: 0, method: 'error-fallback' }, extracted: extractRequirements('') };
+  }
+}
+
+const reclassifiers = new Set();
+export function registerReclassifier(fn) {
+  if (typeof fn !== 'function') return () => {};
+  reclassifiers.add(fn);
+  return () => reclassifiers.delete(fn);
+}
+
+export async function reclassifyPrompt(input = {}) {
+  let result = classifyPrompt(input);
+  for (const fn of reclassifiers) {
+    try {
+      const r = await fn({ text: input.text, base: result, requirements: input.requirements || [] });
+      if (r && r.relation && typeof r.relation.type === 'string') result = { relation: r.relation, extracted: r.extracted || result.extracted };
+    } catch { /* hook failures never affect the deterministic result */ }
+  }
+  return result;
+}

@@ -313,6 +313,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       affectVerification: true,
       affectDelegation: true,
     },
+    rescue: {
+      autoRollover: 'auto',
+      maxTurns: 40,
+    },
     shellWatch: {
       enabled: true,
       staleMinutes: 20,
@@ -324,7 +328,12 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     compact: {
       enabled: true,
-      tokenThreshold: loadShippedCompactBudget().tokenThreshold,
+      bestTokens: loadShippedCompactBudget().bestTokens,
+      okTokens: loadShippedCompactBudget().okTokens,
+      mandatoryTokens: loadShippedCompactBudget().mandatoryTokens,
+      stopTokens: loadShippedCompactBudget().stopTokens,
+      maxPromptInjectionChars: 4000,
+      gatewayLimitTokens: null,
       contextRotDetection: true,
       askBeforeDrop: true,
       agentContext: {
@@ -743,11 +752,38 @@ export function validateRuntimeConfig(config) {
     errors.push(`agent must be one of: ${[...VALID_AGENTS].join(', ')}.`);
   }
 
+  if (config.rescue !== undefined) {
+    if (!isPlainObject(config.rescue)) {
+      errors.push('rescue must be an object.');
+    } else {
+      if (config.rescue.autoRollover !== undefined && !['auto', 'on', 'off'].includes(config.rescue.autoRollover)) {
+        errors.push("rescue.autoRollover must be one of: auto, on, off.");
+      }
+      if (config.rescue.maxTurns !== undefined) pushPositiveNumberError(errors, config.rescue.maxTurns, 'rescue.maxTurns');
+    }
+  }
+
   if (!isPlainObject(config.compact)) {
     errors.push('compact must be an object.');
   } else {
     pushBooleanError(errors, config.compact.enabled, 'compact.enabled');
-    pushPositiveNumberError(errors, config.compact.tokenThreshold, 'compact.tokenThreshold');
+    for (const key of ['bestTokens', 'okTokens', 'mandatoryTokens', 'stopTokens']) {
+      pushPositiveNumberError(errors, config.compact[key], `compact.${key}`);
+    }
+    // Legacy keys (tokenThreshold -> bestTokens, hardCapTokens -> stopTokens) stay optional.
+    for (const key of ['tokenThreshold', 'hardCapTokens']) {
+      if (config.compact[key] !== undefined) {
+        pushPositiveNumberError(errors, config.compact[key], `compact.${key}`);
+      }
+    }
+    // Optional real gateway context limit (null = unset); caps the host auto-compact window.
+    if (config.compact.gatewayLimitTokens !== undefined && config.compact.gatewayLimitTokens !== null) {
+      pushPositiveNumberError(errors, config.compact.gatewayLimitTokens, 'compact.gatewayLimitTokens');
+    }
+    // Aggregate UserPromptSubmit additionalContext cap (hook-chain-runner); optional for older configs.
+    if (config.compact.maxPromptInjectionChars !== undefined) {
+      pushPositiveNumberError(errors, config.compact.maxPromptInjectionChars, 'compact.maxPromptInjectionChars');
+    }
     pushBooleanError(errors, config.compact.contextRotDetection, 'compact.contextRotDetection');
     pushBooleanError(errors, config.compact.askBeforeDrop, 'compact.askBeforeDrop');
     if (!isPlainObject(config.compact.agentContext)) {

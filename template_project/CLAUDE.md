@@ -35,9 +35,10 @@
 
 ## Long-Run Continuity
 <!-- RULES: LONG-01 LONG-02 -->
-- Near token-cap: **LAND one thing** end-to-end (edit + verify, ≤3 tool calls), **DEFER** the rest to `docs/STATUS.md` or bounded `docs/AI_HANDOFF/` tasks, **DELEGATE** broad work to subagents, then **keep working** — never end the turn just to ask the user for `/compact`; the host auto-compacts and work resumes from disk.
+- Context tiers (UKit-owned, model-independent): <100k best · 100-150k OK (prefer delegating broad reads, short replies) · 150-200k mandatory: stay under 200k — **LAND one thing** (edit + verify, ≤3 tool calls), **DEFER** the rest to `docs/STATUS.md` or bounded `docs/AI_HANDOFF/` tasks, **DELEGATE** broad work to subagents, start nothing new inline · 200-250k over the line: persist now · ≥250k STOP new work, persist state to disk only. Compaction is always automatic (host auto-compacts at ~150-180k, UKit restores work after) — never end the turn just to ask the user for `/compact`.
 - After compact/handoff: continue from persisted disk state — never reread pre-compact context; delegate broadly, keep replies short.
 - A run ends only on completion evidence, a genuine blocker, or a user-only action — every stop names its reason.
+- Codex has no hooks: run `ukit mission capture "<prompt>"` on each new user request and `ukit mission restore` at session start or after a context reset.
 
 ## Index-First Loop
 <!-- RULE: IDX-01 -->

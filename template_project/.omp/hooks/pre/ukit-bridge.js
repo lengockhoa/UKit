@@ -76,10 +76,12 @@ export const HOOK_EVENT_MAP = {
     'Read|Grep|Glob': ['record-execution.mjs'],
     'Edit|Write': ['post-edit-verify.sh', 'record-execution.mjs', 'task-watchdog.sh', 'edit-hint.mjs'],
     Bash: ['compress-output.sh', 'record-execution.mjs'],
+    // WP4: mission todo mirror (omp tool names map to TodoWrite via TOOL_NAME_MAP).
+    'TodoWrite|TaskCreate|TaskUpdate': ['mission-capture.mjs'],
     // Delegation result: releases the per-task execution claim taken by the pre-call guard.
     'MultiEdit|NotebookEdit|Agent|Task': ['record-execution.mjs'],
   },
-  before_agent_start: ['sensitive-data-guard.mjs', 'record-execution.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh', 'shell-watch.mjs'],
+  before_agent_start: ['sensitive-data-guard.mjs', 'record-execution.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh', 'mission-capture.mjs', 'shell-watch.mjs'],
   'session.compacting': ['reinject-context.sh'],
   // TASK-003 (FR-003): the in-proc emit step runs LAST — project-important.sh
   // owns the mandate-first lead (TASK-042 contract); the emit is advisory,
@@ -116,6 +118,8 @@ const TOOL_NAME_MAP = {
   cron_delete: 'CronDelete',
   cronlist: 'CronList',
   cron_list: 'CronList',
+  todo_write: 'TodoWrite',
+  todowrite: 'TodoWrite',
   task: 'Task',
   vibe_spawn: 'Task',
   agent: 'Task',
@@ -141,6 +145,9 @@ function matcherGroupFor(claudeToolName) {
   }
   if (claudeToolName === 'Bash') {
     return 'Bash';
+  }
+  if (claudeToolName === 'TodoWrite' || claudeToolName === 'TaskCreate' || claudeToolName === 'TaskUpdate') {
+    return 'TodoWrite|TaskCreate|TaskUpdate';
   }
   if (claudeToolName === 'MultiEdit' || claudeToolName === 'NotebookEdit' || claudeToolName === 'Agent' || claudeToolName === 'Task') {
     return 'MultiEdit|NotebookEdit|Agent|Task';
@@ -169,6 +176,7 @@ export const ADVISORY_SCRIPTS = new Set([
   'record-execution.mjs',
   'edit-hint.mjs',
   'shell-watch.mjs',
+  'mission-capture.mjs',
   'auto-allow-bash.sh',
   'pre-edit-backup.sh',
   'vision-router.sh',
@@ -2162,6 +2170,57 @@ export async function runSessionStop(
   });
 }
 
+// ── Context rescue (WP-R4): omp `auto_compaction_end` ──
+// Registered only when the pi API advertises the event. On a failed compaction (or willRetry:false) classify,
+// record COMPACT_FAILED, and request ONE ctx.compact() per rescue epoch. Everything is feature-detected and
+// fails open: a missing runtime/API never affects the session.
+const rescueCompactEpochs = new Set();
+export async function runAutoCompactionEnd(pi, event, { projectRoot, context: ctx = {} } = {}) {
+  try {
+    if (!event || !(event.result === 'failed' || event.willRetry === false)) return undefined;
+    if (event.result && event.result !== 'failed' && event.willRetry !== false) return undefined;
+    const rescueDir = '../../../.claude/ukit/runtime/rescue/';
+    const cf = await import(`${rescueDir}classify-failure.mjs`);
+    const rs = await import(`${rescueDir}recovery-state.mjs`);
+    const input = { error: 'unknown', error_details: event.errorMessage ?? event.error ?? '', message: event.reason ?? '' };
+    const c = cf.classifyFailure(input);
+    const fp = cf.fingerprint(input);
+    let epoch = 0;
+    try { epoch = JSON.parse(await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'rescue', 'lease.json'), 'utf8')).epoch || 0; } catch { /* no lease yet */ }
+    const cur = await rs.readState({ root: projectRoot });
+    const eventId = crypto.createHash('sha1').update(`omp|${fp}|${cur.version}|${epoch}`).digest('hex').slice(0, 24);
+    if (c.action === 'block') {
+      await rs.transition({ root: projectRoot, from: cur.state, to: 'BLOCKED', eventId, reason: c.name, fingerprint: fp, failure: true });
+      return undefined;
+    }
+    if (cur.state === 'PAUSED_OWNER_STOP' || cur.state === 'BLOCKED') return undefined;
+    if (cur.state !== 'COMPACT_FAILED') {
+      await rs.transition({ root: projectRoot, from: cur.state, to: 'COMPACT_FAILED', eventId, reason: c.name, fingerprint: fp, failure: true });
+    } else {
+      await rs.recordFailure({ root: projectRoot, fingerprint: fp, eventId });
+    }
+    const key = `${projectRoot}|${epoch}`;
+    if (rescueCompactEpochs.has(key) || typeof ctx.compact !== 'function') return undefined;
+    const after = await rs.readState({ root: projectRoot });
+    if (rs.breakerStatus(after, fp).open) return undefined;
+    rescueCompactEpochs.add(key);
+    await ctx.compact();
+  } catch (error) {
+    pi?.logger?.warn?.(`[UKit] rescue auto_compaction_end failed open: ${error?.message || error}`);
+  }
+  return undefined;
+}
+
+export function piSupportsEvent(pi, name) {
+  try {
+    if (typeof pi?.hasEvent === 'function') return pi.hasEvent(name) === true;
+    const list = pi?.supportedEvents ?? pi?.events;
+    if (list instanceof Set) return list.has(name);
+    if (Array.isArray(list)) return list.includes(name);
+  } catch { /* fall through */ }
+  return false;
+}
+
 function installedProjectRoot() {
   const bridgeDir = path.dirname(fileURLToPath(import.meta.url));
   return path.resolve(bridgeDir, '../../..');
@@ -2186,6 +2245,9 @@ export default function hook(pi) {
   pi.on('session_switch', (event, context) => runSessionSwitch(pi, event, { projectRoot, context }));
   pi.on('session_compact', (event, context) => runSessionCompact(pi, event, { projectRoot, context }));
   pi.on('session_stop', (event, context) => runSessionStop(pi, event, { projectRoot, context }));
+  if (piSupportsEvent(pi, 'auto_compaction_end')) {
+    pi.on('auto_compaction_end', (event, context) => runAutoCompactionEnd(pi, event, { projectRoot, context }));
+  }
   pi.on('before_subagent_spawn', async (event, context) => {
     if (await ownerStopBlocksStart(projectRoot, event, context)) return { block: true, reason: OWNER_STOP_START_REASON };
     return selectWorkerModel(event, { projectRoot, context });

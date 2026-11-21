@@ -6,6 +6,10 @@
     "affectVerification": true,
     "affectDelegation": true
   },
+  "rescue": {
+    "autoRollover": "auto",
+    "maxTurns": 40
+  },
   "shellWatch": {
     "enabled": true,
     "staleMinutes": 20,
@@ -17,10 +21,15 @@
   },
   "compact": {
     "enabled": true,
-    "tokenThreshold": 115000,
+    "bestTokens": 100000,
+    "okTokens": 150000,
+    "mandatoryTokens": 200000,
+    "stopTokens": 250000,
     "contextWindowTokens": 200000,
-    "hardCapTokens": 185000,
-    "autoCompactWindowRatio": 0.8,
+    "hostAutoCompactTokens": 180000,
+    "ompCompactionThresholdTokens": 170000,
+    "maxPromptInjectionChars": 4000,
+    "gatewayLimitTokens": null,
     "hardCapBlock": true,
     "hardCapGraceCalls": 10,
     "contextRotDetection": true,
@@ -691,11 +700,14 @@
     },
     "compact": {
       "enabled": "B\u1eadt/t\u1eaft to\u00e0n b\u1ed9 helper compact c\u1ee7a UKit.",
-      "tokenThreshold": "Ng\u01b0\u1ee1ng token chung cho runtime compact d\u00f9ng chung.",
-      "contextWindowTokens": "Context window t\u1ed1i \u0111a UKit cho client d\u00f9ng (m\u1eb7c \u0111\u1ecbnh 200000, k\u1ec3 c\u1ea3 khi provider h\u1ed7 tr\u1ee3 1M). Render th\u00e0nh env.CLAUDE_CODE_MAX_CONTEXT_TOKENS \u2014 model alias gateway nh\u01b0 unic-opus kh\u00f4ng c\u00f3 trong b\u1ea3ng c\u1ee7a Claude Code n\u00ean n\u1ebfu thi\u1ebfu s\u1ed1 n\u00e0y client t\u1ef1 \u0111o\u00e1n 200k/1M v\u00e0 b\u1ecf qua budget UKit. Kh\u00f4ng khuy\u1ebfn kh\u00edch t\u0103ng.",
-      "hardCapTokens": "Ng\u01b0\u1ee1ng c\u1ee9ng tuy\u1ec7t \u0111\u1ed1i (m\u1eb7c \u0111\u1ecbnh 185000 token \u01b0\u1edbc l\u01b0\u1ee3ng, n\u1eb1m trong contextWindowTokens 200000). Ch\u1ea1m/v\u01b0\u1ee3t ng\u01b0\u1ee1ng n\u00e0y th\u00ec context-hardcap-gate ch\u1ec9 nh\u1eafc (advisory, kh\u00f4ng bao gi\u1edd ch\u1eb7n tool); host t\u1ef1 auto-compact. Ph\u1ea3i \u2264 contextWindowTokens. env.CLAUDE_CODE_AUTO_COMPACT_WINDOW (.claude/settings.json) v\u00e0 compaction.thresholdTokens (.omp/config.yml) \u0111\u1ec1u \u0111\u01b0\u1ee3c SUY RA t\u1eeb s\u1ed1 n\u00e0y khi ch\u1ea1y ukit install.",
-      "autoCompactWindowRatio": "Auto-compact ch\u1ea1y \u1edf bao nhi\u00eau ph\u1ea7n c\u1ee7a hardCapTokens (m\u1eb7c \u0111\u1ecbnh 0.8 \u2192 148000). Ph\u1ea3i < 1 \u0111\u1ec3 client t\u1ef1 compact TR\u01af\u1edaC khi context-hardcap-gate nh\u1eafc; s\u1ed1 c\u00e0ng nh\u1ecf th\u00ec compact c\u00e0ng s\u1edbm.",
-      "hardCapBlock": "N\u1ebfu true, hook context-hardcap-gate nh\u1eafc (advisory systemMessage, kh\u00f4ng bao gi\u1edd ch\u1eb7n/exit 2) m\u1ed9t l\u1ea7n m\u1ed7i cooldown khi v\u01b0\u1ee3t hardCapTokens; false = t\u1eaft nh\u1eafc.",
+      "bestTokens": "Ng\u01b0\u1ee1ng xanh/t\u1ed1t nh\u1ea5t (m\u1eb7c \u0111\u1ecbnh 100000): d\u01b0\u1edbi m\u1ee9c n\u00e0y im l\u1eb7ng. UKit t\u1ef1 s\u1edf h\u1eefu 4 m\u1ed1c bestTokens/okTokens/mandatoryTokens/stopTokens, KH\u00d4NG ph\u1ee5 thu\u1ed9c context window c\u1ee7a model. Kho\u00e1 c\u0169 tokenThreshold (n\u1ebfu c\u00f2n trong config) \u0111\u01b0\u1ee3c map sang bestTokens.",
+      "okTokens": "Ng\u01b0\u1ee1ng v\u00e0ng (m\u1eb7c \u0111\u1ecbnh 150000): t\u1eeb bestTokens \u0111\u1ebfn \u0111\u00e2y ch\u1ec9 nh\u1eafc 1 d\u00f2ng \u2014 \u01b0u ti\u00ean giao vi\u1ec7c \u0111\u1ecdc r\u1ed9ng cho subagent, tr\u1ea3 l\u1eddi ng\u1eafn.",
+      "mandatoryTokens": "Ng\u01b0\u1ee1ng cam B\u1eaeT BU\u1ed8C (m\u1eb7c \u0111\u1ecbnh 200000): t\u1eeb okTokens \u0111\u1ebfn \u0111\u00e2y ph\u1ea3i gi\u1eef d\u01b0\u1edbi 200k \u2014 ho\u00e0n t\u1ea5t vi\u1ec7c \u0111ang l\u00e0m, ghi ph\u1ea7n c\u00f2n l\u1ea1i v\u00e0o docs/STATUS.md ho\u1eb7c handoff task, giao vi\u1ec7c r\u1ed9ng cho subagent, kh\u00f4ng m\u1edf vi\u1ec7c m\u1edbi inline. V\u01b0\u1ee3t 200k = c\u1ea3nh b\u00e1o \u0111\u1ecf leo thang.",
+      "stopTokens": "Ng\u01b0\u1ee1ng D\u1eeaNG (m\u1eb7c \u0111\u1ecbnh 250000): context-hardcap-gate ch\u1eb7n vi\u1ec7c m\u1edbi (ch\u1ec9 cho ph\u00e9p c\u00e1c l\u1ea7n ghi state ra \u0111\u0129a theo hardCapGraceCalls). N\u00e9n lu\u00f4n T\u1ef0 \u0110\u1ed8NG: host auto-compact s\u1ebd ch\u1ea1y v\u00e0 UKit kh\u00f4i ph\u1ee5c c\u00f4ng vi\u1ec7c \u2014 kh\u00f4ng bao gi\u1edd y\u00eau c\u1ea7u ng\u01b0\u1eddi d\u00f9ng ch\u1ea1y /compact. Kho\u00e1 c\u0169 hardCapTokens (n\u1ebfu c\u00f2n) \u0111\u01b0\u1ee3c map sang stopTokens v\u00e0 th\u1eafng kho\u00e1 m\u1edbi.",
+      "contextWindowTokens": "Context window UKit khai b\u00e1o cho client (m\u1eb7c \u0111\u1ecbnh 200000). Ch\u1ec9 d\u00f9ng \u0111\u1ec3 render env.CLAUDE_CODE_MAX_CONTEXT_TOKENS v\u00e0 k\u1eb9p c\u1eeda s\u1ed5 auto-compact c\u1ee7a host; KH\u00d4NG h\u1ea1 c\u00e1c m\u1ed1c bestTokens/okTokens/mandatoryTokens/stopTokens.",
+      "hostAutoCompactTokens": "C\u1eeda s\u1ed5 auto-compact c\u1ee7a host (m\u1eb7c \u0111\u1ecbnh 180000, render th\u00e0nh env.CLAUDE_CODE_AUTO_COMPACT_WINDOW; Claude Code tr\u1eeb buffer t\u00f3m t\u1eaft n\u00ean th\u1ef1c t\u1ebf n\u00e9n quanh 150k\u2013167k). Ph\u1ea3i n\u1eb1m trong d\u1ea3i 150k\u2013200k v\u00e0 < stopTokens \u0111\u1ec3 host lu\u00f4n t\u1ef1 n\u00e9n tr\u01b0\u1edbc m\u1ed1c d\u1eebng. Kh\u00f4ng bao gi\u1edd ghi DISABLE_AUTO_COMPACT. autoCompactWindowRatio (c\u0169) ch\u1ec9 c\u00f2n d\u00f9ng khi install c\u00f2n ghim hardCapTokens.",
+      "ompCompactionThresholdTokens": "Ng\u01b0\u1ee1ng compaction c\u1ee7a omp (m\u1eb7c \u0111\u1ecbnh 170000, render th\u00e0nh compaction.thresholdTokens trong .omp/config.yml), n\u1eb1m trong d\u1ea3i 150k\u2013200k.",
+      "hardCapBlock": "N\u1ebfu true, context-hardcap-gate ch\u1eb7n Edit/Write/Bash khi context >= stopTokens (tr\u1eeb c\u00e1c l\u1ea7n ghi state theo hardCapGraceCalls) v\u00e0 nh\u1eafc 1 d\u00f2ng theo m\u1ed1c v\u00e0ng/cam/\u0111\u1ecf; false = t\u1eaft gate.",
       "hardCapGraceCalls": "S\u1ed1 tool call \u0111\u01b0\u1ee3c ph\u00e9p ch\u1ea1y ti\u1ebfp sau khi v\u01b0\u1ee3t hardCapTokens khi handoff run trong docs/AI_HANDOFF/RUN.md ho\u1eb7c ordinary routed task c\u00f3 session execution ledger c\u00f2n dang d\u1edf (m\u1eb7c \u0111\u1ecbnh 10). \u0110\u00e2y ch\u1ec9 l\u00e0 landing window: ho\u00e0n t\u1ea5t edit/verification \u0111ang d\u1edf v\u00e0 ghi state resume, kh\u00f4ng m\u1edf task m\u1edbi. H\u1ebft grace l\u00e0 ch\u1eb7n c\u1ee9ng nh\u01b0 c\u0169. Budget t\u00ednh theo m\u1ed7i \u0111\u1ee3t v\u01b0\u1ee3t cap, ch\u1ec9 reset khi \u01b0\u1edbc l\u01b0\u1ee3ng token th\u1eadt s\u1ef1 gi\u1ea3m (c\u00f3 compact th\u1eadt) \u2014 kh\u00f4ng reset theo wave.",
       "contextRotDetection": "Ph\u00e1t hi\u1ec7n context qu\u00e1 d\u00e0i/d\u1ec5 m\u1ee5c \u0111\u1ec3 gi\u1eef l\u1ea1i state quan tr\u1ecdng tr\u01b0\u1edbc khi AI nh\u1edb sai.",
       "askBeforeDrop": "Gi\u1eef th\u00e1i \u0111\u1ed9 th\u1eadn tr\u1ecdng tr\u01b0\u1edbc khi b\u1ecf context quan tr\u1ecdng. N\u1ebfu r\u1ee7i ro th\u00ec hand back cho main model.",
@@ -836,7 +848,7 @@
       "fullstack": {
         "stopGateEnabled": "B\u1eadt Stop gate handoff: RUN.md Phase != done/blocked \u2192 Stop hook t\u1eeb ch\u1ed1i stop k\u00e8m Next step, gi\u1eef handoff-fullstack ch\u1ea1y ti\u1ebfp thay v\u00ec \u0111\u1ee9ng sau recap. T\u1eaft ch\u1ec9 khi debug.",
         "stopGateMaxStalledBlocks": "Liveness breaker: cursor kh\u00f4ng nh\u00edch qua N l\u1ea7n block li\u00ean ti\u1ebfp th\u00ec gate th\u1ea3 stop (tr\u00e1nh v\u00f2ng l\u1eb7p v\u00f4 t\u1eadn). M\u1eb7c \u0111\u1ecbnh 12.",
-        "stopGateScope": "session = Stop gate chỉ ép khi chính session này đang chạy handoff-fullstack (transcript có /ukit:handoff-fullstack hoặc resume marker); session mới mở chỉ để plan/việc khác không bị ép. project = cũ: mọi session trong repo đều bị ép khi RUN.md còn sống.",
+        "stopGateScope": "session = Stop gate ch\u1ec9 \u00e9p khi ch\u00ednh session n\u00e0y \u0111ang ch\u1ea1y handoff-fullstack (transcript c\u00f3 /ukit:handoff-fullstack ho\u1eb7c resume marker); session m\u1edbi m\u1edf ch\u1ec9 \u0111\u1ec3 plan/vi\u1ec7c kh\u00e1c kh\u00f4ng b\u1ecb \u00e9p. project = c\u0169: m\u1ecdi session trong repo \u0111\u1ec1u b\u1ecb \u00e9p khi RUN.md c\u00f2n s\u1ed1ng.",
         "stopGateMaxCrashStreaks": "Liveness breaker cho coordinator crash: sau N l\u1ea7n block li\u00ean ti\u1ebfp do infrastructure failure, gate th\u1ea3 stop k\u00e8m c\u1ea3nh b\u00e1o l\u1edbn. M\u1eb7c \u0111\u1ecbnh 3.",
         "quietScansRequired": "S\u1ed1 scan li\u00ean ti\u1ebfp kh\u00f4ng th\u1ea5y vi\u1ec7c m\u1edbi tr\u01b0\u1edbc khi handoff-fullstack \u0111\u01b0\u1ee3c ph\u00e9p \u0111\u00f3ng run. M\u1eb7c \u0111\u1ecbnh 2.",
         "idleWatchdogMin": "Kho\u1ea3ng ph\u00fat cho scheduled wakeup n\u1ebfu harness h\u1ed7 tr\u1ee3 (cron/loop). M\u1eb7c \u0111\u1ecbnh 5.",

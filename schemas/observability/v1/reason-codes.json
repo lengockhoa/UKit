@@ -26,7 +26,20 @@
     "WAITING_ON_TOOL",
     "WAITING_ON_MODEL",
     "WAITING_ON_USER",
-    "CONFIG_INVALID"
+    "CONFIG_INVALID",
+    "CONTEXT_PRESSURE_DETECTED",
+    "CHECKPOINT_SAVED",
+    "COMPACT_STARTED",
+    "COMPACT_SUCCEEDED",
+    "COMPACT_FAILED",
+    "RECOVERY_STARTED",
+    "OFFLINE_CONTEXT_REBUILT",
+    "SESSION_ROLLOVER_STARTED",
+    "SESSION_ROLLOVER_SUCCEEDED",
+    "SESSION_RESTORED",
+    "MISSION_CONTINUED",
+    "RECOVERY_BLOCKED",
+    "MISSION_COMPLETED_VERIFIED"
   ],
   "$defs": {
     "TOOL_TIMEOUT": {
@@ -179,6 +192,97 @@
     "CONFIG_INVALID": {
       "definition": "Sampling configuration was malformed; sampling disabled for this boot.",
       "introduced_version": "1.1",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "CONTEXT_PRESSURE_DETECTED": {
+      "definition": "Context usage crossed the rescue pressure threshold.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "CHECKPOINT_SAVED": {
+      "definition": "A mission checkpoint was persisted before compaction or rollover.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "COMPACT_STARTED": {
+      "definition": "A compaction began.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "COMPACT_SUCCEEDED": {
+      "definition": "A compaction finished successfully.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "COMPACT_FAILED": {
+      "definition": "A compaction failed; payload carries the redacted failure fingerprint.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "RECOVERY_STARTED": {
+      "definition": "The rescue supervisor began recovery outside the failed session.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "OFFLINE_CONTEXT_REBUILT": {
+      "definition": "The restore bundle was rebuilt offline from durable records.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "SESSION_ROLLOVER_STARTED": {
+      "definition": "A clean replacement session was requested for the mission.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "SESSION_ROLLOVER_SUCCEEDED": {
+      "definition": "A replacement session process was started (not proof of progress).",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "SESSION_RESTORED": {
+      "definition": "The replacement session loaded the restore bundle.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "MISSION_CONTINUED": {
+      "definition": "Evidence that the mission advanced in the replacement session.",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "RECOVERY_BLOCKED": {
+      "definition": "Recovery stopped on a terminal blocker (auth, owner STOP, open breaker).",
+      "introduced_version": "1.3",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "MISSION_COMPLETED_VERIFIED": {
+      "definition": "The mission completed with valid acceptance evidence. Payloads are redacted.",
+      "introduced_version": "1.3",
       "unit": null,
       "deprecated": null,
       "privacy_class": "internal"

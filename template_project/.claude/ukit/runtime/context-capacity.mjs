@@ -149,3 +149,66 @@ export function resolveContextCapTokens({ env, config, modelMetadata } = {}) {
     capTokens: Math.max(1, Math.min(ceiling, derived)),
   };
 }
+
+// ── UKit-owned context tiers ──
+// UKit owns these four numbers (compact.bestTokens / okTokens / mandatoryTokens / stopTokens)
+// and they do NOT depend on any model's context window:
+//   < best        green   silent
+//   best..ok      yellow  one-line advisory (delegate broad reads, short replies)
+//   ok..mandatory orange  staying under mandatoryTokens is required: land, persist, delegate
+//   mandatory..stop red   over the mandatory line: persist now; new work is blocked at stop
+//   >= stop       stop    the hard gate blocks new work except persist-to-disk writes; host
+//                         auto-compaction (always automatic) fires and UKit restores the work.
+// Legacy keys keep working: compact.hardCapTokens maps to stopTokens and
+// compact.tokenThreshold maps to bestTokens WHEN SET (they win over the new keys, so an
+// install that pinned them behaves as before; delete them to adopt the shipped tiers).
+export const DEFAULT_CONTEXT_TIERS = Object.freeze({
+  bestTokens: 100_000,
+  okTokens: 150_000,
+  mandatoryTokens: 200_000,
+  stopTokens: 250_000,
+});
+
+function positiveInt(value) {
+  return typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0
+    ? value
+    : null;
+}
+
+export function resolveContextTiers(config = {}) {
+  const compact = config?.compact ?? {};
+  const stop = positiveInt(compact.hardCapTokens) ?? positiveInt(compact.stopTokens) ?? DEFAULT_CONTEXT_TIERS.stopTokens;
+  const mandatory = Math.min(positiveInt(compact.mandatoryTokens) ?? DEFAULT_CONTEXT_TIERS.mandatoryTokens, stop);
+  const ok = Math.min(positiveInt(compact.okTokens) ?? DEFAULT_CONTEXT_TIERS.okTokens, mandatory);
+  const best = Math.min(positiveInt(compact.tokenThreshold) ?? positiveInt(compact.bestTokens) ?? DEFAULT_CONTEXT_TIERS.bestTokens, ok);
+  return { bestTokens: best, okTokens: ok, mandatoryTokens: mandatory, stopTokens: stop };
+}
+
+// -> 'green' | 'yellow' | 'orange' | 'red' | 'stop'
+export function classifyContextTier(tokens, tiers = DEFAULT_CONTEXT_TIERS) {
+  const value = Number(tokens);
+  if (!Number.isFinite(value)) return 'green';
+  if (value >= tiers.stopTokens) return 'stop';
+  if (value >= tiers.mandatoryTokens) return 'red';
+  if (value >= tiers.okTokens) return 'orange';
+  if (value >= tiers.bestTokens) return 'yellow';
+  return 'green';
+}
+
+// One-line tier text, shared by the prompt guard and the tool gate. Compaction is always
+// automatic: no tier ever asks the user to run /compact.
+export function contextTierMessage(tier, tokens, tiers = DEFAULT_CONTEXT_TIERS) {
+  const n = Math.round(Number(tokens) || 0).toLocaleString('en-US');
+  switch (tier) {
+    case 'yellow':
+      return `UKit context ~${n} tokens (OK): prefer delegating broad reads to subagents and keep replies short.`;
+    case 'orange':
+      return `UKit context ~${n} tokens (MANDATORY zone ${tiers.okTokens.toLocaleString('en-US')}-${tiers.mandatoryTokens.toLocaleString('en-US')}): staying under ${tiers.mandatoryTokens.toLocaleString('en-US')} is required. Land the current item, defer the rest to docs/STATUS.md or handoff tasks, delegate broad work, start nothing new inline.`;
+    case 'red':
+      return `UKit context ~${n} tokens: over the mandatory ${tiers.mandatoryTokens.toLocaleString('en-US')} line - land and persist state to disk now; new work is blocked at ${tiers.stopTokens.toLocaleString('en-US')}. Host auto-compaction is automatic; do not ask the user to /compact.`;
+    case 'stop':
+      return `STOP new work: context >=${tiers.stopTokens.toLocaleString('en-US')} (~${n}) - persist state to disk now (STATUS/handoff); the host auto-compaction will fire and UKit restores the work after it - do not ask the user to /compact.`;
+    default:
+      return '';
+  }
+}

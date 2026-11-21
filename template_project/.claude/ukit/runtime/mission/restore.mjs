@@ -1,0 +1,107 @@
+// Mission restoration renderer (WP3). Contract:
+//   renderRestore({projectRoot, missionId, sessionKey, git:{head,branch,dirty,remoteHash,repoRoot}, maxChars=6000, now?})
+//       -> Promise<{text, hash, deduped, mismatches[]}>
+//   Authoritative state (graph + journal + decision events) is read live; the latest checkpoint is used only for the HEAD
+//   comparison and the objective. Order: identity -> owner STOP/blockers -> active task + AC -> active reqs (<=12, with
+//   prompt ids) -> decisions -> pending/failures -> labelled hypotheses/assumptions -> next action -> recall pointers.
+//   Identity mismatch -> text starts with `RECONCILE BEFORE MUTATING: ...`.
+//   Same hash as active.json sessions[sessionKey].lastInjectHash -> one-line pointer, deduped:true.
+//   Hard cap maxChars (tail is cut first, so the highest-priority sections survive). No secrets: journal text is pre-redacted
+//   and every rendered line is redacted again.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadGraph } from './graph.mjs';
+import { listPrompts } from './journal.mjs';
+import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
+import { redactText } from './redact.mjs';
+import { missionRoot, readActive, writeJsonAtomicFile } from './store.mjs';
+import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
+
+const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+const short = (h) => String(h || '').slice(0, 7);
+
+function identityMismatches({ active, missionId, sessionKey, git, cp, projectRoot }) {
+  const out = [];
+  if (active.activeMissionId && active.activeMissionId !== missionId) out.push(`mission differs (active ${active.activeMissionId}, restoring ${missionId})`);
+  const sess = active.sessions?.[sessionKey];
+  if (sess?.missionId && sess.missionId !== missionId) out.push(`session ${sessionKey} is bound to ${sess.missionId}`);
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(String(p)); } };
+  const repo = git.repoRoot || null;
+  if (active.repoRoot && repo && real(active.repoRoot) !== real(repo)) out.push('repository root differs from mission repository');
+  else if (active.repoRoot && !repo && projectRoot && real(active.repoRoot) !== real(projectRoot)) out.push('project root differs from mission repository');
+  if (active.remoteHash && git.remoteHash && active.remoteHash !== git.remoteHash) out.push('git remote differs from mission remote');
+  if (cp?.git?.branch && git.branch && cp.git.branch !== git.branch) out.push(`branch changed (${cp.git.branch} -> ${git.branch})`);
+  if (cp?.git?.head && git.head && cp.git.head !== git.head) out.push(`HEAD moved since checkpoint (${short(cp.git.head)} -> ${short(git.head)})`);
+  return out;
+}
+
+export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
+  try {
+    const g = await loadGraph({ projectRoot, missionId });
+    const active = readActive(projectRoot);
+    const cp = latestCheckpoint(projectRoot, missionId);
+    const prompts = listPrompts(projectRoot, missionId);
+    const items = readMemoryItems(projectRoot, missionId);
+    const b = buildBuckets(g, items, prompts);
+    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g });
+    const mism = identityMismatches({ active, missionId, sessionKey, git: git || {}, cp, projectRoot });
+    const L = [];
+    if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);
+    L.push(`[mission ${missionId}] objective ${b.objective.promptId || '?'}: ${clip(b.objective.text, 240)}`);
+    L.push(`repo ${git.branch || cp?.git?.branch || '?'}@${short(git.head || cp?.git?.head) || '?'}${git.dirty ? ' dirty' : ''} | checkpoint ${cp ? `#${cp.seq} (${cp.trigger})` : 'none'} | graph rev ${g.state.rev}`);
+
+    const lastUser = [...prompts].reverse().find((p) => p.origin === 'user');
+    if (lastUser?.ownerStop || b.stop.blockers.length) {
+      L.push('OWNER STOP / BLOCKERS (context refresh does not re-authorize):');
+      if (lastUser?.ownerStop) L.push(`- owner STOP in ${lastUser.promptId}: wait for a new owner prompt`);
+      for (const bl of b.stop.blockers.slice(0, 8)) L.push(`- ${bl.taskId} blocked [${bl.code}]: ${clip(bl.reason, 120)}`);
+    }
+
+    const task = activeTaskOf(g);
+    if (task) {
+      L.push(`ACTIVE TASK ${task.id} [${task.status}]: ${clip(task.title, 160)}${task.paths?.length ? ` (paths: ${task.paths.slice(0, 5).join(', ')})` : ''}`);
+      for (const ac of working?.ac || []) L.push(`- ${ac.id} ${ac.status}: ${clip(ac.text, 140)}`);
+    }
+
+    const reqs = b.activeReqIds.slice(0, 12).map((id) => g.state.reqs[id]).filter(Boolean);
+    if (reqs.length) {
+      L.push(`ACTIVE REQUIREMENTS (${b.activeReqIds.length}${b.activeReqIds.length > 12 ? ', showing 12' : ''}):`);
+      for (const r of reqs) L.push(`- ${r.id} (${r.promptId}) [${r.status}] ${clip(r.text, 140)}`);
+    }
+    const sup = Object.values(g.state.reqs).filter((r) => r.status === 'superseded').slice(0, 5);
+    for (const r of sup) L.push(`- ${r.id} superseded by ${r.supersededBy} (history kept)`);
+
+    if (items.decisions.length) {
+      L.push('DECISIONS:');
+      for (const d of items.decisions.slice(-8)) L.push(`- ${d.id} [${d.status || 'accepted'}] ${clip(d.text, 140)}`);
+    }
+    const pend = b.pending.filter((t) => t.id !== task?.id).slice(0, 10);
+    if (pend.length || b.failures.length) {
+      L.push(`PENDING (${b.pending.length} open tasks)${b.failures.length ? ' / FAILURES' : ''}:`);
+      for (const t of pend) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
+      if (b.pending.length > pend.length + (task ? 1 : 0)) L.push(`- +${b.pending.length - pend.length - (task ? 1 : 0)} more (use recall)`);
+      for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
+    }
+    for (const h of b.hypotheses.slice(-5)) L.push(`HYPOTHESIS (unverified) ${h.id}: ${clip(h.text, 140)}`);
+    for (const a of b.assumptions.slice(-5)) L.push(`ASSUMPTION (needs validation) ${a.id}: ${clip(a.text, 140)}`);
+    L.push(`NEXT: ${clip(working?.nextAction, 200)}`);
+    L.push(`Recall: ukit mission recall "<query>" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt ${prompts[0]?.promptId || 'P-1'} stays recoverable)`);
+
+    let text = redactText(L.join('\n')).text;
+    if (text.length > maxChars) text = `${text.slice(0, Math.max(0, maxChars - 1))}…`;
+    const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
+    const sess = active.sessions?.[sessionKey];
+    if (sess?.lastInjectHash === hash) {
+      return { text: `[mission ${missionId}] context unchanged since last restore (${hash}); recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
+    }
+    try {
+      active.sessions = active.sessions || {};
+      active.sessions[sessionKey] = { ...(sess || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now() };
+      writeJsonAtomicFile(path.join(missionRoot(projectRoot), 'active.json'), active);
+    } catch { /* dedupe is best effort */ }
+    return { text, hash, deduped: false, mismatches: mism };
+  } catch (e) {
+    return { text: `[mission ${missionId}] restore unavailable (${String(e?.message || e).slice(0, 80)}); read .ukit/storage/mission`, hash: null, deduped: false, mismatches: [] };
+  }
+}

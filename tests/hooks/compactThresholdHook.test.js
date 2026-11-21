@@ -131,11 +131,11 @@ describe('compact-threshold hook prompt mode', () => {
     expect(out.empty).toBe(0);
   });
 
-  it('fires the hard advisory before the negotiated hard cap, not above it (C92-H-01)', async () => {
-    // Shipped defaults + a negotiated capacity record: the negotiated cap is 100k,
-    // and a session already at ~127k est must surface the hard advisory. Before the
-    // fix the explicit 150k tokenThreshold kept phase=soft/monitor well past the cap.
-    await seedConfig(tmpDir, { compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 } });
+  it('fires the hard advisory from the UKit-owned tiers regardless of the negotiated model cap (C92-H-01)', async () => {
+    // Owner tiers are model-independent: shipped defaults (best 100k -> hard advisory at
+    // 160k) apply even with a negotiated capacity record present. A session already well
+    // past 160k est must surface the hard advisory.
+    await seedConfig(tmpDir, { compact: {} });
     const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
     await fs.mkdir(cacheDir, { recursive: true });
     await fs.writeFile(
@@ -149,7 +149,7 @@ describe('compact-threshold hook prompt mode', () => {
         v: 2,
         sessions: {
           _sessionless: {
-            sessionTokens: 100_000,
+            sessionTokens: 170_000,
             phase: 'monitor',
             updatedAt: Date.now(),
           },

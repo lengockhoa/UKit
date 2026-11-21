@@ -1,14 +1,17 @@
 #!/bin/bash
-# PreToolUse hook: ADVISORY reminder once estimated context passes compact.hardCapTokens
-# (default 185000 inside the shipped 200k compact.contextWindowTokens). It NEVER blocks and
-# never exits 2: compaction is only a reminder — the host (Claude Code / Codex / omp)
-# auto-compacts by itself and work resumes from docs/STATUS.md. Over the cap it emits one
-# structured systemMessage per cooldown telling the model to keep working: land the current
-# step, persist remaining steps to docs/STATUS.md, delegate broad reads to subagents.
-#
-# Matcher is Edit|Write|Bash only. Real compaction resets the tracked counter (PreCompact hook,
-# or compact_boundary entries in the transcript). Config toggle: compact.hardCapBlock=false
-# silences the advisory entirely.
+# PreToolUse hook: UKit-owned context tiers (compact.bestTokens/okTokens/mandatoryTokens/
+# stopTokens = 100k/150k/200k/250k, independent of any model window; legacy hardCapTokens
+# maps to stopTokens).
+#   < 150k          silent here (the UserPromptSubmit guard owns the green/yellow lines)
+#   150k - 200k     orange advisory: land the item, persist, delegate, start nothing new
+#   200k - 250k     red advisory: over the mandatory line, persist now
+#   >= 250k         STOP: BLOCKS new Edit/Write/Bash (exit 2) EXCEPT persist-to-disk writes
+#                   (docs/STATUS.md, docs/AI_HANDOFF/**, .ukit/**). Compaction is always
+#                   automatic: the host auto-compacts (window 180k, see contextBudget.js) and
+#                   UKit restores the work, so the message never asks the user to /compact.
+# Real compaction resets the tracked counter (PreCompact hook, or compact_boundary entries
+# in the transcript), which releases the block. Config toggle: compact.hardCapBlock=false
+# silences the gate entirely. Infrastructure failures stay fail-open.
 
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -205,9 +208,7 @@ async function pathExists(filePath) {
   // the gate is fail-closed, so it must read the same evidence the guard wrote.
   const thresholds = await mod.buildCompactThresholds({ ...config, projectRoot });
 
-  // Advisory only: this gate NEVER blocks. Context compaction is a reminder — the host
-  // auto-compacts by itself and work resumes from docs/STATUS.md. Cooldown state is a
-  // per-session file so parallel sessions do not silence each other.
+  // Per-session cooldown file so parallel sessions do not silence each other.
   const rawSessionId = typeof payload.session_id === 'string' && payload.session_id.trim()
     ? payload.session_id.trim()
     : 'default';
@@ -215,25 +216,47 @@ async function pathExists(filePath) {
   const advisoryPath = path.join(projectRoot, '.ukit', 'storage', 'cache', `hardcap-grace.${sessionKey}.json`);
   const COOLDOWN_MS = 10 * 60 * 1000;
 
-  if (state.estimatedTotalTokens < thresholds.hardCapTokens) {
-    // Back under the cap — the next over-cap episode advises again.
+  const capacityModule = await import(pathToFileURL(path.join(hookDir, '..', 'ukit', 'runtime', 'context-capacity.mjs')).href);
+  const tiers = thresholds.tiers || capacityModule.resolveContextTiers(config);
+  const tier = capacityModule.classifyContextTier(state.estimatedTotalTokens, tiers);
+
+  if (tier === 'green' || tier === 'yellow') {
+    // Back under the orange zone - the next episode advises again.
     try { await fsp.rm(advisoryPath, { force: true }); } catch { /* advisory only */ }
     process.exit(0);
     return;
   }
 
+  const message = capacityModule.contextTierMessage(tier, state.estimatedTotalTokens, tiers);
+
+  if (tier === 'stop') {
+    // Persist-to-disk writes stay allowed so the session can land its state before the host
+    // auto-compaction fires.
+    const input = payload?.tool_input || {};
+    const target = String(input.file_path || input.notebook_path || '');
+    const rel = target ? path.relative(projectRoot, path.resolve(projectRoot, target)).split(path.sep).join('/') : '';
+    const persistWrite = toolName !== 'Bash' && rel && !rel.startsWith('..')
+      && /^(docs\/(STATUS|WORKLOG|TASKS)\.md|docs\/AI_HANDOFF\/|\.ukit\/)/.test(rel);
+    if (persistWrite) {
+      process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
+      process.exit(0);
+      return;
+    }
+    process.stderr.write(`${message}\nAllowed now: Write/Edit to docs/STATUS.md, docs/AI_HANDOFF/** or .ukit/**.\n`);
+    process.exit(2);
+    return;
+  }
+
   const last = await readJsonSafe(advisoryPath, null);
-  if (last && Number.isFinite(last.ts) && Date.now() - last.ts >= 0 && Date.now() - last.ts < COOLDOWN_MS) {
+  if (last && last.tier === tier && Number.isFinite(last.ts) && Date.now() - last.ts >= 0 && Date.now() - last.ts < COOLDOWN_MS) {
     process.exit(0);
     return;
   }
   try {
     await fsp.mkdir(path.dirname(advisoryPath), { recursive: true });
-    await fsp.writeFile(advisoryPath, JSON.stringify({ ts: Date.now(), tokens: state.estimatedTotalTokens }));
+    await fsp.writeFile(advisoryPath, JSON.stringify({ ts: Date.now(), tier, tokens: state.estimatedTotalTokens }));
   } catch { /* losing the cooldown only repeats the advisory */ }
-  process.stdout.write(`${JSON.stringify({
-    systemMessage: `UKit: context is large (~${state.estimatedTotalTokens} tokens >= ${thresholds.hardCapTokens}). Keep working — nothing is blocked. Land the current step, persist the remaining steps to docs/STATUS.md, delegate broad reads to subagents, and let the host auto-compact; work resumes from docs/STATUS.md.`,
-  })}\n`);
+  process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
   process.exit(0);
 })().catch((err) => {
   // A logic error here fails OPEN: this is a backstop on top of advisory nudges,
@@ -251,6 +274,10 @@ async function pathExists(filePath) {
 NODE
 
 NODE_RC=$?
+# Exit 2 is the deliberate STOP-tier block (message already on stderr); pass it through.
+if [ "$NODE_RC" -eq 2 ]; then
+  exit 2
+fi
 # Fail-open parity with the in-block catch and the deadline path: a node crash
 # means the advisory was never evaluated — announce the degrade (SPEC §8) and release.
 if [ "$NODE_RC" -ne 0 ]; then

@@ -1,0 +1,24 @@
+{
+  "prompts": [
+    "Prompt number 1: implement widget1 in src/w1.js with unique marker M1x",
+    "Prompt number 2: implement widget2 in src/w2.js with unique marker M2x",
+    "Prompt number 3: implement widget3 in src/w3.js with unique marker M3x",
+    "Prompt number 4: implement widget4 in src/w4.js with unique marker M4x",
+    "Prompt number 5: implement widget5 in src/w5.js with unique marker M5x",
+    "Prompt number 6: implement widget6 in src/w6.js with unique marker M6x",
+    "Never touch the legacy billing module. Must keep API stable.",
+    "Prompt number 8: implement widget8 in src/w8.js with unique marker M8x",
+    "Prompt number 9: implement widget9 in src/w9.js with unique marker M9x",
+    "Prompt number 10: implement widget10 in src/w10.js with unique marker M10x",
+    "Prompt number 11: implement widget11 in src/w11.js with unique marker M11x",
+    "Prompt number 12: implement widget12 in src/w12.js with unique marker M12x",
+    "Prompt number 13: implement widget13 in src/w13.js with unique marker M13x",
+    "Prompt number 14: implement widget14 in src/w14.js with unique marker M14x",
+    "Prompt number 15: implement widget15 in src/w15.js with unique marker M15x",
+    "Prompt number 16: implement widget16 in src/w16.js with unique marker M16x",
+    "Prompt number 17: implement widget17 in src/w17.js with unique marker M17x",
+    "Prompt number 18: implement widget18 in src/w18.js with unique marker M18x",
+    "Prompt number 19: implement widget19 in src/w19.js with unique marker M19x",
+    "Prompt number 20: implement widget20 in src/w20.js with unique marker M20x"
+  ]
+}

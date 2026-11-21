@@ -5,11 +5,10 @@ import {
   readContextCapacityRecord,
   SOFT_TO_CAP_RATIO,
 } from '../../../template_project/.claude/ukit/runtime/compact-threshold.mjs';
-import { resolveContextCapTokens } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
+import { resolveContextCapTokens, resolveContextTiers } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { buildCompactMachineKey, compressLine, estimateTokenCount } from '../token/index.js';
 import { compactContextBlock } from './index.js';
-import { loadShippedCompactBudget } from './contextBudget.js';
 
 const DEFAULT_MAX_PROMPT_ENTRIES = 12;
 const DEFAULT_MAX_OUTPUT_ENTRIES = 12;
@@ -458,40 +457,27 @@ async function readNegotiatedCapacity(config = {}) {
 }
 
 export async function buildCompactThresholds(config = {}) {
-  const shippedHardCap = positiveInteger(
-    config?.compact?.hardCapTokens,
-    loadShippedCompactBudget().hardCapTokens,
-  );
-  // Upgrade safety: an install that predates compact.contextWindowTokens still carries the
-  // old 500k hard cap; the cap must never sit above the declared window it guards.
-  const declaredWindow = positiveInteger(config?.compact?.contextWindowTokens, 0);
-  const effectiveShippedHardCap = declaredWindow > 0 ? Math.min(shippedHardCap, declaredWindow) : shippedHardCap;
-  const explicitSoftThreshold = finiteNumber(config?.compact?.tokenThreshold, 0);
-  // Negotiated capacity (H22): the guard publishes what it derived from the live route and
-  // this shared path consumes it; without a record the shipped tuning applies unchanged.
-  const negotiated = await readNegotiatedCapacity(config);
-  const hardCapTokens = negotiated
-    ? Math.max(1, Math.min(effectiveShippedHardCap, negotiated.capTokens))
-    : effectiveShippedHardCap;
-  // An explicit operator tokenThreshold is honoured but still clamped under the
-  // negotiated cap: an advisory soft/hard pair sitting at or above hardCapTokens can
-  // never fire, because context-hardcap-gate.sh already refuses tools at the cap
-  // (C92-H-01 — on a default install tokenThreshold is the shipped 150k default, not a
-  // real operator choice, so this is correcting a number, not overriding intent).
-  const softThreshold = explicitSoftThreshold > 0
-    ? Math.max(1, Math.min(explicitSoftThreshold, hardCapTokens - 1))
-    : Math.max(1, Math.round(hardCapTokens * SOFT_TO_CAP_RATIO));
+  // UKit-owned tiers (compact.bestTokens/okTokens/mandatoryTokens/stopTokens, legacy
+  // hardCapTokens -> stopTokens, tokenThreshold -> bestTokens). They are deliberately NOT
+  // clamped to contextWindowTokens or the negotiated model window: the tiers are UKit
+  // policy, and the host auto-compaction window (rendered separately) keeps sessions below
+  // stopTokens. The capacity record is still read for diagnostics only.
+  const tiers = resolveContextTiers(config);
+  const hardCapTokens = tiers.stopTokens;
+  const softThreshold = Math.max(1, Math.min(tiers.bestTokens, hardCapTokens - 1));
   const hardThreshold = Math.min(
     hardCapTokens,
     Math.max(softThreshold + 1, Math.round(softThreshold * 1.6)),
   );
   const baselineTokens = Math.max(120, Math.min(18_000, Math.round(softThreshold * 0.18)));
+  const negotiated = await readNegotiatedCapacity(config);
 
   return {
     softThreshold,
     hardThreshold,
     baselineTokens,
     hardCapTokens,
+    tiers,
     capacitySource: negotiated?.capacity?.source ?? 'shipped',
     capacityTokens: negotiated?.capacity?.tokens ?? null,
   };
@@ -689,13 +675,9 @@ export async function buildCompactPressureState(rawState = null, config = {}) {
   const thresholds = await buildCompactThresholds(config);
   const rawSoftThreshold = finiteNumber(rawState?.softThreshold, 0);
   const rawHardThreshold = finiteNumber(rawState?.hardThreshold, 0);
-  if (!finiteNumber(config?.compact?.tokenThreshold, 0) && rawSoftThreshold > 0) {
-    // A persisted pair is only honoured while it still sits inside the negotiated cap.
-    // The record outlives capacity negotiation: an install that ran before the record
-    // existed, or before the model was verified, carries thresholds tuned for the
-    // shipped 500k ceiling — restoring them re-pins the advisory ABOVE the live
-    // hardCapTokens forever (C92-H-02). Falling through keeps the freshly derived
-    // pair, which is also what the rewritten record persists, so the file self-heals.
+  if (!finiteNumber(config?.compact?.tokenThreshold, 0) && !finiteNumber(config?.compact?.bestTokens, 0) && rawSoftThreshold > 0) {
+    // A persisted pair is honoured only while it sits strictly inside stopTokens, so a stale
+    // record can never pin the advisory at/above the stop line (C92-H-02).
     if (rawSoftThreshold < thresholds.hardCapTokens) {
       thresholds.softThreshold = rawSoftThreshold;
       thresholds.hardThreshold = Math.min(

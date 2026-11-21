@@ -9,26 +9,32 @@ Switching to a model with a different context window is a **config-only edit in 
 
 | Key | Default | What it means |
 | --- | --- | --- |
-| `contextWindowTokens` | `200000` | Operator ceiling for the model window, even when the provider accepts 1M. Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS` so gateway aliases (e.g. `unic-opus`) are not guessed as 200k/1M. Raising it is discouraged. |
-| `tokenThreshold` | `115000` | Soft advisory. Past this UKit starts recommending compaction (hard advisory = 1.6× → `184000`). |
-| `hardCapTokens` | `185000` | Absolute ceiling, `≤ contextWindowTokens`. `context-hardcap-gate` only emits a once-per-cooldown advisory here (never blocks; the host auto-compacts). |
-| `autoCompactWindowRatio` | `0.8` | Auto-compact fires at this fraction of the cap (→ `148000`). Must be `< 1`. |
+| `bestTokens` | `100000` | Green below this: silent. Legacy `tokenThreshold`, when still set, maps here. |
+| `okTokens` | `150000` | Yellow `100k-150k`: one-line advisory (delegate broad reads, short replies). |
+| `mandatoryTokens` | `200000` | Orange `150k-200k`: staying under 200k is required (land, defer to disk, delegate, nothing new inline). `200k-250k` is an escalating red warning. |
+| `stopTokens` | `250000` | STOP: `context-hardcap-gate` blocks new work (exit 2) except persist-to-disk writes (`docs/STATUS.md`, `docs/AI_HANDOFF/**`, `.ukit/**`). Legacy `hardCapTokens`, when still set, maps here and wins. |
+| `contextWindowTokens` | `200000` | Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS`; clamps the host numbers below only. It never lowers the four tiers. |
+| `hostAutoCompactTokens` | `180000` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (Claude Code subtracts its summary buffer, so it fires around 150k-167k). Inside the 150k-200k band, always `< stopTokens`. |
+| `ompCompactionThresholdTokens` | `170000` | omp `compaction.thresholdTokens` (project `.omp/config.yml` overrides `~/.omp`). |
 
-Everything else is derived — do **not** hand-edit these:
+The tiers are UKit policy and do not depend on any model's context window. Compaction is
+always automatic: no tier asks the user to run `/compact`. At `>= stopTokens` the agent
+persists state to disk; the host auto-compaction fires and UKit restores the work. UKit never
+writes `DISABLE_AUTO_COMPACT` and keeps `autoCompactEnabled: true`. Legacy `autoCompactWindowRatio`
+only applies when an install still pins `hardCapTokens`.
 
-- `.claude/settings.json` → `env.CLAUDE_CODE_MAX_CONTEXT_TOKENS` + `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW`
-- `.omp/config.yml` → `compaction.thresholdTokens`
+Everything the host needs is derived - do **not** hand-edit:
+
+- `.claude/settings.json` -> `env.CLAUDE_CODE_MAX_CONTEXT_TOKENS` + `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW`
+- `.omp/config.yml` -> `compaction.thresholdTokens`
 - the code-side defaults in `src/core/runtimeConfig.js` and `src/core/compact/threshold.js`
 
-They are all rendered/read from the keys above via `src/core/compact/contextBudget.js`.
-Edit the numbers, rerun **`ukit install`**, and Claude Code and omp both follow.
+All are rendered/read from the keys above via `src/core/compact/contextBudget.js`; edit
+the numbers and rerun **`ukit install`**.
 
-Ordering invariant: `autoCompactWindow < hardCapTokens ≤ contextWindowTokens`. Claude Code
-compacts on its own at the auto-compact window (minus its summary buffer), long before the
-gate or the provider limit. An explicit `contextWindowTokens` is honoured as declared (not
-halved); only env/model-table evidence uses the conservative half-window estimate.
+Ordering invariant: `100k <= bestTokens <= okTokens <= mandatoryTokens <= stopTokens` and
+`hostAutoCompact < stopTokens`, so the host compacts before the gate ever blocks.
 
-| Model window | `contextWindowTokens` | `hardCapTokens` | derived auto-compact |
-| --- | --- | --- | --- |
-| default (opus-class) | `200000` | `185000` | `148000` |
-| 200k | `200000` | `185000` | `148000` |
+Per engine: Claude Code and omp get the tier guard (UserPromptSubmit) and the STOP gate
+(PreToolUse, via the omp bridge exit-2 path); Codex has no hooks, so the tiers are rendered
+as text in the instructions ("Long-Run Continuity").

@@ -1,0 +1,231 @@
+// Mission store (WP1). Contract, for other workers:
+//   Root: <projectRoot>/.ukit/storage/mission/ ; per mission: <mid>/{journal*.jsonl,events*.jsonl,
+//   graph.json,meta.json,pending.jsonl,claims/}. Journal/event segments are append-only and NEVER deleted.
+//   Every function fails safe (returns null/false/[]/{ok:false}) and never throws.
+//
+//   missionRoot(projectRoot) / missionDir(projectRoot, mid)
+//   ensureMission({projectRoot, sessionKey}) -> {missionId, created} | null      (active.json selection)
+//   readActive(projectRoot) -> object
+//   appendJsonlSync(base, obj, {maxBytes}) -> bool          append+fsync, rotates base.jsonl -> base.NNNN.jsonl at 4 MiB
+//   readJsonl(base) -> object[]                             all segments in order; torn/corrupt lines skipped
+//   repairTornTail(base) -> bool                            truncates a partial last line of the live segment
+//   claimPromptId(projectRoot, mid) -> "P-n"                lock-free, unique (O_EXCL claim files)
+//   withMissionLock(projectRoot, mid, fn, {deadlineMs=600}) -> {ok, value} | {ok:false, reason}
+//   appendEvent(projectRoot, mid, {kind, dedupeKey, ref, data, sessionKey, engine, hostTs}, {locked}) -> {ok, event, duplicate}
+//        seq assigned under the lock; id=sha1(kind|dedupeKey); dedupe ring of 512 ids; on lock timeout the event
+//        goes to pending.jsonl (cap 500, oldest dropped) and {ok:false, spooled:true} is returned.
+//   drainSpool(projectRoot, mid) -> number of events applied (call under no lock; takes it itself)
+//   readEvents(projectRoot, mid, sinceSeq=0) -> events with seq > sinceSeq, sorted by seq, de-duplicated by id
+//   readSnapshot(projectRoot, mid) / writeSnapshot(projectRoot, mid, obj) -> graph.json (atomic tmp+rename)
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { withAsyncLock } from '../async-lock.mjs';
+
+export const SEGMENT_MAX_BYTES = 4 * 1024 * 1024;
+export const DEDUPE_RING = 512;
+export const SPOOL_CAP = 500;
+
+export function missionRoot(projectRoot) {
+  return path.join(String(projectRoot || process.cwd()), '.ukit', 'storage', 'mission');
+}
+export function missionDir(projectRoot, mid) {
+  return path.join(missionRoot(projectRoot), String(mid).replace(/[^A-Za-z0-9_.-]/g, '_'));
+}
+
+function readJson(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
+}
+function writeJsonAtomic(file, obj) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  const fd = fs.openSync(tmp, 'w');
+  try { fs.writeSync(fd, JSON.stringify(obj)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, file);
+}
+
+export function readActive(projectRoot) {
+  return readJson(path.join(missionRoot(projectRoot), 'active.json'), { v: 1, activeMissionId: null, sessions: {} });
+}
+
+export function ensureMission({ projectRoot, sessionKey } = {}) {
+  try {
+    const file = path.join(missionRoot(projectRoot), 'active.json');
+    const active = readActive(projectRoot);
+    active.v = 1;
+    active.sessions = active.sessions || {};
+    let created = false;
+    if (!active.activeMissionId) {
+      active.activeMissionId = `M-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
+      created = true;
+    }
+    const mid = active.activeMissionId;
+    const key = sessionKey || 'default';
+    if (!active.sessions[key] || active.sessions[key].missionId !== mid) {
+      active.sessions[key] = { ...(active.sessions[key] || {}), missionId: mid, lastSeq: active.sessions[key]?.lastSeq || 0 };
+      created = created || false;
+    }
+    fs.mkdirSync(missionDir(projectRoot, mid), { recursive: true });
+    if (created || !fs.existsSync(file) || !active.sessions[key]._saved) {
+      active.sessions[key]._saved = true;
+      writeJsonAtomic(file, active);
+    }
+    return { missionId: mid, created };
+  } catch { return null; }
+}
+
+function segmentFiles(base) {
+  const dir = path.dirname(base);
+  const stem = path.basename(base);
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch { return []; }
+  const rotated = names.filter((n) => n.startsWith(`${stem}.`) && /\.\d{4}\.jsonl$/.test(n)).sort();
+  const out = rotated.map((n) => path.join(dir, n));
+  if (names.includes(`${stem}.jsonl`)) out.push(`${base}.jsonl`);
+  return out;
+}
+
+function rotate(base) {
+  const live = `${base}.jsonl`;
+  for (let i = segmentFiles(base).length; i < 100000; i += 1) {
+    const target = `${base}.${String(i).padStart(4, '0')}.jsonl`;
+    try { fs.linkSync(live, target); fs.unlinkSync(live); return; } catch (e) { if (e.code !== 'EEXIST') return; }
+  }
+}
+
+export function appendJsonlSync(base, obj, { maxBytes = SEGMENT_MAX_BYTES } = {}) {
+  try {
+    fs.mkdirSync(path.dirname(base), { recursive: true });
+    const live = `${base}.jsonl`;
+    try { if (fs.statSync(live).size >= maxBytes) rotate(base); } catch { /* absent */ }
+    const fd = fs.openSync(live, 'a');
+    try { fs.writeSync(fd, `${JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    return true;
+  } catch { return false; }
+}
+
+export function readJsonl(base) {
+  const out = [];
+  for (const f of segmentFiles(base)) {
+    let raw = '';
+    try { raw = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue;
+      try { out.push(JSON.parse(line)); } catch { /* torn or corrupt line: skip */ }
+    }
+  }
+  return out;
+}
+
+export function repairTornTail(base) {
+  try {
+    const live = `${base}.jsonl`;
+    const buf = fs.readFileSync(live);
+    if (!buf.length || buf[buf.length - 1] === 0x0a) return false;
+    const cut = buf.lastIndexOf(0x0a) + 1;
+    fs.truncateSync(live, cut);
+    return true;
+  } catch { return false; }
+}
+
+export function claimPromptId(projectRoot, mid) {
+  const dir = path.join(missionDir(projectRoot, mid), 'claims');
+  fs.mkdirSync(dir, { recursive: true });
+  let n = 0;
+  try { for (const f of fs.readdirSync(dir)) n = Math.max(n, Number(f.replace(/\D/g, '')) || 0); } catch { /* */ }
+  for (let i = 0; i < 10000; i += 1) {
+    n += 1;
+    try { fs.closeSync(fs.openSync(path.join(dir, String(n)), 'wx')); return `P-${n}`; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  throw new Error('claim exhausted');
+}
+
+export async function withMissionLock(projectRoot, mid, fn, { deadlineMs = 600 } = {}) {
+  try {
+    const dir = missionDir(projectRoot, mid);
+    fs.mkdirSync(dir, { recursive: true });
+    const r = await withAsyncLock(path.join(dir, 'mission'), { deadlineMs }, fn);
+    return r.ok ? { ok: true, value: r.value } : { ok: false, reason: r.reason };
+  } catch (e) { return { ok: false, reason: 'error', error: String(e?.message || e) }; }
+}
+
+function eventId(kind, dedupeKey) {
+  return crypto.createHash('sha1').update(`${kind}|${dedupeKey}`).digest('hex');
+}
+
+function applyEventLocked(projectRoot, mid, input) {
+  const dir = missionDir(projectRoot, mid);
+  const metaFile = path.join(dir, 'meta.json');
+  const meta = readJson(metaFile, { seq: 0, ring: [] });
+  repairTornTail(path.join(dir, 'events'));
+  const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
+  if (meta.ring.includes(id)) return { ok: true, duplicate: true, event: null };
+  const seq = meta.seq + 1;
+  const event = {
+    v: 1, seq, id, ts: Date.now(), hostTs: input.hostTs ?? null, missionId: mid,
+    sessionKey: input.sessionKey ?? null, engine: input.engine ?? null,
+    kind: input.kind, ref: input.ref ?? {}, data: input.data ?? {},
+  };
+  if (!appendJsonlSync(path.join(dir, 'events'), event)) return { ok: false, reason: 'write' };
+  meta.seq = seq;
+  meta.ring = [...meta.ring, id].slice(-DEDUPE_RING);
+  writeJsonAtomic(metaFile, meta);
+  return { ok: true, duplicate: false, event };
+}
+
+function spool(projectRoot, mid, input) {
+  const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');
+  try {
+    const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+    lines.push(JSON.stringify(input));
+    const kept = lines.slice(-SPOOL_CAP);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${kept.join('\n')}\n`);
+    return true;
+  } catch { return false; }
+}
+
+export async function appendEvent(projectRoot, mid, input, { locked = false, deadlineMs = 600 } = {}) {
+  try {
+    if (!input || !input.kind) return { ok: false, reason: 'invalid' };
+    if (locked) return applyEventLocked(projectRoot, mid, input);
+    const r = await withMissionLock(projectRoot, mid, () => applyEventLocked(projectRoot, mid, input), { deadlineMs });
+    if (r.ok) return r.value;
+    return { ok: false, spooled: spool(projectRoot, mid, input), reason: r.reason };
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
+export async function drainSpool(projectRoot, mid) {
+  try {
+    const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');
+    if (!fs.existsSync(file)) return 0;
+    const r = await withMissionLock(projectRoot, mid, () => {
+      const items = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+      let n = 0;
+      for (const it of items) if (applyEventLocked(projectRoot, mid, it).ok) n += 1;
+      fs.unlinkSync(file);
+      return n;
+    });
+    return r.ok ? r.value : 0;
+  } catch { return 0; }
+}
+
+export function readEvents(projectRoot, mid, sinceSeq = 0) {
+  try {
+    const seen = new Set();
+    return readJsonl(path.join(missionDir(projectRoot, mid), 'events'))
+      .filter((e) => e && Number.isFinite(e.seq) && e.seq > sinceSeq && !seen.has(e.id) && seen.add(e.id))
+      .sort((a, b) => a.seq - b.seq);
+  } catch { return []; }
+}
+
+export function readSnapshot(projectRoot, mid) {
+  return readJson(path.join(missionDir(projectRoot, mid), 'graph.json'), null);
+}
+export function writeSnapshot(projectRoot, mid, obj) {
+  try { writeJsonAtomic(path.join(missionDir(projectRoot, mid), 'graph.json'), obj); return true; } catch { return false; }
+}
+
+// Additive (WP3): shared JSON helpers for working/checkpoint/recall/restore/metrics.
+export function readJsonFile(file, fallback = null) { return readJson(file, fallback); }
+export function writeJsonAtomicFile(file, obj) { writeJsonAtomic(file, obj); }

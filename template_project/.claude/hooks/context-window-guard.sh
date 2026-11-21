@@ -127,12 +127,18 @@ try {
 } catch { /* fall through to the defaults */ }
 if (!runtimeConfig || typeof runtimeConfig !== 'object') runtimeConfig = {};
 
-// Absolute operator ceiling (compact.hardCapTokens). Negotiated capacity can only ever
-// tighten this, never raise it.
-function operatorHardCap() {
-  const value = runtimeConfig?.compact?.hardCapTokens;
-  if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0) return value;
-  return 185_000;
+// UKit-owned context tiers (compact.bestTokens/okTokens/mandatoryTokens/stopTokens =
+// 100k/150k/200k/250k; legacy hardCapTokens -> stopTokens, tokenThreshold -> bestTokens).
+// Resolved by context-capacity.mjs; the inline fallback keeps the shipped numbers when the
+// runtime helper is missing (pre-install tree).
+function inlineTiers() {
+  const c = runtimeConfig?.compact ?? {};
+  const pos = (v) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null);
+  const stop = pos(c.hardCapTokens) ?? pos(c.stopTokens) ?? 250_000;
+  const mandatory = Math.min(pos(c.mandatoryTokens) ?? 200_000, stop);
+  const ok = Math.min(pos(c.okTokens) ?? 150_000, mandatory);
+  const best = Math.min(pos(c.tokenThreshold) ?? pos(c.bestTokens) ?? 100_000, ok);
+  return { bestTokens: best, okTokens: ok, mandatoryTokens: mandatory, stopTokens: stop };
 }
 
 // H04: bounded async tail scan instead of a whole-transcript sync stat/read/split. The
@@ -255,22 +261,29 @@ async function loadCapacityResolver() {
   }
 }
 
-let hardCap = operatorHardCap();
+let tiers = inlineTiers();
+let capacityModuleRef = null;
 let capacitySource = 'default';
 let negotiatedCapacity = null;
 try {
   const capacityModule = await loadCapacityResolver();
+  capacityModuleRef = capacityModule;
+  if (capacityModule && typeof capacityModule.resolveContextTiers === 'function') {
+    tiers = capacityModule.resolveContextTiers(runtimeConfig);
+  }
   if (capacityModule && typeof capacityModule.resolveContextCapTokens === 'function') {
     const resolved = capacityModule.resolveContextCapTokens({
       env: process.env,
       config: runtimeConfig,
       modelMetadata: { model: currentModel },
     });
-    hardCap = resolved.capTokens;
     capacitySource = resolved.capacity?.source ?? 'default';
     negotiatedCapacity = resolved.capacity ?? null;
   }
 } catch { /* negotiation is advisory — the operator ceiling already applies */ }
+// The tiers are UKit policy and are never lowered by the negotiated model window;
+// negotiation only feeds the published capacity record and diagnostics.
+const hardCap = tiers.stopTokens;
 const ratio = estimatedTokens / hardCap;
 
 // Publish what this hook negotiated so the compact-threshold/hard-cap-gate path stops
@@ -390,21 +403,42 @@ if (justCompacted && ratio >= POST_COMPACT_RATIO && persistedState.lastPostCompa
   );
 }
 
-if (ratio < 0.8) process.exit(0);
+const tierOf = (tokens) => {
+  if (tokens >= tiers.stopTokens) return 'stop';
+  if (tokens >= tiers.mandatoryTokens) return 'red';
+  if (tokens >= tiers.okTokens) return 'orange';
+  if (tokens >= tiers.bestTokens) return 'yellow';
+  return 'green';
+};
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const tierMessage = (tier) => {
+  if (capacityModuleRef && typeof capacityModuleRef.contextTierMessage === 'function') {
+    return capacityModuleRef.contextTierMessage(tier, estimatedTokens, tiers);
+  }
+  return `UKit context ~${fmt(estimatedTokens)} tokens (tier ${tier}): land the current item, persist to docs/STATUS.md, delegate broad work; compaction is automatic - do not ask the user to /compact.`;
+};
+const tier = tierOf(estimatedTokens);
+if (tier === 'green') process.exit(0);
 
 const pct = Math.round(ratio * 100);
-const phase = ratio >= 1 ? 'hard' : 'soft';
+const phase = tier;
 
-// Debounce the directive block so it does not re-print in full every single prompt
-// while the phase is unchanged — that would just be more tokens added to the same
-// oversized context it is warning about. Re-arms on phase change (soft -> hard) or
-// after the cooldown, and resets naturally once a real compaction/new session drops
-// the live transcript back under 0.8, since this whole branch exits early above.
-const COOLDOWN_MS = phase === 'hard' ? 3 * 60 * 1000 : 8 * 60 * 1000;
+// Debounce so the directive does not re-print in full every prompt while the tier is
+// unchanged. Re-arms on tier change or after the cooldown, and resets naturally once real
+// compaction drops the live transcript back under the best tier.
+const COOLDOWN_MS = (tier === 'stop' || tier === 'red') ? 3 * 60 * 1000 : 8 * 60 * 1000;
 
 const now = Date.now();
 const withinCooldown = guardState.lastPhase === phase
   && (now - Number(guardState.lastActionAt || 0)) < COOLDOWN_MS;
+
+if (tier === 'yellow') {
+  if (!withinCooldown) {
+    await writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
+    process.stdout.write(`${tierMessage(tier)}\n`);
+  }
+  process.exit(0);
+}
 
 // A one-shot pipeline (handoff-fullstack) is mid-flight when RUN.md exists with a phase
 // other than `done`. Telling the agent to stop and ask for /compact there is actively
@@ -429,11 +463,12 @@ async function readRunCursor() {
 const run = await readRunCursor();
 
 const lines_out = [];
-if (ratio >= 1) {
-  lines_out.push(`UKIT CONTEXT ALERT — live context ~${estimatedTokens.toLocaleString()} tokens, at/over the ${hardCap.toLocaleString()} cap (${pct}%, capacitySource=${capacitySource}).`);
-  lines_out.push('The next few turns risk "Your input exceeds the context window of this model".');
+if (tier === 'stop') {
+  lines_out.push(`UKIT CONTEXT STOP - ${tierMessage(tier)} (capacitySource=${capacitySource}).`);
+} else if (tier === 'red') {
+  lines_out.push(`UKIT CONTEXT ALERT - ${tierMessage(tier)} (${pct}% of the ${fmt(hardCap)} stop line, capacitySource=${capacitySource}).`);
 } else {
-  lines_out.push(`UKIT CONTEXT WARNING — live context ~${estimatedTokens.toLocaleString()} tokens (${pct}% of the ${hardCap.toLocaleString()} cap, capacitySource=${capacitySource}).`);
+  lines_out.push(`UKIT CONTEXT WARNING - ${tierMessage(tier)} (capacitySource=${capacitySource}).`);
 }
 
 if (estimatePartial) {
@@ -458,7 +493,7 @@ if (withinCooldown) {
   lines_out.push('1) LAND ONE THING: pick the smallest in-flight item you can finish end-to-end in ≤3 tool calls (edit + verify), complete exactly that one, and report it done. Do not open anything new.');
   lines_out.push('2) DEFER THE REST: write each remaining step as one line into docs/STATUS.md (update-status skill), or split what remains into bounded docs/AI_HANDOFF tasks — a fresh context then continues from disk without re-reading this thread.');
   lines_out.push('3) DELEGATE anything broad that must still run (searches, big reads, multi-file edits) to subagents instead of doing it inline — their tool output stays in their own windows, not this one.');
-  lines_out.push(`4) Do NOT keep stacking new work past the cap: the host auto-compacts near ~${Math.round(hardCap*0.8).toLocaleString()} tokens, but once the transcript passes the real model window even /compact fails ("Prompt is too long · automatic compaction failed") and the session is stuck. Land the one item and defer the rest to disk; keep working. At most one trailing line in your final report may say /compact is advisable if context is still high after compaction. Never end a turn just to ask for it.`);
+  lines_out.push(`4) Do NOT keep stacking new work: host auto-compaction is automatic and fires inside the ${fmt(tiers.okTokens)}-${fmt(tiers.mandatoryTokens)} band; the tool gate blocks new work at ${fmt(tiers.stopTokens)}. Land the one item and defer the rest to disk; keep working. Never ask the user to /compact.`);
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch — each teammate carries its own context window, and every finished report is injected back here, so running many at once is the fastest way to overflow this session. Avoid spawning more until context drops back under the cap.`);
   }

@@ -42,9 +42,9 @@ const exists = (p) => fs.access(p).then(() => true, () => false);
 const compaction = async () => YAML.parse(await fs.readFile(cfg, 'utf8')).compaction;
 
 describe('.omp/config.yml compaction lifecycle', { timeout: 120_000 }, () => {
-  it('fresh install → 90K, reinstall idempotent, uninstall deletes the file', async () => {
+  it('fresh install → 170K, reinstall idempotent, uninstall deletes the file', async () => {
     await install();
-    expect((await compaction()).thresholdTokens).toBe(90000);
+    expect((await compaction()).thresholdTokens).toBe(170000);
     const first = await fs.readFile(cfg, 'utf8');
     await install();
     expect(await fs.readFile(cfg, 'utf8')).toBe(first);
@@ -54,7 +54,7 @@ describe('.omp/config.yml compaction lifecycle', { timeout: 120_000 }, () => {
 
   it('user override survives reinstall and uninstall', async () => {
     await install();
-    const text = (await fs.readFile(cfg, 'utf8')).replace(/thresholdTokens: 90000/, 'thresholdTokens: 160000');
+    const text = (await fs.readFile(cfg, 'utf8')).replace(/thresholdTokens: 170000/, 'thresholdTokens: 160000');
     await fs.writeFile(cfg, `# my note\n${text}`);
     await install();
     expect((await compaction()).thresholdTokens).toBe(160000);
@@ -76,16 +76,16 @@ describe('.omp/config.yml compaction lifecycle', { timeout: 120_000 }, () => {
     expect(YAML.parse(after).compaction.thresholdTokens).toBe(350000);
   });
 
-  it('legacy UKit install (tracked, 350000) migrates to 90K', async () => {
+  it('legacy UKit install (tracked, 350000) migrates to 170K', async () => {
     await install();
-    const text = (await fs.readFile(cfg, 'utf8')).replace(/thresholdTokens: 90000/, 'thresholdTokens: 350000');
+    const text = (await fs.readFile(cfg, 'utf8')).replace(/thresholdTokens: 170000/, 'thresholdTokens: 350000');
     await fs.writeFile(cfg, text);
     const metaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
     const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
     delete meta.ompConfigOwnership;
     await fs.writeFile(metaPath, JSON.stringify(meta));
     await install();
-    expect((await compaction()).thresholdTokens).toBe(90000);
+    expect((await compaction()).thresholdTokens).toBe(170000);
   });
 
   it('task.agentCompactionThresholdOverrides: shipped, user keys win, uninstall removes only owned', async () => {

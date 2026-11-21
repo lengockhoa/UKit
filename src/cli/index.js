@@ -16,6 +16,8 @@ import { runSelfImproveCommand } from './commands/selfImprove.js';
 import { runVm } from './commands/vm.js';
 import { runMarkerStore } from './commands/markerStore.js';
 import { runAdvisor } from './commands/advisor.js';
+import { runRescue } from './commands/rescue.js';
+import { runMission } from './commands/mission.js';
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
 export async function runCli({ argv, packageRoot, projectRoot, packageVersion }) {
@@ -118,6 +120,16 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
+  if (command === 'mission') {
+    await runMission({ projectRoot, argv: commandArgv });
+    return;
+  }
+
+  if (command === 'rescue') {
+    await runRescue({ projectRoot, argv: commandArgv });
+    return;
+  }
+
   if (command === 'vm') {
     await runVm({ projectRoot, argv: commandArgv });
     return;
@@ -158,6 +170,8 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  self-improve       Run the automatic learn/tune/collect pass now (hooks run it)');
     console.log('  vm                 Agent VM driver (list/show/status/shadow-run/evidence)');
     console.log('  marker-store       Plan/apply the OMP bridge UNKNOWN marker-store migration (refuses unless writers are verified stopped)');
+    console.log('  mission            Mission continuity (status/recall/detail/restore/checkpoint/capture)');
+    console.log('  rescue             Context rescue (status/rebuild/resume/reset-breaker)');
     console.log('  advisor            Codex advisor: $ukit-advisor / ukit:advisor (status/install/uninstall/context)');
     console.log('  update             Upgrade the global UKit CLI to the latest version');
     console.log('  version            Show UKit version');

@@ -1,0 +1,9 @@
+{
+  "prompts": [
+    "Implement Git integration.",
+    "Also include branches and detailed commit history.",
+    "Change the UI design to the new workspace standard.",
+    "Add comprehensive testing.",
+    "Fix the bug in commit detail loading."
+  ]
+}

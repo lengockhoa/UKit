@@ -89,8 +89,10 @@ const EXPECTED = {
     ['skill-router.sh', 20],
     ['vision-router.sh', 12],
     ['context-window-guard.sh', 10],
+    ['mission-capture.mjs', 8],
     ['shell-watch.mjs', 8],
   ],
+  'PostToolUse/TodoWrite|TaskCreate|TaskUpdate': [['mission-capture.mjs', 8]],
 };
 
 function assertGroupArgs(settings, label) {

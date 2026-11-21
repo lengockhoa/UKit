@@ -185,11 +185,11 @@ describe('omp context layer', () => {
     const budget = loadShippedCompactBudget();
     const rendered = renderTemplateString(readText(configPath), {
       compact: { autoCompactWindow: String(budget.autoCompactWindow) },
-      omp: { compactionThresholdTokens: String(Math.min(90000, budget.autoCompactWindow)) },
+      omp: { compactionThresholdTokens: String(budget.ompCompactionThresholdTokens) },
     });
     const config = YAML.parse(rendered);
     const activeConfig = JSON.parse(readText(activeConfigJsonPath));
-    const hardCapTokens = activeConfig.compact.hardCapTokens;
+    const hardCapTokens = activeConfig.compact.stopTokens;
     const autoCompactWindow = config.compaction?.thresholdTokens;
     expect(typeof autoCompactWindow).toBe('number');
     expect(typeof hardCapTokens).toBe('number');

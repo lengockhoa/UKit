@@ -89,9 +89,13 @@ describe('shell-watch', () => {
     };
     mk('hung', { type: 'assistant', message: { stop_reason: 'tool_use' } });
     mk('done', { type: 'assistant', message: { stop_reason: 'end_turn' } });
+    mk('interrupted', { type: 'user', message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user for tool use]' }] } });
+    mk('waiting', { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', content: 'x' }] } });
     const out = await run([], { taskDirs: [dir] });
     expect(out).toContain('task hung');
+    expect(out).toContain('task waiting');
     expect(out).not.toContain('task done');
+    expect(out).not.toContain('task interrupted');
     expect(out).toContain('TaskStop');
   });
 

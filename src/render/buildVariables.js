@@ -1,8 +1,5 @@
 import { loadShippedCompactBudget } from '../core/compact/contextBudget.js';
 
-// Starting omp compaction threshold; capped by the shared auto-compact window above.
-const OMP_COMPACTION_THRESHOLD_TOKENS = 90_000;
-
 const CODEGRAPH_SECTION = `
 ## CodeGraph Integration (active)
 
@@ -20,7 +17,7 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
   // Derived, never hand-written: .claude/settings.json is read by Claude Code itself and so
   // cannot consult .ukit/storage/config.json at runtime. Baking the window in here keeps
   // compact.hardCapTokens the single number that retunes both.
-  const { autoCompactWindow, contextWindowTokens } = loadShippedCompactBudget();
+  const { autoCompactWindow, contextWindowTokens, ompCompactionThresholdTokens } = loadShippedCompactBudget();
 
   // FR-004 — fail closed: `allow` only on an explicit user opt-in
   // (`orchestration.allowUnsafeEval === true`). Missing, unreadable, or
@@ -80,7 +77,7 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
     },
     omp: {
       evalApproval,
-      compactionThresholdTokens: String(Math.min(OMP_COMPACTION_THRESHOLD_TOKENS, autoCompactWindow)),
+      compactionThresholdTokens: String(ompCompactionThresholdTokens),
     },
     codegraphSection: withCodegraph ? CODEGRAPH_SECTION : '',
   };

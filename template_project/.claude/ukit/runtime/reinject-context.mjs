@@ -134,6 +134,47 @@ async function buildResumableRunLines(projectRoot, state, config) {
     return [];
   }
 }
+export const HOST_CONTEXT_CAP = 10000;
+export const PRECOMPACT_OUTPUT_CAP = 4000;
+export const RESCUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+// WP-R3: a fresh rescue bundle is appended to the SessionStart restoration output once per session
+// (hash dedupe marker). Returns '' when absent, stale, already injected or unreadable.
+export async function readRescueInjection(projectRoot, sessionId, now = Date.now()) {
+  try {
+    const dir = path.join(projectRoot, '.ukit', 'storage', 'rescue');
+    const latest = JSON.parse(await fs.readFile(path.join(dir, 'latest.json'), 'utf8'));
+    const created = Date.parse(latest.createdAt);
+    if (!latest.bundlePath || !latest.sha256 || !Number.isFinite(created) || now - created > RESCUE_MAX_AGE_MS) return '';
+    const sid = String(sessionId || 'unknown').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+    const markerFile = path.join(dir, 'injected.json');
+    let marker = {};
+    try { marker = JSON.parse(await fs.readFile(markerFile, 'utf8')) || {}; } catch { /* first injection */ }
+    if (marker[sid] === latest.sha256) return '';
+    const text = await fs.readFile(latest.bundlePath, 'utf8');
+    const keys = Object.keys(marker).slice(-15);
+    const next = Object.fromEntries(keys.map((k) => [k, marker[k]]));
+    next[sid] = latest.sha256;
+    await fs.writeFile(markerFile, JSON.stringify(next));
+    return text.slice(0, 6000);
+  } catch { return ''; }
+}
+
+// WP4: mission continuity glue. Fail-open — any error degrades to the pre-WP4 behavior.
+async function missionHooks() {
+  return import(new URL('./mission/hooks.mjs', import.meta.url).href);
+}
+export async function missionPreCompact(projectRoot, payload) {
+  try { return await (await missionHooks()).preCompactStep({ projectRoot, payload }); } catch { return ''; }
+}
+export async function missionRestore(projectRoot, payload, rescue = '') {
+  try { return await (await missionHooks()).sessionRestoreStep({ projectRoot, payload, rescue }); } catch { return String(rescue || '').slice(0, 6000); }
+}
+
+export function capSummaryInstructions(output, cap = PRECOMPACT_OUTPUT_CAP) {
+  return output.length > cap ? `${output.slice(0, cap - 1)}…` : output;
+}
+
 async function main() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR && path.isAbsolute(process.env.CLAUDE_PROJECT_DIR)
     ? process.env.CLAUDE_PROJECT_DIR
@@ -160,13 +201,22 @@ async function main() {
   const hookEvent = typeof hookPayload.hook_event_name === 'string' ? hookPayload.hook_event_name : '';
   // Claude Code only injects SessionStart stdout into model context, so the restoration block
   // is emitted there (source=compact). PreCompact is the checkpoint writer.
-  if (hookEvent === 'SessionStart' && hookPayload.source !== 'compact') return;
+  if (hookEvent === 'SessionStart' && hookPayload.source !== 'compact') {
+    // Fresh/resumed/cleared session after a rescue: only the on-disk restoration bundle applies.
+    const rescue = await readRescueInjection(projectRoot, hookPayload.session_id);
+    // Resume also restores the mission graph (WP4); startup/clear keep the rescue-only behavior.
+    const restored = hookPayload.source === 'resume' ? await missionRestore(projectRoot, hookPayload, rescue) : rescue;
+    if (restored) process.stdout.write(restored.slice(0, HOST_CONTEXT_CAP));
+    return;
+  }
   const sessionConfig = {
     ...config,
     sessionId: typeof hookPayload.session_id === 'string' && hookPayload.session_id.trim()
       ? hookPayload.session_id.trim()
       : undefined,
   };
+  let missionNote = '';
+  if (hookEvent === 'PreCompact') missionNote = await missionPreCompact(projectRoot, hookPayload);
   if (hookEvent !== 'SessionStart') {
     // PreCompact checkpoint: persist the durable resume intent for the post-compaction session.
     try {
@@ -177,6 +227,20 @@ async function main() {
     // here too would inject the same context twice.
     if (hookEvent === 'PreCompact' && hookPayload.ukit_harness === 'omp') return;
   }
+  const finalizeOutput = async (out) => {
+    if (hookEvent === 'SessionStart') {
+      const rescue = await readRescueInjection(projectRoot, sessionConfig.sessionId);
+      // Mission restore + rescue bundle share one <=6000-char budget (WP4), deduped against each other.
+      const restored = await missionRestore(projectRoot, hookPayload, rescue);
+      if (!restored) return out.slice(0, HOST_CONTEXT_CAP);
+      const room = HOST_CONTEXT_CAP - restored.length - 1;
+      return `${room > 0 ? out.slice(0, room) : ''}\n${restored}`.slice(0, HOST_CONTEXT_CAP);
+    }
+    if (hookEvent !== 'PreCompact') return out;
+    if (!missionNote) return capSummaryInstructions(out);
+    // The mission note must survive the 4000-char cap: shrink the generic block, never the note.
+    return `${capSummaryInstructions(out, PRECOMPACT_OUTPUT_CAP - missionNote.length - 1)}\n${missionNote}`;
+  };
   const state = await loadFreshRouteState(projectRoot, sessionConfig.sessionId);
   const compressEnabled = shouldCompress(config);
   const header = '=== PROJECT CONTEXT (post-compaction) ===';
@@ -255,7 +319,7 @@ async function main() {
   if (config.tokenPipeline?.promptCache) {
     const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: true });
     if (cached?.content) {
-      process.stdout.write(String(cached.content));
+      process.stdout.write(await finalizeOutput(String(cached.content)));
       return;
     }
   }
@@ -332,7 +396,7 @@ async function main() {
     },
   });
 
-  process.stdout.write(output);
+  process.stdout.write(await finalizeOutput(output));
 }
 
 function shouldCompress(config) {

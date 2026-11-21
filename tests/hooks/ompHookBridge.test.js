@@ -20,6 +20,8 @@ import {
   runSessionCompacting,
   runSessionCompact,
   runSessionStop,
+  runAutoCompactionEnd,
+  piSupportsEvent,
   default as hook,
 } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
@@ -139,6 +141,7 @@ describe('case 1: event table matches settings.json exactly', () => {
         'Edit|Write': scriptsForMatcher(settings.hooks.PostToolUse, 'Edit|Write'),
         Bash: scriptsForMatcher(settings.hooks.PostToolUse, 'Bash'),
         'MultiEdit|NotebookEdit|Agent|Task': scriptsForMatcher(settings.hooks.PostToolUse, 'MultiEdit|NotebookEdit|Agent|Task'),
+        'TodoWrite|TaskCreate|TaskUpdate': scriptsForMatcher(settings.hooks.PostToolUse, 'TodoWrite|TaskCreate|TaskUpdate'),
       },
       before_agent_start: scriptsForNoMatcher(settings.hooks.UserPromptSubmit),
       'session.compacting': scriptsForNoMatcher(settings.hooks.PreCompact),
@@ -1076,6 +1079,8 @@ describe('classification tables', () => {
       // 3.5.2 WP-C: edit-graph hint module step (advisory).
       'edit-hint.mjs',
       'shell-watch.mjs',
+      // WP4: mission capture/todo mirror, advisory.
+      'mission-capture.mjs',
       // BUG-C21-16: shipped-but-unregistered dead gate; advisory PreToolUse Bash hook.
       'verification-guard.sh',
       // TASK-002 (cycle 45): session_stop → session-episode.sh, advisory.
@@ -3612,5 +3617,40 @@ describe("real-capture provenance: child payloads carry the child host id only",
       if (previousDecoy === undefined) delete process.env.UKIT_DECOY_SESSION_ID;
       else process.env.UKIT_DECOY_SESSION_ID = previousDecoy;
     }
+  });
+});
+describe('omp auto_compaction_end rescue adapter (WP-R4)', () => {
+  it('registers auto_compaction_end only when the pi API exposes it', () => {
+    const mk = (extra) => { const r = []; hook({ on: (n) => r.push(n), exec: async () => ({ code: 0 }), logger: { warn() {} }, ...extra }); return r; };
+    expect(mk({})).not.toContain('auto_compaction_end');
+    expect(mk({ hasEvent: (n) => n === 'auto_compaction_end' })).toContain('auto_compaction_end');
+    expect(piSupportsEvent({}, 'x')).toBe(false);
+  });
+
+  it('failed compaction -> COMPACT_FAILED and exactly one ctx.compact() per epoch; success and missing ctx fail open', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-rescue-'));
+    try {
+      let n = 0;
+      const ctx = { compact: async () => { n += 1; } };
+      const pi = { logger: { warn() {} } };
+      await runAutoCompactionEnd(pi, { result: 'success', willRetry: true }, { projectRoot: root, context: ctx });
+      expect(n).toBe(0);
+      await runAutoCompactionEnd(pi, { result: 'failed', willRetry: false, errorMessage: 'Prompt is too long' }, { projectRoot: root, context: ctx });
+      await runAutoCompactionEnd(pi, { result: 'failed', willRetry: false, errorMessage: 'Prompt is too long' }, { projectRoot: root, context: ctx });
+      expect(n).toBe(1);
+      const state = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/rescue/recovery.json'), 'utf8'));
+      expect(state.state).toBe('COMPACT_FAILED');
+      await expect(runAutoCompactionEnd(pi, { result: 'failed' }, { projectRoot: root, context: {} })).resolves.toBeUndefined();
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('auth failure -> BLOCKED, no compact', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-rescue-'));
+    try {
+      let n = 0;
+      await runAutoCompactionEnd({}, { result: 'failed', errorMessage: 'authentication_failed: invalid api key' }, { projectRoot: root, context: { compact: async () => { n += 1; } } });
+      expect(n).toBe(0);
+      expect(JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/rescue/recovery.json'), 'utf8')).state).toBe('BLOCKED');
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 });

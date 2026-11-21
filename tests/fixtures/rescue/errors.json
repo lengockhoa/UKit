@@ -1,0 +1,17 @@
+{
+  "incident": {
+    "error": "invalid_request",
+    "error_details": "Prompt is too long · automatic compaction failed: API Error: 400 \u0000\u0001\u0002��\u0003\u0004\u0005�\u0007 [upstream model: claude-opus]"
+  },
+  "plainOverflow": { "error": "invalid_request", "error_details": "API Error: 400 Prompt is too long" },
+  "byteLimit": { "error": "invalid_request", "error_details": "API Error: 413 Request too large (max 32MB)" },
+  "thinking": { "error": "invalid_request", "error_details": "API Error: 400 messages.3.content.0: Invalid `signature` in `thinking` block; redacted_thinking blocks cannot be modified" },
+  "toolPairing": { "error": "invalid_request", "error_details": "API Error: 400 messages.5: `tool_use` ids were found without `tool_result` blocks immediately after: toolu_01ABC" },
+  "auth": { "error": "authentication_failed", "error_details": "API Error: 401 invalid x-api-key" },
+  "billing": { "error": "billing_error", "error_details": "Your credit balance is too low" },
+  "modelNotFound": { "error": "model_not_found", "error_details": "model: claude-foo-9 not found" },
+  "rateLimit": { "error": "rate_limit", "error_details": "API Error: 429 rate limit exceeded" },
+  "serverError": { "error": "server_error", "error_details": "API Error: 529 overloaded_error" },
+  "malformed": { "error": "unknown", "error_details": "API Error: 502 ����\u0000\u0000\u0001���\u0002 gateway" },
+  "secretLeak": { "error": "invalid_request", "error_details": "Prompt is too long key @@KEY@@" }
+}

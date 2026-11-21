@@ -138,7 +138,12 @@ async function lastTurnFinished(file) {
       let j;
       try { j = JSON.parse(l); } catch { continue; }
       if (j?.type !== 'assistant' && j?.type !== 'user') continue;
-      if (j.type === 'user') return false;
+      if (j.type === 'user') {
+        // An interrupted subagent is terminal (dead), not hung — nothing left to kill or finish.
+        const c = j.message?.content;
+        const text = typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => p?.text || '').join(' ') : '';
+        return /^\s*\[Request interrupted by user/.test(text);
+      }
       const stop = j.message?.stop_reason;
       return stop !== 'tool_use' && stop != null;
     }

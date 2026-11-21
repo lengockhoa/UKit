@@ -9,11 +9,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_PATH = path.resolve(__dirname, '../../template_project/ukit/storage/config.json');
 const ACTIVE_PATH = path.resolve(__dirname, '../../.ukit/storage/config.json');
 
-describe('compact.tokenThreshold default is 115,000', () => {
+describe('compact tier defaults are 100k / 150k / 200k / 250k', () => {
   it('runtimeConfig default compact.tokenThreshold matches the shipped template', async () => {
     const config = buildDefaultRuntimeConfig();
 
-    expect(config.compact.tokenThreshold).toBe(115_000);
+    expect(config.compact).toMatchObject({
+      bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 250_000,
+    });
   });
 
   it('user-provided compact.tokenThreshold overrides default', async () => {
@@ -23,11 +25,13 @@ describe('compact.tokenThreshold default is 115,000', () => {
     expect(config.compact.tokenThreshold).toBe(userValue);
   });
 
-  it('template config json parses and carries the same threshold', async () => {
+  it('template config json parses and carries the same tiers', async () => {
     const raw = readFileSync(TEMPLATE_PATH, 'utf8');
     const templateConfig = JSON.parse(raw);
 
-    expect(templateConfig.compact.tokenThreshold).toBe(115_000);
+    expect(templateConfig.compact).toMatchObject({
+      bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 250_000,
+    });
   });
 
   // The advisory soft threshold and the absolute cap are deliberately decoupled
@@ -35,9 +39,9 @@ describe('compact.tokenThreshold default is 115,000', () => {
   // still leave the cap strictly above the derived hard phase.
   it('the derived hard phase stays below the absolute cap', async () => {
     const template = JSON.parse(readFileSync(TEMPLATE_PATH, 'utf8'));
-    const derivedHardPhase = Math.round(template.compact.tokenThreshold * 1.6);
+    const derivedHardPhase = Math.round(template.compact.bestTokens * 1.6);
 
-    expect(derivedHardPhase).toBeLessThan(template.compact.hardCapTokens);
+    expect(derivedHardPhase).toBeLessThan(template.compact.stopTokens);
   });
 });
 

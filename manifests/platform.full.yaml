@@ -1679,10 +1679,46 @@ items:
     packs:
       - core
 
+  - id: hook-mission-capture-module
+    type: hook
+    sourceTemplate: .claude/hooks/mission-capture.mjs
+    targetPath: .claude/hooks/mission-capture.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-shell-watch-module
     type: hook
     sourceTemplate: .claude/hooks/shell-watch.mjs
     targetPath: .claude/hooks/shell-watch.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-stop-failure-rescue-module
+    type: hook
+    sourceTemplate: .claude/hooks/stop-failure-rescue.mjs
+    targetPath: .claude/hooks/stop-failure-rescue.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-post-compact-observe-module
+    type: hook
+    sourceTemplate: .claude/hooks/post-compact-observe.mjs
+    targetPath: .claude/hooks/post-compact-observe.mjs
     requires:
       - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup

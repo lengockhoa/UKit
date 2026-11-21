@@ -33,7 +33,7 @@ function sha256(value) {
 // AKIA/ASIA/AIza prefixes are pure base64-compatible text, so an encoded blob
 // can contain a coincidental key-shaped substring — those rules must stand
 // alone with no base64/base64url character on either side.
-const TOKEN_PATTERNS = [
+export const TOKEN_PATTERNS = [
   { label: 'OpenAI/Anthropic-style API key', re: /\bsk-(?:proj-|ant-|svc-|acct-|admin-)?[A-Za-z0-9_-]{20,}/g },
   { label: 'AWS access key id', re: /(?<![A-Za-z0-9+/_-])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9+/_-])/g },
   { label: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g },

@@ -1,0 +1,381 @@
+// Mission graph, Level B (WP2). Contract, for other workers. Pure in-memory model + event-sourced persistence.
+// Nothing here throws to hook callers: mutators return null/false on bad input; load/persist return {ok:false}.
+//
+//   createGraph(snapshot?) -> graph                       (graph.state is the plain serialisable state)
+//   loadGraph({projectRoot, missionId}) -> Promise<graph> (graph.json snapshot + replay of events with seq > lastSeq)
+//   persistGraph(graph, {projectRoot, missionId}) -> Promise<{ok, events, spooled}>
+//        appends the graph's pending events via store.appendEvent, then writes graph.json (open items only),
+//        bindings.json (LRU 2000) and appends newly-closed items to graph-archive.jsonl.
+//
+// graph methods (all mutations emit events through ONE reducer, so replay == live; ids are stable R-n/T-n/AC-n/W-n):
+//   applyPrompt(prompt, {classification?}) -> {relation, reqIds, taskIds, acIds, workstream} | null
+//        prompt = {promptId, text, origin?, relation?, extracted?}. origin 'system' -> null (never classified).
+//        extends/refines -> RELATES_TO (+MODIFIES for refines, which invalidates the refined target's verified work);
+//        supersedes -> old req status 'superseded' (record kept, revisions both kept), SUPERSEDES edge, old open tasks cancelled;
+//        defect -> REGRESSES to the target req AND its root feature, verified work of the target is invalidated;
+//        ambiguous -> both reqs status 'conflict'; independent ui/test prompts link RELATES_TO to feature reqs they scope.
+//        question -> req kind 'question' (no task, never blocks completion).
+//   addRequirement({promptId,text,kind,priority,workstream,parent,scope}) / addTask({reqIds,title,workstream,paths,parent,outcome})
+//   addAc({taskId,reqId,text}) / addEdge({from,to,type,promptId}) (edges: DEPENDS_ON BLOCKS IMPLEMENTS RELATES_TO MODIFIES SUPERSEDES REGRESSES VERIFIED_BY)
+//   setTaskStatus(taskId, status, {owner,paths}) -- 'verified' is REJECTED here; the only road to verified is recordEvidence.
+//   recordEvidence(acId, {kind:'receipt'|'test'|'commit', ref, gitRev?, ts?}) -> bool   (kind+ref required)
+//        AC -> verified; task -> verified once all its ACs are verified.
+//   readySet() -> task[]   topological: pending/ready/invalidated, all DEPENDS_ON deps verified, no BLOCKS from unverified tasks, no blocker.
+//   invalidateByPaths(paths) -> taskIds   only verified/done_unverified tasks whose paths overlap are invalidated (their ACs go stale).
+//   isComplete() -> {complete, missing:[reqId]}  every active (active|conflict, non-question) requirement has >=1 AC and all ACs verified.
+//   bindTaskInstance(taskInstanceId, taskId) / getBinding(id) ; setBlocker(taskId,{code,reason,deniedOps[]}) / clearBlocker(taskId)
+//   blockerForInstance(taskInstanceId) -> {taskId, blocker}|null   (a new instance bound to a blocked task inherits it)
+//   edges() -> all edges incl. derived IMPLEMENTS (task->req, from task.reqIds) and VERIFIED_BY (task->ac)
+//   snapshot() -> {v,rev,lastSeq,counters,reqs,tasks,acs,edges,workstreams} open items only; closedItems() -> archive candidates
+//   drainEvents() -> pending events (used by persistGraph)
+import { classifyPrompt } from './classify.mjs';
+import {
+  appendEvent, appendJsonlSync, missionDir, readEvents, readSnapshot, writeSnapshot,
+} from './store.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const EDGE_TYPES = ['DEPENDS_ON', 'BLOCKS', 'IMPLEMENTS', 'RELATES_TO', 'MODIFIES', 'SUPERSEDES', 'REGRESSES', 'VERIFIED_BY'];
+const SETTABLE = new Set(['pending', 'ready', 'in_progress', 'blocked', 'done_unverified', 'invalidated', 'cancelled']);
+const READY_FROM = new Set(['pending', 'ready', 'invalidated']);
+const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit']);
+const BIND_LRU = 2000;
+const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
+const live = (r) => r && (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question';
+
+function pathsOverlap(a, b) {
+  const x = String(a).replace(/\/+$/, '');
+  const y = String(b).replace(/\/+$/, '');
+  return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
+}
+
+export function createGraph(snap) {
+  const s = {
+    v: 1, rev: 0, lastSeq: 0, counters: { R: 0, T: 0, AC: 0, W: 0, ev: 0 },
+    reqs: {}, tasks: {}, acs: {}, edges: [], workstreams: {}, blockers: {},
+  };
+  if (snap && typeof snap === 'object') {
+    Object.assign(s, { rev: snap.rev || 0, lastSeq: snap.lastSeq || 0 });
+    Object.assign(s.counters, snap.counters || {});
+    for (const k of ['reqs', 'tasks', 'acs', 'workstreams', 'blockers']) s[k] = { ...(snap[k] || {}) };
+    s.edges = Array.isArray(snap.edges) ? [...snap.edges] : [];
+    for (const a of Object.values(s.acs)) if (!a.reqId) a.reqId = s.tasks[a.taskId]?.reqIds?.[0];
+  }
+  const bindings = new Map();
+  const edgeKeys = new Set(s.edges.map((e) => `${e.from}|${e.to}|${e.type}`));
+  const reqTasks = new Map();
+  const pending = [];
+  const archived = new Set();
+
+  const indexTask = (t) => { for (const r of t.reqIds || []) { if (!reqTasks.has(r)) reqTasks.set(r, new Set()); reqTasks.get(r).add(t.id); } };
+  Object.values(s.tasks).forEach(indexTask);
+  const bump = (kind, id) => { const n = num(id); if (n > s.counters[kind]) s.counters[kind] = n; };
+
+  // single reducer: idempotent by id so duplicate/out-of-order replays converge
+  function reduce(kind, d) {
+    switch (kind) {
+      case 'req.add': if (!s.reqs[d.req.id]) { s.reqs[d.req.id] = d.req; bump('R', d.req.id); } break;
+      case 'req.update': if (s.reqs[d.id]) Object.assign(s.reqs[d.id], d.patch); break;
+      case 'task.add': if (!s.tasks[d.task.id]) { s.tasks[d.task.id] = d.task; bump('T', d.task.id); indexTask(d.task); } break;
+      case 'task.update': if (s.tasks[d.id]) Object.assign(s.tasks[d.id], d.patch); break;
+      case 'ac.add': if (!s.acs[d.ac.id]) {
+        s.acs[d.ac.id] = d.ac; bump('AC', d.ac.id);
+        const t = s.tasks[d.ac.taskId];
+        if (t && !(t.acIds || (t.acIds = [])).includes(d.ac.id)) t.acIds.push(d.ac.id);
+      } break;
+      case 'ac.update': if (s.acs[d.id]) {
+        const ac = s.acs[d.id];
+        if (d.evidence) { ac.evidence = [...(ac.evidence || []), d.evidence]; ac.status = 'verified'; } else Object.assign(ac, d.patch);
+      } break;
+      case 'edge.add': { const k = `${d.edge.from}|${d.edge.to}|${d.edge.type}`; if (!edgeKeys.has(k)) { edgeKeys.add(k); s.edges.push(d.edge); } } break;
+      case 'ws.add': if (!s.workstreams[d.ws.id]) { s.workstreams[d.ws.id] = d.ws; bump('W', d.ws.id); } break;
+      case 'bind': bindings.delete(d.iid); bindings.set(d.iid, { taskId: d.taskId, reqIds: d.reqIds || [] });
+        while (bindings.size > BIND_LRU) bindings.delete(bindings.keys().next().value); break;
+      case 'blocker.set': if (s.tasks[d.taskId]) s.blockers[d.taskId] = d.blocker; break;
+      case 'blocker.clear': delete s.blockers[d.taskId]; break;
+      default: return;
+    }
+    s.rev += 1;
+  }
+  const emit = (kind, data) => { reduce(kind, data); pending.push({ kind, data, dedupeKey: `${(s.counters.ev += 1)}:${kind}` }); };
+
+  const g = {
+    state: s,
+    apply: (kind, data) => { try { reduce(kind, data); } catch { /* ignore malformed replay event */ } },
+    drainEvents: () => pending.splice(0),
+
+    addWorkstream(title) { const id = `W-${s.counters.W + 1}`; emit('ws.add', { ws: { id, title: String(title).slice(0, 80) } }); return id; },
+    addRequirement({ promptId, text, kind = 'feature', priority = 'normal', workstream, parent, scope } = {}) {
+      try {
+        if (!text) return null;
+        const id = `R-${s.counters.R + 1}`;
+        const req = { id, promptId, text: String(text), kind, status: 'active', ws: workstream, priority, revisions: [{ promptId, text: String(text) }] };
+        if (parent) req.parent = parent;
+        if (scope) req.scope = scope;
+        if (priority === 'normal') delete req.priority;
+        emit('req.add', { req });
+        return s.reqs[id];
+      } catch { return null; }
+    },
+    addTask({ reqIds = [], title, workstream, paths, parent, outcome, ts } = {}) {
+      try {
+        if (!title) return null;
+        const id = `T-${s.counters.T + 1}`;
+        const task = { id, reqIds: [...reqIds], title: String(title), status: 'pending', ws: workstream, ts: ts ?? Date.now() };
+        if (paths?.length) task.paths = [...new Set(paths)];
+        if (parent) task.parent = parent;
+        if (outcome) task.outcome = outcome;
+        emit('task.add', { task });
+        return s.tasks[id];
+      } catch { return null; }
+    },
+    addAc({ taskId, reqId, text } = {}) {
+      try {
+        if (!s.tasks[taskId]) return null;
+        const id = `AC-${s.counters.AC + 1}`;
+        const ac = { id, taskId, reqId, status: 'unverified' };
+        if (text && text !== `Verified: ${s.tasks[taskId].title}`) ac.text = text;
+        emit('ac.add', { ac });
+        return s.acs[id];
+      } catch { return null; }
+    },
+    addEdge({ from, to, type, promptId } = {}) {
+      if (!from || !to || !EDGE_TYPES.includes(type)) return null;
+      const edge = { from, to, type };
+      if (promptId) edge.promptId = promptId;
+      if (edgeKeys.has(`${from}|${to}|${type}`)) return edge;
+      emit('edge.add', { edge });
+      return edge;
+    },
+    setReqStatus(id, status) { if (!s.reqs[id]) return false; emit('req.update', { id, patch: { status } }); return true; },
+    setTaskStatus(taskId, status, { owner, paths } = {}) {
+      try {
+        const t = s.tasks[taskId];
+        if (!t || !SETTABLE.has(status)) return false; // 'verified' only via recordEvidence
+        const patch = { status, ts: Date.now() };
+        if (owner !== undefined) patch.owner = owner;
+        if (paths?.length) patch.paths = [...new Set([...(t.paths || []), ...paths])];
+        emit('task.update', { id: taskId, patch });
+        return true;
+      } catch { return false; }
+    },
+    recordEvidence(acId, evidence = {}) {
+      try {
+        const ac = s.acs[acId];
+        if (!ac || !EVIDENCE_KINDS.has(evidence.kind) || !evidence.ref) return false;
+        emit('ac.update', { id: acId, evidence: { kind: evidence.kind, ref: String(evidence.ref), gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now() } });
+        const t = s.tasks[ac.taskId];
+        if (t && (t.acIds || []).every((id) => s.acs[id]?.status === 'verified')) emit('task.update', { id: t.id, patch: { status: 'verified', ts: Date.now() } });
+        return true;
+      } catch { return false; }
+    },
+    invalidateByPaths(paths = []) {
+      const hit = [];
+      try {
+        const list = (Array.isArray(paths) ? paths : [paths]).filter(Boolean);
+        if (!list.length) return hit;
+        for (const t of Object.values(s.tasks)) {
+          if (t.status !== 'verified' && t.status !== 'done_unverified') continue;
+          if (!(t.paths || []).some((p) => list.some((q) => pathsOverlap(p, q)))) continue;
+          emit('task.update', { id: t.id, patch: { status: 'invalidated', ts: Date.now() } });
+          for (const id of t.acIds || []) if (s.acs[id]?.status === 'verified') emit('ac.update', { id, patch: { status: 'stale' } });
+          hit.push(t.id);
+        }
+      } catch { /* fail safe */ }
+      return hit;
+    },
+    readySet() {
+      try {
+        const blockedBy = new Map();
+        const deps = new Map();
+        for (const e of g.edges()) {
+          if (e.type === 'DEPENDS_ON') (deps.get(e.from) || deps.set(e.from, []).get(e.from)).push(e.to);
+          if (e.type === 'BLOCKS') (blockedBy.get(e.to) || blockedBy.set(e.to, []).get(e.to)).push(e.from);
+        }
+        const done = (id) => s.tasks[id]?.status === 'verified' || s.tasks[id]?.status === 'cancelled' || !s.tasks[id];
+        return Object.values(s.tasks).filter((t) => READY_FROM.has(t.status) && !s.blockers[t.id]
+          && (deps.get(t.id) || []).every(done) && (blockedBy.get(t.id) || []).every(done))
+          .sort((a, b) => num(a.id) - num(b.id));
+      } catch { return []; }
+    },
+    isComplete() {
+      const missing = [];
+      for (const r of Object.values(s.reqs)) {
+        if (!live(r)) continue;
+        const acs = [...(reqTasks.get(r.id) || [])].flatMap((tid) => (s.tasks[tid]?.status === 'cancelled' ? [] : s.tasks[tid]?.acIds || []));
+        if (!acs.length || !acs.every((id) => s.acs[id]?.status === 'verified')) missing.push(r.id);
+      }
+      return { complete: missing.length === 0, missing };
+    },
+    tasksForReq: (reqId) => [...(reqTasks.get(reqId) || [])].map((id) => s.tasks[id]).filter(Boolean),
+    acText: (ac) => ac.text || `Verified: ${s.tasks[ac.taskId]?.title ?? ''}`,
+    rootOf(reqId) { let r = s.reqs[reqId]; let n = 0; while (r?.parent && s.reqs[r.parent] && n++ < 50) r = s.reqs[r.parent]; return r?.id; },
+
+    bindTaskInstance(iid, taskId) {
+      if (!iid || !s.tasks[taskId]) return false;
+      emit('bind', { iid, taskId, reqIds: s.tasks[taskId].reqIds });
+      return true;
+    },
+    getBinding: (iid) => bindings.get(iid) || null,
+    exportBindings: () => Object.fromEntries(bindings),
+    setBlocker(taskId, { code, reason, deniedOps = [] } = {}) {
+      if (!s.tasks[taskId] || !code) return false;
+      emit('blocker.set', { taskId, blocker: { code, reason: reason || '', deniedOps: [...deniedOps] } });
+      return true;
+    },
+    clearBlocker(taskId) { if (!s.blockers[taskId]) return false; emit('blocker.clear', { taskId }); return true; },
+    blockerForInstance(iid) {
+      const b = bindings.get(iid);
+      return b && s.blockers[b.taskId] ? { taskId: b.taskId, blocker: s.blockers[b.taskId] } : null;
+    },
+
+    edges() {
+      const out = [...s.edges];
+      for (const t of Object.values(s.tasks)) {
+        for (const r of t.reqIds || []) out.push({ from: t.id, to: r, type: 'IMPLEMENTS' });
+        for (const a of t.acIds || []) out.push({ from: t.id, to: a, type: 'VERIFIED_BY' });
+      }
+      return out;
+    },
+
+    applyPrompt(prompt, { classification } = {}) {
+      try {
+        if (!prompt || prompt.origin === 'system' || !prompt.text) return null;
+        const reqsNow = Object.values(s.reqs);
+        const cls = classification || (prompt.relation ? { relation: prompt.relation, extracted: prompt.extracted } : null)
+          || classifyPrompt({ text: prompt.text, requirements: reqsNow });
+        const relation = cls.relation;
+        const extracted = cls.extracted || { requirements: [] };
+        const pid = prompt.promptId;
+        const targets = (relation.targets || []).filter((id) => s.reqs[id]);
+        const target = targets[0] ? s.reqs[targets[0]] : null;
+        const type = relation.type;
+        let ws;
+        if (target && ['extends', 'refines', 'defect', 'supersedes', 'priority'].includes(type)) ws = target.ws;
+        if (!ws) ws = g.addWorkstream((extracted.requirements[0]?.text || prompt.text).slice(0, 60));
+        const reqIds = []; const taskIds = []; const acIds = [];
+        const cands = extracted.requirements.length ? extracted.requirements : [{ text: prompt.text, kind: 'feature', priority: 'normal', files: [] }];
+        for (const c of cands) {
+          const kind = type === 'defect' && c.kind === 'feature' ? 'defect' : c.kind;
+          const parent = target && ['extends', 'refines', 'defect'].includes(type) ? target.id : undefined;
+          const req = g.addRequirement({ promptId: pid, text: c.text, kind, priority: c.priority, workstream: ws, parent });
+          if (!req) continue;
+          reqIds.push(req.id);
+          if (kind === 'question') { reduce('req.update', { id: req.id, patch: { status: 'active' } }); continue; }
+          const task = g.addTask({ reqIds: [req.id], title: c.text, workstream: ws, paths: c.files });
+          const ac = task && g.addAc({ taskId: task.id, reqId: req.id });
+          if (task) taskIds.push(task.id);
+          if (ac) acIds.push(ac.id);
+          for (const tid of targets) {
+            if (type === 'extends' || type === 'priority') g.addEdge({ from: req.id, to: tid, type: 'RELATES_TO', promptId: pid });
+            if (type === 'refines') {
+              g.addEdge({ from: req.id, to: tid, type: 'RELATES_TO', promptId: pid });
+              for (const old of g.tasksForReq(tid)) {
+                if (task) g.addEdge({ from: task.id, to: old.id, type: 'MODIFIES', promptId: pid });
+                if (old.status === 'verified' || old.status === 'done_unverified') g.invalidateTask(old.id);
+              }
+            }
+            if (type === 'defect') {
+              g.addEdge({ from: req.id, to: tid, type: 'REGRESSES', promptId: pid });
+              const root = g.rootOf(tid);
+              if (root && root !== tid) g.addEdge({ from: req.id, to: root, type: 'REGRESSES', promptId: pid });
+              for (const old of [...g.tasksForReq(tid), ...(root && root !== tid ? g.tasksForReq(root) : [])]) {
+                if (old.status === 'verified' || old.status === 'done_unverified') g.invalidateTask(old.id);
+              }
+            }
+            if (type === 'supersedes') {
+              g.addEdge({ from: req.id, to: tid, type: 'SUPERSEDES', promptId: pid });
+              emit('req.update', { id: tid, patch: { status: 'superseded', supersededBy: req.id } });
+              for (const old of g.tasksForReq(tid)) {
+                if (old.status === 'verified') g.invalidateTask(old.id);
+                else emit('task.update', { id: old.id, patch: { status: 'cancelled', ts: Date.now() } });
+              }
+            }
+            if (type === 'ambiguous') {
+              g.addEdge({ from: req.id, to: tid, type: 'RELATES_TO', promptId: pid });
+              emit('req.update', { id: tid, patch: { status: 'conflict' } });
+              emit('req.update', { id: req.id, patch: { status: 'conflict' } });
+            }
+            if (type === 'independent' && (kind === 'ui' || kind === 'test')) g.addEdge({ from: req.id, to: tid, type: 'RELATES_TO', promptId: pid });
+          }
+          if (type === 'independent' && task && (kind === 'ui' || kind === 'test')) {
+            for (const tid of targets) for (const old of g.tasksForReq(tid)) g.addEdge({ from: task.id, to: old.id, type: 'MODIFIES', promptId: pid });
+          }
+        }
+        return { relation, reqIds, taskIds, acIds, workstream: ws };
+      } catch { return null; }
+    },
+    invalidateTask(taskId) {
+      const t = s.tasks[taskId];
+      if (!t) return false;
+      emit('task.update', { id: taskId, patch: { status: 'invalidated', ts: Date.now() } });
+      for (const id of t.acIds || []) if (s.acs[id]?.status === 'verified') emit('ac.update', { id, patch: { status: 'stale' } });
+      return true;
+    },
+
+    closedItems() {
+      const reqs = Object.values(s.reqs).filter((r) => r.status === 'superseded' || r.status === 'answered');
+      const closedReq = new Set(reqs.map((r) => r.id));
+      const tasks = Object.values(s.tasks).filter((t) => t.status === 'cancelled' || (t.reqIds?.length && t.reqIds.every((r) => closedReq.has(r))));
+      const closedTask = new Set(tasks.map((t) => t.id));
+      const acs = Object.values(s.acs).filter((a) => closedTask.has(a.taskId));
+      return { reqs, tasks, acs };
+    },
+    snapshot() {
+      const c = g.closedItems();
+      const drop = (list) => new Set(list.map((x) => x.id));
+      const dr = drop(c.reqs); const dt = drop(c.tasks); const da = drop(c.acs);
+      const pick = (obj, skip) => Object.fromEntries(Object.entries(obj).filter(([k]) => !skip.has(k)));
+      return {
+        v: 1, rev: s.rev, lastSeq: s.lastSeq, counters: s.counters,
+        reqs: pick(s.reqs, dr), tasks: pick(s.tasks, dt),
+        // ac.reqId is derivable from its task (first reqId) and restored on load; keeps 1000-task snapshots small
+        acs: Object.fromEntries(Object.entries(s.acs).filter(([k]) => !da.has(k)).map(([k, a]) => {
+          const { reqId, ...rest } = a;
+          return [k, reqId && reqId !== s.tasks[a.taskId]?.reqIds?.[0] ? a : rest];
+        })),
+        edges: s.edges.filter((e) => !dr.has(e.from) && !dr.has(e.to) && !dt.has(e.from) && !dt.has(e.to)),
+        workstreams: s.workstreams, blockers: pick(s.blockers, dt),
+      };
+    },
+    _archived: archived,
+  };
+  return g;
+}
+
+export async function loadGraph({ projectRoot, missionId } = {}) {
+  try {
+    const snap = readSnapshot(projectRoot, missionId);
+    const g = createGraph(snap);
+    try {
+      const b = JSON.parse(fs.readFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), 'utf8'));
+      for (const [iid, v] of Object.entries(b)) g.apply('bind', { iid, taskId: v.taskId, reqIds: v.reqIds });
+    } catch { /* no bindings yet */ }
+    const events = readEvents(projectRoot, missionId, g.state.lastSeq);
+    for (const e of events) if (e.kind !== 'prompt' && e.data) { g.apply(e.kind, e.data); g.state.lastSeq = Math.max(g.state.lastSeq, e.seq); }
+    for (const e of events) g.state.lastSeq = Math.max(g.state.lastSeq, e.seq);
+    return g;
+  } catch { return createGraph(); }
+}
+
+export async function persistGraph(graph, { projectRoot, missionId } = {}) {
+  try {
+    let events = 0; let spooled = 0;
+    for (const ev of graph.drainEvents()) {
+      const r = await appendEvent(projectRoot, missionId, { kind: ev.kind, dedupeKey: ev.dedupeKey, data: ev.data });
+      if (r.ok && r.event) { events += 1; graph.state.lastSeq = Math.max(graph.state.lastSeq, r.event.seq); } else if (r.spooled) spooled += 1;
+    }
+    const closed = graph.closedItems();
+    const base = path.join(missionDir(projectRoot, missionId), 'graph-archive');
+    for (const kind of ['reqs', 'tasks', 'acs']) {
+      for (const item of closed[kind]) {
+        if (graph._archived.has(item.id)) continue;
+        graph._archived.add(item.id);
+        appendJsonlSync(base, { kind, item });
+      }
+    }
+    writeSnapshot(projectRoot, missionId, graph.snapshot());
+    fs.writeFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), JSON.stringify(graph.exportBindings()));
+    return { ok: true, events, spooled };
+  } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+}

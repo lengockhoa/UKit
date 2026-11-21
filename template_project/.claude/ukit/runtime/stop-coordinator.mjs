@@ -3122,12 +3122,149 @@ export async function stopCoordinationInput({ projectRoot, payload = {}, authori
   return stopInputKey();
 }
 
+// ─── Mission continuity gate (WP5) ────────────────────────────────────────
+// Advisory-first and fail-open: it can only turn an already-released stop into a bounded continuation,
+// never relaxes an existing block, and never traps the user (owner STOP is handled before this runs).
+export const MISSION_GATE_MAX_BLOCKS = 20;
+export const MISSION_GATE_MAX_SAME = 2;
+const MISSION_DRIFT_ACTIONABLE = new Set(['req-without-task', 'stale-ac', 'stale-done-unverified', 'write-to-verified-paths']);
+
+async function newestPassingVerification(projectRoot) {
+  try {
+    const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'exec-ledger');
+    const names = (await fs.readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'gate-crash-counter.json').slice(0, 64);
+    let newest = null; let ms = -1;
+    for (const n of names) {
+      try { const st = await fs.stat(path.join(dir, n)); if (st.mtimeMs > ms) { ms = st.mtimeMs; newest = n; } } catch { /* vanished */ }
+    }
+    if (!newest) return null;
+    const receipts = JSON.parse(await fs.readFile(path.join(dir, newest), 'utf8'))?.receipts;
+    if (!Array.isArray(receipts)) return null;
+    for (let i = receipts.length - 1; i >= 0; i -= 1) {
+      const r = receipts[i];
+      if (!r || r.kind !== 'verification') continue;
+      if (r.success === true && r.verdict?.kind !== 'failed' && r.verdict?.kind !== 'unproven') {
+        const ts = Date.parse(r.verdict?.ts || r.ts || '') || 0;
+        return { ts, ref: `receipt:${crypto.createHash('sha1').update(`${r.command || ''}|${ts}`).digest('hex').slice(0, 12)}` };
+      }
+      return null; // newest verification failed/unproven: no evidence
+    }
+  } catch { /* no ledger */ }
+  return null;
+}
+
+async function missionGateEmit(projectRoot, type, payload) {
+  try { await (await import('./rescue/rollover.mjs')).emitRescueEvent(projectRoot, type, payload); } catch { /* observability is best-effort */ }
+}
+
+/**
+ * @param {object} merged coordinated decision (after pretool reconciliation)
+ * @returns {Promise<object>} merged, possibly converted to a bounded mission-continuation block; never throws
+ */
+export async function evaluateMissionGate({ merged, projectRoot, payload = {}, ownerStop = false, now = Date.now() } = {}) {
+  try {
+    if (ownerStop || !merged) return merged;
+    // Never double-block or relax: any existing block / terminal release stands as is.
+    if (merged.decision === 'block' || merged.loopBreak === true || merged.pretoolBlocked === true || merged.blockedOutcome === true) return merged;
+    let config = null;
+    try { config = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* defaults */ }
+    if (config?.mission?.enabled === false) return merged;
+    const store = await import('./mission/store.mjs');
+    const sid = String(payload?.session_id || payload?.sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'default';
+    const active = store.readActive(projectRoot);
+    const mid = active?.sessions?.[sid]?.missionId || active?.activeMissionId;
+    if (!mid) return merged;
+    const gm = await import('./mission/graph.mjs');
+    const g = await gm.loadGraph({ projectRoot, missionId: mid });
+    const live = (r) => (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question';
+    if (!Object.values(g.state.reqs).some(live)) return merged;
+
+    // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
+    const receipt = await newestPassingVerification(projectRoot);
+    if (receipt) {
+      let head = null;
+      try { head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: projectRoot, encoding: 'utf8', timeout: 700 }).stdout?.trim() || null; } catch { /* no git */ }
+      let changed = false;
+      for (const t of Object.values(g.state.tasks)) {
+        if (t.status !== 'done_unverified' || (t.ts || 0) > receipt.ts) continue;
+        for (const acId of t.acIds || []) {
+          const ac = g.state.acs[acId];
+          if (!ac || ac.status === 'verified' || (ac.evidence || []).some((e) => e.ref === receipt.ref)) continue;
+          if (g.recordEvidence(acId, { kind: 'receipt', ref: receipt.ref, gitRev: head, ts: receipt.ts })) changed = true;
+        }
+      }
+      if (changed) await gm.persistGraph(g, { projectRoot, missionId: mid });
+    }
+
+    const done = g.isComplete();
+    if (done.complete) {
+      await missionGateEmit(projectRoot, 'MISSION_COMPLETED_VERIFIED', { missionId: mid });
+      return merged;
+    }
+    const drift = (await import('./mission/drift.mjs')).detectDrift(g, { now })
+      .filter((f) => f.severity === 'warn' && MISSION_DRIFT_ACTIONABLE.has(f.code));
+    const ready = g.readySet();
+    // Work claimed done but never verified still needs a verification step (evidence, not claims, closes an AC).
+    const unverified = Object.values(g.state.tasks).filter((t) => t.status === 'done_unverified' && !g.state.blockers?.[t.id]);
+    const items = [
+      ...ready.map((t) => `${t.id} ${String(t.title).slice(0, 80)}`),
+      ...unverified.map((t) => `verify ${t.id} ${String(t.title).slice(0, 60)}`),
+      ...drift.map((f) => `${f.code} ${f.ref}`),
+    ];
+    const advise = (text) => ({ ...merged, systemMessage: [merged.systemMessage, text].filter(Boolean).join('\n') });
+    if (!items.length) {
+      const blocked = Object.keys(g.state.blockers || {});
+      if (!blocked.length) return merged;
+      await missionGateEmit(projectRoot, 'RECOVERY_BLOCKED', { missionId: mid, blockedTasks: blocked.length });
+      return advise(`[ukit-mission] BLOCKED: ${done.missing.length} requirement(s) unverified; remaining work is blocked (${blocked.slice(0, 3).join(', ')}) with no READY independent task. Stop released; report the blockers verbatim.`);
+    }
+
+    // Bounded: same unresolved state at most MISSION_GATE_MAX_SAME times, MISSION_GATE_MAX_BLOCKS per mission,
+    // and the loop-breaker (policyOwner 'mission-gate') counts these blocks too.
+    const gateFile = path.join(store.missionDir(projectRoot, mid), 'gate.json');
+    const st = store.readJsonFile(gateFile, null) || { blocks: 0, sig: '', same: 0 };
+    const sig = crypto.createHash('sha1').update(`${g.state.rev}|${items.join(',')}`).digest('hex').slice(0, 12);
+    const same = sig === st.sig ? (st.same || 0) + 1 : 0;
+    if (same >= MISSION_GATE_MAX_SAME || (st.blocks || 0) >= MISSION_GATE_MAX_BLOCKS) {
+      await missionGateEmit(projectRoot, 'RECOVERY_BLOCKED', { missionId: mid, reason: 'no-progress' });
+      return advise(`[ukit-mission] stop released: no mission progress since the last continuation (${items.length} item(s) still open). Not approval; ${done.missing.length} requirement(s) remain unverified.`);
+    }
+    try { store.writeJsonAtomicFile(gateFile, { blocks: (st.blocks || 0) + 1, sig, same, ts: now }); } catch { /* counter is best-effort */ }
+    await missionGateEmit(projectRoot, 'MISSION_CONTINUED', { missionId: mid, ready: ready.length, unverified: unverified.length, drift: drift.length });
+    const named = items.slice(0, 3).join('; ');
+    return {
+      ...merged,
+      decision: 'block',
+      reason: `UKit mission continuity: ${done.missing.length} requirement(s) (${done.missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.`,
+      policyOwner: 'mission-gate',
+      policies: [...(merged.policies || []), 'mission-gate'],
+    };
+  } catch {
+    return merged;
+  }
+}
+
 // ─── Orchestration ────────────────────────────────────────────────────────
 /**
  * One coordinator invocation: event guard → once-per-stop dedupe → completion
  * evaluator (once) → watchdog evaluator (once) → ordered merge. Returns
  * `{ skip, merged }`; `skip` is a reason string when nothing may be emitted.
  */
+/** Rescue integration: returns the active rescue state (RECOVERING/ROLLOVER_PENDING) or null. Never throws. */
+export async function rescueStopGate({ projectRoot, ownerStop = false } = {}) {
+  try {
+    const rs = await import('./rescue/recovery-state.mjs');
+    const st = await rs.readState({ root: projectRoot });
+    if (ownerStop) {
+      if (st.state !== 'PAUSED_OWNER_STOP' && st.state !== 'BLOCKED') {
+        await rs.transition({ root: projectRoot, from: st.state, to: 'PAUSED_OWNER_STOP', eventId: `owner-stop:${st.version}:${st.state}`, reason: 'owner-stop' });
+      }
+      return null;
+    }
+    return st.state === 'RECOVERING' || st.state === 'ROLLOVER_PENDING' ? st.state : null;
+  } catch { return null; }
+}
+
 export async function runStopCoordinator({
   projectRoot,
   payload = {},
@@ -3210,6 +3347,20 @@ export async function runStopCoordinator({
   } catch { /* advisory lane: detection failure never changes the stop */ }
 
   const ownerStop = await releaseForOwnerStop({ projectRoot, payload });
+  // Context rescue (fail-open): owner STOP wins over recovery; while recovering/rolling over, release with an advisory.
+  const rescueGate = await rescueStopGate({ projectRoot, ownerStop: !!ownerStop });
+  if (rescueGate && !ownerStop) {
+    return {
+      skip: null,
+      merged: {
+        decision: null,
+        terminalOutcome: 'WAIT_FOR_APPROVAL',
+        systemMessage: `[ukit-stop-coordinator] stop released: context rescue is ${rescueGate} outside this session; no continuation is forced. Run \`ukit rescue status\` to follow it.`,
+        policyOwner: 'context-rescue',
+        policies: ['context-rescue'],
+      },
+    };
+  }
   if (ownerStop) {
     return {
       skip: null,
@@ -3349,6 +3500,9 @@ export async function runStopCoordinator({
       merged = reconcilePretoolDenial(merged, pretoolDenial);
     } catch { /* advisory: reconciliation failure keeps the original decision */ }
   }
+
+  // Mission continuity gate (WP5): fail-open, advisory-first; owner STOP already released above.
+  merged = await evaluateMissionGate({ merged, projectRoot, payload, ownerStop: false, now });
 
   // Bounded loop detection (fail-closed infra block keeps its own cap).
   try {

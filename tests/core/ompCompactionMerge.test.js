@@ -17,10 +17,10 @@ const RENDERED = renderTemplateString(TEMPLATE, vars);
 const compaction = (text) => YAML.parse(text).compaction;
 
 describe('omp project-level compaction defaults', () => {
-  it('renders the 90K default with the verified keys', () => {
+  it('renders the 170K default with the verified keys', () => {
     expect(compaction(RENDERED)).toEqual({
       enabled: true,
-      thresholdTokens: 90000,
+      thresholdTokens: 170000,
       midTurnEnabled: true,
       keepRecentTokens: 20000,
     });
@@ -46,13 +46,13 @@ describe('omp project-level compaction defaults', () => {
 
   it('keeps user-disabled compaction and a user keepRecentTokens', () => {
     const { text } = mergeOmpConfig('compaction:\n  enabled: false\n  keepRecentTokens: 5000\n', RENDERED);
-    expect(compaction(text)).toMatchObject({ enabled: false, keepRecentTokens: 5000, thresholdTokens: 90000 });
+    expect(compaction(text)).toMatchObject({ enabled: false, keepRecentTokens: 5000, thresholdTokens: 170000 });
   });
 
   it('adds compaction defaults when the existing file has none, keeping other keys', () => {
     const { text } = mergeOmpConfig('theme:\n  dark: x\nproviders:\n  a: 1\n', RENDERED);
     const parsed = YAML.parse(text);
-    expect(parsed.compaction.thresholdTokens).toBe(90000);
+    expect(parsed.compaction.thresholdTokens).toBe(170000);
     expect(parsed.theme).toEqual({ dark: 'x' });
     expect(parsed.providers).toEqual({ a: 1 });
   });

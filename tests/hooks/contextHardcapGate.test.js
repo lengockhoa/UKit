@@ -35,7 +35,7 @@ afterEach(() => {
 function writeConfig(compact = {}) {
   fs.writeFileSync(
     path.join(sandbox, '.ukit', 'storage', 'config.json'),
-    JSON.stringify({ compact: { hardCapTokens: 160_000, ...compact } }),
+    JSON.stringify({ compact: { ...compact } }),
   );
 }
 
@@ -140,7 +140,7 @@ function readGrace(sessionId = 'default') {
   return JSON.parse(fs.readFileSync(gracePath(sessionId), 'utf8'));
 }
 
-describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
+describe('context-hardcap-gate.sh (orange/red advisory; blocks only at the stop tier)', () => {
   const NEVER_BLOCK = (res) => {
     expect(res.status).toBe(0);
     expect(res.stderr).not.toMatch(/BLOCKED/);
@@ -150,29 +150,29 @@ describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
     session_id: sessionId, tool_name: 'Edit', tool_input: { file_path: file },
   });
 
-  it('stays silent below the cap', () => {
+  it('stays silent below the orange tier', () => {
     writeConfig();
-    setPressure(100_000);
+    setPressure(140_000);
     const res = runHook();
     NEVER_BLOCK(res);
     expect(res.stdout).toBe('');
   });
 
-  it('over the cap emits a structured systemMessage advisory and exits 0', () => {
+  it('in the orange tier emits a structured systemMessage advisory and exits 0', () => {
     writeConfig();
-    setPressure(168_695);
+    setPressure(170_000);
     const res = runHook();
     NEVER_BLOCK(res);
     const decision = JSON.parse(res.stdout.trim());
     expect(decision.systemMessage).toMatch(/docs\/STATUS\.md/);
-    expect(decision.systemMessage).toMatch(/subagents/);
-    expect(decision.systemMessage).toMatch(/auto-compact/);
+    expect(decision.systemMessage).toMatch(/delegate/i);
+    expect(decision.systemMessage).toMatch(/MANDATORY/);
     expect(decision.systemMessage).not.toMatch(/run \/compact now/i);
   });
 
   it('advises once per cooldown, then stays quiet while still over the cap', () => {
     writeConfig();
-    setPressure(168_695);
+    setPressure(170_000);
     const first = call('session-a');
     const second = call('session-a', 'b.js');
     NEVER_BLOCK(first);
@@ -183,7 +183,7 @@ describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
 
   it('re-advises after the cooldown expires and after dropping under the cap', () => {
     writeConfig();
-    setPressure(168_695);
+    setPressure(170_000);
     call('session-a');
     fs.writeFileSync(gracePath('session-a'), JSON.stringify({ ts: Date.now() - 11 * 60 * 1000 }));
     expect(call('session-a').stdout).toMatch(/systemMessage/);
@@ -197,10 +197,10 @@ describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
 
   it('cooldown is per session', () => {
     writeConfig();
-    setPressure(168_695, {
+    setPressure(170_000, {
       sessions: {
-        'session-a': { estimatedTotalTokens: 168_695, updatedAt: Date.now() },
-        'session-b': { estimatedTotalTokens: 168_695, updatedAt: Date.now() },
+        'session-a': { estimatedTotalTokens: 170_000, updatedAt: Date.now() },
+        'session-b': { estimatedTotalTokens: 170_000, updatedAt: Date.now() },
       },
     });
     expect(call('session-a').stdout).toMatch(/systemMessage/);
@@ -209,7 +209,7 @@ describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
 
   it('never blocks with an unfinished run, finished run, ledger task or blocker', () => {
     writeConfig();
-    setPressure(168_695);
+    setPressure(170_000);
     writeRun();
     NEVER_BLOCK(call('s1'));
     writeRun({ phase: 'done' });
@@ -219,9 +219,9 @@ describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
     expect(readResumeIntents()).toEqual([]);
   });
 
-  it('never exits 2 under parallel calls', async () => {
+  it('never exits 2 under parallel calls below the stop tier', async () => {
     writeConfig();
-    setPressure(168_695);
+    setPressure(170_000);
     const payload = JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: 'a.js' } });
     const runOne = () => new Promise((resolve) => {
       const child = execFile('bash', [hookPath], {
@@ -258,29 +258,29 @@ describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
 
   it('heals via transcript compact_boundary: no advisory after a missed compaction', () => {
     writeConfig();
-    setPressure(168_695);
+    setPressure(170_000);
     const { transcriptPath, boundaryAt } = writeTranscript();
     const res = runHook({ tool_name: 'Edit', tool_input: { file_path: 'a.js' }, transcript_path: transcriptPath });
     NEVER_BLOCK(res);
     expect(res.stdout).toBe('');
     const healed = readPressure();
     expect(healed.lastCompactBoundaryAt).toBe(boundaryAt);
-    expect(healed.estimatedTotalTokens).toBeLessThan(160_000);
+    expect(healed.estimatedTotalTokens).toBeLessThan(150_000);
   });
 
   it('re-arms after the healed boundary: same boundary never resets twice', () => {
     writeConfig();
     const { transcriptPath, boundaryAt } = writeTranscript();
-    setPressure(168_695, { lastCompactBoundaryAt: boundaryAt });
+    setPressure(170_000, { lastCompactBoundaryAt: boundaryAt });
     const res = runHook({ tool_name: 'Edit', tool_input: { file_path: 'a.js' }, transcript_path: transcriptPath });
     NEVER_BLOCK(res);
     expect(res.stdout).toMatch(/systemMessage/);
-    expect(readPressure().estimatedTotalTokens).toBe(168_695);
+    expect(readPressure().estimatedTotalTokens).toBe(170_000);
   });
 
   it('leaves non-gated tools alone', () => {
     writeConfig();
-    setPressure(168_695);
+    setPressure(170_000);
     const res = runHook({ tool_name: 'Read', tool_input: {} });
     NEVER_BLOCK(res);
     expect(res.stdout).toBe('');
@@ -288,14 +288,73 @@ describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
 
   it('fails open on malformed stdin', () => {
     writeConfig();
-    setPressure(168_695);
+    setPressure(170_000);
     NEVER_BLOCK(runHook('not json at all'));
   });
 
-  it('hook source contains no exit 2 in the node gate and no stop-and-ask wording', () => {
+  it('hook source has no user-facing /compact request wording', () => {
     const src = fs.readFileSync(HOOK, 'utf8');
-    expect(src).not.toMatch(/process\.exit\(2\)|exit 2|exit "\$NODE_RC"/);
-    expect(src).not.toMatch(/gõ \/compact ngay|FIRST ACTION IN YOUR REPLY/);
+    expect(src).not.toMatch(/gõ \/compact ngay|FIRST ACTION IN YOUR REPLY|run \/compact now/);
+  });
+
+  describe('stop tier (>= 250k): blocks, persist writes exempt, never asks the user to /compact', () => {
+    const NO_USER_COMPACT = /(?<!not )run \/compact now|(?<!not )ask the user to \/?compact|gõ \/compact/i;
+
+    it('260k Edit of source -> exit 2 with the STOP text on stderr', () => {
+      writeConfig();
+      setPressure(260_000);
+      const res = runHook({ tool_name: 'Edit', tool_input: { file_path: 'src/app.js' } });
+      expect(res.status).toBe(2);
+      expect(res.stderr).toMatch(/STOP new work: context >=250,000/);
+      expect(res.stderr).toMatch(/host auto-compaction will fire and UKit restores the work/);
+      expect(res.stderr).toMatch(/do not ask the user to \/compact/);
+      expect(res.stderr).not.toMatch(NO_USER_COMPACT);
+    });
+
+    it('260k Bash is blocked, even when it targets a persist path', () => {
+      writeConfig();
+      setPressure(260_000);
+      expect(runHook({ tool_name: 'Bash', tool_input: { command: 'echo x > docs/STATUS.md' } }).status).toBe(2);
+    });
+
+    it.each(['docs/STATUS.md', 'docs/WORKLOG.md', 'docs/AI_HANDOFF/tasks/TASK-001.md', '.ukit/storage/x.json'])(
+      '260k Write to persist path %s is allowed',
+      (file) => {
+        writeConfig();
+        setPressure(260_000);
+        const res = runHook({ tool_name: 'Write', tool_input: { file_path: file } });
+        expect(res.status).toBe(0);
+        expect(res.stdout).toMatch(/STOP new work/);
+      },
+    );
+
+    it('persist-path lookalikes outside the project stay blocked', () => {
+      writeConfig();
+      setPressure(260_000);
+      expect(runHook({ tool_name: 'Write', tool_input: { file_path: '../docs/STATUS.md' } }).status).toBe(2);
+    });
+
+    it('220k is the red advisory (exit 0), not a block', () => {
+      writeConfig();
+      setPressure(220_000);
+      const res = runHook();
+      NEVER_BLOCK(res);
+      expect(JSON.parse(res.stdout.trim()).systemMessage).toMatch(/200,000/);
+    });
+
+    it('legacy hardCapTokens maps to the stop tier', () => {
+      writeConfig({ hardCapTokens: 300_000 });
+      setPressure(260_000);
+      NEVER_BLOCK(runHook());
+      setPressure(310_000);
+      expect(runHook().status).toBe(2);
+    });
+
+    it('hardCapBlock=false still releases the stop block', () => {
+      writeConfig({ hardCapBlock: false });
+      setPressure(260_000);
+      NEVER_BLOCK(runHook());
+    });
   });
 
   describe('truncated payload (fail open, never deny)', () => {
@@ -305,7 +364,7 @@ describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
 
     it('complete salvaged tool_name over cap -> advisory, exit 0', () => {
       writeConfig();
-      setPressure(168_695);
+      setPressure(170_000);
       const res = runHook(truncatedInput('{"tool_name":"Edit","tool_input":{"file_path":"a.js"}'));
       NEVER_BLOCK(res);
       expect(res.stdout).toMatch(/systemMessage/);
@@ -313,7 +372,7 @@ describe('context-hardcap-gate.sh (advisory only, never blocks)', () => {
 
     it('cut INSIDE tool_name -> exit 0 with notice, no permission deny', () => {
       writeConfig();
-      setPressure(168_695);
+      setPressure(170_000);
       const res = runHook(truncatedInput('{"tool_name":"Edi'));
       NEVER_BLOCK(res);
       expect(res.stdout).not.toMatch(/permissionDecision/);

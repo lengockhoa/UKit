@@ -1,0 +1,199 @@
+// Mission hook steps (WP4). Thin glue between host hooks and the mission library; every export is fail-open
+// (never throws, returns '' / null on any error) and cheap. Callers: hooks/mission-capture.mjs (UserPromptSubmit,
+// PostToolUse todo mirror) and runtime/reinject-context.mjs (PreCompact checkpoint, SessionStart restore).
+//   captureStep({projectRoot,payload,config?}) -> Promise<string>   drift line ('' when none/unchanged); NEVER prompt text
+//   todoMirrorStep({projectRoot,payload}) -> Promise<{ok,changed}>  TodoWrite/TaskCreate/TaskUpdate -> graph task status
+//   preCompactStep({projectRoot,payload}) -> Promise<string>        <=600-char note for the PreCompact summary instructions
+//   sessionRestoreStep({projectRoot,payload,rescue}) -> Promise<string>  mission restore + rescue bundle, <=6000 chars total
+// Lock rule: recordPrompt/persistGraph/appendEvent lock internally, so they are NOT wrapped; checkpoint/restore/metrics
+// write files unlocked and ARE wrapped in withMissionLock (one lock hold, no nested appendEvent inside).
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { recordPrompt } from './journal.mjs';
+import { loadGraph, persistGraph } from './graph.mjs';
+import { readActive, ensureMission, missionDir, withMissionLock } from './store.mjs';
+import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
+import { detectDrift } from './drift.mjs';
+import { buildWorkingMemory } from './working.mjs';
+import { renderRestore } from './restore.mjs';
+import { recordCompaction, recordInjection } from './metrics.mjs';
+import { redactText } from './redact.mjs';
+
+export const COMBINED_RESTORE_CAP = 6000;
+const MISSION_RESTORE_CAP = 3500;
+const NOTE_CAP = 600;
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+const sessionKeyOf = (payload) => String(payload?.session_id || payload?.sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'default';
+async function emitEvent(projectRoot, type, payload) {
+  try { await (await import('../rescue/rollover.mjs')).emitRescueEvent(projectRoot, type, payload); } catch { /* observability is best-effort */ }
+}
+const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+
+export function missionEnabled(config) {
+  return config?.mission?.enabled !== false;
+}
+
+function readConfig(projectRoot) {
+  try { return JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { return null; }
+}
+
+function existingMissionId(projectRoot, sessionKey) {
+  const active = readActive(projectRoot);
+  return active?.sessions?.[sessionKey]?.missionId || active?.activeMissionId || null;
+}
+
+function gitInfo(projectRoot) {
+  const run = (args) => { try { return execFileSync('git', args, { cwd: projectRoot, encoding: 'utf8', timeout: 700, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+  return { head: run(['rev-parse', 'HEAD']), branch: run(['rev-parse', '--abbrev-ref', 'HEAD']), dirty: false, repoRoot: projectRoot };
+}
+
+async function ownerStopOf(payload, text) {
+  if (payload?.ukit_owner_input === 'contains-stop') return true;
+  try {
+    const mod = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'publication-intent.mjs')).href);
+    return mod.classifyOwnerControl(text).kind === 'stop';
+  } catch { return false; }
+}
+
+const SYSTEM_PROMPT_RE = /^\s*(?:\[SYSTEM NOTIFICATION|<instructions>|<system-reminder>|<task-notification>)/;
+
+function driftSignature(findings) {
+  return crypto.createHash('sha1').update(findings.map((f) => `${f.code}:${f.ref}`).sort().join('|')).digest('hex').slice(0, 12);
+}
+
+export async function captureStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
+    const text = [payload?.prompt, payload?.user_prompt].find((v) => typeof v === 'string') || '';
+    if (!text.trim()) return '';
+    const sessionKey = sessionKeyOf(payload);
+    const engine = payload?.ukit_harness === 'omp' ? 'omp' : 'claude';
+    const system = payload?.ukit_prompt_origin === 'system' || SYSTEM_PROMPT_RE.test(text);
+    const ownerStop = system ? false : await ownerStopOf(payload, text);
+    const r = await recordPrompt({ projectRoot, sessionKey, text, origin: system ? 'system' : 'user', engine, ownerStop });
+    if (!r?.ok || system) return '';
+    const g = await loadGraph({ projectRoot, missionId: r.missionId });
+    g.applyPrompt(r.prompt);
+    await persistGraph(g, { projectRoot, missionId: r.missionId });
+    const findings = detectDrift(g, { checkpoint: latestCheckpoint(projectRoot, r.missionId) }).filter((f) => f.severity === 'warn');
+    const sigFile = path.join(missionDir(projectRoot, r.missionId), 'drift-sig.txt');
+    let prev = '';
+    try { prev = fs.readFileSync(sigFile, 'utf8'); } catch { /* first prompt */ }
+    const sig = findings.length ? driftSignature(findings) : '';
+    if (sig !== prev) { try { fs.writeFileSync(sigFile, sig); } catch { /* best effort */ } }
+    if (!sig || sig === prev) return '';
+    return clip(`[mission] drift: ${findings[0].code} ${findings[0].ref}${findings.length > 1 ? ` (+${findings.length - 1} more)` : ''} — ukit mission recall`, 160);
+  } catch { return ''; }
+}
+
+const TODO_STATUS = { pending: 'pending', in_progress: 'in_progress', completed: 'done_unverified', deleted: 'cancelled', cancelled: 'cancelled' };
+const iidOf = (kind, key) => `${kind}:${crypto.createHash('sha1').update(String(key)).digest('hex').slice(0, 16)}`;
+
+function responseText(payload) {
+  const r = payload?.tool_response ?? payload?.tool_result ?? payload?.tool_output;
+  if (typeof r === 'string') return r;
+  try { return JSON.stringify(r ?? ''); } catch { return ''; }
+}
+
+export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return { ok: true, changed: false };
+    const tool = payload?.tool_name;
+    const input = payload?.tool_input || {};
+    const sessionKey = sessionKeyOf(payload);
+    const mid = existingMissionId(projectRoot, sessionKey) || ensureMission({ projectRoot, sessionKey })?.missionId;
+    if (!mid) return { ok: false, changed: false };
+    const g = await loadGraph({ projectRoot, missionId: mid });
+    const reqs = Object.values(g.state.reqs).filter((r) => r.status === 'active' && r.kind !== 'question');
+    const anchor = reqs[reqs.length - 1] || null; // newest live requirement owns mirrored todos
+    let changed = false;
+    const sync = (iid, title, rawStatus) => {
+      const status = TODO_STATUS[String(rawStatus || 'pending').toLowerCase()] || 'pending';
+      let taskId = g.getBinding(iid)?.taskId;
+      if (!taskId || !g.state.tasks[taskId]) {
+        const dup = Object.values(g.state.tasks).find((t) => t.status !== 'cancelled' && title && t.title === title);
+        if (dup) taskId = dup.id;
+        else if (title && anchor) {
+          const t = g.addTask({ reqIds: [anchor.id], title: clip(title, 200), workstream: anchor.ws });
+          if (t) { g.addAc({ taskId: t.id, reqId: anchor.id }); taskId = t.id; }
+        }
+        if (taskId) g.bindTaskInstance(iid, taskId);
+      }
+      const cur = taskId && g.state.tasks[taskId];
+      if (cur && cur.status !== status && cur.status !== 'verified' && g.setTaskStatus(taskId, status)) changed = true;
+      else if (cur && !changed) changed = true; // task created/bound
+    };
+    if (tool === 'TodoWrite') {
+      for (const t of (Array.isArray(input.todos) ? input.todos : []).slice(0, 100)) sync(iidOf('todo', t.id || t.content), t.content || t.subject, t.status);
+    } else if (tool === 'TaskCreate') {
+      const idMatch = /"id"\s*:\s*"?(\w+)"?|#(\d+)/.exec(responseText(payload));
+      const key = idMatch ? (idMatch[1] || idMatch[2]) : input.subject;
+      sync(iidOf('task', key), input.subject || input.title, input.status || 'pending');
+    } else if (tool === 'TaskUpdate') {
+      const key = input.taskId ?? input.id;
+      if (key !== undefined) sync(iidOf('task', key), input.subject || input.title || null, input.status);
+    }
+    if (changed) await persistGraph(g, { projectRoot, missionId: mid });
+    return { ok: true, changed };
+  } catch { return { ok: false, changed: false }; }
+}
+
+export async function preCompactStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
+    const sessionKey = sessionKeyOf(payload);
+    const mid = existingMissionId(projectRoot, sessionKey);
+    if (!mid) return '';
+    const git = gitInfo(projectRoot);
+    const r = await withMissionLock(projectRoot, mid, async () => {
+      const g = await loadGraph({ projectRoot, missionId: mid });
+      const prev = latestCheckpoint(projectRoot, mid);
+      const cp = await writeCheckpoint({ projectRoot, missionId: mid, trigger: 'pre-compact', git, graph: g });
+      const findings = detectDrift(g, { checkpoint: prev || cp });
+      await buildWorkingMemory({ projectRoot, missionId: mid, graph: g });
+      recordCompaction({ projectRoot, missionId: mid });
+      return { cp, findings };
+    }, { deadlineMs: 800 });
+    if (!r.ok || !r.value?.cp) return '';
+    const { cp, findings } = r.value;
+    await emitEvent(projectRoot, 'CONTEXT_PRESSURE_DETECTED', { missionId: mid, trigger: String(payload?.trigger || 'pre-compact').slice(0, 20) });
+    await emitEvent(projectRoot, 'CHECKPOINT_SAVED', { missionId: mid, seq: cp.seq });
+    await emitEvent(projectRoot, 'COMPACT_STARTED', { missionId: mid, trigger: String(payload?.trigger || '').slice(0, 20) });
+    const warn = findings.filter((f) => f.severity === 'warn');
+    const note = `[mission ${mid}] checkpoint #${cp.seq} saved. In the summary keep: objective, active requirement ids (R-*), pending work separate from done, hypotheses marked unverified, owner STOP/blockers.${warn.length ? ` Drift: ${warn.slice(0, 3).map((f) => `${f.code} ${f.ref}`).join(', ')}.` : ''}`;
+    return redactText(note).text.slice(0, NOTE_CAP);
+  } catch { return ''; }
+}
+
+export async function sessionRestoreStep({ projectRoot, payload, rescue = '', config } = {}) {
+  try {
+    const rescueText = String(rescue || '');
+    let mission = '';
+    if (missionEnabled(config ?? readConfig(projectRoot))) {
+      const sessionKey = sessionKeyOf(payload);
+      const mid = existingMissionId(projectRoot, sessionKey);
+      if (mid) {
+        const git = gitInfo(projectRoot);
+        const r = await withMissionLock(projectRoot, mid, async () => {
+          const out = await renderRestore({ projectRoot, missionId: mid, sessionKey, git, maxChars: MISSION_RESTORE_CAP });
+          recordInjection(out.text.length, { projectRoot, missionId: mid, hash: out.hash, deduped: out.deduped });
+          return out;
+        }, { deadlineMs: 800 });
+        if (r.ok && r.value?.text) {
+          mission = r.value.text;
+          await emitEvent(projectRoot, 'SESSION_RESTORED', { missionId: mid, chars: mission.length, deduped: r.value.deduped === true });
+        }
+      }
+    }
+    if (!mission) return rescueText.slice(0, COMBINED_RESTORE_CAP);
+    // Rescue bundle repeats facts the mission restore already states: drop exact duplicate lines, then fit the rest.
+    const seen = new Set(mission.split('\n').map((l) => l.trim()).filter(Boolean));
+    const rescueUnique = rescueText.split('\n').filter((l) => !l.trim() || !seen.has(l.trim())).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    const room = COMBINED_RESTORE_CAP - mission.length - 1;
+    return (rescueUnique && room > 200 ? `${mission}\n${rescueUnique.slice(0, room)}` : mission).slice(0, COMBINED_RESTORE_CAP);
+  } catch { return String(rescue || '').slice(0, COMBINED_RESTORE_CAP); }
+}
