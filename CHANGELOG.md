@@ -8,7 +8,7 @@ Field-telemetry fix round 5 and faster batched test runs.
 
 - **Secret guard false positives (R5-1..R5-4).** Key-name-only shapes are now allowed:
   - grep on `.env` piped straight into a suppressing stripper: `cut -s -d= -f1` or `sed -n 's/=.*/…/p'` (lines without `=` are dropped, so multi-line values never print);
-  - `grep -oE '^[A-Z_]*=' .env` (every option is validated, including ones after the pattern such as `-e`/`-f`);
+  - `grep -o 'KEY=' .env` and line-anchored `grep -oE '^[A-Z_]*=' .env` (unanchored classes such as `[A-Za-z0-9+/]+=` stay blocked because they match the tail of base64 values; every option is validated, including ones after the pattern such as `-e`/`-f`);
   - `env | grep X | sed -n 's/=.*//p'`.
   - The key-name exemption covers dotenv files only; SSH keys, credential JSON and `.aws/credentials` stay blocked even behind a stripper. Plain `cut -d= -f1` / `sed 's/=.*//'` (which pass `=`-less lines through) stay blocked.
   - Inside `$()`, digest and metadata verbs (`shasum`, `sha*sum`, `md5sum`, `stat`, `wc`, `test`) and the `ssh`/`scp`/`sftp -i` identity operand no longer count as reads.

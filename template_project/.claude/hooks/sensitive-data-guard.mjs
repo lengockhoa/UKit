@@ -771,8 +771,26 @@ async function evaluate({ rawInput, projectRoot, env }) {
       } else if (pattern === null) pattern = w;
     }
     if (!sawO || pattern === null || !pattern.endsWith('=')) return false;
-    const body = pattern.slice(0, -1);
-    if (/[=.\\]/.test(body) || body.includes('[^') || body.includes('[:') || /\(\?/.test(body)) return false;
+    // A plain literal (`KEY=`) only ever prints that literal text.
+    if (/^\^?[A-Za-z0-9_]+=$/.test(pattern)) return true;
+    // Any regexp body must be ANCHORED at line start (`^`): with -o an
+    // unanchored class like `[A-Za-z0-9+/]+=` also matches the tail of a
+    // base64 value (`…UA=`). Anchored, and unable to match `=`, the match ends
+    // at the FIRST `=` — the key name — and `^` cannot match again mid-line.
+    if (!pattern.startsWith('^')) return false;
+    const body = pattern.slice(1, -1);
+    if (/[=.\\^$]/.test(body) || body.includes('[^') || body.includes('[:') || /\(\?/.test(body)) return false;
+    // A top-level `|` (`^A|B=`) leaves the second branch unanchored.
+    let depth = 0;
+    let inClass = false;
+    for (const ch of body) {
+      if (inClass) { if (ch === ']') inClass = false; continue; }
+      if (ch === '[') inClass = true;
+      else if (ch === '(') depth += 1;
+      else if (ch === ')') { depth -= 1; if (depth < 0) return false; }
+      else if (ch === '|' && depth === 0) return false;
+    }
+    if (depth !== 0 || inClass) return false;
     // A bracket range spanning 0x3D ('=') could match '=' itself.
     for (const cls of body.matchAll(/\[([^\]]*)\]/g)) {
       for (const r of cls[1].matchAll(/(.)-(.)/g)) {

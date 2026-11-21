@@ -536,6 +536,8 @@ describe('field-telemetry round 5', () => {
     "grep -E '^(PUBLIC|SITE)_URL|DOMAIN' .env | sed -n 's/=.*/=.../p'",
     'grep -rn "admin.*password" WebApp/Backend/.env 2>/dev/null | sed -n \'s/=.*/=<redacted>/p\' | head -3',
     "grep -oE '^[A-Z_]*(SMOKE|TEST)[A-Z_]*=' .env",
+    "grep -oi 'KEY=' .env",
+    "grep -oE '^[A-Za-z0-9_]+=' .env",
     'grep KEY .env | cut -s -d= -f1',
     'grep KEY .env | cut -d= -f1 -s',
     'env | grep -i telem | sed -n s/=.*//p',
@@ -596,6 +598,16 @@ describe('field-telemetry round 5', () => {
     "grep -o 'KEY=' .env --regexp='.*'",
     "grep -o 'KEY=' .env -f /tmp/p",
     "grep -o 'KEY=' .env -P",
+    // reviewer 3.5.19 #2: unanchored -o classes match the tail of base64 values (`…UA=`)
+    "grep -oE '[A-Za-z0-9+/]+=' .env",
+    "grep -oE '[A-Za-z0-9_]+=' .env",
+    "grep -o '[A-Za-z0-9]*=' .env",
+    "grep -oE '[A-Z]+=' .env",
+    "grep -oE 'a*=' .env",
+    "grep -oE '[A-z]+=' .env",
+    "grep -oE '^A|B=' .env",
+    "grep -oE '^(A|B=' .env",
+    "grep -oE '^A$B=' .env",
   ];
   for (const command of blocked) {
     it(`still blocks ${JSON.stringify(command.slice(0, 50))}`, async () => {
