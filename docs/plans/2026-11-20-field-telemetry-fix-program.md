@@ -109,7 +109,12 @@ Owner: ~10 bugs per round → root cause → GitHub check → fix → release �
 - R6-4 destructive guard blocks `rm -r "$P"` when `P=$(mktemp -d)` in the same command (temp dir it just created; live + 2 field).
 - R6-5 field-telemetry `--since` rejects ISO datetimes (`2026-11-21T06:00`); post-release windows need hour precision.
 - R6-6 batch planner: per-file `ms` history only from single-file batches before 3.5.19 → first workers run unbalanced (fixed in 3.5.19; verify next run self-seeds).
-- Next: replay + telemetry after 3.5.19 to fill the remaining slots, GitHub check per item.
+- R6-7 stop-coordinator `detectUserInterruption` skipped newer owner turns that were not control phrases (and long ones), so one "dừng đi" (BAGuide 11-20 11:51Z) released 83 stops until 11-21 04:30Z. Fix: the newest genuine owner turn decides; peer envelopes still skipped. Ref: anthropics/claude-code#101528, flipback (dev.to "A Stop hook for unfinished Claude Code turns") — both judge only the latest request.
+- R6-8 loop-breaker escalations (8 today): checked — every one is "1 consecutive time" on the reentrant quick path, the designed single block-then-release (round 1 #2 / R5-5). Its mission-gate cases came from status questions → fixed by R6-2/R6-9. No separate code change.
+- R6-9 status-question coverage gaps after R6-2: "…rồi sao", "sao vẫn/chưa …" were still features.
+- R6-10 output compression reordered the field-telemetry report: `N.` rank prefix was not a ranked line and a multi-section report has restarting numbering. Fix: `N.`/`N)` accepted; each contiguous numbered run must be monotonic.
+- Kept as designed: bare `env | grep | sed` in an ssh string (R5-2 review decision), sk-ant fixtures, masked `| tail`/`| grep` runners (pipefail advice already given).
+- Result: shipped as 3.5.20.
 
 ## Status
 - Investigation done; findings 4 and 11 reproduced live; #4 and #5 fixed (uncommitted).

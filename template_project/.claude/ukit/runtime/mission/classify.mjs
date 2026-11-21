@@ -40,6 +40,10 @@ export function overlapScore(a, b) {
 
 const RE = {
   question: /^(?:what|how|why|where|when|which|who|whom|is|are|was|were|does|do|did|can|could|should|would|will|la gi|tai sao|nhu the nao|o dau|bao nhieu|co phai|lam sao)\b|\?\s*$/,
+  // R6-2: Vietnamese status questions rarely end with '?' — a trailing question particle marks them.
+  viQuestionTail: /\b(?:chua|khong|ko|nhi|chua nhi|duoc chua)\s*[?!.]*$/,
+  // Progress/status checks are questions even when they name a work verb ("đã fix chưa", "xong tới đâu rồi").
+  statusQuestion: /\b(?:da|xong|fix|sua|chay|lam|done)\b.*\bchua\s*[?!.]*$|\b(?:toi dau|den dau|the nao|ra sao|sao) roi\s*[?!.]*$|\btien do\b.*\b(?:roi|the nao|ra sao)\b|\broi sao\s*[?!.]*$|^(?:sao|tai sao) (?:van|lai|chua|khong|ko|con)\b|^(?:is it|are we|is this) (?:done|finished|ready)\b/,
   imperative: /\b(?:implement|add|fix|create|make|build|change|update|remove|delete|write|refactor|include|replace|rename|move|thay|doi|them|sua|xoa|tao|lam|cap nhat|viet)\b/,
   supersede: /\b(?:instead of|no longer|rather than|replace|replaced|switch from|change\b.+\bto|thay vi|khong con|doi\b.+\bsang|doi\b.+\bthanh|bo\b.+\bdung)\b/,
   defect: /\b(?:fix|bug|bugs|broken|crash|crashes|regress\w*|fails?|failing|loi|hong|khong chay|sua loi)\b/,
@@ -57,7 +61,8 @@ const FILE_RE = /(?:[\w@.-]+\/)+[\w@.-]+|\b[\w-]+\.(?:mjs|cjs|js|jsx|ts|tsx|json
 const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/[.,;:]+$/, '')))];
 function kindOf(segment) {
   const f = foldText(segment);
-  if (RE.question.test(f) && !RE.imperative.test(f)) return 'question';
+  if (RE.statusQuestion.test(f)) return 'question';
+  if ((RE.question.test(f) || RE.viQuestionTail.test(f)) && !RE.imperative.test(f)) return 'question';
   if (RE.prohibition.test(f)) return 'prohibition';
   if (RE.defect.test(f)) return 'defect';
   if (RE.test.test(f)) return 'test';

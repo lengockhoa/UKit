@@ -245,7 +245,24 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   let verdictGeneric = false;
   let directSeen = false;
 
-  for (const rawSegment of scan.split(/[;&|\n]/)) {
+  // R6-4: a quoted `"$P"` target is a directory this same command just created with
+  // `P=$(mktemp -d …)` — safe to remove. Only when that assignment is the ONLY place the
+  // name appears unexpanded (no for/read/unset/eval/reassignment can retarget it).
+  const segments = scan.split(/[;&|\n]/);
+  const mktempVars = new Map(); // name -> index of the segment that assigned it
+  segments.forEach((seg, idx) => {
+    const m = /^\s*(?:export\s+|local\s+)?([A-Za-z_]\w*)=\$\(\s*mktemp((?:\s+[-\w.\/]+)*)\s*\)\s*$/.exec(seg);
+    if (!m || !/(^|\s)-[a-zA-Z]*d/.test(m[2]) || /(^|\s)-[a-zA-Z]*u/.test(m[2])) return;
+    const bare = scan.match(new RegExp(`(^|[^$\\w{])${m[1]}(?!\\w)`, 'g')) || [];
+    if (bare.length === 1 && !mktempVars.has(m[1])) mktempVars.set(m[1], idx);
+  });
+  const isFreshTempTarget = (target, idx) => {
+    const v = /^"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))"$/.exec(target);
+    const name = v && (v[1] || v[2]);
+    return Boolean(name) && mktempVars.has(name) && mktempVars.get(name) < idx;
+  };
+
+  for (const [segIdx, rawSegment] of segments.entries()) {
     const segment = rawSegment;
     if (!segment) continue;
     const tokens = segment.trimStart().split(/\s+/).filter(Boolean);
@@ -295,7 +312,9 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     for (let target of targets) {
       // Strip ONE trailing slash (never shrink a bare `/` or `~` to '').
       if (target.length > 1 && target.endsWith('/')) target = target.slice(0, -1);
-      if (UNSAFE_ONE_TARGET_RE.test(target)) {
+      if (isFreshTempTarget(target, segIdx)) {
+        // created by this command's own `mktemp -d`: always inside the OS temp area
+      } else if (UNSAFE_ONE_TARGET_RE.test(target)) {
         anyUnsafe = true;
         allSafe = false;
       } else if (SAFE_ONE_TARGET_RE.test(target)) {

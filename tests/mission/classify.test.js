@@ -76,3 +76,31 @@ describe('classify', () => {
     expect(g.state.reqs['R-3'].ws).not.toBe(g.state.reqs['R-1'].ws);
   });
 });
+
+// R6-2 (live session): progress/status checks became requirements needing verified acceptance evidence.
+describe('R6-2 status questions are questions, not requirements', () => {
+  it.each([
+    'rồi chạy nhiều vòng debug của tôi đã xong tới đâu rồi',
+    'vậy là xong chưa, còn vẫn chờ shell?',
+    'lên version là debug lại còn lỗi không',
+    'đã fix chưa',
+    'tiến độ thế nào rồi',
+    'is it done yet',
+    'giờ hết thứ để làm rồi sao',
+    'sao vẫn chưa publish',
+    'vẫn phải chờ tiếp đúng không',
+    'vậy có cải tiến gì cho tôi không',
+  ])('%s', (text) => {
+    expect(classifyPrompt({ text }).relation.type).toBe('question');
+  });
+  it.each([
+    ['sửa lỗi login đi', 'defect'],
+    ['không được xóa file config', 'independent'],
+    ['thêm nút export CSV', 'independent'],
+    ['sửa lại cho chạy được không cần hỏi', 'independent'],
+    ['fix the login bug', 'defect'],
+    ['sao chép file config sang thư mục mới', 'independent'],
+  ])('work request stays a requirement: %s', (text, type) => {
+    expect(classifyPrompt({ text }).relation.type).toBe(type);
+  });
+});

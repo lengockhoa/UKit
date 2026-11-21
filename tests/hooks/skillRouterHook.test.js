@@ -1982,6 +1982,19 @@ export async function resolveContext({ targetFile, taskType }) {
     }
     it.each(PEERS)('a later peer prompt never resumes or replaces the owner pause %#', async (p) => { expect(await kindFor('pause', p)).toBe('pause'); });
     it.each(PEERS)('a peer prompt alone is never an interruption %#', async (p) => { expect(await kindFor(p)).toBe(null); });
+    // R6-7 (field: one "dừng đi" released 83 later stops over 17 h): the newest owner turn decides.
+    it.each([
+      ['a later work request', ['stop', 'cải tiến bộ test cho hiệu quả trước']],
+      ['a later work request then a question', ['dừng đi', 'cải tiến bộ test cho hiệu quả trước', 'vậy có cải tiến gì cho tôi không']],
+      ['a later long owner prompt', ['dừng đi', `Thực sự tôi muốn sửa lại ${'toàn bộ luồng test '.repeat(20)}`]],
+      ['a later cancel-then-work', ['cancel', 'fix src/core/fileOps.js now']],
+    ])('an older pause/cancel is superseded by %s', async (_l, texts) => { expect(await kindFor(...texts)).toBe(null); });
+    it('a read-only question during a pause keeps the pause; the newest control turn still decides', async () => {
+      expect(await kindFor('dừng đi', 'vậy có cải tiến gì cho tôi không')).toBe('pause');
+      expect(await kindFor('pause', 'health check: is everything ok?')).toBe('pause');
+      expect(await kindFor('fix the bug', 'dừng đi')).toBe('pause');
+      expect(await kindFor('fix the bug', 'hủy')).toBe('cancel');
+    });
     // Host stamps beat text shape in the stop-coordinator scan; only unstamped entries use the shape check.
     async function stampedKind(entries) {
       const file = path.join(tmpDir, 'stamped-transcript.jsonl');

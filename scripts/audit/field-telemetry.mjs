@@ -17,7 +17,7 @@
  * the assistant tool_use block with the same id.
  *
  * Usage: node scripts/audit/field-telemetry.mjs [--projects-dir DIR]
- *          [--match SUBSTR]... [--since YYYY-MM-DD] [--json]
+ *          [--match SUBSTR]... [--since YYYY-MM-DD[THH:MM]] [--json]
  */
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -33,11 +33,29 @@ const HEX_RE = /\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,}\b/gi;
 const PATH_RE = /(?<![\w.-])(?:~|\$[A-Z_]+|\.{1,2})?(?:\/[^\s"'`:,;()<>\]\[{}]+)+\/?|\b[\w.-]+(?:\/[\w.-]+){2,}\b|\b[\w.-]+(?:\/[\w.-]+)*\/[\w-]+\.[A-Za-z]\w{0,5}\b/g;
 // ^ relative paths need >=2 slashes or a file extension, so "dotenv/secret" stays readable.
 const NUM_RE = /\b\d+(?:\.\d+)?(?:ms|s|m|h|d|%|x|MB|KB|GB)?\b/g;
+// Host background job / agent ids (`b0efx3x02`, `tasks/b9t9a0mz3.output`) after a job-ish word: one class, not one per id.
+const JOB_ID_RE = /\b(job|verification|agent|task|tasks\/|task-id>?)(\s*)(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{6,20}\b/gi;
+
+// `--since` accepts YYYY-MM-DD or an ISO datetime (YYYY-MM-DDTHH:MM[:SS][Z]); a zone-less value is UTC.
+export const SINCE_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?)?$/;
+export function sinceToMs(since) {
+  if (!since) return 0;
+  const iso = since.length === 10 ? `${since}T00:00:00Z` : (since.endsWith('Z') ? since : `${since}Z`);
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+// True when a transcript timestamp is before the window start (unknown timestamps stay in the window).
+export function beforeSince(ts, since) {
+  if (!since || typeof ts !== 'string') return false;
+  const ms = Date.parse(ts);
+  return Number.isFinite(ms) ? ms < sinceToMs(since) : false;
+}
 
 export function normalizeMessage(text, max = 140) {
   let s = String(text ?? '');
   s = s.replace(/<\/?system-reminder>/g, ' ');
   s = s.replace(UUID_RE, '#').replace(TOOLU_RE, '#');
+  s = s.replace(JOB_ID_RE, '$1$2#');
   s = s.replace(PATH_RE, '<p>');
   s = s.replace(HEX_RE, '#');
   s = s.replace(NUM_RE, 'N');
@@ -95,12 +113,12 @@ export function parseTranscriptLine(line, acc, { since } = {}) {
   }
   if (!o || typeof o !== 'object') return;
   const ts = o.timestamp;
-  if (since && typeof ts === 'string' && ts.slice(0, 10) < since) {
+  if (beforeSince(ts, since)) {
     // still learn tool_use ids so later blocks can resolve their command
     if (o.type !== 'assistant') return;
   }
   const day = isoDay(ts);
-  const inWindow = !since || day === 'unknown' || day >= since;
+  const inWindow = !since || day === 'unknown' || !beforeSince(ts, since);
 
   // assistant tool_use → remember Bash commands by id
   if (o.type === 'assistant' && Array.isArray(o.message?.content)) {
@@ -251,12 +269,12 @@ export function parseArgs(argv) {
     else if (a === '--help' || a === '-h') opts.help = true;
   }
   if (!opts.match.length) opts.match = ['KHOA-EXTENAL'];
-  if (opts.since && !/^\d{4}-\d{2}-\d{2}$/.test(opts.since)) throw new Error(`--since must be YYYY-MM-DD, got ${opts.since}`);
+  if (opts.since && (!SINCE_RE.test(opts.since) || !sinceToMs(opts.since))) throw new Error(`--since must be YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS][Z], got ${opts.since}`);
   return opts;
 }
 
 export async function listTranscripts({ projectsDir, match, since }) {
-  const sinceMs = since ? Date.parse(`${since}T00:00:00Z`) : 0;
+  const sinceMs = sinceToMs(since);
   const out = [];
   const walk = async (dir) => {
     let entries;
@@ -311,7 +329,7 @@ function renderText(rep, meta) {
 export async function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
   if (opts.help) {
-    process.stdout.write('Usage: field-telemetry.mjs [--projects-dir DIR] [--match SUBSTR]... [--since YYYY-MM-DD] [--json]\n');
+    process.stdout.write('Usage: field-telemetry.mjs [--projects-dir DIR] [--match SUBSTR]... [--since YYYY-MM-DD[THH:MM]] [--json]\n');
     return 0;
   }
   const t0 = Date.now();

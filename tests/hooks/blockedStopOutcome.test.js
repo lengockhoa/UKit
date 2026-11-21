@@ -26,3 +26,18 @@ describe('blocked completion outcome survives Stop coordination', () => {
     expect(merged.blockedOutcome).not.toBe(true);
   });
 });
+
+describe('R6-1 WAIT outcome propagation', () => {
+  it('a WAIT release carries waitingOn into the merged decision (never complete, never blocked)', () => {
+    const completion = normalizeEvaluatorStdout(JSON.stringify({ systemMessage: 'UKit WAIT: background job bx1 is pending.', outcome: 'waiting', complete: false, waitingOn: 'bx1' }));
+    expect(completion).toMatchObject({ kind: 'advisory', outcome: 'waiting', waitingOn: 'bx1' });
+    const merged = coordinateStopDecisions({ completion });
+    expect(merged.decision).toBeNull();
+    expect(merged.waitingOn).toBe('bx1');
+    expect(merged.blockedOutcome).not.toBe(true);
+  });
+  it('a plain advisory has no waitingOn', () => {
+    const merged = coordinateStopDecisions({ completion: normalizeEvaluatorStdout(JSON.stringify({ systemMessage: 'note' })) });
+    expect(merged.waitingOn).toBeUndefined();
+  });
+});

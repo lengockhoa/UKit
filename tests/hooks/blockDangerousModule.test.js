@@ -352,3 +352,32 @@ describe('block-dangerous.mjs — quoted heredoc documentation', () => {
     expect((await runModule(`bash <<'EOF'\n${RM}\nEOF`)).stdout).not.toBe('');
   });
 });
+
+// R6-4 (field round 6): `rm -rf "$P"` where P=$(mktemp -d …) was assigned earlier in the SAME command is
+// the command's own fresh temp dir. Any other use of the name (reassignment, read, for, export, unquoted,
+// path suffix, -u dry-run, extra targets) keeps the old verdict.
+describe('block-dangerous.mjs — same-command mktemp -d cleanup (R6-4)', () => {
+  it.each([
+    'P=$(mktemp -d) && cd "$P" && echo hi && rm -rf "$P"',
+    'T=$(mktemp -d -t ukit) ; rm -rf "${T}"',
+  ])('allows: %s', async (command) => {
+    const v = await runModule(command);
+    expect(v.stdout).toBe('');
+  });
+  it.each([
+    'rm -rf "$P"',
+    'rm -rf "$P"; P=$(mktemp -d)',
+    'P=$(mktemp -d); P=/; rm -rf "$P"',
+    'P=$(mktemp -d); read P; rm -rf "$P"',
+    'P=$(mktemp -d); rm -rf "$P"/../..',
+    'P=$(mktemp -d); rm -rf $P',
+    'P=$(mktemp); rm -rf "$P" /',
+    'P=$(mktemp -d); rm -rf "$P" ~',
+    'P=$(mktemp -u -d); rm -rf "$P"',
+    'P=$(mktemp -d); export P=~; rm -rf "$P"',
+    'P=$(mktemp -d); for P in / ; do rm -rf "$P"; done',
+  ])('blocks: %s', async (command) => {
+    const v = await runModule(command);
+    expect(v.stdout).toContain('"permissionDecision":"deny"');
+  });
+});

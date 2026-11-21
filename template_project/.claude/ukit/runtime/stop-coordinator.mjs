@@ -247,6 +247,8 @@ export function normalizeEvaluatorStdout(stdout) {
   if (parsed && typeof parsed.systemMessage === 'string' && parsed.systemMessage) {
     return { kind: 'advisory', systemMessage: parsed.systemMessage,
       ...(parsed.outcome === 'blocked' && parsed.complete === false ? { outcome: 'blocked', complete: false } : {}),
+      ...(parsed.outcome === 'waiting' && parsed.complete === false && typeof parsed.waitingOn === 'string' && parsed.waitingOn
+        ? { outcome: 'waiting', complete: false, waitingOn: parsed.waitingOn.slice(0, 80) } : {}),
     };
   }
   // A message-less non-completion release (the finite handback was already delivered) is never a pass.
@@ -374,6 +376,7 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, ha
     policyOwner: 'none',
     policies,
     ...(completion?.outcome === 'blocked' && completion?.complete === false ? { blockedOutcome: true } : {}),
+    ...(completion?.outcome === 'waiting' && completion?.waitingOn ? { waitingOn: completion.waitingOn } : {}),
   };
 }
 
@@ -2631,7 +2634,22 @@ const RESUME_RE = new RegExp(
   'iu',
 );
 const SYNTHETIC_USER_PREFIX = /^(?:<system-reminder|<task-notification|<local-command|<user-prompt-submit-hook|Stop hook feedback|\[ukit|Caveat:|\[Request interrupted)/i;
-const RESUME_COMMAND_TAG = /^<command-name>\/?(?:ukit:)?handoff-(?:fullstack|implement)(?![\w-])/;
+// Lazy: the mission classifier is optional for this module (partial installs / sandboxes); without it a
+// trailing '?' is the only question signal.
+let classifyPromptFn;
+async function loadClassifyPrompt() {
+  if (classifyPromptFn === undefined) {
+    try { classifyPromptFn = (await import('./mission/classify.mjs')).classifyPrompt || null; } catch { classifyPromptFn = null; }
+  }
+  return classifyPromptFn;
+}
+async function isReadOnlyOwnerQuestion(text) {
+  const classify = await loadClassifyPrompt();
+  if (typeof classify !== 'function') return /\?\s*$/.test(text);
+  try { return classify({ text }).relation?.type === 'question'; } catch { return false; }
+}
+const PEER_ENVELOPE_START =/^(?:Another Claude session sent a message|<(?:agent|teammate)-message[\s>])/;
+const RESUME_COMMAND_TAG =/^<command-name>\/?(?:ukit:)?handoff-(?:fullstack|implement)(?![\w-])/;
 
 function genuineUserText(entry) {
   if (!entry || entry.type !== 'user' || entry.isSidechain === true || entry.isMeta === true) return null;
@@ -2693,10 +2711,18 @@ export async function detectUserInterruption(transcriptPath, {
       const text = genuineUserText(entry);
       if (text === null) continue;
       if (RESUME_COMMAND_TAG.test(text)) return { kind: null };
-      if (text.length > INTERRUPT_MAX_TEXT) continue;
-      if (CANCEL_RE.test(text)) return { kind: 'cancel' };
-      if (PAUSE_RE.test(text)) return { kind: 'pause' };
-      if (RESUME_RE.test(text)) return { kind: null };
+      // Peer-envelope-shaped text (merged peer block) is not a decisive owner turn: keep scanning.
+      if (PEER_ENVELOPE_START.test(text)) continue;
+      if (text.length <= INTERRUPT_MAX_TEXT) {
+        if (CANCEL_RE.test(text)) return { kind: 'cancel' };
+        if (PAUSE_RE.test(text)) return { kind: 'pause' };
+        if (RESUME_RE.test(text)) return { kind: null };
+      }
+      // R6-7: a read-only question during a pause ("health check: is everything ok?") keeps the pause;
+      // any later owner WORK request (long or short) supersedes an older pause/cancel — one "dừng đi"
+      // must not release every later stop of the session.
+      if (await isReadOnlyOwnerQuestion(text)) continue;
+      return { kind: null };
     }
     return { kind: null };
   } catch {
@@ -3178,6 +3204,11 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     const g = await gm.loadGraph({ projectRoot, missionId: mid });
     const live = (r) => (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question';
     if (!Object.values(g.state.reqs).some(live)) return merged;
+    // R6-1: the completion gate released this Stop as a WAIT on a pending host background job/agent.
+    // Blocking cannot produce that result, so the mission gate releases too (advisory, no block budget).
+    if (typeof merged.waitingOn === 'string' && merged.waitingOn) {
+      return { ...merged, systemMessage: [merged.systemMessage, `[ukit-mission] waiting on ${merged.waitingOn}; the mission continues when its task-notification arrives (not completion).`].filter(Boolean).join('\n') };
+    }
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
     const receipt = await newestPassingVerification(projectRoot);

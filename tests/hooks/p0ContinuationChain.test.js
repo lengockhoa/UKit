@@ -345,6 +345,9 @@ describe('P0 continuation: background subagent WAIT (field-telemetry #1)', () =>
     const first = stopCli();
     expect(first.stdout).toContain('UKit WAIT');
     expect(first.stdout).not.toContain('"decision":"block"');
+    // R6-1: the evaluator line names the pending agent so the mission gate can honour the WAIT.
+    expect(first.stdout).toContain('"outcome":"waiting"');
+    expect(first.stdout).toContain('"waitingOn":"a652f00d"');
     expect(((await ledger()).continuationCount || 0)).toBe(before);
     expect((await ledger()).waitReleasedFor).toEqual(['a652f00d']);
     expect(stopCli().stdout).not.toContain('UKit WAIT');

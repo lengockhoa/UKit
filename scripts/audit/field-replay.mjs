@@ -10,7 +10,7 @@
  * sample commands per class (redacted + truncated; values never printed).
  *
  * Usage: node scripts/audit/field-replay.mjs [--projects-dir DIR] [--match SUBSTR]...
- *          [--since YYYY-MM-DD] [--limit N] [--sample-chars N] [--hook sensitive] [--mode inproc|cli] [--json]
+ *          [--since YYYY-MM-DD[THH:MM]] [--limit N] [--sample-chars N] [--hook sensitive] [--mode inproc|cli] [--json]
  *
  * Hooks are registered in HOOKS below; add block-dangerous / execution-ledger
  * (PostToolUse) by adding an entry with its own payload builder + verdict parser.
@@ -22,7 +22,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseArgs, listTranscripts, normalizeMessage, redact, truncate } from './field-telemetry.mjs';
+import { parseArgs, listTranscripts, normalizeMessage, redact, truncate, beforeSince } from './field-telemetry.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HOOK_DIR = path.join(REPO, 'template_project', '.claude', 'hooks');
@@ -55,7 +55,7 @@ export function extractBashCommands(line, out, { since } = {}) {
     return;
   }
   if (o?.type !== 'assistant' || !Array.isArray(o.message?.content)) return;
-  if (since && typeof o.timestamp === 'string' && o.timestamp.slice(0, 10) < since) return;
+  if (beforeSince(o.timestamp, since)) return;
   for (const c of o.message.content) {
     if (c && c.type === 'tool_use' && c.name === 'Bash' && typeof c.input?.command === 'string' && c.input.command.trim()) {
       out.set(c.input.command, (out.get(c.input.command) || 0) + 1);
@@ -129,7 +129,7 @@ export function classifyResults(results, hook, { samples = 40, sampleChars = 200
 export async function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
   if (opts.help) {
-    process.stdout.write('Usage: field-replay.mjs [--projects-dir DIR] [--match SUBSTR]... [--since YYYY-MM-DD] [--limit N] [--sample-chars N] [--hook sensitive] [--mode inproc|cli] [--json]\n');
+    process.stdout.write('Usage: field-replay.mjs [--projects-dir DIR] [--match SUBSTR]... [--since YYYY-MM-DD[THH:MM]] [--limit N] [--sample-chars N] [--hook sensitive] [--mode inproc|cli] [--json]\n');
     return 0;
   }
   const hook = HOOKS[opts.hook];

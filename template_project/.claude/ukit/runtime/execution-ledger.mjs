@@ -6078,6 +6078,8 @@ async function runEvaluateStop() {
     process.stderr.write(`[ukit-completion] ${result.reason}\n`);
     emit({ systemMessage: advisory ? `${message} ${advisory}` : message,
       ...(result.outcome === 'blocked' || result.outcome === 'handback' ? { outcome: 'blocked', complete: false } : {}),
+      // R6-1: a WAIT release names the pending job/agent so later Stop lanes (mission gate) honour it.
+      ...(result.wait === true && result.waitingOn ? { outcome: 'waiting', complete: false, waitingOn: result.waitingOn } : {}),
     });
     return;
   }

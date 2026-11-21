@@ -524,6 +524,21 @@ describe('compress-output hook: ranked tables pass through (field-telemetry #11)
     expect(out).toBe('');
   });
 
+  // R6-10 (live): field-telemetry prints rank-prefixed sections (`  1.     38  class`) with a header
+  // line, then a second numbered section; the report came back reordered (header after its rows).
+  it('a multi-section rank-prefixed report (`N.` prefix, numbering restarts per section) is returned untouched', () => {
+    const sec = (n, w) => Array.from({ length: n }, (_, i) => `${String(i + 1).padStart(2)}.  ${String(400 - i * 3).padStart(5)}  PostToolUse | hook_system_message | ${w} class number ${i} ${'detail '.repeat(10)}`).join('\n');
+    const stdout = `field-telemetry: 3 transcript(s), 460 hook message(s)\n\n## Top classes (hookEvent | kind | class)\n${sec(30, 'top')}\n\n## Per day\n${sec(15, 'day')}\n`;
+    const out = runHookRaw({ cwd: tmpDir, input: JSON.stringify({ tool_input: { command: 'node scripts/audit/field-telemetry.mjs --since 2026-11-21' }, tool_output: { stdout, stderr: '', exitCode: 0 } }) });
+    expect(out).toBe('');
+  });
+
+  it('a numbered section that is not monotonic still compresses', () => {
+    const stdout = Array.from({ length: 200 }, (_, i) => `${(i * 37) % 101}. item ${i} ${'pad '.repeat(4)}`).join('\n');
+    const out = runHookRaw({ cwd: tmpDir, input: JSON.stringify({ tool_input: { command: 'node report.mjs' }, tool_output: { stdout, stderr: '', exitCode: 0 } }) });
+    expect(out).not.toBe('');
+  });
+
   it('an unsorted long numeric listing is still compressed', () => {
     const stdout = Array.from({ length: 200 }, (_, i) => `${(i * 37) % 101} item ${i} ${'pad '.repeat(4)}`).join('\n');
     const out = runHookRaw({ cwd: tmpDir, input: JSON.stringify({ tool_input: { command: 'node report.mjs' }, tool_output: { stdout, stderr: '', exitCode: 0 } }) });

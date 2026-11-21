@@ -1471,22 +1471,32 @@ export function isVerbatimOutputCommand(command) {
 // monotonically) up to RANKED_TABLE_MAX_TOKENS passes through raw. The configured
 // outputMaxTokens budget still governs every other output.
 const RANKED_TABLE_MAX_TOKENS = 6000;
-const RANKED_LINE_RE = /^\s*(\d+(?:\.\d+)?)(?:\s|[:|,x×]|$)/;
+// R6-10: a rank prefix `N.` / `N)` counts too ("  1.     38  class…"), and a multi-section report
+// (sections split by non-numbered header lines, numbering restarting per section) is ranked when
+// every contiguous numbered run is itself monotonic.
+const RANKED_LINE_RE = /^\s*(\d+(?:\.\d+)?)(?:\s|[:|,x×.)]|$)/;
 export function isPassThroughOutput(text) {
   const lines = String(text ?? '').split('\n').filter((l) => l.trim());
   if (estimateTokenCount(String(text ?? '')) > RANKED_TABLE_MAX_TOKENS) return false;
-  const nums = [];
+  const runs = [];
+  let run = null;
+  let numbered = 0;
   for (const line of lines) {
     const m = RANKED_LINE_RE.exec(stripAnsi(line));
-    if (m) nums.push(Number(m[1]));
+    if (!m) { run = null; continue; }
+    if (!run) { run = []; runs.push(run); }
+    run.push(Number(m[1]));
+    numbered += 1;
   }
-  if (nums.length < 8 || nums.length < lines.length * 0.6) return false;
-  let asc = true; let desc = true;
-  for (let i = 1; i < nums.length; i += 1) {
-    if (nums[i] < nums[i - 1]) asc = false;
-    if (nums[i] > nums[i - 1]) desc = false;
-  }
-  return asc || desc;
+  if (numbered < 8 || numbered < lines.length * 0.6) return false;
+  return runs.every((nums) => {
+    let asc = true; let desc = true;
+    for (let i = 1; i < nums.length; i += 1) {
+      if (nums[i] < nums[i - 1]) asc = false;
+      if (nums[i] > nums[i - 1]) desc = false;
+    }
+    return asc || desc;
+  });
 }
 
 function mergeDeep(base, override) {

@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   normalizeMessage,
+  beforeSince,
+  parseArgs,
   redact,
   percentile,
   newAccumulator,
@@ -163,4 +165,24 @@ describe('R5-6/R5-7', () => {
     expect(r.stdout).toMatch(/^OK \d+/);
   });
 });
+});
+
+describe('round 6 telemetry fixes', () => {
+  it('R6-3: host job / agent ids collapse into one class', () => {
+    const a = normalizeMessage('UKit execution-ledger: background verification b0efx3x02 is pending.');
+    const b = normalizeMessage('UKit execution-ledger: background verification b9t9a0mz3 is pending.');
+    expect(a).toBe(b);
+    expect(a).toContain('verification #');
+    expect(normalizeMessage('Read tasks/b9t9a0mz3.output')).not.toContain('b9t9a0mz3');
+    expect(normalizeMessage('ran sha256sum on file')).toBe('ran sha256sum on file');
+  });
+  it('R6-5: --since accepts an ISO datetime with hour precision', () => {
+    expect(parseArgs(['--since', '2026-11-21T06:00']).since).toBe('2026-11-21T06:00');
+    expect(parseArgs(['--since', '2026-11-21']).since).toBe('2026-11-21');
+    expect(() => parseArgs(['--since', 'yesterday'])).toThrow(/--since/);
+    expect(beforeSince('2026-11-21T05:59:00Z', '2026-11-21T06:00')).toBe(true);
+    expect(beforeSince('2026-11-21T06:01:00Z', '2026-11-21T06:00')).toBe(false);
+    expect(beforeSince('2026-11-20T23:00:00Z', '2026-11-21')).toBe(true);
+    expect(beforeSince(undefined, '2026-11-21')).toBe(false);
+  });
 });

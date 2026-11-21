@@ -47,6 +47,17 @@ describe('evaluateMissionGate', () => {
     expect(out.reason).toMatch(/\+\d+ more/);
     expect((out.reason.split('Next: ')[1].split('.')[0].split('; ')).length).toBeLessThanOrEqual(3);
   });
+  it('R6-1: a completion WAIT on a pending background job/agent releases the mission gate with an advisory', async () => {
+    const c = await setup();
+    await withTask(c);
+    const waiting = { decision: null, systemMessage: 'UKit WAIT: background job b1 is pending.', waitingOn: 'b1', policies: [] };
+    const out = await gate(c, waiting);
+    expect(out.decision).toBeNull();
+    expect(out.systemMessage).toMatch(/UKit WAIT/);
+    expect(out.systemMessage).toMatch(/\[ukit-mission\] waiting on b1/);
+    // without the wait the same mission still blocks
+    expect((await gate(c)).decision).toBe('block');
+  });
   it('does not double-block an existing block', async () => {
     const c = await setup();
     await withTask(c);
