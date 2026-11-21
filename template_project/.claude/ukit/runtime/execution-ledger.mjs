@@ -1509,6 +1509,38 @@ function promptNamesBookkeepingFile(state, file) {
   return promptNamesBookkeeping(state);
 }
 
+// Field #7/#13 (greenfield/brownfield onboarding): a project that declares NO test command
+// cannot ever produce a test-verified verdict, so demanding one blocks Stop forever (9Router:
+// no package.json, verified with `node --check`). Detection is cheap and conservative —
+// any recognizable test surface keeps the strict test-verified requirement.
+const NPM_DEFAULT_TEST = /no test specified/i;
+const testSurfaceMemo = new Map();
+export function projectDeclaresTestCommand(cwd) {
+  const root = path.resolve(cwd || process.cwd());
+  if (testSurfaceMemo.has(root)) return testSurfaceMemo.get(root);
+  const exists = (rel) => { try { return fsSync.existsSync(path.join(root, rel)); } catch { return false; } };
+  const read = (rel) => { try { return fsSync.readFileSync(path.join(root, rel), 'utf8'); } catch { return ''; } };
+  let found = false;
+  const pkgRaw = read('package.json');
+  if (pkgRaw) {
+    try {
+      const scripts = JSON.parse(pkgRaw)?.scripts || {};
+      found = Object.entries(scripts).some(([name, body]) => /^test(?::|$)/.test(name) && !NPM_DEFAULT_TEST.test(String(body)));
+    } catch { found = true; } // unreadable manifest: stay strict
+  }
+  if (!found) {
+    found = ['pytest.ini', 'tox.ini', 'conftest.py', 'go.mod', 'Cargo.toml', 'phpunit.xml', 'phpunit.xml.dist', 'build.gradle', 'build.gradle.kts', 'pom.xml', 'mix.exs', 'Gemfile']
+      .some(exists)
+      || /\[tool\.pytest|\[tool:pytest/.test(read('pyproject.toml') + read('setup.cfg'))
+      || /^test\s*:/m.test(read('Makefile'))
+      || ['tests', 'test', '__tests__', 'spec'].some((dir) => {
+        try { return fsSync.statSync(path.join(root, dir)).isDirectory(); } catch { return false; }
+      });
+  }
+  testSurfaceMemo.set(root, found);
+  return found;
+}
+
 function contentFingerprint(cwd) { return memoGit(`content\0${cwd}`, () => contentFingerprintRaw(cwd)); }
 function contentFingerprintRaw(cwd) {
   if (!cwd) return null;
@@ -3774,6 +3806,12 @@ export async function recordLedgerEvent(event, {
     // contended acquisition never pays sweep latency. Advisory — never throws.
     // BUG-C23-10: a persistent failure is still surfaced as a bounded degrade.
     try { await maybeSweepExecLedgerDir(path.dirname(target)); } catch (error) { noteSweepFailure(error); }
+    // Field #8: per-session route-state sidecars (cache/route-state/<session>.json) were never
+    // pruned (1,513 files in one consumer). Same bounded sampled sweep: 30-day age cap, count
+    // cap only for files idle > 24 h, so a live session's route state is never evicted.
+    try {
+      await maybeSweepExecLedgerDir(path.join(path.dirname(path.dirname(target)), 'route-state'), { maxFiles: 400 });
+    } catch (error) { noteSweepFailure(error); }
     return outcome.value;
   }
 
@@ -4376,8 +4414,11 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
     // verdict record the boolean path below is unchanged (backward compatible).
     const verdicts = [ledger.verdict, ...(ledger.verdictHistory || [])].filter(Boolean);
     if (verdicts.length > 0) {
+      // #7/#13: with no declared test command a current check-only verdict is the strongest
+      // evidence the project can produce; a project with a test surface stays strict.
+      const noTestSurface = () => !projectDeclaresTestCommand(verdicts.find((v) => v.workspaceRoot)?.workspaceRoot || cwd);
       return verdicts.some(
-        (verdict) => VERDICT_SATISFYING_KINDS.has(verdict.kind)
+        (verdict) => (VERDICT_SATISFYING_KINDS.has(verdict.kind) || (verdict.kind === 'check-only' && noTestSurface()))
           && verdictCurrent(verdict, { cwd }).current === true,
       );
     }
@@ -6060,6 +6101,22 @@ async function main() {
 
 const DECISION_LOG_HEADER = 'ts\tphase\tdecision\twhy\tevidence\tresult';
 
+// Field #8: append-only telemetry logs grew without bound (decisions.tsv 13 MB / 76k rows,
+// route-audit.segments.jsonl 12.5 MB in one consumer) on slow external volumes. Before an
+// append, a log past `maxBytes` is renamed to `<file>.1` (one generation, replacing the older
+// one), so disk use stays ≤ ~2× the cap. Rename is atomic; a lost race at worst drops one old
+// generation of diagnostics, never the row being written. Readers merge `.1` + current.
+export const APPEND_LOG_MAX_BYTES = 4 * 1024 * 1024;
+export function rotateAppendLogSync(target, maxBytes = APPEND_LOG_MAX_BYTES) {
+  try {
+    if (fsSync.statSync(target).size < maxBytes) return false;
+    fsSync.renameSync(target, `${target}.1`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function decisionLogPath(projectRoot) {
   return path.join(projectRoot, '.ukit', 'storage', 'decisions.tsv');
 }
@@ -6093,6 +6150,7 @@ export async function appendDecision(projectRoot, {
   ].map(sanitizeDecisionCell).join('\t');
   try {
     await fs.mkdir(path.dirname(target), { recursive: true });
+    rotateAppendLogSync(target);
     let needsHeader = true;
     try {
       needsHeader = (await fs.stat(target)).size === 0;

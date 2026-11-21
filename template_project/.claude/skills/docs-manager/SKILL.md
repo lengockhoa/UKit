@@ -1,6 +1,6 @@
 ---
 name: docs-manager
-description: Standardized documentation workflow for template-based projects.
+description: Standardized documentation workflow for template-based projects. Use when creating, restructuring, or syncing project docs (README, docs/*.md, CHANGELOG) with the code.
 ---
 
 # Documentation Manager Skill

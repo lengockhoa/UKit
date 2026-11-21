@@ -1,6 +1,6 @@
 ---
 name: backend-api
-description: Backend API standards for endpoints, contracts, auth, and service logic.
+description: Backend API standards for endpoints, contracts, auth, and service logic. Use when adding or changing an HTTP/RPC endpoint, request/response contract, auth check, or service-layer logic.
 enabledByDefault: false
 ---
 

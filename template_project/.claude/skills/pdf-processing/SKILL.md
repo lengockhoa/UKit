@@ -1,6 +1,6 @@
 ---
 name: pdf-processing
-description: Production-ready PDF processing toolkit with forms, tables, OCR, validation, and batch operations. Supports extracting text/tables, creating/modifying PDFs, and handling complex forms.
+description: Production-ready PDF processing toolkit with forms, tables, OCR, validation, and batch operations. Use when extracting text/tables from a PDF, filling or reading PDF forms, OCR-ing scans, or creating/modifying PDFs.
 enabledByDefault: false
 ---
 

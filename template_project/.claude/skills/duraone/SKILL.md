@@ -8,7 +8,8 @@ description: >
   load dropdown data, xử lý datetime, validate form, thiết kế luồng tính năng, hay bất kỳ task code
   nào liên quan đến FE_DuraOne, BE_DuraOne, hoặc dự án cùng stack (Nuxt 3 + Sanic + PostgreSQL).
   Skill này là nguồn sự thật duy nhất — không đoán mò, không dùng raw input, không dùng new Date().
-  Đọc reference phù hợp TRƯỚC KHI code bất kỳ thứ gì.
+  Đọc reference phù hợp TRƯỚC KHI code bất kỳ thứ gì. Use when working on any DuraOne-stack
+  project (FE_DuraOne, BE_DuraOne, Nuxt 3 + Sanic + PostgreSQL).
 ---
 
 # DuraOne Skill — Phong Cách Code Cá Nhân

@@ -1,6 +1,6 @@
 ---
 name: frontend
-description: Generic frontend implementation standards for UI and UX work.
+description: Generic frontend implementation standards for UI and UX work. Use when building or changing UI components, pages, styling, forms, or client-side state in a non-Vue stack.
 enabledByDefault: false
 ---
 

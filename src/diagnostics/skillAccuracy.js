@@ -161,8 +161,11 @@ export async function collectSkillAccuracy(projectRoot, { limitLedgers = 500 } =
       : [];
     // BL-004: rows evicted past the ring cap live in the segments sidecar —
     // they still carry skillIds and must reach the join.
-    const segmentEntries = (await readJsonLines(path.join(projectRoot, SEGMENTS_REL)))
-      .filter(isObject);
+    // Field #8: the sidecar rotates to `.1` past its size cap — older generation first.
+    const segmentEntries = [
+      ...await readJsonLines(path.join(projectRoot, `${SEGMENTS_REL}.1`)),
+      ...await readJsonLines(path.join(projectRoot, SEGMENTS_REL)),
+    ].filter(isObject);
     result.auditRowsScanned = auditEntries.length + segmentEntries.length;
     // Dedupe on requestKey (newest wins, per collectRouteOutcomes): last write
     // wins, so scan oldest→newest — segments append oldest→newest (forward),

@@ -1,6 +1,6 @@
 ---
 name: postgres
-description: PostgreSQL conventions and patterns for UKit SQL work.
+description: PostgreSQL conventions and patterns for UKit SQL work. Use when writing or reviewing PostgreSQL queries, views, functions, procedures, migrations, or indexes.
 enabledByDefault: false
 ---
 

@@ -123,7 +123,11 @@ export async function collectRouteOutcomes(projectRoot, { limitLedgers = 500 } =
     const cacheDir = path.join(projectRoot, '.ukit', 'storage', 'cache');
     // BL-004: rows evicted past the 40-entry ring cap spill to the segments
     // sidecar — they must still reach the join or coverage silently decays.
-    const segmentEntries = await readJsonLines(path.join(cacheDir, SEGMENTS_REL));
+    // Field #8: the sidecar rotates to `.1` past its size cap — older generation first.
+    const segmentEntries = [
+      ...await readJsonLines(path.join(cacheDir, `${SEGMENTS_REL}.1`)),
+      ...await readJsonLines(path.join(cacheDir, SEGMENTS_REL)),
+    ];
     const auditDoc = await readJson(path.join(cacheDir, 'route-audit.json'));
     const auditEntries = Array.isArray(auditDoc?.entries) ? auditDoc.entries : [];
 

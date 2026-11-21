@@ -2618,9 +2618,51 @@ describe('typed verdicts + patch-id currency', () => {
     }
   });
 
+  it('#7/#13: a current check-only verdict satisfies verification-evidence when the project declares no test command', () => {
+    const repo = makeGitRepo();
+    try {
+      repo.commitFile('package.json', JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1', build: 'tsc' } }), 'init');
+      repo.commitFile('src/app.js', 'export const a = 1;\n', 'src');
+      const ledger = {
+        requestKey: 'req-verdict',
+        writeSucceeded: true,
+        verificationSucceeded: true,
+        verdict: { kind: 'check-only', headSha: repo.head(), ts: new Date().toISOString() },
+      };
+      const result = evaluateCompletion({ state: VERIFY_STATE, ledger, cwd: repo.root });
+      expect(result.missingEvidence).toEqual([]);
+      expect(result.complete).toBe(true);
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it.each([
+    ['package.json test script', 'package.json', JSON.stringify({ scripts: { 'test:unit': 'vitest run' } })],
+    ['pytest config', 'pyproject.toml', '[tool.pytest.ini_options]\n'],
+    ['tests/ directory', 'tests/a.test.js', 'test("a", () => {});\n'],
+    ['go module', 'go.mod', 'module x\n'],
+  ])('#7/#13: a declared test surface (%s) keeps check-only non-satisfying', (_label, file, content) => {
+    const repo = makeGitRepo();
+    try {
+      repo.commitFile(file, content, 'surface');
+      const ledger = {
+        requestKey: 'req-verdict',
+        writeSucceeded: true,
+        verificationSucceeded: true,
+        verdict: { kind: 'check-only', headSha: repo.head(), ts: new Date().toISOString() },
+      };
+      const result = evaluateCompletion({ state: VERIFY_STATE, ledger, cwd: repo.root });
+      expect(result.missingEvidence).toContain('verification-evidence');
+    } finally {
+      repo.cleanup();
+    }
+  });
+
   it('a check-only verdict cannot satisfy verification-evidence and names the missing surface', () => {
     const repo = makeGitRepo();
     try {
+      repo.commitFile('package.json', JSON.stringify({ scripts: { test: 'vitest run' } }), 'manifest');
       repo.commitFile('src/app.js', 'export const a = 1;\n', 'init');
       const ledger = {
         requestKey: 'req-verdict',

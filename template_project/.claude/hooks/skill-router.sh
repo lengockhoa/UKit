@@ -4478,9 +4478,19 @@ function applyTaskSemantics(contract, semantic) {
       return { entries: merged.slice(0, 40), evicted: merged.slice(40) };
     }
 
+    // Field #8: size-capped rotation (one `.1` generation), parity with
+    // rotateAppendLogSync in runtime/execution-ledger.mjs.
+    const SEGMENTS_MAX_BYTES = 4 * 1024 * 1024;
+    async function rotateSegments() {
+      try {
+        if ((await fsp.stat(segmentsPath)).size >= SEGMENTS_MAX_BYTES) await fsp.rename(segmentsPath, `${segmentsPath}.1`);
+      } catch {}
+    }
+
     async function spillEvictedEntries(evicted) {
       if (!evicted?.length) return;
       try {
+        await rotateSegments();
         await fsp.appendFile(
           segmentsPath,
           evicted.map((item) => JSON.stringify(item)).join('\n') + '\n',
@@ -4504,6 +4514,9 @@ function applyTaskSemantics(contract, semantic) {
     function spillEvictedEntriesSync(evicted) {
       if (!evicted?.length) return;
       try {
+        try {
+          if (fsSync.statSync(segmentsPath).size >= SEGMENTS_MAX_BYTES) fsSync.renameSync(segmentsPath, `${segmentsPath}.1`);
+        } catch {}
         fsSync.appendFileSync(
           segmentsPath,
           evicted.map((item) => JSON.stringify(item)).join('\n') + '\n',

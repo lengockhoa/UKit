@@ -1,6 +1,6 @@
 ---
 name: delivery
-description: Project delivery workflow and quality gates for UKit templates.
+description: Project delivery workflow and quality gates for UKit templates. Use when preparing a change to ship — version bump, changelog, release checklist, or final quality gate before handoff.
 ---
 
 # Delivery Skill

@@ -23,7 +23,7 @@ import { buildTierLane, classifyModelTier, resolveMainTier } from './tier-lane.m
 export { buildTierLane, classifyModelTier, resolveMainTier };
 import { detectUnicGateway } from './unic-gateway.mjs';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
-import { appendDecisionReceipt, recordLedgerEvent } from '../runtime/execution-ledger.mjs';
+import { appendDecisionReceipt, recordLedgerEvent, rotateAppendLogSync } from '../runtime/execution-ledger.mjs';
 import {
   RESUMABLE_RUN_SCHEMA_VERSION,
   readResumableRun,
@@ -6731,6 +6731,7 @@ function routeAuditSegmentsPath(filePath) {
 async function spillRouteAuditEntries(filePath, evicted) {
   if (!evicted?.length) return;
   try {
+    rotateAppendLogSync(routeAuditSegmentsPath(filePath));
     await fs.appendFile(
       routeAuditSegmentsPath(filePath),
       evicted.map((item) => JSON.stringify(item)).join('\n') + '\n',
@@ -6744,6 +6745,7 @@ async function spillRouteAuditEntries(filePath, evicted) {
 function spillRouteAuditEntriesSync(filePath, evicted) {
   if (!evicted?.length) return;
   try {
+    rotateAppendLogSync(routeAuditSegmentsPath(filePath));
     fsSync.appendFileSync(
       routeAuditSegmentsPath(filePath),
       evicted.map((item) => JSON.stringify(item)).join('\n') + '\n',
