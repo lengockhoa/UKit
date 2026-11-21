@@ -25,7 +25,7 @@ edit/write evidence in the current turn, plus verification when the change is ri
 
 Check `.cache/index/` freshness first. Then run
 `node .claude/ukit/index/query-index.mjs "<error|symbol|path>"` and open only the top 1-3 suspect
-files before widening further. These node scripts work unchanged under omp.
+files before widening further. These node scripts work unchanged under omp. Full suite (or beyond a few targeted files): `node .claude/ukit/index/test-batches.mjs run`; only `PASS` is green.
 
 ## 5. Auto-activate skills
 

@@ -367,6 +367,15 @@ rules:
       MEMORY only, Non-trivial adds PROJECT and CODE_MAP.
     marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
     anchor: '**Trivial**: no docs'
+  - id: TEST-01
+    title: Full or large test suites run in memory-safe batches
+    kind: critical
+    statement: >-
+      Run the whole suite, or any run beyond a few targeted files, with
+      `node .claude/ukit/index/test-batches.mjs run`; only a PASS verdict
+      counts as green. Targeted 1-3 file runs use the bare runner.
+    marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
+    anchor: 'test-batches.mjs run'
   - id: BUDGET-02
     title: STATUS.md only for open-ended or continuation prompts
     kind: supporting

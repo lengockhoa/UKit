@@ -1,6 +1,6 @@
 {
   "name": "@ngockhoale/ukit",
-  "version": "3.5.16",
+  "version": "3.5.17",
   "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex and omp (Oh My Pi).",
   "license": "MIT",
   "type": "module",
@@ -114,6 +114,7 @@
     "test:python:setup": "node tests/python/setup-test-venv.mjs",
     "test:artifact": "vitest run tests/integration/packageArtifact.test.js tests/integration/artifactReferenceIntegrity.test.js",
     "test:release-core": "vitest run --exclude tests/integration/packageArtifact.test.js",
+    "test:release-core-batch": "node ./scripts/release/run-core-batch.mjs",
     "release:verify": "node ./scripts/release/verify-release.mjs",
     "prepublishOnly": "node ./scripts/release/publish-guard.mjs",
     "test": "vitest run",

@@ -925,6 +925,10 @@ function simpleCommandVerifierKind(tokens) {
       if (/^(?:-e|-p|--eval|--print)$/.test(arg)) return null; // inline code: later words are its argv
       if (/^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions)$/.test(arg)) { i += 1; continue; }
       if (/^-/.test(arg)) continue;
+      if (/(?:^|\/)test-batches\.mjs$/.test(arg)) {
+        const mode = rest.slice(i + 1).find((a) => !/^-/.test(a));
+        return !mode || mode === 'run' ? 'test' : null;
+      }
       return runnerWordKind(arg);
     }
   }

@@ -7,6 +7,8 @@ import os from 'node:os';
 // Ships with verify-release.mjs so installed --post-publish checks can load.
 export const npmCacheDir = path.join(os.tmpdir(), 'ukit-npm-cache');
 
+export const CORE_BATCHES = 4;
+
 export const releaseSteps = [
   {
     label: 'Rendered instructions up to date (fix: yarn docs:render)',
@@ -45,12 +47,13 @@ export const releaseSteps = [
     args: ['test:handoff'],
     env: process.env,
   },
-  {
-    label: 'Core test suite',
+  ...Array.from({ length: CORE_BATCHES }, (_, i) => ({
+    // Same file set as `yarn test:release-core`, split so no single step nears the per-step deadline.
+    label: `Core test suite (batch ${i + 1}/${CORE_BATCHES})`,
     command: 'yarn',
-    args: ['test:release-core', '--bail', '5'], // stop after 5 failures instead of finishing a doomed 4 min run
+    args: ['test:release-core-batch', String(i + 1), String(CORE_BATCHES)],
     env: process.env,
-  },
+  })),
   {
     label: 'Local package dry-run',
     command: 'npm',

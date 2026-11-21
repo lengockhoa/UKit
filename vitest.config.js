@@ -1,20 +1,11 @@
 import { defineConfig } from 'vitest/config';
 import { BaseSequencer } from 'vitest/node';
+import { HEAVY_FIRST } from './scripts/release/heavy-first.mjs';
 
 // Vitest 2.1.x never loads its duration cache (ResultsCache gates on minor >= 30), so files are
 // ordered by size alone and a small-but-slow suite can start last, leaving a long single-worker tail
 // that pushes the release verifier's core phase past its fixed 600s deadline. Start the measured
 // slowest suites first; this changes order only — every file still runs, no timeout is relaxed.
-const HEAVY_FIRST = [
-  'tests/integration/installPipeline.test.js',
-  'tests/hooks/guidanceSupplementBinding.test.js',
-  'tests/hooks/historicalSemanticMetamorphic.test.js',
-  'tests/hooks/nativePublicationRouting.test.js',
-  'tests/hooks/handoffProvenance.test.js',
-  'tests/hooks/skillRouterHook.test.js',
-  'tests/hooks/releaseCompletionEvidence.test.js',
-  'tests/hooks/completionClosure.test.js',
-];
 class HeavyFirstSequencer extends BaseSequencer {
   async sort(files) {
     const sorted = await super.sort(files);

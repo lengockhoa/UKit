@@ -9,6 +9,8 @@ description: Quality-driven testing methodology combining Test-Driven Developmen
 
 High-quality code starts with high-quality tests. This skill enforces Test-Driven Development (TDD) and prevents common testing mistakes.
 
+**Full suite rule:** run the whole suite (or any run beyond a few targeted files) with `node .claude/ukit/index/test-batches.mjs run`; only a `PASS` verdict counts. Targeted 1-3 file runs use the bare runner.
+
 **Core principle:** If you didn't watch the test fail, you don't know if it tests the right thing.
 
 **The Iron Law:**

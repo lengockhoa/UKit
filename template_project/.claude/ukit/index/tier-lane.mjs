@@ -52,7 +52,7 @@ export function buildTierLane({ modelTier = null, escalatedTier = null, mainTier
     };
   }
   const policy = delegationPolicy ?? 'allow-qualified-sidecar';
-  const brief = 'Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project\'s bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence.';
+  const brief = 'Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project\'s bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).';
   // A high-risk target on a Tier 2 coding lane is still Tier 2 work: the inline-by-policy exemption
   // (hand-off costs more than the work) does not apply, otherwise the Tier 3 orchestrator would be the
   // one editing the dangerous file. Risk raises verification rigor, not the executor.

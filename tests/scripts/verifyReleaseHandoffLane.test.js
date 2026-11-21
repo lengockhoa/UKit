@@ -20,7 +20,7 @@ describe('release verifier includes the isolated handoff lane', () => {
 
   it('runs the handoff lane before the core suite, after the cheap contracts', () => {
     const handoff = releaseSteps.findIndex((step) => step.label === 'Handoff isolated lane');
-    const core = releaseSteps.findIndex((step) => step.label === 'Core test suite');
+    const core = releaseSteps.findIndex((step) => step.label.startsWith('Core test suite'));
     const docContracts = releaseSteps.findIndex((step) => step.label === 'Doc contracts');
     expect(docContracts).toBeGreaterThanOrEqual(0);
     expect(core).toBeGreaterThanOrEqual(0);
