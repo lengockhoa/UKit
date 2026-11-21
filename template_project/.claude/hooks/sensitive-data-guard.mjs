@@ -734,7 +734,6 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return isCountOnlyGrep(next, 0);
   };
 
-  const NON_CONTENT_HEADS = /^(shasum|sha\d*sum|md5sum|md5|cksum|b2sum|stat|wc|test|\[)$/;
   const scanBashShapes = (command, depth = 0) => {
     const found = [];
     const { segments, seps, stripped, heredocBodies } = splitTopLevel(command);
@@ -762,13 +761,9 @@ async function evaluate({ rawInput, projectRoot, env }) {
             if (pi !== -1) skip.add(pi);
             for (const ri of regexpOperandIndexes(segTokens, 0)) skip.add(ri);
           }
-          // Digest/metadata verbs print a hash or stat line, never file
-          // content; ssh/scp `-i` only authenticates. Their path operands are
-          // not reads. Name-producing heads (echo/printf/ls/...) and unknown
-          // heads still flag: `cat $(echo .env)` feeds the name to a dump verb.
-          // `wc --files0-from FILE` reads FILE as a name list and echoes its
-          // lines in error messages — that is a content read.
-          if (NON_CONTENT_HEADS.test(segHead) && !segTokens.some((t) => /^--files0-from/.test(stripQuotes(t)))) continue;
+          // ssh/scp `-i` only authenticates (its operand is never printed).
+          // Digest/metadata heads (shasum/stat/wc) are NOT exempt: they echo
+          // the filename, which an outer `cat $(…)` or a later `cat $L` reads.
           if (/^(ssh|scp|sftp)$/.test(segHead)) {
             segTokens.forEach((rawTok, ti) => {
               const w = stripQuotes(rawTok);

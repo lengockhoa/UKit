@@ -537,10 +537,6 @@ describe('field-telemetry round 5', () => {
     "grep -o 'DATABASE_URL=' .env",
     "grep -oE '^SMOKE_TOKEN=' .env.local",
     "grep -o 'KEY=' .env -E",
-    'L=$(shasum -a 256 .env | cut -c1-64); echo "$L"',
-    "ssh host 'sha256sum /x/.env | cut -c1-64; stat -c %y /x/.env'",
-    'M=$(stat -f %m .env); echo $M',
-    'N=$(wc -l < .env); echo $N',
     'R=$(ssh -i .ssh/id_rsa -o StrictHostKeyChecking=no host \'uptime\'); echo "$R"',
     'ssh -i .ssh/id_rsa host uptime',
     "R=$(ssh -i .ssh/id_rsa h 'sha256sum /d/.env | cut -c1-64; stat -c %y /d/.env' 2>/dev/null); echo \"$R\"",
@@ -620,6 +616,18 @@ describe('field-telemetry round 5', () => {
     "grep -o 'KEY=' .env id_rsa",
     'echo $(wc --files0-from .env)',
     'echo $(wc --files0-from=.env)',
+    // reviewer 3.5.19 #4: digest/metadata heads echo the filename into an outer reader
+    'L=$(shasum -a 256 .env | cut -c1-64); echo "$L"',
+    'M=$(stat -f %m .env); echo $M',
+    'N=$(wc -l < .env); echo $N',
+    'cat $(wc -l .env)',
+    'cat $(stat -f %N .env)',
+    'cat $(stat -c %n .env)',
+    'cat $(shasum .env)',
+    'cat `sha256sum .env`',
+    'cat $(md5 .env)',
+    'cat $(wc -l id_rsa)',
+    'L=$(stat -c %n .env); cat $L',
   ];
   for (const command of blocked) {
     it(`still blocks ${JSON.stringify(command.slice(0, 50))}`, async () => {

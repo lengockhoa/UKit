@@ -9,7 +9,7 @@ Field-telemetry fix round 5 and faster batched test runs.
 - **Secret guard false positives (R5-1..R5-4).**
   - `grep -o 'KEY=' .env` (a literal key name, optionally `^`-anchored) is allowed: it can only print that literal. Every grep option is validated, including ones after the pattern (`-e`/`-f`/`-P`).
   - Pipes that try to strip values (`| cut -d= -f1`, `| sed 's/=.*//'`, with or without `-s`/`-n …p`) and regexp classes (`grep -oE '^[A-Z_]*='`) stay blocked. Independent review showed continuation lines of a multi-line value (PEM/base64) carry `=` padding, so these forms can print value text.
-  - Inside `$()`, digest and metadata verbs (`shasum`, `sha*sum`, `md5sum`, `stat`, `wc`, `test`) and the `ssh`/`scp`/`sftp -i` identity operand no longer count as reads. `wc --files0-from FILE` (either form) is a read and stays blocked.
+  - Inside `$()`, the `ssh`/`scp`/`sftp -i` identity operand and a quoted remote command word no longer count as local reads (the remote string is still scanned). Digest/metadata verbs (`shasum`, `stat`, `wc`) on a secret file stay blocked inside `$()`: they echo the filename, which an outer `cat $(…)` would read. `wc --files0-from=FILE` is now classified too.
   - Anything that could still print a value stays blocked: an intermediate `tee`, other sed scripts, `cut -f2`, and name producers such as `cat $(echo .env)`.
 - **Loop-breaker (R5-5).** A commit (git HEAD change) now counts as progress. The refused-stop count and its grammar are correct ("1 consecutive time").
 - **Shell watch (R5-8).** Never reports or kills a shell owned by another live Claude Code, Codex or omp session.
