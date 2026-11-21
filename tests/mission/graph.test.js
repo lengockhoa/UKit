@@ -174,12 +174,45 @@ describe('mission graph', () => {
 });
 
 describe('R8-6/R8-7 restrictions and reclassification', () => {
-  it('R8-6: prohibition/constraint mint no task/AC and never block isComplete', () => {
+  it('R8-6: a pure prohibition mints no task/AC and never blocks isComplete', () => {
     const g = createGraph();
-    g.applyPrompt({ promptId: 'P-1', text: 'Never touch src/core/a.js. Must keep API stable.' });
+    g.applyPrompt({ promptId: 'P-1', text: 'Never touch src/core/a.js. đừng sửa file config' });
     expect(Object.keys(g.state.tasks)).toEqual([]);
     expect(Object.keys(g.state.acs)).toEqual([]);
     expect(g.isComplete().complete).toBe(true);
+  });
+
+  // 3.5.22 review: constraint-phrased orders and prohibitions carrying a positive order are still work.
+  it.each([
+    'you must implement the login feature',
+    'need to add pagination to the list',
+    'phải thêm nút đăng nhập',
+    'needs to handle empty input',
+    'The API must return 404 for missing users',
+    'login must work',
+    'always validate the email field in signup',
+    'Must keep API stable',
+    "don't forget to add tests",
+    'never use var, rewrite utils.js',
+  ])('R8-6 review: "%s" keeps a task and blocks isComplete', (text) => {
+    const g = createGraph();
+    g.applyPrompt({ promptId: 'P-1', text });
+    expect(Object.keys(g.state.tasks).length).toBeGreaterThan(0);
+    expect(g.isComplete().complete).toBe(false);
+    expect(g.reclassifyLive()).toBe(0);
+  });
+
+  it('R8-7 review: loadGraph never cancels a stored constraint-phrased work order', async () => {
+    const root = tmp();
+    const { missionId } = ensureMission({ projectRoot: root, sessionKey: 's' });
+    const g = createGraph();
+    const r = g.addRequirement({ promptId: 'P-1', text: 'you must implement the login feature', kind: 'feature' });
+    const t = g.addTask({ reqIds: [r.id], title: r.text });
+    g.addAc({ taskId: t.id, reqId: r.id });
+    await persistGraph(g, { projectRoot: root, missionId });
+    const g2 = await loadGraph({ projectRoot: root, missionId });
+    expect(g2.state.tasks[t.id].status).not.toBe('cancelled');
+    expect(g2.isComplete().complete).toBe(false);
   });
 
   it('R8-7: loadGraph cancels open tasks of a requirement the current classifier calls a question; idempotent', async () => {

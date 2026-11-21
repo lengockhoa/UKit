@@ -3205,9 +3205,10 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     if (!mid) return merged;
     const gm = await import('./mission/graph.mjs');
     const g = await gm.loadGraph({ projectRoot, missionId: mid });
-    // R8-6/R8-7: questions, prohibitions and constraints are never work to verify; older-version kinds are re-checked.
+    // R8-6/R8-7: questions and pure prohibitions are never work to verify; older-version kinds are re-checked.
     try { g.reclassifyLive?.(); } catch { /* best-effort */ }
-    const live = (r) => (r.status === 'active' || r.status === 'conflict') && !['question', 'prohibition', 'constraint'].includes(r.kind);
+    const live = typeof gm.isLiveReq === 'function' ? gm.isLiveReq
+      : (r) => (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question';
     if (!Object.values(g.state.reqs).some(live)) return merged;
     // R6-1: the completion gate released this Stop as a WAIT on a pending host background job/agent.
     // Blocking cannot produce that result, so the mission gate releases too (advisory, no block budget).

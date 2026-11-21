@@ -113,6 +113,22 @@ function kindOf(segment) {
   return 'feature';
 }
 
+// 3.5.22 review: only questions and PURE prohibitions are restrictions (no task/AC). A constraint
+// ("you must implement login", "phải thêm nút") is a work order and keeps its task; a prohibition that
+// also carries a positive order ("never use var, rewrite utils.js", "don't forget to add tests") is work too.
+const FORGET_RE = /\b(?:forget|quen)\b/;
+const EXTRA_ORDER_START = /^(?:(?:please|hay|giup)\s+)*(?:rewrite|run|install|ensure|keep|handle|validate|migrate|convert|split|merge|chay|giu|kiem tra)\b/;
+export function isRestrictionReq(kind, text) {
+  try {
+    if (kind === 'question') return true;
+    if (kind !== 'prohibition') return false;
+    const f = foldIntent(String(text ?? ''));
+    if (FORGET_RE.test(f)) return false;
+    const clauses = f.split(CLAUSE_SPLIT).map((c) => c.trim()).filter(Boolean);
+    return !clauses.some((c) => (IMPERATIVE_START.test(c) || EXTRA_ORDER_START.test(c)) && !RE.prohibition.test(c) && !isProhibition(c, c));
+  } catch { return false; }
+}
+
 /** Current classifier verdict for one requirement text (used to re-check requirements stored by an older version). */
 export function classifyKind(text) {
   try { return kindOf(String(text ?? '')); } catch { return 'feature'; }
