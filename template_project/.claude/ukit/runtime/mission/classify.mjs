@@ -61,12 +61,16 @@ const FILE_RE = /(?:[\w@.-]+\/)+[\w@.-]+|\b[\w-]+\.(?:mjs|cjs|js|jsx|ts|tsx|json
 const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/[.,;:]+$/, '')))];
 // A status check only owns the segment when no other clause carries a work request:
 // "da fix chua?" is a question, "them nut export, chay test chua" is still work.
-const CLAUSE_SPLIT = /\s*[,;]\s*/;
+// Clauses split on punctuation and conjunctions; a clause is a work order only when it
+// STARTS with an imperative verb ("sua login", "them nut export") — "da sua" (past marker)
+// reports status, so "da sua va chay test chua" stays a question.
+const CLAUSE_SPLIT = /\s*[,;]\s*|\s+(?:va|roi|and|then|thi|sau do)\s+/;
+const IMPERATIVE_START = new RegExp(`^(?:(?:please|hay|giup|lam on|ok|oke|cu|tiep tuc)\\s+)*${RE.imperative.source}`);
 function isStatusQuestion(f) {
   if (!RE.statusQuestion.test(f)) return false;
-  const clauses = f.split(CLAUSE_SPLIT).filter(Boolean);
+  const clauses = f.split(CLAUSE_SPLIT).map((c) => c.trim()).filter(Boolean);
   if (clauses.length < 2) return true;
-  return !clauses.some((c) => !RE.statusQuestion.test(c) && RE.imperative.test(c));
+  return !clauses.some((c) => !RE.statusQuestion.test(c) && IMPERATIVE_START.test(c));
 }
 
 function kindOf(segment) {

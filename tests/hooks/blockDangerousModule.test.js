@@ -360,6 +360,7 @@ describe('block-dangerous.mjs — same-command mktemp -d cleanup (R6-4)', () => 
   it.each([
     'P=$(mktemp -d) && cd "$P" && echo hi && rm -rf "$P"',
     'T=$(mktemp -d -t ukit) ; rm -rf "${T}"',
+    'P=$(mktemp -d) && git clone -q . "$P/repo" && node "$P/repo/x.mjs"; rm -rf "$P"',
   ])('allows: %s', async (command) => {
     const v = await runModule(command);
     expect(v.stdout).toBe('');
@@ -381,6 +382,13 @@ describe('block-dangerous.mjs — same-command mktemp -d cleanup (R6-4)', () => 
     "P=$(mktemp -d); n=$'\\x50'; printf -v \"$n\" %s /; rm -rf \"$P\"",
     'P=$(mktemp -d); eval "$(echo UD0v|base64 -d)"; rm -rf "$P"',
     'P=$(mktemp -d); declare -n R=P; R=/; rm -rf "$P"',
+    // re-review 3.5.20: allow-list, not a builtin deny-list
+    'P=$(mktemp -d); n=$(printf \\x50); set -- -/; getopts / $n "$@"; rm -rf "$P"',
+    'P=$(mktemp -d); n=P; (( $n = 0 )); rm -rf "$P"',
+    'P=$(mktemp -d); n=P; wait -p $n; rm -rf "$P"',
+    'P=$(mktemp -d); r=read; n=P; $r $n <<< /; rm -rf "$P"',
+    'P=$(mktemp -d); echo ${!n:=/}; rm -rf "$P"',
+    'P=$(mktemp -d); cd "$P" && echo $(true); rm -rf "$P"',
   ])('blocks: %s', async (command) => {
     const v = await runModule(command);
     expect(v.stdout).toContain('"permissionDecision":"deny"');

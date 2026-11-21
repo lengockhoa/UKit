@@ -90,6 +90,9 @@ describe('R6-2 status questions are questions, not requirements', () => {
     'sao vẫn chưa publish',
     'vẫn phải chờ tiếp đúng không',
     'vậy có cải tiến gì cho tôi không',
+    'đã sửa và chạy test chưa',
+    'ok, đã fix chưa',
+    'đã xong rồi chưa',
   ])('%s', (text) => {
     expect(classifyPrompt({ text }).relation.type).toBe('question');
   });
@@ -104,6 +107,9 @@ describe('R6-2 status questions are questions, not requirements', () => {
     ['tai sao van loi, sua di', 'defect'],
     ['Fix login bug and run tests, xong chua', 'defect'],
     ['them nut export vao trang bao cao, chay test chua', 'independent'],
+    ['them nut export va chay test chua', 'independent'],
+    ['sua login roi chay test chua', 'independent'],
+    ['tai sao van loi va sua di', 'defect'],
   ])('work request stays a requirement: %s', (text, type) => {
     expect(classifyPrompt({ text }).relation.type).toBe(type);
   });

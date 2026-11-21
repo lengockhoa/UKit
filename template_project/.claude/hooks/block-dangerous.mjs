@@ -247,14 +247,24 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
 
   // R6-4: a quoted `"$P"` target is a directory this same command just created with
   // `P=$(mktemp -d …)` — safe to remove. Only when that assignment is the ONLY place the
-  // name appears unexpanded, and no builtin that can assign through a COMPUTED name
-  // (read/eval/printf -v/declare/typeset/source/mapfile) appears anywhere in the command.
+  // name appears unexpanded. Builtins can assign through COMPUTED names (read/getopts/
+  // printf -v/eval/((…))/wait -p …), so enumerating them is unsound: instead EVERY other
+  // segment must start with a literal allow-listed command that cannot assign shell
+  // variables, and the command may hold no other substitution/arithmetic/grouping syntax.
   const segments = scan.split(/[;&|\n]/);
   const mktempVars = new Map(); // name -> index of the segment that assigned it
-  const indirectAssign = /(?:^|[\s;&|(`{])(?:read|eval|declare|typeset|source|\.|mapfile|readarray|let|export|local)(?=\s)|\bprintf\s+(?:-\S+\s+)*-v\b/;
-  const scanWithoutAssigns = scan.replace(/(^|[;&|\n]\s*)(?:export\s+|local\s+)?[A-Za-z_]\w*=\$\(\s*mktemp[^)]*\)/g, '$1');
-  if (!indirectAssign.test(scanWithoutAssigns)) segments.forEach((seg, idx) => {
-    const m = /^\s*(?:export\s+|local\s+)?([A-Za-z_]\w*)=\$\(\s*mktemp((?:\s+[-\w.\/]+)*)\s*\)\s*$/.exec(seg);
+  const MKTEMP_ASSIGN = /^\s*([A-Za-z_]\w*)=\$\(\s*mktemp((?:\s+[-\w.\/]+)*)\s*\)\s*$/;
+  const SAFE_HEAD = new Set(['cd', 'echo', 'ls', 'cat', 'cp', 'mv', 'mkdir', 'touch', 'git', 'node', 'npm', 'npx', 'yarn', 'pnpm', 'tar', 'unzip', 'grep', 'find', 'true', 'pwd', 'rm', 'sed', 'head', 'tail', 'wc', 'diff', 'cmp']);
+  const otherSegmentsSafe = segments.every((seg) => {
+    if (!seg.trim() || MKTEMP_ASSIGN.test(seg)) return true;
+    const head = seg.trim().split(/\s+/)[0];
+    return SAFE_HEAD.has(head);
+  });
+  const scanWithoutAssigns = scan.split('\n').join(';').split(/(?=[;&|])/).map((s) => s.replace(/^([;&|]+\s*)?[A-Za-z_]\w*=\$\(\s*mktemp[^)]*\)/, '$1')).join('');
+  const plainBraces = scanWithoutAssigns.replace(/\$\{[A-Za-z_]\w*\}/g, '$V');
+  const exoticSyntax = /\$\(|`|\$'|\$"|\(\(|[(){}]|\beval\b|\bprintf\b/.test(plainBraces);
+  if (otherSegmentsSafe && !exoticSyntax) segments.forEach((seg, idx) => {
+    const m = MKTEMP_ASSIGN.exec(seg);
     if (!m || !/(^|\s)-[a-zA-Z]*d/.test(m[2]) || /(^|\s)-[a-zA-Z]*u/.test(m[2])) return;
     const bare = scan.match(new RegExp(`(^|[^$\\w{])${m[1]}(?!\\w)`, 'g')) || [];
     if (bare.length === 1 && !mktempVars.has(m[1])) mktempVars.set(m[1], idx);
