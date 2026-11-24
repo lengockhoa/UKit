@@ -386,12 +386,26 @@ export async function readSessionRouteState(projectRoot, sessionId) {
 // Returns the bounded single-hop predecessor link (null otherwise) when an owner prompt explicitly resumes the previous checkpoint: it carries resume wording AND names
 // something only that checkpoint owns (a background job id recorded in the previous task's ledger, or a
 // commit sha that is the current HEAD / appears in the previous owner prompt). Never true for a new task.
-export async function checkpointPredecessorLink(projectRoot, payload = {}, promptText = '', previous = {}) {
+//
+// `interjection: true` (3.5.23 field fix, ledger-task-ownership-mismatch): an owner message that carries NO new
+// order of its own (a question, complaint or note sent mid-task) is not new work, so it links the task that owns
+// the live ledger without resume wording. The router decides "no new order"; adoption still goes through
+// reconcilePredecessorLedger (stale verdict => nothing adopted; operation proofs never carry). The ledger may
+// still be keyed to the previous task's own predecessor when no receipt landed between two interjections.
+export async function checkpointPredecessorLink(projectRoot, payload = {}, promptText = '', previous = {}, { interjection = false } = {}) {
   try {
     const text = String(promptText || '');
     const folded = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/gi, 'd').toLowerCase();
-    if (!/\b(?:continue|resume|tiep tuc|lam tiep|checkpoint)\b/.test(folded)) return null;
     if (!previous?.taskInstanceId) return null;
+    if (interjection) {
+      const ledger = await readExecutionLedger(projectRoot, payload);
+      if (!ledger?.taskInstanceId || !ledger.sessionKey) return null;
+      const owner = ledger.taskInstanceId === previous.taskInstanceId
+        || (previous.predecessor?.predecessorTaskInstanceId === ledger.taskInstanceId
+          && previous.predecessor?.predecessorSessionKey === ledger.sessionKey);
+      return owner ? { predecessorTaskInstanceId: ledger.taskInstanceId, predecessorSessionKey: ledger.sessionKey, workspace: projectRoot } : null;
+    }
+    if (!/\b(?:continue|resume|tiep tuc|lam tiep|checkpoint)\b/.test(folded)) return null;
     const ledger = await readExecutionLedger(projectRoot, payload);
     if (!ledger || ledger.taskInstanceId !== previous.taskInstanceId) return null;
     const link = { predecessorTaskInstanceId: previous.taskInstanceId, predecessorSessionKey: ledger.sessionKey, workspace: projectRoot };
@@ -3526,6 +3540,7 @@ function reconcilePredecessorLedger(state, ledger, cwd) {
     sessionKey: ledger.sessionKey, receiptSequence: ledger.receiptSequence || 0,
     receipts: (ledger.receipts || []).filter((r) => r?.kind === 'verification' && r.backgroundTaskId && !r.backgroundCompletion).slice(-MAX_RECEIPTS),
     adoptedFrom: ledger.taskInstanceId,
+    adoptionStale: true,
   };
   const adopted = {
     ...ledger,
@@ -3535,6 +3550,7 @@ function reconcilePredecessorLedger(state, ledger, cwd) {
     taskPrompt: boundedPrompt(authoritativePromptText(state)),
     routeFingerprint: state.fingerprint || ledger.routeFingerprint || null,
     adoptedFrom: ledger.taskInstanceId,
+    adoptionStale: false,
     operationBank: {},
     // Operation observations are task-owned: a predecessor's state observation/receipts never satisfy the
     // successor's state-verification or operation-verification.
@@ -5681,7 +5697,9 @@ export function evaluateCompletion(args = {}) {
     acceptedEvidence: result.complete === true || result.missingEvidence?.length
       ? requiredEvidence(args.state).filter((item) => !(result.missingEvidence || []).includes(item)) : [],
     observedEvidence: [owned.sourceSucceeded && 'source-read', owned.writeSucceeded && 'write-receipt', owned.verificationSucceeded && 'verification-receipt'].filter(Boolean),
-    rejectedEvidence: args.ledger && owned !== args.ledger ? ['ledger-task-ownership-mismatch'] : [],
+    // An adopted predecessor ledger (reconcilePredecessorLedger re-keys a copy to this task) is owned, not rejected.
+    rejectedEvidence: args.ledger && owned !== args.ledger && !(owned.adoptedFrom && !owned.adoptionStale && owned.taskInstanceId === args.state?.taskInstanceId)
+      ? ['ledger-task-ownership-mismatch'] : [],
   };
   result.diagnostics = diagnostics;
   // Field 3.4.67 (narrow diagnostic hardening): accepted-count counts satisfied

@@ -5594,6 +5594,76 @@ function applyTaskSemantics(contract, semantic) {
     try {
       const ledgerRuntime = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs')).href);
       predecessorLink = await ledgerRuntime.checkpointPredecessorLink(projectRoot, payload, extractPrompt(payload), previous);
+      // 3.5.23: an owner message with no order of its own (question / acknowledgement sent mid-task) is not
+      // new work. It still gets its own id and contract, but links the live ledger's task so the evidence
+      // already produced is not dropped as ledger-task-ownership-mismatch. EVERY sentence must positively
+      // match one shape over CLOSED vocabularies (any other word, digit or path keeps strict ownership, so no
+      // verb list has to be complete): (a) ACK — only acknowledgement / waiting words ("ok cảm ơn nhé, team
+      // đang chờ"; no yes/được, so approving new scope never links); (b) QUESTION — a real interrogative
+      // (gì/sao/đâu/ai/wh-word, "cái nào", or a sentence-final chưa/không/à/hả/nhỉ) with no request word (nhé/nha/đi/
+      // luôn/now/have/get); (c) a third-party report ("team báo về cho tôi"). A question in one sentence never
+      // vouches for another, so "the gate for this hook. why?" or "báo cho team biết vậy" never link.
+      if (!predecessorLink) {
+        const ownerText = String(extractPrompt(payload) || '');
+        const rawOwner = ownerText.normalize('NFC').toLowerCase().replace(/[’`]/g, "'").trim();
+        const ACK_VOCAB = new Set([
+          'ok', 'okay', 'oke', 'ừ', 'ừm', 'vâng', 'dạ', 'alright', 'thanks', 'thank', 'thx', 'tks',
+          'cảm', 'cám', 'ơn', 'nhé', 'nha', 'ạ', 'đúng', 'rồi', 'good', 'great', 'nice', 'cool', 'tốt', 'lắm', 'got', 'it',
+          'noted', 'hiểu', 'so', 'much', 'a', 'lot', 'you', 'bạn', 'em', 'anh', 'chị', 'mày', 'nhiều',
+          'team', 'mọi', 'người', 'tôi', 'tao', 'mình', 'i', 'we', 'am', 'are', 'is', 'đang', 'vẫn', 'chờ', 'đợi', 'waiting', 'still',
+        ]);
+        const QUESTION_VOCAB = new Set([
+          'what', 'which', 'when', 'who', 'whom', 'whose', 'why', 'where', 'how', 'is', 'are', 'was', 'were', 'does', 'did',
+          "what's", "why's", "how's", "where's", "isn't", "didn't", "doesn't", 'gì', 'sao', 'chưa', 'không', 'ko', 'đâu',
+          'nào', 'bao', 'giờ', 'thế', 'vậy', 'à', 'hả', 'nhỉ', 'ai', 'lúc', 'khi', 'chỗ', 'bên', 'hôm', 'i', 'you', 'we', 'it', 'this', 'that', 'the', 'a', 'an',
+          'of', 'in', 'on', 'to', 'for', 'from', 'about', 'my', 'your', 'our', 'its', "it's", 'me', 'us', 'there', 'tôi',
+          'tao', 'mày', 'bạn', 'em', 'anh', 'chị', 'mình', 'mọi', 'người', 'team', 'của', 'cho', 'về', 'đó', 'này', 'kia',
+          'cái', 'là', 'bị', 'có', 'đã', 'đang', 'mà', 'thì', 'và', 'với', 'ở', 'trong', 'chứ', 'vừa', 'mới', 'lâu',
+          'quá', 'rồi', 'xong', 'báo', 'biết', 'thấy', 'bug', 'lỗi', 'ukit', 'gate', 'hook', 'happen', 'happened',
+          'happening', 'done', 'finished', 'blocked', 'blocking', 'failing', 'failed', 'slow', 'long', 'yet', 'still',
+        ]);
+        const QUESTION_ANYWHERE = new Set(['what', 'which', 'when', 'who', 'whom', 'whose', 'why', 'where', 'how', 'gì',
+          'sao', 'đâu', 'ai', "what's", "why's", "how's", "where's"]);
+        const QUESTION_FINAL = new Set(['chưa', 'không', 'ko', 'à', 'hả', 'nhỉ']);
+        const NAO_CLASSIFIER = new Set(['cái', 'bên', 'lúc', 'khi', 'chỗ', 'người', 'hôm', 'file', 'task']);
+        const INDEFINITE_TAIL = new Set(['đó', 'đấy', 'đây', 'cả', 'nữa']);
+        const VERB_LEAD = new Set(['báo', 'cho', 'có', 'xong', 'biết', 'thấy']);
+        const REQUEST_WORD = new Set(['nhé', 'nha', 'đi', 'luôn', 'now', 'have', 'get', 'please', 'hãy', 'giúp']);
+        // Every sentence must qualify on its own: a question in one sentence never vouches for another.
+        // The only other sentence shape allowed is a third-party report ("team báo về cho tôi").
+        const REPORT_SENTENCE = /^(?:team|mọi người|họ|nó|bên đó)(?: đã| vừa)? báo(?: về| lại)?(?: cho (?:tôi|tao|mình|anh|em|chị))?$/u;
+        const splitWords = (text) => text.split(/[^\p{L}\p{M}']+/u).map((w) => w.replace(/^'+|'+$/g, '')).filter(Boolean);
+        const words = splitWords(rawOwner);
+        const sentences = rawOwner.split(/(?<=[.!?\n…;,:])/u).map((c) => c.trim()).filter((c) => splitWords(c).length);
+        const sentenceOk = (sentence) => {
+          const sw = splitWords(sentence);
+          if (sw.every((w) => ACK_VOCAB.has(w))) return true;
+          if (REPORT_SENTENCE.test(sw.join(' '))) return true;
+          // gì/ai/đâu followed by đó/đấy/đây/cả/nữa is an indefinite pronoun ("something / someone"), not a
+          // question; a sentence containing a verb-capable word (báo/cho/có/xong/biết) anywhere must end in its own
+          // yes/no particle, so a leading pronoun ("bạn báo cho team …") cannot dodge the check.
+          // "nào" asks "which" only after a classifier (cái nào / lúc nào); after a verb phrase it urges action.
+          const interrogative = sw.some((w, i) => (QUESTION_ANYWHERE.has(w)
+            && !(['gì', 'ai', 'đâu'].includes(w) && INDEFINITE_TAIL.has(sw[i + 1])))
+            || (w === 'nào' && NAO_CLASSIFIER.has(sw[i - 1])));
+          const finalParticle = QUESTION_FINAL.has(sw[sw.length - 1]);
+          return sw.every((w) => QUESTION_VOCAB.has(w))
+            && !/^(?:how about|what about|what if|why not|why don'?t)\b/u.test(sw.join(' '))
+            && !sw.some((w) => REQUEST_WORD.has(w))
+            && (interrogative || finalParticle)
+            && (!sw.some((w) => VERB_LEAD.has(w)) || finalParticle);
+        };
+        const everySentenceOk = sentences.length > 0 && sentences.every(sentenceOk);
+        const ownOrder = !words.length
+          || words.length > 40
+          || /\d|[/\\]/.test(rawOwner)
+          || !everySentenceOk
+          || hasMutationOrder({ promptText: ownerText, commandText: '' })
+          || ordersPublication(ownerText);
+        if (!ownOrder) {
+          predecessorLink = await ledgerRuntime.checkpointPredecessorLink(projectRoot, payload, ownerText, previous, { interjection: true });
+        }
+      }
     } catch { predecessorLink = null; }
   }
   let taskInstanceId = continuingTask

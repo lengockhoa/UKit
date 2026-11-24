@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.23 - 2026-11-24
+
+Field fix: Stop gate `ledger-task-ownership-mismatch` after UKit itself switched the task id.
+
+- **An owner message with no new order keeps the work's evidence.** A question or acknowledgement sent while work is in flight ("bug gì của ukit đó", "ok cảm ơn, team đang chờ", "sao lâu vậy") still gets its own task id, but now records a single-hop predecessor link to the task that owns the live ledger. The Stop gate adopts that task's still-current evidence instead of demanding the same edit and verification again. Linking needs every sentence to positively match one shape over closed vocabularies: pure acknowledgement/waiting wording ("ok cảm ơn nhé, team đang chờ"), a real question with no request word ("bug gì của ukit đó", "đã xong chưa", "why is the gate blocking?"), or a third-party report ("team báo về cho tôi"). Any other word, digit or path, an acknowledgement followed by an order ("ok, now switch to pnpm"), a suggestion ("why not drop the cache?", "how about a gate for this hook?"), an elliptical order ("báo cho team nhé", "cho xong vậy"), an order sentence next to a question ("the gate for this hook. why?"), an indefinite pronoun mistaken for a question ("báo cho ai đó", "cho xong cái gì đó"), an urging particle ("báo cho team nào"), a bare approval ("yes") or a bare complaint ("still failing") keeps strict ownership: no link, previous evidence rejected. Adoption still goes through the existing predecessor reconciliation (a stale verdict adopts nothing; operation proofs never carry). Applies to Claude Code and omp (shared router hook); Codex has no prompt hook and is unchanged.
+- **Diagnostics stop calling adopted evidence foreign.** `rejected=ledger-task-ownership-mismatch` is no longer printed when the ledger was legitimately adopted from a linked predecessor.
+
 ## 3.5.22 - 2026-11-21
 
 Field-telemetry round 8.

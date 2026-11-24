@@ -1,0 +1,130 @@
+// 3.5.23 field fix (ledger-task-ownership-mismatch): evidence produced under one task must not be dropped
+// when UKit itself switches the task id mid-work. Two real paths re-keyed the ledger:
+//  (1) an owner message with no order of its own (question / complaint / note) sent while work is in flight;
+//  (2) the agent re-running route-task.mjs with its own paraphrase inside a hook-owned turn.
+// A genuinely new order still gets strict ownership (no evidence carried).
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { recordExecutionReceipt, readExecutionLedger, evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
+
+const ROOT = path.resolve('.');
+const HOOK = path.join(ROOT, 'template_project/.claude/hooks/skill-router.sh');
+const CLI = path.join(ROOT, 'template_project/.claude/ukit/index/route-task.mjs');
+const SID = 'interject-sess';
+let tmp; let n = 0;
+
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-interject-'));
+  fs.mkdirSync(path.join(tmp, '.claude/skills/debugging-toolkit'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, '.claude/skills/debugging-toolkit/SKILL.md'), '# d\n');
+  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit/runtime'), path.join(tmp, '.claude/ukit/runtime'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit/index'), path.join(tmp, '.claude/ukit/index'), { recursive: true });
+  fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 1;\n');
+});
+afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+const env = () => ({ ...process.env, CLAUDE_PROJECT_DIR: tmp, UKIT_HOOK_DEADLINE_MS: '20000', HOME: path.join(tmp, '.h'), USERPROFILE: path.join(tmp, '.h') });
+const state = () => JSON.parse(fs.readFileSync(path.join(tmp, '.claude/ukit/skill-router-state.json'), 'utf8'));
+const hook = (prompt) => { execFileSync(HOOK, [], { cwd: tmp, env: env(), input: JSON.stringify({ session_id: SID, prompt }), encoding: 'utf8' }); return state(); };
+const cli = (...a) => { execFileSync('node', [CLI, '--root', tmp, ...a], { cwd: tmp, env: env(), encoding: 'utf8' }); return state(); };
+const rec = (tool_name, tool_input, tool_response = {}) => recordExecutionReceipt({ projectRoot: tmp, harness: 'claude',
+  payload: { session_id: SID, tool_name, tool_input, tool_response, tool_use_id: `tu-${++n}` } });
+const gate = async () => evaluateCompletion({ state: state(), ledger: (await readExecutionLedger(tmp, { session_id: SID })) || {}, cwd: tmp });
+
+const doWork = async () => {
+  const s0 = hook('Fix the bug in src/a.js so a equals 2');
+  await rec('Read', { file_path: path.join(tmp, 'src/a.js') }, { file: { content: 'x' } });
+  fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 2;\n');
+  await rec('Edit', { file_path: path.join(tmp, 'src/a.js') }, { success: true });
+  await rec('Bash', { command: 'yarn vitest run tests/a.test.js' }, { stdout: 'Tests 1 passed (1)', stderr: '', exit_code: 0 });
+  expect((await gate()).missingEvidence).toEqual([]);
+  return s0;
+};
+
+describe('task id switches made by UKit keep the evidence already produced', () => {
+  it('an owner question mid-task links the live task: its evidence is adopted, not rejected', async () => {
+    const s0 = await doWork();
+    const s1 = hook('bug gì của ukit đó. team báo về cho tôi');
+    expect(s1.predecessor?.predecessorTaskInstanceId).toBe(s0.taskInstanceId);
+    const g = await gate();
+    expect(g.missingEvidence).not.toContain('write-evidence');
+    expect(g.missingEvidence).not.toContain('verification-evidence');
+    expect(g.diagnostics.rejectedEvidence).toEqual([]);
+  }, 60000);
+
+  it('a second order-free message chains to the task that still owns the ledger', async () => {
+    const s0 = await doWork();
+    hook('bug gì của ukit đó. team báo về cho tôi');
+    const s2 = hook('ok, cảm ơn nhé, team đang chờ');
+    expect(s2.predecessor?.predecessorTaskInstanceId).toBe(s0.taskInstanceId);
+    expect((await gate()).missingEvidence).not.toContain('write-evidence');
+  }, 60000);
+
+  it('a CLI refresh by target inside the hook-owned turn keeps the id and its evidence', async () => {
+    const s0 = await doWork();
+    const s1 = cli('--session-id', SID, '--target', 'src/a.js');
+    expect(s1.taskInstanceId).toBe(s0.taskInstanceId);
+    const g = await gate();
+    expect(g.missingEvidence).toEqual([]);
+    expect(g.diagnostics.rejectedEvidence).toEqual([]);
+  }, 60000);
+
+  it('a genuinely new owner order still gets strict ownership (no link, evidence rejected)', async () => {
+    await doWork();
+    const s1 = hook('Add a CSV export helper in src/b.js with tests');
+    expect(s1.predecessor).toBeUndefined();
+    const g = await gate();
+    expect(g.diagnostics.rejectedEvidence).toContain('ledger-task-ownership-mismatch');
+    expect(g.missingEvidence).toEqual(expect.arrayContaining(['write-evidence']));
+  }, 60000);
+
+  it('an owner publish/commit order is never treated as an interjection', async () => {
+    await doWork();
+    for (const prompt of ['push luôn đi', 'publish npm nhé']) {
+      expect(hook(prompt).predecessor, prompt).toBeUndefined();
+    }
+  }, 60000);
+
+  it('allowlist: any order verb (or an unrecognised message) keeps strict ownership', async () => {
+    for (const prompt of ['revert that change', 'undo it', 'rollback src/a.js', 'set a to 3', 'bump version',
+      'migrate the db', 'reset hard', 'also handle the null case', 'please also cover src/b.js',
+      'ok, now delete src/a.js', 'can you undo it?', 'team đang chờ bản mới', 'sửa lại giúp tôi nhé', 'xoá file đó đi',
+      // reviewer repros: ack + order, suggestion/request questions, verbs outside any list
+      'ok, now switch to pnpm', 'thanks, now drop the cache', 'okay bring back the old logic', 'ok tắt cache đi',
+      'ok gộp 2 file đó lại', 'why not just drop the cache?', 'can you switch to pnpm?', 'what if we lower the timeout to 5s?',
+      'doi sang pnpm duoc khong?', 'thay bằng lodash được không?', 'sao không dùng pnpm luôn?', 'pnpm instead',
+      'where is the bug? src/b.js needs a guard',
+      // round-2 repros: unlisted verbs hiding behind a particle or a wh-lead (closed vocabulary rejects them)
+      'dọn cache vậy', 'đặt timeout là 5s vậy', 'ok tách file đó ra vậy', 'à ghi đè config cũ',
+      'why is the cache still there ditch it', 'chọn cái nào nhanh hơn', 'vẫn còn lỗi', 'still failing',
+      // round-3 repros: elliptical orders built only from known words (need a positive ack/question mode)
+      'có gate cho hook này nhé', 'báo cho team nhé', 'xong cái hook đó nhé', 'cho xong nhé', 'have it done now',
+      'the gate for this hook', 'ok, a hook for the gate',
+      // round-4 repros: "vậy"-final orders, an order sentence vouched for by a question sentence, bare approval
+      'báo cho team biết vậy', 'có gate cho hook này vậy', 'cho xong vậy', 'the gate for this hook. why?',
+      'cho team biết, ai biết gì không', 'yes', 'ok được',
+      // round-5 repros: indefinite gì đó / ai đó / đâu đó is not a question word
+      'báo cho team biết gì đó', 'báo cho ai đó', 'có gate cho hook gì đó', 'có cái gì đó cho hook này',
+      'cho xong cái gì đó',
+      // round-6 repros: urging "nào", and a leading pronoun before a verb-capable word
+      'báo cho team nào', 'bạn báo cho team nào', 'có gate cho hook này nào', 'xong rồi thì báo cho tôi nào',
+      'cho xong nào', 'sao bạn không báo cho team',
+      // round-7: English suggestion forms
+      'how about a gate for this hook?', 'what about a gate for it?', 'ok, how about a gate for this hook?', 'how about it?']) {
+      await doWork(); // fresh live task each time, so every prompt is judged against a ledger it could link to
+      expect(hook(prompt).predecessor, prompt).toBeUndefined();
+      expect((await gate()).diagnostics.rejectedEvidence, prompt).toContain('ledger-task-ownership-mismatch');
+    }
+  }, 120000);
+
+  it('allowlist: plain questions and acknowledgements link the live task', async () => {
+    const s0 = await doWork();
+    for (const prompt of ['sao lâu vậy', 'đã xong chưa', 'why is the gate blocking?', 'thanks', 'đúng rồi']) {
+      expect(hook(prompt).predecessor?.predecessorTaskInstanceId, prompt).toBe(s0.taskInstanceId);
+    }
+  }, 120000);
+});
