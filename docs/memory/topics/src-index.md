@@ -1,7 +1,7 @@
 # Topic: src/index
-<!-- ukit-topic dir=src/index fingerprint=d7d8e93174e56aa8792629e5514b92d734ce1495 files=24 -->
+<!-- ukit-topic dir=src/index fingerprint=ecbcff847d7f78dae7f16ed7b3630749c6852834 files=24 -->
 
-Generated skeleton for `src/index` (24 files, built 2026-11-18). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/index` (24 files, built 2026-11-21). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/index/routeResolver.js`: routeResolver.js — shared route resolver (C84 TASK-004, BL-006). One resolver computes the rich route fields for both router surfaces: the in-process canonical path (taskRouting.js → this...
@@ -42,7 +42,7 @@ Generated skeleton for `src/index` (24 files, built 2026-11-18). Facts below com
 - mirror: `src/index/semanticLane.js` -> `template_project/.claude/ukit/index/lib/semantic-lane.mjs`
 - mirror: `src/index/taskRouting.js` -> `template_project/.claude/ukit/index/route-task.mjs`
 - mirror: `src/index/verificationPlan.js` -> `template_project/.claude/ukit/index/lib/index-core.mjs`
-- tests (59): `tests/audit/codeintel.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/testHealth.test.js`, `tests/cli/indexTools.test.js`, `tests/cli/installCommand.test.js`, `tests/cli/metricsCommand.test.js`, `tests/consistency/advisorReleaseDocs.test.js`, ...
+- tests (60): `tests/audit/codeintel.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/testHealth.test.js`, `tests/cli/indexTools.test.js`, `tests/cli/installCommand.test.js`, `tests/cli/metricsCommand.test.js`, `tests/consistency/advisorReleaseDocs.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...

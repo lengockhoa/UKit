@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.24 - 2026-11-24
+
+- **A bare approval no longer links the live task.** A message made only of approval words and pronouns ("ok", "ừ", "vâng ạ", "ok nhé") may be answering a proposal of new scope, so it now keeps strict ownership (no predecessor link, previous evidence rejected) instead of adopting the running task's evidence. The check covers the whole message, so an approval followed by thanks or waiting content ("ok, cảm ơn nhé, team đang chờ") still links as in 3.5.23.
+
 ## 3.5.23 - 2026-11-24
 
 Field fix: Stop gate `ledger-task-ownership-mismatch` after UKit itself switched the task id.

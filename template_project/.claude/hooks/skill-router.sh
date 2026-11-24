@@ -5599,7 +5599,7 @@ function applyTaskSemantics(contract, semantic) {
       // already produced is not dropped as ledger-task-ownership-mismatch. EVERY sentence must positively
       // match one shape over CLOSED vocabularies (any other word, digit or path keeps strict ownership, so no
       // verb list has to be complete): (a) ACK — only acknowledgement / waiting words ("ok cảm ơn nhé, team
-      // đang chờ"; no yes/được, so approving new scope never links); (b) QUESTION — a real interrogative
+      // đang chờ"; a bare "ok"/"ừ"/"vâng" or yes/được never links, so approving new scope never does); (b) QUESTION — a real interrogative
       // (gì/sao/đâu/ai/wh-word, "cái nào", or a sentence-final chưa/không/à/hả/nhỉ) with no request word (nhé/nha/đi/
       // luôn/now/have/get); (c) a third-party report ("team báo về cho tôi"). A question in one sentence never
       // vouches for another, so "the gate for this hook. why?" or "báo cho team biết vậy" never link.
@@ -5626,6 +5626,8 @@ function applyTaskSemantics(contract, semantic) {
           'sao', 'đâu', 'ai', "what's", "why's", "how's", "where's"]);
         const QUESTION_FINAL = new Set(['chưa', 'không', 'ko', 'à', 'hả', 'nhỉ']);
         const NAO_CLASSIFIER = new Set(['cái', 'bên', 'lúc', 'khi', 'chỗ', 'người', 'hôm', 'file', 'task']);
+        const BARE_APPROVAL = new Set(['ok', 'okay', 'oke', 'ừ', 'ừm', 'vâng', 'dạ', 'alright', 'nhé', 'nha', 'ạ',
+          'i', 'we', 'you', 'bạn', 'em', 'anh', 'chị', 'mày', 'tôi', 'tao', 'mình']);
         const INDEFINITE_TAIL = new Set(['đó', 'đấy', 'đây', 'cả', 'nữa']);
         const VERB_LEAD = new Set(['báo', 'cho', 'có', 'xong', 'biết', 'thấy']);
         const REQUEST_WORD = new Set(['nhé', 'nha', 'đi', 'luôn', 'now', 'have', 'get', 'please', 'hãy', 'giúp']);
@@ -5653,7 +5655,10 @@ function applyTaskSemantics(contract, semantic) {
             && (interrogative || finalParticle)
             && (!sw.some((w) => VERB_LEAD.has(w)) || finalParticle);
         };
-        const everySentenceOk = sentences.length > 0 && sentences.every(sentenceOk);
+        // A message that is only a bare approval ("ok", "ừ", "vâng ạ") may be answering a proposal of NEW
+        // scope, so it never links; thanks / agreement / waiting content elsewhere in the message is required.
+        const bareApproval = words.every((w) => BARE_APPROVAL.has(w));
+        const everySentenceOk = !bareApproval && sentences.length > 0 && sentences.every(sentenceOk);
         const ownOrder = !words.length
           || words.length > 40
           || /\d|[/\\]/.test(rawOwner)

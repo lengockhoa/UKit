@@ -1,7 +1,7 @@
 # Topic: src/core/compact
-<!-- ukit-topic dir=src/core/compact fingerprint=f631e26a1fa81ea27a5a3ea6d60f721614d291e7 files=3 -->
+<!-- ukit-topic dir=src/core/compact fingerprint=6bc147759c9731107a4dc05c1c17bc72d6c2af92 files=3 -->
 
-Generated skeleton for `src/core/compact` (3 files, built 2026-11-19). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/compact`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/compact` (3 files, built 2026-11-21). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/compact`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - No header comments found in the key files.
@@ -14,7 +14,7 @@ Generated skeleton for `src/core/compact` (3 files, built 2026-11-19). Facts bel
 ## Entry points (imported from outside the module)
 - `src/core/compact/threshold.js` used by `src/core/memory/retrieval.js`, `src/core/status.js`, `tests/core/compactRuntimeParity.test.js` (+2)
 - `src/core/compact/index.js` used by `src/core/memory/retrieval.js`, `src/core/output/index.js`, `tests/audit/handoffContracts.test.js` (+1)
-- `src/core/compact/contextBudget.js` used by `src/core/runtimeConfig.js`, `src/render/buildVariables.js`, `tests/audit/handoffContracts.test.js` (+1)
+- `src/core/compact/contextBudget.js` used by `src/core/runtimeConfig.js`, `src/render/buildVariables.js`, `tests/audit/handoffContracts.test.js` (+2)
 
 ## Mirrors and tests
 - mirror: `src/core/compact/threshold.js` -> `template_project/.claude/ukit/runtime/compact-threshold.mjs`

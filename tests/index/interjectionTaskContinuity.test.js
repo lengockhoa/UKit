@@ -106,7 +106,7 @@ describe('task id switches made by UKit keep the evidence already produced', () 
       'the gate for this hook', 'ok, a hook for the gate',
       // round-4 repros: "vậy"-final orders, an order sentence vouched for by a question sentence, bare approval
       'báo cho team biết vậy', 'có gate cho hook này vậy', 'cho xong vậy', 'the gate for this hook. why?',
-      'cho team biết, ai biết gì không', 'yes', 'ok được',
+      'cho team biết, ai biết gì không', 'yes', 'ok được', 'ok', 'ừ', 'vâng ạ', 'ok nhé',
       // round-5 repros: indefinite gì đó / ai đó / đâu đó is not a question word
       'báo cho team biết gì đó', 'báo cho ai đó', 'có gate cho hook gì đó', 'có cái gì đó cho hook này',
       'cho xong cái gì đó',
