@@ -106,6 +106,17 @@ describe('/ukit:sol-review router + completion integration (fixture)', () => {
   }, 60000);
 });
 
+describe('Sol advisor hint in the router output (fixture)', () => {
+  const run = (prompt, extraEnv = {}) => execFileSync(HOOK, [], { cwd: tmp, env: { ...env(), ...extraEnv }, input: JSON.stringify({ session_id: SID, hook_event_name: 'UserPromptSubmit', prompt }), encoding: 'utf8' });
+  it('non-trivial prompts get one advisor line; trivial prompts and the advisor child get none', () => {
+    const big = run('Refactor the authentication middleware across src/auth and migrate the session store to Redis, then fix the race in token refresh');
+    expect(big.match(/\[ukit-skill-router\] Sol: /g) || []).toHaveLength(1);
+    expect(big).toContain('sol-review.mjs advise');
+    expect(run('fix typo in README')).not.toContain('[ukit-skill-router] Sol: ');
+    expect(run('Refactor the authentication middleware across src/auth and migrate the session store to Redis, then fix the race in token refresh', { UKIT_SOL_ADVISOR: '1' })).not.toContain('[ukit-skill-router] Sol: ');
+  }, 60000);
+});
+
 describe('/ukit:sol-review through the shipped settings.json chain (fixture)', () => {
   const runChain = (extraEnv, payloadExtra = {}) => {
     fs.cpSync(path.join(ROOT, 'template_project/.claude/hooks'), path.join(tmp, '.claude/hooks'), { recursive: true });

@@ -2,6 +2,31 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.27 - 2026-11-26
+
+Sol becomes a continuous engineering advisor for the agent, not only a gate-time reviewer.
+
+- **`sol-review.mjs advise` (same entry point, no new command, no gate).** The agent can ask Sol for an independent cross-check at any stage: understanding, planning, implementation, debugging, testing, review, completion. It works on Claude Code, Codex and omp wherever the Codex CLI is installed, through the same `codex exec --sandbox read-only` lane, alias, auth and provider.
+- **Grounded in the user's own words.** Each call rebuilds context from existing UKit stores:
+  - this session's prompts verbatim from the mission journal (original plus later prompts, budgeted);
+  - restrictions and decisions;
+  - project rules;
+  - the diff;
+  - files, evidence and plan supplied by the agent;
+  - Sol's earlier findings.
+
+  Every section is scanned for secrets before it is sent; direct repository access is opt-in (`advisor.repoAccess`). The new system prompt treats the agent's question as an interpretation to verify, separates confirmed findings from hypotheses, and stays quiet ("on-track") when the work is fine. It does not invent requirements or expand scope.
+- **No noise, no loops.** Learned from the Oh My Pi advisor (MIT), re-implemented:
+  - a deterministic emission guard that drops contentless notes;
+  - a per-task finding ledger: a finding is repeated only on escalation, and `--resolve` / `--dismiss` outcomes are fed back;
+  - a per-call budget for non-critical items;
+  - the cached answer for an unchanged question and state, with no model call;
+  - one live call per session (claimed under a lock), a per-task attempt budget that counts failed calls, a stop after 3 consecutive failures, and recursion refused.
+- **Graceful failure.** Timeout, quota, auth, an unavailable model, the context limit, a connection error, a missing CLI and malformed output each return `failed` with a redacted reason, never approval. Owner STOP refuses a new call and cancels a running one, and late advice is discarded.
+- **`/ukit:sol-review` plan/final reviews now include the user's prompts** and judge against them.
+- **Agents are told when to call Sol.** A new always-loaded rule section "Sol Advisor (cross-check)" is added, plus one router line per non-trivial prompt. Simple tasks and formality calls are excluded.
+- Config: `solReview.advisor` (`enabled`, `timeoutMs`, `maxCallsPerTask`, `maxNotes`, `repoAccess`, `effort`).
+
 ## 3.5.26 - 2026-11-26
 
 Test engineering standard: tests are designed for how they will run, in every engine.

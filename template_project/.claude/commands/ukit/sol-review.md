@@ -24,6 +24,9 @@ Goal: $ARGUMENTS
    - `CẦN SỬA` / `CHƯA ĐỦ BẰNG CHỨNG` → fix or add evidence, verify, review again. Any change to the diff after `ĐẠT` invalidates it.
 6. Status/cancel: `node .claude/ukit/runtime/sol-review.mjs status|cancel --session <session_id>`.
 
+## Advisor mode (always available — no activation, no gate)
+Outside this owner-activated mode, Sol is also the primary agent's continuous cross-checker on every host with the Codex CLI (Claude Code, Codex, omp): `node .claude/ukit/runtime/sol-review.mjs advise --stage <stage> --question "<q>"`. Sol reads the user's own prompts from the mission journal, the project rules, task state, the diff and prior findings, and answers advice/minor/concern/critical items (or a one-line "on-track"). It is read-only, advisory and never approval; plan/final reviews of this mode also receive the user's prompts. Details: the "Sol advisor" section of CLAUDE.md/AGENTS.md.
+
 ## Rules
 - A reviewer error, timeout, quota or route failure is **never** approval. Retry within the normal limits; if it persists, report it as a blocker with the verbatim reason and keep the work.
 - Malformed, late or stale verdicts are rejected by the runner — do not hand-edit the state file.

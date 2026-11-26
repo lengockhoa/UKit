@@ -107,6 +107,13 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 <!-- RULE: SUBAG-01 -->
 - Direct execution is default for trivial/simple work; delegate only on real context shrink or parallel gains. Never ask users to name agents or agent commands.
 
+## Sol Advisor (cross-check)
+- Sol (Codex CLI, read-only, alias `solReview.reviewerModel`) is your independent advisor for the whole task — understanding, planning, implementation, debugging, testing, review, completion. Call it via Bash when an independent look would raise quality: `node .claude/ukit/runtime/sol-review.mjs advise --stage <understanding|planning|implementation|debugging|testing|completion|review> --question "<specific question>" [--file <path>]... [--evidence-file <test output>]`.
+- Good moments: unsure what the user really asked · choosing between approaches or a non-obvious technical decision · before or after a significant/risky change · a suspected bug, a debugging attempt that failed twice, an unexpected test result or regression · checking for missed requirements in a long or changed prompt · a quick review of what you just wrote · **before claiming a non-trivial task complete**. Skip trivial/simple tasks and never call it as a formality, on every tool call, or again with an unchanged question and state (it returns the cached answer).
+- Sol sees the user's own prompts (original + later, verbatim from the mission journal), project rules, task state, the diff and its prior findings — ask the real question, do not paste the transcript. Secrets/sensitive files are withheld automatically.
+- Weigh the advice against the user's prompts; you stay responsible and never obey blindly or expand scope. Record outcomes on the next call: `--resolve F-xxxxxxxx` (fixed) or `--dismiss F-xxxxxxxx --note "<why>"`. Critical findings must be fixed or explicitly reasoned away before completion.
+- Advisory only: no gate, never approval. `unavailable` (timeout, quota, auth, no Codex CLI) → continue with your own verification and mention the gap if it matters. Owner STOP wins. Sol never edits, commits or publishes.
+
 ## Adaptive Autonomy
 <!-- RULE: AUTO-01 -->
 - `autonomy.level` in `.ukit/storage/config.json`: `conservative` | `balanced` (default) | `free-run` | `vibecode` (one prompt to a finished result; stops only on completion evidence, a genuine blocker, or a dangerous-command decision).

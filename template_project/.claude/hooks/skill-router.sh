@@ -6474,6 +6474,13 @@ function applyTaskSemantics(contract, semantic) {
   if (!payload.tool_name && promptText && routingContext.taskType !== 'trivial') {
     await writePlaybookLines(routeSummary);
   }
+  // Sol advisor availability: one line per non-trivial user prompt (never per tool call), so the primary agent
+  // remembers it can get an independent cross-check grounded in the user's own words. Advisory, no gate.
+  if (!payload.tool_name && promptText && routingContext.taskType === 'non-trivial'
+    && runtimeConfig?.solReview?.enabled !== false && runtimeConfig?.solReview?.advisor?.enabled !== false
+    && process.env.UKIT_SOL_ADVISOR !== '1') {
+    process.stdout.write('[ukit-skill-router] Sol: independent cross-check available when useful (unclear intent, design choice, failed debug, risky change, before claiming done) — node .claude/ukit/runtime/sol-review.mjs advise --stage <stage> --question "<q>"\n');
+  }
     if (
       routeSummary.helperHint
       && !routeSummary.nextActionCommand

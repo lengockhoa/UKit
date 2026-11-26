@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=0c4c5b50f9a6c6b523332597f4e4b19c22c91f12 files=71 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=53557d458cbf516e488399638b83022ff1223265 files=71 -->
 
 Generated skeleton for `template_project/.claude/ukit/runtime` (71 files, built 2026-11-26). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 

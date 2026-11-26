@@ -647,6 +647,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       effort: 'high',
       timeoutMs: 600_000,
       plugin: { autoInstall: true },
+      advisor: { enabled: true, timeoutMs: 300_000, maxCallsPerTask: 40, maxNotes: 4, repoAccess: false },
     },
     subagents: {
       enabled: true,
@@ -1349,6 +1350,19 @@ export function validateRuntimeConfig(config) {
         errors.push('solReview.plugin must be an object.');
       } else {
         pushBooleanError(errors, config.solReview.plugin.autoInstall, 'solReview.plugin.autoInstall');
+      }
+      const adv = config.solReview.advisor;
+      if (adv !== undefined) {
+        if (!isPlainObject(adv)) {
+          errors.push('solReview.advisor must be an object.');
+        } else {
+          if (adv.enabled !== undefined) pushBooleanError(errors, adv.enabled, 'solReview.advisor.enabled');
+          if (adv.repoAccess !== undefined) pushBooleanError(errors, adv.repoAccess, 'solReview.advisor.repoAccess');
+          for (const k of ['timeoutMs', 'maxCallsPerTask', 'maxNotes']) {
+            if (adv[k] !== undefined) pushPositiveNumberError(errors, adv[k], `solReview.advisor.${k}`);
+          }
+          if (adv.effort !== undefined) pushNonEmptyStringError(errors, adv.effort, 'solReview.advisor.effort');
+        }
       }
     }
   }
