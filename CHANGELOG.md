@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.28 - 2026-11-26
+
+- Sol advisor: hosts without a session id (Codex via `ukit mission capture`, omp) now ground advice in the session that journaled the latest prompt — its original request plus every later prompt — instead of the mission's last 12 prompts across sessions.
+- Sol advisor ledger lock no longer fails open: a held lock refuses the call as `busy` (never two concurrent claims), a stale lock from a crashed holder is stolen atomically, and owner-STOP cancel still kills the running child when the ledger is locked.
+
 ## 3.5.27 - 2026-11-26
 
 Sol becomes a continuous engineering advisor for the agent, not only a gate-time reviewer.

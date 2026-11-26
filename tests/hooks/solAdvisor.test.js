@@ -102,6 +102,18 @@ describe('fixture: grounding in the user\'s own words', () => {
     expect(Buffer.byteLength(text)).toBeLessThan(16000);
   });
 
+  it('no host session id (Codex capture / omp): the latest-prompt session is the goal, older sessions are not', async () => {
+    await say('Old session goal: rewrite the logger.', 'old-sess');
+    await say('Codex goal: add retry to the HTTP client.', 'codex');
+    await say('Also cap retries at 3.', 'codex');
+    await adv.runAdvise({ projectRoot: tmp, sessionId: undefined, stage: 'planning', question: 'Plan ok?', ownerStop: () => false });
+    const input = calls()[0].input;
+    expect(input).toContain('add retry to the HTTP client');
+    expect(input).toContain('cap retries at 3');
+    expect(input).not.toContain('rewrite the logger');
+    expect(input).toMatch(/P-2 ORIGINAL/);
+  });
+
   it('no journal yet: says so instead of inventing a goal', async () => {
     await ask();
     expect(calls()[0].input).toMatch(/no user prompts journaled/);
@@ -187,6 +199,18 @@ describe('fixture: anti-loop and bounds', () => {
     fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ advisor: { session: { findings: [], calls: [{ id: 'adv-x', status: 'running', pid: null, at: new Date().toISOString() }] } } }));
     expect((await ask()).status).toBe('busy');
     expect(calls()).toHaveLength(0);
+  });
+
+  it('ledger lock: a held lock refuses as busy (never runs unlocked); a stale lock is stolen', async () => {
+    const d = path.join(tmp, '.ukit/storage/sol-review/advisor'); fs.mkdirSync(d, { recursive: true });
+    const lock = path.join(d, `${SID}.json.lock`);
+    fs.writeFileSync(lock, '');
+    process.env.UKIT_SOL_ADVISOR_LOCK_WAIT_MS = '300';
+    expect(await ask()).toMatchObject({ status: 'busy', reason: expect.stringMatching(/locked/) });
+    expect(calls()).toHaveLength(0);
+    const old = new Date(Date.now() - 60000); fs.utimesSync(lock, old, old);
+    expect((await ask()).status).toBe('done');
+    expect(fs.existsSync(lock)).toBe(false);
   });
 
   it('a second concurrent call for the same session is refused as busy', async () => {

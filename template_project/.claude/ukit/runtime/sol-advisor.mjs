@@ -162,7 +162,13 @@ async function missionContext(projectRoot, sessionId) {
     // falls back to the mission's most recent prompts.
     const all = journal.listPrompts(projectRoot, mid, { origin: 'user' });
     const key = String(sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
-    const mine = all.filter((p) => p.sessionKey === key);
+    let mine = all.filter((p) => p.sessionKey === key);
+    // No host session id (Codex captures under 'codex'; omp exports none): the session that journaled the latest
+    // prompt is the live one, so its prompts — from its first (original request) on — are the goal.
+    if (!mine.length && key === 'default' && all.length) {
+      const lastKey = all[all.length - 1].sessionKey;
+      if (lastKey) mine = all.filter((p) => p.sessionKey === lastKey);
+    }
     out.prompts = (mine.length ? mine : all.slice(-12)).map((p) => (scrub(String(p.text || '')) ? p : { ...p, text: '[prompt withheld: sensitive content detected]' }));
     out.promptScope = mine.length ? 'session' : 'mission-recent';
     const last = out.prompts[out.prompts.length - 1];
@@ -311,22 +317,35 @@ function readState(root, sid) {
   try { const st = JSON.parse(fs.readFileSync(stateFile(root, sid), 'utf8')); if (st && typeof st === 'object') return st; } catch { /* none */ }
   return null;
 }
-// Cross-process lock around read-modify-write (O_EXCL lockfile; stale after 10s; fail-open after ~3s).
+// Cross-process lock around read-modify-write (O_EXCL lockfile). Holders keep it for milliseconds; a lock left by a
+// crashed holder is stolen once older than LOCK_STALE_MS (atomic rename, so only one waiter steals it). Never runs
+// fn unlocked: past LOCK_WAIT_MS it throws 'advisor-lock-timeout' and the caller refuses (busy) instead.
+const LOCK_STALE_MS = 10000;
+const lockWaitMs = () => { const v = Number(process.env.UKIT_SOL_ADVISOR_LOCK_WAIT_MS); return Number.isFinite(v) && v > 0 ? v : LOCK_STALE_MS + 2000; };
 function withLock(file, fn) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const lock = `${file}.lock`; const until = Date.now() + 3000; let held = false;
-  while (!held) {
-    try { fs.closeSync(fs.openSync(lock, 'wx')); held = true; } catch {
-      try { if (Date.now() - fs.statSync(lock).mtimeMs > 10000) { fs.rmSync(lock, { force: true }); continue; } } catch { continue; }
-      if (Date.now() > until) break;
+  const lock = `${file}.lock`; const until = Date.now() + lockWaitMs();
+  for (;;) {
+    try { fs.closeSync(fs.openSync(lock, 'wx')); break; } catch {
+      try {
+        if (Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) {
+          const grave = `${lock}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.stale`;
+          fs.renameSync(lock, grave); fs.rmSync(grave, { force: true }); continue;
+        }
+      } catch { continue; }
+      if (Date.now() > until) throw Object.assign(new Error('advisor-lock-timeout'), { code: 'ADVISOR_LOCK_TIMEOUT' });
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
-  try { return fn(); } finally { if (held) { try { fs.rmSync(lock, { force: true }); } catch { /* ignore */ } } }
+  try { return fn(); } finally { try { fs.rmSync(lock, { force: true }); } catch { /* ignore */ } }
 }
 function mutate(root, sid, fn) {
   return withLock(stateFile(root, sid), () => mutateUnlocked(root, sid, fn));
 }
+// Best-effort writers (findings status, call status, cancel): a lock timeout skips the write instead of throwing.
+const tryMutate = (root, sid, fn, fallback) => {
+  try { return mutate(root, sid, fn); } catch (e) { if (e?.code === 'ADVISOR_LOCK_TIMEOUT') return fallback; throw e; }
+};
 function mutateUnlocked(root, sid, fn) {
   const st = readState(root, sid) || { schema: ADVISOR_SCHEMA_ID, sessionId: sid };
   st.advisor = st.advisor && typeof st.advisor === 'object' ? st.advisor : {};
@@ -341,12 +360,12 @@ const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e)
 
 export function markFindings(root, sid, taskKey, ids, status, note = '') {
   if (!ids?.length) return 0;
-  return mutate(root, sid, (st) => {
+  return tryMutate(root, sid, (st) => {
     const l = st.advisor[taskKey]; if (!l) return 0;
     let n = 0;
     for (const f of l.findings || []) if (ids.includes(f.id) && f.status !== status) { f.status = status; if (note) f.note = clipBytes(note, 300); f.at = new Date().toISOString(); n++; }
     return n;
-  });
+  }, 0);
 }
 
 // ---------- render ----------
@@ -419,7 +438,8 @@ export async function runAdvise({
   // Claim the slot atomically: re-check busy, the per-task attempt budget (every model call counts, failed ones
   // too) and a consecutive-failure cap, then record the running call — all under the ledger lock.
   const callId = `adv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-  const refusal = mutate(projectRoot, sid, (st) => {
+  let refusal;
+  try { refusal = mutate(projectRoot, sid, (st) => {
     const l = st.advisor[taskKey] || (st.advisor[taskKey] = { findings: [], calls: [], missionId: ctx.missionId });
     const other = liveCall(l.calls);
     if (other) return { ...base, status: 'busy', reason: `advisor call ${other.id} still running for this session — wait for it, do not start a duplicate` };
@@ -435,9 +455,12 @@ export async function runAdvise({
     l.calls.push({ id: callId, stage, question: clipBytes(String(question), 2000), requestHash, at: new Date().toISOString(), status: 'running', pid: null, bytes: ctx.bytes });
     if (l.calls.length > 60) l.calls = l.calls.slice(-60);
     return null;
-  });
+  }); } catch (e) {
+    if (e?.code !== 'ADVISOR_LOCK_TIMEOUT') throw e;
+    return { ...base, status: 'busy', reason: 'advisor ledger is locked by another call — retry shortly, do not start a duplicate' };
+  }
   if (refusal) return refusal;
-  const setCall = (patch) => mutate(projectRoot, sid, (st) => { const c = st.advisor[taskKey]?.calls.find((x) => x.id === callId); if (c) Object.assign(c, patch); });
+  const setCall = (patch) => tryMutate(projectRoot, sid, (st) => { const c = st.advisor[taskKey]?.calls.find((x) => x.id === callId); if (c) Object.assign(c, patch); });
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-sol-adv-'));
   const started = Date.now();
@@ -487,8 +510,9 @@ export async function runAdvise({
     const { items, dropped } = guardItems(out.items, ledger0.findings, { maxNotes: cfg.maxNotes });
     const assessment = items.length === 0 && out.assessment !== 'on-track' && out.items.length > 0 ? 'on-track' : out.assessment;
     const result = { assessment, summary: clipBytes(out.summary, 2000), items, dropped };
-    mutate(projectRoot, sid, (st) => {
-      const l = st.advisor[taskKey];
+    // The advice is already valid; a lock timeout only skips the ledger update (the call's pid is dead, so it is not busy).
+    tryMutate(projectRoot, sid, (st) => {
+      const l = st.advisor[taskKey]; if (!l) return;
       const c = l.calls.find((x) => x.id === callId);
       if (c) Object.assign(c, { status: 'done', ms, assessment, summary: clipBytes(out.summary, 400), result });
       for (const it of items) {
@@ -512,7 +536,7 @@ export async function runAdvise({
 export function cancelAdvisor(projectRoot, sessionId, reason = 'cancelled') {
   let n = 0;
   if (!readState(projectRoot, sessionId)?.advisor) return 0;
-  mutate(projectRoot, sessionId, (st) => {
+  const killed = tryMutate(projectRoot, sessionId, (st) => {
     for (const l of Object.values(st.advisor)) {
       for (const c of l.calls || []) {
         if (c.status !== 'running') continue;
@@ -520,6 +544,12 @@ export function cancelAdvisor(projectRoot, sessionId, reason = 'cancelled') {
         c.status = 'cancelled'; c.reason = reason; n++;
       }
     }
-  });
+    return true;
+  }, false);
+  if (!killed) { // ledger locked: still stop the running children (owner STOP must win), status catches up later
+    for (const l of Object.values(readState(projectRoot, sessionId)?.advisor || {})) {
+      for (const c of l.calls || []) if (c.status === 'running' && c.pid && pidAlive(c.pid)) { try { process.kill(c.pid, 'SIGTERM'); n++; } catch { /* gone */ } }
+    }
+  }
   return n;
 }
