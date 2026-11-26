@@ -4766,6 +4766,33 @@ function applyTaskSemantics(contract, semantic) {
     ? null
     : String(sessionCandidate).trim() || null;
 
+  // /ukit:sol-review (3.5.25). The typed line reaches UserPromptSubmit BEFORE the command expands; it must create
+  // no task, ownership or obligation there — preflight runs at UserPromptExpansion (sol-review-gate.mjs, earlier in
+  // the same chain) and only a passed preflight lets this router route the goal. Anchored at the start of the
+  // owner's prompt: a quoted/embedded mention is ordinary text and routes normally.
+  const SOL_REVIEW_LINE = /^\s*\/(?:ukit:)?sol-review(?:\s|$)/;
+  const solReviewExpansion = payload.hook_event_name === 'UserPromptExpansion'
+    && payload.expansion_type === 'slash_command'
+    && /^(?:ukit:)?sol-review$/.test(String(payload.command_name || ''));
+  if (!payload.tool_name && !solReviewExpansion && payload.hook_event_name !== 'UserPromptExpansion'
+    && SOL_REVIEW_LINE.test(String(payload.prompt ?? ''))) process.exit(0);
+  if (solReviewExpansion) {
+    const goal = String(payload.command_args ?? '').trim();
+    // No goal = bind to the live task (the gate already did, keeping its evidence); nothing to route.
+    if (!goal) process.exit(0);
+    payload = { ...payload, prompt: goal };
+  }
+  async function bindSolReview(persisted) {
+    if (!solReviewExpansion || !sessionId) return;
+    try {
+      const sol = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'sol-review.mjs')).href);
+      const taskId = persisted?.taskInstanceId;
+      if (taskId) await sol.bindActivation(projectRoot, { sessionId, taskInstanceId: taskId });
+    } catch (error) {
+      process.stderr.write(`[ukit-skill-router] sol-review bind failed: ${String(error?.message || error).slice(0, 160)}\n`);
+    }
+  }
+
   // Compare the observed session route under the lock before ordinary writes.
   // Handoff writes use their separate authority-locked commit protocol.
   const sessionRoutePath = sessionId && path.join(projectRoot, '.ukit/storage/cache/route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`);
@@ -6269,6 +6296,7 @@ function applyTaskSemantics(contract, semantic) {
 
     await ensureDir(statePath);
     const persistedReused = await persistRouteState(JSON.stringify(reusedState));
+    await bindSolReview(persistedReused || reusedState);
     await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
       routingContext: reusedState.routingContext || {},
       routeSummary: rescuedRouteSummary || {},
@@ -6409,6 +6437,7 @@ function applyTaskSemantics(contract, semantic) {
     routeSummary: compactRouteSummary(routeSummary),
   };
   const persistedRouteState = await persistRouteState(JSON.stringify(sharedState));
+  await bindSolReview(persistedRouteState || sharedState);
   await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
     routingContext,
     routeSummary,

@@ -35,6 +35,9 @@ export default defineConfig({
       // test teardown removing its temp project then races them (ENOTEMPTY). Off for the suite;
       // tests of the trigger itself delete it from the child env they spawn.
       UKIT_SELF_IMPROVE: '0',
+      // `ukit install` auto-installs the Codex plugin via the real `claude` CLI; keep every
+      // install-driving test from spawning it (codexPlugin tests inject a fake spawn).
+      UKIT_CODEX_PLUGIN: 'off',
     },
     // P0 test isolation: every worker gets a throwaway HOME (tests/helpers/testHomeIsolation.mjs)
     // so installer/pipeline tests can never seed the developer's real ~/.ukit.

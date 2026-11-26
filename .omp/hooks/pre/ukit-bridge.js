@@ -50,6 +50,7 @@ export const HOOK_EVENT_MAP = {
   tool_call: {
     'Read|Grep|Glob': ['sensitive-data-guard.mjs'],
     'Edit|Write': [
+      'sol-review-gate.mjs',
       'protect-files.sh',
       'stale-spec-guard.sh',
       'pre-edit-backup.sh',
@@ -61,7 +62,7 @@ export const HOOK_EVENT_MAP = {
     // Delegation + multi-file mutation tools. The create-scope guard applies (the delegation gate is
     // Claude Code-only and no-ops here: omp has no verifiable worker identity): it denies
     // implementation-capable subagents / source writes while a handoff-create session is live.
-    'MultiEdit|NotebookEdit|Agent|Task': ['delegation-gate.mjs', 'handoff-model-guard.sh'],
+    'MultiEdit|NotebookEdit|Agent|Task': ['sol-review-gate.mjs', 'delegation-gate.mjs', 'handoff-model-guard.sh'],
     Bash: [
       'auto-allow-bash.sh',
       'block-dangerous.mjs',
@@ -87,7 +88,7 @@ export const HOOK_EVENT_MAP = {
   // owns the mandate-first lead (TASK-042 contract); the emit is advisory,
   // <250ms, and writes the session's `execution.started` record after the
   // context-producing scripts.
-  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'reinject-context.sh', 'observability-emit.mjs', 'session-episode-start.mjs'],
+  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'reinject-context.sh', 'observability-emit.mjs', 'session-episode-start.mjs', 'sol-review-gate.mjs'],
   // TASK-002 (cycle 45): omp emits `session_stop` (no `session_end`); the chain
   // runs only on RELEASED stops inside runSessionStop — never on blocked or
   // dedupe-skipped stops, since `ukit memory episode` dedupes on meta.ledgerKey
@@ -194,6 +195,8 @@ export const ADVISORY_SCRIPTS = new Set([
   // can never block or delay session start.
   'observability-emit.mjs',
   'session-episode-start.mjs',
+  // /ukit:sol-review gate: Claude-Code-only and fail-open by design (hookFailClosed=false); no-op on omp.
+  'sol-review-gate.mjs',
 ]);
 
 function classifyFailure(scriptName) {

@@ -1202,6 +1202,19 @@ items:
     packs:
       - core
 
+  - id: command-sol-review
+    type: command
+    sourceTemplate: .claude/commands/ukit/sol-review.md
+    targetPath: .claude/commands/ukit/sol-review.md
+    requires:
+      - ukit-runtime-scripts
+      - hook-sol-review-gate-module
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: command-handoff-fullstack
     type: command
     sourceTemplate: .claude/commands/ukit/handoff-fullstack.md
@@ -1240,6 +1253,7 @@ items:
       - hook-handoff-model-guard
       - hook-delegation-gate-module
       - hook-owner-stop-gate-module
+      - hook-sol-review-gate-module
       - hook-auto-prune-bash
       - hook-project-important
     # Env block is post-merged by applyGatewayResilienceEnv (TASK-011) to add managed
@@ -1445,6 +1459,20 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/observability-emit.mjs
     targetPath: .claude/hooks/observability-emit.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # /ukit:sol-review gate: in-proc UserPromptExpansion (owner-typed command preflight, blocks before any state
+  # write), PreToolUse (plan-approval edit gate, default-lane codex-rescue guard) and SessionStart (model capture).
+  - id: hook-sol-review-gate-module
+    type: hook
+    sourceTemplate: .claude/hooks/sol-review-gate.mjs
+    targetPath: .claude/hooks/sol-review-gate.mjs
     requires:
       - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup

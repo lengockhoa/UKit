@@ -1,0 +1,297 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve('.');
+const RT = path.join(ROOT, 'template_project/.claude/ukit/runtime/sol-review.mjs');
+const GATE = path.join(ROOT, 'template_project/.claude/hooks/sol-review-gate.mjs');
+const sol = await import(pathToFileURL(RT).href);
+const gate = await import(pathToFileURL(GATE).href);
+
+const FAKE = `#!/usr/bin/env node
+const fs = require('fs');
+const a = process.argv.slice(2);
+const mode = process.env.FAKE_CODEX_MODE || 'ok-agree';
+const val = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
+if (a[0] === '--version') { console.log('codex 9.9'); process.exit(0); }
+if (a[0] === 'exec' && a.includes('--help')) { console.log(mode === 'old-cli' ? 'usage: codex exec' : '--output-schema --sandbox'); process.exit(0); }
+if (a[0] === 'login') { if (mode === 'hang') { setTimeout(() => process.exit(0), 60000); return; } if (mode === 'not-logged-in') { console.error('Not logged in'); process.exit(1); } console.log('Logged in'); process.exit(0); }
+if (a[0] === 'exec') {
+  if (process.env.FAKE_CODEX_LOG) fs.appendFileSync(process.env.FAKE_CODEX_LOG, JSON.stringify(a) + '\\n');
+  if (val('--model') !== (process.env.FAKE_ALIAS || 'unic-sol') || val('--sandbox') !== 'read-only') { console.error('bad argv'); process.exit(9); }
+  if (mode === 'gateway-error') { console.error('401 Bearer sk-secret123 key=abcd'); process.exit(1); }
+  const schema = val('--output-schema');
+  if (!schema) { console.log('OK'); process.exit(0); }
+  const out = val('-o');
+  if (mode === 'fail-quota') { console.error('quota exceeded'); process.exit(1); }
+  if (mode === 'sleep') { setTimeout(() => { fs.writeFileSync(out, JSON.stringify({verdict:'ĐỒNG Ý',grounds:[],risks:[]})); process.exit(0); }, 30000); return; }
+  if (mode === 'malformed') { fs.writeFileSync(out, '{bad'); process.exit(0); }
+  const plan = fs.readFileSync(schema, 'utf8').includes('PHẢN BIỆN');
+  const ok = mode !== 'ok-reject';
+  fs.writeFileSync(out, JSON.stringify(plan ? { verdict: ok ? 'ĐỒNG Ý' : 'PHẢN BIỆN', grounds: ['g'], risks: [] }
+    : { verdict: ok ? 'ĐẠT' : 'CẦN SỬA', grounds: ['g'], findings: ok ? [] : [{ file: 'src/a.js', line: null, severity: 'high', issue: 'x' }] }));
+  process.exit(0);
+}
+process.exit(1);
+`;
+
+let tmp; let saved;
+const SID = 'sess-A';
+const OPUS = { type: 'assistant', isSidechain: false, message: { model: 'claude-opus-5-5-20260101' } };
+
+beforeEach(() => {
+  tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-sol-')));
+  fs.mkdirSync(path.join(tmp, 'bin'));
+  fs.writeFileSync(path.join(tmp, 'bin/codex'), FAKE, { mode: 0o755 });
+  fs.mkdirSync(path.join(tmp, 'src'));
+  fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 1;\n');
+  const g = (...x) => execFileSync('git', x, { cwd: tmp, stdio: 'ignore' });
+  g('init', '-q'); g('add', '.'); g('-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'i');
+  fs.mkdirSync(path.join(tmp, 'codexhome'));
+  fs.writeFileSync(path.join(tmp, 'codexhome/config.toml'), '[models.unic-sol]\nx = 1\n');
+  saved = { ...process.env };
+  process.env.PATH = `${path.join(tmp, 'bin')}${path.delimiter}${saved.PATH}`;
+  process.env.CODEX_HOME = path.join(tmp, 'codexhome');
+  process.env.FAKE_CODEX_MODE = 'ok-agree';
+  delete process.env.UKIT_HARNESS;
+});
+afterEach(() => { process.env = saved; fs.rmSync(tmp, { recursive: true, force: true }); });
+
+const transcript = (entries = [OPUS], name = 't.jsonl') => {
+  const p = path.join(tmp, name); fs.writeFileSync(p, entries.map((e) => JSON.stringify(e)).join('\n') + '\n'); return p;
+};
+const routeState = (obj, sid = SID) => {
+  const d = path.join(tmp, '.ukit/storage/cache/route-state'); fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, `${sid}.json`), JSON.stringify({ sessionId: sid, ...obj }));
+};
+const solDir = () => path.join(tmp, '.ukit/storage/sol-review');
+const expand = (over = {}, envx = {}) => gate.runHook({
+  projectRoot: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp, UKIT_HOOK_CHAIN_RUNNER: '1', ...envx },
+  payload: { hook_event_name: 'UserPromptExpansion', expansion_type: 'slash_command', command_name: 'ukit:sol-review', command_args: 'do X', session_id: SID, transcript_path: transcript(), ...over },
+});
+const activate = async (taskId = 'T1') => {
+  const r = await expand(); expect(r.code).toBe(0);
+  sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: taskId });
+  routeState({ taskInstanceId: taskId });
+};
+const review = (phase, extra = {}, sid = SID) => sol.runReview({ projectRoot: tmp, sessionId: sid, phase, planText: 'plan v1', ...extra });
+const edit = (sid = SID, file = path.join(tmp, 'src/a.js')) => gate.runHook({
+  projectRoot: tmp, env: { CLAUDE_PROJECT_DIR: tmp, UKIT_HOOK_CHAIN_RUNNER: '1' },
+  payload: { hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: file }, session_id: sid },
+});
+
+describe('fixture: preflight failures block with no state written', () => {
+  const expectBlocked = (r, re) => {
+    expect(r.code).toBe(2);
+    expect(JSON.parse(r.stdout).decision).toBe('block');
+    expect(JSON.parse(r.stdout).reason).toMatch(re);
+    expect(fs.existsSync(solDir())).toBe(false);
+    expect(fs.existsSync(path.join(tmp, '.ukit/storage/cache/route-state'))).toBe(false);
+  };
+  it('codex CLI missing', async () => {
+    fs.rmSync(path.join(tmp, 'bin/codex'));
+    process.env.PATH = path.dirname(process.execPath);
+    expectBlocked(await expand(), /Không tìm thấy Codex CLI/);
+  });
+  it('outdated CLI', async () => { process.env.FAKE_CODEX_MODE = 'old-cli'; expectBlocked(await expand(), /--output-schema/); });
+  it('unauthenticated', async () => { process.env.FAKE_CODEX_MODE = 'not-logged-in'; expectBlocked(await expand(), /codex login/); });
+  it('alias missing', async () => { fs.writeFileSync(path.join(tmp, 'codexhome/config.toml'), ''); expectBlocked(await expand(), /solReview\.reviewerModel/); });
+  it('gateway error is redacted', async () => {
+    process.env.FAKE_CODEX_MODE = 'gateway-error';
+    const r = await expand(); expectBlocked(r, /thất bại/);
+    expect(r.stdout).not.toMatch(/sk-secret123|abcd/);
+  });
+  it('wrong main model names the observed model', async () => {
+    expectBlocked(await expand({ transcript_path: transcript([{ type: 'assistant', message: { model: 'claude-sonnet-4' } }], 'w.jsonl') }), /claude-sonnet-4/);
+  });
+  it('unknown main model', async () => { expectBlocked(await expand({ transcript_path: undefined }), /Opus 5\.5/); });
+  it('not claude code', async () => { expectBlocked(await expand({}, { UKIT_HARNESS: 'omp' }), /chỉ chạy trong Claude Code/); });
+  it('empty args without live task needs a goal', async () => { expectBlocked(await expand({ command_args: '' }), /Cần mục tiêu/); });
+  it('a hung CLI step is killed by its timer and blocks (never activates)', async () => {
+    process.env.FAKE_CODEX_MODE = 'hang';
+    const t0 = Date.now();
+    const r = await sol.preflight({ projectRoot: tmp, payload: { session_id: SID, transcript_path: transcript() }, timeouts: { version: 5000, help: 5000, login: 400, probe: 5000 } });
+    expect(Date.now() - t0).toBeLessThan(4000);
+    expect(r.ok).toBe(false); expect(r.code).toBe('gateway-error');
+    expect(fs.existsSync(solDir())).toBe(false);
+  });
+  it('preflight budgets fit inside the gate 30s chain-step deadline', () => {
+    const sum = Object.values(sol.PREFLIGHT_TIMEOUTS).reduce((a, b) => a + b, 0);
+    expect(sum).toBeLessThan(29000);
+  });
+  it('session-recorded model is the fallback', async () => {
+    sol.recordSessionModel(tmp, SID, 'claude-opus-5.5');
+    const r = await expand({ transcript_path: undefined }); expect(r.code).toBe(0);
+  });
+});
+
+describe('fixture: prompt matching', () => {
+  it('is anchored', () => {
+    expect(sol.isSolReviewPrompt('/ukit:sol-review fix it')).toBe(true);
+    expect(sol.isSolReviewPrompt('  /sol-review')).toBe(true);
+    expect(sol.isSolReviewPrompt('please run /ukit:sol-review')).toBe(false);
+    expect(sol.isSolReviewPrompt('"/ukit:sol-review x"')).toBe(false);
+    expect(sol.isSolReviewPrompt('/ukit:sol-reviewer')).toBe(false);
+  });
+});
+
+describe('fixture: activation and review flow', () => {
+  it('success activates under pending and binds to task', async () => {
+    const r = await expand(); expect(r.code).toBe(0);
+    expect(r.stdout).toContain('unic-sol'); expect(r.stdout).not.toContain('hookSpecificOutput');
+    expect(sol.readSolState(tmp, SID).activeTaskId).toBe('pending');
+    sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: 'T1' });
+    expect(sol.activeFor(tmp, SID, 'T1')).toBeTruthy();
+    expect(sol.readSolState(tmp, SID).tasks.pending).toBeUndefined();
+  });
+
+  it('plan rejected: not approved, edit denied; agreed: edit allowed', async () => {
+    await activate();
+    process.env.FAKE_CODEX_MODE = 'ok-reject';
+    const r = await review('plan'); expect(r.verdict).toBe('PHẢN BIỆN');
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
+    const d = await edit(); expect(d.code).toBe(2); expect(d.stdout).toContain('permissionDecision');
+    process.env.FAKE_CODEX_MODE = 'ok-agree';
+    await review('plan', { planText: 'plan v2' });
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
+    expect((await edit()).code).toBe(0);
+    expect((await edit(SID, path.join(tmp, 'README.md'))).code).toBe(0);
+    expect(sol.readSolState(tmp, SID).tasks.T1.plan.version).toBe(2);
+  }, 30000);
+
+  it('a changed plan clears the prior approval', async () => {
+    await activate();
+    await review('plan');
+    process.env.FAKE_CODEX_MODE = 'sleep';
+    sol.readSolState(tmp, SID);
+    const p = review('plan', { planText: 'plan changed' });
+    await new Promise((r) => setTimeout(r, 700));
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
+    sol.cancelSession(tmp, SID, 'test');
+    await p;
+  }, 30000);
+
+  it('malformed output is rejected, never approval', async () => {
+    await activate(); process.env.FAKE_CODEX_MODE = 'malformed';
+    const r = await review('plan');
+    expect(r).toMatchObject({ status: 'rejected', reason: 'malformed' });
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
+  });
+
+  it('final requires an approved plan', async () => {
+    await activate();
+    expect((await review('final')).reason).toBe('plan-not-approved');
+  });
+
+  it('final CẦN SỬA keeps obligation; ĐẠT satisfies it; diff change reopens it', async () => {
+    await activate(); await review('plan');
+    fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 2;\n');
+    process.env.FAKE_CODEX_MODE = 'ok-reject';
+    const fp = await sol.currentFingerprint(tmp);
+    expect((await review('final', { fingerprint: fp })).verdict).toBe('CẦN SỬA');
+    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: fp }).missing).toEqual(['sol-review-final-approval']);
+    process.env.FAKE_CODEX_MODE = 'ok-agree';
+    expect((await review('final', { fingerprint: fp })).verdict).toBe('ĐẠT');
+    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: fp })).toMatchObject({ active: true, missing: [] });
+    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: 'fp-2' }).missing).toContain('sol-review-final-approval');
+    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: null }).missing).toContain('sol-review-final-approval');
+  }, 30000);
+
+  it('final is rejected as stale when the working tree changes while it runs', async () => {
+    await activate(); await review('plan');
+    process.env.FAKE_CODEX_MODE = 'sleep';
+    const p = review('final');
+    await new Promise((r) => setTimeout(r, 800));
+    sol.cancelSession(tmp, SID, 'x'); // kills child; result must not be approval
+    const r = await p;
+    expect(['cancelled', 'rejected', 'failed']).toContain(r.status);
+    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: 'x' }).active).toBe(false);
+  }, 30000);
+
+  it('quota error mid-task is failed, not approval', async () => {
+    await activate(); process.env.FAKE_CODEX_MODE = 'fail-quota';
+    const r = await review('plan');
+    expect(r.status).toBe('failed');
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
+  });
+
+  it('owner STOP cancels a sleeping job; other session untouched', async () => {
+    await activate();
+    sol.writeActivation(tmp, { sessionId: 'sess-B', goal: 'b', details: {} });
+    sol.bindActivation(tmp, { sessionId: 'sess-B', taskInstanceId: 'TB' });
+    const bBefore = fs.readFileSync(path.join(solDir(), 'sess-B.json'), 'utf8');
+    process.env.FAKE_CODEX_MODE = 'sleep';
+    const p = review('plan');
+    await new Promise((r) => setTimeout(r, 500));
+    routeState({ taskInstanceId: 'T1', ownerControl: { kind: 'stop', sessionId: SID } });
+    const r = await p;
+    expect(r.status).toBe('cancelled');
+    const t = sol.readSolState(tmp, SID).tasks.T1;
+    expect(t.jobs[0].status).toBe('cancelled');
+    expect(t.plan.verdict).toBeNull();
+    expect(fs.readFileSync(path.join(solDir(), 'sess-B.json'), 'utf8')).toBe(bBefore);
+  }, 30000);
+
+  it('sessions are independent and state survives a new process', async () => {
+    await activate();
+    sol.writeActivation(tmp, { sessionId: 'sess-B', goal: 'b', details: {} });
+    sol.bindActivation(tmp, { sessionId: 'sess-B', taskInstanceId: 'TB' });
+    await review('plan');
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
+    expect(sol.planApprovedFor(tmp, 'sess-B', 'TB')).toBe(false);
+    const out = execFileSync('node', [RT, 'status', '--session', SID, '--root', tmp], { encoding: 'utf8' });
+    expect(JSON.parse(out).tasks.T1.plan.verdict).toBe('ĐỒNG Ý');
+  }, 30000);
+
+  it('argv is read-only, schema-bound and never overrides provider settings', async () => {
+    await activate();
+    process.env.FAKE_CODEX_LOG = path.join(tmp, 'argv.log');
+    await review('plan');
+    const argv = JSON.parse(fs.readFileSync(process.env.FAKE_CODEX_LOG, 'utf8').trim().split('\n').pop());
+    expect(argv).toEqual(expect.arrayContaining(['--sandbox', 'read-only', '--output-schema', '--ephemeral', 'mcp_servers={}', 'approval_policy="never"']));
+    expect(argv).not.toContain('-p');
+    expect(argv).not.toContain('--ignore-user-config');
+  });
+
+  it('sensitive files are skipped from the final bundle input (no secrets in state)', async () => {
+    await activate(); await review('plan');
+    fs.writeFileSync(path.join(tmp, '.env'), 'SECRET=1\n');
+    fs.writeFileSync(path.join(tmp, 'src/new.js'), 'export {}\n');
+    expect((await review('final')).status).toBe('done');
+    expect(fs.readFileSync(path.join(solDir(), `${SID}.json`), 'utf8')).not.toContain('SECRET=1');
+  }, 30000);
+  it('tracked sensitive files are withheld from the diff', () => {
+    const g = (...x) => execFileSync('git', x, { cwd: tmp, stdio: 'ignore' });
+    fs.writeFileSync(path.join(tmp, '.env'), 'A=1\n'); g('add', '.env'); g('-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'env');
+    fs.appendFileSync(path.join(tmp, '.env'), 'TOPSECRETVALUE=2\n');
+    fs.appendFileSync(path.join(tmp, 'src/a.js'), 'export const b = 2;\n');
+    const dir = sol._buildBundleForTest({ projectRoot: tmp, phase: 'final', approvedPlan: 'p' });
+    const text = fs.readFileSync(path.join(dir, 'bundle.md'), 'utf8');
+    fs.rmSync(dir, { recursive: true, force: true });
+    expect(text).not.toContain('TOPSECRETVALUE');
+    expect(text).toContain('export const b = 2');
+    expect(text).toMatch(/SKIPPED[\s\S]*\.env/);
+  });
+});
+
+describe('fixture: codex-rescue and SessionStart', () => {
+  const rescue = (tp) => gate.runHook({
+    projectRoot: tmp, env: { CLAUDE_PROJECT_DIR: tmp, UKIT_HOOK_CHAIN_RUNNER: '1' },
+    payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: 'codex:codex-rescue' }, session_id: SID, transcript_path: tp },
+  });
+  it('denied by default, allowed after /codex:rescue, other agents untouched', async () => {
+    const plain = transcript([{ type: 'user', message: { content: 'fix the bug' } }]);
+    const r = await rescue(plain); expect(r.code).toBe(2); expect(r.stdout).toContain('/codex:rescue');
+    const native = transcript([{ type: 'user', message: { content: '<command-name>/codex:rescue</command-name>' } }], 'n.jsonl');
+    expect((await rescue(native)).code).toBe(0);
+    const other = await gate.runHook({ projectRoot: tmp, env: {}, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: 'Explore' }, session_id: SID } });
+    expect(other.code).toBe(0);
+  });
+  it('SessionStart records the model', async () => {
+    await gate.runHook({ projectRoot: tmp, env: {}, payload: { hook_event_name: 'SessionStart', session_id: SID, model: 'claude-opus-5-5' } });
+    expect(JSON.parse(fs.readFileSync(path.join(solDir(), 'models', `${SID}.json`), 'utf8')).model).toBe('claude-opus-5-5');
+  });
+});

@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.25 - 2026-11-26
+
+- **New `/ukit:sol-review <goal>` (Claude Code).** The Opus 5.5 main session orchestrates, the Sonnet `feature-implementer` implements, and Sol reviews read-only via `codex exec --model unic-sol --sandbox read-only --output-schema` (alias configurable as `solReview.reviewerModel`; effort `high`, or the actual supported effort is recorded).
+  - Plan review (`ĐỒNG Ý` / `PHẢN BIỆN`) is bound to the exact plan text. Source edits are denied until it agrees.
+  - Final review (`ĐẠT` / `CẦN SỬA` / `CHƯA ĐỦ BẰNG CHỨNG`) covers staged, unstaged and new files and is bound to the content fingerprint. The Stop gate requires it on top of the existing evidence gate; any later diff change invalidates it. The gate WAITs while a review job runs and hands back after the existing continuation limit.
+  - Only an owner-typed slash command activates the mode; quotes, tool output and subagent output never do. The preflight (Codex CLI, login, alias, gateway probe, Opus 5.5 main model) runs before any state write and blocks with a specific message. Each CLI step runs asynchronously with its own kill timer (28s worst case, inside the gate's 30s chain-step deadline), so a hung CLI or gateway blocks instead of leaving the mode half-active.
+  - Reviewer failures are never approval. Malformed, late or stale verdicts are rejected. Owner STOP cancels the session's jobs. State is per worktree/session/task, so it survives compact and two sessions stay independent. Secrets are redacted from logs, and sensitive files (`.env*`, keys, credentials, tracked or new) are withheld from the reviewer.
+- **`ukit install` installs the official Codex plugin for Claude Code** (`codex@openai-codex`, marketplace `openai/codex-plugin-cc`, `--scope local`). It is idempotent, repairs a half-done install, keeps a user's existing version/scope/disable, skips when `claude` is missing, and reports failures without failing the install. It never touches Codex auth, the gateway or the plugin's review gate. Opt out with `UKIT_CODEX_PLUGIN=off` or `solReview.plugin.autoInstall=false`; dry-run never installs.
+- The plugin's proactive `codex-rescue` subagent is held back unless the owner's latest prompt is a `/codex:` command; native `/codex:*` commands are unchanged.
+
 ## 3.5.24 - 2026-11-24
 
 - **A bare approval no longer links the live task.** A message made only of approval words and pronouns ("ok", "ừ", "vâng ạ", "ok nhé") may be answering a proposal of new scope, so it now keeps strict ownership (no predecessor link, previous evidence rejected) instead of adopting the running task's evidence. The check covers the whole message, so an approval followed by thanks or waiting content ("ok, cảm ơn nhé, team đang chờ") still links as in 3.5.23.

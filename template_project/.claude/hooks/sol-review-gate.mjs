@@ -1,0 +1,128 @@
+// sol-review-gate.mjs — in-proc chain step for `/ukit:sol-review` (see docs/plans/SOL_REVIEW_DESIGN.md).
+//  * UserPromptExpansion: preflight + activation (owner-typed slash command only). Failure blocks BEFORE any state write.
+//  * PreToolUse: codex-rescue subagent denied unless the owner typed a /codex: command; source edits denied until Sol approves the plan.
+//  * SessionStart: remember the main-session model for the Opus 5.5 check.
+// Fail-open on internal faults.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { isSourceTarget } from './delegation-gate.mjs';
+import {
+  readSolReviewConfig, preflight, writeActivation, bindActivation, recordSessionModel, planApprovedFor, activeFor, readSolState,
+} from '../ukit/runtime/sol-review.mjs';
+
+export const hookFailClosed = false;
+
+const PASS = { code: 0, stdout: '', stderr: '' };
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+
+function seg(v) { return String(v || 'default').trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'; }
+
+function liveTask(root, sessionId) {
+  if (!sessionId) return null;
+  try {
+    const r = JSON.parse(fs.readFileSync(path.join(root, '.ukit', 'storage', 'cache', 'route-state', `${seg(sessionId)}.json`), 'utf8'));
+    const sid = r.sessionId || r.session_id;
+    if (r.taskInstanceId && (!sid || sid === sessionId)) return r.taskInstanceId;
+  } catch { /* none */ }
+  return null;
+}
+
+function block(env, event, reason) {
+  const inChain = Boolean(env.UKIT_HOOK_CHAIN_RUNNER);
+  if (event === 'PreToolUse') {
+    return {
+      code: inChain ? 2 : 0,
+      stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } })}\n`,
+      stderr: `BLOCKED: ${reason}\n`,
+    };
+  }
+  // A top-level `decision` at exit 0 does not stop the chain (skill-router would still run), and the
+  // --emit-verdict runner withholds UKIT_HOOK_CHAIN_RUNNER, so prompt-level blocks always exit 2
+  // (Claude Code's documented blocking exit for UserPromptExpansion; reason travels on stderr).
+  return { code: 2, stdout: `${JSON.stringify({ decision: 'block', reason })}\n`, stderr: `${reason}\n` };
+}
+
+function lastOwnerPromptIsCodexCommand(transcriptPath) {
+  try {
+    const lines = fs.readFileSync(transcriptPath, 'utf8').split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (!lines[i].trim()) continue;
+      let e; try { e = JSON.parse(lines[i]); } catch { continue; }
+      if (e?.type !== 'user' || e.isSidechain) continue;
+      const c = e.message?.content;
+      let text = null;
+      if (typeof c === 'string') text = c;
+      else if (Array.isArray(c)) { const b = c.find((x) => x?.type === 'text' && typeof x.text === 'string'); text = b ? b.text : null; }
+      if (text === null) continue; // tool_result entries
+      return text.includes('<command-name>/codex:') || /^\s*\/codex:/.test(text);
+    }
+  } catch { /* none */ }
+  return false;
+}
+
+export async function runHook(ctx) {
+  try {
+    const payload = ctx?.payload || {};
+    const env = ctx?.env || {};
+    const root = env.CLAUDE_PROJECT_DIR || ctx?.projectRoot || process.cwd();
+    const event = payload.hook_event_name;
+    const sid = payload.session_id || payload.sessionId;
+
+    if (event === 'SessionStart') {
+      if (payload.model && sid) recordSessionModel(root, sid, typeof payload.model === 'string' ? payload.model : payload.model?.id || payload.model?.name);
+      return PASS;
+    }
+
+    if (event === 'UserPromptExpansion') {
+      if (payload.expansion_type !== 'slash_command' || !/^(ukit:)?sol-review$/.test(String(payload.command_name || ''))) return PASS;
+      const cfg = readSolReviewConfig(root);
+      if (!cfg.enabled) return block(env, event, 'Sol review đang tắt (`solReview.enabled=false`). Gửi prompt thường để chạy theo default của UKit.');
+      const args = String(payload.command_args ?? '').trim();
+      const live = liveTask(root, sid);
+      if (!args && !live) return block(env, event, 'Cần mục tiêu: `/ukit:sol-review <mục tiêu>`');
+      // Bounded by the chain runner's per-step deadline (ctx.deadlineMs): a preflight that cannot finish
+      // in time blocks (never activates on a partial check).
+      const deadlineMs = Number(ctx?.deadlineMs) > 0 ? Number(ctx.deadlineMs) : 30000;
+      const pf = await Promise.race([
+        preflight({ projectRoot: root, payload, env, probe: true }),
+        new Promise((resolve) => setTimeout(() => resolve({ ok: false, message: 'Preflight Sol review quá thời gian (CLI/gateway không phản hồi kịp). Kiểm tra mạng/gateway rồi thử lại. Hoặc gửi prompt thường để chạy theo default của UKit.' }), Math.max(1000, deadlineMs - 1000)).unref()),
+      ]);
+      if (!pf.ok) return block(env, event, pf.message);
+      if (!args && live) {
+        writeActivation(root, { sessionId: sid, goal: '', details: pf.details });
+        bindActivation(root, { sessionId: sid, taskInstanceId: live });
+      } else {
+        writeActivation(root, { sessionId: sid, goal: args, details: pf.details });
+      }
+      const d = pf.details;
+      const ctxText = [
+        `[ukit sol-review ACTIVE] Reviewer: ${d.reviewerModel} (read-only, effort ${d.effort}${d.effortNote ? `; ${d.effortNote}` : ''}). Roles: Opus 5.5 main orchestrates, Sonnet feature-implementer implements, Sol reviews.`,
+        `Protocol: 1) write the plan to a file; 2) run \`node .claude/ukit/runtime/sol-review.mjs plan --session ${sid} --plan-file <f>\`; 3) edit source ONLY after verdict ĐỒNG Ý (PHẢN BIỆN -> revise plan, rerun); 4) delegate implementation to the Sonnet feature-implementer; 5) run \`node .claude/ukit/runtime/sol-review.mjs final --session ${sid}\`; 6) done only after ĐẠT for the current diff (any later change needs a new final review).`,
+      ].join('\n');
+      // Plain-text context, NOT hookSpecificOutput: the --emit-verdict chain runner treats a clean
+      // hookSpecificOutput as the chain's verdict and would stop before skill-router mints/binds the task.
+      return { code: 0, stdout: `${ctxText}\n`, stderr: '' };
+    }
+
+    if (event === 'PreToolUse') {
+      const tool = payload.tool_name;
+      const input = payload.tool_input || {};
+      if ((tool === 'Agent' || tool === 'Task') && ['codex:codex-rescue', 'codex-rescue'].includes(input.subagent_type)) {
+        if (payload.transcript_path && lastOwnerPromptIsCodexCommand(payload.transcript_path)) return PASS;
+        return block(env, event, 'UKit default lane: Codex rescue chỉ chạy khi bạn gõ /codex:rescue.');
+      }
+      if (EDIT_TOOLS.has(tool)) {
+        const task = liveTask(root, sid);
+        if (!task || !activeFor(root, sid, task)) return PASS;
+        const target = input.file_path || input.notebook_path || input.path;
+        if (!isSourceTarget(target, { projectRoot: root, cwd: payload.cwd || root })) return PASS;
+        if (planApprovedFor(root, sid, task)) return PASS;
+        return block(env, event, 'Sol chưa ĐỒNG Ý plan hiện tại: chạy `node .claude/ukit/runtime/sol-review.mjs plan --session <sid> --plan-file <f>` và chỉ sửa source sau khi có ĐỒNG Ý.');
+      }
+    }
+    return PASS;
+  } catch {
+    return PASS;
+  }
+}

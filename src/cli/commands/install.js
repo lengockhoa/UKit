@@ -2,6 +2,7 @@ import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { formatRepairReport } from '../../core/repairBrokenHooks.js';
 import { formatGatewayResilienceReport } from '../../core/gatewayResilienceEnv.js';
+import { formatCodexPluginReport } from '../../core/codexPlugin.js';
 import { resolveDecisionApiKey, resolveDecisionBaseUrl } from '../../core/gatewayProbe.js';
 import { buildCodeIndex, buildDerivedIndexArtifacts } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
@@ -275,6 +276,8 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.log(`  --tools=<list>     Adapters to enable (default: all). Values: ${TOOLS_FLAG_HELP}`);
     console.log('  --with-codegraph   Enable CodeGraph MCP integration in CLAUDE.md');
     console.log('  --help, -h         Show this help message');
+    console.log('');
+    console.log('Also auto-installs the official Codex plugin for Claude Code (opt out: UKIT_CODEX_PLUGIN=off).');
     return;
   }
 
@@ -375,6 +378,12 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
 
   for (const line of formatGatewayResilienceReport(result.gatewayResilience ?? { customGateway: false })) {
     console.log(`[UKit] ${line}`);
+  }
+
+  if (result.codexPlugin) {
+    for (const line of formatCodexPluginReport(result.codexPlugin)) {
+      console.log(`[UKit] ${line}`);
+    }
   }
 
   // Decision-lane credential check: warn (bold red) when no dedicated key is

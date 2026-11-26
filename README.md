@@ -96,6 +96,16 @@ ukit:advisor <pasted output>      # paste mode, as before
 - `ukit install` installs and refreshes both automatically when the Codex adapter is selected — no manual copying. `ukit update` refreshes them too, including with `--no-install` or outside a project, where it only upgrades an advisor UKit already installed. Restart Codex if the skill does not appear (skills are detected at session start). If Codex had never been run, the alias is added on the next `ukit install` or `ukit advisor install`.
 - `ukit advisor status` shows the state; `ukit advisor uninstall` removes only UKit-owned files and the managed block. If the block's BEGIN/END marker lines are damaged, or `AGENTS.md` is a symlink, UKit leaves the file untouched and says so. Set `UKIT_CODEX_ADVISOR=0` to stop install/update from managing it. An existing `ukit-advisor` skill that UKit did not create is never overwritten.
 
+## Sol review in Claude Code (`/ukit:sol-review`)
+
+Type `/ukit:sol-review <goal>` in Claude Code to run that task with a three-model team: the Opus 5.5 main session orchestrates, the Sonnet `feature-implementer` implements, and Sol (Codex, alias `unic-sol` by default) reviews read-only through `codex exec --model <alias> --sandbox read-only` with a JSON schema. Sol has to agree to the plan (`ĐỒNG Ý` / `PHẢN BIỆN`) before source edits, and has to pass the final diff (`ĐẠT` / `CẦN SỬA` / `CHƯA ĐỦ BẰNG CHỨNG`) for the exact current revision before the Stop gate counts the task as complete. `/ukit:sol-review` with no goal attaches the mode to the live task.
+
+- Only the command typed by you activates it. Quoted text, tool output and subagent output never do. Plain prompts keep UKit's normal flow.
+- Before any state is written, a preflight checks the Codex CLI, its login, the reviewer alias, a gateway probe and the main model (Opus 5.5). Each failure gets its own message, and the task stays as it was.
+- A reviewer error, timeout, quota or route failure is never approval. Owner STOP cancels the session's review jobs and ignores late results. Sensitive files (`.env`, keys) are withheld from the reviewer.
+- `ukit install` also installs the official Codex plugin for Claude Code (`codex@openai-codex` from `openai/codex-plugin-cc`, local scope) when the `claude` CLI is available. Run `/reload-plugins` afterwards. An existing plugin install, version, scope or disable is kept. Codex auth, the gateway and the plugin's review gate are never touched. `UKIT_CODEX_PLUGIN=off` or `solReview.plugin.autoInstall=false` skips the install. UKit holds back the plugin's proactive `codex-rescue` subagent unless your latest prompt is a `/codex:` command, so default prompts stay on UKit's lane; `/codex:*` commands keep their native behavior.
+- Config: `.ukit/storage/config.json` → `solReview` (`enabled`, `reviewerModel`, `effort`, `timeoutMs`). Design: [`docs/plans/SOL_REVIEW_DESIGN.md`](docs/plans/SOL_REVIEW_DESIGN.md).
+
 ## Maintainer docs
 
 Maintainer internals live in dedicated docs — linked here, not duplicated:

@@ -641,6 +641,13 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       deltaMaxHunks: 3,
       deltaMaxDiffCells: 2_000_000,
     },
+    solReview: {
+      enabled: true,
+      reviewerModel: 'unic-sol',
+      effort: 'high',
+      timeoutMs: 600_000,
+      plugin: { autoInstall: true },
+    },
     subagents: {
       enabled: true,
       smallTaskModel: 'unic-lite',
@@ -1326,6 +1333,22 @@ export function validateRuntimeConfig(config) {
           pushBooleanError(errors, learning.selfImprove.codeProposals, 'learning.selfImprove.codeProposals');
           pushBooleanError(errors, learning.selfImprove.codeProposalsCommit, 'learning.selfImprove.codeProposalsCommit');
         }
+      }
+    }
+  }
+
+  if (config.solReview !== undefined) {
+    if (!isPlainObject(config.solReview)) {
+      errors.push('solReview must be an object.');
+    } else {
+      pushBooleanError(errors, config.solReview.enabled, 'solReview.enabled');
+      pushNonEmptyStringError(errors, config.solReview.reviewerModel, 'solReview.reviewerModel');
+      pushNonEmptyStringError(errors, config.solReview.effort, 'solReview.effort');
+      pushPositiveNumberError(errors, config.solReview.timeoutMs, 'solReview.timeoutMs');
+      if (!isPlainObject(config.solReview.plugin)) {
+        errors.push('solReview.plugin must be an object.');
+      } else {
+        pushBooleanError(errors, config.solReview.plugin.autoInstall, 'solReview.plugin.autoInstall');
       }
     }
   }

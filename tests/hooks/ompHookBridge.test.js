@@ -155,9 +155,9 @@ describe('case 1: event table matches settings.json exactly', () => {
 // --- Case 2: a passing Edit gate chain allows the tool -----------------------
 
 describe('case 2: a passing Edit gate chain allows the tool', () => {
-  it('resolves to a non-blocking result and invokes all 7 Edit|Write scripts in declared order', async () => {
+  it('resolves to a non-blocking result and invokes all 8 Edit|Write scripts in declared order', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    expect(scripts.length).toBe(7);
+    expect(scripts.length).toBe(8);
     const { pi, calls } = makeFakePi();
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(false);
@@ -827,6 +827,8 @@ describe('case 10: compaction lane maps both events in settings.json order', () 
       'observability-emit.mjs',
       // 3.5.4: detached, throttled episode trigger on every start source.
       'session-episode-start.mjs',
+      // 3.5.25: /ukit:sol-review records the main-session model (Claude Code only; no-op on omp).
+      'sol-review-gate.mjs',
     ]);
   });
 });
@@ -851,6 +853,7 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
       'reinject-context.sh',
       'observability-emit.mjs',
       'session-episode-start.mjs',
+      'sol-review-gate.mjs',
     ]);
     expect(ADVISORY_SCRIPTS.has('project-important.sh')).toBe(true);
     expect(FAIL_CLOSED_SCRIPTS.has('project-important.sh')).toBe(false);
@@ -1088,6 +1091,8 @@ describe('classification tables', () => {
       // TASK-003 (FR-003): session_start → observability-emit.mjs, advisory.
       'observability-emit.mjs',
       'session-episode-start.mjs',
+      // 3.5.25: /ukit:sol-review gate, fail-open (hookFailClosed=false), Claude-Code-only.
+      'sol-review-gate.mjs',
     ];
     expect([...FAIL_CLOSED_SCRIPTS].sort()).toEqual(expectedGate.sort());
     expect([...ADVISORY_SCRIPTS].sort()).toEqual(expectedAdvisory.sort());
@@ -2173,8 +2178,8 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     // Redacted: the overflowed child's output content must not surface anywhere.
     expect(surfaced).not.toContain(marker);
     expect(surfaced).not.toContain('xxxxx');
-    // The chain short-circuits at the overflowed gate.
-    expect(calls).toEqual(['protect-files.sh']);
+    // The chain short-circuits at the overflowed gate (the fail-open sol-review gate runs first).
+    expect(calls).toEqual(['sol-review-gate.mjs', 'protect-files.sh']);
   });
 
   it('happy: a normal six-hook chain preserves order and decisions under the taxonomy', async () => {

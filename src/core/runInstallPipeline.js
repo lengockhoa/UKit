@@ -18,6 +18,7 @@ import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
 import { cleanupEmptyParents, copyFileSafe, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig } from './runtimeConfig.js';
+import { installCodexPlugin } from './codexPlugin.js';
 import { buildUserPaths } from './userPaths.js';
 import { installCodexAdvisor } from './codexAdvisor.js';
 
@@ -616,6 +617,18 @@ export async function runInstallPipeline({
     // failed. Record the absolute node + bin path of THIS install instead.
     await writeCliLocator({ projectRoot: pathConfig.projectRoot, packageRoot: pathConfig.packageRoot, packageVersion });
 
+    // Advisory: auto-install the official OpenAI Codex plugin for Claude Code (local scope).
+    // Never fails the install; independent of Codex CLI presence and the codex adapter.
+    let codexPlugin;
+    try {
+      codexPlugin = await installCodexPlugin({
+        projectRoot: pathConfig.projectRoot,
+        enabled: runtimeConfig?.solReview?.plugin?.autoInstall !== false,
+      });
+    } catch (error) {
+      codexPlugin = { status: 'failed', reason: `unexpected: ${String(error?.message ?? error).slice(0, 160)}`, steps: [], reloadHint: false, pluginId: 'codex@openai-codex' };
+    }
+
     const { userLayer, userRows } = await runUserLayerPass({
       pathConfig,
       homeDir,
@@ -636,6 +649,7 @@ export async function runInstallPipeline({
       writes,
       hookRepair,
       gatewayResilience,
+      codexPlugin,
       userLayer,
       prune: pruneResult,
     };
@@ -661,6 +675,7 @@ export async function runInstallPipeline({
     writes: [],
     hookRepair: { removals: [], files: [] },
     gatewayResilience: { customGateway: false, reason: 'dry-run' },
+    codexPlugin: { status: 'dry-run', reason: 'dry-run', steps: [], reloadHint: false, pluginId: 'codex@openai-codex' },
     userLayer,
     prune: { removed: 0, paths: [] },
   };

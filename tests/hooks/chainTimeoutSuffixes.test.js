@@ -30,6 +30,8 @@ const SCRIPT_TIMEOUTS = {
   // Stop wrapper: coordinator deadline 10000ms + 1500ms killer = 11500ms, plus bash start-up and staging on a
   // loaded machine. At :8 the runner could time the wrapper out, which is a silent release for this script.
   'completion-gate.sh': 16,
+  // /ukit:sol-review preflight (codex CLI + login + gateway probe) runs only on its own UserPromptExpansion chain.
+  'UserPromptExpansion:sol-review-gate.mjs': 30,
 };
 const DEFAULT_TIMEOUT = 8; // all other scripts keep their original 8s
 
@@ -64,7 +66,7 @@ function collectMismatches(settings) {
   for (const [event, groups] of Object.entries(settings.hooks || {})) {
     for (const group of groups) {
       for (const arg of extractScriptArgs(group)) {
-        const expected = SCRIPT_TIMEOUTS[arg.name] ?? DEFAULT_TIMEOUT;
+        const expected = SCRIPT_TIMEOUTS[`${event}:${arg.name}`] ?? SCRIPT_TIMEOUTS[arg.name] ?? DEFAULT_TIMEOUT;
         if (arg.suffix !== expected) {
           mismatches.push(`${event}/${group.matcher || '-'}: ${arg.name} has :${arg.suffix} expected :${expected}`);
         }

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt, preservesNativeOperationExit } from './cron-operation-adapter.mjs';
 import * as playbookExecution from './playbook-execution.mjs';
+import { solObligations } from './sol-review.mjs';
 import { operationCompletionPolicy, foldOperationEvidence, compactOperation, conditionalAbsenceGoal, contractOperationGoals, operationAttempted } from './operation-evidence.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): armed ONLY on direct
@@ -5681,12 +5682,41 @@ function playbookStopAdvisory({ state = {}, ledger = {}, cwd } = {}, result = {}
   return [stepNote, acceptanceNote && `UKit ${acceptanceNote} (advisory).`].filter(Boolean).join(' ') || null;
 }
 
+// /ukit:sol-review (3.5.25): when the owner activated Sol review for THIS task, completion additionally needs
+// Sol's ĐỒNG Ý on the current plan and ĐẠT bound to the exact current content fingerprint. It only ever ADDS
+// demands — a reviewer verdict never relaxes the existing gate. A live reviewer job is a WAIT (no budget spent);
+// the shared continuation cap is the anti-loop bound. Owner STOP was handled before this point.
+export function solReviewFingerprint(cwd) { return contentFingerprint(cwd); }
+function applySolReviewGate(args, result) {
+  try {
+    const state = args.state || {};
+    const sessionId = explicitSessionId(args.payload || {}) || explicitSessionId(state);
+    const taskId = state.taskInstanceId;
+    if (!sessionId || !taskId || !args.cwd || result.outcome === 'blocked') return result;
+    const sol = solObligations(args.cwd, sessionId, taskId, { fingerprint: contentFingerprint(args.cwd) });
+    if (!sol?.active || sol.missing.length === 0) return result;
+    const missingEvidence = [...new Set([...(result.missingEvidence || []), ...sol.missing])];
+    const how = 'Sol review protocol: write/refresh the plan file and run `node .claude/ukit/runtime/sol-review.mjs plan --session <id> --plan-file <file>` until ĐỒNG Ý; after implementing and verifying, run `node .claude/ukit/runtime/sol-review.mjs final --session <id>` and fix findings until ĐẠT for the current diff. A reviewer error, timeout or quota failure is never approval: report it as a blocker if it persists.';
+    if (sol.waitingOn) {
+      return { continue: false, notify: true, complete: false, wait: true, outcome: 'waiting', waitingOn: `sol-review:${sol.waitingOn}`, missingEvidence,
+        reason: `UKit WAIT: Sol review job ${sol.waitingOn} is still running. Wait for its result; do not launch a duplicate and do not claim completion. Missing ${missingEvidence.join(', ')}.` };
+    }
+    if (result.continue === true) return { ...result, missingEvidence, complete: false, reason: `${result.reason || 'UKit completion gate.'} ${how}` };
+    const requestLedger = effectiveRequestLedger(state, args.ledger, args.cwd) || {};
+    if (Number(requestLedger.continuationCount || 0) >= MAX_CONTINUATIONS) {
+      return { continue: false, notify: true, complete: false, outcome: 'handback', gateRelease: 'sol-review-unapproved', missingEvidence,
+        reason: `UKit handback: Sol review has not approved this task (${sol.missing.join(', ')}). The task is NOT complete; report the open review state or blocker to the owner.` };
+    }
+    return { continue: true, notify: true, complete: false, missingEvidence, reason: `UKit completion gate: missing ${missingEvidence.join(', ')}. ${how}` };
+  } catch { return result; }
+}
+
 export function evaluateCompletion(args = {}) {
   if (ownerStopActive(args.state, args.payload || args.state)) {
     return { continue: false, complete: false, outcome: 'owner-stopped', gateRelease: 'owner-stop', missingEvidence: [],
       reason: 'Owner requested STOP; no write or verification evidence is demanded and no continuation is scheduled. Unfinished work stays unfinished until a new owner request.' };
   }
-  const result = evaluateCompletionContract(args);
+  const result = applySolReviewGate(args, evaluateCompletionContract(args));
   // Explain the verdict from the SAME task-scoped snapshot used by the verifier. These are proof summaries,
   // not an alternative evidence source; a diagnostic must never satisfy or relax an obligation.
   const owned = effectiveRequestLedger(args.state, args.ledger, args.cwd) || {};
@@ -6034,7 +6064,8 @@ async function runEvaluateStop() {
   if (result.wait === true && result.waitingOn) {
     try { await noteWaitReleased(projectRoot, payload, result.waitingOn); } catch { /* an unrecorded release only repeats one WAIT */ }
   }
-  if (result.continue === true && !result.finalNotice) {
+  // A seal minted before Sol review was activated for this task must never stand in for Sol's approval.
+  if (result.continue === true && !result.finalNotice && !(result.missingEvidence || []).some((item) => String(item).startsWith('sol-review-'))) {
     try {
       const seal = await readSeal(projectRoot, payload, state?.taskInstanceId);
       if (seal?.contentFp && contentFingerprint(projectRoot) === seal.contentFp && sealOperationsFresh(seal, ledger, projectRoot)) {

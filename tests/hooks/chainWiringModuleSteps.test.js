@@ -55,6 +55,7 @@ function loadRenderedTemplateSettings() {
 const EXPECTED = {
   'PreToolUse/Read|Grep|Glob': [['sensitive-data-guard.mjs', 8]],
   'PreToolUse/Edit|Write': [
+    ['sol-review-gate.mjs', 8],
     ['protect-files.sh', 8],
     ['stale-spec-guard.sh', 11],
     ['pre-edit-backup.sh', 8],
