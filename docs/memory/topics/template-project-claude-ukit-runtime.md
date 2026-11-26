@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=53557d458cbf516e488399638b83022ff1223265 files=71 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=02f5acf22aa768d88d8ae2a1965986cb604697f4 files=72 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (71 files, built 2026-11-26). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (72 files, built 2026-11-26). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/stop-coordinator.mjs`: One Stop coordinator (TASK-025, PLAN §2 H17): evaluate the ledger child, watchdog and RUN cursor once; emit at most one decision. A lock-scoped dedupe window prevents legacy double hook r...
@@ -24,7 +24,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (71 files, built 
 - `template_project/.claude/ukit/runtime/mission/classify.mjs` exports classifyKind, classifyPrompt, extractRequirements, foldIntent, foldText, isRestrictionReq; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/hook-telemetry.mjs` exports appendTelemetryRow, buildTimingRow, maybeSweepTelemetryDir, noteSweepFailure, recordHookTiming, safeName; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/operation-evidence.mjs` exports compactOperation, conditionalAbsenceGoal, contractOperationGoals, foldOperationEvidence, githubRepository, operationAttempted; imported by 5+ file(s)
-- ... 57 more file(s) under `template_project/.claude/ukit/runtime`.
+- ... 58 more file(s) under `template_project/.claude/ukit/runtime`.
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/ukit/runtime/execution-ledger.mjs` used by `scripts/dev/benchmark-verification-currency.mjs`, `template_project/.claude/hooks/owner-stop-gate.mjs`, `template_project/.claude/ukit/index/route-task.mjs`
@@ -52,7 +52,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (71 files, built 
 - [docs/MEMORY.md:23] [2026-10-25] Async-lock cancellation after owner stamping returns inside the release try/finally (template_project/.claude/ukit/runtime/async-lock.mjs). Detail: docs/memory/runtime-hooks.md.
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 71 file(s) under `template_project/.claude/ukit/runtime`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 72 file(s) under `template_project/.claude/ukit/runtime`
 - notes: docs/MEMORY.md:17, docs/MEMORY.md:20, docs/MEMORY.md:22, docs/MEMORY.md:23
 
 ## Agent notes (fill in; kept across rebuilds)

@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/hooks
-<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=7ffeb600038dbb71ae0b54b6797e5940d20a856b files=37 -->
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=94111c09325c7b15d826437577863bb8d709ca39 files=37 -->
 
 Generated skeleton for `template_project/.claude/hooks` (37 files, built 2026-11-26). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -39,7 +39,7 @@ Generated skeleton for `template_project/.claude/hooks` (37 files, built 2026-11
 - `template_project/.claude/hooks/owner-stop-gate.mjs` used by `tests/hooks/ownerStopPreToolGate.test.js`
 
 ## Mirrors and tests
-- tests (34): `tests/audit/templateHooks.test.js`, `tests/bench/editHintHistory.test.js`, `tests/consistency/packedImportClosure.test.js`, `tests/consistency/sessionBootEmitParity.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/docs/memoryInventory.test.js`, `tests/handoff/taskClaimWiring.test.mjs`, ...
+- tests (33): `tests/bench/editHintHistory.test.js`, `tests/consistency/packedImportClosure.test.js`, `tests/consistency/sessionBootEmitParity.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/docs/memoryInventory.test.js`, `tests/handoff/taskClaimWiring.test.mjs`, `tests/hooks/adaptiveDecompositionWiring.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:21] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs + template_project/.claude/hooks/edit-hint.mjs attach notes by the paths a note names; bench scripts/bench/edit-hint-history.mjs. Detail: docs/me...
