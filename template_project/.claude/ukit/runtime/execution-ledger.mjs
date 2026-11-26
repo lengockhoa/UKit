@@ -5697,9 +5697,16 @@ function applySolReviewGate(args, result) {
     const taskId = state.taskInstanceId;
     if (!sessionId || !taskId || !args.cwd || result.outcome === 'blocked') return result;
     const sol = solObligations(args.cwd, sessionId, taskId, { fingerprint: contentFingerprint(args.cwd) });
-    if (!sol?.active || sol.missing.length === 0) return result;
+    if (!sol?.active) return result;
+    if (sol.blocked?.length) {
+      const names = sol.blocked.map((b) => `${b.phase}: ${b.ids.join(', ') || '(none listed)'}`).join('; ');
+      return { continue: false, notify: true, complete: false, outcome: 'handback', gateRelease: 'sol-review-blocked', missingEvidence: [...new Set([...(result.missingEvidence || []), ...sol.missing])],
+        reason: `UKit handback: Sol review ended BLOCKED_WITH_EVIDENCE after the bounded rounds; disputed/unresolved findings: ${names}. Report BLOCKED_WITH_EVIDENCE to the owner with the findings and your counter-evidence; do NOT start new review rounds and do not claim completion.` };
+    }
+    if (sol.missing.length === 0) return result;
     const missingEvidence = [...new Set([...(result.missingEvidence || []), ...sol.missing])];
-    const how = 'Sol review protocol: write/refresh the plan file and run `node .claude/ukit/runtime/sol-review.mjs plan --session <id> --plan-file <file>` until ĐỒNG Ý; after implementing and verifying, run `node .claude/ukit/runtime/sol-review.mjs final --session <id>` and fix findings until ĐẠT for the current diff. A reviewer error, timeout or quota failure is never approval: report it as a blocker if it persists.';
+    const pend = sol.counterPending?.length ? ` Counter-review pending for: ${sol.counterPending.join(', ')}.` : '';
+    const how = `Sol review protocol: write/refresh the plan file and run \`node .claude/ukit/runtime/sol-review.mjs plan --session <id> --plan-file <file>\`; after implementing and verifying, run \`node .claude/ukit/runtime/sol-review.mjs final --session <id>\`. From round 2 on, counter-review EVERY open finding first (--counter-file <json> of {id, decision: ACCEPTED|PARTIALLY_ACCEPTED|REJECTED_WITH_EVIDENCE|ALREADY_RESOLVED|OUT_OF_SCOPE|OPTIONAL_IMPROVEMENT|NEEDS_EVIDENCE, evidence, action}), fix only the valid findings, and rerun; rounds are bounded (solReview.maxRounds) and end in APPROVED, APPROVED_WITH_NON_BLOCKING_FINDINGS, PRIMARY_DECISION (you rebutted every remaining blocker with evidence: your decision stands, report it) or BLOCKED_WITH_EVIDENCE.${pend} A reviewer error, timeout or quota failure is never approval: report it as a blocker if it persists.`;
     if (sol.waitingOn) {
       return { continue: false, notify: true, complete: false, wait: true, outcome: 'waiting', waitingOn: `sol-review:${sol.waitingOn}`, missingEvidence,
         reason: `UKit WAIT: Sol review job ${sol.waitingOn} is still running. Wait for its result; do not launch a duplicate and do not claim completion. Missing ${missingEvidence.join(', ')}.` };

@@ -16,12 +16,14 @@ Goal: $ARGUMENTS
 1. **Plan.** Read what you need, then write the plan to `.ukit/storage/sol-review/plan-<short>.md` (scope, files, approach, tests, risks). An existing diff in the worktree is part of the input; the runner sends it automatically.
 2. **Plan review.** `node .claude/ukit/runtime/sol-review.mjs plan --session <session_id> --plan-file <file>` (run it in the background when it may take minutes; wait for the notification — never start a duplicate).
    - `ĐỒNG Ý` → proceed. Approval binds to this exact plan text; a significant replan must be re-reviewed.
-   - `PHẢN BIỆN` → address the grounds, revise the plan, review again. Source edits are blocked until the current plan is approved.
+   - `PHẢN BIỆN` → the output lists findings with ids (`R-xxxxxxxx`, severity, blocking). Counter-review EVERY open finding, fix only the valid ones, revise the plan, review again. Source edits are blocked until the current plan is approved.
+   - **Counter-review (mandatory from round 2).** Write a JSON array `[{ "id": "R-…", "decision": "…", "evidence": "…", "action": "…" }]` and pass `--counter-file <file>`. Decisions: `ACCEPTED`, `PARTIALLY_ACCEPTED`, `REJECTED_WITH_EVIDENCE`, `ALREADY_RESOLVED`, `OUT_OF_SCOPE`, `OPTIONAL_IMPROVEMENT`, `NEEDS_EVIDENCE`; `REJECTED_WITH_EVIDENCE`, `ALREADY_RESOLVED` and `OUT_OF_SCOPE` need concrete evidence (>= 15 chars). Missing counter-reviews return `counter-review-required` (no round used); an unchanged plan/diff without new counter-reviews returns `no-material-change`.
+   - **Rounds are bounded** (`solReview.maxRounds`, default 3: independent → resolution → targeted-final). Only critical/major blocking findings hold approval; minor/nit/suggestion never block. Outcomes: `APPROVED`, `APPROVED_WITH_NON_BLOCKING_FINDINGS`, `CHANGES_REQUESTED`, `PRIMARY_DECISION` (at the cap every remaining blocker was rebutted by you with `REJECTED_WITH_EVIDENCE`: the final decision is yours — proceed, and report each overruled id, Sol's objection and your evidence to the owner), `BLOCKED_WITH_EVIDENCE` (blockers you accepted or never rebutted with evidence remain; report to the owner with the disputed findings; do not start new rounds). Owner answers given via AskUserQuestion are visible to Sol.
 3. **Implement.** Delegate the code work to `feature-implementer` (Sonnet) with the approved plan; keep orchestration, integration and verification yourself. Preserve the owner's in-progress changes.
 4. **Verify.** Run the targeted tests/checks the existing gate requires.
 5. **Final review.** `node .claude/ukit/runtime/sol-review.mjs final --session <session_id>` — covers staged, unstaged and new files (sensitive files are withheld by policy).
    - `ĐẠT` for the current diff → done (together with the normal completion gate).
-   - `CẦN SỬA` / `CHƯA ĐỦ BẰNG CHỨNG` → fix or add evidence, verify, review again. Any change to the diff after `ĐẠT` invalidates it.
+   - `CẦN SỬA` / `CHƯA ĐỦ BẰNG CHỨNG` → counter-review the findings (`--counter-file`), fix or add evidence, verify, review again within the round bound. Any change to the diff after `ĐẠT` invalidates it.
 6. Status/cancel: `node .claude/ukit/runtime/sol-review.mjs status|cancel --session <session_id>`.
 
 ## Advisor mode (always available — no activation, no gate)

@@ -2,6 +2,46 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.30 - 2026-11-27
+
+Sol review convergence. Fixes a consumer session in which the plan review ran 17 rounds of PHẢN BIỆN without converging.
+
+- **Hardening (from Sol's own cross-check).** Counter validation is strict (own-key decisions, string fields, no duplicate ids). OUT_OF_SCOPE / OPTIONAL_IMPROVEMENT on a blocker need evidence and become a DISPUTED rebuttal. Only changed counters count as fresh. ACCEPTED findings close on approval only after a material change. Itemless objections and CHƯA ĐỦ BẰNG CHỨNG leave a synthetic blocker that targeted-final never defers. The convergence prompt now covers new_evidence for a new critical. PRIMARY_DECISION requires that Sol gave no new_evidence in the same round, and a post-cap counter with evidenced rebuttals for every blocker records it without a codex call. Dedup only matches pre-existing findings and never downgrades. Concurrent same-phase runs return busy. Three consecutive reviewer failures on an unchanged key stop spawning. The material-change key includes the user goal and owner answers. Round 3: post-cap PRIMARY_DECISION needs fresh counters on the reviewed version and a still-active task; state writes take a short exclusive lock; NEEDS_EVIDENCE reopens the finding; synthetic objections bypass dedup; ACCEPTED auto-close needs a changed plan/diff (not just a goal change); counter freshness ignores whitespace.
+- **Finding ledger.** Plan and final reviews now track findings with:
+  - a stable id (`R-xxxxxxxx`);
+  - a severity: critical, major, minor, nit or suggestion;
+  - a blocking flag;
+  - a lifecycle status: OPEN, ACCEPTED, DISPUTED, FIXED, VERIFIED, REJECTED, CLOSED or DEFERRED.
+
+  The ledger is kept per task and is never reset by a plan, diff, session or task-id change.
+- **Mandatory counter-review.** From round 2 on, `plan|final --counter-file <json>` must classify every open finding. The allowed decisions are ACCEPTED, PARTIALLY_ACCEPTED, REJECTED_WITH_EVIDENCE, ALREADY_RESOLVED, OUT_OF_SCOPE, OPTIONAL_IMPROVEMENT and NEEDS_EVIDENCE.
+  - REJECTED_WITH_EVIDENCE, ALREADY_RESOLVED and OUT_OF_SCOPE need evidence.
+  - A missing counter-review returns `counter-review-required`.
+  - No new evidence and no plan/diff change returns `no-material-change`.
+  - Neither case calls Sol or uses up a round.
+- **Bounded rounds.** `solReview.maxRounds` (default 3) counts rounds since the last approval.
+  - The rounds run in order: independent, resolution, targeted-final.
+  - The outcomes are APPROVED, APPROVED_WITH_NON_BLOCKING_FINDINGS, CHANGES_REQUESTED and BLOCKED_WITH_EVIDENCE.
+  - Minor, nit and suggestion findings never block.
+  - A blocked cycle refuses new rounds. The Stop gate hands back to the owner (`sol-review-blocked`) instead of saying "until ĐỒNG Ý".
+- **Sol accepts rebuttals.** The prompts call Sol an advisor, not the final authority, and give the evidence order for decisions.
+  - Sol may withdraw, downgrade or close a finding.
+  - Sol must not re-raise or rephrase a rebutted finding.
+  - Sol must not move the acceptance criteria, add scope or demand perfection.
+  - Sol must not object to an empty diff at the plan stage.
+  - Semantic duplicates (token Jaccard) are merged or dropped.
+  - A closed finding reopens only with new evidence and a material change.
+- **Complete, not drip-fed.** In round 1 Sol thinks deeply and reports every real problem, missing requirement and risk in a single exhaustive pass, each with its fix. When it objects, it lists all blockers together, with what would satisfy each. It never rejects, accepts a small piece, then rejects again on something it could have raised earlier. Advisor replies give complete advice in one call. The default note budget is now 8 (cap 12), and critical items are never trimmed.
+- **The main agent decides.** When Sol says the direction is wrong, the main agent must negotiate. It either corrects the work to match the user's requirements, or explains with evidence why Sol is wrong. The final call is the main agent's, in advice and in reviews alike. At the round cap, if every remaining blocker was rebutted with `REJECTED_WITH_EVIDENCE`, the outcome is `PRIMARY_DECISION`: the plan counts as approved, and each overruled id is kept on record for the owner report. Blockers the agent accepted but did not fix, or never rebutted with evidence, still end as `BLOCKED_WITH_EVIDENCE`.
+- **Testing consults Sol.** Designing or writing tests is now listed as a moment to call `advise --stage testing` (missing cases, assertions that actually prove the behaviour).
+- **Owner answers reach Sol.** AskUserQuestion answers are read from the Claude Code transcript. They go to plan/final reviews and the advisor as OWNER ANSWERS, with the same authority as user prompts.
+- **Legacy sessions.** A session already past the cap gets exactly one adjudication round after counter-review, then a final outcome.
+- **Advisor mode** stays advisory, with no review rounds.
+  - Semantic duplicates are now removed.
+  - Rejected findings are shown as "REJECTED by primary with evidence".
+  - Additions are limited to explicit requirements, restrictions or concrete risks.
+  - Proposed fixes must bring the work back to what the user asked for.
+
 ## 3.5.29 - 2026-11-26
 
 - Sol advisor ledger lock (Windows): a transient EPERM/EBUSY/EACCES on the lockfile (delete-pending) is retried instead of refusing the call as busy; where hard links are unsupported, the stale-steal put-back recreates a racing waiter's fresh lock exclusively so two holders never overlap.

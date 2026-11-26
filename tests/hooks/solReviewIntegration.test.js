@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { recordExecutionReceipt, readExecutionLedger, evaluateCompletion, solReviewFingerprint } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
@@ -159,5 +159,50 @@ describe('/ukit:sol-review through the shipped settings.json chain (fixture)', (
     const r = runChain({ UKIT_HARNESS: 'omp' });
     expect(r.out + (r.err || '')).toMatch(/block/i);
     expect(routeState()).toBeNull();
+  }, 60000);
+});
+
+describe('sol-review CLI replay of a legacy 17-attempt state', () => {
+  const FAKE = `#!/usr/bin/env node
+const fs = require('fs'); const path = require('path');
+const a = process.argv.slice(2);
+const val = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
+if (a[0] === 'exec') {
+  const dir = process.env.FAKE_DIR; fs.readFileSync(0, 'utf8');
+  const n = fs.readdirSync(dir).filter((f) => f.startsWith('call-')).length + 1;
+  fs.writeFileSync(path.join(dir, 'call-' + n + '.txt'), 'x');
+  fs.writeFileSync(val('-o'), fs.readFileSync(path.join(dir, 'r' + n + '.json'), 'utf8'));
+}
+process.exit(0);
+`;
+  it('counter-review first (no codex), one adjudication round, then PRIMARY_DECISION; later calls never spawn', () => {
+    const fdir = path.join(tmp, 'fakedir'); fs.mkdirSync(fdir); fs.mkdirSync(path.join(tmp, 'fbin'));
+    fs.writeFileSync(path.join(tmp, 'fbin/codex'), FAKE, { mode: 0o755 });
+    fs.appendFileSync(path.join(tmp, '.git/info/exclude'), 'fakedir/\nfbin/\n.ukit/\nplan.md\ncounter.json\n');
+    fs.mkdirSync(path.join(tmp, '.ukit/storage/sol-review'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '.ukit/storage/sol-review', `${SID}.json`), JSON.stringify({ schema: 'ukit-sol-review/1', sessionId: SID, worktree: tmp, activeTaskId: 'T',
+      tasks: { T: { goal: 'g', preflight: { details: {} }, jobs: [], cancelled: false, final: null,
+        plan: { version: 1, hash: 'old', attempts: 17, verdict: 'PHẢN BIỆN', grounds: ['production isolation is not fail-closed', 'rollback path is undefined'], text: 'old', at: null } } } }));
+    fs.writeFileSync(path.join(tmp, 'plan.md'), 'new plan\n');
+    const run = (extra = []) => {
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'template_project/.claude/ukit/runtime/sol-review.mjs'), 'plan', '--session', SID, '--root', tmp, '--plan-file', path.join(tmp, 'plan.md'), ...extra],
+        { cwd: tmp, encoding: 'utf8', env: { ...env(), PATH: `${path.join(tmp, 'fbin')}${path.delimiter}${process.env.PATH}`, FAKE_DIR: fdir } });
+      return { code: r.status, out: JSON.parse(r.stdout.trim().split('\n').pop()) };
+    };
+    const calls = () => fs.readdirSync(fdir).filter((f) => f.startsWith('call-')).length;
+    const first = run();
+    expect(first.code).toBe(3); expect(first.out.status).toBe('counter-review-required'); expect(first.out.ids).toHaveLength(2);
+    expect(calls()).toBe(0);
+    fs.writeFileSync(path.join(fdir, 'r1.json'), JSON.stringify({ verdict: 'PHẢN BIỆN', grounds: ['g'], findings: first.out.ids.map((ref) => ({ ref, status: 'open', severity: 'major', blocking: true, root_cause: 'rc', issue: 'still open', evidence: 'e', new_evidence: '' })) }));
+    fs.writeFileSync(path.join(tmp, 'counter.json'), JSON.stringify(first.out.ids.map((id) => ({ id, decision: 'REJECTED_WITH_EVIDENCE', evidence: 'verified in src/a.js, behaviour is already fail-closed', action: '' }))));
+    const second = run(['--counter-file', path.join(tmp, 'counter.json')]);
+    // evidenced rebuttals + no new_evidence from Sol at the cap -> the primary agent's decision stands
+    expect(second.code).toBe(0);
+    expect(second.out).toMatchObject({ status: 'done', outcome: 'PRIMARY_DECISION', verdict: 'ĐỒNG Ý', mode: 'targeted-final', round: 18 });
+    expect(second.out.primaryOverruled.sort()).toEqual([...first.out.ids].sort());
+    expect(calls()).toBe(1);
+    const third = run(['--counter-file', path.join(tmp, 'counter.json')]);
+    expect(calls()).toBe(1);
+    expect(third.out.status).toBe('no-material-change');
   }, 60000);
 });

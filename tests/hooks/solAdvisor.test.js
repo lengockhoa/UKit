@@ -34,7 +34,7 @@ process.stdin.on('end', () => {
   if (mode === 'auth') { console.error('401 Unauthorized Bearer sk-secret999'); process.exit(1); }
   if (mode === 'malformed') { fs.writeFileSync(out, '{"assessment":"maybe"}'); process.exit(0); }
   const schema = fs.readFileSync(val('--output-schema'), 'utf8');
-  if (!schema.includes('assessment')) { fs.writeFileSync(out, JSON.stringify(schema.includes('PHẢN BIỆN') ? { verdict: 'ĐỒNG Ý', grounds: ['g'], risks: [] } : { verdict: 'ĐẠT', grounds: ['g'], findings: [] })); process.exit(0); }
+  if (!schema.includes('assessment')) { fs.writeFileSync(out, JSON.stringify(schema.includes('PHẢN BIỆN') ? { verdict: 'ĐỒNG Ý', grounds: ['g'], findings: [] } : { verdict: 'ĐẠT', grounds: ['g'], findings: [] })); process.exit(0); }
   fs.writeFileSync(out, process.env.FAKE_ADVICE || JSON.stringify({ assessment: 'on-track', summary: 'Looks aligned with the user goal.', items: [] }));
   process.exit(0);
 });

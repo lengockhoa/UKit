@@ -646,8 +646,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       reviewerModel: 'unic-sol',
       effort: 'high',
       timeoutMs: 600_000,
+      maxRounds: 3,
       plugin: { autoInstall: true },
-      advisor: { enabled: true, timeoutMs: 300_000, maxCallsPerTask: 40, maxNotes: 4, repoAccess: false },
+      advisor: { enabled: true, timeoutMs: 300_000, maxCallsPerTask: 40, maxNotes: 8, repoAccess: false },
     },
     subagents: {
       enabled: true,
@@ -1346,6 +1347,7 @@ export function validateRuntimeConfig(config) {
       pushNonEmptyStringError(errors, config.solReview.reviewerModel, 'solReview.reviewerModel');
       pushNonEmptyStringError(errors, config.solReview.effort, 'solReview.effort');
       pushPositiveNumberError(errors, config.solReview.timeoutMs, 'solReview.timeoutMs');
+      if (config.solReview.maxRounds !== undefined && !(Number.isInteger(config.solReview.maxRounds) && config.solReview.maxRounds > 0)) errors.push('solReview.maxRounds must be a positive integer.');
       if (!isPlainObject(config.solReview.plugin)) {
         errors.push('solReview.plugin must be an object.');
       } else {

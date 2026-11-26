@@ -27,12 +27,12 @@ if (a[0] === 'exec') {
   if (!schema) { console.log('OK'); process.exit(0); }
   const out = val('-o');
   if (mode === 'fail-quota') { console.error('quota exceeded'); process.exit(1); }
-  if (mode === 'sleep') { setTimeout(() => { fs.writeFileSync(out, JSON.stringify({verdict:'ĐỒNG Ý',grounds:[],risks:[]})); process.exit(0); }, 30000); return; }
+  if (mode === 'sleep') { setTimeout(() => { fs.writeFileSync(out, JSON.stringify({verdict:'ĐỒNG Ý',grounds:[],findings:[]})); process.exit(0); }, 30000); return; }
   if (mode === 'malformed') { fs.writeFileSync(out, '{bad'); process.exit(0); }
   const plan = fs.readFileSync(schema, 'utf8').includes('PHẢN BIỆN');
   const ok = mode !== 'ok-reject';
-  fs.writeFileSync(out, JSON.stringify(plan ? { verdict: ok ? 'ĐỒNG Ý' : 'PHẢN BIỆN', grounds: ['g'], risks: [] }
-    : { verdict: ok ? 'ĐẠT' : 'CẦN SỬA', grounds: ['g'], findings: ok ? [] : [{ file: 'src/a.js', line: null, severity: 'high', issue: 'x' }] }));
+  const f = ok ? [] : [{ ref: 'new', status: 'open', severity: 'major', blocking: true, root_cause: 'missing validation layer', issue: 'validation absent', evidence: 'e', new_evidence: '' }];
+  fs.writeFileSync(out, JSON.stringify({ verdict: ok ? (plan ? 'ĐỒNG Ý' : 'ĐẠT') : (plan ? 'PHẢN BIỆN' : 'CẦN SỬA'), grounds: ['g'], findings: f }));
   process.exit(0);
 }
 process.exit(1);
@@ -155,7 +155,8 @@ describe('fixture: activation and review flow', () => {
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
     const d = await edit(); expect(d.code).toBe(2); expect(d.stdout).toContain('permissionDecision');
     process.env.FAKE_CODEX_MODE = 'ok-agree';
-    await review('plan', { planText: 'plan v2' });
+    const ids = sol.readSolState(tmp, SID).tasks.T1.review.plan.findings.map((f) => f.id);
+    await review('plan', { planText: 'plan v2', counter: ids.map((id) => ({ id, decision: 'ACCEPTED', evidence: '', action: 'revised' })) });
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
     expect((await edit()).code).toBe(0);
     expect((await edit(SID, path.join(tmp, 'README.md'))).code).toBe(0);
@@ -190,11 +191,16 @@ describe('fixture: activation and review flow', () => {
     await activate(); await review('plan');
     fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 2;\n');
     process.env.FAKE_CODEX_MODE = 'ok-reject';
-    const fp = await sol.currentFingerprint(tmp);
+    let fp = await sol.currentFingerprint(tmp);
     expect((await review('final', { fingerprint: fp })).verdict).toBe('CẦN SỬA');
     expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: fp }).missing).toEqual(['sol-review-final-approval']);
     process.env.FAKE_CODEX_MODE = 'ok-agree';
-    expect((await review('final', { fingerprint: fp })).verdict).toBe('ĐẠT');
+    const ids = sol.readSolState(tmp, SID).tasks.T1.review.final.findings.map((f) => f.id);
+    // an ACCEPTED finding is only closed by an approving verdict after a material change (a real fix), not on an identical diff
+    expect((await review('final', { fingerprint: fp, counter: ids.map((id) => ({ id, decision: 'ACCEPTED', evidence: '', action: 'fixed' })) })).verdict).toBe('CẦN SỬA');
+    fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 3;\n');
+    fp = await sol.currentFingerprint(tmp);
+    expect((await review('final', { fingerprint: fp, counter: ids.map((id) => ({ id, decision: 'ACCEPTED', evidence: '', action: 'fixed' })) })).verdict).toBe('ĐẠT');
     expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: fp })).toMatchObject({ active: true, missing: [] });
     expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: 'fp-2' }).missing).toContain('sol-review-final-approval');
     expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: null }).missing).toContain('sol-review-final-approval');
