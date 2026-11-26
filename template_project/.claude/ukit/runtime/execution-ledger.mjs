@@ -10,8 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt, preservesNativeOperationExit } from './cron-operation-adapter.mjs';
 import * as playbookExecution from './playbook-execution.mjs';
-import { solObligations } from './sol-review.mjs';
 import { operationCompletionPolicy, foldOperationEvidence, compactOperation, conditionalAbsenceGoal, contractOperationGoals, operationAttempted } from './operation-evidence.mjs';
+// Optional sibling: a missing/broken sol-review.mjs (partial install, staged sandbox) must never make the
+// completion evaluator fail to load — the Sol gate is simply inactive then (activation needs that module anyway).
+let solObligations = () => null;
+try { ({ solObligations } = await import('./sol-review.mjs')); } catch { /* sol-review unavailable */ }
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): armed ONLY on direct
 // CLI invocation (see isDirectRun below) — never at import time. An import-time
