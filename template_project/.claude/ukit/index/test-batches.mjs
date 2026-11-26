@@ -52,7 +52,7 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 export function parseArgs(argv) {
   const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false,
     batchCases: null, batchFiles: null, workers: null, heavyMb: null, timeoutMs: null, file: null, python: null,
-    resourceWarnings: false, criticalFreeMb: null, extra: [], errors: [] };
+    resourceWarnings: false, splitOversized: false, criticalFreeMb: null, extra: [], errors: [] };
   const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -75,6 +75,7 @@ export function parseArgs(argv) {
       case '--file': out.file = next(); break;
       case '--python': out.python = next(); break;
       case '--resource-warnings': out.resourceWarnings = true; break;
+      case '--split-oversized': out.splitOversized = true; break;
       default: out.errors.push(`unknown argument: ${a}`);
     }
   }
@@ -165,10 +166,49 @@ export function buildInventory(discovered) {
 // History: .ukit/storage/test-batches/history.json → { files: { "<file>": { isolatedPeakMb, ms } } }.
 // isolatedPeakMb is recorded ONLY from single-file batches or detect-leaks — a multi-file batch peak is
 // never attributed to its members.
-export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb, workers = 1 } = {}) {
+// Files whose COLLECTED case count exceeds their category's per-file budget (advisory; never changes a verdict).
+export function oversizedFiles(inventory, budgets = BUDGETS, config = {}) {
+  const out = [];
+  for (const file of inventory.files) {
+    const cases = inventory.caseCounts.get(file);
+    if (cases == null) continue;
+    const category = classifyFile(file, config);
+    const budget = budgets[category]?.file ?? BUDGETS.unit.file;
+    if (cases > budget) out.push({ file, category, cases, budget, exception: config.exceptions?.[file] ?? null });
+  }
+  return out.sort((a, b) => b.cases - a.cases || (a.file < b.file ? -1 : 1));
+}
+
+// Opt-in (config.splitOversized / --split-oversized) and only for adapters that select single cases by id
+// (pytest node ids). A file over its batch case cap is cut into consecutive id chunks, each its own fresh process.
+// Every id lands in exactly one chunk. Module/session fixtures then run once per chunk — that is the cost.
+function splitOversizedFiles(inventory, info, budgets = BUDGETS) {
+  const byFile = new Map();
+  for (const id of inventory.ids ?? []) {
+    const file = id.split('::')[0];
+    if (!byFile.has(file)) byFile.set(file, []);
+    byFile.get(file).push(id);
+  }
+  const split = [];
+  for (const f of info) {
+    const ids = byFile.get(f.file);
+    // Only files over their per-file budget (the OVERSIZED report) AND over the batch cap are split.
+    const fileBudget = budgets[f.category]?.file ?? BUDGETS.unit.file;
+    if (!ids || f.cases == null || f.cases <= f.caseCap || f.cases <= fileBudget) continue;
+    const parts = Math.ceil(ids.length / f.caseCap);
+    const size = Math.ceil(ids.length / parts);
+    for (let p = 0; p < parts; p += 1) {
+      const chunk = ids.slice(p * size, (p + 1) * size);
+      split.push({ files: [f.file], selectors: chunk, cases: chunk.length, categories: [f.category], memMb: null, solo: true, split: { part: p + 1, of: parts } });
+    }
+  }
+  return split;
+}
+
+export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb, workers = 1, splitOversized = false } = {}) {
   const W = Number.isInteger(workers) && workers > 1 ? workers : 1;
   const batches = [];
-  const info = inventory.files.map((file) => {
+  const allInfo = inventory.files.map((file) => {
     const category = classifyFile(file, config);
     const hist = history.files?.[file];
     return {
@@ -179,6 +219,10 @@ export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batch
       ms: Number.isFinite(hist?.ms) ? hist.ms : null,
     };
   });
+  const splitBatches = splitOversized && inventory.ids ? splitOversizedFiles(inventory, allInfo, budgets) : [];
+  const splitFiles = new Set(splitBatches.map((b) => b.files[0]));
+  const info = allInfo.filter((f) => !splitFiles.has(f.file));
+  batches.push(...splitBatches.map((b) => (W > 1 ? { ...b, workers: 1 } : b)));
   const isSolo = (f) => f.category === 'e2e' || (f.knownMb != null && f.knownMb >= targetBatchMb / 2);
   const soloBatch = (f) => ({ files: [f.file], cases: f.cases, categories: [f.category], memMb: f.knownMb, solo: true, ...(W > 1 ? { workers: 1 } : {}) });
   const newBatch = (f) => ({ files: [], cases: f.cases == null ? null : 0, categories: [], memMb: null, solo: false, ms: 0, mems: [] });
@@ -232,14 +276,27 @@ export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batch
   return batches.map((b, i) => ({ index: i + 1, ...b }));
 }
 
-// Plan invariant: every inventory file appears in exactly one batch.
+// Plan invariant: every inventory file appears in exactly one whole-file batch, OR (split files) every one of
+// its ids appears in exactly one id-selector batch — never both, never missing, never twice.
 export function verifyPlan(inventory, batches) {
   const seen = new Map();
-  for (const b of batches) for (const f of b.files) seen.set(f, (seen.get(f) ?? 0) + 1);
+  const splitIds = new Map();
+  for (const b of batches) {
+    if (b.selectors) { for (const id of b.selectors) splitIds.set(id, (splitIds.get(id) ?? 0) + 1); continue; }
+    for (const f of b.files) seen.set(f, (seen.get(f) ?? 0) + 1);
+  }
+  const splitFiles = new Set([...splitIds.keys()].map((id) => id.split('::')[0]));
+  const idsOf = (f) => (inventory.ids ?? []).filter((id) => id.split('::')[0] === f);
+  const missing = inventory.files.filter((f) => !seen.has(f) && !splitFiles.has(f));
+  const duplicated = [...seen].filter(([f, n]) => n > 1 || splitFiles.has(f)).map(([f]) => f);
+  for (const f of splitFiles) {
+    for (const id of idsOf(f)) { if (!splitIds.has(id)) missing.push(id); else if (splitIds.get(id) > 1) duplicated.push(id); }
+  }
+  const known = new Set(inventory.ids ?? []);
   return {
-    missing: inventory.files.filter((f) => !seen.has(f)),
-    duplicated: [...seen].filter(([, n]) => n > 1).map(([f]) => f),
-    extra: [...seen.keys()].filter((f) => !inventory.files.includes(f)),
+    missing,
+    duplicated,
+    extra: [...[...seen.keys()].filter((f) => !inventory.files.includes(f)), ...[...splitIds.keys()].filter((id) => !known.has(id))],
   };
 }
 
@@ -297,6 +354,13 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
     if (br.liveThreads?.length) warnings.push({ batch: br.index, kind: 'live-threads-at-exit', detail: br.liveThreads });
     if (br.liveChildren?.length) warnings.push({ batch: br.index, kind: 'live-child-processes-at-exit', detail: br.liveChildren });
   }
+  const infraFailures = batchResults.filter((b) => !b.complete).map((b) => ({
+    batch: b.index, files: b.files, kind: b.failureKind ?? 'runner-crash', error: b.error,
+    // One file alone in its batch that still dies for memory: more batching cannot fix it — the test itself needs
+    // that memory (or leaks it). Report it; never drop it.
+    ...(/^killed-/.test(b.failureKind ?? '') && b.files.length === 1
+      ? { note: `single-file batch was killed${b.failureKind === 'killed-resource-exhaustion-suspected' ? ' (SIGKILL — typical of the OS out-of-memory killer)' : ''} — if this is memory, smaller batches cannot fix this; the file itself needs (or leaks) that memory. Check peak RSS, profile it with detect-leaks, or run it on a machine with more RAM; do not skip it.` } : {}),
+  }));
   const growth = rssGrowthWarnings(batchResults);
   warnings.push(...growth);
   const unaccounted = inventory.ids ? inventory.ids.filter((id) => !outcomeById.has(id)) : [];
@@ -314,7 +378,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
     durationMs: finishedAt && startedAt ? Date.parse(finishedAt) - Date.parse(startedAt) : null,
     inventory: { files: inventory.files.length, tests: total, idLevel: Boolean(inventory.ids), duplicateIds: inventory.duplicates },
     batches: { planned: batches.length, completed: completed.length, incomplete, notRun },
-    counts, reported: outcomeById.size, failedIds, fileErrors, unaccounted, unaccountedFiles,
+    counts, reported: outcomeById.size, failedIds, fileErrors, infraFailures, unaccounted, unaccountedFiles,
     maxBatchRssMb: toMb(maxRss), heavy, warnings, isolation: guard ? { guarded: guard.roots, changed: unsafe } : null,
     deferred, verdict, exitCode: EXIT[verdict],
   };
@@ -433,13 +497,16 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   const logFile = path.join(dir, 'output.log');
   const tmp = path.join(dir, 'tmp');
   fs.mkdirSync(tmp, { recursive: true });
-  const command = adapter.batchCommand(batch.workers != null ? { ...ctx, workers: batch.workers } : ctx, batch.files, report);
+  const command = adapter.batchCommand(batch.workers != null ? { ...ctx, workers: batch.workers } : ctx, batch.selectors ?? batch.files, report);
   const t0 = Date.now();
-  const proc = await spawnBatch({ ...command, env: { ...command.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap });
+  let proc = await spawnBatch({ ...command, env: { ...command.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap });
   const durationMs = Date.now() - t0;
   const log = (() => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } })();
   const parsed = adapter.parseReport(ctx, batch.files, report);
   const timeRss = wrap ? parseTimeRss(log) : null;
+  // The /usr/bin/time wrapper exits normally even when its child was killed — recover the child's fate from its output.
+  const wrapped = wrap ? parseTimeTermination(log) : null;
+  if (wrapped && !proc.signal) proc = { ...proc, signal: wrapped.signal };
   const perTestPeak = Math.max(0, ...(parsed.results ?? []).map((r) => r.peakRss ?? 0));
   const pluginRss = parsed.session?.peakRss ?? (perTestPeak > 0 ? perTestPeak : null);
   const peakRss = timeRss ?? pluginRss ?? null;
@@ -449,8 +516,8 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   const crashed = Boolean(proc.error || proc.timedOut || proc.signal || !parsed.ok
     || proc.code == null || (proc.code > 1 && proc.code !== 5));
   const result = {
-    index: batch.index, files: batch.files, cases: batch.cases, durationMs, exitCode: proc.code, signal: proc.signal,
-    timedOut: proc.timedOut, complete: !crashed, error: crashed ? (proc.error ?? (proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : parsed.error ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
+    index: batch.index, files: batch.files, cases: batch.cases, ...(batch.split ? { split: batch.split } : {}), durationMs, exitCode: proc.code, signal: proc.signal,
+    timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, error: crashed ? (proc.error ?? (proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : parsed.error ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
     peakRss, peakRssSource: timeRss != null ? `${wrap.cmd} ${wrap.flag}` : pluginRss != null ? 'in-process ru_maxrss' : 'unknown',
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
     liveThreads: parsed.session?.liveThreads ?? [], liveChildren: parsed.session?.liveChildren ?? [],
@@ -462,6 +529,28 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   fs.writeFileSync(path.join(dir, 'batch.json'), `${JSON.stringify({ ...result, results: undefined, resultCount: result.results.length }, null, 2)}\n`);
   fs.rmSync(tmp, { recursive: true, force: true });
   return result;
+}
+
+// Infrastructure failure class — kept apart from assertion failures so a reader knows what to fix.
+// SIGKILL without a timeout is the usual footprint of the OS OOM killer (Linux) or memory-pressure kill (macOS).
+// GNU time: "Command terminated by signal 9"; BSD/macOS time: "command terminated abnormally" (no signal number).
+const SIGNAL_NAMES = { 6: 'SIGABRT', 9: 'SIGKILL', 11: 'SIGSEGV', 15: 'SIGTERM' };
+export function parseTimeTermination(text) {
+  const gnu = String(text).match(/Command terminated by signal (\d+)/);
+  if (gnu) return { signal: SIGNAL_NAMES[gnu[1]] ?? `SIG${gnu[1]}` };
+  if (/command terminated abnormally/i.test(String(text))) return { signal: 'unknown' };
+  return null;
+}
+
+export function classifyFailure(proc, parsed = {}) {
+  if (proc.timedOut) return 'timeout';
+  if (proc.error) return 'spawn-error';
+  if (proc.signal === 'SIGKILL' || proc.code === 137) return 'killed-resource-exhaustion-suspected';
+  // macOS time cannot name the signal; an OS memory-pressure kill is one candidate, a crash another.
+  if (proc.signal === 'unknown') return 'killed-by-signal-unknown';
+  if (proc.signal) return `killed-${proc.signal}`;
+  if (parsed && parsed.ok === false) return 'no-report';
+  return 'runner-crash';
 }
 
 // Cross-batch drift: if each later batch starts from a higher floor something outlives its process (e.g. a
@@ -498,6 +587,7 @@ export function makeContext(args, root) {
     extra: args.extra.length ? args.extra : (config.extraArgs ?? []),
     python: args.python ?? config.python ?? null,
     resourceWarnings: args.resourceWarnings || config.resourceWarnings === true,
+    splitOversized: args.splitOversized || config.splitOversized === true,
     timeoutMs: args.timeoutMs ?? config.timeoutMs ?? DEFAULTS.timeoutMs,
     heavyMb: args.heavyMb ?? config.heavyMb ?? DEFAULTS.heavyMb,
     batchFiles: args.batchFiles ?? config.batchFiles ?? DEFAULTS.batchFiles,
@@ -523,7 +613,7 @@ export function updateHistory(history, batchResults) {
     }
   }
   for (const b of batchResults) {
-    if (b.complete && b.files.length === 1 && b.peakRss != null) {
+    if (b.complete && b.files.length === 1 && !b.split && b.peakRss != null) {
       next.files[b.files[0]] = { isolatedPeakMb: toMb(b.peakRss), ms: b.durationMs, at: next.updatedAt };
     }
   }
@@ -547,10 +637,10 @@ function discoverAndPlan(ctx, adapter) {
   if (!discovered.ok) return { error: discovered.error, version: discovered.version };
   const inventory = buildInventory(discovered);
   const history = readHistory(ctx.storage);
-  const batches = planBatches(inventory, { batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, workers: ctx.workers });
+  const batches = planBatches(inventory, { batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true });
   const check = verifyPlan(inventory, batches);
   if (check.missing.length || check.duplicated.length || check.extra.length) return { error: `internal plan invariant broken: ${JSON.stringify(check)}`, version: discovered.version };
-  return { inventory, batches, version: discovered.version };
+  return { inventory, batches, version: discovered.version, oversized: oversizedFiles(inventory, resolveBudgets(ctx.config), ctx.config) };
 }
 
 // ---------------------------------------------------------------- modes
@@ -563,7 +653,7 @@ export async function runSuite(ctx, framework, deps = {}) {
     return { runId: ctx.runId, framework, frameworkVersion: planned.version ?? null, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
   }
   const { inventory, batches } = planned;
-  fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
+  fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.selectors ? { selectors: b.selectors, split: b.split } : {}), ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
   const guard = ctx.guard.length ? createGuard(ctx.root, ctx.guard) : null;
   const batchResults = [];
   let deferred = null;
@@ -575,6 +665,7 @@ export async function runSuite(ctx, framework, deps = {}) {
     deps.onBatch?.(result, batches.length);
   }
   const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers });
+  summary.oversized = planned.oversized;
   if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
   summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
@@ -589,7 +680,7 @@ export function planOnly(ctx, framework) {
   const { inventory, batches } = planned;
   return {
     framework, frameworkVersion: planned.version, files: inventory.files.length, tests: inventory.ids?.length ?? null,
-    duplicateIds: inventory.duplicates, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, categories: b.categories, solo: b.solo })),
+    duplicateIds: inventory.duplicates, oversized: planned.oversized, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, categories: b.categories, solo: b.solo, ...(b.split ? { split: b.split } : {}) })),
     verdict: 'PLANNED', exitCode: EXIT.PASS,
   };
 }
@@ -774,7 +865,7 @@ export async function detectLeaks(ctx, framework, file) {
   const samples = path.join(ctx.runDir, 'leak-samples.jsonl');
   const cmd = adapter.leakCommand(ctx, toPosix(file), samples);
   const logFile = path.join(ctx.runDir, 'leak.log');
-  const proc = await spawnBatch({ ...cmd, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap: null });
+  let proc = await spawnBatch({ ...cmd, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap: null });
   let rows = [];
   try { rows = fs.readFileSync(samples, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { rows = []; }
   let series; let resourceFindings = [];
@@ -810,7 +901,8 @@ export function renderSummary(s) {
   const L = [];
   if (s.verdict === 'PLANNED') {
     L.push(`[test-batches] plan ${s.framework}${s.frameworkVersion ? ` ${s.frameworkVersion}` : ''}: ${s.files} files, ${s.tests ?? 'unknown (file-level)'} tests, ${s.batches.length} batches`);
-    for (const b of s.batches) L.push(`  #${b.index} ${b.files.length} files${b.cases != null ? `, ${b.cases} cases` : ''}${b.solo ? ' (solo)' : ''} [${b.categories.join(',')}]`);
+    for (const b of s.batches) L.push(`  #${b.index} ${b.files.length} files${b.cases != null ? `, ${b.cases} cases` : ''}${b.split ? ` (split ${b.split.part}/${b.split.of})` : b.solo ? ' (solo)' : ''} [${b.categories.join(',')}]`);
+    for (const o of s.oversized ?? []) L.push(`  OVERSIZED ${o.file}: ${o.cases} cases > ${o.category} budget ${o.budget}/file${o.exception ? ` (exception: ${o.exception})` : ' — split by behaviour when next touched'}`);
     return L.join('\n');
   }
   if ('series' in s) {
@@ -839,6 +931,8 @@ export function renderSummary(s) {
   for (const e of s.fileErrors) L.push(`  FILE ERROR ${e.file}: ${e.message.split('\n')[0]}`);
   for (const id of s.unaccounted.slice(0, 20)) L.push(`  UNACCOUNTED ${id}`);
   for (const f of s.unaccountedFiles) L.push(`  UNACCOUNTED FILE ${f}`);
+  for (const x of s.infraFailures ?? []) L.push(`  INFRA batch #${x.batch} ${x.kind}: ${x.error ?? ''}${x.note ? ` — ${x.note}` : ''}`);
+  for (const o of (s.oversized ?? []).slice(0, 20)) L.push(`  OVERSIZED ${o.file}: ${o.cases} cases > ${o.category} budget ${o.budget}/file${o.exception ? ` (exception: ${o.exception})` : ''}`);
   for (const h of s.heavy) L.push(`  HEAVY ${h.file ?? `batch #${h.batch} (${h.files.length} files)`}: ${h.peakMb} MB (${h.attribution})`);
   for (const w of s.warnings) L.push(`  warn ${w.kind}: ${Array.isArray(w.detail) ? w.detail.join(', ') : w.detail}`);
   for (const ch of s.isolation?.changed ?? []) L.push(`  UNSAFE guarded path changed: ${ch}`);

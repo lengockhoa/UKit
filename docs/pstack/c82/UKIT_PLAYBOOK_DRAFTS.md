@@ -85,6 +85,8 @@ If the user says "new task", re-route — do not treat the message as the next s
 4. Verify on the real surface: UI = run it and observe render/interaction;
    function = concrete input→output cases. Build-pass proves nothing.
 5. Record the assumptions you made — one line each.
+Tests: plan them before writing — expected cases (parametrize expanded),
+one focused file within budget, fixtures torn down; run only the touched file.
 Reply: what was added, where it is wired, and the surface evidence it works.
 Ask the human only for: irreversible writes, a genuine preference call no experiment
 settles, or a real dead end. Everything else: do it, report it.
@@ -141,6 +143,10 @@ before writing new logic, and name the reuse in the report.
 Clone: when the ask duplicates a feature ("clone the Customer page", "nhân bản
 tính năng X"), copy the source feature's structure, rename and adapt each
 surface, and verify the clone against the same predicate class as the original.
+Tests: plan the layout before writing them — category, expected case count
+(parametrize expanded), focused files within the per-file budget, fixture scope
+and teardown, data isolated before app import (testing-quality). Meaningful
+coverage, never one giant file; full suite only via test-batches.mjs run.
 Reply: what changed, the predicate, the evidence it now holds.
 Ask the human only for: irreversible writes, a genuine preference call no experiment
 settles, or a real dead end. Everything else: do it, report it.
@@ -192,6 +198,8 @@ If the user says "new task", re-route — do not treat the message as the next s
 5. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
    this same defect cross the fix-loop threshold, stop retrying this lane —
    escalate to runtime-forensics (live symptom) or a deeper debug/verify lane.
+Tests: the regression test joins a focused file with budget left (or a new
+one), reuses its fixtures, and tears down anything it builds.
 Reply: what was broken, root cause, fix, how verified — paste failing-then-passing
 repro output verbatim.
 Ask the human only for: irreversible writes, a genuine preference call no experiment

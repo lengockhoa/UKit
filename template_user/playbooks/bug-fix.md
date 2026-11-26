@@ -15,6 +15,8 @@ If the user says "new task", re-route — do not treat the message as the next s
 5. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
    this same defect cross the fix-loop threshold, stop retrying this lane —
    escalate to runtime-forensics (live symptom) or a deeper debug/verify lane.
+Tests: the regression test joins a focused file with budget left (or a new
+one), reuses its fixtures, and tears down anything it builds.
 Reply: what was broken, root cause, fix, how verified — paste failing-then-passing
 repro output verbatim.
 Ask the human only for: irreversible writes, a genuine preference call no experiment settles, or a real dead end. Everything else: do it, report it.

@@ -130,6 +130,9 @@ Write all 6 sections to `docs/AI_HANDOFF/PLAN.md`:
                   boundary/concurrent — two near-duplicate cases do not satisfy this) +
                   regression (if bugfix)
                   table: | Type | Test Name | Expected |
+                  + test layout: category per file, expected case count incl.
+                  parametrize expansion, files within budget (unit 40 · integration
+                  20 · app-heavy 10 · e2e 10), fixture scope + teardown, data isolation
 §5 Verification — exact shell commands executor will run. If the project has a lint or
                   typecheck script (check package.json `scripts`, or the equivalent for
                   the project's stack), it MUST be included here, not just the test

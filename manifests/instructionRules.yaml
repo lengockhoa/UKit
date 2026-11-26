@@ -376,6 +376,17 @@ rules:
       counts as green. Targeted 1-3 file runs use the bare runner.
     marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
     anchor: 'test-batches.mjs run'
+  - id: TEST-02
+    title: Test architecture is designed before tests are written
+    kind: critical
+    statement: >-
+      Any task that adds or changes tests first plans category, expected case
+      count (parametrize expanded), focused files within the per-file budget,
+      fixture scope and teardown, and data isolation; it follows testing-quality
+      and checks `test-batches.mjs audit --changed`. Coverage is never dropped
+      to meet a budget.
+    marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
+    anchor: 'Design tests for how they will run'
   - id: BUDGET-02
     title: STATUS.md only for open-ended or continuation prompts
     kind: supporting

@@ -56,6 +56,7 @@ Run `node .claude/ukit/index/test-batches.mjs audit --changed` first. It statica
 - **Oversized new test file** over the category budget (count parametrize expansion) without a recorded exception → **P2**. Suggest a split by behaviour that keeps fixture lifecycles intact.
 - **Shared mutable state / order dependence / unclosed files, sessions or subprocesses** → P2 (P1 if it already flakes).
 - **Tests skipped, deselected or xfailed to save time or RAM**, or a full-suite claim backed only by the last batch → **P1**.
+- **Sustainability**: a cheaper test type would prove the same behaviour (unit over app-heavy, app-heavy over e2e), expensive setup repeated per test where module scope is safe, or workers/parallelism added to hide memory or time cost → P2.
 - **Legacy test files**: report violations for refactoring. Never ask to delete, exclude or bulk-rewrite their tests.
 
 Details and remediation patterns: `.claude/skills/testing-quality/memory-safe-tests.md`.

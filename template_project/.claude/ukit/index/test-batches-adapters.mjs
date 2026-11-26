@@ -114,6 +114,8 @@ export function parsePytestCollect(stdout) {
 
 const pytest = {
   name: 'pytest',
+  // Node ids select single cases, so an oversized file may be split into id chunks (opt-in --split-oversized).
+  selectsIds: true,
   discover(ctx) {
     const py = pythonCmd(ctx);
     const ver = run(py, ['-m', 'pytest', '--version'], { cwd: ctx.root });

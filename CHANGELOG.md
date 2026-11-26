@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.26 - 2026-11-26
+
+Test engineering standard: tests are designed for how they will run, in every engine.
+
+- **New always-loaded rule TEST-02 (Claude Code, Codex, omp).** Any task that adds or changes tests plans them first: category, expected case count including parametrize expansion, focused files within the per-file budget (unit 40 · integration 20 · app-heavy 10 · e2e 10), fixture scope and teardown, and data isolation set before app import. Agents then follow `testing-quality` and check `test-batches.mjs audit --changed`. Coverage is never dropped to meet a budget.
+- **Playbooks, review and planning carry it.** The small-feature, feature-implementation and bug-fix playbooks gain a short Tests paragraph (step lists unchanged). `code-review` adds sustainability checks (cheaper test type, repeated setup, parallelism used to hide cost). The handoff planner's test plan now includes the test layout.
+- **`test-batches.mjs` reports oversized files.** `plan`/`run` list files whose collected count (parametrize expanded) is over the category budget, biggest first, with project exceptions. This is a report only; legacy tests are never rewritten.
+- **`--split-oversized` (pytest).** Runs a legacy oversized file as bounded node-id chunks in fresh processes. The plan is verified so every id lands in exactly one batch. Off by default.
+- **Infrastructure failures are classified, never counted as test failures or PASS.** Dead batches are reported in `infraFailures` as timeout, SIGKILL/137 (resource exhaustion suspected), another signal, no report, runner crash or spawn error. The signal hidden by the `/usr/bin/time` wrapper is recovered. A single-file batch that is killed carries a note that smaller batches cannot fix it.
+- Behavioural scenarios run against real pytest: 10,000 synthetic app tests accounted across 20 batches with guarded data untouched, a 250-case legacy file split without edits, and a SIGKILLed batch reported INCOMPLETE with lost ids. A fresh consumer install is checked for the rule, tools, routing and a working runner.
+
 ## 3.5.25 - 2026-11-26
 
 - **New `/ukit:sol-review <goal>` (Claude Code).** The Opus 5.5 main session orchestrates, the Sonnet `feature-implementer` implements, and Sol reviews read-only via `codex exec --model unic-sol --sandbox read-only --output-schema` (alias configurable as `solReview.reviewerModel`; effort `high`, or the actual supported effort is recorded).

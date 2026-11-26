@@ -15,6 +15,8 @@ If the user says "new task", re-route — do not treat the message as the next s
 4. Verify on the real surface: UI = run it and observe render/interaction;
    function = concrete input→output cases. Build-pass proves nothing.
 5. Record the assumptions you made — one line each.
+Tests: plan them before writing — expected cases (parametrize expanded),
+one focused file within budget, fixtures torn down; run only the touched file.
 Reply: what was added, where it is wired, and the surface evidence it works.
 Ask the human only for: irreversible writes, a genuine preference call no experiment
 settles, or a real dead end. Everything else: do it, report it.

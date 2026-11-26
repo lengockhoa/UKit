@@ -86,7 +86,8 @@ node .claude/ukit/index/test-batches.mjs detect-leaks --file <heavy test file>
 ```
 Options: `--framework pytest|vitest|jest`, `--batch-files N` (default 10), `--batch-size <cases>`,
 `--heavy-mb N` (flag only, default 1024), `--critical-free-mb N` (default 200), `--timeout-ms N`,
-`--resource-warnings` (pytest `-W error::ResourceWarning`), `--python <path>`, `--out <dir>`, `--json`,
+`--resource-warnings` (pytest `-W error::ResourceWarning`), `--split-oversized` (pytest only, see below),
+`--python <path>`, `--out <dir>`, `--json`,
 `-- <framework args>`. Project defaults: `.ukit/storage/test-batches.json`.
 
 Guarantees:
@@ -106,6 +107,20 @@ Guarantees:
   file; single-file batches are stored in `history.json` and later plans run measured-heavy files solo.
 - Each batch gets `UKIT_TEST_TMPDIR` (removed afterwards) — conftest/setup files may use it as the root for
   data/log/DB paths.
+
+Oversized files and infrastructure failures:
+- `plan`/`run` report **OVERSIZED** files: collected ids (parametrize expanded) above the file's category
+  budget, biggest first; `exceptions` in the project config annotate accepted ones. Report only — never
+  rewrite, delete or exclude legacy tests to clear it.
+- `--split-oversized` (or `"splitOversized": true`, pytest only — the adapter selects single node ids) runs
+  each oversized file as consecutive id chunks within the batch budget, in fresh processes. The plan is
+  checked so every id lands in exactly one batch. Module/session fixtures re-run once per chunk. Use it for
+  legacy files; new files are split by behaviour instead.
+- A batch that dies is classified in `infraFailures` (`timeout`, `killed-resource-exhaustion-suspected`
+  for SIGKILL/137, `killed-by-signal-unknown`, `killed-SIG*`, `no-report`, `runner-crash`, `spawn-error`)
+  and the verdict is `INCOMPLETE` with the lost ids listed — never counted as assertion failures, never
+  PASS. A killed single-file batch carries a note: smaller batches cannot fix it; diagnose that file
+  (`detect-leaks`, fixture teardown) instead of skipping it.
 
 Release gates and "run the whole suite" requests use `run`. Targeted checks while coding still run the one
 relevant test file directly — no batching needed for that.
