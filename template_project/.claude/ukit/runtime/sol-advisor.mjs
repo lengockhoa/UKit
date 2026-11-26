@@ -330,13 +330,18 @@ function withLock(file, fn) {
   const lock = `${file}.lock`; const until = Date.now() + lockWaitMs();
   for (;;) {
     try { fs.closeSync(fs.openSync(lock, 'wx')); break; } catch (e) {
-      if (e?.code !== 'EEXIST') throw lockTimeout();
+      // EPERM/EBUSY/EACCES: Windows reports these while the lockfile is delete-pending — transient, retry.
+      if (!['EEXIST', 'EPERM', 'EBUSY', 'EACCES'].includes(e?.code)) throw lockTimeout();
       let st = null; try { st = fs.statSync(lock); } catch { /* released meanwhile */ }
       if (st && Date.now() - st.mtimeMs > LOCK_STALE_MS) {
         const grave = `${lock}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.stale`;
         try {
           fs.renameSync(lock, grave);
-          if (Date.now() - fs.statSync(grave).mtimeMs <= LOCK_STALE_MS) { try { fs.linkSync(grave, lock); } catch { /* a newer lock exists */ } }
+          // A racer replaced it with a fresh lock: put it back. linkSync never clobbers a newer lock; where hard links
+          // are unsupported, recreate it exclusively (same effect: the racer still holds, waiters keep waiting).
+          if (Date.now() - fs.statSync(grave).mtimeMs <= LOCK_STALE_MS) {
+            try { fs.linkSync(grave, lock); } catch (le) { if (le?.code !== 'EEXIST') { try { fs.closeSync(fs.openSync(lock, 'wx')); } catch { /* a newer lock exists */ } } }
+          }
         } catch { /* another waiter moved it */ }
         try { fs.rmSync(grave, { force: true }); } catch { /* ignore */ }
       }

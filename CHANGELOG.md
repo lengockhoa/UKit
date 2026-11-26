@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.29 - 2026-11-26
+
+- Sol advisor ledger lock (Windows): a transient EPERM/EBUSY/EACCES on the lockfile (delete-pending) is retried instead of refusing the call as busy; where hard links are unsupported, the stale-steal put-back recreates a racing waiter's fresh lock exclusively so two holders never overlap.
+
 ## 3.5.28 - 2026-11-26
 
 - Sol advisor: hosts without a session id (Codex via `ukit mission capture`, omp) now ground advice in the session that journaled the latest prompt — its original request plus every later prompt — instead of the mission's last 12 prompts across sessions.

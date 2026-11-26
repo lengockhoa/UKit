@@ -3,7 +3,7 @@
 // escalation, budget), resolved findings fed back, anti-loop cache, call budget, recursion guard, owner STOP,
 // timeout/quota/auth/malformed degrade to `failed` (never approval), secret withholding, prompt-injection labelling,
 // session/project isolation, read-only argv, plan/final bundles carrying the user's prompts, and the CLI.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -211,6 +211,30 @@ describe('fixture: anti-loop and bounds', () => {
     const old = new Date(Date.now() - 60000); fs.utimesSync(lock, old, old);
     expect((await ask()).status).toBe('done');
     expect(fs.existsSync(lock)).toBe(false);
+  });
+
+  it('a transient EPERM/EBUSY on the lockfile (Windows delete-pending) is retried, not refused', async () => {
+    const real = fs.openSync; let n = 0;
+    const spy = vi.spyOn(fs, 'openSync').mockImplementation((p, f, ...r) => {
+      if (String(p).endsWith('.lock') && f === 'wx' && n++ === 0) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+      return real(p, f, ...r);
+    });
+    try { expect((await ask()).status).toBe('done'); } finally { spy.mockRestore(); }
+  });
+
+  it('stale-steal put-back works where hard links are unsupported (the racer\'s fresh lock survives)', async () => {
+    const d = path.join(tmp, '.ukit/storage/sol-review/advisor'); fs.mkdirSync(d, { recursive: true });
+    const lock = path.join(d, `${SID}.json.lock`);
+    fs.writeFileSync(lock, ''); const old = new Date(Date.now() - 60000); fs.utimesSync(lock, old, old);
+    const realRename = fs.renameSync; let raced = false;
+    // Race: between our stale check and the rename, another waiter replaced the lock with a fresh one.
+    const r = vi.spyOn(fs, 'renameSync').mockImplementation((a, b) => {
+      if (!raced && String(a) === lock) { raced = true; const now = new Date(); fs.utimesSync(lock, now, now); }
+      return realRename(a, b);
+    });
+    const l = vi.spyOn(fs, 'linkSync').mockImplementation(() => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); });
+    process.env.UKIT_SOL_ADVISOR_LOCK_WAIT_MS = '300';
+    try { expect((await ask()).status).toBe('busy'); expect(calls()).toHaveLength(0); } finally { r.mockRestore(); l.mockRestore(); }
   });
 
   it('owner-STOP cancel still kills a running child while the ledger lock is held', async () => {
