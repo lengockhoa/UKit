@@ -213,6 +213,17 @@ describe('fixture: anti-loop and bounds', () => {
     expect(fs.existsSync(lock)).toBe(false);
   });
 
+  it('owner-STOP cancel still kills a running child while the ledger lock is held', async () => {
+    const { spawn } = await import('node:child_process');
+    const child = spawn(process.execPath, ['-e', 'setTimeout(()=>{},20000)'], { stdio: 'ignore' });
+    const exited = new Promise((r) => child.on('exit', r));
+    const d = path.join(tmp, '.ukit/storage/sol-review/advisor'); fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ advisor: { session: { findings: [], calls: [{ id: 'adv-y', status: 'running', pid: child.pid, at: new Date().toISOString() }] } } }));
+    fs.writeFileSync(path.join(d, `${SID}.json.lock`), '');
+    process.env.UKIT_SOL_ADVISOR_LOCK_WAIT_MS = '200';
+    try { expect(adv.cancelAdvisor(tmp, SID, 'owner-stop')).toBe(1); await exited; } finally { child.kill('SIGKILL'); }
+  }, 20000);
+
   it('a second concurrent call for the same session is refused as busy', async () => {
     process.env.FAKE_CODEX_MODE = 'sleep';
     const p = ask();

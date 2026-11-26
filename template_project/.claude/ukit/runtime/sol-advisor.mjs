@@ -318,23 +318,30 @@ function readState(root, sid) {
   return null;
 }
 // Cross-process lock around read-modify-write (O_EXCL lockfile). Holders keep it for milliseconds; a lock left by a
-// crashed holder is stolen once older than LOCK_STALE_MS (atomic rename, so only one waiter steals it). Never runs
-// fn unlocked: past LOCK_WAIT_MS it throws 'advisor-lock-timeout' and the caller refuses (busy) instead.
+// crashed holder is stolen once older than LOCK_STALE_MS. The steal renames the lock aside and re-checks it: if a
+// racing waiter had already replaced it with a fresh lock, that lock is put back (link fails if a newer one exists).
+// Never runs fn unlocked and never spins: every retry path honours the deadline, past which it throws
+// ADVISOR_LOCK_TIMEOUT and the caller refuses (busy) or skips a best-effort write.
 const LOCK_STALE_MS = 10000;
 const lockWaitMs = () => { const v = Number(process.env.UKIT_SOL_ADVISOR_LOCK_WAIT_MS); return Number.isFinite(v) && v > 0 ? v : LOCK_STALE_MS + 2000; };
+const lockTimeout = () => Object.assign(new Error('advisor-lock-timeout'), { code: 'ADVISOR_LOCK_TIMEOUT' });
 function withLock(file, fn) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const lock = `${file}.lock`; const until = Date.now() + lockWaitMs();
   for (;;) {
-    try { fs.closeSync(fs.openSync(lock, 'wx')); break; } catch {
-      try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) {
-          const grave = `${lock}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.stale`;
-          fs.renameSync(lock, grave); fs.rmSync(grave, { force: true }); continue;
-        }
-      } catch { continue; }
-      if (Date.now() > until) throw Object.assign(new Error('advisor-lock-timeout'), { code: 'ADVISOR_LOCK_TIMEOUT' });
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    try { fs.closeSync(fs.openSync(lock, 'wx')); break; } catch (e) {
+      if (e?.code !== 'EEXIST') throw lockTimeout();
+      let st = null; try { st = fs.statSync(lock); } catch { /* released meanwhile */ }
+      if (st && Date.now() - st.mtimeMs > LOCK_STALE_MS) {
+        const grave = `${lock}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.stale`;
+        try {
+          fs.renameSync(lock, grave);
+          if (Date.now() - fs.statSync(grave).mtimeMs <= LOCK_STALE_MS) { try { fs.linkSync(grave, lock); } catch { /* a newer lock exists */ } }
+        } catch { /* another waiter moved it */ }
+        try { fs.rmSync(grave, { force: true }); } catch { /* ignore */ }
+      }
+      if (Date.now() > until) throw lockTimeout();
+      if (!st || Date.now() - st.mtimeMs <= LOCK_STALE_MS) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
   try { return fn(); } finally { try { fs.rmSync(lock, { force: true }); } catch { /* ignore */ } }
