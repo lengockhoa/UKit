@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=8f2646941653e6966660729ed16c883bd0aace01 files=72 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=c200829113978716532ee280f5e07d675726f297 files=72 -->
 
 Generated skeleton for `template_project/.claude/ukit/runtime` (72 files, built 2026-11-26). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (72 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (165): `tests/audit/decisionPlane.test.js`, `tests/audit/fieldTelemetry.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/editHintHistory.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/cli/codeCommand.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, ...
+- tests (166): `tests/audit/decisionPlane.test.js`, `tests/audit/fieldTelemetry.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/editHintHistory.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/cli/codeCommand.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...

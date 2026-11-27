@@ -13,7 +13,6 @@ import { userGoalSection, runAdvise, renderAdvice, cancelAdvisor, semanticTokens
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Hoặc gửi prompt thường để chạy theo default của UKit.';
-const MAIN_MODEL_RE = /opus-5-5|opus-5\.5/i;
 const BUNDLE_CAP = 400 * 1024;
 
 function safeSeg(value) {
@@ -80,8 +79,6 @@ function observedMainModel(projectRoot, payload) {
 // ---------- preflight ----------
 const MSG = {
   'not-claude-code': () => `\`/ukit:sol-review\` chỉ chạy trong Claude Code (cần hook gate + Agent Opus/Sonnet). ${HINT}`,
-  'main-model-unknown': () => `Không xác định được model của phiên chính (cần Opus 5.5). ${HINT}`,
-  'wrong-main-model': (d) => `\`/ukit:sol-review\` cần phiên chính chạy Opus 5.5, hiện tại là \`${d.model}\`. Đổi model rồi gọi lại. ${HINT}`,
   'codex-cli-missing': () => `Không tìm thấy Codex CLI. Cài Codex rồi gọi lại \`/ukit:sol-review\`, hoặc gửi prompt thường để chạy theo default của UKit.`,
   'codex-cli-unsupported': () => `Codex CLI quá cũ: thiếu \`--output-schema\` hoặc \`--sandbox\`. Cập nhật Codex rồi gọi lại. ${HINT}`,
   unauthenticated: () => `Codex CLI chưa đăng nhập. Chạy \`codex login\` rồi gọi lại \`/ukit:sol-review\`. ${HINT}`,
@@ -160,9 +157,8 @@ export async function preflight({ projectRoot, payload = {}, env = process.env, 
   const cfg = readSolReviewConfig(projectRoot);
   const alias = cfg.reviewerModel;
   if (['omp', 'codex'].includes(String(env.UKIT_HARNESS || '').toLowerCase())) return fail('not-claude-code');
-  const model = observedMainModel(projectRoot, payload);
-  if (!model) return fail('main-model-unknown');
-  if (!MAIN_MODEL_RE.test(model)) return fail('wrong-main-model', { model });
+  // The owner picks the main-session model; it is recorded for display only, never gated or changed.
+  const model = observedMainModel(projectRoot, payload) || 'unknown';
   const run = (args, opts = {}) => spawn('codex', args, { env, ...opts });
   const v = await run(['--version'], { timeoutMs: timeouts.version });
   if (v.timedOut) return fail('gateway-error', { alias, reason: 'codex --version không phản hồi kịp' });

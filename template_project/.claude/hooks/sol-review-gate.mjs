@@ -1,7 +1,7 @@
 // sol-review-gate.mjs — in-proc chain step for `/ukit:sol-review` (see docs/plans/SOL_REVIEW_DESIGN.md).
 //  * UserPromptExpansion: preflight + activation (owner-typed slash command only). Failure blocks BEFORE any state write.
 //  * PreToolUse: codex-rescue subagent denied unless the owner typed a /codex: command; source edits denied until Sol approves the plan.
-//  * SessionStart: remember the main-session model for the Opus 5.5 check.
+//  * SessionStart: remember the main-session model (display only; never restricted).
 // Fail-open on internal faults.
 
 import fs from 'node:fs';
@@ -97,7 +97,7 @@ export async function runHook(ctx) {
       }
       const d = pf.details;
       const ctxText = [
-        `[ukit sol-review ACTIVE] Reviewer: ${d.reviewerModel} (read-only, effort ${d.effort}${d.effortNote ? `; ${d.effortNote}` : ''}). Roles: Opus 5.5 main orchestrates, Sonnet feature-implementer implements, Sol reviews.`,
+        `[ukit sol-review ACTIVE] Reviewer: ${d.reviewerModel} (read-only, effort ${d.effort}${d.effortNote ? `; ${d.effortNote}` : ''}). Roles: main session (${d.mainModel || 'owner model'}) orchestrates, Sonnet feature-implementer implements, Sol reviews.`,
         `Protocol: 1) write the plan to a file; 2) run \`node .claude/ukit/runtime/sol-review.mjs plan --session ${sid} --plan-file <f>\`; 3) edit source ONLY after verdict ĐỒNG Ý (PHẢN BIỆN -> counter-review every finding with evidence via --counter-file, fix only valid ones, rerun; rounds bounded by solReview.maxRounds, BLOCKED_WITH_EVIDENCE -> report to owner, no new rounds); 4) delegate implementation to the Sonnet feature-implementer; 5) run \`node .claude/ukit/runtime/sol-review.mjs final --session ${sid}\`; 6) done only after ĐẠT for the current diff (any later change needs a new final review).`,
       ].join('\n');
       // Plain-text context, NOT hookSpecificOutput: the --emit-verdict chain runner treats a clean

@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.31 - 2026-11-27
+
+- **`/ukit:sol-review` never restricts the main-session model.** The preflight used to block any model not named `opus-5-5`, so an owner whose session ran `unic-opus` (or switched models mid-session) could not start the mode. The main model is now only recorded for display. UKit never checks, blocks or changes the owner's main session; the owner can switch models freely. Tests: tests/hooks/solReview.test.js (any model and unknown model both activate).
+
 ## 3.5.30 - 2026-11-27
 
 Sol review convergence. Fixes a consumer session in which the plan review ran 17 rounds of PHẢN BIỆN without converging.

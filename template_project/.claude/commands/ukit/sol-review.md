@@ -3,12 +3,12 @@ description: "Owner-only: run the current task with Sol (Codex, read-only) revie
 argument-hint: "<goal> (empty = attach to the live task)"
 disable-model-invocation: true
 ---
-# /ukit:sol-review — Opus orchestrates · Sonnet implements · Sol reviews
+# /ukit:sol-review — main session orchestrates · Sonnet implements · Sol reviews
 
-**Role: ORCHESTRATOR (main session, Opus 5.5)**
+**Role: ORCHESTRATOR (main session, whatever model the owner chose)**
 **Implementer: `feature-implementer` (Sonnet, unic-code)** · **Reviewer: Sol via `codex exec --sandbox read-only`** (alias `solReview.reviewerModel`, default `unic-sol`)
 
-Only the owner typing this command activates the mode. Preflight already ran in the `UserPromptExpansion` hook before this text reached you: if you see this, the Codex CLI, its login, the reviewer alias, the gateway probe and the main model all passed, and the mode is bound to this task (`.ukit/storage/sol-review/<session>.json`). Other hosts (omp, Codex): this command is Claude-Code-only — say so and handle the request through the normal UKit flow.
+Only the owner typing this command activates the mode. Preflight already ran in the `UserPromptExpansion` hook before this text reached you: if you see this, the Codex CLI, its login, the reviewer alias, and the gateway probe all passed (the main-session model is never restricted), and the mode is bound to this task (`.ukit/storage/sol-review/<session>.json`). Other hosts (omp, Codex): this command is Claude-Code-only — say so and handle the request through the normal UKit flow.
 
 Goal: $ARGUMENTS
 

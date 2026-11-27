@@ -104,10 +104,17 @@ describe('fixture: preflight failures block with no state written', () => {
     const r = await expand(); expectBlocked(r, /thất bại/);
     expect(r.stdout).not.toMatch(/sk-secret123|abcd/);
   });
-  it('wrong main model names the observed model', async () => {
-    expectBlocked(await expand({ transcript_path: transcript([{ type: 'assistant', message: { model: 'claude-sonnet-4' } }], 'w.jsonl') }), /claude-sonnet-4/);
+  it.each(['claude-sonnet-4', 'unic-opus', 'claude-haiku-5-5'])('never gates the owner-chosen main model (%s)', async (model) => {
+    const r = await expand({ transcript_path: transcript([{ type: 'assistant', message: { model } }], 'w.jsonl') });
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/sol-review ACTIVE/);
+    expect(r.stdout).toContain(model);
   });
-  it('unknown main model', async () => { expectBlocked(await expand({ transcript_path: undefined }), /Opus 5\.5/); });
+  it('an unknown main model never blocks either', async () => {
+    const r = await expand({ transcript_path: undefined });
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/sol-review ACTIVE/);
+  });
   it('not claude code', async () => { expectBlocked(await expand({}, { UKIT_HARNESS: 'omp' }), /chỉ chạy trong Claude Code/); });
   it('empty args without live task needs a goal', async () => { expectBlocked(await expand({ command_args: '' }), /Cần mục tiêu/); });
   it('a hung CLI step is killed by its timer and blocks (never activates)', async () => {

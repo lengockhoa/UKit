@@ -1,6 +1,6 @@
 # /ukit:sol-review — design contract (3.5.25)
 
-Roles: Opus 5.5 main session orchestrates · Sonnet (feature-implementer, unic-code) implements · Sol (`codex exec`, alias `solReview.reviewerModel`, default `unic-sol`) reviews read-only.
+Roles: main session (owner-chosen model, never restricted) orchestrates · Sonnet (feature-implementer, unic-code) implements · Sol (`codex exec`, alias `solReview.reviewerModel`, default `unic-sol`) reviews read-only.
 
 ## Activation (owner-only)
 - UserPromptSubmit fires first with prompt `/ukit:sol-review …`: skill-router.sh, record-execution, mission-capture make NO task/state write for a prompt matching `^\s*/(ukit:)?sol-review(\s|$)` (exit 0 early). Quoted/embedded mentions don't match (anchored) and route normally.
@@ -9,7 +9,7 @@ Roles: Opus 5.5 main session orchestrates · Sonnet (feature-implementer, unic-c
 - Non-Claude-Code hosts (UKIT_HARNESS omp/codex) → block/explain Claude-Code-only; command md says the same.
 
 ## Preflight (before any state write) — codes
-not-claude-code · main-model-unknown · wrong-main-model (transcript last assistant `message.model`, else SessionStart-captured `model`; must match /opus-5-5|opus-5\.5/) · codex-cli-missing · codex-cli-unsupported (no --output-schema/--sandbox) · unauthenticated · alias-missing · gateway-error. Light probe (`codex exec` "OK") only here (explicit call). Steps run via async spawn with SIGKILL timers (`PREFLIGHT_TIMEOUTS` version 3s / help 3s / login 5s / probe 17s = 28s, inside the 30s chain-step deadline); a timed-out step → gateway-error block. The gate's deadline race is a backstop.
+not-claude-code · (main-session model: recorded for display only, never gated — 3.5.31) · codex-cli-missing · codex-cli-unsupported (no --output-schema/--sandbox) · unauthenticated · alias-missing · gateway-error. Light probe (`codex exec` "OK") only here (explicit call). Steps run via async spawn with SIGKILL timers (`PREFLIGHT_TIMEOUTS` version 3s / help 3s / login 5s / probe 17s = 28s, inside the 30s chain-step deadline); a timed-out step → gateway-error block. The gate's deadline race is a backstop.
 
 ## Reviewer run
 `node .claude/ukit/runtime/sol-review.mjs plan|final|status|cancel --session <sid> [--plan-file f]`.
