@@ -156,6 +156,35 @@ describe('/ukit:sol-review binds on every skill-router exit (E1)', () => {
     expect(g.missingEvidence).toEqual(expect.arrayContaining(['sol-review-plan-approval']));
   }, 60000);
 
+  it('an ordinary owner follow-up prompt keeps the open Sol task (gate + obligations stay active)', async () => {
+    typeSolReview('hi');
+    const id = expectBound();
+    runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'nhớ là file nào muốn xoá cũng phải đưa vào ukit update' });
+    expect(sidecarTask()).toBe(id);
+    expect(sol.activeFor(tmp, SID, id)).toBeTruthy();
+    expect(sol.solObligations(tmp, SID, id).active).toBe(true);
+    const denied = await preToolEdit();
+    expect(denied.stdout).toMatch(/"permissionDecision":"deny"/);
+    expect(denied.stdout).toMatch(/Sol chưa ĐỒNG Ý plan hiện tại/);
+  }, 60000);
+
+  it('release path: after cancel an ordinary prompt mints a fresh task and edits are allowed', async () => {
+    typeSolReview('hi');
+    const id = expectBound();
+    sol.cancelSession(tmp, SID, 'test');
+    runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'hi there' });
+    expect(sidecarTask()).not.toBe(id);
+    expect((await preToolEdit()).stdout).toBe('');
+  }, 60000);
+
+  it('release path: a Sol task whose final verdict is ĐẠT no longer holds the session', () => {
+    typeSolReview('hi');
+    const id = expectBound();
+    patchSol((s) => { s.tasks[id].final = { verdict: 'ĐẠT' }; });
+    runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'hi there' });
+    expect(sidecarTask()).not.toBe(id);
+  }, 60000);
+
   it('a normal prompt on the same paths writes no Sol state and binds nothing', async () => {
     runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'hi' });
     runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'hi' });

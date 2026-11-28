@@ -5633,7 +5633,18 @@ function applyTaskSemantics(contract, semantic) {
     }
     return continuation && !carriesOrder(raw);
   })();
-  const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || handoffExpansion || continuationPrompt || embeddedContinuationPrompt || ownerResumeTurn || systemOriginTurn || guidanceTurn));
+  // An ordinary owner follow-up keeps this session's OPEN /ukit:sol-review task (uncancelled, final not yet ĐẠT);
+  // otherwise a fresh task id would orphan the Sol gate/obligations. Any error -> normal routing.
+  let solOpenTaskContinuation = false;
+  if (sessionId && routeEngine === 'claude' && previous.taskInstanceId && previous.engine === 'claude' && !payload.tool_name
+    && payload.hook_event_name !== 'UserPromptExpansion') {
+    try {
+      const solRuntime = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'sol-review.mjs')).href);
+      const solTask = solRuntime.activeFor(projectRoot, sessionId, previous.taskInstanceId);
+      solOpenTaskContinuation = Boolean(solTask && !solTask.cancelled && solTask.final?.verdict !== 'ĐẠT');
+    } catch { solOpenTaskContinuation = false; }
+  }
+  const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || handoffExpansion || continuationPrompt || embeddedContinuationPrompt || ownerResumeTurn || systemOriginTurn || guidanceTurn || solOpenTaskContinuation));
   // An owner prompt that explicitly resumes the previous checkpoint (names its background job id or commit)
   // still mints a fresh task id - the contract may legitimately differ (e.g. a new deploy authorization) -
   // but records a bounded single-hop predecessor link so the ledger can reconcile current evidence. A

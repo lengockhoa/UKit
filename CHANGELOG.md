@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.34 - 2026-11-28
+
+- **`/ukit:sol-review` keeps its task when the owner sends a follow-up message.** Any ordinary prompt typed while a Sol task was open started a fresh route task. The Sol edit gate then let source edits through without plan approval, the Stop gate stopped asking for Sol approvals, and `sol-review.mjs plan` failed with `task-mismatch`, so the command looked interrupted. The router now continues the open Sol task for this session until the task is cancelled or its final review is ĐẠT. A new `/ukit:sol-review` still starts its own task. Test: tests/hooks/solReviewBinding.test.js ("an ordinary owner follow-up prompt keeps the open Sol task"), which fails on 3.5.33, plus the cancel and ĐẠT release cases.
+
 ## 3.5.33 - 2026-11-28
 
 - **`/ukit:sol-review` keeps its task after the first file write.** When the goal sounded read-only (for example "kiểm tra tính năng tư vấn"), the router parked the previous implementation contract. The next Write restored it, swapped the session route back to the old task, and `sol-review.mjs plan` failed with `task-mismatch`; the source edit gate was also off for the Sol task. A sol-review command now drops the parked contract because it starts its own task. Test: tests/hooks/solReviewBinding.test.js ("read-only-sounding goal keeps the Sol task across a later Write"), which fails on 3.5.32.
