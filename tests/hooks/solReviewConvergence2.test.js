@@ -58,6 +58,7 @@ beforeEach(() => {
   fs.appendFileSync(path.join(tmp, '.git/info/exclude'), 'fake/\nbin/\n.ukit/\n');
   sol.writeActivation(tmp, { sessionId: SID, goal: 'g', details: {} });
   sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: 'T1' });
+  fs.mkdirSync(path.join(tmp, '.ukit/storage/cache/route-state'), { recursive: true }); fs.writeFileSync(path.join(tmp, '.ukit/storage/cache/route-state', `${SID}.json`), JSON.stringify({ sessionId: SID, engine: 'claude', taskInstanceId: 'T1' })); // the router's committed route (E1 binds to it)
 });
 afterEach(() => { process.env = saved; fs.rmSync(tmp, { recursive: true, force: true }); });
 
@@ -290,7 +291,7 @@ describe('material change key includes the user goal (11)', () => {
     await plan('p1'); const [id] = ids();
     script(null, V('PHẢN BIỆN', [F({ ref: id })]), V('PHẢN BIỆN', [F({ ref: id })]));
     expect((await plan('p1', [])).status).toBe('counter-review-required');
-    fs.writeFileSync(path.join(dir, `${SID}.jsonl`), `${JSON.stringify({ type: 'user', toolUseResult: { questions: [{}], answers: { 'Is the exception allowed?': 'Yes, allowed' } } })}\n`);
+    fs.writeFileSync(path.join(dir, `${SID}.jsonl`), `${JSON.stringify({ type: 'user', sessionId: SID, toolUseResult: { questions: [{}], answers: { 'Is the exception allowed?': 'Yes, allowed' } } })}\n`);
     const r = await plan('p1', cn([id], 'NEEDS_EVIDENCE'));
     expect(r.status).toBe('done'); expect(r.round).toBe(2);
     const r3 = await plan('p1', cn([id], 'REJECTED_WITH_EVIDENCE'));
@@ -382,7 +383,7 @@ describe('hardening round 3 (post-cap freshness, lock, synthetic, candidate)', (
     script(null, V('PHẢN BIỆN', [F({ ref: b })]), V('ĐỒNG Ý'));
     await plan('p1', [...cn([a], 'ACCEPTED'), ...cn([b], 'REJECTED_WITH_EVIDENCE')]);
     expect(task().review.plan.findings.find((f) => f.id === a).status).toBe('ACCEPTED');
-    fs.writeFileSync(path.join(dir, `${SID}.jsonl`), `${JSON.stringify({ type: 'user', toolUseResult: { questions: [{}], answers: { 'Is the exception allowed?': 'Yes, allowed' } } })}\n`);
+    fs.writeFileSync(path.join(dir, `${SID}.jsonl`), `${JSON.stringify({ type: 'user', sessionId: SID, toolUseResult: { questions: [{}], answers: { 'Is the exception allowed?': 'Yes, allowed' } } })}\n`);
     const r = await plan('p1');
     expect(r.status).toBe('done'); expect(r.round).toBe(3);
     expect(task().review.plan.findings.find((f) => f.id === a).status).toBe('ACCEPTED');

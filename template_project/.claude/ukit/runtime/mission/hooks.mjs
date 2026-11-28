@@ -71,10 +71,11 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const text = [payload?.prompt, payload?.user_prompt].find((v) => typeof v === 'string') || '';
     if (!text.trim()) return '';
     const sessionKey = sessionKeyOf(payload);
-    const engine = payload?.ukit_harness === 'omp' ? 'omp' : 'claude';
+    const engine = ['omp', 'codex'].includes(payload?.ukit_harness) ? payload.ukit_harness : 'claude';
     const system = payload?.ukit_prompt_origin === 'system' || SYSTEM_PROMPT_RE.test(text);
     const ownerStop = system ? false : await ownerStopOf(payload, text);
-    const r = await recordPrompt({ projectRoot, sessionKey, text, origin: system ? 'system' : 'user', engine, ownerStop });
+    const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
+    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop });
     if (!r?.ok || system) return '';
     const g = await loadGraph({ projectRoot, missionId: r.missionId });
     g.applyPrompt(r.prompt);

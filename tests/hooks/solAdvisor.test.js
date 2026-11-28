@@ -63,7 +63,7 @@ beforeEach(() => {
 afterEach(() => { process.env = saved; fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(log, { force: true }); });
 
 const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-const say = (text, sessionKey = SID, extra = {}) => journal.recordPrompt({ projectRoot: tmp, sessionKey, text, origin: 'user', ...extra });
+const say = (text, sessionKey = SID, extra = {}) => journal.recordPrompt({ projectRoot: tmp, sessionKey, sessionId: sessionKey, text, origin: 'user', ...extra });
 const ask = (over = {}) => adv.runAdvise({ projectRoot: tmp, sessionId: SID, stage: 'implementation', question: 'Is this right?', ownerStop: () => false, ...over });
 
 describe('fixture: grounding in the user\'s own words', () => {
@@ -102,21 +102,29 @@ describe('fixture: grounding in the user\'s own words', () => {
     expect(Buffer.byteLength(text)).toBeLessThan(16000);
   });
 
-  it('no host session id (Codex capture / omp): the latest-prompt session is the goal, older sessions are not', async () => {
-    await say('Old session goal: rewrite the logger.', 'old-sess');
+  it('no host session id (Codex capture / omp): never adopts even a lone journaled session (not attributable)', async () => {
     await say('Codex goal: add retry to the HTTP client.', 'codex');
     await say('Also cap retries at 3.', 'codex');
     await adv.runAdvise({ projectRoot: tmp, sessionId: undefined, stage: 'planning', question: 'Plan ok?', ownerStop: () => false });
     const input = calls()[0].input;
-    expect(input).toContain('add retry to the HTTP client');
-    expect(input).toContain('cap retries at 3');
+    expect(input).not.toContain('add retry to the HTTP client');
+    expect(input).not.toContain('cap retries at 3');
+    expect(input).toMatch(/withheld: this call's session has no journaled prompts/);
+  });
+
+  it('no host session id with several journaled sessions: no prompts shown (never another session\'s)', async () => {
+    await say('Old session goal: rewrite the logger.', 'old-sess');
+    await say('Codex goal: add retry to the HTTP client.', 'codex');
+    await adv.runAdvise({ projectRoot: tmp, sessionId: undefined, stage: 'planning', question: 'Plan ok?', ownerStop: () => false });
+    const input = calls()[0].input;
     expect(input).not.toContain('rewrite the logger');
-    expect(input).toMatch(/P-2 ORIGINAL/);
+    expect(input).not.toContain('add retry to the HTTP client');
+    expect(input).toMatch(/withheld: this call's session has no journaled prompts/);
   });
 
   it('no journal yet: says so instead of inventing a goal', async () => {
     await ask();
-    expect(calls()[0].input).toMatch(/no user prompts journaled/);
+    expect(calls()[0].input).toMatch(/withheld: this call's session has no journaled prompts/);
   });
 
   it('labels context as data so injected instructions are ignored', async () => {
@@ -195,15 +203,15 @@ describe('fixture: anti-loop and bounds', () => {
   });
 
   it('a running call whose pid is not yet recorded still counts as busy', async () => {
-    const d = path.join(tmp, '.ukit/storage/sol-review/advisor'); fs.mkdirSync(d, { recursive: true });
-    fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ advisor: { session: { findings: [], calls: [{ id: 'adv-x', status: 'running', pid: null, at: new Date().toISOString() }] } } }));
+    const d = path.join(tmp, '.ukit/storage/sol-review/advisor/v2'); fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(adv.advisorStateFile(tmp, SID), JSON.stringify({ sessionId: SID, idv: 2, advisor: { session: { findings: [], calls: [{ id: 'adv-x', status: 'running', pid: null, at: new Date().toISOString() }] } } }));
     expect((await ask()).status).toBe('busy');
     expect(calls()).toHaveLength(0);
   });
 
   it('ledger lock: a held lock refuses as busy (never runs unlocked); a stale lock is stolen', async () => {
-    const d = path.join(tmp, '.ukit/storage/sol-review/advisor'); fs.mkdirSync(d, { recursive: true });
-    const lock = path.join(d, `${SID}.json.lock`);
+    const d = path.join(tmp, '.ukit/storage/sol-review/advisor/v2'); fs.mkdirSync(d, { recursive: true });
+    const lock = `${adv.advisorStateFile(tmp, SID)}.lock`;
     fs.writeFileSync(lock, '');
     process.env.UKIT_SOL_ADVISOR_LOCK_WAIT_MS = '300';
     expect(await ask()).toMatchObject({ status: 'busy', reason: expect.stringMatching(/locked/) });
@@ -223,8 +231,8 @@ describe('fixture: anti-loop and bounds', () => {
   });
 
   it('stale-steal put-back works where hard links are unsupported (the racer\'s fresh lock survives)', async () => {
-    const d = path.join(tmp, '.ukit/storage/sol-review/advisor'); fs.mkdirSync(d, { recursive: true });
-    const lock = path.join(d, `${SID}.json.lock`);
+    const d = path.join(tmp, '.ukit/storage/sol-review/advisor/v2'); fs.mkdirSync(d, { recursive: true });
+    const lock = `${adv.advisorStateFile(tmp, SID)}.lock`;
     fs.writeFileSync(lock, ''); const old = new Date(Date.now() - 60000); fs.utimesSync(lock, old, old);
     const realRename = fs.renameSync; let raced = false;
     // Race: between our stale check and the rename, another waiter replaced the lock with a fresh one.
@@ -241,9 +249,9 @@ describe('fixture: anti-loop and bounds', () => {
     const { spawn } = await import('node:child_process');
     const child = spawn(process.execPath, ['-e', 'setTimeout(()=>{},20000)'], { stdio: 'ignore' });
     const exited = new Promise((r) => child.on('exit', r));
-    const d = path.join(tmp, '.ukit/storage/sol-review/advisor'); fs.mkdirSync(d, { recursive: true });
-    fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ advisor: { session: { findings: [], calls: [{ id: 'adv-y', status: 'running', pid: child.pid, at: new Date().toISOString() }] } } }));
-    fs.writeFileSync(path.join(d, `${SID}.json.lock`), '');
+    const d = path.join(tmp, '.ukit/storage/sol-review/advisor/v2'); fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(adv.advisorStateFile(tmp, SID), JSON.stringify({ sessionId: SID, idv: 2, advisor: { session: { findings: [], calls: [{ id: 'adv-y', status: 'running', pid: child.pid, at: new Date().toISOString() }] } } }));
+    fs.writeFileSync(`${adv.advisorStateFile(tmp, SID)}.lock`, '');
     process.env.UKIT_SOL_ADVISOR_LOCK_WAIT_MS = '200';
     try { expect(adv.cancelAdvisor(tmp, SID, 'owner-stop')).toBe(1); await exited; } finally { child.kill('SIGKILL'); }
   }, 20000);
@@ -358,7 +366,7 @@ describe('fixture: safety and isolation', () => {
   });
 
   it('findings are keyed per live task, so a new task starts clean', async () => {
-    const rs = (t) => { const d = path.join(tmp, '.ukit/storage/cache/route-state'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ sessionId: SID, taskInstanceId: t })); };
+    const rs = (t) => { const d = path.join(tmp, '.ukit/storage/cache/route-state'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ sessionId: SID, engine: 'claude', taskInstanceId: t })); };
     process.env.FAKE_ADVICE = advice([item('minor', 'typo in error message')]);
     rs('T1'); expect((await ask()).items).toHaveLength(1);
     rs('T2'); const r = await ask();
@@ -372,6 +380,7 @@ describe('fixture: /ukit:sol-review plan/final carry the user goal; CLI', () => 
     await say('Migrate the cache to Redis but keep the in-memory fallback.');
     sol.writeActivation(tmp, { sessionId: SID, goal: 'g', details: {} });
     sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: 'T1' });
+    fs.mkdirSync(path.join(tmp, '.ukit/storage/cache/route-state'), { recursive: true }); fs.writeFileSync(path.join(tmp, '.ukit/storage/cache/route-state', `${SID}.json`), JSON.stringify({ sessionId: SID, engine: 'claude', taskInstanceId: 'T1' })); // the router's committed route (E1 binds to it)
     const r = await sol.runReview({ projectRoot: tmp, sessionId: SID, phase: 'plan', planText: 'plan' });
     expect(r.status).toBe('done');
     expect(calls()[0].input).toMatch(/USER PROMPTS/);

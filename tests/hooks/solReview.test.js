@@ -65,7 +65,7 @@ const transcript = (entries = [OPUS], name = 't.jsonl') => {
 };
 const routeState = (obj, sid = SID) => {
   const d = path.join(tmp, '.ukit/storage/cache/route-state'); fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(d, `${sid}.json`), JSON.stringify({ sessionId: sid, ...obj }));
+  fs.writeFileSync(path.join(d, `${sid}.json`), JSON.stringify({ sessionId: sid, engine: 'claude', ...obj }));
 };
 const solDir = () => path.join(tmp, '.ukit/storage/sol-review');
 const expand = (over = {}, envx = {}) => gate.runHook({
@@ -117,6 +117,22 @@ describe('fixture: preflight failures block with no state written', () => {
   });
   it('not claude code', async () => { expectBlocked(await expand({}, { UKIT_HARNESS: 'omp' }), /chỉ chạy trong Claude Code/); });
   it('empty args without live task needs a goal', async () => { expectBlocked(await expand({ command_args: '' }), /Cần mục tiêu/); });
+  it('empty args on the live bound task keeps its approved plan through the real gate (reattach)', async () => {
+    await activate('T1');
+    const f = sol.solStateFile(tmp, SID);
+    const st = JSON.parse(fs.readFileSync(f, 'utf8')); st.tasks.T1.plan = { verdict: 'ĐỒNG Ý', hash: 'h' }; fs.writeFileSync(f, JSON.stringify(st));
+    expect((await expand({ command_args: '' })).code).toBe(0);
+    const after = sol.readSolState(tmp, SID);
+    expect(after.activeTaskId).toBe('T1'); expect(after.tasks.pending).toBeUndefined();
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
+  });
+  it('empty args never reattach to an unstamped (pre-upgrade, possibly omp) route', async () => {
+    const d = path.join(tmp, '.ukit/storage/cache/route-state'); fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ sessionId: SID, taskInstanceId: 'OMP-OLD' }));
+    const r = await expand({ command_args: '' });
+    expect(r.code).toBe(2); expect(JSON.parse(r.stdout).reason).toMatch(/Cần mục tiêu/);
+    expect(fs.existsSync(solDir())).toBe(false);
+  });
   it('a hung CLI step is killed by its timer and blocks (never activates)', async () => {
     process.env.FAKE_CODEX_MODE = 'hang';
     const t0 = Date.now();
@@ -235,7 +251,7 @@ describe('fixture: activation and review flow', () => {
     await activate();
     sol.writeActivation(tmp, { sessionId: 'sess-B', goal: 'b', details: {} });
     sol.bindActivation(tmp, { sessionId: 'sess-B', taskInstanceId: 'TB' });
-    const bBefore = fs.readFileSync(path.join(solDir(), 'sess-B.json'), 'utf8');
+    const bBefore = fs.readFileSync(sol.solStateFile(tmp, 'sess-B'), 'utf8');
     process.env.FAKE_CODEX_MODE = 'sleep';
     const p = review('plan');
     await new Promise((r) => setTimeout(r, 500));
@@ -245,7 +261,7 @@ describe('fixture: activation and review flow', () => {
     const t = sol.readSolState(tmp, SID).tasks.T1;
     expect(t.jobs[0].status).toBe('cancelled');
     expect(t.plan.verdict).toBeNull();
-    expect(fs.readFileSync(path.join(solDir(), 'sess-B.json'), 'utf8')).toBe(bBefore);
+    expect(fs.readFileSync(sol.solStateFile(tmp, 'sess-B'), 'utf8')).toBe(bBefore);
   }, 30000);
 
   it('sessions are independent and state survives a new process', async () => {
@@ -255,7 +271,7 @@ describe('fixture: activation and review flow', () => {
     await review('plan');
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
     expect(sol.planApprovedFor(tmp, 'sess-B', 'TB')).toBe(false);
-    const out = execFileSync('node', [RT, 'status', '--session', SID, '--root', tmp], { encoding: 'utf8' });
+    const out = execFileSync('node', [RT, 'status', '--session', SID, '--root', tmp], { encoding: 'utf8', env: { ...process.env, CLAUDE_CODE_SESSION_ID: '', CLAUDE_SESSION_ID: '', OMP_SESSION_ID: '', CODEX_SESSION_ID: '' } });
     expect(JSON.parse(out).tasks.T1.plan.verdict).toBe('ĐỒNG Ý');
   }, 30000);
 
@@ -274,7 +290,7 @@ describe('fixture: activation and review flow', () => {
     fs.writeFileSync(path.join(tmp, '.env'), 'SECRET=1\n');
     fs.writeFileSync(path.join(tmp, 'src/new.js'), 'export {}\n');
     expect((await review('final')).status).toBe('done');
-    expect(fs.readFileSync(path.join(solDir(), `${SID}.json`), 'utf8')).not.toContain('SECRET=1');
+    expect(fs.readFileSync(sol.solStateFile(tmp, SID), 'utf8')).not.toContain('SECRET=1');
   }, 30000);
   it('tracked sensitive files are withheld from the diff', () => {
     const g = (...x) => execFileSync('git', x, { cwd: tmp, stdio: 'ignore' });

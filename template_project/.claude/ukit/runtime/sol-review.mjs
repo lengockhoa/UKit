@@ -19,7 +19,13 @@ function safeSeg(value) {
   return String(value || 'default').trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
 }
 const storageDir = (root) => path.join(root, '.ukit', 'storage', 'sol-review');
-const stateFile = (root, sid) => path.join(storageDir(root), `${safeSeg(sid)}.json`);
+// A session id that is not already a safe file name gets a hash of the full id, so two ids that sanitize to the
+// same segment ('a/b' vs 'a_b') never share (and overwrite) one state file.
+// Raw name only for lowercase safe ids (distinct even on case-insensitive filesystems); any other id gets a
+// '~'+sha256 name ('~' never occurs in a raw name), so two session ids never share one state file.
+const sidFile = (sid) => { const s = safeSeg(sid); return s === String(sid || 'default') && s === s.toLowerCase() ? s : `${s.slice(0, 80).toLowerCase()}~${crypto.createHash('sha256').update(String(sid)).digest('hex').slice(0, 16)}`; };
+const stateFile = (root, sid) => path.join(storageDir(root), `${sidFile(sid)}.json`);
+export const solStateFile = stateFile;
 
 function atomicWrite(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -186,6 +192,8 @@ export async function preflight({ projectRoot, payload = {}, env = process.env, 
 export function readSolState(projectRoot, sessionId) {
   try {
     const s = JSON.parse(fs.readFileSync(stateFile(projectRoot, sessionId), 'utf8'));
+    // safeSeg can collide ('a/b' vs 'a_b'): a state stored for another session id is not ours.
+    if (s && s.sessionId && s.sessionId !== sessionId) return null;
     if (s && s.schema === SCHEMA && s.tasks && typeof s.tasks === 'object') return s;
   } catch { /* none */ }
   return null;
@@ -230,15 +238,30 @@ export function writeActivation(projectRoot, { sessionId, goal, details }) {
   });
 }
 
-export function bindActivation(projectRoot, { sessionId, taskInstanceId }) {
+// expectedGoal (router): bind only the activation this expansion wrote — a newer command's pending activation
+// (written between this gate and this router) belongs to that command's router, never to this route.
+export function bindActivation(projectRoot, { sessionId, taskInstanceId, expectedGoal }) {
   if (!taskInstanceId) return;
   const s0 = readSolState(projectRoot, sessionId);
   if (!s0?.tasks?.pending) return;
   mutate(projectRoot, sessionId, (s) => {
+    if (!s.tasks.pending) return NOWRITE; // a concurrent binder already consumed it
+    if (typeof expectedGoal === 'string' && String(s.tasks.pending.goal || '') !== expectedGoal) return NOWRITE;
     s.tasks[taskInstanceId] = s.tasks.pending;
     delete s.tasks.pending;
     s.activeTaskId = taskInstanceId;
   });
+}
+
+// Empty `/ukit:sol-review` on a live bound task: keep its plan/ledger, just make it the active task again.
+export function reattachActivation(projectRoot, { sessionId, taskInstanceId }) {
+  if (!taskInstanceId || !readSolState(projectRoot, sessionId)) return false;
+  return Boolean(mutate(projectRoot, sessionId, (s) => {
+    const t = s.tasks[taskInstanceId];
+    if (!t || t.cancelled) return NOWRITE;
+    s.activeTaskId = taskInstanceId;
+    return true;
+  }));
 }
 
 export function activeFor(projectRoot, sessionId, taskInstanceId) {
@@ -560,6 +583,17 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
   const t0 = taskId ? s0.tasks[taskId] : null;
   if (!t0 || t0.cancelled) return { status: 'failed', reason: 'no-active-task' };
   if (!['plan', 'final'].includes(phase)) return { status: 'failed', reason: 'bad-phase' };
+  if (taskId === 'pending') return { status: 'failed', reason: 'not-bound' };
+  // The session's committed route must name exactly this task: a missing/unreadable/foreign sidecar is
+  // not proof of which task is live, so nothing is reviewed until it is.
+  let route = null;
+  try {
+    const seg = String(sessionId || 'default').trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+    route = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${seg}.json`), 'utf8'));
+  } catch { route = null; }
+  const rsid = route && (route.sessionId || route.session_id);
+  if (!route || !route.taskInstanceId || rsid !== sessionId || route.engine !== 'claude' || route.routePublicationIncomplete) return { status: 'failed', reason: 'route-unverified: this session has no readable route of its own; retype /ukit:sol-review <goal> to attach' };
+  if (route.taskInstanceId !== taskId) return { status: 'failed', reason: `task-mismatch: this session now routes task ${route.taskInstanceId}; retype /ukit:sol-review to attach` };
 
   let startFp = null; let approvedPlan = null;
   if (phase === 'plan') {
@@ -772,17 +806,42 @@ function parseArgs(argv) {
 
 // Session id: explicit flag, else the host's own session id (Claude Code exports CLAUDE_CODE_SESSION_ID to Bash;
 // omp/Codex callers pass --session or fall back to a per-project 'default' ledger).
-const hostSessionId = (env) => env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID || env.OMP_SESSION_ID || env.CODEX_SESSION_ID || null;
+// The calling engine's own id. Two engines can share one shell env (omp launched from Claude Code): when the
+// harness is named its id is used; when it is not and the exported ids disagree, no id is trusted.
+// Limit: an id inherited from a parent engine's env (omp started inside a Claude Code shell, no UKIT_HARNESS and no
+// own id exported) cannot be told apart from the env alone — name the harness (UKIT_HARNESS) in nested launches.
+export function hostIdentity(env) {
+  const claude = env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID || null;
+  const byHarness = { claude, omp: env.OMP_SESSION_ID || null, codex: env.CODEX_SESSION_ID || null };
+  let h = String(env.UKIT_HARNESS || '').toLowerCase();
+  if (h === 'claude-code') h = 'claude';
+  if (h in byHarness) return byHarness[h] ? { id: byHarness[h], engine: h } : null;
+  const found = Object.entries(byHarness).filter(([, v]) => v);
+  return found.length === 1 ? { id: found[0][1], engine: found[0][0] } : null;
+}
+function hostSessionId(env) { return hostIdentity(env)?.id || null; }
 const ADVISE_USAGE = `sol-review.mjs advise --question "<what you want cross-checked>" [--stage ${STAGES.join('|')}] [--file path]... [--evidence-file f] [--plan-file f] [--resolve F-a,F-b] [--dismiss F-c --note "why"] [--session id] [--json]`;
 
+// --session must be this session's own id when the host exposes one.
+function sessionMismatch(o) {
+  const host = hostSessionId(process.env);
+  return host && o.session && o.session !== host ? { status: 'usage', reason: `session-mismatch: --session ${o.session} is not this session (${host})` } : null;
+}
+
 async function advise(o, root, out) {
-  const sid = o.session || hostSessionId(process.env) || 'default';
+  const mm = sessionMismatch(o);
+  if (mm) return out(mm, 2);
+  // Without a host id a caller-typed --session is not an identity: it never selects prompts, owner answers, ledger
+  // or STOP of that session — the call runs on the shared default bucket (prompts only if unambiguous, unverified).
+  const ident = hostIdentity(process.env);
+  const sid = ident?.id || 'default';
+  const verified = Boolean(ident);
   const readOpt = (f) => { if (!f) return ''; try { return fs.readFileSync(path.resolve(f), 'utf8'); } catch { return null; } };
   const evidenceText = readOpt(o['evidence-file']); const planText = readOpt(o['plan-file']);
   if (evidenceText === null || planText === null) return out({ status: 'usage', usage: ADVISE_USAGE, reason: 'unreadable --evidence-file/--plan-file' }, 2);
   const ids = (v) => String(v || '').split(',').map((x) => x.trim()).filter((x) => /^F-[0-9a-f]{8}$/.test(x));
   const r = await runAdvise({ projectRoot: root, sessionId: sid, stage: o.stage || 'implementation', question: o.question || '',
-    files: o.file.filter(Boolean), evidenceText, planText, resolve: ids(o.resolve), dismiss: ids(o.dismiss), note: o.note || '' });
+    files: o.file.filter(Boolean), evidenceText, planText, resolve: ids(o.resolve), dismiss: ids(o.dismiss), note: o.note || '', verified, engine: ident?.engine || null });
   const code = r.status === 'done' || r.status === 'recorded' ? 0 : r.status === 'usage' ? 2 : r.status === 'cancelled' ? 4 : 3;
   if (r.status === 'usage') return out({ ...r, usage: ADVISE_USAGE }, 2);
   if (o.json) return out(r, code);
@@ -797,7 +856,11 @@ async function main(argv) {
   const root = path.resolve(o.root || process.env.CLAUDE_PROJECT_DIR || process.cwd());
   const out = (obj, code) => { process.stdout.write(`${JSON.stringify(obj)}\n`); process.exitCode = code; };
   if (cmd === 'advise') return advise(o, root, out);
-  const sid = o.session;
+  const mm = sessionMismatch(o);
+  if (mm) return out(mm, 2);
+  const sid = o.session || hostSessionId(process.env);
+  // plan/final/cancel act on a session's review state: only the host's own verified id may select it.
+  if (['plan', 'final', 'cancel'].includes(cmd) && sid && !hostSessionId(process.env)) return out({ status: 'usage', reason: 'session-unverified: the host exposes no session id (CLAUDE_CODE_SESSION_ID); /ukit:sol-review plan/final run only inside its Claude Code session' }, 2);
   if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f]  |  ${ADVISE_USAGE}` }, 2);
   if (cmd === 'status') {
     const s = readSolState(root, sid);

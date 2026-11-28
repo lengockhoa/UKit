@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isSourceTarget } from './delegation-gate.mjs';
 import {
-  readSolReviewConfig, preflight, writeActivation, bindActivation, recordSessionModel, planApprovedFor, activeFor, readSolState,
+  readSolReviewConfig, preflight, writeActivation, bindActivation, reattachActivation, recordSessionModel, planApprovedFor, activeFor, readSolState,
 } from '../ukit/runtime/sol-review.mjs';
 
 export const hookFailClosed = false;
@@ -23,7 +23,7 @@ function liveTask(root, sessionId) {
   try {
     const r = JSON.parse(fs.readFileSync(path.join(root, '.ukit', 'storage', 'cache', 'route-state', `${seg(sessionId)}.json`), 'utf8'));
     const sid = r.sessionId || r.session_id;
-    if (r.taskInstanceId && (!sid || sid === sessionId)) return r.taskInstanceId;
+    if (r.taskInstanceId && sid === sessionId && r.engine === 'claude' && !r.routePublicationIncomplete) return r.taskInstanceId; // an omp-written route is never this Claude session's
   } catch { /* none */ }
   return null;
 }
@@ -78,6 +78,7 @@ export async function runHook(ctx) {
       if (payload.expansion_type !== 'slash_command' || !/^(ukit:)?sol-review$/.test(String(payload.command_name || ''))) return PASS;
       const cfg = readSolReviewConfig(root);
       if (!cfg.enabled) return block(env, event, 'Sol review đang tắt (`solReview.enabled=false`). Gửi prompt thường để chạy theo default của UKit.');
+      if (!sid) return block(env, event, 'Sol review cần session id của host (không xác định được session) — gửi prompt thường để chạy theo default của UKit.');
       const args = String(payload.command_args ?? '').trim();
       const live = liveTask(root, sid);
       if (!args && !live) return block(env, event, 'Cần mục tiêu: `/ukit:sol-review <mục tiêu>`');
@@ -89,9 +90,14 @@ export async function runHook(ctx) {
         new Promise((resolve) => setTimeout(() => resolve({ ok: false, message: 'Preflight Sol review quá thời gian (CLI/gateway không phản hồi kịp). Kiểm tra mạng/gateway rồi thử lại. Hoặc gửi prompt thường để chạy theo default của UKit.' }), Math.max(1000, deadlineMs - 1000)).unref()),
       ]);
       if (!pf.ok) return block(env, event, pf.message);
-      if (!args && live) {
-        writeActivation(root, { sessionId: sid, goal: '', details: pf.details });
-        bindActivation(root, { sessionId: sid, taskInstanceId: live });
+      // Re-read after the (slow) preflight: a newer command may have routed another task meanwhile.
+      const liveNow = liveTask(root, sid);
+      if (!args && !liveNow) return block(env, event, 'Cần mục tiêu: `/ukit:sol-review <mục tiêu>`');
+      if (!args && liveNow) {
+        if (!reattachActivation(root, { sessionId: sid, taskInstanceId: liveNow })) {
+          writeActivation(root, { sessionId: sid, goal: '', details: pf.details });
+          bindActivation(root, { sessionId: sid, taskInstanceId: liveNow });
+        }
       } else {
         writeActivation(root, { sessionId: sid, goal: args, details: pf.details });
       }
@@ -113,9 +119,18 @@ export async function runHook(ctx) {
         return block(env, event, 'UKit default lane: Codex rescue chỉ chạy khi bạn gõ /codex:rescue.');
       }
       if (EDIT_TOOLS.has(tool)) {
-        const task = liveTask(root, sid);
-        if (!task || !activeFor(root, sid, task)) return PASS;
+        // An unverified route (missing, foreign engine, half-written) never switches the gate off: fall back to the
+        // session's bound Sol task, so its plan approval is still enforced.
+        const st = readSolState(root, sid);
+        const bound = st?.activeTaskId && st.activeTaskId !== 'pending' ? st.activeTaskId : null;
         const target = input.file_path || input.notebook_path || input.path;
+        // An activation the router could not bind (unverified/foreign/half-written route) fails CLOSED for source edits.
+        if (st?.activeTaskId === 'pending' && st.tasks?.pending && !st.tasks.pending.cancelled) {
+          if (!isSourceTarget(target, { projectRoot: root, cwd: payload.cwd || root })) return PASS;
+          return block(env, event, 'Sol review chưa gắn được vào task của phiên này (route chưa xác minh): gõ lại `/ukit:sol-review <mục tiêu>` để gắn, hoặc `node .claude/ukit/runtime/sol-review.mjs cancel` để tắt chế độ.');
+        }
+        const task = liveTask(root, sid) || bound;
+        if (!task || !activeFor(root, sid, task)) return PASS;
         if (!isSourceTarget(target, { projectRoot: root, cwd: payload.cwd || root })) return PASS;
         if (planApprovedFor(root, sid, task)) return PASS;
         return block(env, event, 'Sol chưa ĐỒNG Ý plan hiện tại: chạy `node .claude/ukit/runtime/sol-review.mjs plan --session <sid> --plan-file <f>` và chỉ sửa source sau khi có ĐỒNG Ý.');

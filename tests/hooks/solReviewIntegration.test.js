@@ -184,9 +184,10 @@ process.exit(0);
       tasks: { T: { goal: 'g', preflight: { details: {} }, jobs: [], cancelled: false, final: null,
         plan: { version: 1, hash: 'old', attempts: 17, verdict: 'PHẢN BIỆN', grounds: ['production isolation is not fail-closed', 'rollback path is undefined'], text: 'old', at: null } } } }));
     fs.writeFileSync(path.join(tmp, 'plan.md'), 'new plan\n');
+    fs.mkdirSync(path.join(tmp, '.ukit/storage/cache/route-state'), { recursive: true }); fs.writeFileSync(path.join(tmp, '.ukit/storage/cache/route-state', `${SID}.json`), JSON.stringify({ sessionId: SID, engine: 'claude', taskInstanceId: 'T' })); // the router's committed route (E1 binds to it)
     const run = (extra = []) => {
       const r = spawnSync(process.execPath, [path.join(ROOT, 'template_project/.claude/ukit/runtime/sol-review.mjs'), 'plan', '--session', SID, '--root', tmp, '--plan-file', path.join(tmp, 'plan.md'), ...extra],
-        { cwd: tmp, encoding: 'utf8', env: { ...env(), PATH: `${path.join(tmp, 'fbin')}${path.delimiter}${process.env.PATH}`, FAKE_DIR: fdir } });
+        { cwd: tmp, encoding: 'utf8', env: { ...env(), CLAUDE_CODE_SESSION_ID: SID, CLAUDE_SESSION_ID: '', OMP_SESSION_ID: '', CODEX_SESSION_ID: '', PATH: `${path.join(tmp, 'fbin')}${path.delimiter}${process.env.PATH}`, FAKE_DIR: fdir } });
       return { code: r.status, out: JSON.parse(r.stdout.trim().split('\n').pop()) };
     };
     const calls = () => fs.readdirSync(fdir).filter((f) => f.startsWith('call-')).length;

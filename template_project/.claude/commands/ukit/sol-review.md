@@ -14,6 +14,7 @@ Goal: $ARGUMENTS
 
 ## Protocol (in order — the Stop gate enforces 2 and 5)
 1. **Plan.** Read what you need, then write the plan to `.ukit/storage/sol-review/plan-<short>.md` (scope, files, approach, tests, risks). An existing diff in the worktree is part of the input; the runner sends it automatically.
+   (`<session_id>` must be this session's own id; a `--session` that differs from the host's id is refused as `session-mismatch`.)
 2. **Plan review.** `node .claude/ukit/runtime/sol-review.mjs plan --session <session_id> --plan-file <file>` (run it in the background when it may take minutes; wait for the notification — never start a duplicate).
    - `ĐỒNG Ý` → proceed. Approval binds to this exact plan text; a significant replan must be re-reviewed.
    - `PHẢN BIỆN` → the output lists findings with ids (`R-xxxxxxxx`, severity, blocking). Counter-review EVERY open finding, fix only the valid ones, revise the plan, review again. Source edits are blocked until the current plan is approved.

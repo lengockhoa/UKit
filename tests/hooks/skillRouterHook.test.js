@@ -2304,8 +2304,11 @@ export async function resolveContext({ targetFile, taskType }) {
     while (Date.now() - started < deadlineMs) {
       try {
         const tsv = await fs.readFile(tsvPath, 'utf8');
-        const rows = tsv.trim().split('\n');
-        if (predicate(rows)) return rows;
+        // A detached writer may be mid-append: only judge snapshots whose last row is complete.
+        if (tsv.endsWith('\n')) {
+          const rows = tsv.trim().split('\n');
+          if (predicate(rows)) return rows;
+        }
       } catch { /* file not written yet */ }
       await new Promise((resolve) => setTimeout(resolve, 150));
     }
@@ -2336,8 +2339,10 @@ export async function resolveContext({ targetFile, taskType }) {
     });
     // Route output/state already landed; the detached child may still be
     // running — receipts are what we wait for, never the child itself.
+    // Wait for the whole batch (header + >=5 rows): the detached writer appends rows one by one,
+    // so polling for the first row and then asserting the count raced (flaky 3/4 < 5).
     const rows = await waitForDecisionsRows(
-      (r) => r.length >= 2,
+      (r) => r.length >= 6,
       20_000,
     );
     expect(rows).not.toBeNull();

@@ -4782,12 +4782,25 @@ function applyTaskSemantics(contract, semantic) {
     if (!goal) process.exit(0);
     payload = { ...payload, prompt: goal };
   }
-  async function bindSolReview(persisted) {
+  // Binds the owner's /ukit:sol-review activation to the route this turn committed. Called on
+  // every routing exit of a sol-review expansion (normal commit, cached reuse, no-route persist and
+  // the request/fingerprint debounce exits): the committed route is read back from the session
+  // sidecar (the file the sol-review gate's liveTask reads), so a path that persisted nothing binds
+  // the continued route. Owner-STOP/inert exits deliberately leave the activation unbound.
+  async function bindSolReview() {
     if (!solReviewExpansion || !sessionId) return;
     try {
       const sol = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'sol-review.mjs')).href);
-      const taskId = persisted?.taskInstanceId;
-      if (taskId) await sol.bindActivation(projectRoot, { sessionId, taskInstanceId: taskId });
+      let committed = null;
+      try {
+        const route = JSON.parse(await fsp.readFile(sessionRoutePath, 'utf8'));
+        // Bind only to a COMPLETE Claude route that still names this invocation's own task: a newer prompt that
+        // published another task in between (or a half-written marker) leaves the activation unbound (fail closed).
+        if (route && route.sessionId === sessionId && route.taskInstanceId && route.engine === 'claude' && !route.routePublicationIncomplete
+          && route.taskInstanceId === taskInstanceId) committed = route;
+      } catch { /* no committed route */ }
+      const taskId = committed?.taskInstanceId;
+      if (taskId) await sol.bindActivation(projectRoot, { sessionId, taskInstanceId: taskId, expectedGoal: String(payload.command_args || '').trim() });
     } catch (error) {
       process.stderr.write(`[ukit-skill-router] sol-review bind failed: ${String(error?.message || error).slice(0, 160)}\n`);
     }
@@ -4795,6 +4808,11 @@ function applyTaskSemantics(contract, semantic) {
 
   // Compare the observed session route under the lock before ordinary writes.
   // Handoff writes use their separate authority-locked commit protocol.
+  // Writer provenance: the omp bridge runs this same router under its own session ids; Claude-only readers
+  // (sol-review route checks) reject a route an omp turn wrote, even when the id strings collide.
+  // Only a Claude Code run is stamped 'claude' (the sole engine Sol review readers trust); omp/codex runs stamp their own.
+  const routeEngine = payload?.ukit_harness === 'omp' || process.env.UKIT_HARNESS === 'omp' ? 'omp'
+    : process.env.UKIT_HARNESS === 'codex' ? 'codex' : 'claude';
   const sessionRoutePath = sessionId && path.join(projectRoot, '.ukit/storage/cache/route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`);
   async function readRouteVersion() {
     try {
@@ -4829,7 +4847,7 @@ function applyTaskSemantics(contract, semantic) {
         if (committed?.ownerControl?.kind === 'stop' && committed.sessionId === sessionId) committedStop = committed.ownerControl;
       } catch {}
       await writeJsonFileAtomic(sessionRoutePath, JSON.stringify({
-        sessionId, taskInstanceId: gate.taskInstanceId, routeGeneration: gate.routeGeneration,
+        sessionId, engine: routeEngine, taskInstanceId: gate.taskInstanceId, routeGeneration: gate.routeGeneration,
         routePersistenceRevision: crypto.randomUUID(), routePublicationIncomplete: true,
         ...(committedStop ? { ownerControl: committedStop } : {}),
       }));
@@ -4872,6 +4890,7 @@ function applyTaskSemantics(contract, semantic) {
     // The task identity is minted on a fresh owner prompt and retained only on
     // the router's continuation lineage. It is also the route generation.
     persisted.routeGeneration = taskInstanceId;
+    persisted.engine = routeEngine;
     if (predecessorLink) persisted.predecessor = predecessorLink; else delete persisted.predecessor;
     // Bounded audit metadata (short strings, additive): where this turn's task id and
     // contract came from — 'system' marks a synthetic continuation that resumed the
@@ -5099,7 +5118,7 @@ function applyTaskSemantics(contract, semantic) {
     // deadline fired) this publication must abort, never overwrite the marker. A publication that passed this
     // point has written its own pending marker first, so a hard exit mid-way still fails closed.
     if (deadlineReached) throw new Error('hook deadline reached before route publication');
-    if (sessionId) await writeJsonFileAtomic(sessionRoutePath, JSON.stringify({ sessionId, taskInstanceId, routeGeneration: persisted.routeGeneration, routePersistenceRevision: persisted.routePersistenceRevision, routePublicationIncomplete: true, ...(markerControl ? { ownerControl: markerControl } : {}) }));
+    if (sessionId) await writeJsonFileAtomic(sessionRoutePath, JSON.stringify({ sessionId, engine: routeEngine, taskInstanceId, routeGeneration: persisted.routeGeneration, routePersistenceRevision: persisted.routePersistenceRevision, routePublicationIncomplete: true, ...(markerControl ? { ownerControl: markerControl } : {}) }));
     try {
       await writeJsonFileAtomic(statePath, text);
     } catch (error) {
@@ -6084,6 +6103,7 @@ function applyTaskSemantics(contract, semantic) {
       ...(previous?.routeSummary && !deliveryOnlyNoRoute ? { routeSummary: previous.routeSummary } : {}),
       ...(previous?.requestKey && !deliveryOnlyNoRoute ? { requestKey: previous.requestKey } : {}),
     }));
+    await bindSolReview();
     process.exit(0);
   }
 
@@ -6236,6 +6256,7 @@ function applyTaskSemantics(contract, semantic) {
     && previous?.routeSummary
     && now - previousTs < debounceMs
   ) {
+    await bindSolReview();
     process.exit(0);
   }
 
@@ -6291,12 +6312,13 @@ function applyTaskSemantics(contract, semantic) {
     reusedState.fingerprint = buildRouteStateFingerprint(reusedState);
 
     if (previous?.fingerprint === reusedState.fingerprint && now - previousTs < debounceMs) {
+      await bindSolReview();
       process.exit(0);
     }
 
     await ensureDir(statePath);
     const persistedReused = await persistRouteState(JSON.stringify(reusedState));
-    await bindSolReview(persistedReused || reusedState);
+    await bindSolReview();
     await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
       routingContext: reusedState.routingContext || {},
       routeSummary: rescuedRouteSummary || {},
@@ -6416,6 +6438,7 @@ function applyTaskSemantics(contract, semantic) {
       routeSummary,
       state: { requestKey, fingerprint, source: 'skill-router' },
     }));
+    await bindSolReview();
     process.exit(0);
   }
 
@@ -6437,7 +6460,7 @@ function applyTaskSemantics(contract, semantic) {
     routeSummary: compactRouteSummary(routeSummary),
   };
   const persistedRouteState = await persistRouteState(JSON.stringify(sharedState));
-  await bindSolReview(persistedRouteState || sharedState);
+  await bindSolReview();
   await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
     routingContext,
     routeSummary,

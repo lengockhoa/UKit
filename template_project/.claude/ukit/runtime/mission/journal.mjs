@@ -35,6 +35,7 @@ export async function recordPrompt(input = {}) {
     const promptId = claimPromptId(projectRoot, mid);
     const prompt = {
       v: 1, promptId, missionId: mid, seq: num(promptId), ts: input.ts || Date.now(), sessionKey, engine,
+      ...(typeof input.sessionId === 'string' && input.sessionId ? { sessionIdHash: crypto.createHash('sha256').update(input.sessionId).digest('hex') } : {}),
       text, textSha256: crypto.createHash('sha256').update(original).digest('hex'), truncated, redactions,
       origin: origin === 'system' ? 'system' : 'user', ownerStop: Boolean(ownerStop),
     };

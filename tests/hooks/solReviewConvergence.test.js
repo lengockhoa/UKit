@@ -57,6 +57,7 @@ beforeEach(() => {
   process.env.FAKE_DIR = fdir;
   sol.writeActivation(tmp, { sessionId: SID, goal: 'g', details: {} });
   sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: 'T1' });
+  fs.mkdirSync(path.join(tmp, '.ukit/storage/cache/route-state'), { recursive: true }); fs.writeFileSync(path.join(tmp, '.ukit/storage/cache/route-state', `${SID}.json`), JSON.stringify({ sessionId: SID, engine: 'claude', taskInstanceId: 'T1' })); // the router's committed route (E1 binds to it)
 });
 afterEach(() => { process.env = saved; fs.rmSync(tmp, { recursive: true, force: true }); });
 
@@ -291,7 +292,7 @@ describe('guards', () => {
     const p = plan('p1');
     await new Promise((r) => setTimeout(r, 600));
     const d = path.join(tmp, '.ukit/storage/cache/route-state'); fs.mkdirSync(d, { recursive: true });
-    fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ sessionId: SID, taskInstanceId: 'T1', ownerControl: { kind: 'stop', sessionId: SID } }));
+    fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ sessionId: SID, engine: 'claude', taskInstanceId: 'T1', ownerControl: { kind: 'stop', sessionId: SID } }));
     expect((await p).status).toBe('cancelled');
     expect(task().plan.verdict).toBeNull();
   }, 30000);
@@ -366,10 +367,10 @@ describe('gate + owner answers', () => {
     const dir = path.join(tmp, 'cc/projects', tmp.replace(/[^A-Za-z0-9]/g, '-')); fs.mkdirSync(dir, { recursive: true });
     const line = (o) => JSON.stringify(o);
     fs.writeFileSync(path.join(dir, 'sid1.jsonl'), [
-      line({ type: 'user', toolUseResult: { questions: [{ question: 'Q1' }], answers: { 'Allow production exception?': 'Yes, exception approved' } } }),
-      line({ type: 'user', isSidechain: true, toolUseResult: { questions: [{}], answers: { 'Sub question': 'SIDE' } } }),
+      line({ type: 'user', sessionId: 'sid1', toolUseResult: { questions: [{ question: 'Q1' }], answers: { 'Allow production exception?': 'Yes, exception approved' } } }),
+      line({ type: 'user', sessionId: 'sid1', isSidechain: true, toolUseResult: { questions: [{}], answers: { 'Sub question': 'SIDE' } } }),
       line({ type: 'user', toolUseResult: { stdout: 'nope' } }), 'not json',
-      line({ type: 'user', toolUseResult: { questions: [{}], answers: { 'Leaky?': `key ${['sk', 'ant', 'api03', 'A'.repeat(40)].join('-')}` } } }),
+      line({ type: 'user', sessionId: 'sid1', toolUseResult: { questions: [{}], answers: { 'Leaky?': `key ${['sk', 'ant', 'api03', 'A'.repeat(40)].join('-')}` } } }),
     ].join('\n'));
     const oa = adv.ownerAnswers(tmp, 'sid1');
     expect(oa).toContain('Q: Allow production exception? → A: Yes, exception approved');

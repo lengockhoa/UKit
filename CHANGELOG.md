@@ -2,6 +2,28 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.32 - 2026-11-28
+
+- **`/ukit:sol-review` now always binds to the task (E1).** The skill router bound the owner's activation only when it committed a new route. A command that hit the no-route path (for example a short goal, or a project without matching skills) or a debounce exit left the activation pending. With the activation pending, the edit gate let source edits through without plan approval and the Stop gate demanded nothing. The router now binds on every exit to the session route the sol-review gate reads (`bindSolReview` reads the route back from the session sidecar). Tests: tests/hooks/solReviewBinding.test.js (no-route, repeated command, normal route, real PreToolUse deny/allow, Stop obligations, non-sol prompt untouched); 4 of the 6 fail on 3.5.31.
+- **Sol reviews and advises only the right session and task.**
+  - `advise` shows and obeys STOP only from this session's journaled prompts. The old fallback to the mission's latest prompts of any session is gone. With no host session id, no prompts, owner answers, findings or cached advice are used, and `--resolve`/`--dismiss` are refused (`session-unverified`).
+  - Journal records now store a sha256 hash of the full host session id (never the raw id) and the engine (Codex captures are now journaled as `codex`, not `claude`). Sol matches prompts on that hash and engine. Older records without the hash (written before 3.5.32, when Codex captures were labelled `claude`) are never sent to Sol and their STOP is not obeyed; the bundle says that earlier prompts were excluded.
+  - The host id is engine-aware: `UKIT_HARNESS` (including `claude-code`) picks the engine's own id; with no harness named, conflicting ids are not trusted. Owner answers come from the Claude transcript only for a Claude caller, and only from lines naming this session.
+  - TASK STATE shows restrictions, decisions and failures only when they came from this session's prompts; blockers (no source prompt) are not shown.
+  - The advisor finding ledger is kept per engine (unambiguous engine+id key): an omp or Codex session that reuses a Claude session id never sees or changes its findings, and never takes the Claude route's task id. A caller that names no engine is treated as Claude. Plan/final reviews use only Claude prompts of the session. Ledgers written before 3.5.32 (e.g. by Codex via `--session`) are never read, locked or overwritten: 3.5.32 ledgers live in `advisor/v2/`.
+  - The router stamps the writing engine on the session route (`engine: claude|omp|codex`, from the hook payload or `UKIT_HARNESS`); `/ukit:sol-review` binding, the gate, plan/final and the advisor never take an omp-written or unstamped (pre-3.5.32) route as the Claude session's: only a route stamped `engine: claude` with the exact session id counts; an old route is re-stamped on the next Claude prompt. A half-written route is never used, the router binds a command only to the task it published itself, and an unverified route no longer switches the plan-before-edit gate off (it falls back to the bound Sol task). An activation the router could not bind keeps source edits blocked until the command is retyped or the mode is cancelled. Plan/final say when only pre-upgrade prompts exist instead of silently dropping the goal.
+  - When two `/ukit:sol-review` commands overlap, the router binds only the activation whose goal matches its own command; it no longer takes the newer command's pending activation.
+  - `plan`/`final` refuse an unbound (`not-bound`) task, and refuse a task the session no longer routes (`task-mismatch`).
+  - The CLI refuses a `--session` that is not the host session id (`session-mismatch`) and defaults to the host id.
+  - Session ids that sanitize to the same file name get distinct state files (hash suffix), and a state stored for another id is ignored; a concurrent second bind can no longer erase a bound task.
+  - An empty `/ukit:sol-review` on a live task keeps its approved plan and ledger (`reattachActivation`, re-reading the live task after preflight).
+  - The gate blocks activation when the host gives no session id.
+  - `plan`/`final` run only when the session route names exactly the active task: a missing, corrupt or foreign route sidecar returns `route-unverified`, nothing is sent to Sol. Session ids that are not lowercase-safe get hashed state file names (no collisions on case-insensitive filesystems); a journal key that is a sanitized form of the id is never attributed to the caller.
+  - `plan`/`final`/`cancel` refuse to run when the host exposes no session id (`session-unverified`): a caller can no longer select another session by `--session`. A sid-less `advise` never treats the shared `default` journal bucket as its own session.
+  - Tests: tests/hooks/solReviewSession.test.js, tests/hooks/solReviewEngine.test.js.
+- Known, not fixed here: two sessions in ONE worktree share the diff that final review fingerprints. Use one worktree per concurrent session.
+- Known, planned for 3.5.33 (not fixed here): typing the command again starts a new finding ledger instead of continuing the previous goal (E2).
+
 ## 3.5.31 - 2026-11-27
 
 - **`/ukit:sol-review` never restricts the main-session model.** The preflight used to block any model not named `opus-5-5`, so an owner whose session ran `unic-opus` (or switched models mid-session) could not start the mode. The main model is now only recorded for display. UKit never checks, blocks or changes the owner's main session; the owner can switch models freely. Tests: tests/hooks/solReview.test.js (any model and unknown model both activate).
