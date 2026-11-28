@@ -37,8 +37,17 @@ If you want the whole release bar in one command, run:
 yarn release:verify
 ```
 
-This executes the same checks below in sequence and stops on first failure.
-It runs the packed-artifact smoke, then a `Doc contracts` step validating `manifests/documentation.yaml` via `tests/consistency/docContracts.test.js`, then the core Vitest suite without rerunning that same artifact test, then a local `npm pack --dry-run --json` packaging check.
+This executes the checks below in sequence and stops on first failure. Its real step labels (`scripts/release/release-steps.mjs`) are:
+
+1. Rendered instructions up to date (`yarn docs:render:check`)
+2. Live documentation preflight (headers, budgets, current status)
+3. Consistency suite (`tests/consistency`)
+4. Artifact smoke (`yarn test:artifact`)
+5. Doc contracts (`tests/consistency/docContracts.test.js`)
+6. Handoff isolated lane (`yarn test:handoff`)
+7. Core test suite batches
+8. Local package dry-run, which is `npm pack --dry-run --json` and is NOT `npm publish --dry-run`
+
 That keeps release verification faster without dropping coverage and avoids touching npmjs during the normal release-ready lane.
 
 ### Core automated suite
@@ -50,7 +59,7 @@ yarn test:release-core
 ### Release-artifact smoke matrix
 
 ```bash
-yarn test tests/integration/packageArtifact.test.js
+yarn test:artifact
 ```
 
 This must prove that the packed npm artifact can:
@@ -98,7 +107,6 @@ These are optional if automation already covers them, but useful before a major 
   - `AGENTS.md`
   - `.claude/ukit/index/*`
   - `.codex/settings.json`
-  - `.antigravity/skills` symlink
 
 ### DuraOne-shaped project
 
@@ -139,16 +147,26 @@ Before publishing:
 
 ## 5) Publish steps
 
-Typical sequence:
+Release chain (one consistent order):
+
+1. Bump the version, update `CHANGELOG.md`, run `yarn docs:render`.
+2. `yarn release:verify` (it includes a *pack* dry-run; that is not a publish dry-run) -> PASS `result.json`.
+3. Independent review APPROVED on the exact candidate fingerprint -> receipt `.ukit/storage/release/receipt-<version>.json`. Receipt contract (`scripts/release/publish-guard-core.mjs`): schema `ukit-release-review-receipt/1`; candidate fingerprint equal to the verify run's; `reviewer.model` differs from the executor model; a native reviewer session message cited with a `contentSha256`; a transcript containing the fingerprint.
+4. Commit, tag, push the branch and tags.
+5. `gh release create`.
+6. `npm publish --dry-run`, then `npm publish`. `prepublishOnly` runs the publish guard, which needs a verify PASS and the APPROVED receipt, and it also runs on `--dry-run`, so both commands take the same env:
 
 ```bash
-# final confidence check
-yarn test
-npm_config_cache=/tmp/ukit-npm-cache npm pack --dry-run --json
-
-# real publish (when credentials + registry are ready)
+export UKIT_RELEASE_VERIFY_RESULT=<path to result.json>
+export UKIT_RELEASE_REVIEW_RECEIPT=.ukit/storage/release/receipt-<version>.json
+npm publish --dry-run
 npm publish
 ```
+
+7. Parity: `npm view @ngockhoale/ukit version`, the GitHub Release and the git tag all equal `package.json`; `node scripts/release/verify-release.mjs --post-publish` PASS.
+8. Consumer install check in a fresh temp project.
+
+A GitHub Release alone is never "done"; completion needs all of the parity and consumer checks above.
 
 If the package is public and scoped, make sure publish access is configured correctly for your registry workflow.
 

@@ -16,7 +16,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const SETTINGS_TEMPLATE = path.join(ROOT, 'template_project/.claude/settings.json');
 const SETTINGS_INSTALLED = path.join(ROOT, '.claude/settings.json');
 
-const MAX_STEPS = 8; // P5 budget cap (current max is 6)
+const MAX_STEPS = 8; // P5 budget cap (current max is 8)
 const MARGIN_SECONDS = 10; // P6 residual: outer must cover Σ(:N) + 10s
 
 // Same contract as chainTimeoutSuffixes.test.js (read-only reuse): a chain arg

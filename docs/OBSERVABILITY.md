@@ -1,9 +1,9 @@
 # Observability — the local flight recorder
 
-UKit ships an opt-in local telemetry pipeline. It records **metadata about what the agent did** — timings, counts, error codes, cache hits — into append-only files inside your project's `.ukit/` directory. It does not send anything anywhere.
+UKit ships a local telemetry pipeline, recording locally under the shipped config (`observability.stage: default`). It records **metadata about what the agent did** — timings, counts, error codes, cache hits — into append-only files inside your project's `.ukit/` directory. It does not send anything anywhere.
 
 - Data lives at `<project>/.ukit/storage/observability/` — `segments/` for records, `crashes/` for crash reports.
-- The default stage is **`off`**: nothing is recorded until you opt in.
+- The shipped stage is **`default`** (`runtimeConfig.js`): local recording is on. **`off`** is the kill switch and also the fallback for an absent or malformed config; set it to stop all recording.
 - Every surface degrades to `unknown`, never to a fabricated zero.
 - No daemon, no sync fs on the hot path, no LLM required.
 
@@ -13,16 +13,16 @@ One config key controls the ladder; each subsystem ("seam") activates at its own
 
 ```json
 {
-  "observability": { "stage": "shadow" }
+  "observability": { "stage": "default" }
 }
 ```
 
 | Stage | What is active |
 | --- | --- |
-| `off` | Nothing. Emits are dropped immediately; this is also the kill switch. |
+| `off` | Nothing. Emits are dropped immediately; this is the kill switch and the absent/malformed-config fallback (not the shipped value). |
 | `shadow` | `recorder` + `analytics` — records are written to segments; `status`/`digest` read them. |
 | `canary` | adds `projector` — the `Documents/UKit Support` view starts refreshing (after `ukit telemetry collect` and on the recorder's refresh interval). |
-| `default` | adds `evaluation` — the `ukit telemetry evaluate` lane can dispatch to a configured evaluator provider. |
+| `default` (shipped) | adds `evaluation` — the evaluate lane is enabled, but the CLI passes no provider function to `runEvaluation` (`src/core/observability/evaluation/runner.js`), so `ukit telemetry evaluate` reports `skipped` (`no-provider` / `provider_unavailable`). |
 
 Per-seam overrides are **restrictive-only**: `observability.seams.<seam>.stage` can lower or disable a seam (`recorder`, `analytics`, `projector`, `evaluation`), but can never raise one above the global stage. Setting `observability.stage` back to `"off"` stops everything; a malformed value resolves to `off` — a bad config can never promote anything.
 
@@ -66,7 +66,7 @@ Same privacy contract as the projection, enforced per bundle: payloads are allow
 | `ukit telemetry export-support` | Runs the support projection immediately — the explicit zip-and-send step. |
 | `ukit telemetry export-run <op>` | Writes the sanitized per-operation support bundle (V-06); hard-gated by `decisionRuntime.diagnostics.stage`. |
 | `ukit telemetry import <path>` | Validates a received support bundle (manifest, checksums, traversal and decompression bounds). |
-| `ukit telemetry evaluate [--json]` | Runs the configured evaluator provider (`default` stage + `observability.evaluator`); reports `skipped` honestly when no provider is configured. |
+| `ukit telemetry evaluate [--json]` | Runs the configured evaluator provider (`default` stage + `observability.evaluator`); reports `skipped` (`no-provider` / `provider_unavailable`) because the CLI passes no provider function, even at the shipped `default` stage. |
 
 Exit codes: `0` success, `2` typed failure, `1` usage error. `ukit doctor` reports recorder stage, queue/segment state, support freshness lag, and crash count — all `unknown` when unavailable.
 

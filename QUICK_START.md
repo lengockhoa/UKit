@@ -63,7 +63,7 @@ Typical output looks like:
 ```text
 [UKit] Project: my-awesome-app
 [UKit] Summary: create=92, update=0, unchanged=0, skip=0
-[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/WORKLOG.md
+[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md
 [UKit] Fill them once with real project context for the best results.
 [UKit] Install completed.
 [UKit] Team rule: remember only `ukit install`.

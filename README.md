@@ -39,6 +39,7 @@ Fill in the generated docs baseline (`docs/PROJECT.md`, `docs/MEMORY.md`, `docs/
 
 **Adapters**
 - `.codex/settings.json` + `.codex/settings.local.json` — Codex config
+- `.codex/skills`, `.codex/ukit`, `.codex/agents` — links to the shared `.claude/` skills, runtime and agents
 - `.omp/AGENTS.md` — thin `@../AGENTS.md` import so omp reads the shared instructions
 - `.omp/RULES.md` — sticky hard rules for omp sessions
 - `.omp/config.yml` — omp model roles, tool approval, and bash patterns

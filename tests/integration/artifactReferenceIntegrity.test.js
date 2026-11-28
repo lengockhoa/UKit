@@ -39,6 +39,7 @@ const ALLOWLIST = {
   '.ukit/storage/test-batches.json': 'optional user-created test-batches.mjs project config (budgets/categories/exceptions), never shipped',
   '.ukit/storage/test-batches/runs/': 'runtime-generated test-batches.mjs run reports dir, created by a run',
   '.ukit/storage/memory/v2/records.json': 'runtime-generated memory store, created at session time',
+  '.ukit/storage/learning/tuned.json': 'runtime-generated self-improve overlay written by src/learning/tunedOverlay.js (TUNED_REL), never shipped',
 
   // Consumer-project docs referenced as conventions, not shipped/owned by ukit
   'docs/TASKS.md': 'consumer-project local AI task queue doc, seeded/managed at runtime not shipped',

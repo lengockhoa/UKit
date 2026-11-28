@@ -51,7 +51,7 @@ must be set to disable buffering on the streaming path.
 A long-running stream (Claude Code is interactive; a stream can legitimately sit idle
 between tool calls, between assistant turns, or while the upstream model is thinking) must
 not be killed by the proxy's idle timeout under 600 seconds. UKit raises Claude Code's
-internal watchdog to match via `CLAUDE_STREAM_IDLE_TIMEOUT_MS='600000'`; if your proxy kills
+internal watchdog to match; the managed value is now `CLAUDE_STREAM_IDLE_TIMEOUT_MS='120000'` (since 2.4.2, see the posture flip above; `600000` is the migrated legacy value, `src/core/gatewayResilienceEnv.js`). If your proxy kills
 the upstream connection sooner than that, the watchdog is irrelevant and the user's turn
 ends with a `StreamIdleTimeoutError`.
 
@@ -269,8 +269,12 @@ Two family adapters ride the same transport: `review-verdict.mjs` (family
 stage key `decisionPlane.families.review.stage` — review verdicts and
 finding buckets) and `sidecar-decision.mjs`
 (`decisionPlane.families.workflow.stage` — the six bounded sidecar workflow
-decisions). Both ship stage-`off` defaults where deterministic rules stay
-authoritative and no decision traffic reaches the gateway; a gateway that
+decisions). Both inherit the global `decisionPlane.stage` (shipped `default`;
+`off` is the kill switch and the absent/malformed-config fallback) unless
+`decisionPlane.families.<f>.stage` overrides it. Review: verdict/bucket calls
+do run (inheriting the global stage; the model answer is floor-clamped by
+deterministic rules). Sidecar: `sidecar-decision.mjs` always returns the
+deterministic answer at every stage, with zero transport. A gateway that
 carries `unic-decision` batches needs no additional surface for either.
 
 ## 9. Owned-runner host lanes (multi-engine parity)

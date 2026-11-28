@@ -2,6 +2,21 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.36 - 2026-11-28
+
+- **`/ukit:sol-review` no longer activates the wrong command, or one the owner stopped.** The gate awaited its preflight and then always wrote the activation. An older command whose preflight finished late overwrote a newer one, and a STOP or `sol-review.mjs cancel` during preflight was ignored. Fix:
+  - The gate takes a per-session claim before preflight, and the activation commits only if that claim is still the newest and no cancel or owner STOP happened since.
+  - A STOP that lands right after the commit cancels the new activation.
+  - `runReview` checks for an owner STOP before starting Codex.
+  - `cancel` now records itself even when no task exists yet.
+  - Test: tests/hooks/solReviewActivationRace.test.js (9 cases, 7 fail on 3.5.35).
+- **Docs synced with the code.**
+  - Decision docs (Guide, Spec, GATEWAY, OBSERVABILITY, UKIT_INTERNALS) now state that `decisionPlane` ships `stage: default`, `off` is the kill switch, families inherit the global stage, and the sidecar is always deterministic. The vm family ships `shadow`.
+  - The decision URL and API key are documented as two separate resolution chains (`UKIT_DECISION_*`); `ANTHROPIC_BASE_URL` is not used.
+  - RELEASE_CHECKLIST lists the 8 real verifier steps, the two receipts, `npm publish --dry-run` before the guarded publish, and post-publish parity.
+  - RULES (both copies) names `yarn test:handoff` as part of the cycle-boundary net.
+  - Repo only: 5 outdated docs moved to `docs/archive/`, and STATUS now separates current state, open backlog and history. No consumer-installed file was deleted, so the `ukit update` prune list is unchanged.
+
 ## 3.5.35 - 2026-11-28
 
 - **Cleanup of outdated items.**

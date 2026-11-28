@@ -35,7 +35,7 @@ The owner-created `unic-decision` model in UNIC Provider is local, fast, and nea
 for structured decisions; its Lava/JEV technology is **not an LLM**. The OpenAI-compatible
 `/v1/chat/completions` endpoint is a convenient transport interface, not proof of an
 external generative-model backend or LLM pricing. UKit currently gates use behind
-`decisionPlane.stage` (shipped default `off`); when enabled, bounded typed decisions
+`decisionPlane.stage` (shipped default `default`; `off` is the kill switch and malformed-config fallback); when enabled, bounded typed decisions
 come from `src/decision/client.js` and `src/decision/protocol.js`, with deterministic
 safety/verification/completion policy remaining authoritative. `laya` checkpoint IDs
 are identifiers, not an alternate name for Lava/JEV technology.

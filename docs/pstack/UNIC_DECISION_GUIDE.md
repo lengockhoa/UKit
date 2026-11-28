@@ -37,8 +37,13 @@ hard safety, permission, verification, or completion rules — those stay
 deterministic code.
 
 Whether a call actually runs depends on the configured `decisionPlane.stage`
-(`off | shadow | canary | default`), which ships as `off`. An available model
-is not evidence the rollout is active.
+(`off | shadow | canary | default`), which ships as `default`
+(`src/core/runtimeConfig.js`: `enabled: true, stage: 'default'`).
+`enabled: false` is the global emergency disable, and an absent or malformed
+stage resolves to `off` (the resolver fallback and kill switch). Families
+inherit the global stage unless `decisionPlane.families.<f>.stage` is set.
+`sidecar-decision` is always deterministic (no model call). An available model
+is not evidence a given family is active; check the effective stage.
 
 ## 2. Checkpoints and language routing
 
@@ -180,7 +185,7 @@ policy, never an unregistered generative judge.
 {
   decisionPlane: {
     enabled: true,
-    stage: 'off',                    // off | shadow | canary | default
+    stage: 'default',                // off | shadow | canary | default
     logicalModel: 'unic-decision',
     checkpoints: {
       default: 'unic-decision',
@@ -190,6 +195,7 @@ policy, never an unregistered generative judge.
     timeoutMs: 5000,
     maxStateTokens: { multilingual: 1024, english: 512 },
     maxEnumLabels: 11,
+    maxBatchQuestions: 8,           // oversize batch -> `unsupported` -> deterministic fallback
     preflightRequired: true,
     portableReasoningEfforts: ['low', 'medium', 'high', 'max'],
     leaseChoices: [1, 2, 5, 10],
@@ -204,8 +210,11 @@ policy, never an unregistered generative judge.
 never raw prompts, diffs, secrets, or tool output — and oversize state fails
 `state-too-large` instead of being silently truncated.
 
-Registered family keys (all `rolloutStage: 'off'` — deterministic fallbacks
-stay authoritative until a family stage is promoted):
+Registered family keys. Families inherit the global stage (shipped `default`)
+unless `decisionPlane.families.<f>.stage` is set; the registry `rolloutStage`
+field is registry metadata, not the effective stage. Deterministic policy stays
+authoritative for safety, and every unavailable/timeout/invalid outcome falls
+back deterministically:
 
 - `decisionPlane.families.review.stage` — `review.verdict.v1`,
   `review.finding-bucket.v1`, `review.panel-verdict.v1`; producer
@@ -215,13 +224,15 @@ stay authoritative until a family stage is promoted):
   `workflow.step-budget.v1`, `workflow.compact-now.v1`,
   `workflow.summarize-vs-keep.v1`; producer
   `.claude/ukit/index/sidecar-decision.mjs` (`.codex/settings.json`
-  `smallTaskModel.decisionPolicy` sidecar decisions; spawns the sibling
-  `unic-decision.mjs` for transport).
+  `smallTaskModel.decisionPolicy` sidecar decisions; always returns the
+  deterministic answer at every stage, no transport).
 - `decisionRuntime.vm.stage` — `runtime.node_route.v1`,
   `runtime.node_classify.v1` (VM decision nodes; omp-scoped, gated by the
-  `decisionRuntime.*` flag family rather than `decisionPlane.families` —
-  stage `off` keeps classifyFn unset → zero calls, byte-identical
-  deterministic escalation). Producer `createVmClassifyFn` in
+  `decisionRuntime.*` flag family rather than `decisionPlane.families`;
+  ships `shadow` = observed, deterministic stays authoritative. Stage `off`
+  keeps classifyFn unset → zero calls, byte-identical deterministic
+  escalation; the shipped `default` decisionPlane stage does call it
+  where enabled). Producer `createVmClassifyFn` in
   `src/decision/runtimeDecide.js` (bounded route/classify question per
   unclassifiable event; answers are data only — `tool_calls` are never
   dispatched — and every failure mode escalates with a `fallbackCode`,
@@ -231,18 +242,22 @@ stay authoritative until a family stage is promoted):
 
 ## 6. Endpoint and auth — env indirection only
 
-Endpoint and credentials resolve through the existing UNIC gateway chain —
-`env → project .claude/settings.json → home ~/.claude/settings.json`
-(`resolveGatewayBaseUrl` / `resolveGatewayApiKey` in
-`src/core/gatewayProbe.js`, mirrored by the installed adapter). The request
-goes to `<ANTHROPIC_BASE_URL>/v1/chat/completions`.
+The endpoint and the credential are two separate chains (`resolveDecisionBaseUrl`
+/ `resolveDecisionApiKey` in `src/core/gatewayProbe.js`, mirrored by the installed
+adapter). The request goes to `<base URL>/v1/chat/completions`; `ANTHROPIC_BASE_URL`
+is never read.
 
-Auth mirrors how Claude Code itself forwards each variable:
+- URL: env `UKIT_DECISION_BASE_URL` → `~/.ukit/storage/gatewayDecision.json` →
+  `decisionGateway` in `~/.ukit/storage/config.json` → default
+  `https://openai.unicjsc.com`.
+- Key: env `UKIT_DECISION_API_KEY` (+ `UKIT_DECISION_SCHEME`) → the same two
+  files → the shared UNIC token (`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`)
+  as the last fallback.
 
-| Env var | Header sent |
+| Scheme (`UKIT_DECISION_SCHEME`) | Header sent |
 |---|---|
-| `ANTHROPIC_AUTH_TOKEN` | `Authorization: Bearer $ANTHROPIC_AUTH_TOKEN` |
-| `ANTHROPIC_API_KEY` | `x-api-key: $ANTHROPIC_API_KEY` |
+| `auth-token` (default) | `Authorization: Bearer <key>` |
+| `api-key` | `x-api-key: <key>` |
 
 **No literal API key ever appears in the repository** — env indirection only.
 The sensitive-value gate also scans the serialized state packet before
@@ -253,9 +268,12 @@ transport and returns `blocked-sensitive` on a positive detection.
 ### curl (raw protocol)
 
 ```bash
-curl -sS "$ANTHROPIC_BASE_URL/v1/chat/completions" \
+# Prefer the installed adapter below: it applies the full resolver chain, so a
+# shared token is never sent to an endpoint the client would not use.
+: "${UKIT_DECISION_API_KEY:?set UKIT_DECISION_API_KEY or use the adapter}"
+curl -sS "${UKIT_DECISION_BASE_URL:-https://openai.unicjsc.com}/v1/chat/completions" \
   -H "content-type: application/json" \
-  -H "Authorization: Bearer $ANTHROPIC_AUTH_TOKEN" \
+  -H "Authorization: Bearer $UKIT_DECISION_API_KEY" \
   -d '{
     "model": "unic-decision",
     "messages": [{"role": "user", "content": "{\"stateVersion\":1,\"taskClass\":\"bugfix\"}"}],
@@ -324,8 +342,8 @@ only.
   task-agent that invokes it.
 - **Claude Code**: programmatic via `createDecisionClient` in
   `src/decision/client.js` (package side) or the same installed adapter via
-  Bash/CLI. Endpoint and auth resolve through the same `ANTHROPIC_BASE_URL` /
-  `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` chain the session already uses.
+  Bash/CLI. Endpoint and auth resolve through the URL and key chains in section 6
+  (not the session's `ANTHROPIC_BASE_URL`).
 - **Codex**: same installed adapter — the protocol mirror is parity-locked to
   `src/decision/protocol.js` by `tests/index/unicDecision.test.js`, so all
   three engines share logical keys, candidates, and normalized answers.

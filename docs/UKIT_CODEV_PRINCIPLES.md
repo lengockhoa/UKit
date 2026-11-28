@@ -6,7 +6,7 @@ It exists to keep UKit aligned with its real job:
 
 > hide complexity, preserve output quality, and let end users succeed after remembering only **`ukit install`**.
 
-This is especially important while shipping **v1.1.0 to production**.
+This is especially important whenever a release ships to production.
 
 ---
 
@@ -73,7 +73,7 @@ Advanced commands may exist, but they are **maintainer/debug surfaces**, not the
 
 ## 4. Supported Agent Surface
 
-UKit v1.1.0 must remain production-usable across these four coding agents:
+UKit must remain production-usable across these three coding agents:
 
 - Claude Code
 - Codex
@@ -88,12 +88,12 @@ That means:
 
 ## 5. Local Runtime + Git Behavior
 
-The `ukit/` folder is a **local shared runtime**, not a git-tracked product artifact.
+The `.ukit/storage/` folder is a **local shared runtime**, not a git-tracked product artifact.
 
 ### Required behavior
 
-- `ukit/` must be gitignored
-- `ukit/` must still remain readable by local coding agents
+- `.ukit/storage/` must be gitignored
+- `.ukit/storage/` must still remain readable by local coding agents
 - local runtime state should survive across sessions and reinstall flows when intended
 - users should not need to manually manage this folder
 
@@ -141,9 +141,9 @@ If the user has to learn the orchestration model to succeed, UKit has failed its
 
 ---
 
-## 8. Production Gate for v1.1.0
+## 8. Production Gate
 
-Before treating v1.1.0 as production-ready, changes should respect all of the following:
+Before treating a release as production-ready, changes should respect all of the following:
 
 ### 8.1 Safe behavior first
 
@@ -160,7 +160,7 @@ Before treating v1.1.0 as production-ready, changes should respect all of the fo
 
 ### 8.3 Prefer incremental rollout over risky “big intelligence” wiring
 
-For v1.1.0:
+For any release:
 - ship proven core behavior first
 - wire only low-risk surfaces into real user flow
 - avoid broad automatic intelligence loops until covered by tests and smoke checks

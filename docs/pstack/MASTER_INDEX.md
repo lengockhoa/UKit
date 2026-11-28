@@ -4,6 +4,8 @@
 > Source: [`uKit_pstack_Master_v6.md`](uKit_pstack_Master_v6.md)
 > Purpose: prove coverage of the research corpus without turning the corpus into runtime context.
 
+> Note: commands in the Scope/storage proposals (`ukit explain …`, `ukit init`, `ukit config …`, `ukit learning status`, `ukit migrate`) are research proposals, not CLI. See `ukit --help` for the real command set.
+
 ## Coverage Contract
 
 The master contains **18,375 lines**, **621 level-1 headings**, numbered sections **0–614**, a normalized catalog of **F001–F130**, and explicit intake catalogs for 23 playbooks, 24 skills, 2 subagents, and 23 principles. This index is exhaustive at level 1; named intake items are traced individually in [`TRACEABILITY.md`](TRACEABILITY.md).

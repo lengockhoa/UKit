@@ -7,7 +7,7 @@ reconstructible.
 
 All readers live under `src/core/agentRuntime/` and are pure: they perform no
 writes, spawns, signals, or enqueues, and they read no config. Invocation is
-gated by the `decisionRuntime.diagnostics` pinned flag (`off` default;
+gated by the `decisionRuntime.diagnostics` pinned flag (ships `default`;
 absent/malformed → `off`, validated in `runtimeConfig.js`).
 
 ## 1. Rendering a timeline

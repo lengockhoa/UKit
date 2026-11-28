@@ -7,7 +7,7 @@ import { GOLD_PATH, runGold } from '../../scripts/bench/index-gold.mjs';
 
 const load = (name) => JSON.parse(fs.readFileSync(new URL(`../../scripts/bench/baselines/${name}`, import.meta.url), 'utf8'));
 // "before" is frozen (pre-3.5.3); "after" is the regression floor for 3.5.5 (node-walk,
-// no-ripgrep run; index-gold-3.5.3.json and index-gold-3.5.4.json are kept as history).
+// no-ripgrep run; index-gold-3.5.3.json and index-gold-3.5.4.json were removed in 3.5.35).
 const BEFORE = load('index-gold.json');
 const AFTER = load('index-gold-3.5.5.json');
 // Regression floor only: committed 3.5.5 numbers, no wall-clock assertions.

@@ -120,8 +120,8 @@ This keeps speed high **without wasting tokens or compute**.
 When long sessions grow large, the shared runtime should compact old **safe-zone** context automatically near its configured threshold.
 
 Default behavior:
-- soft threshold = configured compact token threshold
-- hard threshold = about 20% above soft
+- soft threshold = `compact.bestTokens` (shipped default 100000)
+- hard threshold = round(soft × 1.6), capped at `compact.stopTokens` (shipped default 250000), i.e. 160000 with shipped defaults (`src/core/compact/threshold.js`)
 - old summaries/log noise get compacted first
 - active task, rules, decisions, and current code focus are preserved first
 

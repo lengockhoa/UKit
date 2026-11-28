@@ -55,7 +55,7 @@ Allowed statuses are `Planned`, `Ready`, `In progress`, `Blocked`, `Implemented`
 
 ## Next Action
 
-**Program complete 2026-09-24 (C52).** All seven streams Implemented: v3 core (C46–C49) plus the previously deferred M04.1/M04.2/M05.2-rescope/M06 and a reinstated M07 implemented for real against the UNIC Laya typed-decision API — user decisions 2026-09-23 overrode the keep-deferred program-gate verdict and the decision-table-v2 cut. Stage keys ship `off`/`shadow` per spec; promotion to canary/default requires measured evidence per M05.2-rescope semantics.
+**Program complete 2026-09-24 (C52).** All seven streams Implemented: v3 core (C46–C49) plus the previously deferred M04.1/M04.2/M05.2-rescope/M06 and a reinstated M07 implemented for real against the UNIC Laya typed-decision API — user decisions 2026-09-23 overrode the keep-deferred program-gate verdict and the decision-table-v2 cut. Stage keys: `decisionPlane.stage` ships `default` (`off` is the kill switch/malformed fallback), `decisionRuntime.*` ships `shadow`; promotion to canary/default requires measured evidence per M05.2-rescope semantics.
 
 **Program-gate verdict (M05.1', measured 2026-09-23):** fresh `node scripts/bench/v3-ceremony.mjs` run — 28 cases; `fastPathOff` suppressed=0, elapsedMs=48; `fastPathOn` suppressed=12, elapsedMs=31; delta suppressed=+12, elapsedMs=−17, fastPathEligibleCount=3 (elapsedMs is timing-noisy across runs; suppressed/eligible are stable). Verdict superseded for deferral purposes by user direction; the measurement remains the baseline for future stage-promotion decisions.
 

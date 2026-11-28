@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isSourceTarget } from './delegation-gate.mjs';
 import {
-  readSolReviewConfig, preflight, writeActivation, bindActivation, reattachActivation, recordSessionModel, planApprovedFor, activeFor, readSolState,
+  readSolReviewConfig, preflight, writeActivation, bindActivation, reattachActivation, claimExpansion, releaseClaim, revokeActivation, ownerStopSince, recordSessionModel, planApprovedFor, activeFor, readSolState,
 } from '../ukit/runtime/sol-review.mjs';
 
 export const hookFailClosed = false;
@@ -82,6 +82,8 @@ export async function runHook(ctx) {
       const args = String(payload.command_args ?? '').trim();
       const live = liveTask(root, sid);
       if (!args && !live) return block(env, event, 'Cần mục tiêu: `/ukit:sol-review <mục tiêu>`');
+      // Claim first (before any await): a newer expansion takes a higher seq, so this one can no longer commit over it.
+      const claim = claimExpansion(root, { sessionId: sid });
       // Bounded by the chain runner's per-step deadline (ctx.deadlineMs): a preflight that cannot finish
       // in time blocks (never activates on a partial check).
       const deadlineMs = Number(ctx?.deadlineMs) > 0 ? Number(ctx.deadlineMs) : 30000;
@@ -89,17 +91,28 @@ export async function runHook(ctx) {
         preflight({ projectRoot: root, payload, env, probe: true }),
         new Promise((resolve) => setTimeout(() => resolve({ ok: false, message: 'Preflight Sol review quá thời gian (CLI/gateway không phản hồi kịp). Kiểm tra mạng/gateway rồi thử lại. Hoặc gửi prompt thường để chạy theo default của UKit.' }), Math.max(1000, deadlineMs - 1000)).unref()),
       ]);
-      if (!pf.ok) return block(env, event, pf.message);
+      if (!pf.ok) { releaseClaim(root, { sessionId: sid, claim }); return block(env, event, pf.message); }
       // Re-read after the (slow) preflight: a newer command may have routed another task meanwhile.
       const liveNow = liveTask(root, sid);
       if (!args && !liveNow) return block(env, event, 'Cần mục tiêu: `/ukit:sol-review <mục tiêu>`');
+      const prevActive = readSolState(root, sid)?.activeTaskId ?? null;
+      let committed; let reattachedId = null;
       if (!args && liveNow) {
-        if (!reattachActivation(root, { sessionId: sid, taskInstanceId: liveNow })) {
-          writeActivation(root, { sessionId: sid, goal: '', details: pf.details });
-          bindActivation(root, { sessionId: sid, taskInstanceId: liveNow });
+        committed = reattachActivation(root, { sessionId: sid, taskInstanceId: liveNow, claim });
+        if (committed) reattachedId = liveNow;
+        else {
+          // The live task cannot be reattached (cancelled meanwhile): fall back to a fresh activation, still claim-guarded.
+          committed = writeActivation(root, { sessionId: sid, goal: '', details: pf.details, claim });
+          if (committed) bindActivation(root, { sessionId: sid, taskInstanceId: liveNow });
         }
       } else {
-        writeActivation(root, { sessionId: sid, goal: args, details: pf.details });
+        committed = writeActivation(root, { sessionId: sid, goal: args, details: pf.details, claim });
+      }
+      if (!committed) return block(env, event, 'Lệnh `/ukit:sol-review` này đã bị thay thế bởi lệnh mới hơn, hoặc bạn đã dừng/hủy (STOP/cancel) trong lúc kiểm tra trước (preflight). Không kích hoạt Sol review; gõ lại `/ukit:sol-review <mục tiêu>` nếu vẫn muốn.');
+      if (typeof ctx?.afterCommit === 'function') { try { ctx.afterCommit(); } catch { /* test seam */ } } // test-only seam; no-op in production
+      if (ownerStopSince(root, sid, claim.at)) {
+        revokeActivation(root, { sessionId: sid, claim, restoreTaskId: prevActive, reattachedId });
+        return block(env, event, 'Bạn đã dừng (STOP) trong lúc `/ukit:sol-review` đang kích hoạt: Sol review không được bật. Gõ lại `/ukit:sol-review <mục tiêu>` nếu vẫn muốn.');
       }
       const d = pf.details;
       const ctxText = [

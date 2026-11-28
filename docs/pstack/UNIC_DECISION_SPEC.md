@@ -26,7 +26,7 @@ decision capability, dispatch returned `tool_calls`, or let an answer override
 hard safety, permission, verification or completion rules. The model's low cost
 supports prioritizing useful decision calls, not polling every heartbeat.
 Actual UKit use still depends on the configured `decisionPlane.stage`, which
-ships as `off`; an available model is not evidence that the rollout is active.
+ships as `default` (absent/malformed config resolves `off`, the kill switch; families inherit the global stage unless `decisionPlane.families.<f>.stage` is set; sidecar-decision is always deterministic, no model call); an available model is not evidence that a given family is active.
 Latency/cost measurements should be recorded from the real deployment rather
 than invented as universal guarantees.
 
@@ -291,7 +291,7 @@ The conceptual configuration is:
 {
   decisionPlane: {
     enabled: true,
-    stage: 'off',
+    stage: 'default',
     logicalModel: 'unic-decision',
     checkpoints: {
       default: 'unic-decision/laya-multilingual',

@@ -171,16 +171,6 @@ entries:
     archive_policy: never
     budget: { max_lines: 120, enforcement: warning }
     notes: 'recalibrated TASK-217: actual 92 lines; 250 was >2.7× actual — 120 leaves ~30% headroom'
-  - id: docs-improvement-roadmap
-    path: docs/DOCUMENTATION_IMPROVEMENT_ROADMAP.md
-    class: canonical
-    audience: [maintainer]
-    owner: product
-    source_of_truth: docs/DOCUMENTATION_IMPROVEMENT_ROADMAP.md
-    merge_strategy: none
-    load_policy: on-demand
-    validation: [manual]
-    archive_policy: never
   - id: docs-engine-conformance
     path: docs/ENGINE_CONFORMANCE.md
     class: canonical
@@ -241,16 +231,6 @@ entries:
     audience: [agent, maintainer]
     owner: product
     source_of_truth: docs/PROJECT.md
-    merge_strategy: none
-    load_policy: on-demand
-    validation: [manual]
-    archive_policy: never
-  - id: docs-project-description
-    path: docs/PROJECT_DESCRIPTION.md
-    class: canonical
-    audience: [agent, maintainer]
-    owner: product
-    source_of_truth: docs/PROJECT_DESCRIPTION.md
     merge_strategy: none
     load_policy: on-demand
     validation: [manual]
@@ -1220,30 +1200,6 @@ entries:
     archive_policy: never
     notes: C69 G7 operator doc — timeline render, support bundle contents/exclusions, replay limits
 
-  - id: docs-completion-decision-assessment
-    path: docs/COMPLETION_DECISION_ASSESSMENT.md
-    class: canonical
-    audience: [maintainer]
-    owner: runtime
-    source_of_truth: docs/COMPLETION_DECISION_ASSESSMENT.md
-    merge_strategy: none
-    load_policy: on-demand
-    validation: [manual]
-    archive_policy: never
-    notes: P0 completion contract corrections and offline semantic decision architecture assessment
-
-  - id: docs-unic-decision-integration-p1-fix
-    path: docs/UNIC-DECISION-INTEGRATION-P1-FIX.md
-    class: canonical
-    audience: [maintainer]
-    owner: runtime
-    source_of_truth: docs/UNIC-DECISION-INTEGRATION-P1-FIX.md
-    merge_strategy: none
-    load_policy: on-demand
-    validation: [manual]
-    archive_policy: never
-    notes: P1 safety-floor / ordinal choice score / request-cap fix record for the unic-decision integration (9971eac0)
-
   - id: docs-design-ci-cross-platform-matrix
     path: docs/design/CI-CROSS-PLATFORM-MATRIX.md
     class: canonical
@@ -1267,18 +1223,6 @@ entries:
     validation: [test:tests/docs/memoryInventory.test.js]
     archive_policy: never
     notes: live reader/writer inventory of src/core/memory modules (pinned by tests/docs/memoryInventory.test.js); maintainer-only, not shipped to user projects
-
-  - id: docs-release-multi-engine-release-gate
-    path: docs/release/MULTI-ENGINE-RELEASE-GATE.md
-    class: canonical
-    audience: [maintainer]
-    owner: product
-    source_of_truth: docs/release/MULTI-ENGINE-RELEASE-GATE.md
-    merge_strategy: none
-    load_policy: on-demand
-    validation: [manual]
-    archive_policy: never
-    notes: OMP-first multi-engine release gate report (3.4.28 candidate); maintainer-only, not shipped to user projects
 
   - id: docs-release-3-4-28-team-upgrade-notice
     path: docs/release/3.4.28-TEAM-UPGRADE-NOTICE.md

@@ -107,7 +107,7 @@ Chuyển sang deep ngay nếu có một trong các dấu hiệu:
 
 ### Week of 2026-03-23 (Baseline)
 
-- MTTR P2/P3: TBD (start tracking from this week)
+- MTTR P2/P3: TBD
 - First-pass fix rate: TBD
 - Avg files opened per simple bug: TBD
 - Fast-lane usage: TBD

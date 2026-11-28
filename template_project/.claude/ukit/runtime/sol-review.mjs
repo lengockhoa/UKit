@@ -231,11 +231,53 @@ function mutateUnlocked(projectRoot, sessionId, fn) {
   return out;
 }
 
-export function writeActivation(projectRoot, { sessionId, goal, details }) {
-  mutate(projectRoot, sessionId, (s) => {
-    s.tasks.pending = { goal: String(goal || ''), activatedAt: new Date().toISOString(), preflight: { details: details || {} }, plan: null, final: null, jobs: [], cancelled: false };
-    s.activeTaskId = 'pending';
+// Monotonic per-session expansion claim, taken by the gate BEFORE its (slow) preflight. A later commit is
+// accepted only while its claim is still the newest and no cancel/STOP happened since it was taken.
+export function claimExpansion(projectRoot, { sessionId }) {
+  return mutate(projectRoot, sessionId, (s) => {
+    const seq = (s.expansionSeq || 0) + 1;
+    s.expansionSeq = seq;
+    s.expansionClaim = { seq, at: Date.now() };
+    return { ...s.expansionClaim };
   });
+}
+
+// Preflight failed: drop a claim-only state (no tasks, no cancel, still our seq) so a blocked expansion leaves nothing behind.
+export function releaseClaim(projectRoot, { sessionId, claim }) {
+  try {
+    mutate(projectRoot, sessionId, (s) => {
+      if (s.expansionSeq !== claim.seq || Object.keys(s.tasks || {}).length || s.cancelledAt || s.activeTaskId) return NOWRITE;
+      try { fs.unlinkSync(stateFile(projectRoot, sessionId)); } catch { /* none */ }
+      return NOWRITE;
+    });
+    try { fs.rmdirSync(storageDir(projectRoot)); } catch { /* not empty / absent */ }
+  } catch { /* best effort */ }
+}
+
+// Owner STOP written to the route sidecar (by the router, without this lock) at/after `since`.
+export function ownerStopSince(projectRoot, sessionId, since) {
+  try {
+    const seg = String(sessionId || 'default').trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+    const r = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${seg}.json`), 'utf8'));
+    const c = r?.ownerControl;
+    return Boolean(c && c.kind === 'stop' && c.sessionId === sessionId && Number(c.ts) >= since);
+  } catch { return false; }
+}
+
+function claimHolds(projectRoot, sessionId, s, claim) {
+  if (!claim) return true;
+  if (s.expansionSeq !== claim.seq) return false;
+  if (s.cancelledAt >= claim.at) return false;
+  return !ownerStopSince(projectRoot, sessionId, claim.at);
+}
+
+export function writeActivation(projectRoot, { sessionId, goal, details, claim }) {
+  return Boolean(mutate(projectRoot, sessionId, (s) => {
+    if (!claimHolds(projectRoot, sessionId, s, claim)) return NOWRITE;
+    s.tasks.pending = { goal: String(goal || ''), activatedAt: new Date().toISOString(), preflight: { details: details || {} }, plan: null, final: null, jobs: [], cancelled: false, ...(claim ? { claimSeq: claim.seq } : {}) };
+    s.activeTaskId = 'pending';
+    return true;
+  }));
 }
 
 // expectedGoal (router): bind only the activation this expansion wrote — a newer command's pending activation
@@ -254,14 +296,28 @@ export function bindActivation(projectRoot, { sessionId, taskInstanceId, expecte
 }
 
 // Empty `/ukit:sol-review` on a live bound task: keep its plan/ledger, just make it the active task again.
-export function reattachActivation(projectRoot, { sessionId, taskInstanceId }) {
+export function reattachActivation(projectRoot, { sessionId, taskInstanceId, claim }) {
   if (!taskInstanceId || !readSolState(projectRoot, sessionId)) return false;
   return Boolean(mutate(projectRoot, sessionId, (s) => {
     const t = s.tasks[taskInstanceId];
     if (!t || t.cancelled) return NOWRITE;
+    if (!claimHolds(projectRoot, sessionId, s, claim)) return NOWRITE;
     s.activeTaskId = taskInstanceId;
     return true;
   }));
+}
+
+// Post-commit STOP: flag the pending this claim wrote as cancelled, or put back the task a reattach displaced.
+export function revokeActivation(projectRoot, { sessionId, claim, restoreTaskId = null, reattachedId = null }) {
+  mutate(projectRoot, sessionId, (s) => {
+    if (s.expansionSeq !== claim.seq) return NOWRITE;
+    if (s.activeTaskId === 'pending' && s.tasks.pending?.claimSeq === claim.seq) {
+      s.tasks.pending.cancelled = true; s.tasks.pending.cancelReason = 'owner-stop';
+      return true;
+    }
+    if (reattachedId && s.activeTaskId === reattachedId) { s.activeTaskId = restoreTaskId; return true; }
+    return NOWRITE;
+  });
 }
 
 export function activeFor(projectRoot, sessionId, taskInstanceId) {
@@ -684,6 +740,8 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
       '-c', 'approval_policy="never"', '-c', 'mcp_servers={}',
       '--disable', 'apps', '--disable', 'browser_use', '--disable', 'browser_use_external', '--disable', 'computer_use',
       '--ephemeral', '--skip-git-repo-check', '--output-schema', schemaFile, '-o', outFile, '-C', bundleDir, '-'];
+    let stoppedBeforeSpawn = false; try { stoppedBeforeSpawn = await ownerStopGovernsStart(projectRoot, [sessionId]); } catch { /* ignore */ }
+    if (stoppedBeforeSpawn) { setJob({ status: 'cancelled', reason: 'cancelled' }); return { status: 'cancelled' }; }
     const child = spawnCodex(args, spawn, process.env);
     child.on('error', () => {});
     let stderr = '';
@@ -776,10 +834,10 @@ export { buildBundle as _buildBundleForTest };
 export function cancelSession(projectRoot, sessionId, reason = 'cancelled') {
   let n = 0;
   try { n += cancelAdvisor(projectRoot, sessionId, reason); } catch { /* advisor optional */ }
-  const s0 = readSolState(projectRoot, sessionId);
-  if (!s0 || !s0.tasks) return { cancelled: n };
+  // Always record the cancel (state created if missing): an expansion still in preflight has no task to flag yet.
   mutate(projectRoot, sessionId, (s) => {
-    for (const t of Object.values(s.tasks)) {
+    s.cancelledAt = Date.now();
+    for (const t of Object.values(s.tasks || {})) {
       t.cancelled = true; t.cancelReason = reason;
       for (const j of t.jobs || []) {
         if (j.status === 'running') {

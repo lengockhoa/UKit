@@ -24,7 +24,7 @@ Capped core (150 lines / 12 KB, enforced by `ukit memory check`): one line per i
 - [2026-10-21] Verification exit-proof audit: runner presence plus wrapper exit 0 is not proof the runner passed (3.4.49 false receipts). Detail: `docs/memory/workflow-docs.md`.
 - [2026-09-24] Owner: `unic-decision` is a local Lava/JEV model, not an LLM; `/v1/chat/completions` is only transport; see `src/decision/client.js`. Detail: `docs/memory/workflow-docs.md`.
 - [2026-09-26] Decision plane covers `review.*` and `workflow.*` families, all `rolloutStage: 'off'`; fallbacks stay authoritative. Detail: `docs/memory/models-routing.md`.
-- [2026-09-22] Removed the UKit-side advisor config surface and post-edit sidecar diff review (omp has a native advisor). Detail: `docs/memory/workflow-docs.md`.
+- [2026-09-22] Removed the UKit-side advisor config surface and post-edit sidecar diff review (omp has a native advisor). Superseded: an advisor is back via `ukit advisor` / `solReview.advisor`. Detail: `docs/memory/workflow-docs.md`.
 - [2026-09-19] No sync fs inside an armed hook deadline, ever (cycle-C22 liveness). Detail: `docs/memory/runtime-hooks.md`.
 - [2026-09-18] `PROJECT_IMPORTANT.md` is seeded once (`mergeStrategy: skip`) then owner property. Detail: `docs/memory/install-security.md`.
 - [2026-09-18] Uninstall backs up `PROJECT_IMPORTANT.md` to a root sibling `.ukit-backup[.n]`. Detail: `docs/memory/install-security.md`.
@@ -85,7 +85,7 @@ Capped core (150 lines / 12 KB, enforced by `ukit memory check`): one line per i
 - [2026-09-16] Liveness class: `INPUT=$(cat)` shell wrappers and sync fs defeat Node self-watchdogs. Detail: `docs/memory/bugs.md`.
 - [2026-09-16] Index hang class: repeated Git discovery plus unbounded symlink-following fallback. Detail: `docs/memory/bugs.md`.
 - [2026-09-16] Stop/state race class: unserialized read-modify-write, 16 watchdog increments persisted as 1. Detail: `docs/memory/bugs.md`.
-- [2026-06-05] `ukit install` did not update the version in `.ukit/storage/config.json` (hardcoded in template). Detail: `docs/memory/bugs.md`.
+- [2026-06-05] (resolved: the template now uses `{{ukit.version}}`) `ukit install` did not update the version in `.ukit/storage/config.json` (was hardcoded in template). Detail: `docs/memory/bugs.md`.
 - [2026-04-17] Prompt-only hybrid routes could skip indexed context (`shouldUseIndexedContext()`). Detail: `docs/memory/bugs.md`.
 - [2026-04-17] Stray `install.json` could make UKit delete user files; trust only `tool === 'ukit'`. Detail: `docs/memory/bugs.md`.
 

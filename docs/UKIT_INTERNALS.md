@@ -108,7 +108,7 @@ the root contract is the only carrier — keep both in sync with
   if the user asks for an approach or next step.
 - After meaningful work, use `update-status`; skip trivial/no-state-change tasks and avoid
   transcript-style noise.
-- `docs/TASKS.md` is a local AI task queue: prefer `Ready for AI` when asked to pick queued
+- `docs/TASKS.md` is a local AI task queue (created on demand by the task queue; absent until used): prefer `Ready for AI` when asked to pick queued
   work, and clean duplicates/prune `Done Recently` safely when reading/updating it.
 
 ## Small-Task Maintainer — detail
@@ -146,8 +146,8 @@ decisions; the OpenAI-compatible API is a convenience transport, not a
 generative-LLM or external-hosting claim. When `decisionPlane.stage` enables
 it, use bounded candidate choices/rankings/scores through
 `.claude/ukit/index/unic-decision.mjs`; keep safety, authorization and
-completion gates deterministic. The shipped stage is `off` until explicitly
-promoted. See `docs/pstack/UNIC_DECISION_SPEC.md` in the UKit development repo.
+completion gates deterministic. The shipped stage is `default` (`off` is the kill
+switch and malformed-config fallback; sidecar-decision is always deterministic). See `docs/pstack/UNIC_DECISION_SPEC.md` in the UKit development repo.
 
 UKit routes tasks to one of three model tiers based on task complexity. The main session
 model never changes mid-turn: a tier only takes effect when work is handed to an agent
@@ -223,14 +223,14 @@ Phase-4 telemetry → advisory tuning loop (FR-206, TASK-232).
   - `learning.feedback.enabled` (default `true`) — gates `collectFeedbackEvents`.
   - `learning.feedback.maxEvents` (default `200`) — cap on labeled feedback events.
   - `learning.proposals.minCount` / `learning.proposals.minSessions` (defaults `3`/`2`) — pattern-proposal thresholds.
-  - `learning.episodes.autoWrite` (default `false`) — gates the SessionEnd episode hook.
-  - `learning.tuning.enabled` / `learning.tuning.applyMode` (defaults `true`/`'manual'`; `'off'` disables computation).
+  - `learning.episodes.autoWrite` (default `true`) — gates the SessionEnd episode hook.
+  - `learning.tuning.enabled` / `learning.tuning.applyMode` (defaults `true`/`'auto'`; allowed `auto|manual|off`; `'off'` disables computation, `'manual'` = suggestions only).
 - **Artifacts** (all under `.ukit/storage/`, written tmp+rename):
   - `learning/feedback-events.json` — labeled wrong-route events (`rescue`, `re-route`, `repeat-stall`, `user-correction`).
   - `learning/skill-accuracy.json` — per-skill trigger/join/accuracy roll-up.
   - `learning/suggestions.json` — result of `computeTuningSuggestions(projectRoot)` (`src/learning/tuning.js`).
   - `cache/retriever-lanes.jsonl` — per-query lane hit/weight telemetry consumed by `collectLaneStats`.
-- **Advisory-only contract**: `suggestions` carry `{target, current, suggested, evidence}`; `applied` is always `[]`. `applyMode` is restricted to `manual|off` — **no writer ever mutates `codeIntel.retriever.weights` or `orchestration.escalation.debugLoopThreshold`**. Rules: lane weight ±0.1 step (clamped `[0.1, 2.0]`) when events ≥ 50 with a >0.5 dominant lane and a <0.02 starved lane; `debugLoopThreshold − 1` (min 1) when repeat-stall events ≥ 10. `ukit metrics` prints a `learning` section (pending count + targets; `n/a` when the artifact is absent).
+- **Advisory-only contract**: `suggestions` carry `{target, current, suggested, evidence}`; `applied` is always `[]`. In `auto` mode (the default) the self-improve pass writes the clamped one-step values to the `.ukit/storage/learning/tuned.json` overlay (`src/learning/tunedOverlay.js`, `runtimeConfig.js`); in `manual` mode `applied` stays `[]`. **No writer ever mutates `codeIntel.retriever.weights` or `orchestration.escalation.debugLoopThreshold` in `config.json` itself.** Rules: lane weight ±0.1 step (clamped `[0.1, 2.0]`) when events ≥ 50 with a >0.5 dominant lane and a <0.02 starved lane; `debugLoopThreshold − 1` (min 1) when repeat-stall events ≥ 10. `ukit metrics` prints a `learning` section (pending count + targets; `n/a` when the artifact is absent).
 
 ## Permission Modes + Unsafe Eval — detail
 
@@ -248,7 +248,7 @@ Internals: `src/core/permissionPolicy.js` compiles the semantic policy (preceden
 
 ## Hook budget
 
-- **Cap: 8 chain steps per hook group** (current max is 6). Any new step must also
+- **Cap: 8 chain steps per hook group** (current max is 8). Any new step must also
   carry a `:N` suffix with N > 0 — the runner never falls back to an implicit budget
   for a declared chain.
 - **Outer timeout = Σ(:N) + 10s minimum.** `settings.json` `timeout` is host-enforced
@@ -271,8 +271,12 @@ Internals: `src/core/permissionPolicy.js` compiles the semantic policy (preceden
   else 1) — the name-based `FAIL_CLOSED_SCRIPTS` list covers
   `sensitive-data-guard.mjs` + `block-dangerous.mjs`. `isDirectRun()` gates a CLI
   mode so the same file stays directly invocable; `UKIT_HOOK_DEADLINE_MS` is
-  scrubbed from `process.env`/`ctx.env` around import. Shipped modules:
-  `sensitive-data-guard.mjs`, `block-dangerous.mjs`, `record-execution.mjs`
+  scrubbed from `process.env`/`ctx.env` around import. The 13 shipped `.mjs` hooks
+  (`ls template_project/.claude/hooks/*.mjs`): `block-dangerous`, `delegation-gate`,
+  `edit-hint`, `mission-capture`, `observability-emit`, `owner-stop-gate`,
+  `post-compact-observe`, `record-execution`, `sensitive-data-guard`,
+  `session-episode-start`, `shell-watch`, `sol-review-gate`, `stop-failure-rescue`.
+  Example: `record-execution.mjs`
   (`hookFailClosed = false`; uses `setLedgerMessageEmitter` on
   `execution-ledger.mjs` for the `noteSweepFailure` systemMessage).
 - **Failure taxonomy + `--emit-verdict` mapping.** Every `results[]` entry carries a

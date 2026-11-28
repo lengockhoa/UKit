@@ -12,8 +12,15 @@
 - `src/context/`          — detect providers (UNIC, OpenAI-compatible, Anthropic-compatible)
 - `src/index/`            — build/query local codebase index artifacts for fast bug triage
 - `src/bug/`              — bug triage helper (lane suggestion + suspect files)
-- `src/cli/`              — CLI commands: install, diff, doctor, uninstall, version, memory (pattern learning)
+- `src/cli/`              — CLI entry + 21 command modules in `src/cli/commands/`; the authoritative command list is `ukit --help`
 - `src/core/memory/`      — memory store, retrieval, and hygiene (conflict-supersede + session consolidation)
+- `src/decision/`         — typed `unic-decision` client, protocol, preflight, runtime decide (OpenAI-compatible transport)
+- `src/diagnostics/`      — diagnostic readers/support helpers
+- `src/learning/`         — self-improve pass, tuned overlay (`.ukit/storage/learning/tuned.json`)
+- `src/skill/`            — skill profile/routing helpers
+- `src/core/observability/` — local flight recorder, analytics, evaluation (see `docs/OBSERVABILITY.md`)
+- `src/core/agentRuntime/` — pure replay/diagnostic readers for decision runtime
+- `src/core/compact/`     — compaction thresholds and resume handling
 - `scripts/index/`        — executable entrypoints: index build/refresh/query
 - `scripts/bug/`          — executable entrypoint: bug triage
 - `scripts/skill/`        — maintainer-only: `audit-skill.mjs` scaffolds skill-quality pressure-test scenarios (`yarn skill:audit`), not a `ukit` command
@@ -24,8 +31,8 @@
 - `template_project/.claude/skills/advisor-plan/` — planning-only advisor/replan skill (SKILL.md + REFERENCE.md; manifest item `advisor-plan-skill`, route-catalog order 12.15); audits in `docs/skill-audits/advisor-plan/`
 - `template_project/.claude/hooks/handoff-model-guard.sh` — model-tier guard + `createScopeVerdict` (C94 create-session write-scope guard; Codex advisory only, kill switch `handoff.createScopeGuard`)
 - `template_project/`            — all asset templates installed into target projects
-- `manifests/`            — platform manifests (platform.full.yaml is the only active one)
-- `tests/`                — vitest unit + integration tests
+- `manifests/`            — `platform.full.yaml` + `platform.user.yaml` (project and user-scope install); `documentation.yaml` and `engineConformance.yaml` (read by `ukit doctor`); `hostCapabilities.yaml`, `instructionRules.yaml`
+- `tests/`                — vitest unit + integration tests; one directory per area (`ls tests`)
 
 ## Key Files
 
@@ -33,7 +40,7 @@
 - `src/core/runInstallPipeline.js` — orchestrates the full install flow
 - `src/core/buildPlan.js`          — diffs current state vs desired state
 - `src/core/applyPlan.js`          — writes/links files to disk (dangerous: modifies FS)
-- `src/manifest/loadManifest.js`   — parses platform.full.yaml
+- `src/manifest/loadManifest.js`   — parses the project (`platform.full.yaml`) and user-scope (`platform.user.yaml`) manifests
 - `src/manifest/selectItems.js`    — filters items by pack + enabledByDefault
 - `src/render/renderTemplate.js`   — variable substitution
 - `src/core/ompConfigMerge.js`     — migrates `.omp/config.yml` to template approval surface (yolo + allow map), preserves user modelRoles/keys/deny patterns, strips legacy `prompt`, idempotent + `.bak` backup
@@ -79,17 +86,11 @@ ukit install
 
 ## External Integrations
 
-None. UKit is a pure CLI tool — no network calls, no DB.
+No DB. Network I/O is limited to the decision client (`src/decision/client.js`), the gateway probe (`src/core/gatewayProbe.js`) and `ukit update` (npm); everything else is local.
 
 ## Test Coverage
 
-- `tests/manifest/`     — validateManifest, selectItems
-- `tests/render/`       — renderTemplate
-- `tests/core/`         — diffPlan, directoryLink
-- `tests/context/`      — detectProviders
-- `tests/integration/`  — full installPipeline end-to-end
-- `tests/cli/`          — CLI command flag handling (install, uninstall, diff)
-- `tests/core/`         — migrateLegacy, uninstall, applyPlan, diffPlan, directoryLink
+- `tests/` has one directory per area (manifest, render, core, context, integration, cli, hooks, consistency, handoff, …); run `ls tests` and see `.claude/skills/testing-quality/SKILL.md`.
 
 ## Dangerous Areas
 

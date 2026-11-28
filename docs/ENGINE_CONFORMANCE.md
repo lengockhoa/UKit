@@ -92,7 +92,6 @@ Stdout/prompt text the model is asked to respect (routes, suppress, budgets).
 |---|---|---|
 | claude-code | advisory | — |
 | codex | advisory | — |
-
 | omp | advisory | — |
 
 ## Legend
@@ -109,6 +108,6 @@ Stdout/prompt text the model is asked to respect (routes, suppress, budgets).
 Each C52 mechanism row in the manifest carries a `promotionEvidence` block
 `{stage, evaluatedAt, verdict, evidenceRef}` (FR-020). `verdict` ∈
 `not-evaluated | net-gain | neutral | negative`; while `not-evaluated`,
-`evaluatedAt` and `evidenceRef` stay `null`. All four C52 mechanisms ship at
+`evaluatedAt` and `evidenceRef` stay `null`. Both C52 mechanisms in the manifest (`decision-plane-preflight`, `resumable-run-state`) ship at
 `stage: off`, `verdict: not-evaluated` — promotion requires a `net-gain`
 scorecard plus maintainer review (FR-023).
