@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.33 - 2026-11-28
+
+- **`/ukit:sol-review` keeps its task after the first file write.** When the goal sounded read-only (for example "kiểm tra tính năng tư vấn"), the router parked the previous implementation contract. The next Write restored it, swapped the session route back to the old task, and `sol-review.mjs plan` failed with `task-mismatch`; the source edit gate was also off for the Sol task. A sol-review command now drops the parked contract because it starts its own task. Test: tests/hooks/solReviewBinding.test.js ("read-only-sounding goal keeps the Sol task across a later Write"), which fails on 3.5.32.
+
 ## 3.5.32 - 2026-11-28
 
 - **`/ukit:sol-review` now always binds to the task (E1).** The skill router bound the owner's activation only when it committed a new route. A command that hit the no-route path (for example a short goal, or a project without matching skills) or a debounce exit left the activation pending. With the activation pending, the edit gate let source edits through without plan approval and the Stop gate demanded nothing. The router now binds on every exit to the session route the sol-review gate reads (`bindSolReview` reads the route back from the session sidecar). Tests: tests/hooks/solReviewBinding.test.js (no-route, repeated command, normal route, real PreToolUse deny/allow, Stop obligations, non-sol prompt untouched); 4 of the 6 fail on 3.5.31.

@@ -97,6 +97,28 @@ describe('/ukit:sol-review binds on every skill-router exit (E1)', () => {
     expectBound();
   }, 60000);
 
+  it('a read-only-sounding goal keeps the Sol task across a later Write (no parked-contract restore)', async () => {
+    addSkill();
+    runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'fix the crash bug in src/a.js please' });
+    const old = sidecarTask();
+    const goal = 'kiểm tra tính năng tư vấn';
+    runRouter({ hook_event_name: 'UserPromptSubmit', prompt: `/ukit:sol-review ${goal}` });
+    typeSolReview(goal);
+    const id = expectBound();
+    expect(id).not.toBe(old);
+    runRouter({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: path.join(tmp, 'notes/plan.md'), content: 'p' } });
+    expect(sidecarTask()).toBe(id);
+    expect(sol.readSolState(tmp, SID).activeTaskId).toBe(id);
+    expect(sol.activeFor(tmp, SID, id)).toBeTruthy();
+    // denied by the Sol plan gate for THIS task (not the unbound-activation branch)
+    const denied = await preToolEdit();
+    expect(denied.stdout).toMatch(/"permissionDecision":"deny"/);
+    expect(denied.stdout).toMatch(/Sol chưa ĐỒNG Ý plan hiện tại/);
+    // an explicit continuation afterwards stays on the Sol task: the old parked contract is gone
+    runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'tiếp tục' });
+    expect(sidecarTask()).toBe(id);
+  }, 60000);
+
   it('PreToolUse source edit is denied before plan approval and allowed after (no-route path)', async () => {
     typeSolReview('hi');
     const id = expectBound();

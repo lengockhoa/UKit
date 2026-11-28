@@ -5084,6 +5084,10 @@ function applyTaskSemantics(contract, semantic) {
       && (!persisted.routeSummary || persisted.routeSummary.executionContract?.statusReport)) {
       persisted.suspendedContract = previous.suspendedContract;
     }
+    // An owner-typed /ukit:sol-review starts its own task and binds Sol to it. A read-only-sounding goal must not
+    // leave the previous contract parked: the next Edit/Write would restore it, swap the route back to the old
+    // task and silently unbind Sol (plan → task-mismatch, edit gate off).
+    if (solReviewExpansion) delete persisted.suspendedContract;
     if (persisted.semanticDiagnostic?.status === 'invariant-violation' && previous.routeSummary?.executionContract) {
       persisted.routeSummary.executionContract = previous.routeSummary.executionContract;
     }
