@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.37 - 2026-11-28
+
+- **`/ukit:sol-review` goals now accumulate instead of being dropped.** Before, each `/ukit:sol-review <goal>` started a fresh Sol task and orphaned the previous goal, and a host `/goal` set afterwards was invisible to Sol. Now:
+  - A new command while the previous Sol task is still open (not cancelled, not stopped, final not ĐẠT) carries every earlier goal forward. The old task is marked `supersededBy`.
+  - A host `/goal <condition>` on an open Sol task joins its goal list. A new host goal replaces the previous host goal, and `/goal clear` removes it. Sol-review goals are never replaced this way.
+  - Plan and final reviews receive an `OWNER GOALS FOR THIS SOL TASK` section, and approval requires every goal to be covered. `status` and the Stop-gate reason list the goals.
+  - `sol-review.mjs cancel` drops the carried goals (a STOP only discards an activation still in progress). `/goal clear` is applied when its text reaches UKit's prompt hook (best effort).
+  - One-time upgrade effect: a task already in BLOCKED_WITH_EVIDENCE sees a changed review key once, because the goal section is now part of it.
+  - Test: tests/hooks/solReviewGoals.test.js (8 cases).
+
 ## 3.5.36 - 2026-11-28
 
 - **`/ukit:sol-review` no longer activates the wrong command, or one the owner stopped.** The gate awaited its preflight and then always wrote the activation. An older command whose preflight finished late overwrote a newer one, and a STOP or `sol-review.mjs cancel` during preflight was ignored. Fix:

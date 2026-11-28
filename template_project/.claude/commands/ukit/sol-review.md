@@ -12,6 +12,12 @@ Only the owner typing this command activates the mode. Preflight already ran in 
 
 Goal: $ARGUMENTS
 
+## Goals accumulate (never dropped)
+- Typing `/ukit:sol-review <goal>` again while the previous Sol task is still open (not cancelled, final not ĐẠT) starts a new Sol task that **carries every earlier goal forward**; a host `/goal <condition>` set on top of an open Sol task joins the same list. `sol-review.mjs status` shows the list.
+- Plan and final review receive the list as `OWNER GOALS FOR THIS SOL TASK`; ĐỒNG Ý / ĐẠT require that **every** goal is covered — your plan must address all of them, and the task is done only when all are met (plus the host `/goal` check, which runs separately).
+- A new host `/goal` replaces the previous host goal (the host keeps one); `/ukit:sol-review` goals are never replaced by it. A host goal added after the plan was approved is checked at the final review (re-plan if it changes scope).
+- To drop earlier goals, cancel first (`sol-review.mjs cancel`) and then type the new command. A STOP during activation also discards that activation; a later STOP does not cancel the Sol task, so its goals still carry (cancel to drop them). `/goal clear` is applied only when its text reaches UKit's prompt hook (best effort).
+
 ## Protocol (in order — the Stop gate enforces 2 and 5)
 1. **Plan.** Read what you need, then write the plan to `.ukit/storage/sol-review/plan-<short>.md` (scope, files, approach, tests, risks). An existing diff in the worktree is part of the input; the runner sends it automatically.
    (`<session_id>` must be this session's own id; a `--session` that differs from the host's id is refused as `session-mismatch`.)
