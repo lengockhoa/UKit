@@ -45,13 +45,13 @@ Cycle: none active — C101 closed 2026-10-18 (archive/cycle-101/); older rows k
 | SO-009 | Prompt-cache/fork experiments; same evidence gate | - | - | cancelled_superseded | - | - | - |
 | GO-MEASURE | Live roadmap criteria; measurement prerequisites absent | - | - | cancelled_superseded | - | - | - |
 | PLANNER-PARITY | omp/Claude planner markdown §7 parity gap | - | - | cancelled_superseded | - | - | - |
-| TASK-C98-001 | readSegments readOnly mode (non-mutating reader) | - | M | done | c98-exec-001 | c98-review-A | tasks/TASK-C98-001.md |
-| TASK-C98-002 | Schema v1.3 additive per-category token resources (constants, registry extension, validator) | - | M | done | c98-exec-002 | c98-review-B | tasks/TASK-C98-002.md |
-| TASK-C98-003 | Privacy gate, df-redact-7 bump, template mirror and JSON schema parity (depends TASK-C98-002) | - | M | done | c98-exec-003 | c98-review-B | tasks/TASK-C98-003.md |
-| TASK-C98-004 | routeAdapter maps provider-reported usage categories (depends TASK-C98-002) | - | M | done | c98-exec-004 | c98-review-B | tasks/TASK-C98-004.md |
-| TASK-C98-005 | usageReadiness pure report module | - | M | done | c98-exec-005 | c98-review-A | tasks/TASK-C98-005.md |
-| TASK-C98-006 | ukit telemetry usage CLI subcommand + docs (depends TASK-C98-001, 002, 005) | - | M | done | c98-exec-006 | c98-review-A | tasks/TASK-C98-006.md |
-| TASK-C98-007 | Correct stale C97-007/011/013 task-file statuses (carried deferred) | - | S | done | c98-exec-007 | c98-review-B | tasks/TASK-C98-007.md |
+| TASK-C98-001 | readSegments readOnly mode (non-mutating reader) | - | M | done | c98-exec-001 | c98-review-A | archive/cycle-98/tasks/TASK-C98-001.md |
+| TASK-C98-002 | Schema v1.3 additive per-category token resources (constants, registry extension, validator) | - | M | done | c98-exec-002 | c98-review-B | archive/cycle-98/tasks/TASK-C98-002.md |
+| TASK-C98-003 | Privacy gate, df-redact-7 bump, template mirror and JSON schema parity (depends TASK-C98-002) | - | M | done | c98-exec-003 | c98-review-B | archive/cycle-98/tasks/TASK-C98-003.md |
+| TASK-C98-004 | routeAdapter maps provider-reported usage categories (depends TASK-C98-002) | - | M | done | c98-exec-004 | c98-review-B | archive/cycle-98/tasks/TASK-C98-004.md |
+| TASK-C98-005 | usageReadiness pure report module | - | M | done | c98-exec-005 | c98-review-A | archive/cycle-98/tasks/TASK-C98-005.md |
+| TASK-C98-006 | ukit telemetry usage CLI subcommand + docs (depends TASK-C98-001, 002, 005) | - | M | done | c98-exec-006 | c98-review-A | archive/cycle-98/tasks/TASK-C98-006.md |
+| TASK-C98-007 | Correct stale C97-007/011/013 task-file statuses (carried deferred) | - | S | done | c98-exec-007 | c98-review-B | archive/cycle-98/tasks/TASK-C98-007.md |
 | Q-C98-1 | Provider usage producer; held for external provider-authenticated source | - | - | archived-blocked → archive/cycle-101/tasks/TASK-C101-001.md | - | - | archive/cycle-101/tasks/TASK-C101-001.md |
 | Q-C98-2 | Production caller for recordSubagentUsage | - | - | archived → archive/cycle-101/tasks/TASK-C101-002.md (approved_minor) | - | - | archive/cycle-101/tasks/TASK-C101-002.md |
 | Q-C98-3 | Provider/model identity and price/cache-ratio model | - | - | blocked — provider data and privacy review absent (archive/cycle-101/SPEC.md §14) | - | - | - |

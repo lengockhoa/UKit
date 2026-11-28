@@ -125,7 +125,7 @@ Default behavior:
 - old summaries/log noise get compacted first
 - active task, rules, decisions, and current code focus are preserved first
 
-The goal is to save tokens without making output quality worse than the safe v1.1.0 baseline.
+The goal is to save tokens without making output quality worse than the uncompacted baseline.
 
 ---
 

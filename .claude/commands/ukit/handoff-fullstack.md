@@ -302,7 +302,7 @@ then choose the ending yourself:
 7. **Release** — the run's single push (R5) happened, or the reason it did not is named.
 8. **Consumer** — when a task or the goal names consumer/release evidence, it is recorded;
    a missing consumer gate is work remaining, not a stop.
-9. **Pause** — a pause (`Paused: yes`, set via `ukit handoff-clear` or an explicit user
+9. **Pause** — a pause (`Paused: yes`, set via `/ukit:handoff-clear` or an explicit user
    instruction) releases the session: the backlog is retained, completion is never
    minted, and nothing resumes until an explicit instruction lifts the pause.
 10. **Blocker** — `HANDOFF FULLSTACK BLOCKED` only when every remaining task shares one

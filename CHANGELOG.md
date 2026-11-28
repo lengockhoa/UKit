@@ -2,6 +2,19 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.35 - 2026-11-28
+
+- **Cleanup of outdated items.**
+  - The `compact.hardCapGraceCalls` config key is gone, because nothing has read it since the grace logic was removed in 3.5.14. Its help text references are gone too. On `ukit update` a leftover user value stays and is ignored, and no other setting changes.
+  - The `/ukit:handoff-fullstack` guidance now names the `/ukit:handoff-clear` slash command instead of a `ukit handoff-clear` CLI that does not exist.
+  - Repo only, never installed into consumer projects:
+    - removed 2 unused exports (`computeConfigHash`, `selectFreshOutputEntries`);
+    - removed unused bench baselines (`indexHeldout.json`, index-gold 3.5.3/3.5.4);
+    - removed 21 handoff task files that were byte-identical copies of the archived ones;
+    - removed 15 unreferenced C97 benchmark logs and patches;
+    - refreshed stale version tags in INSTALL.md and CODE_MAP.md.
+  - No consumer-installed file was deleted, so the `ukit update` prune list is unchanged.
+
 ## 3.5.34 - 2026-11-28
 
 - **`/ukit:sol-review` keeps its task when the owner sends a follow-up message.** Any ordinary prompt typed while a Sol task was open started a fresh route task. The Sol edit gate then let source edits through without plan approval, the Stop gate stopped asking for Sol approvals, and `sol-review.mjs plan` failed with `task-mismatch`, so the command looked interrupted. The router now continues the open Sol task for this session until the task is cancelled or its final review is ĐẠT. A new `/ukit:sol-review` still starts its own task. Test: tests/hooks/solReviewBinding.test.js ("an ordinary owner follow-up prompt keeps the open Sol task"), which fails on 3.5.33, plus the cancel and ĐẠT release cases.

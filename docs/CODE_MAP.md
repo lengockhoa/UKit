@@ -59,7 +59,7 @@
 - `src/diagnostics/classifyHang.js` — evidence-only hang classifier backing `tests/liveness/`
 - `src/diagnostics/ompStallSnapshot.js` — development-only bounded OMP incident snapshot: sanitized transcript summary, owner-lock/process/log association, and explicit `NOT_OBSERVABLE` evidence states; CLI `scripts/dev/capture-omp-stall.mjs`, tests `tests/liveness/ompStallSnapshot.test.js`
 - `src/core/memory/store.js`       — pattern-candidate propose/approve/reject + memory item storage
-- `src/core/memory/hygiene.js`     — `detectConflict`/`runHygiene`: supersede stale decisions, consolidate session notes; wired into the live memory flow (v2.0.0)
+- `src/core/memory/hygiene.js`     — `detectConflict`/`runHygiene`: supersede stale decisions, consolidate session notes; wired into the live memory flow
 - `src/core/memory/retrieval.js`   — `search`/`getContextInjection` for recall
 - `manifests/platform.full.yaml`   — manifest: every installable item defined here
 - `bin/ukit`                       — CLI entry point

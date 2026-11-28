@@ -17,7 +17,6 @@ import {
 
 export const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
 const ANSI_RE = /\u001b\[[0-9;]*m/g;
-const FRESH_OUTPUT_WINDOW_MS = 30 * 60 * 1000;
 const RAW_OUTPUT_SAVE_MIN_TOKENS = 600;
 const RAW_OUTPUT_SAVE_MIN_SAVED_TOKENS = 250;
 const GENERIC_NOISE_PATTERNS = [
@@ -1426,11 +1425,4 @@ export async function captureCompressedToolOutput(
     ...rawOutputMetadata,
     fromCache: false,
   };
-}
-
-export function selectFreshOutputEntries(rawHistory, { now = Date.now(), limit = 1 } = {}) {
-  const history = normalizeOutputHistoryDocument(rawHistory);
-  return history.entries
-    .filter((entry) => typeof entry.timestamp === 'number' && (now - entry.timestamp) <= FRESH_OUTPUT_WINDOW_MS)
-    .slice(0, limit);
 }

@@ -203,16 +203,6 @@ export async function computeOverlayHash(rootDir, headSha, { incremental = true,
   return hashEntries(entries);
 }
 
-export async function computeConfigHash(rootDir) {
-  const config = await loadRuntimeConfig(rootDir);
-  return sha1(canonicalJson({
-    codeIntel: config?.codeIntel ?? null,
-    memoryV2: config?.memoryV2 ?? null,
-    compact: { enabled: config?.compact?.enabled ?? null },
-    INDEX_SCHEMA_VERSION,
-  }));
-}
-
 export async function computeIdentity(rootDir, { incremental } = {}) {
   const headSha = getHeadSha(rootDir);
   const config = await loadRuntimeConfig(rootDir);
