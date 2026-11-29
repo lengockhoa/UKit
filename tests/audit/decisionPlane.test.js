@@ -129,7 +129,9 @@ describe('case 1: protocol round-trip', () => {
       questions: QUESTIONS,
     });
     expect(body.tools).toHaveLength(1);
-    expect(body.tools[0].function.name).toBe('route.intent-kind.v1');
+    // one combined tool; gateway tool names must match ^[a-zA-Z0-9_-]+$
+    expect(body.tools[0].function.name).toBe('decide');
+    expect(body.tools[0].function.parameters.required).toEqual(['route.intent-kind.v1']);
 
     const result = parseBatchResponse(
       {

@@ -12,7 +12,7 @@ Capped core (150 lines / 12 KB, enforced by `ukit memory check`): one line per i
 
 ## Architecture Decisions
 
-- [2026-11-15] Index vector lane 3.5.6: `src/index/semanticLane.js` has a byte-identical mirror `template_project/.claude/ukit/index/lib/semantic-lane.mjs`; opt-in by `UKIT_INDEX_EMBED_URL`, built only by `embed-index.mjs`, reached only from the CLI query path — never a hook or index refresh. Sandboxes copying `lib/index-core.mjs` must also copy it.
+- [2026-11-29] Index vector lane: `src/index/semanticLane.js` ≡ `index/lib/semantic-lane.mjs`. Endpoint: `UKIT_INDEX_EMBED_URL` ('off' disables), else the explicit unic-decision gateway (`UKIT_DECISION_*`/`gatewayDecision.json`). Sends a repo only after per-repo opt-in; vectors are tied to an embedding contract and stored as generations (spec §23, `docs/pstack/DECISION_EMBEDDING_AUDIT.md`).
 - [2026-11-15] Managed templates 3.5.6: `docs/AI_HANDOFF/RULES.md` and `queued/README.md` merge by `## ` section (`src/core/managedTemplateMerge.js`); never reintroduce `.ukit-new` sidecar files.
 - [2026-11-15] Module pages and index vocabulary 3.5.5: `src/core/memory/topicPages.js` has a byte-identical mirror `template_project/.claude/ukit/runtime/memory-topics.mjs`; natural-language index changes are judged on the sealed `scripts/bench/indexBlind.json`, never tuned against it. Detail: `docs/memory/memory-system.md`.
 - [2026-11-15] Memory write gate and capped core 3.5.4: `src/core/memory/writeGate.js` gates CLI writes only (no project `memory add` exists); core cap checked by `src/core/memory/memoryCheck.js`; episodes need half the query's IDF mass in `src/core/memory/recallEngine.js`. Detail: `docs/memory/memory-system.md`.

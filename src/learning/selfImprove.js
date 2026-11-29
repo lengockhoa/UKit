@@ -254,8 +254,9 @@ export async function runSelfImprove(projectRoot, {
       steps.push(await step('proposals', async () => {
         const projectId = (await detectProjectContext(root, { homeDir })).project.name;
         const minCount = Number(config?.learning?.proposals?.minCount) || undefined;
-        // Session end is an allowed call site for the decision plane; stage off
-        // (the default) or an unreachable provider leaves the rule result.
+        // Session end is an allowed call site for the decision plane. The stage
+        // comes from decisionPlane.families.learn (inherits the plane default);
+        // stage off or an unreachable provider leaves the rule result.
         const stage = resolveLessonStage(config);
         const client = createLessonClient({ config, projectRoot: root, homeDir });
         const res = await proposeFromPatterns(root, projectId, { minCount, dryRun: false, client, stage });

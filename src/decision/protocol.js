@@ -93,16 +93,37 @@ function stableStringify(value) {
  * @param {{model: string, statePacket: object|string, questions: object[]}} args
  * @returns {{model: string, messages: object[], tools: object[]}}
  */
+export const COMBINED_TOOL = 'decide';
+
 export function encodeBatch({ model, statePacket, questions }) {
   if (!Array.isArray(questions) || questions.length === 0) {
     throw new TypeError('encodeBatch requires a non-empty questions array.');
   }
   const content =
     typeof statePacket === 'string' ? statePacket : stableStringify(statePacket);
+  const tools = questions.map(encodeQuestion);
+  // Every request is ONE combined tool (even a single question): the decision
+  // model returns one tool call per response, and the gateway rejects tool
+  // names outside ^[a-zA-Z0-9_-]+$ (decisionKeys carry '.' and '#'). Each
+  // question is a required field carrying its own instruction and schema.
+  const properties = {};
+  for (const tool of tools) {
+    properties[tool.function.name] = {
+      ...tool.function.parameters.properties.value,
+      description: tool.function.description,
+    };
+  }
   return {
     model,
     messages: [{ role: 'user', content }],
-    tools: questions.map(encodeQuestion),
+    tools: [{
+      type: 'function',
+      function: {
+        name: COMBINED_TOOL,
+        description: 'Judge the state in the user message and fill EVERY field with the single best allowed value.',
+        parameters: { type: 'object', properties, required: Object.keys(properties) },
+      },
+    }],
   };
 }
 
@@ -189,6 +210,57 @@ function validateValue(question, args) {
   return ordinal < 0 ? 'out-of-enum' : { value: ordinal + 1 };
 }
 
+// Combined-branch field validation: checks the raw value against the schema
+// encodeBatch sent (choice/score: enum string; noul: boolean). No `{value}`
+// wrapping — an object-wrapped value is a 'type-mismatch'. Legacy per-question
+// tool names keep validateValue() above.
+function validateCombinedField(question, raw) {
+  if (question.kind === 'noul') {
+    if (typeof raw === 'boolean') return { value: raw ? 1 : 0 };
+    if (isFiniteNumber(raw) && raw >= 0 && raw <= 1) return { value: raw };
+    return 'type-mismatch';
+  }
+  if (typeof raw !== 'string') return 'type-mismatch';
+  const legend = Array.isArray(question.candidates) ? question.candidates : [];
+  const ordinal = legend.indexOf(raw);
+  if (ordinal < 0) return 'out-of-enum';
+  if (question.kind === 'choice') return { value: raw };
+  return new Set(legend).size !== legend.length ? 'out-of-enum' : { value: ordinal + 1 };
+}
+
+// A combined `decide` call (see encodeBatch) is split into one synthetic call
+// per known question field, tagged `combined`. Unparseable / non-object
+// arguments poison every question ('malformed-arguments'); unknown extra keys
+// are ignored but counted (the count only, never names or values); absent
+// fields surface as 'missing-answer'. Mixed responses: a combined field and a
+// legacy per-question call for the same key are both a 'duplicate-answer'
+// (fail closed); so are two combined calls answering the same key.
+// Provider data can never set the flag: only calls built here are in this set.
+const SYNTHETIC_CALLS = new WeakSet();
+const synthetic = (call) => { SYNTHETIC_CALLS.add(call); return call; };
+
+function expandCombinedCalls(toolCalls, questions) {
+  const names = new Set(questions.map((q) => q.decisionKey));
+  let ignoredFields = 0;
+  if (names.has(COMBINED_TOOL)) return ignoredFields;
+  for (let i = toolCalls.length - 1; i >= 0; i -= 1) {
+    const call = toolCalls[i];
+    if (call?.function?.name !== COMBINED_TOOL) continue;
+    let args;
+    try { args = JSON.parse(call.function.arguments); } catch { args = null; }
+    if (args && typeof args === 'object' && !Array.isArray(args)) {
+      for (const k of Object.keys(args)) if (!names.has(k)) ignoredFields += 1;
+    }
+    const split = !args || typeof args !== 'object' || Array.isArray(args)
+      ? questions.map((q) => synthetic({ id: call.id, function: { name: q.decisionKey }, combined: { malformed: true } }))
+      : questions
+        .filter((q) => Object.prototype.hasOwnProperty.call(args, q.decisionKey))
+        .map((q) => synthetic({ id: call.id, function: { name: q.decisionKey }, combined: { value: args[q.decisionKey] } }));
+    toolCalls.splice(i, 1, ...split);
+  }
+  return ignoredFields;
+}
+
 /**
  * Parse one chat/completions response into a normalized DecisionBatchResult
  * (C14). `arguments` is parsed exactly once per call; calls are data only.
@@ -203,10 +275,11 @@ function validateValue(question, args) {
 export function parseBatchResponse(response, questions) {
   const message = response?.choices?.[0]?.message;
   const finishReason = response?.choices?.[0]?.finish_reason ?? null;
-  const toolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : null;
+  const toolCalls = Array.isArray(message?.tool_calls) ? [...message.tool_calls] : null;
 
   const answers = [];
   let status;
+  let ignoredFields = 0;
 
   if (!toolCalls) {
     status = 'invalid';
@@ -215,6 +288,7 @@ export function parseBatchResponse(response, questions) {
     status = 'abstained';
     for (const q of questions) answers.push(invalidAnswer(q, 'missing-answer'));
   } else {
+    ignoredFields = expandCombinedCalls(toolCalls, questions);
     // Name-based reconciliation: order in the response is not trusted.
     const byName = new Map();
     const duplicates = new Set();
@@ -241,6 +315,30 @@ export function parseBatchResponse(response, questions) {
       const call = byName.get(q.decisionKey);
       if (!call) {
         answers.push(invalidAnswer(q, 'missing-answer'));
+        continue;
+      }
+      if (SYNTHETIC_CALLS.has(call)) {
+        if (call.combined.malformed) {
+          answers.push(invalidAnswer(q, 'malformed-arguments'));
+          continue;
+        }
+        const field = validateCombinedField(q, call.combined.value);
+        if (typeof field === 'string') {
+          answers.push(invalidAnswer(q, field));
+          continue;
+        }
+        answers.push({
+          decisionKey: q.decisionKey,
+          schemaVersion: q.schemaVersion ?? 1,
+          kind: q.kind,
+          value: field.value,
+          probabilities: null,
+          confidence: null,
+          actProbability: null,
+          calibration: 'unknown',
+          validationStatus: 'valid',
+          fallbackCode: null,
+        });
         continue;
       }
       let args;
@@ -305,5 +403,5 @@ export function parseBatchResponse(response, questions) {
       validCount === answers.length ? 'accepted' : validCount > 0 ? 'partial' : 'invalid';
   }
 
-  return { status, finishReason, answers };
+  return { status, finishReason, answers, ignoredFields };
 }

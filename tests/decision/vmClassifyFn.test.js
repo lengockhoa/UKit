@@ -102,12 +102,31 @@ describe('createVmClassifyFn — VM decision-node adapter', () => {
     // exactly one bounded question, encoded as a tool SCHEMA (never a call)
     expect(capturedBody.tools).toHaveLength(1);
     expect(capturedBody.tools[0].type).toBe('function');
-    expect(capturedBody.tools[0].function.name).toBe('runtime.node_route.v1');
+    expect(capturedBody.tools[0].function.name).toBe('decide');
+    expect(capturedBody.tools[0].function.parameters.required).toEqual(['runtime.node_route.v1']);
     // tool_calls the model returned are data only — the verdict carries no
     // call envelope and nothing is dispatched
     for (const key of Object.keys(verdict)) {
       expect(['action', 'outcome', 'decisionKey', 'fallbackCode']).toContain(key);
     }
+  });
+
+  it('a combined `decide` answer (no confidence field) is used, not low_confidence', async () => {
+    const transport = async () => okResponse([
+      toolCall('decide', { 'runtime.node_route.v1': 'completed' }),
+    ]);
+    const classify = createVmClassifyFn({ client: makeClient(transport) });
+    const verdict = await classify(event(), ctx);
+    expect(verdict).toMatchObject({ action: 'route', outcome: 'completed' });
+  });
+
+  it('a combined `decide` answer outside the enum still falls back', async () => {
+    const transport = async () => okResponse([
+      toolCall('decide', { 'runtime.node_route.v1': 'rm -rf /' }),
+    ]);
+    const classify = createVmClassifyFn({ client: makeClient(transport) });
+    const verdict = await classify(event(), ctx);
+    expect(verdict.action).not.toBe('route');
   });
 
   it('honors a node question block (runtime.node_classify.v1 + declared candidates)', async () => {
@@ -135,8 +154,8 @@ describe('createVmClassifyFn — VM decision-node adapter', () => {
 
     expect(verdict).toMatchObject({ action: 'route', outcome: 'fix' });
     const tool = capturedBody.tools[0].function;
-    expect(tool.name).toBe('runtime.node_classify.v1');
-    expect(tool.parameters.properties.value.enum).toEqual(['fix', 'noop', 'escalate']);
+    expect(tool.name).toBe('decide');
+    expect(tool.parameters.properties['runtime.node_classify.v1'].enum).toEqual(['fix', 'noop', 'escalate']);
   });
 
   it('maps model-unavailable to the escalation lane with fallbackCode', async () => {

@@ -1637,7 +1637,7 @@ async function main() {
           previousRouteSummary: cachedRouteState.routeSummary,
           routeFingerprint: rescuedRouteFingerprint,
           config: escalationConfig,
-          ask: ({ batch }) => askFixLoopEscalationDecision({
+          ask: ({ batch }) => askUnicDecisionBatch({
             rootDir,
             config: escalationConfig,
             batch,
@@ -2168,14 +2168,16 @@ export async function runRouteDecisionShadow({
       candidatesForBatch.push(q);
     }
   }
+  // A shadow answer with no deterministic baseline can never be scored
+  // (agreement 'unknown'), so asking it only spends tokens: skip it
+  // (`no-baseline`). Comparable questions keep table order, cut at the cap.
   const hasBaseline = (q) => shadowBaselineFor(q.decisionKey, routeSummary) != null;
-  const ranked = [
-    ...candidatesForBatch.filter(hasBaseline),
-    ...candidatesForBatch.filter((q) => !hasBaseline(q)),
-  ];
+  const ranked = candidatesForBatch.filter(hasBaseline);
   const picked = new Set(ranked.slice(0, shadowCaps.batch));
   for (const q of candidatesForBatch) {
-    if (!picked.has(q)) skippedDecisions.push({ decisionKey: q.decisionKey, reason: 'batch-cap' });
+    if (!picked.has(q)) {
+      skippedDecisions.push({ decisionKey: q.decisionKey, reason: hasBaseline(q) ? 'batch-cap' : 'no-baseline' });
+    }
   }
   const questions = candidatesForBatch.filter((q) => picked.has(q));
   const skippedDecisionKeys = skippedDecisions.map((d) => d.decisionKey);

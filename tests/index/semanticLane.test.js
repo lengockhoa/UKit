@@ -66,6 +66,9 @@ beforeEach(async () => {
   delete process.env.UKIT_INDEX_EMBED_URL;
   delete process.env.UKIT_INDEX_EMBED_MODEL;
   delete process.env.UKIT_INDEX_EMBED_KEY;
+  // Isolate from the developer's real unic-decision gateway (embedConfig falls back to it).
+  for (const k of ['UKIT_DECISION_BASE_URL', 'UKIT_DECISION_API_KEY', 'UKIT_DECISION_SCHEME']) delete process.env[k];
+  process.env.HOME = root; process.env.USERPROFILE = root;
 });
 
 afterEach(async () => {
@@ -254,13 +257,17 @@ describe('semantic lane build and failure modes', () => {
     const second = await buildSemanticVectors({ rootDir: root, env: process.env });
     expect(second.embedded).toBe(0);
     expect(second.reused).toBe(second.files);
-    expect(requests).toHaveLength(0);
+    // one single-input probe checks the endpoint vector size; nothing is re-embedded
+    expect(requests).toHaveLength(1);
+    expect(requests[0].inputs).toHaveLength(1);
 
     await write('src/render.js', '// Draws widgets and gadgets.\nexport function drawWidget(kind) { return kind; }\n');
     await buildCodeIndex({ rootDir: root });
+    requests = [];
     const third = await buildSemanticVectors({ rootDir: root, env: process.env });
     expect(third.embedded).toBe(1);
-    expect(requests.flatMap((r) => r.inputs)).toHaveLength(1);
+    // constant-text probe (not stored) + the one changed descriptor
+    expect(requests.flatMap((r) => r.inputs)).toHaveLength(2);
   });
 
   it('sends exactly the changed descriptors (3 of 6) and batches sequentially at 64', async () => {
@@ -274,10 +281,11 @@ describe('semantic lane build and failure modes', () => {
     await buildCodeIndex({ rootDir: root });
     const r = await buildSemanticVectors({ rootDir: root, env: process.env });
     expect(r.embedded).toBe(3);
-    expect(requests.flatMap((x) => x.inputs)).toHaveLength(3);
+    // probe (constant text, vector not stored) + the 3 changed descriptors
+    expect(requests.flatMap((x) => x.inputs)).toHaveLength(4);
     requests = [];
     await buildSemanticVectors({ rootDir: root, env: process.env, batchSize: 2, dims: 8 });
-    expect(requests).toHaveLength(0);
+    expect(requests.flatMap((x) => x.inputs)).toHaveLength(1);
   });
 
   it('truncates to dims and re-normalises (store dims, bytes, unit norm)', async () => {
@@ -286,7 +294,7 @@ describe('semantic lane build and failure modes', () => {
     expect(r.dims).toBe(4);
     const dir = path.join(root, '.cache', 'index');
     const manifest = JSON.parse(await fs.readFile(path.join(dir, 'semantic.json'), 'utf8'));
-    const bin = await fs.readFile(path.join(dir, 'semantic.bin'));
+    const bin = await fs.readFile(path.join(dir, manifest.bin));
     expect(manifest.dims).toBe(4);
     expect(bin.length).toBe((4 + 4) * manifest.order.length);
     // the fake vector is a unit axis; after truncation to 4 dims and renormalising it stays unit
@@ -319,7 +327,7 @@ describe('semantic lane build and failure modes', () => {
   });
 
   it('never embeds sensitive paths, sends Bearer only when a key is set, and refuses to build without a URL', async () => {
-    await expect(buildSemanticVectors({ rootDir: root, env: {} })).rejects.toThrow(/UKIT_INDEX_EMBED_URL/);
+    await expect(buildSemanticVectors({ rootDir: root, env: {} })).rejects.toThrow(/no embedding endpoint/);
     enable();
     process.env.UKIT_INDEX_EMBED_KEY = 'k123';
     await buildSemanticVectors({ rootDir: root, env: process.env });

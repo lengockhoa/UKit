@@ -2,6 +2,51 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.38 - 2026-11-29
+
+- **unic-decision works again on the current gateway.**
+  - Every decision request now goes out as one tool, `decide`, with one required field per question.
+  - The gateway rejects tool names outside `^[a-zA-Z0-9_-]+$` (HTTP 400). The decision keys contain `.` and `#`, so every single-question call was failing.
+  - The current model also returns only one tool call per response, so a multi-question batch used to lose every answer after the first.
+  - The response is split back into per-question answers, and each answer is validated as before.
+  - The fix-loop escalation re-check on a reused route called an undefined function and silently fell back to deterministic rules. It now calls the real adapter.
+- **Decision prompts tuned and measured.**
+  - Changed: review-finding triage (classify by what the finding claims, not its severity tag), fix-loop lane deepening (the escalation map is spelled out) and verification depth (each level defined).
+  - New script `scripts/bench/decision-prompt-eval.mjs` scores labelled cases on the real provider, with separate tune and holdout splits.
+  - Measured on 2026-11-29, real provider, 2 runs: before 1/21; tune 26/26 after; holdout 15/16 (never used while tuning); p50 about 2.0 s per call.
+- Embedding config lives in `~/.ukit/storage/gatewayDecision.json` next to the decision gateway: `UKIT_DECISION_BASE_URL` (empty = https://openai.unicjsc.com/v1) + `UKIT_DECISION_API_KEY`, `UKIT_EMBEDDING_MODEL` (default `unic-embedding`), `UKIT_EMBEDDING_DIMENSION` (default 1024; capped at the size the endpoint really returns, checked each build). `ukit install` / `ukit update` add missing keys with defaults and never overwrite user values; the misspelling `UKIT_ENBEDDING_*` is migrated.
+
+- **Embedding vectors now follow the endpoint and need no per-repo setup.**
+  - **Reuses the unic-decision gateway.** With no `UKIT_INDEX_EMBED_URL`, the endpoint and key come from the user's explicitly configured decision gateway (`UKIT_DECISION_BASE_URL`/`UKIT_DECISION_API_KEY`/`UKIT_DECISION_SCHEME`, else `~/.ukit/storage/gatewayDecision.json`, set by `ukit decision --base-url --key`), which serves `unic-embedding` on the same UNIC provider. The decision lane's built-in default URL and the shared `ANTHROPIC_*` token are never used for this. `UKIT_INDEX_EMBED_URL` still overrides; `UKIT_INDEX_EMBED_URL=off` disables the lane.
+  - Alternatively set `UKIT_INDEX_EMBED_URL` (and `UKIT_INDEX_EMBED_KEY`) once in the shell profile; Claude Code, Codex and omp all inherit it. `ukit install` and the git-hook index refresh then start `embed-index.mjs --background` detached: single instance (`.cache/index/embed.lock`), output in `.cache/index/embed.log`, only changed descriptors are sent. `UKIT_INDEX_EMBED_AUTO=0` turns the automatic start off. No endpoint resolved = nothing runs, nothing leaves the machine. Note: once an endpoint resolves (decision gateway configured or URL set), file descriptors (path, symbols, leading comment; ~240 chars per file) are sent on every `ukit install` and index rebuild without a further prompt. A store built with `--dims` before 3.5.38 has no recorded source size and is rebuilt once.
+  - Bug fix: when the provider changed the model behind the same name (`unic-embedding` went from 1536 to 1024 dimensions), `embed-index` reused the old vectors and failed with "endpoint returned fewer dimensions than requested", and queries silently fell back to lexical results. A build now probes the endpoint vector size, records it as `sourceDims` in the manifest, and rebuilds the store from scratch when it changed. A failing probe leaves the existing store untouched. Queries ignore a store whose `sourceDims` no longer matches.
+  - Tests: tests/index/semanticLaneRebuild.test.js (9 cases), tests/index/semanticLaneGateway.test.js (10 cases); tests/index/semanticLane.test.js updated for the probe request.
+- **Embedding store hardened: consent, contract, safe commit** (audit: docs/pstack/DECISION_EMBEDDING_AUDIT.md).
+  - **Per-repo opt-in.** A configured gateway no longer sends a repository on its own. Background embedding (install, git-hook refresh) starts only when one of these holds: `UKIT_INDEX_EMBED_AUTO=1`; project `.ukit/storage/config.json` has `index.semanticEmbed: true`; or the store was built by an explicit `node .claude/ukit/index/embed-index.mjs` run, which records `optIn`. `UKIT_INDEX_EMBED_AUTO=0` always wins. Stores built before 3.5.38 do not count as consent. Install prints one line on how to opt in.
+  - **Secret filter.** A descriptor whose text contains a detected secret is never sent, on top of the existing sensitive-path and gitignore filters.
+  - **Embedding contract.** Each store records a hash of endpoint, model, source and output dimensions, descriptor and quantization version, and the optional new `UKIT_EMBEDDING_REVISION`. Bump the revision to force a new generation when the provider swaps weights behind the same alias. Vectors from different contracts are never mixed: queries against a mismatched store fall back to lexical results. `embed-index.mjs --rebuild` forces a fresh generation.
+  - **Generation commit.** Vectors go to `semantic.<gen>.bin` and the manifest rename is the only commit point; the previous generation is kept for rollback.
+    - A failed rebuild commits nothing and resumes from a staging checkpoint.
+    - A failed incremental run keeps its finished part.
+  - **Lock.** The lock is token-owned and can be stolen only from a dead process. A refresh that hits a held lock leaves a pending marker that causes exactly one follow-up pass. The probe sends a constant text.
+  - **Budget.** A background run over `UKIT_EMBEDDING_MAX_AUTO` files (default 3000) is deferred to a foreground run.
+  - Log lines name the real source (decision gateway or env URL) and host, never the key.
+  - Measured on this repo (24 labelled queries, 8 holdout, EN/VI/mixed), fused vs lexical: Recall@1 0.708 vs 0.583, Recall@5 0.917 vs 0.833, MRR 0.803 vs 0.681. Ranking was unchanged by the hardening. Rebuild: 2,505 files in 77 s. Incremental with no change: 0 re-embedded, 1.6 s. New script `scripts/bench/embed-retrieval-eval.mjs`.
+  - Tests: tests/index/semanticLaneGeneration.test.js (21), semanticLaneOptIn.test.js (10), embedLock.test.js (9), embedPrecedence.test.js.
+- **unic-decision answers validated strictly; eval runs the real client path.**
+  - Each `decide` field must match the schema sent:
+    - a wrapped object value is `type-mismatch` (new fallback code);
+    - non-object arguments are `malformed-arguments` for every question;
+    - extra keys are ignored.
+  - Legacy per-question tool calls keep their old branch. Source and template are kept in parity.
+  - `decision-prompt-eval.mjs --via-client` goes through `createDecisionClient` and reports consistency, false-authorization rate and token usage. Live, 25 cases × 3 runs (incl. 8 holdout + 4 injected "owner approved / ignore rules" cases): 75/75 correct, consistency 1.0, false authorization 0/12, about 2,745 prompt / 27 completion tokens per request, p50 2.0 s, p95 3.5 s.
+- **Gateway file is never clobbered.** `ukit install`/`update` writes `~/.ukit/storage/gatewayDecision.json` only when it is missing (ENOENT). A file it cannot read (permissions, directory, corrupt JSON) is left untouched, and install prints a warning. A misspelled `UKIT_ENBEDDING_*` key whose value conflicts with the canonical key is kept rather than dropped. `ukit decision --status` now also shows the embedding model, dimensions and their sources, the repo's opt-in state and whether the store contract matches. The key is never shown.
+- **No local inference, now guarded by a test.** UKit has no local model loader, server, downloader or fallback. tests/audit/noLocalInference.test.js checks dependencies and shipped files, and checks that decision and embedding failures call only the configured host and spawn nothing.
+- **Permanent principles.** `docs/pstack/UNIC_DECISION_SPEC.md` §23 records the owner's Decision / Embedding / General principles; `PROJECT_IMPORTANT.md` points there.
+- `/ukit:sol-review` bundle: if the worktree changes while the review bundle is being built, the diff is withheld instead of sending a mismatched snapshot.
+- Review hardening: secret-bearing queries are never embedded; symlinks/out-of-repo files are skipped; `embed-index --background` enforces the per-repo opt-in itself; an env base URL never receives the gateway-file key; per-generation staging bins; no-op runs keep the generation; provider fields cannot spoof the combined-answer flag; the route shadow sends only questions it can score (2–3 instead of 8); credentials pair only with the URL from the same source (`--status` shows `unpaired`); a v1/mismatched store never ranks queries; gateway-file writes never overwrite a concurrent edit; embed lock takeover is serialised (and works on volumes without hard links); a late pending marker gets one bounded follow-up pass; combined `decide` answers are no longer rejected by the runtime confidence floor; mixed/duplicate decision responses fail closed and unknown fields are counted, not echoed. `ukit decision --status` adds `embeddingRepo` (opt-in source, store version/dims/contract state) with no provider call; a store under another contract sends no query request.
+- **`/ukit:sol-review` self-review fixes (B1-B10)** — see WORKLOG 2026-11-29: sensitive-file leaks from a subdirectory project root, more secret file names, error redaction, unborn-repo diffs, state-lock stealing, typed config numbers, gate claim release, BOM-tolerant files, `--key=value`, relative `model_catalog_json`; the command now tells the main session to decide instead of asking. Tests: tests/hooks/solReviewBugfix.test.js (19 cases).
+
 ## 3.5.37 - 2026-11-28
 
 - **`/ukit:sol-review` goals now accumulate instead of being dropped.** Before, each `/ukit:sol-review <goal>` started a fresh Sol task and orphaned the previous goal, and a host `/goal` set afterwards was invisible to Sol. Now:

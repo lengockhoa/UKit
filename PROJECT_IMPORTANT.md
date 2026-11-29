@@ -53,6 +53,7 @@ quality > token savings
 - Its OpenAI-compatible API is a **transport compatibility layer for ease of use**, not evidence that the model is an LLM, hosted externally, or billed like a generative LLM. Do not infer deployment or cost from the `/v1/chat/completions` path.
 - Prefer it for bounded semantic decisions (classify, select, rank, score) when the relevant decision-plane stage is enabled. Generative planning/code work and deterministic authorization, safety, and completion gates retain their own owners. Check the configured stage and actual provider availability before claiming a decision ran.
 - Lava/JEV describes the owner's model technology; `laya` in checkpoint IDs is an API model identifier. Do not silently equate the two spellings or invent benchmark numbers.
+- Decision/embedding work (decision plane, semantic index lane, gateway config) follows the permanent principles in `docs/pstack/UNIC_DECISION_SPEC.md` §23: remote inference only, deterministic guards, per-repo embed opt-in, contract-versioned vectors, measured retrieval.
 
 ---
 

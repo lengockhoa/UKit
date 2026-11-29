@@ -272,9 +272,11 @@ export function createRuntimeDecider({
     if (!answer) {
       return fallback('invalid', conservative);
     }
-    // Missing confidence is treated as low confidence — never auto-approve.
-    const confidence = Number.isFinite(answer.confidence) ? answer.confidence : 0;
-    if (confidence < resolveFloor(confidenceFloor, decisionKey)) {
+    // The combined `decide` protocol (P-358 minimal output) carries no confidence;
+    // spec §5 keeps confidence diagnostic, so the floor gates only a reported value.
+    // An absent confidence is not "low": the in-enum validation above already applied.
+    if (answer.confidence != null
+      && !(Number.isFinite(answer.confidence) && answer.confidence >= resolveFloor(confidenceFloor, decisionKey))) {
       return fallback('low_confidence', conservative);
     }
 

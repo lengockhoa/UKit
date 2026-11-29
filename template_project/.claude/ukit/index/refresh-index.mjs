@@ -6,6 +6,7 @@ import {
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
 } from './lib/index-core.mjs';
+import { spawnBackgroundEmbed } from './lib/semantic-lane.mjs';
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
@@ -14,6 +15,7 @@ const changedFiles = changedArg ? changedArg.split(',').map((x) => x.trim()).fil
 const force = args.includes('--force');
 
 const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
+let indexRebuilt = false;
 
 if (changedFiles.length > 0 && !force) {
   // Hints carry the change set, so no staleness enumeration is needed:
@@ -36,6 +38,7 @@ if (changedFiles.length > 0 && !force) {
     console.log(`removed: ${summary.removedFiles.length}`);
   }
   console.log(`indexDir: ${summary.indexDir}`);
+  indexRebuilt = true;
 } else {
   const staleness = force
     ? null
@@ -71,7 +74,16 @@ if (changedFiles.length > 0 && !force) {
     console.log(`parsed: ${summary.parsedCodeFileCount}`);
     console.log(`reused: ${summary.reusedCodeFileCount}`);
     console.log(`indexDir: ${summary.indexDir}`);
+    indexRebuilt = true;
   }
+}
+
+// 3.5.38: real-embedding vectors follow the index when the repo opted in (see embedOptedIn in lib/semantic-lane.mjs).
+// Detached: the git-hook deadline killer never waits on the embedding endpoint. Only new hashes
+// are sent, so an unchanged repo costs one probe request.
+if (indexRebuilt) {
+  const embed = spawnBackgroundEmbed({ rootDir });
+  if (embed.started) console.log(`semantic-vectors: background update started via ${embed.source} (.cache/index/embed.log)`);
 }
 
 // 3.5.5: keep existing topic pages current. Rebuilds only pages that already exist

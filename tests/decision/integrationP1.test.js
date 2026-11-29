@@ -126,7 +126,7 @@ describe('P1 route shadow honours request caps without an extra call', () => {
     const receipt = await runRouteDecisionShadow({
       rootDir: process.cwd(), spawnImpl, appendDecisionImpl: async () => {},
       config: { decisionPlane: { enabled: true, stage: 'shadow' } },
-      routeSummary: {}, routingContext: {},
+      routeSummary: { intent: { kind: 'bugfix' }, execution: { rigor: 'standard' }, nextActionType: 'implement', executionMode: 'direct', measuredTier: 'code' }, routingContext: {},
     });
     expect(sent).toHaveLength(1);
     expect(sent[0].questions.length).toBeLessThanOrEqual(8);
@@ -134,7 +134,11 @@ describe('P1 route shadow honours request caps without an extra call', () => {
     expect(receipt.skippedDecisionKeys).toContain('playbook.select.v1');
     expect(receipt.skippedDecisions).toContainEqual({ decisionKey: 'playbook.select.v1', reason: 'enum-cap' });
     expect(receipt.skippedDecisions).toContainEqual({ decisionKey: 'verification.depth.v1', reason: 'redundant' });
-    expect(receipt.coverage).toEqual({ asked: 8, total: 10, complete: false });
+    // Questions with no deterministic baseline cannot be scored, so they are not sent.
+    expect(receipt.skippedDecisions.some(d => d.reason === 'no-baseline')).toBe(true);
+    expect(sent[0].questions.every(q => !receipt.skippedDecisionKeys.includes(q.decisionKey))).toBe(true);
+    expect(receipt.coverage.asked).toBe(sent[0].questions.length);
+    expect(receipt.coverage.complete).toBe(false);
     expect(receipt.outcomeClass).toBe('partial');
     expect(sent[0].questions.some(q => q.decisionKey === 'playbook.select.v1')).toBe(false);
   });
@@ -154,7 +158,7 @@ describe('route shadow labels adapter failures by cause (real child processes)',
       await runRouteDecisionShadow({
         rootDir: dir,
         config: { decisionPlane: { enabled: true, stage: 'shadow' } },
-        routeSummary: {}, routingContext: {},
+        routeSummary: { intent: { kind: 'bugfix' }, execution: { rigor: 'standard' }, nextActionType: 'implement', executionMode: 'direct', measuredTier: 'code' }, routingContext: {},
         timeoutCapMs: 300,
         appendDecisionImpl: async (_root, row) => { rows.push(row); },
       });
@@ -241,12 +245,16 @@ describe('P1 review partial evaluation under the batch cap (single call)', () =>
     const transport = async (_url, init) => {
       const wire = JSON.parse(init.body);
       sent.push(wire);
-      const body = response(wire.tools.map(t => call(t.function.name, { value: t.function.parameters.properties.value.enum.includes('APPROVED') ? 'APPROVED' : 'Dismissed' })));
+      // Multi-question batches arrive as one combined `decide` tool: one field per question.
+      const props = wire.tools[0].function.parameters.properties;
+      const args = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, v.enum.includes('APPROVED') ? 'APPROVED' : 'Dismissed']));
+      const body = response([call(wire.tools[0].function.name, args)]);
       return { ok: true, status: 200, text: async () => JSON.stringify(body) };
     };
     const r = await runReviewVerdict({ findings: many(), config: cfg, transport });
     expect(sent).toHaveLength(1);
-    expect(sent[0].tools.length).toBeLessThanOrEqual(8);
+    expect(sent[0].tools).toHaveLength(1);
+    expect(Object.keys(sent[0].tools[0].function.parameters.properties).length).toBeLessThanOrEqual(8);
     expect(r.coverage).toMatchObject({ asked: 7, total: 14, reason: 'batch-cap', complete: false });
     expect(r.outcomeClass).not.toBe('accepted');
     // Safety floor sees ALL findings, including ones never sent.

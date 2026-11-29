@@ -2,19 +2,26 @@
 //
 // PRIVACY: building vectors SENDS FILE TEXT (path, symbol names, leading comment and,
 // at most ~240 characters per file) to the endpoint in
-// UKIT_INDEX_EMBED_URL, and queries send the question text. With no URL configured nothing
-// here runs and nothing leaves the machine. Sensitive paths (.env, keys, credentials ...)
+// UKIT_INDEX_EMBED_URL, and queries send the question text. With no endpoint configured nothing
+// here runs and nothing leaves the machine. Descriptors containing a secret value are skipped. Sensitive paths (.env, keys, credentials ...)
 // are never embedded; only files already present in the index are considered.
 //
 // Byte-identical mirror: template_project/.claude/ukit/index/lib/semantic-lane.mjs
 // (tests/index/semanticLane.test.js enforces it). Keep this file dependency-free.
 //
-// Env: UKIT_INDEX_EMBED_URL (base URL ending in /v1), UKIT_INDEX_EMBED_MODEL,
-//      UKIT_INDEX_EMBED_KEY (optional Bearer).
-// Build is an explicit command (embed-index.mjs), never part of index build/refresh, never in
+// Env: UKIT_INDEX_EMBED_URL (base URL ending in /v1; 'off' disables), UKIT_INDEX_EMBED_MODEL,
+//      UKIT_INDEX_EMBED_KEY (optional Bearer). Without UKIT_INDEX_EMBED_URL the user's explicitly
+//      configured unic-decision gateway (UKIT_DECISION_* / ~/.ukit/storage/gatewayDecision.json)
+//      is used — configuring that gateway is the opt-in.
+// Build runs through embed-index.mjs. A resolved endpoint plus a per-repo opt-in (embedOptedIn:
+// UKIT_INDEX_EMBED_AUTO=1, config index.semanticEmbed, or a manifest from a foreground run)
+// lets `ukit install` and the git-hook index refresh start that script detached in the
+// background (spawnBackgroundEmbed; UKIT_INDEX_EMBED_AUTO=0 always turns the automatic start off). Never inline in
 // a hook. Query use is reachable only through queryCodeIndex({ semantic: true }), which only
 // the CLI query path passes.
 import fs from 'node:fs/promises';
+import { existsSync, readFileSync, writeFileSync, linkSync, rmSync, renameSync, mkdirSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
@@ -30,11 +37,53 @@ const NAMES_CHARS = 90;
 const LEAD_CHARS = 100;
 const QUERY_INSTRUCTION = 'Instruct: Given a question about a code repository, retrieve the source file that answers it\nQuery: ';
 
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
+const baseOf = (url) => url.replace(/\/+$/, '').replace(/\/embeddings$/i, '');
+
+export const DEFAULT_EMBED_MODEL = 'unic-embedding';
+export const DEFAULT_EMBED_DIMENSION = 1024;
+export const DEFAULT_DECISION_BASE = 'https://openai.unicjsc.com/v1';
+
+function readGatewayFile(env) {
+  const home = str(env.HOME) || str(env.USERPROFILE);
+  if (!home) return {};
+  try { return JSON.parse(readFileSync(path.join(home, '.ukit', 'storage', 'gatewayDecision.json'), 'utf8')) ?? {}; } catch { return {}; }
+}
+// Field from env first, then gatewayDecision.json (also accepts the UKIT_ENBEDDING_* misspelling).
+const val = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : str(v));
+const pick = (env, file, name) => str(env[name]) || val(file?.[name])
+  || val(file?.[name.replace('EMBEDDING', 'ENBEDDING')]);
+
+// Endpoint resolution. UKIT_INDEX_EMBED_URL is an explicit override ('off' disables the lane).
+// Otherwise the unic-decision gateway is used: UKIT_DECISION_BASE_URL (env, then
+// ~/.ukit/storage/gatewayDecision.json; empty = the default UNIC endpoint) with the explicitly
+// configured UKIT_DECISION_API_KEY. No key = lane off: the shared ANTHROPIC token is never sent.
+// Model: UKIT_EMBEDDING_MODEL (default unic-embedding). Target size: UKIT_EMBEDDING_DIMENSION
+// (default 1024); the build checks the endpoint's real size and uses the smaller of the two.
+export function embedConfigState(env = process.env) {
+  const file = readGatewayFile(env);
+  const model = str(env.UKIT_INDEX_EMBED_MODEL) || pick(env, file, 'UKIT_EMBEDDING_MODEL') || DEFAULT_EMBED_MODEL;
+  const wanted = Number.parseInt(pick(env, file, 'UKIT_EMBEDDING_DIMENSION'), 10);
+  const dims = Number.isInteger(wanted) && wanted > 0 ? wanted : DEFAULT_EMBED_DIMENSION;
+  const raw = str(env.UKIT_INDEX_EMBED_URL);
+  if (/^(?:off|0|false|none)$/i.test(raw)) return { state: 'off', cfg: null };
+  if (raw) return { state: 'ok', cfg: { url: baseOf(raw), model, dims, key: str(env.UKIT_INDEX_EMBED_KEY), scheme: 'auth-token', source: 'env' } };
+  const envKey = str(env.UKIT_DECISION_API_KEY);
+  const key = envKey || str(file.UKIT_DECISION_API_KEY);
+  if (!key) return { state: 'off', cfg: null };
+  // Key and URL must come from the same source (env+env or file+file); the default URL matches
+  // either. A key is never sent to a host from the other source.
+  const envUrl = str(env.UKIT_DECISION_BASE_URL);
+  const fileUrl = str(file.UKIT_DECISION_BASE_URL);
+  if (envUrl && !envKey) return { state: 'unpaired', cfg: null, reason: 'env URL needs env key' };
+  if (envKey && !envUrl && fileUrl) return { state: 'unpaired', cfg: null, reason: 'env key needs env URL' };
+  const scheme = envKey ? str(env.UKIT_DECISION_SCHEME) : (str(env.UKIT_DECISION_SCHEME) || str(file.UKIT_DECISION_SCHEME));
+  let url = baseOf(envUrl || fileUrl || DEFAULT_DECISION_BASE);
+  if (!/\/v\d+$/i.test(url)) url = `${url}/v1`;
+  return { state: 'ok', cfg: { url, model, dims, key, scheme: scheme === 'api-key' ? 'api-key' : 'auth-token', source: 'decision-gateway' } };
+}
 export function embedConfig(env = process.env) {
-  // Accepts the base (.../v1) or the full endpoint (.../v1/embeddings).
-  const url = String(env.UKIT_INDEX_EMBED_URL ?? '').trim().replace(/\/+$/, '').replace(/\/embeddings$/i, '');
-  if (!url) return null;
-  return { url, model: String(env.UKIT_INDEX_EMBED_MODEL ?? '').trim() || 'unic-embedding', key: String(env.UKIT_INDEX_EMBED_KEY ?? '').trim() };
+  return embedConfigState(env).cfg;
 }
 
 function isSensitive(value) {
@@ -52,7 +101,8 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex').sli
 // POST /embeddings; returns arrays in input order or throws. Validates shape.
 export async function embedTexts(texts, cfg, { timeoutMs = 60000 } = {}) {
   const headers = { 'content-type': 'application/json' };
-  if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
+  if (cfg.key && cfg.scheme === 'api-key') headers['x-api-key'] = cfg.key;
+  else if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
   const response = await fetch(`${cfg.url}/embeddings`, {
     method: 'POST',
     headers,
@@ -99,24 +149,98 @@ async function readJson(file) {
   try { return JSON.parse(await fs.readFile(file, 'utf8')); } catch { return null; }
 }
 
-async function loadStore(indexDir) {
-  const manifest = await readJson(path.join(indexDir, SEMANTIC_MANIFEST));
-  if (!manifest || manifest.v !== 1 || !Array.isArray(manifest.order)) return null;
+// ---- Content filter (E1) -------------------------------------------------------------------
+// Dependency-free copy of the high-confidence value patterns of src/core/sensitiveValueScanner.js
+// (this file is a byte-identical mirror and cannot import it). tests/index/semanticLaneOptIn.test.js
+// checks this list agrees with scanText().hasSecret. A descriptor with a secret is never sent.
+const SECRET_PATTERNS = [
+  /\bsk-(?:proj-|ant-|svc-|acct-|admin-)?[A-Za-z0-9_-]{20,}/,
+  /(?<![A-Za-z0-9+/_-])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9+/_-])/,
+  /\bgh[pousr]_[A-Za-z0-9]{30,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}/,
+  /\bglpat-[A-Za-z0-9_-]{20,}/,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}/,
+  /(?<![A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{20,}(?![A-Za-z0-9+/_-])/,
+  /\b[srp]k_live_[A-Za-z0-9]{20,}/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
+  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/,
+  /(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*['"]?[A-Za-z0-9/+=_.\-]{16,}/i,
+];
+export function descriptorHasSecret(text) {
+  const t = String(text ?? '');
+  return SECRET_PATTERNS.some((re) => re.test(t));
+}
+
+// ---- Contract fingerprint (E2) -------------------------------------------------------------
+export const DESCRIPTOR_VERSION = 1;
+export const QUANT_VERSION = 1;
+export const PROBE_TEXT = 'ukit-embedding-probe';
+export const SEMANTIC_PENDING = 'embed.pending';
+export const SEMANTIC_STAGING = 'semantic.staging.json';
+export const SEMANTIC_STAGING_BIN = 'semantic.staging.bin';
+
+// UKIT_EMBEDDING_REVISION: env first, then gatewayDecision.json; bump it to force a rebuild.
+export function embedRevision(env = process.env) {
+  return pick(env, readGatewayFile(env), 'UKIT_EMBEDDING_REVISION');
+}
+// Never includes the key.
+export function embeddingContract(cfg, sourceDims, outDims, revision = '') {
+  return sha(['v2', cfg.url, cfg.model, sourceDims, outDims, DESCRIPTOR_VERSION, QUANT_VERSION, revision].join('\0'));
+}
+
+export const stagingBinName = (gen) => `semantic.staging.${gen}.bin`;
+const BIN_NAME = /^semantic[.\w-]*\.bin$/;
+const genOf = (m) => (m ? (m.gen ?? `v1:${m.createdAt}`) : null);
+
+// Reads the store a manifest names (v1: semantic.bin; v2: manifest.bin). Any problem -> null.
+async function loadStore(indexDir, manifestName = SEMANTIC_MANIFEST) {
+  const manifest = await readJson(path.join(indexDir, manifestName));
+  if (!manifest || !Array.isArray(manifest.order) || !Number.isInteger(manifest.dims) || manifest.dims < 0) return null;
+  let binName;
+  if (manifest.v === 1) binName = SEMANTIC_BIN;
+  else if (manifest.v === 2 && typeof manifest.bin === 'string' && BIN_NAME.test(manifest.bin) && path.basename(manifest.bin) === manifest.bin) binName = manifest.bin;
+  else return null;
+  // A checkpoint is valid only with the bin written for its own generation.
+  if (manifestName === SEMANTIC_STAGING && (manifest.v !== 2 || binName !== stagingBinName(manifest.gen))) return null;
   let bin;
-  try { bin = await fs.readFile(path.join(indexDir, SEMANTIC_BIN)); } catch { return null; }
+  try { bin = await fs.readFile(path.join(indexDir, binName)); } catch { return null; }
   const rec = 4 + manifest.dims;
   if (bin.length !== rec * manifest.order.length) return null;
+  if (manifest.v === 2 && manifest.binBytes !== undefined && manifest.binBytes !== bin.length) return null;
   return { manifest, bin, rec };
 }
 
-// Explicit build step. Embeds only documents whose hash (document text + model) is not in the
-// existing store. Returns stats. Never called from index build/refresh or hooks.
+async function atomicWrite(file, data) {
+  const tmp = `${file}.tmp-${process.pid}`;
+  try {
+    const fh = await fs.open(tmp, 'w');
+    try { await fh.writeFile(data); await fh.sync(); } finally { await fh.close(); }
+    await fs.rename(tmp, file);
+  } catch (e) {
+    await fs.rm(tmp, { force: true }).catch(() => {});
+    throw e;
+  }
+}
+
+// Build step. Vectors are reused only from a v2 store (or checkpoint) whose contract equals the
+// current one (url, model, sizes, descriptor/quantisation versions, revision). v1 stores are
+// never reused. One probe embedding (constant text, vector not stored) learns the endpoint's
+// vector size when a candidate exists. Commit protocol: bin first under a fresh name, manifest
+// last (single commit point), then old generations are pruned. See the header of this section
+// in docs/WORKLOG for failure semantics: incremental failure commits the partial store; a
+// contract change that fails writes a checkpoint (semantic.staging.*) instead of replacing the
+// working store.
 export async function buildSemanticVectors({
   rootDir = process.cwd(), env = process.env, dims = 0,
-  batchSize = 64, onProgress = null,
+  batchSize = 64, onProgress = null, rebuild = false, optIn = false, maxEmbed = 0,
 } = {}) {
   const cfg = embedConfig(env);
-  if (!cfg) throw new Error('UKIT_INDEX_EMBED_URL is not set; semantic vectors are opt-in');
+  if (!cfg) throw new Error('no embedding endpoint: set UKIT_DECISION_API_KEY (ukit decision --key <key>) or UKIT_INDEX_EMBED_URL; semantic vectors are opt-in');
+  const revision = embedRevision(env);
+  // --dims is strict; the configured UKIT_EMBEDDING_DIMENSION is a target capped at the size the
+  // endpoint actually returns (checked on every build).
+  const target = dims ? 0 : (cfg.dims || 0);
+  const fit = (n) => (target && n > target ? target : n);
   const root = path.resolve(rootDir);
   const indexDir = path.join(root, '.cache', 'index');
   const filesArtifact = await readJson(path.join(indexDir, 'files.json'));
@@ -127,41 +251,82 @@ export async function buildSemanticVectors({
     if (!symbolsByFile.has(s.filePath)) symbolsByFile.set(s.filePath, []);
     symbolsByFile.get(s.filePath).push(s.name);
   }
-  // Reuse vectors from a store built with the same model and truncation.
-  const old = await loadStore(indexDir);
-  const reusable = old && old.manifest.model === cfg.model
-    && (!dims || old.manifest.dims === dims) ? old : null;
-  const oldByHash = new Map();
-  if (reusable) reusable.manifest.order.forEach(([, h], i) => oldByHash.set(h, reusable.bin.subarray(i * reusable.rec, (i + 1) * reusable.rec)));
+  const seen = await readJson(path.join(indexDir, SEMANTIC_MANIFEST));
+  const seenGen = genOf(seen);
+  const old = rebuild ? null : await loadStore(indexDir);
+  const oldAny = await loadStore(indexDir); // exists even when it must not be reused
+  const staging = rebuild ? null : await loadStore(indexDir, SEMANTIC_STAGING);
 
+  const realRoot = await fs.realpath(root);
   const docs = [];
   for (const item of filesArtifact.items) {
     const filePath = item.filePath;
     if (typeof filePath !== 'string' || isSensitive(filePath)) continue;
     let content = '';
-    try { content = await fs.readFile(path.join(root, filePath), 'utf8'); } catch { continue; }
+    try {
+      // Never read through a symlink or outside the repo root.
+      const abs = path.join(root, filePath);
+      if ((await fs.lstat(abs)).isSymbolicLink()) continue;
+      const rel = path.relative(realRoot, await fs.realpath(abs));
+      if (rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      content = await fs.readFile(abs, 'utf8');
+    } catch { continue; }
     const text = buildDocumentText({ filePath, symbols: symbolsByFile.get(filePath) ?? [], content });
+    if (descriptorHasSecret(text)) continue;
     docs.push({ filePath, text, hash: sha(`${cfg.model}\0${text}`) });
   }
+
+  const candidates = [old?.manifest.v === 2 ? old : null, staging?.manifest.v === 2 ? staging : null].filter(Boolean);
+  let sourceDims = 0;
+  let outDims = dims || 0;
+  let contract = '';
+  const oldByHash = new Map();
+  let reusedOld = false;
+  if (candidates.length && docs.length) {
+    // Probe errors propagate before anything is written: existing files stay as they were.
+    const [row] = await embedTexts([PROBE_TEXT], cfg, { timeoutMs: 60000 });
+    sourceDims = row.length;
+    if (dims && sourceDims < dims) throw new Error('endpoint returned fewer dimensions than requested');
+    outDims = dims || fit(sourceDims);
+    contract = embeddingContract(cfg, sourceDims, outDims, revision);
+    for (const store of candidates) {
+      if (store.manifest.contract !== contract) continue;
+      if (store === old) reusedOld = true;
+      store.manifest.order.forEach(([, h], i) => {
+        if (!oldByHash.has(h)) oldByHash.set(h, store.bin.subarray(i * store.rec, (i + 1) * store.rec));
+      });
+    }
+  }
   const missing = [...new Map(docs.filter((d) => !oldByHash.has(d.hash)).map((d) => [d.hash, d])).values()];
-  const fresh = new Map();
-  let outDims = dims || reusable?.manifest.dims || 0;
+  const reusedCount = docs.length - docs.filter((d) => !oldByHash.has(d.hash)).length;
+  const rebuilt = Boolean(oldAny) && !reusedOld;
+  if (maxEmbed > 0 && missing.length > maxEmbed) {
+    return { ok: true, overBudget: true, toEmbed: missing.length, files: docs.length, embedded: 0, reused: reusedCount, rebuilt: false, deferred: false, dims: outDims, sourceDims, bytes: 0, model: cfg.model, contract, gen: null };
+  }
+
   // Requests are strictly sequential: the embedding service is serial, so parallel requests
-  // only queue. Partial progress is saved: a failed batch leaves its files without vectors and
-  // the error is rethrown after the store is written, so a rerun only embeds what is missing.
+  // only queue. The progress total is fixed before the loop.
+  const fresh = new Map();
   const failures = [];
+  const total = missing.length;
+  onProgress?.({ done: 0, total });
   try {
     for (let i = 0; i < missing.length; i += batchSize) {
       const batch = missing.slice(i, i + batchSize);
       const rows = await embedTexts(batch.map((d) => d.text), cfg, { timeoutMs: 180000 });
-      if (!outDims) outDims = rows[0].length;
-      if (rows[0].length < outDims) throw new Error('endpoint returned fewer dimensions than requested');
+      if (rows.length !== batch.length) throw new Error('embedding batch size mismatch');
+      if (!sourceDims) {
+        sourceDims = rows[0].length;
+        if (dims && sourceDims < dims) throw new Error('endpoint returned fewer dimensions than requested');
+        outDims = dims || fit(sourceDims);
+      }
+      if (rows.some((r) => r.length !== sourceDims)) throw new Error(`embedding batch rejected: expected ${sourceDims} dimensions per vector`);
       batch.forEach((d, k) => fresh.set(d.hash, rows[k]));
-      onProgress?.({ done: fresh.size, total: missing.length });
+      onProgress?.({ done: fresh.size, total });
     }
   } catch (e) { failures.push(e); }
-  if (!outDims) outDims = old?.manifest.dims ?? 0;
-  if (!outDims && docs.length) throw new Error('no vectors produced');
+  if (!outDims && docs.length) throw new Error(`no vectors produced${failures[0] ? `: ${failures[0].message ?? failures[0]}` : ''}`);
+  if (!contract) contract = embeddingContract(cfg, sourceDims, outDims, revision);
 
   const rec = 4 + outDims;
   const order = docs.filter((d) => fresh.has(d.hash) || oldByHash.has(d.hash)).map((d) => [d.filePath, d.hash]);
@@ -175,14 +340,207 @@ export async function buildSemanticVectors({
     bin.writeFloatLE(maxAbs / 127, off);
     for (let k = 0; k < outDims; k += 1) bin.writeInt8(Math.max(-127, Math.min(127, Math.round(v[k] / maxAbs * 127))), off + 4 + k);
   });
-  const manifest = { v: 1, model: cfg.model, dims: outDims, createdAt: new Date().toISOString(), order };
-  const tmp = `.tmp-${process.pid}`;
-  await fs.writeFile(path.join(indexDir, SEMANTIC_BIN + tmp), bin);
-  await fs.writeFile(path.join(indexDir, SEMANTIC_MANIFEST + tmp), JSON.stringify(manifest));
-  await fs.rename(path.join(indexDir, SEMANTIC_BIN + tmp), path.join(indexDir, SEMANTIC_BIN));
-  await fs.rename(path.join(indexDir, SEMANTIC_MANIFEST + tmp), path.join(indexDir, SEMANTIC_MANIFEST));
-  if (failures.length) throw new Error(`partial store saved (${order.length}/${docs.length} files); rerun to resume: ${failures[0]?.message ?? failures[0]}`);
-  return { files: docs.length, embedded: fresh.size, reused: docs.length - missing.length, dims: outDims, bytes: bin.length, model: cfg.model };
+  // Nothing changed: keep the committed generation instead of rotating a byte-identical one.
+  if (!rebuild && reusedOld && !failures.length && !fresh.size && old.manifest.contract === contract
+    && old.manifest.dims === outDims && old.manifest.optIn === Boolean(optIn || seen?.optIn === true)
+    && JSON.stringify(old.manifest.order) === JSON.stringify(order)) {
+    return { ok: true, deferred: false, files: docs.length, embedded: 0, reused: reusedCount, dims: outDims, sourceDims, rebuilt: false, bytes: old.bin.length, model: cfg.model, contract, gen: old.manifest.gen };
+  }
+  const gen = `${Date.now().toString(16)}-${process.pid.toString(16)}`;
+  const failMessage = () => `partial store saved (${order.length}/${docs.length} files); rerun to resume: ${failures[0]?.message ?? failures[0]}`;
+  const manifestFor = (binName, extra = {}) => ({
+    v: 2, gen, bin: binName, binBytes: bin.length, contract, model: cfg.model, dims: outDims, sourceDims,
+    revision, optIn: Boolean(optIn || seen?.optIn === true), prev: null, createdAt: new Date().toISOString(), order, ...extra,
+  });
+
+  if (failures.length && fresh.size === 0) throw failures[0];
+  // A failed contract change must not replace the working store: checkpoint instead.
+  if (failures.length && oldAny && !reusedOld) {
+    const stagedBin = stagingBinName(gen);
+    await atomicWrite(path.join(indexDir, stagedBin), bin);
+    await atomicWrite(path.join(indexDir, SEMANTIC_STAGING), JSON.stringify(manifestFor(stagedBin, { staging: true })));
+    // Older checkpoint bins go only after the new manifest is in place.
+    for (const n of await fs.readdir(indexDir).catch(() => [])) {
+      if (n !== stagedBin && /^semantic\.staging(\..+)?\.bin$/.test(n)) await fs.rm(path.join(indexDir, n), { force: true }).catch(() => {});
+    }
+
+    throw new Error(`rebuild incomplete, checkpoint saved (${order.length}/${docs.length} files); existing store kept; rerun to resume: ${failures[0]?.message ?? failures[0]}`);
+  }
+
+  const binName = `semantic.${gen}.bin`;
+  await atomicWrite(path.join(indexDir, binName), bin);
+  const current = await readJson(path.join(indexDir, SEMANTIC_MANIFEST));
+  if (genOf(current) !== seenGen) {
+    // Another writer committed while this build ran: do not overwrite it; ask for a re-run.
+    await fs.rm(path.join(indexDir, binName), { force: true }).catch(() => {});
+    await fs.writeFile(path.join(indexDir, SEMANTIC_PENDING), String(Date.now())).catch(() => {});
+    return { ok: false, deferred: true, files: docs.length, embedded: 0, reused: reusedCount, dims: outDims, sourceDims, rebuilt, bytes: 0, model: cfg.model, contract, gen: null };
+  }
+  const prevBin = seen ? (seen.v === 1 ? SEMANTIC_BIN : (typeof seen.bin === 'string' && BIN_NAME.test(seen.bin) ? seen.bin : null)) : null;
+  const manifest = manifestFor(binName, { prev: prevBin });
+  await atomicWrite(path.join(indexDir, SEMANTIC_MANIFEST), JSON.stringify(manifest));
+  // Best-effort cleanup after the commit point.
+  try {
+    const keep = new Set([binName, prevBin].filter(Boolean));
+    for (const name of await fs.readdir(indexDir)) {
+      if ((name === SEMANTIC_BIN || /^semantic\.[0-9a-f]+-[0-9a-f]+\.bin$/.test(name)) && !keep.has(name)) await fs.rm(path.join(indexDir, name), { force: true });
+    }
+    await fs.rm(path.join(indexDir, SEMANTIC_STAGING), { force: true });
+    for (const name of await fs.readdir(indexDir)) {
+      if (/^semantic\.staging(\..+)?\.bin$/.test(name)) await fs.rm(path.join(indexDir, name), { force: true });
+    }
+  } catch { /* best effort */ }
+  if (failures.length) throw new Error(failMessage());
+  return { ok: true, deferred: false, files: docs.length, embedded: fresh.size, reused: reusedCount, dims: outDims, sourceDims, rebuilt, bytes: bin.length, model: cfg.model, contract, gen };
+}
+
+// ---- Build lock (E4) -----------------------------------------------------------------------
+export function pidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
+// Returns the owner token or null. A live holder is never stolen (no age limit); a dead holder
+// or an unreadable lock is. The lock file appears atomically with its content (link of a tmp).
+// Exclusive create of `target` with `body`. Prefers link-of-a-tmp (content appears atomically);
+// volumes without hard links (exFAT/FAT32, some network shares) fall back to an O_EXCL write.
+const NO_LINK = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'ENOSYS', 'EMLINK']);
+function exclusiveCreate(target, body, tag) {
+  const tmp = `${target}.new-${process.pid}-${tag}`;
+  try {
+    writeFileSync(tmp, body);
+    linkSync(tmp, target);
+    return true;
+  } catch (e) {
+    if (!NO_LINK.has(e?.code)) return false;
+    try { writeFileSync(target, body, { flag: 'wx' }); return true; } catch { return false; }
+  } finally { try { rmSync(tmp, { force: true }); } catch { /* best effort */ } }
+}
+
+export function acquireEmbedLock(indexDir, lockName = 'embed.lock') {
+  const lockPath = path.join(indexDir, lockName);
+  const token = crypto.randomBytes(8).toString('hex');
+  const body = JSON.stringify({ pid: process.pid, token, at: Date.now() });
+  const create = () => exclusiveCreate(lockPath, body, token);
+  try { mkdirSync(indexDir, { recursive: true }); } catch { return null; }
+  if (create()) return token;
+  let raw = null;
+  let held = null;
+  try { raw = readFileSync(lockPath, 'utf8'); held = JSON.parse(raw); } catch { /* unreadable = stale */ }
+  if (held && pidAlive(held.pid)) return null;
+  // Takeover is serialised by a reaper mutex (exclusive link, same pid-liveness rule) and replaces
+  // the dead lock with an atomic rename of our own token file, so the lock path is never absent:
+  // a new writer can only fail its exclusive create (EEXIST) until the replacement is complete.
+  const reapPath = `${lockPath}.reap`;
+  const reaping = exclusiveCreate(reapPath, JSON.stringify({ pid: process.pid, token, at: Date.now() }), token);
+  if (!reaping) {
+    // A dead reaper's mutex is cleared only if unchanged; this start yields, the next one retries.
+    try {
+      const r = readFileSync(reapPath, 'utf8');
+      if (!pidAlive(JSON.parse(r).pid) && readFileSync(reapPath, 'utf8') === r) rmSync(reapPath, { force: true });
+    } catch { /* gone or unreadable */ }
+    return null;
+  }
+  try {
+    // Re-verify under the mutex: the lock must still be exactly what we judged stale.
+    let now = null;
+    try { now = readFileSync(lockPath, 'utf8'); } catch { /* gone */ }
+    if (now !== null && now !== raw) return null; // someone re-created it meanwhile
+    if (now === null) return create() ? token : null;
+    const own = `${lockPath}.take-${process.pid}-${token}`;
+    try {
+      writeFileSync(own, body);
+      hooks.beforeReplace?.();
+      renameSync(own, lockPath);
+    } catch { try { rmSync(own, { force: true }); } catch { /* best effort */ } return null; }
+    try { return JSON.parse(readFileSync(lockPath, 'utf8')).token === token ? token : null; } catch { return null; }
+  } finally {
+    try { if (JSON.parse(readFileSync(reapPath, 'utf8')).token === token) rmSync(reapPath, { force: true }); } catch { /* best effort */ }
+  }
+}
+
+// Test seam for the takeover race (a barrier between verification and replacement).
+export const hooks = { beforeReplace: null };
+
+export function releaseEmbedLock(indexDir, token, lockName = 'embed.lock') {
+  const lockPath = path.join(indexDir, lockName);
+  try {
+    const held = JSON.parse(readFileSync(lockPath, 'utf8'));
+    if (held.token === token) { rmSync(lockPath, { force: true }); return true; }
+  } catch { /* already gone */ }
+  return false;
+}
+
+// ---- Auto-start opt-in (E0) ----------------------------------------------------------------
+// Sending file descriptors off-machine needs a per-repo yes: UKIT_INDEX_EMBED_AUTO=1, the repo's
+// .ukit/storage/config.json index.semanticEmbed === true, or a manifest written by an explicit
+// foreground embed-index run (optIn:true). Stores that predate the marker do not count.
+export function embedOptedIn(rootDir, env = process.env) {
+  if (String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim() === '0') return false;
+  if (String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim() === '1') return true;
+  const root = path.resolve(rootDir);
+  try {
+    const cfg = JSON.parse(readFileSync(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8'));
+    if (cfg?.index?.semanticEmbed === true) return true;
+  } catch { /* no config */ }
+  try {
+    const m = JSON.parse(readFileSync(path.join(root, '.cache', 'index', SEMANTIC_MANIFEST), 'utf8'));
+    if (m?.v === 2 && m.optIn === true) return true;
+  } catch { /* no manifest */ }
+  return false;
+}
+
+// Per-repo status without a provider call: opt-in source and the store's contract state.
+export function embedRepoStatus(rootDir, env = process.env) {
+  const root = path.resolve(rootDir);
+  const auto = String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim();
+  let cfgOptIn = false;
+  try { cfgOptIn = JSON.parse(readFileSync(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8'))?.index?.semanticEmbed === true; } catch { /* none */ }
+  let m = null;
+  try { m = JSON.parse(readFileSync(path.join(root, '.cache', 'index', SEMANTIC_MANIFEST), 'utf8')); } catch { /* none */ }
+  const optInSource = auto === '0' ? 'disabled (UKIT_INDEX_EMBED_AUTO=0)' : auto === '1' ? 'env UKIT_INDEX_EMBED_AUTO=1'
+    : cfgOptIn ? 'config index.semanticEmbed' : (m?.v === 2 && m.optIn === true) ? 'foreground embed-index run' : 'not opted in';
+  let contract = 'none';
+  if (m && m.v !== 2) contract = 'legacy-v1 (kept, not ranked; re-run embed-index to rebuild)';
+  else if (m) {
+    const cfg = embedConfig(env);
+    contract = !cfg ? 'unverified (lane off)'
+      : m.contract === embeddingContract(cfg, m.sourceDims, m.dims, embedRevision(env)) ? 'match' : 'mismatch (rebuild needed)';
+  }
+  return {
+    optedIn: embedOptedIn(root, env), optInSource,
+    store: m ? { version: m.v ?? 1, dims: m.dims ?? null, files: Array.isArray(m.order) ? m.order.length : null, contract } : null,
+  };
+}
+
+// "decision-gateway" or "env URL" plus the host only; never the key or the full URL.
+export function embedSourceLabel(cfg) {
+  let host = '';
+  try { host = new URL(cfg.url).host; } catch { /* keep empty */ }
+  return `${cfg.source === 'decision-gateway' ? 'decision-gateway' : 'env URL'}${host ? ` (${host})` : ''}`;
+}
+
+// Starts embed-index.mjs detached so install / git-hook refresh never wait on the endpoint.
+// Starts only when UKIT_INDEX_EMBED_AUTO is not '0', an endpoint resolves and the repo opted in
+// (embedOptedIn). The script holds a lock, so overlapping starts exit early. Never throws.
+export function spawnBackgroundEmbed({ rootDir = process.cwd(), env = process.env, spawnImpl = spawn } = {}) {
+  try {
+    const cfg = embedConfig(env);
+    if (!cfg) return { started: false, reason: 'off' };
+    if (String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim() === '0') return { started: false, reason: 'auto-off' };
+    const root = path.resolve(rootDir);
+    if (!embedOptedIn(root, env)) return { started: false, reason: 'not-opted-in', source: embedSourceLabel(cfg) };
+    const script = path.join(root, '.claude', 'ukit', 'index', 'embed-index.mjs');
+    if (!existsSync(script)) return { started: false, reason: 'no-script' };
+    const child = spawnImpl(process.execPath, [script, '--root', root, '--background'], {
+      cwd: root, env, detached: true, stdio: 'ignore', windowsHide: true,
+    });
+    child.on?.('error', () => {});
+    child.unref?.();
+    return { started: true, pid: child.pid, source: embedSourceLabel(cfg) };
+  } catch (error) {
+    return { started: false, reason: error?.message ?? String(error) };
+  }
 }
 
 // Cache-key part: changes when the vector store is built, rebuilt or removed, so a result cached
@@ -213,9 +571,16 @@ export async function semanticCandidates({
     let store = STORE_CACHE.get(key);
     if (!store) { store = await loadStore(indexDir); if (!store) return null; STORE_CACHE.clear(); STORE_CACHE.set(key, store); }
     const { manifest, bin, rec } = store;
-    if (manifest.model !== cfg.model) return null;
+    if (manifest.v !== 2 || manifest.model !== cfg.model) return null; // legacy v1 is never ranked
+    // Static contract check before any request: a store built under another contract sends nothing.
+    if (manifest.contract !== embeddingContract(cfg, manifest.sourceDims, manifest.dims, embedRevision(env))) return null;
+    if (descriptorHasSecret(String(query ?? ''))) return null; // never send a secret-bearing query
     const [raw] = await embedTexts([`${queryInstruction}${query}`], cfg, { timeoutMs });
     if (raw.length < manifest.dims) return null;
+    // Only a v2 store whose whole contract (url, model, sizes, versions, revision) matches the
+    // live config is ranked; legacy v1 (no contract) is never ranked.
+    if (manifest.v !== 2 || raw.length !== manifest.sourceDims
+      || manifest.contract !== embeddingContract(cfg, raw.length, manifest.dims, embedRevision(env))) return null;
     const q = normalizeTo(raw, manifest.dims);
     const scored = [];
     for (let i = 0; i < manifest.order.length; i += 1) {

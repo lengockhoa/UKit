@@ -70,13 +70,13 @@ export const FIX_LOOP_ESCALATION_QUESTIONS = Object.freeze([
   {
     decisionKey: 'lane.deepening.v1',
     kind: 'choice',
-    instruction: 'Execution lane after fix-loop escalation deepening.',
+    instruction: 'The same fix failed repeatedly (history.fixLoopCount); pick the deeper lane to escalate to from execution.mode: tiny-fix/local-fix/local-build/shared-edit -> find-cause (root-cause debugging); find-cause/map-impact/review-release -> map-impact (wider impact analysis). Never keep a shallow fix lane.',
     candidates: [...FIX_LOOP_LANE_CANDIDATES],
   },
   {
     decisionKey: 'verification.depth.v1',
     kind: 'choice',
-    instruction: 'Verification depth for this route.',
+    instruction: 'Verification depth for this route: none = no check; runnable = run the targeted tests/commands; review-round = runnable plus an independent review (shared, security or risky scope); escalate = needs a human decision.',
     candidates: ['none', 'runnable', 'review-round', 'escalate'],
   },
 ]);

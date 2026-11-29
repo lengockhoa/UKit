@@ -369,7 +369,11 @@ describe('route-task decision-plane shadow hook', () => {
     // Default caps (8 questions / 11 labels) skip playbook.select.v1 (enum-cap) and
     // verification.depth.v1 (redundant): partial coverage is never reported as accepted.
     expect(receipt.outcomeClass).toBe('partial');
-    expect(receipt.coverage).toEqual({ asked: 8, total: 10, complete: false });
+    // Only baseline-comparable questions are sent (unscorable ones are 'no-baseline').
+    expect(receipt.coverage.total).toBe(10);
+    expect(receipt.coverage.asked).toBeGreaterThanOrEqual(3);
+    expect(receipt.coverage.asked).toBeLessThan(8);
+    expect(receipt.coverage.complete).toBe(false);
     expect(receipt.decisionKeys).toContain('route.intent-kind.v1');
     expect(receipt.checkpoint).toBe('unic-decision/laya-multilingual');
     // Deterministic policy stays authoritative — the shadow answer never
@@ -381,8 +385,8 @@ describe('route-task decision-plane shadow hook', () => {
     const lines = tsv.trim().split('\n');
     expect(lines[0]).toBe('ts\tphase\tdecision\twhy\tevidence\tresult');
     // BL-017: one decisions.tsv receipt per question in the batch (all rows
-    // share the batchId inside the evidence cell) — header + >=5 question rows.
-    expect(lines.length).toBeGreaterThanOrEqual(5);
+    // share the batchId inside the evidence cell) — header + >=3 question rows.
+    expect(lines.length).toBeGreaterThanOrEqual(4);
     const row = lines[1].split('\t');
     expect(row[1]).toBe('decision-plane');
     expect(row[2]).toBe('route-shadow');
@@ -480,7 +484,7 @@ describe('route-task decision-plane shadow hook', () => {
       'utf8',
     );
     const rows = tsv.trim().split('\n').slice(1);
-    expect(rows.length).toBeGreaterThanOrEqual(5);
+    expect(rows.length).toBeGreaterThanOrEqual(3);
     expect(rows.every((line) => line.includes('route-fallback'))).toBe(true);
     expect(rows.every((line) => line.includes('unavailable'))).toBe(true);
     const batches = new Set(

@@ -52,10 +52,11 @@ const MAX_SEVERITY_LENGTH = 24;
 const KNOWN_SEVERITIES = new Set(['critical', 'important', 'minor']);
 
 const BUCKET_INSTRUCTION =
-  'Triage this single review finding into exactly one bucket: '
-  + '"Act on" feeds the auto-fix loop; "Consider" is advisory but worth the '
-  + 'author\'s attention; "Noted" is informational only; "Dismissed" is '
-  + 'rejected as not actionable.';
+  'Triage this review finding by what it claims, not by its severity tag. '
+  + '"Act on" = a real defect, security or correctness risk that must be fixed; '
+  + '"Consider" = an optional improvement or refactor suggestion; '
+  + '"Noted" = cosmetic or wording only (typo, formatting, style), no behaviour impact; '
+  + '"Dismissed" = the claim is wrong or already handled.';
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

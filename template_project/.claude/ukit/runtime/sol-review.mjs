@@ -39,14 +39,15 @@ export function readSolReviewConfig(projectRoot) {
   let c = {};
   try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'))?.solReview || {}; } catch { /* defaults */ }
   const str = (v, d) => (typeof v === 'string' && v.trim() ? v.trim() : d);
-  const t = Number(c.timeoutMs);
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() ? (Number.isFinite(Number(v.trim())) ? Number(v.trim()) : NaN) : NaN));
+  const t = num(c.timeoutMs); const mr = num(c.maxRounds);
   return {
     enabled: c.enabled !== false,
     // Alias is passed as an argv token (and through cmd.exe on Windows): only safe model-id characters.
     reviewerModel: /^[\w.:/-]+$/.test(str(c.reviewerModel, '')) ? str(c.reviewerModel, '') : 'unic-sol',
-    effort: str(c.effort, 'high'),
+    effort: /^[a-z]+$/.test(str(c.effort, '')) ? str(c.effort, '') : 'high',
     timeoutMs: Number.isFinite(t) && t > 0 ? t : 600000,
-    maxRounds: Number.isInteger(Number(c.maxRounds)) && Number(c.maxRounds) > 0 ? Number(c.maxRounds) : 3,
+    maxRounds: Number.isInteger(mr) && mr > 0 ? mr : 3,
     repoAccess: false,
   };
 }
@@ -93,12 +94,23 @@ const MSG = {
 };
 const fail = (code, details = {}) => ({ ok: false, code, message: MSG[code](details), details });
 
+const SPECIFIC_CTX = /(?:status|http|code|error|returned|response)\D{0,12}[45]\d\d\b|too many requests|quota|rate.?limit|insufficient_quota|unauthori[sz]ed|forbidden|authentication|not logged in|model .*not found|no such model|unknown model|timed out|timeout|ECONN\w+|ENOTFOUND|EAI_AGAIN/i;
+// Codex banner metadata ("model: x", "workdir: /tmp/404", "session id: ...") is never the failure reason.
+const isMetadata = (l) => /^[a-z][a-z _-]*:\s/i.test(l) && !/^(error|warning|fatal|err)\b/i.test(l);
+const REASON_RANKS = [
+  (l) => !isMetadata(l) && SPECIFIC_CTX.test(l),
+  (l) => !isMetadata(l) && /error|fail/i.test(l),
+];
 export function redactReason(text) {
-  const line = String(text || '').split('\n').find((l) => l.trim()) || '';
+  const lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  let line = '';
+  for (const rank of REASON_RANKS) { line = lines.find((l) => rank(l)) || ''; if (line) break; }
+  if (!line) line = lines.length ? lines[lines.length - 1] : '';
   return line
-    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/(Authorization\s*[:=]\s*).*$/i, '$1[redacted]')
+    .replace(/\b(Bearer|Basic)\s+\S+/gi, '$1 [redacted]')
     .replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]')
-    .replace(/((?:key|token)=)\S*/gi, '$1[redacted]')
+    .replace(/(["']?(?:[\w-]*(?:api[_-]?key|token|password|passwd|secret|key))["']?\s*[=:]\s*)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\S*)/gi, '$1[redacted]')
     .trim().slice(0, 200);
 }
 
@@ -113,14 +125,14 @@ function readCodexAlias(alias, effort, env) {
   const cat = toml.match(/^\s*model_catalog_json\s*=\s*["']([^"']+)["']/m);
   if (cat) {
     try {
-      const raw = JSON.parse(fs.readFileSync(cat[1].replace(/^~(?=\/|$)/, os.homedir()), 'utf8'));
+      const raw = JSON.parse(fs.readFileSync(path.resolve(home, cat[1].replace(/^~(?=\/|$)/, os.homedir())), 'utf8'));
       const list = Array.isArray(raw) ? raw : (raw.models || []);
       const entry = list.find((m) => m && (m.slug === alias || m.id === alias || m.name === alias));
       if (entry) {
         found = true;
         const levels = (entry.supported_reasoning_levels || []).map((l) => (typeof l === 'string' ? l : l?.effort)).filter(Boolean);
         if (levels.length && !levels.includes(effort)) {
-          effortUsed = entry.default_reasoning_level || levels[0];
+          effortUsed = [entry.default_reasoning_level, levels[0]].find((x) => typeof x === 'string' && /^[a-z]+$/.test(x)) || 'high';
           effortNote = `effort \`${effort}\` không được hỗ trợ bởi ${alias}; dùng mặc định \`${effortUsed}\``;
         }
       }
@@ -201,21 +213,80 @@ export function readSolState(projectRoot, sessionId) {
 
 // Short exclusive lock around the read-modify-write (never held across the codex spawn).
 export const NOWRITE = Symbol('sol-review-no-write');
+const LOCK_STALE_MS = 10000;
 function sleepMs(ms) { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* ignore */ } }
+const LOCK_HARD_MS = 5 * 60 * 1000;
+function lockWaitMs() { const e = Number(process.env.UKIT_SOL_REVIEW_LOCK_WAIT_MS); return Number.isFinite(e) && e >= 0 && process.env.UKIT_SOL_REVIEW_LOCK_WAIT_MS !== undefined && process.env.UKIT_SOL_REVIEW_LOCK_WAIT_MS !== '' ? e : LOCK_STALE_MS + 2000; }
+function readLock(lock) { try { const j = JSON.parse(fs.readFileSync(lock, 'utf8')); return j && typeof j === 'object' ? j : null; } catch { return null; } }
+// A lock is stealable only when its holder is provably dead (same host, pid gone) or, for an unreadable/foreign
+// lock, after a long hard limit. A live holder is never robbed — the waiter times out instead.
+function stealable(lock) {
+  let age; try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch { return false; }
+  if (age <= LOCK_STALE_MS) return false;
+  const info = readLock(lock);
+  const complete = info && Number.isInteger(info.pid) && typeof info.host === 'string' && typeof info.token === 'string' && info.token !== '';
+  if (complete && info.host === os.hostname()) return !pidAlive(info.pid);
+  return age > LOCK_HARD_MS;
+}
+const lockIo = (e) => { const err = new Error(`sol-review state lock I/O error: ${e?.message || e}`); err.code = 'SOL_LOCK_IO'; return err; };
+// Returns true when the dead lock was removed (or already gone). Rename-aside under the .steal mutex: a lock that
+// was replaced by a fresh holder between the re-check and the rename is put back, never deleted.
+function stealLock(lock, hook) {
+  const mx = `${lock}.steal`; let fd = null;
+  const mxToken = crypto.randomBytes(8).toString('hex');
+  try { fd = fs.openSync(mx, 'wx'); fs.writeSync(fd, mxToken); } catch (e) {
+    if (fd !== null) { try { fs.closeSync(fd); } catch { /* ignore */ } try { fs.unlinkSync(mx); } catch { /* ignore */ } throw lockIo(e); }
+    if (e?.code === 'EEXIST') { try { if (Date.now() - fs.statSync(mx).mtimeMs > LOCK_HARD_MS) fs.unlinkSync(mx); } catch { /* raced */ } return false; }
+    throw lockIo(e);
+  }
+  try {
+    const before = readLock(lock);
+    if (!stealable(lock)) return false;
+    if (hook) hook();
+    const grave = `${lock}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.stale`;
+    try { fs.renameSync(lock, grave); } catch (e) { if (e?.code === 'ENOENT') return true; throw lockIo(e); }
+    const got = readLock(grave);
+    if ((got?.token || null) !== (before?.token || null)) { try { fs.linkSync(grave, lock); } catch { /* EEXIST or gone: leave */ } }
+    try { fs.unlinkSync(grave); } catch { /* ignore */ }
+    return true;
+  } finally { try { fs.closeSync(fd); } catch { /* ignore */ } try { if (fs.readFileSync(mx, 'utf8') === mxToken) fs.unlinkSync(mx); } catch { /* ignore */ } }
+}
+export { stealLock as _stealLockForTest };
 function withLock(file, fn) {
   const lock = `${file}.lock`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const t0 = Date.now(); let fd = null;
+  const deadline = Date.now() + lockWaitMs();
+  const token = crypto.randomBytes(8).toString('hex');
+  let attempt = 0;
   for (;;) {
-    try { fd = fs.openSync(lock, 'wx'); break; } catch (e) {
-      if (e?.code !== 'EEXIST') throw e;
-      try { if (Date.now() - fs.statSync(lock).mtimeMs > 30000) { fs.unlinkSync(lock); continue; } } catch { continue; }
-      if (Date.now() - t0 > 3000) { try { fs.unlinkSync(lock); } catch { /* ignore */ } continue; }
-      sleepMs(10 + Math.floor(Math.random() * 20));
+    let fd = null;
+    try { fd = fs.openSync(lock, 'wx'); } catch (e) {
+      if (e?.code !== 'EEXIST') throw lockIo(e);
+      const stole = stealable(lock) ? stealLock(lock) : false;
+      if (Date.now() >= deadline) { const err = new Error('sol-review state lock timeout'); err.code = 'SOL_LOCK_TIMEOUT'; throw err; }
+      if (!stole) sleepMs(Math.min(10 + attempt * 5, 50) + Math.floor(Math.random() * 20));
+      attempt++;
+      continue;
+    }
+    try { fs.writeSync(fd, JSON.stringify({ pid: process.pid, host: os.hostname(), token })); fs.closeSync(fd); } catch (e) {
+      try { fs.closeSync(fd); } catch { /* ignore */ }
+      try { fs.unlinkSync(lock); } catch { /* ignore */ }
+      throw lockIo(e);
+    }
+    break;
+  }
+  try { return fn(); } finally {
+    // Remove only our own lock: after a steal the file may belong to the next holder.
+    const grave = `${lock}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.rel`;
+    let moved = false;
+    try { fs.renameSync(lock, grave); moved = true; } catch { /* ENOENT: nothing to do */ }
+    if (moved) {
+      if (readLock(grave)?.token !== token) { try { fs.linkSync(grave, lock); } catch { /* EEXIST or gone */ } }
+      try { fs.unlinkSync(grave); } catch { /* ignore */ }
     }
   }
-  try { return fn(); } finally { try { fs.closeSync(fd); } catch { /* ignore */ } try { fs.unlinkSync(lock); } catch { /* ignore */ } }
 }
+export { withLock as _withLockForTest };
 
 function mutate(projectRoot, sessionId, fn) {
   return withLock(stateFile(projectRoot, sessionId), () => mutateUnlocked(projectRoot, sessionId, fn));
@@ -427,7 +498,8 @@ export function solObligations(projectRoot, sessionId, taskInstanceId, { fingerp
   for (const ph of ['plan', 'final']) {
     const l = t.review?.[ph]; if (!l) continue;
     if (l.outcome === 'BLOCKED_WITH_EVIDENCE') blocked.push({ phase: ph, ids: l.findings.filter((f) => effBlocking(f) && OPEN_S.includes(f.status)).map((f) => f.id) });
-    else counterPending.push(...pendingCounters(l));
+    // An approved phase needs no further round, so its leftover (non-blocking) open findings are not pending counters.
+    else if (!(ph === 'plan' ? t.plan?.verdict === 'ĐỒNG Ý' : t.final?.verdict === 'ĐẠT')) counterPending.push(...pendingCounters(l));
   }
   return { active: true, missing, waitingOn: live ? live.id : null, blocked: blocked.length ? blocked : null, counterPending, goals: taskGoals(t).map((g) => g.text) };
 }
@@ -448,7 +520,8 @@ export async function currentFingerprint(projectRoot) {
     }
   } catch { /* fallback below */ }
   const h = crypto.createHash('sha256');
-  h.update(git(projectRoot, ['diff', 'HEAD']));
+  const base = diffBase(projectRoot);
+  h.update(base ? git(projectRoot, ['diff', base]) : '[diff unavailable: git could not resolve HEAD]');
   for (const f of untracked(projectRoot)) {
     h.update(`\0${f}\0`);
     try { h.update(fs.readFileSync(path.join(projectRoot, f))); } catch { /* gone */ }
@@ -456,8 +529,24 @@ export async function currentFingerprint(projectRoot) {
   return h.digest('hex');
 }
 
-function git(cwd, args) {
-  try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024, timeout: 15000 })); } catch { return ''; }
+function gitOk(cwd, args) {
+  try { return { ok: true, out: String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024, timeout: 15000 })) }; } catch { return { ok: false, out: '' }; }
+}
+function git(cwd, args) { return gitOk(cwd, args).out; }
+// HEAD when it resolves; the repo's own empty tree for an unborn branch; null when HEAD is broken.
+function diffBase(cwd) {
+  const ok = (args) => { try { execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }); return true; } catch { return false; } };
+  const out = (args) => { try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 })).trim(); } catch { return ''; } };
+  if (ok(['rev-parse', '--verify', '-q', 'HEAD^{commit}'])) return 'HEAD';
+  let ref = out(['symbolic-ref', '-q', 'HEAD']);
+  if (!ref.startsWith('refs/heads/')) ref = '';
+  const gp = ref && ok(['check-ref-format', ref]) ? out(['rev-parse', '--git-path', ref]) : '';
+  const looseAbsent = gp ? !fs.existsSync(path.resolve(cwd, gp)) : false;
+  const packedAbsent = ref && gp ? (() => { try { return String(execFileSync('git', ['for-each-ref', '--format=%(refname)', ref], { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 })).trim() === ''; } catch { return false; } })() : false;
+  if (ref && looseAbsent && packedAbsent && !ok(['rev-parse', '--verify', '-q', ref]) && ok(['rev-parse', '--git-dir'])) {
+    try { return String(execFileSync('git', ['hash-object', '-t', 'tree', '--stdin'], { cwd, input: '', stdio: ['pipe', 'pipe', 'ignore'], timeout: 15000 })).trim() || null; } catch { return null; }
+  }
+  return null;
 }
 function untracked(cwd) {
   return git(cwd, ['ls-files', '-o', '--exclude-standard', '-z']).split('\0').filter((f) => f && !f.startsWith('.ukit/'));
@@ -468,8 +557,25 @@ function sensitivePath(rel) {
   const p = rel.split(path.sep).join('/');
   const b = path.posix.basename(p);
   if (/^\.env/i.test(b) && b !== '.env.example') return true;
-  if (/\.(pem|key|p12)$/i.test(b) || /^id_rsa/i.test(b) || /^credentials/i.test(b)) return true;
+  if (/\.(pem|key|p12)$/i.test(b) || /^credentials/i.test(b)) return true;
+  if ((/^id_(rsa|dsa|ecdsa|ed25519)/i.test(b) && !/\.pub$/i.test(b)) || /\.pfx$/i.test(b) || /^\.(npmrc|netrc|pgpass|git-credentials)$/i.test(b)) return true;
   return p.startsWith('.ukit/storage/') || p.startsWith('.claude/ukit/');
+}
+
+// The name-status listing (sensitive filter) and the patch are taken at different times; if the
+// listing changed in between, the patch may include files the filter never saw -> omit it.
+// Second check on the patch itself: every `diff --git a/X b/Y` header must name a path
+// the sensitive filter allows, so a file the listing never saw can't slip through.
+export function patchPathsAllowed(patch, sens) {
+  for (const m of String(patch ?? '').matchAll(/^diff --git a\/(.+?) b\/(.+)$/gm)) {
+    if (sens(m[1]) || sens(m[2])) return false;
+  }
+  return true;
+}
+export function diffIfListingStable(diff, before, after, skipped) {
+  if (before === after) return diff;
+  skipped.push('(git diff)');
+  return '[diff omitted: worktree changed while bundling]';
 }
 
 function buildBundle({ projectRoot, phase, planText, approvedPlan, goalText = '' }) {
@@ -480,11 +586,40 @@ function buildBundle({ projectRoot, phase, planText, approvedPlan, goalText = ''
   parts.push(`# ${phase === 'plan' ? 'PLAN' : 'APPROVED PLAN'}\n${phase === 'plan' ? planText : approvedPlan}\n`);
   // Runtime state (.ukit/storage, .claude/ukit) is never reviewer input, even when a repo tracks it.
   // Tracked sensitive files (.env, keys, credentials) are withheld too — listed by name only.
-  const trackedSensitive = git(projectRoot, ['diff', 'HEAD', '--name-only', '-z', '--no-ext-diff', '--no-renames']).split('\0').filter((f) => f && sensitivePath(f));
-  skipped.push(...trackedSensitive);
-  const diffArgs = ['diff', 'HEAD', '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...trackedSensitive.map((f) => `:(exclude,literal)${f}`)];
-  let diff = git(projectRoot, diffArgs);
-  if (scanText(diff).hasSecret) { diff = '[diff omitted: sensitive content detected]'; skipped.push('(git diff)'); }
+  // Paths from `git diff -z` are repo-top-relative, so the excludes must be `:(top,...)` (projectRoot may be a subdir).
+  const base = diffBase(projectRoot);
+  let diff;
+  if (!base) diff = '[diff unavailable: git could not resolve HEAD]';
+  else {
+    const trackedSensitive = [];
+    const prefix = git(projectRoot, ['rev-parse', '--show-prefix']).replace(/\r?\n$/, '');
+    const sens = (p) => sensitivePath(p) || (prefix !== '' && p.startsWith(prefix) && sensitivePath(p.slice(prefix.length)));
+    const nameArgs = ['-c', 'diff.relative=false', 'diff', base, '--name-status', '-z', '-M', '--no-ext-diff', '--no-relative'];
+    const names = gitOk(projectRoot, nameArgs);
+    if (names.ok && names.out.includes('\uFFFD')) names.ok = false; // undecodable file name: listing unreliable
+    const rec = names.out.split('\0');
+    for (let i = 0; i < rec.length;) {
+      const st = rec[i++]; if (!st) continue;
+      const n = /^[RC]/.test(st) ? 2 : 1;
+      const ps = rec.slice(i, i + n); i += n;
+      if (ps.some((f) => f && sens(f))) for (const f of ps) if (f && !trackedSensitive.includes(f)) trackedSensitive.push(f);
+    }
+    skipped.push(...trackedSensitive);
+    const diffArgs = ['-c', 'diff.relative=false', 'diff', base, '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...trackedSensitive.map((f) => `:(top,exclude,literal)${f}`)];
+    if (!names.ok) diff = '[diff omitted: could not list changed files]';
+    else {
+      const patch = gitOk(projectRoot, diffArgs);
+      // A failed patch command is not an empty diff: say so instead of sending '(none)'.
+      if (!patch.ok) { diff = '[diff unavailable: git diff failed]'; skipped.push('(git diff)'); }
+      else {
+        diff = patchPathsAllowed(patch.out, sens) ? patch.out : '[diff omitted: patch names a withheld path]';
+        if (diff !== patch.out) skipped.push('(git diff)');
+        const again = gitOk(projectRoot, nameArgs);
+        diff = diffIfListingStable(diff, names.out, again.ok ? again.out : null, skipped);
+      }
+    }
+    if (names.ok && scanText(diff).hasSecret) { diff = '[diff omitted: sensitive content detected]'; skipped.push('(git diff)'); }
+  }
   parts.push(`# DIFF vs HEAD\n${diff || '(none)'}\n`);
   if (phase === 'final') {
     for (const rel of untracked(projectRoot)) {
@@ -816,7 +951,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
     const outFile = path.join(bundleDir, '.out.json');
     fs.writeFileSync(schemaFile, JSON.stringify(phase === 'plan' ? PLAN_SCHEMA : FINAL_SCHEMA));
     const args = ['exec', '--model', cfg.reviewerModel, '--sandbox', 'read-only',
-      '-c', `model_reasoning_effort=${s0.tasks[taskId].preflight?.details?.effort || cfg.effort}`,
+      '-c', `model_reasoning_effort="${[s0.tasks[taskId].preflight?.details?.effort, cfg.effort].find((x) => typeof x === 'string' && /^[a-z]+$/.test(x)) || 'high'}"`,
       '-c', 'approval_policy="never"', '-c', 'mcp_servers={}',
       '--disable', 'apps', '--disable', 'browser_use', '--disable', 'browser_use_external', '--disable', 'computer_use',
       '--ephemeral', '--skip-git-repo-check', '--output-schema', schemaFile, '-o', outFile, '-C', bundleDir, '-'];
@@ -903,6 +1038,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
     return result;
   } catch (e) {
     try { setJob({ status: 'failed', reason: 'internal' }); } catch { /* ignore */ }
+    if (e?.code === 'SOL_LOCK_TIMEOUT') return { status: 'failed', reason: 'state-lock-timeout' };
     return { status: 'failed', reason: `internal: ${redactReason(e?.message)}` };
   } finally {
     if (bundleDir) { try { fs.rmSync(bundleDir, { recursive: true, force: true }); } catch { /* ignore */ } }
@@ -937,6 +1073,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--json') o.json = true;
     else if (a === '--file') o.file.push(argv[++i]);
+    else if (a.startsWith('--') && a.includes('=')) { const eq = a.indexOf('='); const k = a.slice(2, eq); const v = a.slice(eq + 1); if (k === 'file') o.file.push(v); else o[k] = v; }
     else if (a.startsWith('--')) o[a.slice(2)] = argv[++i]; else o._.push(a);
   }
   return o;
@@ -958,6 +1095,7 @@ export function hostIdentity(env) {
   return found.length === 1 ? { id: found[0][1], engine: found[0][0] } : null;
 }
 function hostSessionId(env) { return hostIdentity(env)?.id || null; }
+export { parseArgs as _parseArgsForTest };
 const ADVISE_USAGE = `sol-review.mjs advise --question "<what you want cross-checked>" [--stage ${STAGES.join('|')}] [--file path]... [--evidence-file f] [--plan-file f] [--resolve F-a,F-b] [--dismiss F-c --note "why"] [--session id] [--json]`;
 
 // --session must be this session's own id when the host exposes one.
@@ -975,7 +1113,7 @@ async function advise(o, root, out) {
   const sid = ident?.id || 'default';
   const verified = Boolean(ident);
   const readOpt = (f) => { if (!f) return ''; try { return fs.readFileSync(path.resolve(f), 'utf8'); } catch { return null; } };
-  const evidenceText = readOpt(o['evidence-file']); const planText = readOpt(o['plan-file']);
+  const evidenceText = readOpt(o['evidence-file']); const planText = (() => { const t = readOpt(o['plan-file']); return typeof t === 'string' ? t.replace(/^\uFEFF/, '') : t; })();
   if (evidenceText === null || planText === null) return out({ status: 'usage', usage: ADVISE_USAGE, reason: 'unreadable --evidence-file/--plan-file' }, 2);
   const ids = (v) => String(v || '').split(',').map((x) => x.trim()).filter((x) => /^F-[0-9a-f]{8}$/.test(x));
   const r = await runAdvise({ projectRoot: root, sessionId: sid, stage: o.stage || 'implementation', question: o.question || '',
@@ -1011,11 +1149,11 @@ async function main(argv) {
   }
   let planText = null;
   if (cmd === 'plan') {
-    try { planText = fs.readFileSync(path.resolve(o['plan-file'] || ''), 'utf8'); } catch { return out({ status: 'usage', usage: '--plan-file <readable file> required for plan' }, 2); }
+    try { planText = fs.readFileSync(path.resolve(o['plan-file'] || ''), 'utf8').replace(/^\uFEFF/, ''); } catch { return out({ status: 'usage', usage: '--plan-file <readable file> required for plan' }, 2); }
   }
   let counter = null;
   if (o['counter-file']) {
-    try { counter = JSON.parse(fs.readFileSync(path.resolve(o['counter-file']), 'utf8')); } catch { return out({ status: 'usage', usage: '--counter-file must be a readable JSON array of { id, decision, evidence, action }' }, 2); }
+    try { counter = JSON.parse(fs.readFileSync(path.resolve(o['counter-file']), 'utf8').replace(/^\uFEFF/, '')); } catch { return out({ status: 'usage', usage: '--counter-file must be a readable JSON array of { id, decision, evidence, action }' }, 2); }
   }
   const r = await runReview({ projectRoot: root, sessionId: sid, phase: cmd, planText, fingerprint: o.fingerprint || null, counter });
   out(r, r.status === 'done' ? 0 : r.status === 'cancelled' ? 4 : r.status === 'usage' ? 2 : 3);

@@ -128,7 +128,8 @@ describe('requestBatch', () => {
     const body = JSON.parse(calls[0].init.body);
     // English-only state + English question text → English checkpoint
     expect(body.model).toBe('unic-decision/laya');
-    expect(body.tools[0].function.name).toBe('route.intent-kind.v1');
+    expect(body.tools[0].function.name).toBe('decide');
+    expect(body.tools[0].function.parameters.required).toEqual(['route.intent-kind.v1']);
     expect(calls[0].init.headers.Authorization).toBe('Bearer token-abc');
   });
 

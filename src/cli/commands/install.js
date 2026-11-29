@@ -6,6 +6,7 @@ import { formatCodexPluginReport } from '../../core/codexPlugin.js';
 import { resolveDecisionApiKey, resolveDecisionBaseUrl } from '../../core/gatewayProbe.js';
 import { buildCodeIndex, buildDerivedIndexArtifacts } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
+import { spawnBackgroundEmbed } from '../../index/semanticLane.js';
 import fs from 'node:fs/promises';
 import { archiveLegacyEpisodes } from '../../core/memory/episodeArchive.js';
 import { pathExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
@@ -24,6 +25,7 @@ import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import path from 'node:path';
 import { formatCodexAdvisorReport } from '../../core/codexAdvisor.js';
+import { ensureGatewayDecisionFile } from './decision.js';
 
 function getDeselectedAdapterKeys(optionalToolKeys) {
   const selected = new Set(optionalToolKeys);
@@ -386,6 +388,14 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     }
   }
 
+  // Keep ~/.ukit/storage/gatewayDecision.json complete (embedding model/dimension keys added
+  // with defaults; existing values untouched).
+  try {
+    const gw = await ensureGatewayDecisionFile({});
+    if (gw.changed && gw.added?.length) console.log(`[UKit] gatewayDecision.json: added ${gw.added.join(', ')}`);
+    if (gw.reason === 'unreadable') console.warn('[UKit] gatewayDecision.json is unreadable or not a JSON object; left untouched (fix or remove it, then rerun).');
+  } catch { /* advisory */ }
+
   // Decision-lane credential check: warn (bold red) when no dedicated key is
   // configured. Resolution: env UKIT_DECISION_API_KEY →
   // ~/.ukit/storage/gatewayDecision.json → config.json decisionGateway →
@@ -454,6 +464,15 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.log(
       `[UKit] Index auto-refresh hooks skipped: ${error?.message ?? String(error)}`,
     );
+  }
+
+  // 3.5.38: the vector store is built detached so install never waits on the endpoint. Sending file
+  // descriptors off-machine needs a per-repo opt-in (see embedOptedIn in semanticLane.js).
+  const embed = spawnBackgroundEmbed({ rootDir: projectRoot });
+  if (embed.started) {
+    console.log(`[UKit] Semantic vectors: background build started via ${embed.source} (log: .cache/index/embed.log)`);
+  } else if (embed.reason === 'not-opted-in') {
+    console.log(`[UKit] Semantic vectors available via ${embed.source} but not enabled for this repo: run \`node .claude/ukit/index/embed-index.mjs\` once, or set index.semanticEmbed true in .ukit/storage/config.json`);
   }
 
   // 3.5.1: archive pre-existing content-free episodes (backup first, never

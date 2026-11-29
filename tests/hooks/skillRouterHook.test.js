@@ -2339,10 +2339,10 @@ export async function resolveContext({ targetFile, taskType }) {
     });
     // Route output/state already landed; the detached child may still be
     // running — receipts are what we wait for, never the child itself.
-    // Wait for the whole batch (header + >=5 rows): the detached writer appends rows one by one,
-    // so polling for the first row and then asserting the count raced (flaky 3/4 < 5).
+    // Wait for the whole batch (header + >=2 rows; only baseline-comparable questions are sent):
+    // the detached writer appends rows one by one, so polling for the first row raced.
     const rows = await waitForDecisionsRows(
-      (r) => r.length >= 6,
+      (r) => r.length >= 3,
       20_000,
     );
     expect(rows).not.toBeNull();
@@ -2354,7 +2354,7 @@ export async function resolveContext({ targetFile, taskType }) {
       dataRows.map((line) => line.match(/batch=(\S+)/)?.[1]).filter(Boolean),
     );
     expect(batches.size).toBe(1);
-    expect(dataRows.length).toBeGreaterThanOrEqual(5);
+    expect(dataRows.length).toBeGreaterThanOrEqual(2);
     // The fake adapter ran on the hook path.
     const marker = await fs.readFile(markerPath, 'utf8');
     expect(marker).toContain('called');

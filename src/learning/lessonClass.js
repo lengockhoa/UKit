@@ -52,6 +52,21 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+export const LESSON_INSTRUCTION = 'Is this a real recurring problem worth remembering for future edits?';
+
+// One yes/no question per ambiguous candidate (index i → decisionKey #c<i+1>).
+export function buildLessonQuestion(item, i) {
+  return {
+    decisionKey: `${LESSON_DECISION_KEY}#c${i + 1}`,
+    schemaVersion: 1,
+    family: 'learn',
+    owner: 'lessonClass',
+    kind: 'noul',
+    instruction: `${LESSON_INSTRUCTION} ${oneLine(item?.text)}`,
+    candidates: [],
+  };
+}
+
 /**
  * @param {Array<{id:string, text:string, cls:'lesson'|'noise'|'ambiguous'}>} items
  * @returns {Promise<{items: Array, meta: {stage, asked, answered, changed, applied, status}}>}
@@ -70,15 +85,7 @@ export async function refineWithDecision(items, {
     meta.asked = ambiguous.length;
     const result = await withTimeout(client.requestBatch({
       statePacket: { task: 'learn-candidate-class', candidateCount: ambiguous.length },
-      questions: ambiguous.map((item, i) => ({
-        decisionKey: `${LESSON_DECISION_KEY}#c${i + 1}`,
-        schemaVersion: 1,
-        family: 'learn',
-        owner: 'lessonClass',
-        kind: 'noul',
-        instruction: `Is this a real recurring problem worth remembering for future edits? ${oneLine(item.text)}`,
-        candidates: [],
-      })),
+      questions: ambiguous.map(buildLessonQuestion),
       deadlineMs: timeoutMs,
     }), timeoutMs);
     meta.status = result?.status ?? 'invalid';

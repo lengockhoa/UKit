@@ -94,7 +94,7 @@ export async function runHook(ctx) {
       if (!pf.ok) { releaseClaim(root, { sessionId: sid, claim }); return block(env, event, pf.message); }
       // Re-read after the (slow) preflight: a newer command may have routed another task meanwhile.
       const liveNow = liveTask(root, sid);
-      if (!args && !liveNow) return block(env, event, 'Cần mục tiêu: `/ukit:sol-review <mục tiêu>`');
+      if (!args && !liveNow) { releaseClaim(root, { sessionId: sid, claim }); return block(env, event, 'Cần mục tiêu: `/ukit:sol-review <mục tiêu>`'); }
       const prevActive = readSolState(root, sid)?.activeTaskId ?? null;
       let committed; let reattachedId = null;
       if (!args && liveNow) {
