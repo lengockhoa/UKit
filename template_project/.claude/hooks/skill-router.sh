@@ -1550,6 +1550,10 @@ function applyTaskSemantics(contract, semantic) {
       if (!decisionShadowFields || decisionShadowFields.stage === 'off') {
         return;
       }
+      // Opt-in only: no child process at all unless routeShadow is enabled.
+      if (runtimeConfig?.decisionPlane?.routeShadow?.enabled !== true) {
+        return;
+      }
       const routeTaskPath = process.env.HOOK_DIR
         ? path.resolve(process.env.HOOK_DIR, '..', 'ukit', 'index', 'route-task.mjs')
         : path.join(projectRoot, '.claude', 'ukit', 'index', 'route-task.mjs');
@@ -4746,8 +4750,18 @@ function applyTaskSemantics(contract, semantic) {
     return compactState;
   }
 
+  // An unreadable staged payload (EMFILE/ENFILE/EAGAIN under host load) used to degrade to `{}`, which routes an
+  // EMPTY prompt as READ_ONLY and persists that contract for a real owner prompt. Retry transient errors, and
+  // when the payload still cannot be read route nothing (exit 0, no state) instead of publishing a wrong contract.
   let rawInput = '';
-  try { rawInput = await fsp.readFile(process.env.INPUT_FILE || '', 'utf8'); } catch {}
+  for (let attempt = 0; ; attempt += 1) {
+    try { rawInput = await fsp.readFile(process.env.INPUT_FILE || '', 'utf8'); break; }
+    catch (error) {
+      if (attempt >= 6 || !['EMFILE', 'ENFILE', 'EAGAIN', 'EBUSY', 'EINTR'].includes(error?.code)) { rawInput = null; break; }
+      await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
+    }
+  }
+  if (rawInput === null) process.exit(0);
   const projectRoot = process.env.PROJECT_ROOT || process.cwd();
   const statePath = process.env.STATE_FILE || path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json');
   const routeCachePath = path.join(projectRoot, '.claude', 'ukit', 'route-cache.json');
@@ -4776,6 +4790,23 @@ function applyTaskSemantics(contract, semantic) {
     && /^(?:ukit:)?sol-review$/.test(String(payload.command_name || ''));
   if (!payload.tool_name && !solReviewExpansion && payload.hook_event_name !== 'UserPromptExpansion'
     && SOL_REVIEW_LINE.test(String(payload.prompt ?? ''))) process.exit(0);
+  // Plain-words Sol review / automatic retry (sol-review-gate.mjs, earlier in this UserPromptSubmit chain) leaves a
+  // one-shot turn marker: activate = route its goal and bind; bind = route this prompt and bind; continue = the live
+  // task already carries the review, so nothing new is routed.
+  let solReviewTurn = null;
+  if (!payload.tool_name && payload.hook_event_name === 'UserPromptSubmit' && sessionId && typeof payload.prompt === 'string') {
+    try {
+      const markerDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'sol-review-turn');
+      if (await fsp.access(markerDir).then(() => true, () => false)) {
+        const sol = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'sol-review.mjs')).href);
+        solReviewTurn = sol.takeTurnMarker(projectRoot, { sessionId, prompt: payload.prompt.trim() });
+      }
+    } catch { solReviewTurn = null; }
+    if (solReviewTurn?.kind === 'continue') process.exit(0);
+    if (solReviewTurn?.kind === 'activate' && solReviewTurn.goal) payload = { ...payload, prompt: solReviewTurn.goal };
+  }
+  const solReviewBindGoal = solReviewExpansion ? String(payload.command_args ?? '').trim()
+    : solReviewTurn && ['activate', 'bind'].includes(solReviewTurn.kind) ? String(solReviewTurn.goal || '') : null;
   if (solReviewExpansion) {
     const goal = String(payload.command_args ?? '').trim();
     // No goal = bind to the live task (the gate already did, keeping its evidence); nothing to route.
@@ -4788,7 +4819,7 @@ function applyTaskSemantics(contract, semantic) {
   // sidecar (the file the sol-review gate's liveTask reads), so a path that persisted nothing binds
   // the continued route. Owner-STOP/inert exits deliberately leave the activation unbound.
   async function bindSolReview() {
-    if (!solReviewExpansion || !sessionId) return;
+    if (solReviewBindGoal === null || !sessionId) return;
     try {
       const sol = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'sol-review.mjs')).href);
       let committed = null;
@@ -4800,7 +4831,7 @@ function applyTaskSemantics(contract, semantic) {
           && route.taskInstanceId === taskInstanceId) committed = route;
       } catch { /* no committed route */ }
       const taskId = committed?.taskInstanceId;
-      if (taskId) await sol.bindActivation(projectRoot, { sessionId, taskInstanceId: taskId, expectedGoal: String(payload.command_args || '').trim() });
+      if (taskId) await sol.bindActivation(projectRoot, { sessionId, taskInstanceId: taskId, expectedGoal: solReviewBindGoal });
     } catch (error) {
       process.stderr.write(`[ukit-skill-router] sol-review bind failed: ${String(error?.message || error).slice(0, 160)}\n`);
     }
@@ -5087,7 +5118,7 @@ function applyTaskSemantics(contract, semantic) {
     // An owner-typed /ukit:sol-review starts its own task and binds Sol to it. A read-only-sounding goal must not
     // leave the previous contract parked: the next Edit/Write would restore it, swap the route back to the old
     // task and silently unbind Sol (plan → task-mismatch, edit gate off).
-    if (solReviewExpansion) delete persisted.suspendedContract;
+    if (solReviewExpansion || solReviewTurn?.kind === 'activate') delete persisted.suspendedContract;
     if (persisted.semanticDiagnostic?.status === 'invariant-violation' && previous.routeSummary?.executionContract) {
       persisted.routeSummary.executionContract = previous.routeSummary.executionContract;
     }
@@ -5181,7 +5212,19 @@ function applyTaskSemantics(contract, semantic) {
   // that same task: parking the contract there let the agent stop without the edit it had just offered.
   // Proof is host-authored only: the last assistant text in this session's transcript must end with a
   // question. No transcript (or anything else in between) keeps the conservative parking behaviour.
-  const affirmativeAnswerTurn = (() => {
+  // An owner answer that just confirmed a registered owner-only proposal (sol-review-gate.mjs resolved it earlier in
+  // this chain) continues the same task: the proposal's consumedBy hash must match this very prompt.
+  const confirmedProposalTurn = await (async () => {
+    if (payload.tool_name || !sessionId) return false;
+    try {
+      const dir = path.join(projectRoot, '.ukit', 'storage', 'confirmations');
+      const sidFile = (() => { const s = sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'; return s === sessionId && s === s.toLowerCase() ? s : `${s.slice(0, 80).toLowerCase()}~${crypto.createHash('sha256').update(sessionId).digest('hex').slice(0, 16)}`; })();
+      const p = JSON.parse(await fsp.readFile(path.join(dir, `${sidFile}.json`), 'utf8'));
+      return p?.status === 'confirmed' && p.sessionId === sessionId && Date.now() - Number(p.resolvedAt) < 120000
+        && p.consumedBy === crypto.createHash('sha256').update(String(extractPrompt(payload).trim())).digest('hex').slice(0, 16);
+    } catch { return false; }
+  })();
+  const affirmativeAnswerTurn = confirmedProposalTurn || (() => {
     if (payload.tool_name || !sessionId) return false;
     const armed = previous.routeSummary?.executionContract?.completionEvidence?.length
       || previous.suspendedContract?.routeSummary?.executionContract?.completionEvidence?.length;

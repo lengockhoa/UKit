@@ -116,7 +116,12 @@ describe('fixture: preflight failures block with no state written', () => {
     expect(r.stdout).toMatch(/sol-review ACTIVE/);
   });
   it('not claude code', async () => { expectBlocked(await expand({}, { UKIT_HARNESS: 'omp' }), /chỉ chạy trong Claude Code/); });
-  it('empty args without live task needs a goal', async () => { expectBlocked(await expand({ command_args: '' }), /Cần mục tiêu/); });
+  it('empty args without live task or earlier request: asks for a plain message, never a retype', async () => {
+    const r = await expand({ command_args: '' });
+    expectBlocked(r, /chưa có mục tiêu/);
+    expect(JSON.parse(r.stdout).reason).not.toMatch(/gõ lại|retype|\/ukit:sol-review </);
+    expect(sol.readRetryIntent(tmp, SID)).toMatchObject({ needGoal: true });
+  });
   it('empty args on the live bound task keeps its approved plan through the real gate (reattach)', async () => {
     await activate('T1');
     const f = sol.solStateFile(tmp, SID);
@@ -130,7 +135,7 @@ describe('fixture: preflight failures block with no state written', () => {
     const d = path.join(tmp, '.ukit/storage/cache/route-state'); fs.mkdirSync(d, { recursive: true });
     fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ sessionId: SID, taskInstanceId: 'OMP-OLD' }));
     const r = await expand({ command_args: '' });
-    expect(r.code).toBe(2); expect(JSON.parse(r.stdout).reason).toMatch(/Cần mục tiêu/);
+    expect(r.code).toBe(2); expect(JSON.parse(r.stdout).reason).toMatch(/chưa có mục tiêu/);
     expect(fs.existsSync(solDir())).toBe(false);
   });
   it('a hung CLI step is killed by its timer and blocks (never activates)', async () => {

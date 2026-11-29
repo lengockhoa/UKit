@@ -32,6 +32,8 @@ const SCRIPT_TIMEOUTS = {
   'completion-gate.sh': 16,
   // /ukit:sol-review preflight (codex CLI + login + gateway probe) runs only on its own UserPromptExpansion chain.
   'UserPromptExpansion:sol-review-gate.mjs': 30,
+  // Plain-words Sol review activation / automatic retry runs the same preflight on UserPromptSubmit (fast no-op otherwise).
+  'UserPromptSubmit:sol-review-gate.mjs': 30,
 };
 const DEFAULT_TIMEOUT = 8; // all other scripts keep their original 8s
 

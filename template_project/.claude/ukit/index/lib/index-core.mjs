@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
-import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticStoreSignature } from './semantic-lane.mjs';
+import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticCacheSignature } from './semantic-lane.mjs';
 // edit-graph.mjs is optional: a partial install must not lose the whole index core.
 let editGraphModule;
 function loadEditGraphModule() {
@@ -1415,7 +1415,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
     query: normalizedQuery,
     limit,
     contentLane,
-    semantic: semantic && embedConfig() ? `1:${await semanticStoreSignature(absoluteRoot)}` : 0,
+    semantic: semantic ? await semanticCacheSignature(absoluteRoot) : 0,
   });
   if (QUERY_RESULT_CACHE.has(queryCacheKey)) {
     return QUERY_RESULT_CACHE.get(queryCacheKey);

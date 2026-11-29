@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/hooks
-<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=54735010e8b52111c5a58621bc2f312e5a012321 files=37 -->
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=f5a054a9bb7e28ba2856eb6a91ce45eb75ca27c4 files=37 -->
 
-Generated skeleton for `template_project/.claude/hooks` (37 files, built 2026-11-28). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/hooks` (37 files, built 2026-11-29). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/hooks/record-execution.mjs`: record-execution.mjs — C40 TASK-004 dual-mode port of record-execution.sh (SPEC §FR-004, §8): persist session-scoped source/write/verification receipts through ukit/runtime/execution-ledg...
@@ -39,7 +39,7 @@ Generated skeleton for `template_project/.claude/hooks` (37 files, built 2026-11
 - `template_project/.claude/hooks/owner-stop-gate.mjs` used by `tests/hooks/ownerStopPreToolGate.test.js`
 
 ## Mirrors and tests
-- tests (34): `tests/bench/editHintHistory.test.js`, `tests/consistency/packedImportClosure.test.js`, `tests/consistency/sessionBootEmitParity.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/docs/memoryInventory.test.js`, `tests/handoff/taskClaimWiring.test.mjs`, `tests/hooks/adaptiveDecompositionWiring.test.js`, ...
+- tests (35): `tests/bench/editHintHistory.test.js`, `tests/consistency/packedImportClosure.test.js`, `tests/consistency/sessionBootEmitParity.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/docs/memoryInventory.test.js`, `tests/handoff/taskClaimWiring.test.mjs`, `tests/hooks/adaptiveDecompositionWiring.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:21] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs + template_project/.claude/hooks/edit-hint.mjs attach notes by the paths a note names; bench scripts/bench/edit-hint-history.mjs. Detail: docs/me...

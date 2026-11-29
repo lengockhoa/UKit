@@ -20,6 +20,7 @@ const CHILD = `
 import fs from 'node:fs';
 const [lane, dir, id] = process.argv.slice(1);
 const { acquireEmbedLock } = await import(lane);
+fs.writeFileSync(dir + '/ready-' + id, '1');
 while (!fs.existsSync(dir + '/go')) await new Promise((r) => setTimeout(r, 2));
 const t = acquireEmbedLock(dir);
 fs.writeFileSync(dir + '/res-' + id, String(t));
@@ -32,7 +33,13 @@ describe('lock takeover race', () => {
     await fs.writeFile(path.join(dir, 'embed.lock'), JSON.stringify({ pid: 2147483646, token: 'dead', at: 1 }));
     const kids = ['a', 'b'].map((id) => spawn(process.execPath, ['--input-type=module', '-e', CHILD, '--', LANE, dir, id], { stdio: 'ignore' }));
     const done = kids.map((k) => new Promise((r) => k.on('exit', r)));
-    await new Promise((r) => setTimeout(r, 400)); // both reached the barrier
+    // Condition-based barrier: release only once both children have loaded the module and
+    // reported ready (no fixed sleep); bounded so a broken child fails the test instead of hanging.
+    const deadline = Date.now() + 10_000;
+    while (!((await exists(path.join(dir, 'ready-a'))) && (await exists(path.join(dir, 'ready-b'))))) {
+      if (Date.now() > deadline) throw new Error('children never reached the barrier');
+      await new Promise((r) => setImmediate(r));
+    }
     await fs.writeFile(path.join(dir, 'go'), '1');
     await Promise.all(done);
     const res = [await fs.readFile(path.join(dir, 'res-a'), 'utf8'), await fs.readFile(path.join(dir, 'res-b'), 'utf8')];
@@ -79,9 +86,13 @@ describe('late pending follow-up', () => {
 
   it('a marker written during the follow-up pass gets exactly one more pass; later markers are left, never looped', async () => {
     onRequest = (n) => fs.writeFile(path.join(root, pend), String(n)); // every request leaves a marker
-    await go();
+    // Foreground: every pass probes, so every pass leaves a marker -> the bound is visible.
+    await run(process.execPath, [SCRIPT, '--root', root], {
+      env: { ...process.env, HOME: root, USERPROFILE: root, UKIT_INDEX_EMBED_URL: `http://127.0.0.1:${port}/v1`, UKIT_INDEX_EMBED_MODEL: 'm' },
+    }).catch((e) => e);
     // pass 1 (batch) -> follow-up (probe) -> one late pass (probe); the marker from it stays
     expect(requests).toHaveLength(3);
+    expect(await exists(path.join(root, pend))).toBe(true);
     expect(await exists(path.join(root, '.cache/index/embed.lock'))).toBe(false);
   });
 

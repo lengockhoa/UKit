@@ -2,6 +2,85 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.39 - 2026-11-29
+
+Post-release hardening of the 3.5.38 decision/embedding work. Closure register: `docs/pstack/POST_RELEASE_CLOSURE_3539.md`.
+
+- **No more "retype `/ukit:sol-review`" or exact-phrase confirmations.**
+  - Sol review starts from plain words ("cho Sol review…", "nhờ Sol phản biện…") with the same preflight as the slash command; questions about Sol do not trigger it.
+  - When the task id changes (compaction, re-routing), the active review re-attaches itself to the live task and keeps the plan, rounds and goals. Only an owner STOP since activation prevents this.
+  - A failed preflight reports its cause and retries on the owner's next message (bounded); the same prompt delivered twice activates once.
+  - Owner-only decisions outside the given scope use one pending "Có (Đề xuất) / Không" proposal per session (`.claude/ukit/runtime/pending-confirmation.mjs`), answered in natural language ("Có", "OK", "đồng ý", "cứ làm theo đề xuất", "Không"), bound to session + task, one-shot, expiring, cancelled by STOP. Works on Claude Code and omp (shared prompt chain).
+  - Distributed rules: never make the owner retype a command, copy a path or type a fixed phrase; inside the given scope decide and continue.
+- The router retries a transiently unreadable hook payload (EMFILE/EAGAIN/…) instead of routing an empty prompt as READ_ONLY.
+
+- **Consent is checked at every outbound embedding call, not only at the background start.**
+  - Queries send nothing unless the repo opted in (`UKIT_INDEX_EMBED_AUTO=1`, `index.semanticEmbed: true`, or a store built by a foreground `embed-index` run).
+  - A build re-checks consent before the probe, before every batch and before the commit. A revocation mid-build stops it with nothing committed and no retry. A foreground run is consent for that run unless an explicit revocation (`index.semanticEmbed: false`, `UKIT_INDEX_EMBED_AUTO=0`) appears after it started. A revocation already in place before the foreground run started is overridden by that run, deliberately.
+  - **The destination is pinned.** A change to the gateway URL, model, key or scheme during a build stops it (`CONFIG_CHANGED`, nothing committed). HTTP redirects are refused, so the payload and key never follow a redirect.
+  - Files are read only when their canonical path equals the indexed path. A symlinked intermediate directory is skipped, and the file is opened with `O_NOFOLLOW`.
+  - **Revoke:** project `.ukit/storage/config.json` `index.semanticEmbed: false` now revokes the consent a foreground run recorded in the store. `UKIT_INDEX_EMBED_AUTO=0` still wins over everything.
+  - Upgrade note: a store built in the background without consent no longer answers queries (lexical results are used) until the repo opts in. Nothing is deleted.
+- **Stale semantic query cache fixed.** The persistent and in-process query caches were keyed only on the manifest mtime and size. After a gateway URL, model or revision change, or a consent change, a cached semantic result could still be served. The key now covers lane on/off, consent, store generation, contract and live-contract match (never the key). Regression matrix: `tests/index/semanticQueryCache.test.js`.
+- **`gatewayDecision.json` writes are serialised.**
+  - Every UKit writer (install/update fill, `--key`/`--base-url`/`--scheme`/`--clear`/`--set-unic`) takes one shared lock (`gatewayDecision.json.lock`, dead-pid/age takeover). It then re-reads and compares under the lock, and writes an fsynced tmp file renamed into place with the file's existing mode (new files are 0600).
+  - The install fill re-merges once on a concurrent change. A CLI set reports it and writes nothing.
+  - A live holder is never taken over, however old its lock; only a dead pid or an unreadable, stale lock is.
+  - Residual: a non-UKit editor writing between the locked compare and the rename is not detectable without OS file locking.
+  - Bug fix: `ukit decision --scheme api-key` alone used to print status instead of saving.
+- **`ukit decision --status`:**
+  - An invalid env or file dimension is reported as `default (invalid … value ignored)` instead of its source.
+  - The lane-off display no longer builds a config with a dummy key.
+- **Embedding store:**
+  - **Compare-and-swap commit.** The generation check, the bin write, the manifest write and retirement all run under a short `semantic.commit.lock`. A build that finds the lock held or a newer generation defers: no manifest change, a pending marker, nothing written. Generation ids and tmp names carry a random suffix, so two builds in one process never share a file.
+  - **Recoverable rollback.** The replaced manifest is kept whole in `semantic.prev.<gen>.json`, named by the active manifest's `prevManifest`. It is written before the manifest rename, so a commit interrupted between the two writes leaves the old rollback pointer usable. New export `restoreSemanticGeneration(root)` swaps it back, and forward again, with no provider call. Manifests carry `binSha`, so a damaged previous generation is never restored, including a same-size corruption.
+  - **Zero requests on a background no-change refresh.**
+    - When the store already matches the tree and config, the background refresh sends no request at all, not even the probe.
+    - A query that sees a new vector size behind the alias leaves `embed.recheck`, so the next refresh probes and rebuilds. The marker is cleared only if it is unchanged, so a newer marker written during a probe survives.
+    - The no-change path also covers an empty store (no generation rotation).
+    - Foreground runs still probe.
+  - The reaper clears a dead mutex by atomic rename and restores a live holder's mutex moved by mistake. A young empty lock (O_EXCL fallback mid-create) counts as held.
+  - The test seam `hooks.beforeReplace` was removed from production code.
+  - Provider responses with duplicate or out-of-range `index` values are rejected.
+- **Route shadow off by default.**
+  - `decisionPlane.routeShadow` (`enabled:false`, `maxPerDay:20`, `timeoutMs:8000`, `rejectCooldownMs:600000`).
+  - Before, each prompt made 2 shadow calls; now it makes 0 unless enabled, with a daily budget and a cooldown after endpoint/auth rejections.
+  - Codex inline path skipped. The guard file is written atomically (tmp + rename).
+  - Stage defaults documented in the audit §9.
+- **Decision prompt:**
+  - The lesson instruction is a stable constant, separate from the lesson text.
+  - Untrusted state (task text, file content) is marked as data, never authority (about 39 prompt tokens).
+  - `scripts/bench/decision-prompt-eval.mjs --variant legacy-normalized|current|compact --out` adds a second holdout set (15 cases).
+  - Live, same transport, 40 cases:
+
+    | Variant | Accuracy | Invalid | False authorization | Prompt tokens per call |
+    |---|---|---|---|---|
+    | legacy-normalized | 0.864 | 0.091 | 0/20 | 2740 |
+    | current | 0.909 | 0 | 0/24 | 2779 |
+    | compact | 0.886 | 0 | 0/24 | 2738 |
+
+    p50 is about 2.0 s.
+- **Provider failure matrix (stub server):** 100 cases for embedding and decision (timeouts, 401/403/404/429/5xx, malformed/NaN/short/duplicate rows, aborted connections).
+- **Guard:** `tests/audit/noLocalInference.test.js` now pins the exact list of files that can open an outbound connection. A new call site fails until it is reviewed.
+- Removed the unused `semanticStoreSignature` export.
+- **Second Sol review round (semantic lane):**
+  - **Consent:**
+    - Consent is checked again after the manifest temp file is written, immediately before the rename. This applies to both the store and the checkpoint. On revocation the run's own files are removed.
+    - A foreground run overrides only the revocation that existed when it started. A newly written revocation stops it.
+  - **Pinned destination:** the embedding dimension and `UKIT_EMBEDDING_REVISION` are now part of the destination pinned for a run. A change mid-run throws `CONFIG_CHANGED`. `--status` and the query cache treat a changed dimension target as a mismatch.
+  - **What is sent:**
+    - Files are re-opened with an inode/device check against the indexed path. A symlinked parent swapped in after open is skipped.
+    - Files no longer listed by `git ls-files` (newly ignored or deleted) are skipped. The list is checked again before every batch; a file dropped during the run stops it (`SCOPE_CHANGED`). This also works when the UKit root is a subfolder of a git work tree. In a git repo that cannot be listed, nothing is sent.
+    - The secret scan runs on the untruncated descriptor source, so a secret split by the descriptor cut is detected.
+  - **Upgrade from 3.5.38:** the first commit over a 3.5.38 store records the previous bin's SHA-256. A previous generation (v1 or v2) without a matching checksum is never restored.
+  - **Locks and markers:**
+    - A checkpoint is published under the commit lock, and only when neither the active store nor the checkpoint changed during the run.
+    - The recheck marker is cleared by rename-aside, so a marker rewritten concurrently survives.
+    - An empty reaper mutex older than 5 s is recovered.
+    - The route-shadow daily budget claim and the cooldown write share one token-owned lock. A busy lock skips the call (fail closed).
+  - The decision-eval consistency figure counts only cases answered in every run.
+- Tests: `semanticLaneRound2` (19), `semanticQueryCache` (16), `gatewayDecisionConcurrency` (15), `routeShadowBudget` (17), `embedFailureMatrix` and `decisionFailureMatrix` (100 with the shared stub), `lessonInjection`, plus added cases in `semanticLaneGeneration`, `embedLock`, `embedLockRace` (condition barrier instead of a fixed sleep).
+
 ## 3.5.38 - 2026-11-29
 
 - **unic-decision works again on the current gateway.**

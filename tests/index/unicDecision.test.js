@@ -346,7 +346,7 @@ describe('route-task decision-plane shadow hook', () => {
     process.env.UKIT_DECISION_CLI_PATH = fakeCli;
     await writeProjectFile(
       '.ukit/storage/config.json',
-      JSON.stringify({ decisionPlane: { enabled: true, stage: 'shadow' } }),
+      JSON.stringify({ decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' } }),
     );
 
     const { routeTask } = await loadRouteTaskModule();
@@ -404,7 +404,7 @@ describe('route-task decision-plane shadow hook', () => {
   it('rigor score answers count in agreement via the execution.rigor baseline', async () => {
     const { runRouteDecisionShadow } = await loadRouteTaskModule();
     const config = {
-      decisionPlane: {
+      decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 },
         enabled: true,
         stage: 'shadow',
         families: { route: { stage: 'off' }, rigor: { stage: 'shadow' } },
@@ -464,7 +464,7 @@ describe('route-task decision-plane shadow hook', () => {
 
     await writeProjectFile(
       '.ukit/storage/config.json',
-      JSON.stringify({ routing: {}, decisionPlane: { enabled: true, stage: 'shadow' } }),
+      JSON.stringify({ routing: {}, decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' } }),
     );
     const down = await routeTask(input, { deadlineMs: 20_000 });
 
@@ -531,7 +531,7 @@ describe('route-task decision-plane shadow hook', () => {
 
     await writeProjectFile(
       '.ukit/storage/config.json',
-      JSON.stringify({ routing: {}, decisionPlane: { enabled: true, stage: 'shadow' } }),
+      JSON.stringify({ routing: {}, decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' } }),
     );
     const shadowed = await routeTask(input, { deadlineMs: 20_000 });
 
@@ -559,7 +559,7 @@ describe('route-task decision-plane shadow hook', () => {
       '.ukit/storage/config.json',
       JSON.stringify({
         routing: {},
-        decisionPlane: { enabled: true, stage: 'shadow', timeoutMs: 60000 },
+        decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow', timeoutMs: 60000 },
       }),
     );
 
@@ -592,7 +592,7 @@ describe('route-task decision-plane shadow hook', () => {
   it('probabilityBands resolves score answers by candidate label, not integer value', async () => {
     const { runRouteDecisionShadow } = await loadRouteTaskModule();
     const config = {
-      decisionPlane: {
+      decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 },
         enabled: true,
         stage: 'shadow',
         families: { route: { stage: 'off' }, rigor: { stage: 'shadow' } },

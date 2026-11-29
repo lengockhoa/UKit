@@ -108,7 +108,7 @@ describe('content filter', () => {
       const { input } = JSON.parse(init.body); bodies.push(...input);
       return { ok: true, json: async () => ({ data: input.map((_, index) => ({ index, embedding: [1, 0, 0, 0] })) }) };
     }));
-    const r = await buildSemanticVectors({ rootDir: root, env: baseEnv() });
+    const r = await buildSemanticVectors({ rootDir: root, env: baseEnv(), optIn: true });
     const sent = bodies.join('\n');
     expect(sent).toContain('src/store.js');
     expect(sent).not.toContain(awsKey);

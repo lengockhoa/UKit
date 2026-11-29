@@ -12,7 +12,7 @@ import { PREFLIGHT_DECISION_KEYS } from '../../src/decision/preflight.js';
 // never state text, prompts, or secrets.
 
 const BASE_CONFIG = {
-  decisionPlane: {
+  decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 },
     enabled: true,
     stage: 'shadow',
     checkpoints: {
@@ -266,7 +266,7 @@ describe('BL-017 — route shadow coverage + authority', () => {
     );
     process.env.UKIT_DECISION_CLI_PATH = fakeCli;
     const config = {
-      decisionPlane: { enabled: true, stage: 'shadow' },
+      decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' },
     };
 
     // Warm the node spawn cache so the median measures steady-state cost.
@@ -356,7 +356,7 @@ describe('BL-019 — tier-selection A/B receipt', () => {
     process.env.UKIT_DECISION_CLI_PATH = fakeCli;
     return runRouteDecisionShadow({
       rootDir: tmpDir,
-      config: { decisionPlane: { enabled: true, stage: 'shadow' } },
+      config: { decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' } },
       routeSummary,
       routingContext: {},
     });

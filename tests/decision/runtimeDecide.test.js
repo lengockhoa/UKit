@@ -208,6 +208,19 @@ describe('createRuntimeDecider — decide', () => {
     });
   });
 
+  it('P-358: a valid combined `decide` answer with no confidence is a model decision, not a low_confidence fallback', async () => {
+    const transport = async () =>
+      okResponse([toolCall('decide', { 'runtime.safe_retry.v1': 'retry' })]);
+    const result = await makeDecider({ transport }).decide(AMBIGUOUS_RETRY);
+    expect(result).toMatchObject({ decidedBy: 'model', action: 'retry', confidence: null });
+  });
+
+  it('P-358: a combined answer missing the asked key falls back (never read as an answer)', async () => {
+    const transport = async () => okResponse([toolCall('decide', { other: 'retry' })]);
+    const result = await makeDecider({ transport }).decide(AMBIGUOUS_RETRY);
+    expect(result).toMatchObject({ decidedBy: 'fallback', code: 'invalid', action: 'no_retry' });
+  });
+
   it('maps below-confidenceFloor answers to code:low_confidence Fallback', async () => {
     const transport = async () =>
       okResponse([

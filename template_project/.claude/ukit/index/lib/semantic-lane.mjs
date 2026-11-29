@@ -20,8 +20,8 @@
 // a hook. Query use is reachable only through queryCodeIndex({ semantic: true }), which only
 // the CLI query path passes.
 import fs from 'node:fs/promises';
-import { existsSync, readFileSync, writeFileSync, linkSync, rmSync, renameSync, mkdirSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync, linkSync, rmSync, renameSync, mkdirSync, statSync, constants as fsConstants } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
@@ -108,11 +108,18 @@ export async function embedTexts(texts, cfg, { timeoutMs = 60000 } = {}) {
     headers,
     body: JSON.stringify({ model: cfg.model, input: texts }),
     signal: AbortSignal.timeout(timeoutMs),
+    // Never forward the payload or the key to a destination other than the configured one.
+    redirect: 'error',
   });
   if (!response.ok) throw new Error(`embedding endpoint HTTP ${response.status}`);
   const data = (await response.json())?.data;
   if (!Array.isArray(data) || data.length !== texts.length) throw new Error('embedding response shape mismatch');
-  const rows = [...data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map((d) => d.embedding);
+  // Indices must be exactly 0..n-1 (unique, in range) or rows could be misaligned with inputs.
+  const idx = data.map((d, i) => (d?.index ?? i));
+  if (new Set(idx).size !== data.length || idx.some((n) => !Number.isInteger(n) || n < 0 || n >= texts.length)) {
+    throw new Error('embedding response indices invalid');
+  }
+  const rows = [...data].map((d, i) => ({ d, n: idx[i] })).sort((a, b) => a.n - b.n).map(({ d }) => d?.embedding);
   const dims = rows[0]?.length;
   if (!dims || rows.some((r) => !Array.isArray(r) || r.length !== dims || r.some((x) => !Number.isFinite(x)))) {
     throw new Error('embedding response vectors invalid');
@@ -130,8 +137,8 @@ function normalizeTo(vec, dims) {
 
 // Descriptor for one file: path + exported/declared symbol names + leading doc comment,
 // capped at DOC_CHARS. The path is never truncated; names and comment share the remainder.
-export function buildDocumentText({ filePath, symbols = [], content = '' }) {
-  const names = [...new Set(symbols)].join(' ').slice(0, NAMES_CHARS);
+function documentParts({ filePath, symbols = [], content = '' }) {
+  const allNames = [...new Set(symbols)].join(' ');
   const lines = String(content).split('\n');
   const lead = [];
   for (const line of lines.slice(0, 80)) {
@@ -140,9 +147,14 @@ export function buildDocumentText({ filePath, symbols = [], content = '' }) {
     if (/^(\/\/|\/\*|\*|#|<!--|"""|--)/.test(t)) lead.push(t.replace(/^(\/\/+|\/\*+|\*+\/?|#+|<!--|-->|"""|--)\s?/, ''));
     else break;
   }
-  const leading = (lead.length ? lead.join(' ') : '').slice(0, LEAD_CHARS);
-  const text = `${filePath}\n${names}\n${leading}`;
-  return text.length > DOC_CHARS ? text.slice(0, DOC_CHARS) : text;
+  const allLead = lead.length ? lead.join(' ') : '';
+  const text = `${filePath}\n${allNames.slice(0, NAMES_CHARS)}\n${allLead.slice(0, LEAD_CHARS)}`;
+  // `source` is the untruncated material the descriptor is cut from: a secret that a cut would
+  // split (so the pattern no longer matches) is still detected there.
+  return { text: text.length > DOC_CHARS ? text.slice(0, DOC_CHARS) : text, source: `${filePath}\n${allNames}\n${allLead}` };
+}
+export function buildDocumentText(input) {
+  return documentParts(input).text;
 }
 
 async function readJson(file) {
@@ -176,8 +188,18 @@ export const DESCRIPTOR_VERSION = 1;
 export const QUANT_VERSION = 1;
 export const PROBE_TEXT = 'ukit-embedding-probe';
 export const SEMANTIC_PENDING = 'embed.pending';
+// Local marker left by a query whose live vector size no longer matches the store: the next build
+// probes the endpoint even when no file changed (a no-change build otherwise sends nothing).
+export const SEMANTIC_RECHECK = 'embed.recheck';
 export const SEMANTIC_STAGING = 'semantic.staging.json';
 export const SEMANTIC_STAGING_BIN = 'semantic.staging.bin';
+export const SEMANTIC_PREV = 'semantic.prev.json';
+// Per-generation previous-manifest file named by the active manifest's `prevManifest`. Written
+// before the manifest rename, so a crash between the two writes leaves the old manifest pointing
+// at its own (untouched) previous file: the rollback reference survives a half-done commit.
+export const prevManifestName = (gen) => `semantic.prev.${gen}.json`;
+const PREV_NAME = /^semantic\.prev(\.[0-9a-f]+-[0-9a-f]+)?\.json$/;
+export const SEMANTIC_COMMIT_LOCK = 'semantic.commit.lock';
 
 // UKIT_EMBEDDING_REVISION: env first, then gatewayDecision.json; bump it to force a rebuild.
 export function embedRevision(env = process.env) {
@@ -194,6 +216,7 @@ const genOf = (m) => (m ? (m.gen ?? `v1:${m.createdAt}`) : null);
 
 // Reads the store a manifest names (v1: semantic.bin; v2: manifest.bin). Any problem -> null.
 async function loadStore(indexDir, manifestName = SEMANTIC_MANIFEST) {
+  if (manifestName !== SEMANTIC_MANIFEST && manifestName !== SEMANTIC_STAGING && !PREV_NAME.test(manifestName)) return null;
   const manifest = await readJson(path.join(indexDir, manifestName));
   if (!manifest || !Array.isArray(manifest.order) || !Number.isInteger(manifest.dims) || manifest.dims < 0) return null;
   let binName;
@@ -207,14 +230,21 @@ async function loadStore(indexDir, manifestName = SEMANTIC_MANIFEST) {
   const rec = 4 + manifest.dims;
   if (bin.length !== rec * manifest.order.length) return null;
   if (manifest.v === 2 && manifest.binBytes !== undefined && manifest.binBytes !== bin.length) return null;
+  // Content check (stores written from 3.5.39 on): a same-size damaged bin is rejected too.
+  if (manifest.v === 2 && typeof manifest.binSha === 'string' && crypto.createHash('sha256').update(bin).digest('hex') !== manifest.binSha) return null;
+  // A rollback target (semantic.prev.<gen>.json, v1 or v2) is restored only with a matching checksum.
+  if (PREV_NAME.test(manifestName) && (typeof manifest.binSha !== 'string' || crypto.createHash('sha256').update(bin).digest('hex') !== manifest.binSha)) return null;
   return { manifest, bin, rec };
 }
 
-async function atomicWrite(file, data) {
-  const tmp = `${file}.tmp-${process.pid}`;
+// beforeRename (sync) runs after the tmp file is written, synced and closed, immediately before the
+// rename (the commit point); a throw there leaves the target untouched and removes the tmp file.
+async function atomicWrite(file, data, beforeRename = null) {
+  const tmp = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
   try {
     const fh = await fs.open(tmp, 'w');
     try { await fh.writeFile(data); await fh.sync(); } finally { await fh.close(); }
+    beforeRename?.();
     await fs.rename(tmp, file);
   } catch (e) {
     await fs.rm(tmp, { force: true }).catch(() => {});
@@ -232,7 +262,7 @@ async function atomicWrite(file, data) {
 // working store.
 export async function buildSemanticVectors({
   rootDir = process.cwd(), env = process.env, dims = 0,
-  batchSize = 64, onProgress = null, rebuild = false, optIn = false, maxEmbed = 0,
+  batchSize = 64, onProgress = null, rebuild = false, optIn = false, maxEmbed = 0, probeUnchanged = true,
 } = {}) {
   const cfg = embedConfig(env);
   if (!cfg) throw new Error('no embedding endpoint: set UKIT_DECISION_API_KEY (ukit decision --key <key>) or UKIT_INDEX_EMBED_URL; semantic vectors are opt-in');
@@ -242,10 +272,48 @@ export async function buildSemanticVectors({
   const target = dims ? 0 : (cfg.dims || 0);
   const fit = (n) => (target && n > target ? target : n);
   const root = path.resolve(rootDir);
+  // Consent at the dispatch boundary: a foreground run (optIn) is explicit consent for this run;
+  // anything else needs the repo opt-in, re-checked before every batch so a revocation stops
+  // the run without committing anything it embedded after the revocation.
+  // A foreground grant (optIn) survives only while no explicit revocation (config
+  // index.semanticEmbed=false) appears after the run started. The destination is pinned too: a
+  // gateway/model/key change mid-run stops the run instead of sending later batches elsewhere.
+  // A revocation present at the start is overridden by the foreground grant only while it stays
+  // exactly the same (same env value, same config bytes); any new or rewritten revocation stops.
+  const revocationState = () => `${String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim()}\0${readRepoConfigRaw(root)}`;
+  const revokedAtStart = embedRevoked(root, env);
+  const stateAtStart = revocationState();
+  const consented = () => (optIn
+    ? (!embedRevoked(root, env) || (revokedAtStart && revocationState() === stateAtStart))
+    : embedOptedIn(root, env));
+  if (!consented()) throw new Error('embedding not opted in for this repo; run embed-index in the foreground or set index.semanticEmbed');
+  // Destination and contract inputs are pinned: url, model, key, scheme, target size, revision.
+  const pinOf = (c) => `${c.url}\0${c.model}\0${c.key ?? ''}\0${c.scheme ?? ''}\0${c.dims ?? ''}\0${embedRevision(env)}`;
+  const pinned = pinOf(cfg);
+  const guard = () => {
+    if (!consented()) throw Object.assign(new Error('embedding consent revoked; nothing committed'), { code: 'CONSENT_REVOKED' });
+    const now = embedConfig(env);
+    if (!now || pinOf(now) !== pinned) {
+      throw Object.assign(new Error('embedding endpoint configuration changed during the run; nothing committed, rerun'), { code: 'CONFIG_CHANGED' });
+    }
+  };
   const indexDir = path.join(root, '.cache', 'index');
   const filesArtifact = await readJson(path.join(indexDir, 'files.json'));
   const symbolsArtifact = await readJson(path.join(indexDir, 'symbols.json'));
   if (!filesArtifact?.items) throw new Error('index missing; run the index build first');
+  // files.json may predate the current ignore rules: in a git repo only paths git still lists
+  // (tracked, or untracked and not ignored — the same set index discovery uses) are sent.
+  const allowed = currentGitFileSet(root);
+  if (allowed === GIT_LIST_FAILED) throw Object.assign(new Error('could not list repo files with git; nothing sent (ignore rules cannot be verified)'), { code: 'SCOPE_UNVERIFIED' });
+  // Before each batch the batch's paths are checked against the live git view again: a file that
+  // became ignored or was removed during the run stops the run before it is sent.
+  const rescope = (batch) => {
+    if (!allowed) return;
+    const now = currentGitFileSet(root);
+    if (now === GIT_LIST_FAILED || batch.some((d) => !now.has(d.filePath))) {
+      throw Object.assign(new Error('repo file set changed during the run (file ignored or removed); nothing committed, rerun'), { code: 'SCOPE_CHANGED' });
+    }
+  };
   const symbolsByFile = new Map();
   for (const s of symbolsArtifact?.items ?? []) {
     if (!symbolsByFile.has(s.filePath)) symbolsByFile.set(s.filePath, []);
@@ -256,24 +324,60 @@ export async function buildSemanticVectors({
   const old = rebuild ? null : await loadStore(indexDir);
   const oldAny = await loadStore(indexDir); // exists even when it must not be reused
   const staging = rebuild ? null : await loadStore(indexDir, SEMANTIC_STAGING);
+  // The CAS reference is the generation of the checkpoint whose vectors this run actually uses.
+  const stagingSeenGen = staging ? (staging.manifest.gen ?? null) : ((await readJson(path.join(indexDir, SEMANTIC_STAGING)))?.gen ?? null);
 
   const realRoot = await fs.realpath(root);
   const docs = [];
   for (const item of filesArtifact.items) {
     const filePath = item.filePath;
     if (typeof filePath !== 'string' || isSensitive(filePath)) continue;
+    if (allowed && !allowed.has(filePath)) continue;
     let content = '';
     try {
       // Never read through a symlink or outside the repo root.
+      // Any symlinked component (final or intermediate) changes the canonical path -> skipped, so
+      // the sensitive/exclude policy applied to filePath also holds for the file actually read.
       const abs = path.join(root, filePath);
       if ((await fs.lstat(abs)).isSymbolicLink()) continue;
-      const rel = path.relative(realRoot, await fs.realpath(abs));
-      if (rel.startsWith('..') || path.isAbsolute(rel)) continue;
-      content = await fs.readFile(abs, 'utf8');
+      const real = await fs.realpath(abs);
+      const rel = path.relative(realRoot, real);
+      if (rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep).join('/') !== path.normalize(filePath).split(path.sep).join('/')) continue;
+      const fh = await fs.open(real, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+      try {
+        const st = await fh.stat();
+        if (!st.isFile()) continue;
+        // Bind the scope check to the opened descriptor: after the open, the repo path must still
+        // resolve inside the root to this same inode. A parent directory swapped between the check
+        // and the open fails here and the file is skipped.
+        const again = await fs.realpath(abs);
+        const again2 = await fs.stat(again);
+        if (again !== real || again2.ino !== st.ino || again2.dev !== st.dev) continue;
+        content = await fh.readFile('utf8');
+      } finally { await fh.close(); }
     } catch { continue; }
-    const text = buildDocumentText({ filePath, symbols: symbolsByFile.get(filePath) ?? [], content });
-    if (descriptorHasSecret(text)) continue;
+    const { text, source } = documentParts({ filePath, symbols: symbolsByFile.get(filePath) ?? [], content });
+    if (descriptorHasSecret(source) || descriptorHasSecret(text)) continue;
     docs.push({ filePath, text, hash: sha(`${cfg.model}\0${text}`) });
+  }
+
+  // probeUnchanged=false (background refresh): a no-change run sends nothing, not even the probe,
+  // when the committed v2 store already holds exactly these descriptors under the contract the
+  // live config gives for its recorded sizes. A provider that changes the vector size behind the
+  // alias is caught by the per-query size check, which leaves embed.recheck so the next refresh
+  // probes; a foreground run (default probeUnchanged=true) always probes.
+  // The marker's content is remembered so a newer marker written while this run probes is kept.
+  let recheck = null;
+  try { recheck = await fs.readFile(path.join(indexDir, SEMANTIC_RECHECK), 'utf8'); } catch { /* none */ }
+  const clearRecheck = () => { if (recheck !== null) clearMarkerIfUnchanged(path.join(indexDir, SEMANTIC_RECHECK), recheck); };
+  if (!probeUnchanged && !rebuild && !staging && recheck === null && old?.manifest.v === 2) {
+    const m = old.manifest;
+    const sizesOk = dims ? m.dims === dims : m.dims === fit(m.sourceDims);
+    const sameDocs = m.order.length === docs.length && docs.every((d, i) => m.order[i]?.[0] === d.filePath && m.order[i]?.[1] === d.hash);
+    if (sizesOk && sameDocs && m.optIn === Boolean(optIn || m.optIn === true)
+      && m.contract === embeddingContract(cfg, m.sourceDims, m.dims, revision)) {
+      return { ok: true, deferred: false, files: docs.length, embedded: 0, reused: docs.length, dims: m.dims, sourceDims: m.sourceDims, rebuilt: false, bytes: old.bin.length, model: cfg.model, contract: m.contract, gen: m.gen, requests: 0 };
+    }
   }
 
   const candidates = [old?.manifest.v === 2 ? old : null, staging?.manifest.v === 2 ? staging : null].filter(Boolean);
@@ -284,6 +388,7 @@ export async function buildSemanticVectors({
   let reusedOld = false;
   if (candidates.length && docs.length) {
     // Probe errors propagate before anything is written: existing files stay as they were.
+    guard();
     const [row] = await embedTexts([PROBE_TEXT], cfg, { timeoutMs: 60000 });
     sourceDims = row.length;
     if (dims && sourceDims < dims) throw new Error('endpoint returned fewer dimensions than requested');
@@ -313,6 +418,8 @@ export async function buildSemanticVectors({
   try {
     for (let i = 0; i < missing.length; i += batchSize) {
       const batch = missing.slice(i, i + batchSize);
+      guard();
+      rescope(batch);
       const rows = await embedTexts(batch.map((d) => d.text), cfg, { timeoutMs: 180000 });
       if (rows.length !== batch.length) throw new Error('embedding batch size mismatch');
       if (!sourceDims) {
@@ -324,7 +431,7 @@ export async function buildSemanticVectors({
       batch.forEach((d, k) => fresh.set(d.hash, rows[k]));
       onProgress?.({ done: fresh.size, total });
     }
-  } catch (e) { failures.push(e); }
+  } catch (e) { if (['CONSENT_REVOKED', 'CONFIG_CHANGED', 'SCOPE_CHANGED'].includes(e?.code)) throw e; failures.push(e); }
   if (!outDims && docs.length) throw new Error(`no vectors produced${failures[0] ? `: ${failures[0].message ?? failures[0]}` : ''}`);
   if (!contract) contract = embeddingContract(cfg, sourceDims, outDims, revision);
 
@@ -344,54 +451,183 @@ export async function buildSemanticVectors({
   if (!rebuild && reusedOld && !failures.length && !fresh.size && old.manifest.contract === contract
     && old.manifest.dims === outDims && old.manifest.optIn === Boolean(optIn || seen?.optIn === true)
     && JSON.stringify(old.manifest.order) === JSON.stringify(order)) {
+    clearRecheck();
     return { ok: true, deferred: false, files: docs.length, embedded: 0, reused: reusedCount, dims: outDims, sourceDims, rebuilt: false, bytes: old.bin.length, model: cfg.model, contract, gen: old.manifest.gen };
   }
-  const gen = `${Date.now().toString(16)}-${process.pid.toString(16)}`;
+  const gen = `${Date.now().toString(16)}-${process.pid.toString(16)}${crypto.randomBytes(3).toString('hex')}`;
   const failMessage = () => `partial store saved (${order.length}/${docs.length} files); rerun to resume: ${failures[0]?.message ?? failures[0]}`;
   const manifestFor = (binName, extra = {}) => ({
-    v: 2, gen, bin: binName, binBytes: bin.length, contract, model: cfg.model, dims: outDims, sourceDims,
+    v: 2, gen, bin: binName, binBytes: bin.length, binSha: crypto.createHash('sha256').update(bin).digest('hex'), contract, model: cfg.model, dims: outDims, sourceDims,
     revision, optIn: Boolean(optIn || seen?.optIn === true), prev: null, createdAt: new Date().toISOString(), order, ...extra,
   });
 
   if (failures.length && fresh.size === 0) throw failures[0];
   // A failed contract change must not replace the working store: checkpoint instead.
   if (failures.length && oldAny && !reusedOld) {
+    // The checkpoint is published under the same commit lock as the store, and only when neither the
+    // active generation nor the checkpoint changed since this run read them; otherwise it is dropped
+    // (the failure is still reported) so a concurrent build's checkpoint bin is never deleted.
+    guard();
     const stagedBin = stagingBinName(gen);
-    await atomicWrite(path.join(indexDir, stagedBin), bin);
-    await atomicWrite(path.join(indexDir, SEMANTIC_STAGING), JSON.stringify(manifestFor(stagedBin, { staging: true })));
-    // Older checkpoint bins go only after the new manifest is in place.
-    for (const n of await fs.readdir(indexDir).catch(() => [])) {
-      if (n !== stagedBin && /^semantic\.staging(\..+)?\.bin$/.test(n)) await fs.rm(path.join(indexDir, n), { force: true }).catch(() => {});
+    const lockToken = acquireEmbedLock(indexDir, SEMANTIC_COMMIT_LOCK);
+    let saved = false;
+    if (lockToken) {
+      try {
+        const nowStaging = await readJson(path.join(indexDir, SEMANTIC_STAGING));
+        if (genOf(await readJson(path.join(indexDir, SEMANTIC_MANIFEST))) === seenGen && (nowStaging?.gen ?? null) === stagingSeenGen) {
+          await atomicWrite(path.join(indexDir, stagedBin), bin);
+          try { await atomicWrite(path.join(indexDir, SEMANTIC_STAGING), JSON.stringify(manifestFor(stagedBin, { staging: true })), guard); } catch (e) { await fs.rm(path.join(indexDir, stagedBin), { force: true }).catch(() => {}); throw e; }
+          saved = true;
+          // Older checkpoint bins go only after the new manifest is in place.
+          for (const n of await fs.readdir(indexDir).catch(() => [])) {
+            if (n !== stagedBin && /^semantic\.staging(\..+)?\.bin$/.test(n)) await fs.rm(path.join(indexDir, n), { force: true }).catch(() => {});
+          }
+        }
+      } finally { releaseEmbedLock(indexDir, lockToken, SEMANTIC_COMMIT_LOCK); }
     }
-
-    throw new Error(`rebuild incomplete, checkpoint saved (${order.length}/${docs.length} files); existing store kept; rerun to resume: ${failures[0]?.message ?? failures[0]}`);
+    throw new Error(`rebuild incomplete, ${saved ? `checkpoint saved (${order.length}/${docs.length} files)` : 'checkpoint not saved (another build is active)'}; existing store kept; rerun to resume: ${failures[0]?.message ?? failures[0]}`);
   }
 
   const binName = `semantic.${gen}.bin`;
-  await atomicWrite(path.join(indexDir, binName), bin);
-  const current = await readJson(path.join(indexDir, SEMANTIC_MANIFEST));
-  if (genOf(current) !== seenGen) {
-    // Another writer committed while this build ran: do not overwrite it; ask for a re-run.
-    await fs.rm(path.join(indexDir, binName), { force: true }).catch(() => {});
+  // Compare-and-swap commit: the generation check, the bin write, the manifest write and the
+  // retirement all run under a short commit lock shared by every committer, so no other build can
+  // commit in between and retirement never sees an uncommitted bin of a concurrent build.
+  guard();
+  const deferredResult = async () => {
     await fs.writeFile(path.join(indexDir, SEMANTIC_PENDING), String(Date.now())).catch(() => {});
     return { ok: false, deferred: true, files: docs.length, embedded: 0, reused: reusedCount, dims: outDims, sourceDims, rebuilt, bytes: 0, model: cfg.model, contract, gen: null };
-  }
+  };
+  const commitToken = acquireEmbedLock(indexDir, SEMANTIC_COMMIT_LOCK);
+  if (!commitToken) return deferredResult();
   const prevBin = seen ? (seen.v === 1 ? SEMANTIC_BIN : (typeof seen.bin === 'string' && BIN_NAME.test(seen.bin) ? seen.bin : null)) : null;
-  const manifest = manifestFor(binName, { prev: prevBin });
-  await atomicWrite(path.join(indexDir, SEMANTIC_MANIFEST), JSON.stringify(manifest));
-  // Best-effort cleanup after the commit point.
   try {
-    const keep = new Set([binName, prevBin].filter(Boolean));
-    for (const name of await fs.readdir(indexDir)) {
-      if ((name === SEMANTIC_BIN || /^semantic\.[0-9a-f]+-[0-9a-f]+\.bin$/.test(name)) && !keep.has(name)) await fs.rm(path.join(indexDir, name), { force: true });
+    const current = await readJson(path.join(indexDir, SEMANTIC_MANIFEST));
+    // Another writer committed while this build ran: do not overwrite it; ask for a re-run.
+    if (genOf(current) !== seenGen) return deferredResult();
+    await atomicWrite(path.join(indexDir, binName), bin);
+    // Data rollback: the replaced manifest is kept whole (semantic.prev.<gen>.json) with its bin, so
+    // `restoreSemanticGeneration` can put the previous generation back without a provider call.
+    // A previous manifest from before 3.5.39 has no binSha: its bin is hashed here, under the lock,
+    // so a later same-size corruption is caught (the check protects from this commit on). A bin
+    // that cannot be read or does not match its recorded size is not kept as a rollback target.
+    let prevRecord = null;
+    if (seen && prevBin) {
+      try {
+        const pb = await fs.readFile(path.join(indexDir, prevBin));
+        const shaNow = crypto.createHash('sha256').update(pb).digest('hex');
+        const sizeOk = Number.isInteger(seen.dims) && Array.isArray(seen.order) && pb.length === (4 + seen.dims) * seen.order.length;
+        if (sizeOk && (typeof seen.binSha !== 'string' || seen.binSha === shaNow)) prevRecord = { ...seen, binSha: shaNow };
+      } catch { /* unreadable: no rollback target */ }
     }
-    await fs.rm(path.join(indexDir, SEMANTIC_STAGING), { force: true });
-    for (const name of await fs.readdir(indexDir)) {
-      if (/^semantic\.staging(\..+)?\.bin$/.test(name)) await fs.rm(path.join(indexDir, name), { force: true });
+    const prevName = prevRecord ? prevManifestName(gen) : null;
+    if (prevName) await atomicWrite(path.join(indexDir, prevName), JSON.stringify(prevRecord));
+    const manifest = manifestFor(binName, { prev: prevRecord ? prevBin : null, prevManifest: prevName });
+    // Last consent/destination check before the commit point; a stop here removes this run's files.
+    try { guard(); } catch (e) {
+      await fs.rm(path.join(indexDir, binName), { force: true }).catch(() => {});
+      if (prevName) await fs.rm(path.join(indexDir, prevName), { force: true }).catch(() => {});
+      throw e;
     }
-  } catch { /* best effort */ }
+    try { await atomicWrite(path.join(indexDir, SEMANTIC_MANIFEST), JSON.stringify(manifest), guard); } catch (e) {
+      await fs.rm(path.join(indexDir, binName), { force: true }).catch(() => {});
+      if (prevName) await fs.rm(path.join(indexDir, prevName), { force: true }).catch(() => {});
+      throw e;
+    }
+    // Retire (best effort, still under the commit lock so no concurrent commit's bin is removed):
+    // only the active and the previous generation's bins survive.
+    try {
+      const keep = new Set([binName, prevRecord ? prevBin : null].filter(Boolean));
+      for (const name of await fs.readdir(indexDir)) {
+        if ((name === SEMANTIC_BIN || /^semantic\.[0-9a-f]+-[0-9a-f]+\.bin$/.test(name)) && !keep.has(name)) await fs.rm(path.join(indexDir, name), { force: true });
+      }
+      for (const name of await fs.readdir(indexDir)) {
+        if (PREV_NAME.test(name) && name !== prevName) await fs.rm(path.join(indexDir, name), { force: true });
+      }
+      clearRecheck();
+      await fs.rm(path.join(indexDir, SEMANTIC_STAGING), { force: true });
+      for (const name of await fs.readdir(indexDir)) {
+        if (/^semantic\.staging(\..+)?\.bin$/.test(name)) await fs.rm(path.join(indexDir, name), { force: true });
+      }
+    } catch { /* best effort */ }
+  } finally {
+    releaseEmbedLock(indexDir, commitToken, SEMANTIC_COMMIT_LOCK);
+  }
   if (failures.length) throw new Error(failMessage());
   return { ok: true, deferred: false, files: docs.length, embedded: fresh.size, reused: reusedCount, dims: outDims, sourceDims, rebuilt, bytes: bin.length, model: cfg.model, contract, gen };
+}
+
+// Data rollback (one generation): swaps semantic.json with semantic.prev.json when the previous
+// manifest and its bin are intact. Local files only, no provider call; the swapped-out manifest
+// becomes the new semantic.prev.json, so a second call rolls forward again. Returns
+// { ok, gen } or { ok: false, reason }. Config rollback (model/url/revision) is separate: the
+// restored store ranks only while its contract matches the live config.
+export async function restoreSemanticGeneration(rootDir) {
+  const indexDir = path.join(path.resolve(rootDir), '.cache', 'index');
+  const token = acquireEmbedLock(indexDir, SEMANTIC_COMMIT_LOCK);
+  if (!token) return { ok: false, reason: 'busy' };
+  try {
+    const cur = await readJson(path.join(indexDir, SEMANTIC_MANIFEST));
+    const prevFile = typeof cur?.prevManifest === 'string' ? cur.prevManifest : null;
+    const prev = prevFile ? await loadStore(indexDir, prevFile) : null;
+    if (!prev) return { ok: false, reason: 'no-previous-generation' };
+    // The swapped-out manifest becomes the restored one's previous generation (roll forward again).
+    const curBin = cur.v === 1 ? SEMANTIC_BIN : cur.bin;
+    const backName = prevManifestName(`${Date.now().toString(16)}-${process.pid.toString(16)}${crypto.randomBytes(3).toString('hex')}`);
+    await atomicWrite(path.join(indexDir, backName), JSON.stringify(cur));
+    const restored = { ...prev.manifest, prev: curBin, prevManifest: backName };
+    try { await atomicWrite(path.join(indexDir, SEMANTIC_MANIFEST), JSON.stringify(restored)); } catch (e) {
+      await fs.rm(path.join(indexDir, backName), { force: true }).catch(() => {});
+      throw e;
+    }
+    await fs.rm(path.join(indexDir, prevFile), { force: true }).catch(() => {});
+    return { ok: true, gen: genOf(prev.manifest) };
+  } finally {
+    releaseEmbedLock(indexDir, token, SEMANTIC_COMMIT_LOCK);
+  }
+}
+
+// Output size a build under the live config would produce for this store's source size.
+function dimsTargetOf(cfg, m) {
+  return cfg?.dims && m.sourceDims > cfg.dims ? cfg.dims : m.sourceDims;
+}
+
+function readRepoConfigRaw(root) {
+  try { return readFileSync(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8'); } catch { return ''; }
+}
+
+// Live git view of the repo files (tracked + untracked-not-ignored); null outside a git repo (the
+// indexed list is used as is); GIT_LIST_FAILED when the repo exists but cannot be listed (callers
+// fail closed). Local process only, never a network call.
+const GIT_LIST_FAILED = Symbol('git-list-failed');
+function currentGitFileSet(root) {
+  const run = (args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 15000, windowsHide: true });
+  // The root may be a subfolder of a work tree (monorepo package): ask git, not the filesystem.
+  // Outside any work tree (or no git binary) -> null; a root that has .git but cannot be read
+  // as a repo, or any other git error -> fail closed.
+  const inside = run(['rev-parse', '--is-inside-work-tree']);
+  if (inside.status !== 0 || String(inside.stdout).trim() !== 'true') {
+    const notRepo = inside.error?.code === 'ENOENT' || /not a git repository/i.test(String(inside.stderr));
+    return notRepo && !existsSync(path.join(root, '.git')) ? null : GIT_LIST_FAILED;
+  }
+  const tracked = run(['ls-files', '-z']);
+  const untracked = run(['ls-files', '-z', '--others', '--exclude-standard']);
+  if (tracked.status !== 0 || untracked.status !== 0) return GIT_LIST_FAILED;
+  return new Set(`${tracked.stdout}${untracked.stdout}`.split('\0').filter(Boolean));
+}
+
+// Removes a marker only if it still holds `observed`. The marker is moved aside first (one atomic
+// rename), so a newer marker written at any moment is never lost: it is either not moved, or is
+// put back with an exclusive create (EEXIST = an even newer one already exists, which suffices).
+function clearMarkerIfUnchanged(file, observed) {
+  const aside = `${file}.clear-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+  try { renameSync(file, aside); } catch { return; }
+  try {
+    let moved = null;
+    try { moved = readFileSync(aside, 'utf8'); } catch { /* gone */ }
+    if (moved !== null && moved !== observed) {
+      try { linkSync(aside, file); } catch (e) { if (NO_LINK.has(e?.code)) { try { writeFileSync(file, moved, { flag: 'wx' }); } catch { /* newer exists */ } } }
+    }
+  } finally { try { rmSync(aside, { force: true }); } catch { /* best effort */ } }
 }
 
 // ---- Build lock (E4) -----------------------------------------------------------------------
@@ -404,6 +640,7 @@ export function pidAlive(pid) {
 // or an unreadable lock is. The lock file appears atomically with its content (link of a tmp).
 // Exclusive create of `target` with `body`. Prefers link-of-a-tmp (content appears atomically);
 // volumes without hard links (exFAT/FAT32, some network shares) fall back to an O_EXCL write.
+const LOCK_CREATE_GRACE_MS = 5000;
 const NO_LINK = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'ENOSYS', 'EMLINK']);
 function exclusiveCreate(target, body, tag) {
   const tmp = `${target}.new-${process.pid}-${tag}`;
@@ -426,18 +663,39 @@ export function acquireEmbedLock(indexDir, lockName = 'embed.lock') {
   if (create()) return token;
   let raw = null;
   let held = null;
-  try { raw = readFileSync(lockPath, 'utf8'); held = JSON.parse(raw); } catch { /* unreadable = stale */ }
+  try { raw = readFileSync(lockPath, 'utf8'); held = JSON.parse(raw); } catch { /* unreadable */ }
   if (held && pidAlive(held.pid)) return null;
+  // The O_EXCL fallback (no hard links) creates the file before its content lands: a young empty
+  // or unparseable lock may be a writer mid-create, so it is treated as held. Older = stale.
+  if (!held) {
+    try { if (Date.now() - statSync(lockPath).mtimeMs < LOCK_CREATE_GRACE_MS) return null; } catch { /* gone */ }
+  }
   // Takeover is serialised by a reaper mutex (exclusive link, same pid-liveness rule) and replaces
   // the dead lock with an atomic rename of our own token file, so the lock path is never absent:
   // a new writer can only fail its exclusive create (EEXIST) until the replacement is complete.
   const reapPath = `${lockPath}.reap`;
   const reaping = exclusiveCreate(reapPath, JSON.stringify({ pid: process.pid, token, at: Date.now() }), token);
   if (!reaping) {
-    // A dead reaper's mutex is cleared only if unchanged; this start yields, the next one retries.
+    // A dead reaper's mutex is cleared atomically: rename it to a private name (only one process
+    // can win the rename), then check what was actually moved. A live holder's mutex moved by
+    // mistake is restored with an exclusive create, so it is never silently dropped. This start
+    // yields; the next one retries.
     try {
       const r = readFileSync(reapPath, 'utf8');
-      if (!pidAlive(JSON.parse(r).pid) && readFileSync(reapPath, 'utf8') === r) rmSync(reapPath, { force: true });
+      let reaperPid = null;
+      try { reaperPid = JSON.parse(r).pid; } catch { /* empty or torn */ }
+      // An unreadable mutex is a writer mid-create while young (fallback O_EXCL path), dead once old.
+      const dead = reaperPid !== null ? !pidAlive(reaperPid) : Date.now() - statSync(reapPath).mtimeMs >= LOCK_CREATE_GRACE_MS;
+      if (dead) {
+        const grave = `${reapPath}.dead-${process.pid}-${token}`;
+        renameSync(reapPath, grave);
+        let moved = null;
+        try { moved = readFileSync(grave, 'utf8'); } catch { /* gone */ }
+        let movedPid = null;
+        try { movedPid = JSON.parse(moved).pid; } catch { /* unreadable = dead */ }
+        if (moved !== null && moved !== r && pidAlive(movedPid)) exclusiveCreate(reapPath, moved, `${token}r`);
+        rmSync(grave, { force: true });
+      }
     } catch { /* gone or unreadable */ }
     return null;
   }
@@ -450,7 +708,6 @@ export function acquireEmbedLock(indexDir, lockName = 'embed.lock') {
     const own = `${lockPath}.take-${process.pid}-${token}`;
     try {
       writeFileSync(own, body);
-      hooks.beforeReplace?.();
       renameSync(own, lockPath);
     } catch { try { rmSync(own, { force: true }); } catch { /* best effort */ } return null; }
     try { return JSON.parse(readFileSync(lockPath, 'utf8')).token === token ? token : null; } catch { return null; }
@@ -458,9 +715,6 @@ export function acquireEmbedLock(indexDir, lockName = 'embed.lock') {
     try { if (JSON.parse(readFileSync(reapPath, 'utf8')).token === token) rmSync(reapPath, { force: true }); } catch { /* best effort */ }
   }
 }
-
-// Test seam for the takeover race (a barrier between verification and replacement).
-export const hooks = { beforeReplace: null };
 
 export function releaseEmbedLock(indexDir, token, lockName = 'embed.lock') {
   const lockPath = path.join(indexDir, lockName);
@@ -475,6 +729,13 @@ export function releaseEmbedLock(indexDir, token, lockName = 'embed.lock') {
 // Sending file descriptors off-machine needs a per-repo yes: UKIT_INDEX_EMBED_AUTO=1, the repo's
 // .ukit/storage/config.json index.semanticEmbed === true, or a manifest written by an explicit
 // foreground embed-index run (optIn:true). Stores that predate the marker do not count.
+// index.semanticEmbed === false revokes (beats the manifest marker); only AUTO=1 overrides it.
+// Explicit revocation only (env AUTO=0 or config index.semanticEmbed=false).
+export function embedRevoked(rootDir, env = process.env) {
+  if (String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim() === '0') return true;
+  try { return JSON.parse(readFileSync(path.join(path.resolve(rootDir), '.ukit', 'storage', 'config.json'), 'utf8'))?.index?.semanticEmbed === false; } catch { return false; }
+}
+
 export function embedOptedIn(rootDir, env = process.env) {
   if (String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim() === '0') return false;
   if (String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim() === '1') return true;
@@ -482,6 +743,7 @@ export function embedOptedIn(rootDir, env = process.env) {
   try {
     const cfg = JSON.parse(readFileSync(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8'));
     if (cfg?.index?.semanticEmbed === true) return true;
+    if (cfg?.index?.semanticEmbed === false) return false; // explicit revocation beats the manifest marker
   } catch { /* no config */ }
   try {
     const m = JSON.parse(readFileSync(path.join(root, '.cache', 'index', SEMANTIC_MANIFEST), 'utf8'));
@@ -494,18 +756,19 @@ export function embedOptedIn(rootDir, env = process.env) {
 export function embedRepoStatus(rootDir, env = process.env) {
   const root = path.resolve(rootDir);
   const auto = String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim();
-  let cfgOptIn = false;
-  try { cfgOptIn = JSON.parse(readFileSync(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8'))?.index?.semanticEmbed === true; } catch { /* none */ }
+  let cfgOptIn;
+  try { cfgOptIn = JSON.parse(readFileSync(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8'))?.index?.semanticEmbed; } catch { /* none */ }
   let m = null;
   try { m = JSON.parse(readFileSync(path.join(root, '.cache', 'index', SEMANTIC_MANIFEST), 'utf8')); } catch { /* none */ }
   const optInSource = auto === '0' ? 'disabled (UKIT_INDEX_EMBED_AUTO=0)' : auto === '1' ? 'env UKIT_INDEX_EMBED_AUTO=1'
-    : cfgOptIn ? 'config index.semanticEmbed' : (m?.v === 2 && m.optIn === true) ? 'foreground embed-index run' : 'not opted in';
+    : cfgOptIn === true ? 'config index.semanticEmbed' : cfgOptIn === false ? 'revoked (config index.semanticEmbed=false)' : (m?.v === 2 && m.optIn === true) ? 'foreground embed-index run' : 'not opted in';
   let contract = 'none';
   if (m && m.v !== 2) contract = 'legacy-v1 (kept, not ranked; re-run embed-index to rebuild)';
   else if (m) {
     const cfg = embedConfig(env);
     contract = !cfg ? 'unverified (lane off)'
-      : m.contract === embeddingContract(cfg, m.sourceDims, m.dims, embedRevision(env)) ? 'match' : 'mismatch (rebuild needed)';
+      : m.contract !== embeddingContract(cfg, m.sourceDims, m.dims, embedRevision(env)) ? 'mismatch (rebuild needed)'
+        : dimsTargetOf(cfg, m) !== m.dims ? 'mismatch (dimension target changed; rebuild needed)' : 'match';
   }
   return {
     optedIn: embedOptedIn(root, env), optInSource,
@@ -543,14 +806,26 @@ export function spawnBackgroundEmbed({ rootDir = process.cwd(), env = process.en
   }
 }
 
-// Cache-key part: changes when the vector store is built, rebuilt or removed, so a result cached
-// before `embed-index` ran never outlives the vectors. Never throws.
-export async function semanticStoreSignature(rootDir) {
+// Cache-key part for query results (persistent CLI cache and in-process cache). It covers
+// everything that decides whether the semantic lane may answer: lane on/off, consent, the store
+// generation + its contract, and whether that contract matches the live config (url, model,
+// sizes, revision). Changing any of them invalidates cached results. Never contains the key.
+export async function semanticCacheSignature(rootDir, env = process.env) {
   try {
-    const stat = await fs.stat(path.join(path.resolve(rootDir), '.cache', 'index', SEMANTIC_MANIFEST));
-    return `${stat.mtimeMs}:${stat.size}`;
+    const cfg = embedConfig(env);
+    if (!cfg) return 'off';
+    const root = path.resolve(rootDir);
+    if (!embedOptedIn(root, env)) return 'no-consent';
+    const file = path.join(root, '.cache', 'index', SEMANTIC_MANIFEST);
+    let stat;
+    try { stat = await fs.stat(file); } catch { return 'none'; }
+    const m = await readJson(file);
+    const at = `${stat.mtimeMs}:${stat.size}`;
+    if (!m || m.v !== 2) return `legacy:${at}`;
+    const live = embeddingContract(cfg, m.sourceDims, m.dims, embedRevision(env));
+    return `${m.gen}:${m.contract}:${live === m.contract ? 'match' : `mismatch:${live}`}:dims${dimsTargetOf(cfg, m)}:${at}`;
   } catch {
-    return 'none';
+    return 'error';
   }
 }
 
@@ -565,6 +840,7 @@ export async function semanticCandidates({
   try {
     const cfg = embedConfig(env);
     if (!cfg) return null;
+    if (!embedOptedIn(rootDir, env)) return null; // no consent: the query text is never sent
     const indexDir = path.join(path.resolve(rootDir), '.cache', 'index');
     const stat = await fs.stat(path.join(indexDir, SEMANTIC_MANIFEST));
     const key = `${indexDir}:${stat.mtimeMs}:${stat.size}`;
@@ -576,7 +852,11 @@ export async function semanticCandidates({
     if (manifest.contract !== embeddingContract(cfg, manifest.sourceDims, manifest.dims, embedRevision(env))) return null;
     if (descriptorHasSecret(String(query ?? ''))) return null; // never send a secret-bearing query
     const [raw] = await embedTexts([`${queryInstruction}${query}`], cfg, { timeoutMs });
-    if (raw.length < manifest.dims) return null;
+    if (raw.length !== manifest.sourceDims) {
+      // The provider changed the vector size behind the alias: ask the next build to probe.
+      await fs.writeFile(path.join(indexDir, SEMANTIC_RECHECK), `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`).catch(() => {});
+      return null;
+    }
     // Only a v2 store whose whole contract (url, model, sizes, versions, revision) matches the
     // live config is ranked; legacy v1 (no contract) is never ranked.
     if (manifest.v !== 2 || raw.length !== manifest.sourceDims

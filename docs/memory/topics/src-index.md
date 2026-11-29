@@ -1,15 +1,17 @@
 # Topic: src/index
-<!-- ukit-topic dir=src/index fingerprint=e5112e05b9044690817d4b50b3d10a9c42b51eb7 files=24 -->
+<!-- ukit-topic dir=src/index fingerprint=41394192d25a6931110ce0f2bb6fd9a43a4ed27c files=24 -->
 
-Generated skeleton for `src/index` (24 files, built 2026-11-26). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/index` (24 files, built 2026-11-29). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/index/routeResolver.js`: routeResolver.js — shared route resolver (C84 TASK-004, BL-006). One resolver computes the rich route fields for both router surfaces: the in-process canonical path (taskRouting.js → this...
+- `src/index/semanticLane.js`: Real-embedding lane for `ukit index query` (opt-in; no dependency; global fetch only). PRIVACY: building vectors SENDS FILE TEXT (path, symbol names, leading comment and, at most ~240 cha...
 - `src/index/fixLoopEscalation.js`: fixLoopEscalation.js — fix-loop escalation to a deeper lane (C85 TASK-018, BL-018 / SPEC FR-006 / ARCH §State Machine fix-loop transition). "Fast becomes sloppy" loops exit into rigor ins...
 
 ## Key files
 - `src/index/taskRouting.js` exports ROUTE_CONTRACT_VERSION, ROUTE_EXECUTION_MODES, ROUTE_INTENT_KINDS, ROUTE_MODEL_TIERS, ROUTE_MUTABILITIES, ROUTE_RIGOR_LEVELS; imported by 5+ file(s)
 - `src/index/routeResolver.js` exports ROUTE_EFFORTS, buildCompletionState, buildExecutionContract, buildResolvedRouteFields, buildShadowDecisionQuestions, compactResolvedRoute; imported by 5+ file(s)
+- `src/index/semanticLane.js` exports acquireEmbedLock, buildDocumentText, buildSemanticVectors, descriptorHasSecret, embedConfig, embedConfigState; imported by 5+ file(s)
 - `src/index/buildIndex.js` exports IndexBuildLockTimeoutError, IndexCancelledError, IndexDiscoveryTimeoutError, buildCodeIndex, buildDerivedIndexArtifacts, classifyArchetypes; imported by 5+ file(s)
 - `src/index/queryIndex.js` exports boundedSourceSearch, clearIndexArtifactCache, getFileOutline, queryAnalog, queryCodeIndex, queryMatchedSymbolNames; imported by 5+ file(s)
 - `src/index/fixLoopEscalation.js` exports applyFixLoopEscalation, buildFixLoopStatePacket, deterministicEscalatedLane, isFixLoopEscalationDue, isLiveSymptomRoute, resolveEscalationVerificationDepth; imported by 5+ file(s)
@@ -21,18 +23,17 @@ Generated skeleton for `src/index` (24 files, built 2026-11-26). Facts below com
 - `src/index/paths.js` exports getArtifactPath, getIndexDir, isLikelyTestFilePath, normalizeRelative; imported by 5+ file(s)
 - `src/index/resolveContext.js` exports classifyTask, resolveContext; imported by 5+ file(s)
 - `src/index/crossCheckMatrix.js` exports resolveCrossCheckDepth; imported by 5+ file(s)
-- `src/index/verificationPlan.js` exports deriveVerificationPlan; imported by 5+ file(s)
 - ... 10 more file(s) under `src/index`.
 
 ## Entry points (imported from outside the module)
 - `src/index/taskRouting.js` used by `scripts/bench/v3-ceremony.mjs`, `src/cli/commands/indexTools.js`, `src/core/userPlaybooks.js` (+2)
 - `src/index/routeResolver.js` used by `tests/consistency/routeResolverParity.test.js`, `tests/index/routeResolver.test.js`
+- `src/index/semanticLane.js` used by `scripts/bench/embed-retrieval-eval.mjs`, `src/cli/commands/decision.js`, `src/cli/commands/install.js` (+1)
 - `src/index/buildIndex.js` used by `scripts/bench/outline-savings.mjs`, `scripts/bench/v3-ceremony.mjs`, `scripts/index/build-index.mjs` (+2)
-- `src/index/queryIndex.js` used by `scripts/bench/outline-savings.mjs`, `scripts/index/query-index.mjs`, `src/bug/triageBug.js` (+2)
-- `src/index/fixLoopEscalation.js` used by `tests/core/runtimeConfig.test.js`, `tests/decision/integrationP1.test.js`, `tests/index/playbookRuntimeForensics.test.js` (+1)
+- `src/index/queryIndex.js` used by `scripts/bench/embed-retrieval-eval.mjs`, `scripts/bench/outline-savings.mjs`, `scripts/index/query-index.mjs` (+2)
+- `src/index/fixLoopEscalation.js` used by `scripts/bench/decision-prompt-eval.mjs`, `tests/core/runtimeConfig.test.js`, `tests/decision/integrationP1.test.js` (+1)
 - `src/index/languageTools.js` used by `tests/hooks/progressQuestionRouting.test.js`, `tests/index/queryVocabularyExpansion.test.js`
 - `src/index/tierSelection.js` used by `src/cli/commands/metrics.js`, `tests/consistency/tierSelectionParity.test.js`, `tests/core/routeOutcomes.test.js` (+1)
-- `src/index/playbookRegistry.js` used by `tests/consistency/registryParity.test.js`, `tests/hooks/verificationGuardPlaybook.test.js`, `tests/index/featureSpecRouting.test.js` (+1)
 
 ## Mirrors and tests
 - mirror: `src/index/buildIndex.js` -> `template_project/.claude/ukit/index/lib/index-core.mjs`
@@ -42,7 +43,7 @@ Generated skeleton for `src/index` (24 files, built 2026-11-26). Facts below com
 - mirror: `src/index/semanticLane.js` -> `template_project/.claude/ukit/index/lib/semantic-lane.mjs`
 - mirror: `src/index/taskRouting.js` -> `template_project/.claude/ukit/index/route-task.mjs`
 - mirror: `src/index/verificationPlan.js` -> `template_project/.claude/ukit/index/lib/index-core.mjs`
-- tests (60): `tests/audit/codeintel.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/testHealth.test.js`, `tests/cli/indexTools.test.js`, `tests/cli/installCommand.test.js`, `tests/cli/metricsCommand.test.js`, `tests/consistency/advisorReleaseDocs.test.js`, ...
+- tests (64): `tests/audit/codeintel.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/testHealth.test.js`, `tests/cli/indexTools.test.js`, `tests/cli/installCommand.test.js`, `tests/cli/metricsCommand.test.js`, `tests/consistency/advisorReleaseDocs.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...

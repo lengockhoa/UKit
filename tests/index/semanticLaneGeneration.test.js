@@ -5,9 +5,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
+import { writeFileSync, mkdirSync } from 'node:fs';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { buildSemanticVectors, semanticCandidates } from '../../src/index/semanticLane.js';
+import { buildSemanticVectors, semanticCandidates, restoreSemanticGeneration, acquireEmbedLock, releaseEmbedLock, SEMANTIC_COMMIT_LOCK } from '../../src/index/semanticLane.js';
 
 let server;
 let port;
@@ -25,6 +26,7 @@ beforeAll(async () => {
       const parsed = JSON.parse(body || '{}');
       calls.push(parsed.input);
       const n = calls.length;
+      behavior.onCall?.(n, parsed.input);
       res.setHeader('content-type', 'application/json');
       const rows = (fn) => JSON.stringify({ data: parsed.input.map((t, index) => ({ index, embedding: fn(t, index) })) });
       switch (behavior.mode) {
@@ -47,7 +49,7 @@ afterAll(async () => { server.closeAllConnections?.(); await new Promise((r) => 
 
 let root;
 const env = (extra = {}) => ({
-  HOME: root, USERPROFILE: root, UKIT_INDEX_EMBED_URL: `http://127.0.0.1:${port}/v1`, UKIT_INDEX_EMBED_MODEL: 'fake-model', ...extra,
+  HOME: root, USERPROFILE: root, UKIT_INDEX_EMBED_AUTO: '1', UKIT_INDEX_EMBED_URL: `http://127.0.0.1:${port}/v1`, UKIT_INDEX_EMBED_MODEL: 'fake-model', ...extra,
 });
 const idx = (n = '') => path.join(root, '.cache', 'index', n);
 const manifest = async (n = 'semantic.json') => JSON.parse(await fs.readFile(idx(n), 'utf8'));
@@ -270,11 +272,41 @@ describe('hardening', () => {
   it('an unchanged tree commits no new generation (same gen, same directory)', async () => {
     const a = await buildSemanticVectors({ rootDir: root, env: env() });
     const before = (await fs.readdir(idx())).sort();
-    const b = await buildSemanticVectors({ rootDir: root, env: env() });
+    calls = [];
+    const b = await buildSemanticVectors({ rootDir: root, env: env(), probeUnchanged: false });
     expect(b.gen).toBe(a.gen);
     expect(b.embedded).toBe(0);
+    expect(calls).toEqual([]); // §10: a no-change refresh sends zero requests (no probe either)
     expect((await fs.readdir(idx())).sort()).toEqual(before);
     expect((await manifest()).prev).toBeNull();
+  });
+
+  it('background no-change refresh is zero requests; a query that sees a new vector size makes the next refresh probe and rebuild', async () => {
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const gen1 = (await manifest()).gen;
+    calls = [];
+    expect((await buildSemanticVectors({ rootDir: root, env: env(), probeUnchanged: false })).gen).toBe(gen1);
+    expect(calls).toEqual([]);
+    dimsOut = 4; // provider swaps the model behind the alias
+    expect(await semanticCandidates({ rootDir: root, query: 'where is the vault kept here', env: env() })).toBeNull();
+    await expect(fs.access(idx('embed.recheck'))).resolves.toBeUndefined();
+    calls = [];
+    const r = await buildSemanticVectors({ rootDir: root, env: env(), probeUnchanged: false });
+    expect(r.rebuilt).toBe(true);
+    expect(r.sourceDims).toBe(4);
+    expect(calls.length).toBeGreaterThan(0);
+    await expect(fs.access(idx('embed.recheck'))).rejects.toThrow();
+    calls = [];
+    await buildSemanticVectors({ rootDir: root, env: env(), probeUnchanged: false });
+    expect(calls).toEqual([]);
+  });
+
+  it('a config change (revision) is never skipped by the no-change path', async () => {
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    calls = [];
+    const r = await buildSemanticVectors({ rootDir: root, env: env({ UKIT_EMBEDDING_REVISION: 'r9' }), probeUnchanged: false });
+    expect(r.rebuilt).toBe(true);
+    expect(calls.length).toBeGreaterThan(0);
   });
 
   it('a changed tree still commits a new generation', async () => {
@@ -351,4 +383,168 @@ describe('staging interruption and rollback', () => {
     const hits = await semanticCandidates({ rootDir: root, query: 'where is the vault kept here', env: env() });
     expect(hits?.[0]?.filePath).toBe('src/store.js');
   });
+
+  it('restoreSemanticGeneration puts the whole previous manifest back (no provider call) and rolls forward again', async () => {
+    expect(await restoreSemanticGeneration(root)).toEqual({ ok: false, reason: 'no-previous-generation' });
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const m1 = await manifest();
+    expect(m1.prevManifest).toBeNull();
+    await addFiles('e', 1);
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const m2 = await manifest();
+    expect(m2.prevManifest).toBe(`semantic.prev.${m2.gen}.json`);
+    expect(await manifest(m2.prevManifest)).toEqual(m1);
+    calls = [];
+    expect(await restoreSemanticGeneration(root)).toEqual({ ok: true, gen: m1.gen });
+    const r1 = await manifest();
+    expect(r1).toMatchObject({ gen: m1.gen, bin: m1.bin, order: m1.order, contract: m1.contract, prev: m2.bin });
+    const { prev: _p2, prevManifest: _pm2, ...m2core } = m2;
+    expect(await manifest(r1.prevManifest)).toMatchObject(m2core);
+    expect(calls).toEqual([]);
+    expect(await restoreSemanticGeneration(root)).toEqual({ ok: true, gen: m2.gen });
+    expect(await manifest()).toMatchObject({ gen: m2.gen, bin: m2.bin, order: m2.order, prev: m1.bin });
+    expect((await files()).filter((n) => n.startsWith('semantic.prev'))).toHaveLength(1);
+  });
+
+  it('a damaged previous generation is never restored', async () => {
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const m1 = await manifest();
+    await addFiles('f', 1);
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const cur = await fs.readFile(idx('semantic.json'), 'utf8');
+    await fs.rm(idx(m1.bin));
+    expect(await restoreSemanticGeneration(root)).toEqual({ ok: false, reason: 'no-previous-generation' });
+    expect(await fs.readFile(idx('semantic.json'), 'utf8')).toBe(cur);
+  });
+
+  it('a same-size corrupted previous bin is refused (content checksum)', async () => {
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const m1 = await manifest();
+    await addFiles('h', 1);
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const cur = await fs.readFile(idx('semantic.json'), 'utf8');
+    const b = await fs.readFile(idx(m1.bin)); b[5] ^= 0xff; await fs.writeFile(idx(m1.bin), b);
+    expect(await restoreSemanticGeneration(root)).toEqual({ ok: false, reason: 'no-previous-generation' });
+    expect(await fs.readFile(idx('semantic.json'), 'utf8')).toBe(cur);
+  });
+
+  it('a commit interrupted after writing its previous-manifest file keeps the old rollback pointer usable', async () => {
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const m1 = await manifest();
+    await addFiles('i', 1);
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const m2 = await manifest();
+    // What a crashed third commit leaves behind: its own prev file, manifest not replaced.
+    await fs.writeFile(idx('semantic.prev.ffffffff-1abcdef.json'), JSON.stringify(m2));
+    expect(await manifest()).toEqual(m2);
+    expect(await restoreSemanticGeneration(root)).toEqual({ ok: true, gen: m1.gen });
+  });
 });
+
+describe('consent and destination at every dispatch', () => {
+  const noAuto = (extra = {}) => env({ UKIT_INDEX_EMBED_AUTO: '', ...extra });
+  const revoke = () => {
+    mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true });
+    writeFileSync(path.join(root, '.ukit', 'storage', 'config.json'), JSON.stringify({ index: { semanticEmbed: false } }));
+  };
+
+  it('revocation during the last batch: nothing committed, no further request, no retry', async () => {
+    behavior.onCall = (n) => { if (n === 1) revoke(); };
+    await expect(buildSemanticVectors({ rootDir: root, env: noAuto(), optIn: true })).rejects.toMatchObject({ code: 'CONSENT_REVOKED' });
+    expect(calls).toHaveLength(1);
+    await expect(fs.access(idx('semantic.json'))).rejects.toThrow();
+  });
+
+  it('revocation during the probe stops before any descriptor is sent', async () => {
+    await buildSemanticVectors({ rootDir: root, env: noAuto(), optIn: true });
+    await addFiles('j', 2);
+    const before = await fs.readFile(idx('semantic.json'), 'utf8');
+    calls = [];
+    behavior.onCall = (n) => { if (n === 1) revoke(); };
+    await expect(buildSemanticVectors({ rootDir: root, env: noAuto(), optIn: true })).rejects.toMatchObject({ code: 'CONSENT_REVOKED' });
+    expect(calls).toEqual([['ukit-embedding-probe']]);
+    expect(await fs.readFile(idx('semantic.json'), 'utf8')).toBe(before);
+  });
+
+  it('a gateway/model change mid-run stops the run before the next dispatch', async () => {
+    const e = env();
+    await buildSemanticVectors({ rootDir: root, env: e });
+    await addFiles('k', 2);
+    calls = [];
+    behavior.onCall = (n) => { if (n === 1) e.UKIT_INDEX_EMBED_MODEL = 'other-model'; };
+    await expect(buildSemanticVectors({ rootDir: root, env: e })).rejects.toMatchObject({ code: 'CONFIG_CHANGED' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('a redirecting endpoint is refused (payload never follows the redirect)', async () => {
+    const redirect = http.createServer((req, res) => { res.statusCode = 307; res.setHeader('location', `http://127.0.0.1:${port}/v1/embeddings`); res.end(); });
+    await new Promise((r) => redirect.listen(0, '127.0.0.1', r));
+    try {
+      const e = env({ UKIT_INDEX_EMBED_URL: `http://127.0.0.1:${redirect.address().port}/v1` });
+      await expect(buildSemanticVectors({ rootDir: root, env: e })).rejects.toThrow();
+      expect(calls).toEqual([]);
+    } finally { redirect.closeAllConnections?.(); await new Promise((r) => redirect.close(r)); }
+  });
+
+  it('an intermediate directory replaced by a symlink is skipped; its content is never sent', async () => {
+    await fs.mkdir(path.join(root, 'src', 'sub'), { recursive: true });
+    await write('src/sub/x.js', '// plain\nexport const x = 1;\n');
+    await buildCodeIndex({ rootDir: root });
+    await fs.mkdir(path.join(root, 'private'), { recursive: true });
+    await write('private/x.js', '// PRIVATE_MARKER_42\nexport const x = 1;\n');
+    await fs.rm(path.join(root, 'src', 'sub'), { recursive: true });
+    await fs.symlink(path.join(root, 'private'), path.join(root, 'src', 'sub'));
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    expect(JSON.stringify(calls)).not.toContain('PRIVATE_MARKER_42');
+    expect((await manifest()).order.map(([f]) => f)).not.toContain('src/sub/x.js');
+  });
+
+  it('a recheck marker rewritten while the probe runs survives the no-op cleanup', async () => {
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    await fs.writeFile(idx('embed.recheck'), 'old');
+    calls = [];
+    behavior.onCall = (n) => { if (n === 1) writeFileSync(idx('embed.recheck'), 'newer'); };
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    expect(await fs.readFile(idx('embed.recheck'), 'utf8')).toBe('newer');
+  });
+
+  it('an empty store with no change keeps its generation and sends nothing in the background', async () => {
+    // Synthetic secret-shaped values built at runtime so every descriptor is filtered out.
+    const fake = (c) => ['sk', 'proj', c.repeat(28)].join('-');
+    await write('src/store.js', `// ${fake('A')}\nexport const a = 1;\n`);
+    await write('src/render.js', `// ${fake('B')}\nexport const b = 1;\n`);
+    await fs.rm(path.join(root, 'package.json'));
+    await buildCodeIndex({ rootDir: root });
+    const r1 = await buildSemanticVectors({ rootDir: root, env: env() });
+    expect(r1).toMatchObject({ ok: true, files: 0 });
+    expect(r1.gen).toBeTruthy();
+    calls = [];
+    const r2 = await buildSemanticVectors({ rootDir: root, env: env(), probeUnchanged: false });
+    expect(r2.gen).toBe(r1.gen);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('commit fencing (CAS under the commit lock)', () => {
+  it('a commit lock held by a live committer defers the build: no manifest change, no stray bin, pending marker set', async () => {
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    const before = await fs.readFile(idx('semantic.json'), 'utf8');
+    await addFiles('g', 1);
+    const token = acquireEmbedLock(idx(), SEMANTIC_COMMIT_LOCK);
+    expect(token).toBeTruthy();
+    try {
+      const r = await buildSemanticVectors({ rootDir: root, env: env() });
+      expect(r).toMatchObject({ ok: false, deferred: true });
+    } finally { releaseEmbedLock(idx(), token, SEMANTIC_COMMIT_LOCK); }
+    expect(await fs.readFile(idx('semantic.json'), 'utf8')).toBe(before);
+    expect((await files()).filter((n) => n.endsWith('.bin'))).toEqual([JSON.parse(before).bin]);
+    await expect(fs.access(idx('embed.pending'))).resolves.toBeUndefined();
+    expect(await restoreSemanticGeneration(root)).toMatchObject({ ok: false });
+  });
+
+  it('the commit lock is released after commit and after a deferred commit', async () => {
+    await buildSemanticVectors({ rootDir: root, env: env() });
+    await expect(fs.access(idx(SEMANTIC_COMMIT_LOCK))).rejects.toThrow();
+  });
+});
+

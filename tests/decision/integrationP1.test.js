@@ -125,7 +125,7 @@ describe('P1 route shadow honours request caps without an extra call', () => {
     };
     const receipt = await runRouteDecisionShadow({
       rootDir: process.cwd(), spawnImpl, appendDecisionImpl: async () => {},
-      config: { decisionPlane: { enabled: true, stage: 'shadow' } },
+      config: { decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' } },
       routeSummary: { intent: { kind: 'bugfix' }, execution: { rigor: 'standard' }, nextActionType: 'implement', executionMode: 'direct', measuredTier: 'code' }, routingContext: {},
     });
     expect(sent).toHaveLength(1);
@@ -157,7 +157,7 @@ describe('route shadow labels adapter failures by cause (real child processes)',
       const rows = [];
       await runRouteDecisionShadow({
         rootDir: dir,
-        config: { decisionPlane: { enabled: true, stage: 'shadow' } },
+        config: { decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' } },
         routeSummary: { intent: { kind: 'bugfix' }, execution: { rigor: 'standard' }, nextActionType: 'implement', executionMode: 'direct', measuredTier: 'code' }, routingContext: {},
         timeoutCapMs: 300,
         appendDecisionImpl: async (_root, row) => { rows.push(row); },

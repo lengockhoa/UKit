@@ -438,6 +438,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         requireVerifiedNativeUpdate: true,
       },
       circuitBreaker: { failureThreshold: 3, cooldownMs: 30_000 },
+      // Route shadow is observation-only (no consumer): strictly opt-in, bounded
+      // by a per-day call budget, a hard timeout and a rejection cooldown.
+      routeShadow: { enabled: false, maxPerDay: 20, timeoutMs: 8000, rejectCooldownMs: 600_000 },
       // Per-family stage overrides (preflight, route, capability, verify,
       // resume, learn, …) — absence = 'off'; names are declared by the
       // decision registry, not here.

@@ -41,6 +41,38 @@ describe('no local inference runtime', () => {
     expect(hits).toEqual([]);
   });
 
+  // Zero-local-inference allowlist: every shipped/source file that can open an outbound connection
+  // is listed here with its reason. A new call site fails this test until it is reviewed (remote
+  // gateway only, consent/secret gates applied) and added on purpose.
+  it('outbound network call sites are exactly the reviewed allowlist', () => {
+    const ALLOW = {
+      'src/decision/client.js': 'unic-decision -> configured gateway /v1/chat/completions',
+      'template_project/.claude/ukit/index/unic-decision.mjs': 'installed mirror of the decision client',
+      'src/index/semanticLane.js': 'unic-embedding -> configured gateway /v1/embeddings (consent + secret gates)',
+      'template_project/.claude/ukit/index/lib/semantic-lane.mjs': 'installed mirror of the embedding lane',
+      'src/core/gatewayProbe.js': 'gateway reachability probe (doctor/status)',
+      'scripts/bench/decision-prompt-eval.mjs': 'maintainer eval against the configured gateway',
+      'scripts/measure-decision-gateway.mjs': 'maintainer measurement (not packaged)',
+      'template_project/.claude/skills/canvas-design/scripts/fetch-fonts.mjs': 'skill asset: font download on explicit use',
+      'template_project/.claude/skills/frontend-vue/composables/useRequest.js': 'skill example code for user apps',
+    };
+    const re = /globalThis\.fetch|\bfetch\(|from 'node:(?:https?|net|dgram)'|from '(?:https?|net|undici|axios|node-fetch)'|require\(['"](?:node:)?(?:https?|net)['"]\)/;
+    const found = [];
+    const walk = (dir) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (e.name === 'node_modules' || e.name === '.git' || e.name === '.ukit') continue;
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.(?:m?js|cjs|sh)$/.test(e.name) && p !== SELF && re.test(fs.readFileSync(p, 'utf8'))) found.push(path.relative(ROOT, p).split(path.sep).join('/'));
+      }
+    };
+    for (const d of ['src', 'bin', 'scripts', 'template_project', 'template_user']) {
+      const abs = path.join(ROOT, d);
+      if (fs.existsSync(abs)) walk(abs);
+    }
+    expect(found.sort()).toEqual(Object.keys(ALLOW).sort());
+  });
+
   it('a failing transport yields a typed fallback and only ever sees the configured base URL', async () => {
     const urls = [];
     const transport = async (url) => { urls.push(url); throw new Error('connect ECONNREFUSED'); };

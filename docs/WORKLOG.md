@@ -1,4 +1,23 @@
 # Worklog · 2026-11-27 3.5.30 Sol review convergence. In BAGuide a plan review looped 17 PHẢN BIỆN rounds without a single source edit. Root causes: each round was a fresh full review with no finding ids; findings were rephrased and repeated; Sol asked for implementation at the plan stage; there was no round cap, and the Stop gate said "until ĐỒNG Ý"; Sol could not see owner AskUserQuestion answers; minor items blocked. Fix: finding ledger; mandatory --counter-file counter-review; maxRounds 3 with terminal outcomes; gate hand-back on BLOCKED_WITH_EVIDENCE; convergence rules in the prompts; OWNER ANSWERS; advisor semantic dedupe. Tests: tests/hooks/solReviewConvergence.test.js (29 cases).
+- 2026-11-29 (unreleased) no-retype / no-confirm owner flow. Sol review no longer asks the owner to retype `/ukit:sol-review` or confirm:
+  - plain-words activation on UserPromptSubmit (`naturalSolReviewRequest`; question/mention guards);
+  - automatic bind/re-attach (`attachTask`, `runReview`, edit gate) keeps the ledger; only an owner STOP since activation blocks it;
+  - failed preflight → bounded automatic retry on the next owner turn (`sol-review-retry/`), duplicate delivery runs once (turn marker consumed by skill-router);
+  - generic owner-only Có/Không proposals: `runtime/pending-confirmation.mjs` (one per session, TTL, wrong-task/expired/STOP safe, all engines).
+  - Wiring: sol-review-gate.mjs:30 joined the UserPromptSubmit chain (outer 114) + omp `before_agent_start`. Rule added to core.md/omp overlay and sol-review.md.
+- 2026-11-29 3.5.39 post-release hardening (closure register `docs/pstack/POST_RELEASE_CLOSURE_3539.md`). Fixes:
+  - consent is checked at every outbound embed call (query, build, each batch; revocation → `CONSENT_REVOKED`, no commit);
+  - the semantic query cache is keyed by contract and generation;
+  - gatewayDecision.json writes take a shared lock, preserve the file mode and fix `--scheme`;
+  - CAS commit under `semantic.commit.lock`, with `semantic.prev.<gen>.json` (plus `binSha`) and `restoreSemanticGeneration()` for rollback;
+  - a background refresh of an unchanged tree sends 0 requests (`embed.recheck` covers a vector-size change);
+  - atomic reaper rename, young-lock grace, and the test seams removed;
+  - route shadow off by default;
+  - the lesson instruction is separated, with an untrusted-state rule;
+  - decision eval on the same transport;
+  - 100-case provider failure matrix and an outbound allowlist guard.
+  - Sol rounds 2–3: consent and destination (dims/revision) re-checked just before the manifest rename; live git file set checked per batch (`SCOPE_CHANGED`/`SCOPE_UNVERIFIED`); post-open inode check; untruncated secret scan; rollback needs a matching sha (v1 too); checkpoint CAS under the commit lock; rename-aside recheck clear; locked route-shadow budget. Tests: `semanticLaneRound2` (19); code-reviewer fixes: nested-repo git scope, token-owned route-shadow lock.
+  Retrieval fused R@5 is now 0.958 (was 0.917). Open: context-token A/B not measured; non-macOS not run.
 - 2026-11-29 3.5.38 decision/embedding audit (owner full-audit goal; Sol plan R3 via primary decision, see `.ukit/storage/sol-review/counter-r4.json`). Record: docs/pstack/DECISION_EMBEDDING_AUDIT.md. Gateway file = `~/.ukit/storage/gatewayDecision.json` (no `dewaysDecisions.json` exists). Embedding: per-repo opt-in, secret-content filter, contract-versioned generations with manifest single commit + staging resume, token lock + pending follow-up, auto budget; this repo rebuilt v1→v2 (2,505 files, 77 s; v1 kept as `prev` + backup in `.ukit/storage/sol-review/store-backup-v1/`). Decision: strict `decide` validation; eval `--via-client` 75/75, consistency 1.0, false-auth 0/12, ~2.7k/27 tokens, p95 3.5 s. Config: guarded gateway file writes (exclusive create on ENOENT, else read-compare-write → `changed-concurrently`, never overwrites a concurrent credential edit), `--status` embedding section + `embeddingRepo` (opt-in source, store contract state, no provider call). Final-review fixes: runtimeDecide confidence floor no longer rejects combined answers without confidence; embed lock O_EXCL fallback on volumes without hard links + reaper mutex; static contract check before query fetch; v1 stores never rank; `ignoredFields` count + mixed/duplicate combined → `duplicate-answer`. Sol final round 3 → PRIMARY_DECISION (`counter-final-r4.json`). No local inference (guard test). Principles: UNIC_DECISION_SPEC §23 + PROJECT_IMPORTANT pointer. Open (P2/P3): route-shadow unconsumed questions, Codex blocking shadow, inherited `default` stage for learn/review/workflow, 2/24 retrieval misses. NOT_TESTED: live outage, non-macOS.
 - 2026-11-29 3.5.38 embedding lane: endpoint `unic-embedding` now returns 1024 dims (qwen3-embedding-0.6b) while the store held 1536 → rebuild failed and queries silently fell back. Build now probes `sourceDims` and rebuilds on change; `spawnBackgroundEmbed` (install + git-hook refresh, detached, lock+log, `UKIT_INDEX_EMBED_AUTO=0` off) so the shell-profile env var is the only setup. Endpoint falls back to the explicit unic-decision gateway (live: openai.unicjsc.com serves unic-embedding 1024 with the decision key). Tests: tests/index/semanticLaneRebuild.test.js (9), semanticLaneGateway.test.js (10).
 - 2026-11-29 3.5.38 `/ukit:sol-review` self-review, 10 bugs + extras fixed in runtime/gate: B1 sensitive tracked files leaked from a subdir projectRoot (`:(top,exclude,literal)`, `--no-relative`, rename pairs, repo+project-relative policy, failed listing withholds patch); B2 more secret names (`id_ed25519/ecdsa/dsa`, `.pfx`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`; `.pub` kept); B3 `redactReason` picks the specific error line over the Codex banner and redacts quoted/Authorization values; B4 unborn repo diffs vs the repo's empty tree, broken HEAD shows a marker; B5 state lock never steals from a live holder (pid/host/token, rename-aside steal + release, bounded wait `SOL_LOCK_TIMEOUT`); B6 typed config numbers + effort passed as TOML string; B7 gate releases its claim on the post-preflight goal block; B8 BOM-tolerant plan/counter files; B9 `--key=value`; B10 relative `model_catalog_json` under CODEX_HOME; extra: Stop gate no longer demands counters for an approved phase. Tests: tests/hooks/solReviewBugfix.test.js (19 cases).
@@ -561,24 +580,6 @@ so no non-header line of a moved entry exists in both files.
   - bug-fix merge pass + completion predicate (repro-before/after + root cause required; unreproducible→INCONCLUSIVE)
 - Pushed to main through 41d38392. Mirrors synced (267 targets clean).
 
-## 2026-09-28 — C85 playbook backlog P3 implementation (BL-013..BL-018)
-
-- Cycle C85: 7 tasks (BL-013..018 + user-reported advisory fix TASK-019), all approved, 2 fix rounds. Product code shipped:
-  - Bounded session-history extractor (routeFingerprint/sameSymptomReask counters, route state + decisions.tsv)
-  - Verification-map table + two consumers (verification-guard, stop-coordinator evaluateCompletion, doctor recipe check)
-  - Review decision policy evaluator (finish/run-targeted-check/inconclusive/escalate/independent-review via ledger fixtures)
-  - Adaptive cross-check depth matrix (resolveCrossCheckDepth consumed by fix-loop escalation)
-  - Decision-plane shadow on hook path (routeFingerprint+targetFile prompt bindings, families config)
-  - Fix-loop escalation to deeper lane (fingerprint-scoped same-loop join, blocked terminal, routefp-v3)
-  - Advisory routing fix: consultShape + verbScanText + conjunction-bounded clause strips across all four twins — consult/no-change turns never mint write-evidence; imperatives and polite-edit-orders keep mutating lanes
-- Pushed to main through 7ebe3fd3. Mirrors clean (272 targets).
-
-## 2026-09-28 — Cycle C87 complete (BL-027..BL-033) — BACKLOG CLOSED
-
-- 7 playbooks/entries: autonomous-run, architecture-decision, migration, release (maintainer lane, FR-004 core-test chain), prototype (+wiredShipAsk signal), RCC-01 release-cluster contract, evidence-gated Agent-VM `ukit vm run` live promotion.
-- Consolidation: registry lane alignment ARCH 8/10/14, 5 manifest seeds (19 items), install/userLayer/userManifest fallout synced.
-- 7/7 approved (4 minor), 0 fix rounds. Archived archive/cycle-87/. BL-013..BL-033 done — playbook backlog closed.
-
 ## 2026-09-29 — Cycle C93 complete (residual hardening)
 
 - TASK-C93-001: `ukit doctor` corrupt `install.json` → typed InstallMetadataError instead of raw SyntaxError (108 tests).
@@ -586,9 +587,6 @@ so no non-header line of a moved entry exists in both files.
 - TASK-C93-003: removed provably dead `recovery.js` cancelled-branch (Number.isInteger guard ⊃ 'cancelled' impossible); 3 characterization tests.
 - Planner dropped two audit residuals already fixed in source (route-cache riskFloor whitelist, unguarded parser set) — verified fresh, no delta. SO-008/009 + GO criteria remain evidence-gated (TASK-C89-007 runs 8<9).
 - 3/3 approved_minor (unic/bao-opus). Archived archive/cycle-93/.
-
-## 2026-10-10 — Handoff final closure
-- Negated-list mutationOrder fix, omp `parentSession` inheritance in the create guard, non-gated no-write advisory; regression tests added. Live E2E partial (see `docs/analysis/HANDOFF-ROOT-CAUSE-AUDIT.md` §17). Not committed/published.
 
 ## 2026-10-11 — OMP project-level compaction (90K start) with ownership-safe lifecycle
 - `.omp/config.yml` ships `compaction` {enabled, thresholdTokens=min(90000, autoCompactWindow), midTurnEnabled, keepRecentTokens 20000}; keys verified against omp 18.8.9 via extracted source + no-LLM harness (no live compaction fired, no token saving measured).

@@ -368,6 +368,9 @@ Owner-mandated 2026-11-29. This section is the single canonical home for these p
 
 ### Embedding principles
 - **Remote inference only** (see the inference boundary above). Sending a repository's content requires per-repo opt-in. Gateway configuration alone is not consent.
+- **Consent at every outbound call.** Query and build paths check consent immediately before each request, and the build re-checks before every batch. Revocation stops sending, commits nothing and never retries. A legacy store is not consent, consent never carries across projects, and embedding is never auto-enabled.
+- **Zero-request refresh.** A background refresh of an unchanged tree under the same contract sends no request. A changed endpoint vector size seen at query time leaves a recheck marker, so the next refresh probes.
+- **Outbound allowlist.** Only the files pinned in `tests/audit/noLocalInference.test.js` may perform network calls. Adding one requires a reason in that test.
 - **Incremental indexing; embed once, reuse when valid.** Vectors are keyed by content hash under one embedding contract (endpoint, model alias, dimensions, descriptor/quantization version, optional `UKIT_EMBEDDING_REVISION`). Unchanged files are never re-embedded.
 - **Model-aware vector storage.** A contract change starts a new generation. Vectors from different contracts are never mixed, even when the dimensions match. The manifest rename is the single commit point, and the previous generation is kept for rollback.
 - **Cache with correct invalidation.** A query against a store with a different contract returns no semantic result and falls back to the lexical lane.

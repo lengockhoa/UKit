@@ -154,6 +154,12 @@
       "failureThreshold": 3,
       "cooldownMs": 30000
     },
+    "routeShadow": {
+      "enabled": false,
+      "maxPerDay": 20,
+      "timeoutMs": 8000,
+      "rejectCooldownMs": 600000
+    },
     "families": {}
   },
   "modelRoles": {

@@ -4,13 +4,13 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { ensureGatewayDecisionFile, runDecision, gatewayHooks } from '../../src/cli/commands/decision.js';
+import { ensureGatewayDecisionFile, runDecision, acquireGatewayLock } from '../../src/cli/commands/decision.js';
 
 let home;
 const file = () => path.join(home, '.ukit', 'storage', 'gatewayDecision.json');
 const read = async () => JSON.parse(await fs.readFile(file(), 'utf8'));
 beforeEach(async () => { home = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-gwensure-')); });
-afterEach(async () => { gatewayHooks.beforeWrite = null; await fs.rm(home, { recursive: true, force: true }); });
+afterEach(async () => { await fs.rm(home, { recursive: true, force: true }); });
 
 describe('ensureGatewayDecisionFile', () => {
   it('creates the full template when the file is missing', async () => {
@@ -102,17 +102,17 @@ describe('ensureGatewayDecisionFile', () => {
     expect(await read()).toEqual(j);
   });
 
-  it('a credential edited between read and write is not overwritten', async () => {
+  it('a credential edited between read and write is not overwritten; the fill re-merges once', async () => {
     await seed(JSON.stringify({ UKIT_DECISION_API_KEY: 'old' }));
-    gatewayHooks.beforeWrite = () => fs.writeFile(file(), JSON.stringify({ UKIT_DECISION_API_KEY: 'user-new' }));
-    expect(await ensureGatewayDecisionFile({ homeDir: home })).toEqual({ changed: false, reason: 'changed-concurrently' });
-    expect(await read()).toEqual({ UKIT_DECISION_API_KEY: 'user-new' });
+    const beforeWrite = () => fs.writeFile(file(), JSON.stringify({ UKIT_DECISION_API_KEY: 'user-new' }));
+    expect((await ensureGatewayDecisionFile({ homeDir: home, beforeWrite })).changed).toBe(true);
+    expect(await read()).toMatchObject({ UKIT_DECISION_API_KEY: 'user-new', UKIT_EMBEDDING_DIMENSION: 1024 });
   });
 
-  it('a file that appears after ENOENT is never overwritten', async () => {
-    gatewayHooks.beforeWrite = () => seed(JSON.stringify({ UKIT_DECISION_API_KEY: 'appeared' }));
-    expect(await ensureGatewayDecisionFile({ homeDir: home })).toEqual({ changed: false, reason: 'changed-concurrently' });
-    expect(await read()).toEqual({ UKIT_DECISION_API_KEY: 'appeared' });
+  it('a file that appears after ENOENT is never overwritten (its values win the re-merge)', async () => {
+    const beforeWrite = () => seed(JSON.stringify({ UKIT_DECISION_API_KEY: 'appeared', custom: 1 }));
+    await ensureGatewayDecisionFile({ homeDir: home, beforeWrite });
+    expect(await read()).toMatchObject({ UKIT_DECISION_API_KEY: 'appeared', custom: 1 });
   });
 
   it('a file holding only the legacy key is migrated without losing the value', async () => {
@@ -124,7 +124,7 @@ describe('ensureGatewayDecisionFile', () => {
   });
 
   describe('--set path', () => {
-    const quiet = async (argv) => { const l = console.log; const e = console.error; console.log = () => {}; console.error = () => {}; try { await runDecision({ projectRoot: home, argv, homeDir: home }); } finally { console.log = l; console.error = e; } };
+    const quiet = async (argv, beforeWrite = null) => { const l = console.log; const e = console.error; console.log = () => {}; console.error = () => {}; try { await runDecision({ projectRoot: home, argv, homeDir: home, beforeWrite }); } finally { console.log = l; console.error = e; } };
     it('writes key + migrates the legacy key', async () => {
       await seed(JSON.stringify({ UKIT_ENBEDDING_DIMENSION: 512 }));
       await quiet(['--key', 'abc']);
@@ -133,14 +133,12 @@ describe('ensureGatewayDecisionFile', () => {
     });
     it('concurrent edit between read and write is not overwritten; creation never replaces an appeared file', async () => {
       await seed(JSON.stringify({ UKIT_DECISION_API_KEY: 'old' }));
-      gatewayHooks.beforeWrite = () => fs.writeFile(file(), JSON.stringify({ UKIT_DECISION_API_KEY: 'user-new' }));
       process.exitCode = 0;
-      await quiet(['--key', 'mine']);
+      await quiet(['--key', 'mine'], () => fs.writeFile(file(), JSON.stringify({ UKIT_DECISION_API_KEY: 'user-new' })));
       expect(process.exitCode).toBe(1); process.exitCode = 0;
       expect(await read()).toEqual({ UKIT_DECISION_API_KEY: 'user-new' });
       await fs.rm(file());
-      gatewayHooks.beforeWrite = () => seed(JSON.stringify({ UKIT_DECISION_API_KEY: 'appeared' }));
-      await quiet(['--key', 'mine']);
+      await quiet(['--key', 'mine'], () => seed(JSON.stringify({ UKIT_DECISION_API_KEY: 'appeared' })));
       process.exitCode = 0;
       expect(await read()).toEqual({ UKIT_DECISION_API_KEY: 'appeared' });
     });

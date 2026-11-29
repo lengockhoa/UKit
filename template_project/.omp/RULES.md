@@ -34,7 +34,7 @@ files before widening further. These node scripts work unchanged under omp. Full
 
 Skills live in `.claude/skills/`, read by omp through its `claude` discovery provider — no mirror under
 `.omp/`. On any non-trivial task — and again after the first tool calls reveal the real work — read the
-matching `SKILL.md` without being asked. Users never name skills. Playbooks (no command): a routed `<ukit-playbook>`/`playbook:` → copy its numbered steps as first todos (`skip:`/`n/a: <reason>`, never drop), end with its **Reply**; none or candidates → pick by intent from `~/.ukit/playbooks/` (bug-fix, small-feature, feature-implementation, refactor, investigation, performance, migration, verification, release, session-pickup) and read it.
+matching `SKILL.md` without being asked. Users never name skills. Never make the owner retype a slash command, copy a path or type a fixed phrase: inside the given scope decide and continue (Recommended option); ask Có/Không only for decisions outside it. Playbooks (no command): a routed `<ukit-playbook>`/`playbook:` → copy its numbered steps as first todos (`skip:`/`n/a: <reason>`, never drop), end with its **Reply**; none or candidates → pick by intent from `~/.ukit/playbooks/` (bug-fix, small-feature, feature-implementation, refactor, investigation, performance, migration, verification, release, session-pickup) and read it.
 
 ## 6. Delegate to bind a model tier
 

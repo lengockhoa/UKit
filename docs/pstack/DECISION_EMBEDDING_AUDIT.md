@@ -44,8 +44,8 @@ Both send one `decide` tool whose required fields are the decision keys. The ans
 
 | Site | Path | Consumed? | Deterministic first | Fallback | Loop guard |
 |---|---|---|---|---|---|
-| A route shadow (Claude hook) | `skill-router.sh fireRouteDecisionShadow` → detached `route-task.mjs --decision-shadow` | No, writes telemetry only | Route is fully deterministic | none needed | 10-min identical-prompt debounce; persisted circuit; only questions with a deterministic baseline are sent (2–3 instead of 8) |
-| B route shadow (Codex helper) | `route-task.mjs` inline `spawnSync`, ≤4 s | No | yes | none | same circuit |
+| A route shadow (Claude hook) | `skill-router.sh fireRouteDecisionShadow` → detached `route-task.mjs --decision-shadow` | No, writes telemetry only | Route is fully deterministic | none needed | **OFF by default**: no child is spawned unless `decisionPlane.routeShadow.enabled: true`; then per-day budget (`maxPerDay`, 20), hard SIGKILL timeout (`timeoutMs`, ≤8000), rejection cooldown (`rejectCooldownMs`, 10 min), debounce, persisted circuit, baseline-comparable questions only |
+| B route shadow (Codex helper) | `route-task.mjs` inline `spawnSync` | No | yes | none | **Skipped by default** (never blocks the prompt); runs inline only with `routeShadow.enabled` AND `routeShadow.inline`; same budget/cooldown/circuit |
 | C `ukit index route` preflight | `taskRouting.js` → `shadow.js runShadowDecisions` | At stage `default` | `buildFallbackPreflight` | deterministic bundle | per-client breaker |
 | D fix-loop escalation | `taskRouting.js`, `route-task.mjs askUnicDecisionBatch` | Yes | Only after `fixLoopCount ≥ 2` | `tier-bump` | threshold plus cap at `smart` |
 | E role advice | `applyRoleAdviceConsult` | Suggest-only | yes | none | off by default |
@@ -240,3 +240,48 @@ node scripts/bench/embed-retrieval-eval.mjs [--split holdout]
 npx vitest run tests/index/semanticLane tests/index/embedLock tests/index/embedPrecedence \
   tests/decision tests/cli/gatewayDecisionEnsure tests/audit tests/hooks/solReviewBugfix
 ```
+
+
+## 9. Wasted-call controls (route shadow) and stage defaults
+
+| Decision stage / family | Calls the model by default? | Stage source | Inherits global `decisionPlane.stage`? | Test |
+|---|---|---|---|---|
+| route shadow (`routeShadow`) | No (opt-in key, default `enabled:false`) | `decisionPlane.routeShadow.*` | n/a — separate opt-in, still requires stage != off | `tests/decision/routeShadowBudget.test.js` |
+| `learn` (lesson class) | No: `resolveLessonStage` reads only `families.learn.stage`, absent = off (deliberately not inherited) | `decisionPlane.families.learn.stage` | No | same |
+| `review` verdict | Yes at stage default, only when a review runs (rule verdict first) | `families.review.stage` → global | Yes; `enabled:false` kills it | same |
+| `workflow` (sidecar) | Yes at stage default, on demand only | `families.workflow.stage` → global | Yes; `enabled:false` kills it | same |
+
+`endpoint-rejected` / `auth-rejected` / `gateway-error` results from the shadow start a bounded cooldown (`routeShadow.rejectCooldownMs`, default 10 min, state in `.ukit/storage/cache/route-shadow-guard.json`), so a misconfigured endpoint is not retried per prompt (R9 and R12 closed for the shadow path; the generic client breaker still counts only transport failures).
+
+## 10. 3.5.39 follow-up (post-release hardening)
+
+Full closure register: [POST_RELEASE_CLOSURE_3539.md](POST_RELEASE_CLOSURE_3539.md).
+
+**Generation lifecycle**
+1. Build — staging file plus checkpoint.
+2. Validate — contract and vector size.
+3. Commit — CAS under `semantic.commit.lock`: re-read the generation, write the bin (with `binSha`), write `semantic.prev.<gen>.json`, then rename the manifest (`prevManifest` names the prev file).
+4. Activate — a query ranks only on a contract match.
+5. Retire — remove bins other than the current and previous generation.
+
+**Rollback types**
+- Data: `restoreSemanticGeneration(root)`. No provider call; refuses a damaged previous generation.
+- Config: revert the gateway values. The store ranks only on a contract match.
+- App: install the previous npm version. Store format v2 is unchanged.
+
+**Locks**
+- A dead mutex is cleared by atomic rename. A lock that cannot be parsed and is younger than 5 s counts as held.
+- Volumes without hard links use the `O_EXCL` fallback.
+- NFS/SMB rename atomicity is not claimed.
+
+**gatewayDecision.json**
+- Every UKit writer takes a shared lock, re-reads and compares, then does an fsynced rename that keeps the file mode.
+- A lock held by a live pid is never taken over, however old; age alone counts only for an unreadable lock.
+- Residual: an editor outside UKit that writes inside the locked compare→rename window is not detected.
+
+**Measured**
+- Fused retrieval: R@1 0.583, R@5 0.958, MRR 0.734 (was R@5 0.917). 1/24 misses, on a VI docs holdout query.
+- Lexical retrieval: R@5 0.833.
+- A background refresh of an unchanged tree sends 0 requests.
+- Route shadow: 2 → 0 calls per prompt.
+- Context-token A/B: not measured.

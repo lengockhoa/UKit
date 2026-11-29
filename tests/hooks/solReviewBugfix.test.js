@@ -267,7 +267,7 @@ describe('B7 gate / B8 BOM / mirrors', () => {
       projectRoot: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp, UKIT_HOOK_CHAIN_RUNNER: '1' },
       payload: { hook_event_name: 'UserPromptExpansion', expansion_type: 'slash_command', command_name: 'ukit:sol-review', command_args: '', session_id: SID },
     });
-    expect(r.code).toBe(2); expect(JSON.parse(r.stdout).reason).toContain('Cần mục tiêu');
+    expect(r.code).toBe(2); expect(JSON.parse(r.stdout).reason).toContain('chưa có mục tiêu');
     expect(fs.existsSync(route)).toBe(false); // the fake probe ran and removed the route
     expect(sol.readSolState(tmp, SID)).toBeNull();
     const sdir = path.join(tmp, '.ukit/storage/sol-review');

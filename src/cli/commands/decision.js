@@ -17,7 +17,10 @@
 //   ukit decision --key <k>           update key only (keeps stored baseUrl)
 //   ukit decision --clear             reset fields to template defaults
 //
-// Writes are atomic-ish (tmp + rename); unknown keys are preserved verbatim.
+// Writes: every UKit writer (install/update fill, --set/--clear/--set-unic) holds one shared lock
+// (gatewayDecision.json.lock, exclusive create + dead-pid/age takeover), re-reads and compares to
+// what it read before (an external edit -> nothing written), then writes an fsynced tmp file with
+// the existing file mode and renames it into place. Unknown keys are preserved verbatim.
 
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -45,7 +48,15 @@ const LEGACY_KEYS = { UKIT_ENBEDDING_MODEL: 'UKIT_EMBEDDING_MODEL', UKIT_ENBEDDI
 
 // Install/update: make sure ~/.ukit/storage/gatewayDecision.json carries every template key.
 // Existing values are kept; only missing keys get their default. Never throws.
-export async function ensureGatewayDecisionFile({ homeDir = os.homedir() } = {}) {
+export async function ensureGatewayDecisionFile({ homeDir = os.homedir(), beforeWrite = null } = {}) {
+  // The fill is an idempotent merge: when another writer changed the file between our read and
+  // the locked compare, re-read and merge once more (bounded; never a loop).
+  const first = await ensureOnce(homeDir, beforeWrite);
+  if (first.reason !== 'changed-concurrently') return first;
+  return ensureOnce(homeDir, null);
+}
+
+async function ensureOnce(homeDir, beforeWrite) {
   const filePath = path.join(homeDir, GATEWAY_FILE);
   try {
     let raw = null;
@@ -69,7 +80,7 @@ export async function ensureGatewayDecisionFile({ homeDir = os.homedir() } = {})
     const next = JSON.stringify(ordered, null, 2) + '\n';
     if (next === raw) return { changed: false, added };
     // Concurrent writer guard: skip this fill rather than overwrite a parallel edit.
-    const res = await guardedWrite(filePath, raw, ordered);
+    const res = await guardedWrite(filePath, raw, ordered, { beforeWrite });
     if (res !== 'written') return { changed: false, reason: res };
     return { changed: true, added };
   } catch (error) {
@@ -129,23 +140,65 @@ async function readGatewayFile(filePath) {
   }
 }
 
-async function writeGatewayFile(filePath, json) {
+// fsynced tmp file (never left behind on failure). mode: the existing file's mode, else 0600.
+async function writeTmp(filePath, json, mode = 0o600) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
-  await fs.writeFile(tmp, JSON.stringify(json, null, 2) + '\n', { mode: 0o600 });
-  await fs.rename(tmp, filePath);
+  try {
+    const fh = await fs.open(tmp, 'wx', mode);
+    try { await fh.writeFile(JSON.stringify(json, null, 2) + '\n'); await fh.chmod(mode); await fh.sync(); } finally { await fh.close(); }
+    return tmp;
+  } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e; }
+}
+
+async function writeGatewayFile(filePath, json, mode) {
+  const tmp = await writeTmp(filePath, json, mode);
+  try { await fs.rename(tmp, filePath); } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e; }
 }
 
 // Create-only write: never replaces a file that appeared after we saw ENOENT. Returns false on EEXIST.
 async function createGatewayFile(filePath, json) {
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
-  await fs.writeFile(tmp, JSON.stringify(json, null, 2) + '\n', { mode: 0o600 });
+  const tmp = await writeTmp(filePath, json);
   try { await fs.link(tmp, filePath); return true; } catch (e) { if (e?.code === 'EEXIST') return false; throw e; } finally { await fs.rm(tmp, { force: true }).catch(() => {}); }
 }
 
-// Test seam: runs between the read and the guarded write.
-export const gatewayHooks = { beforeWrite: null };
+// Shared writer lock for gatewayDecision.json. A live holder is waited for (bounded); a dead pid
+// or a lock older than LOCK_STALE_MS is taken over by an atomic rename. Returns a release fn or
+// null (busy -> caller reports 'locked', nothing written).
+const LOCK_STALE_MS = 30_000;
+const pidAlive = (pid) => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+export async function acquireGatewayLock(filePath, { waitMs = 2000, pollMs = 25 } = {}) {
+  const lockPath = `${filePath}.lock`;
+  const token = `${process.pid}-${Math.random().toString(16).slice(2)}`;
+  const body = JSON.stringify({ pid: process.pid, token, at: Date.now() });
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    try {
+      const fh = await fs.open(lockPath, 'wx', 0o600);
+      try { await fh.writeFile(body); } finally { await fh.close(); }
+      break;
+    } catch (e) {
+      if (e?.code !== 'EEXIST') throw e;
+    }
+    let held = null; let age = 0;
+    try { held = JSON.parse(await fs.readFile(lockPath, 'utf8')); } catch { /* empty = mid-create */ }
+    try { age = Date.now() - (await fs.stat(lockPath)).mtimeMs; } catch { continue; } // vanished: retry now
+    // A live holder is never taken over, however old its lock (a writer that lost its lock could
+    // otherwise still rename over a newer commit); age alone counts only for an unreadable lock.
+    if (held ? !pidAlive(held.pid) : age > LOCK_STALE_MS) {
+      // Takeover: move the stale lock aside (only one taker wins the rename), then retry create.
+      const grave = `${lockPath}.stale-${token}`;
+      try { await fs.rename(lockPath, grave); await fs.rm(grave, { force: true }); } catch { /* another taker won */ }
+      continue;
+    }
+    if (Date.now() >= deadline) return null;
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+  return async () => {
+    try { if (JSON.parse(await fs.readFile(lockPath, 'utf8')).token === token) await fs.rm(lockPath, { force: true }); } catch { /* gone */ }
+  };
+}
 
 // Migrates misspelled keys in place (see LEGACY_KEYS).
 function migrateLegacy(out) {
@@ -159,17 +212,26 @@ function migrateLegacy(out) {
   }
 }
 
-// Guarded write: `raw` is what the caller read (null = ENOENT). Skips when the file changed since.
-async function guardedWrite(filePath, raw, out) {
-  await gatewayHooks.beforeWrite?.(filePath);
-  if (raw === null) return (await createGatewayFile(filePath, out)) ? 'written' : 'changed-concurrently';
-  let current = null;
-  try { current = await fs.readFile(filePath, 'utf8'); } catch (err) {
-    return err?.code === 'ENOENT' ? 'changed-concurrently' : 'unreadable';
+// Guarded write: `raw` is what the caller read (null = ENOENT). Under the shared lock the file is
+// re-read and compared; any change since the caller's read -> nothing written. `beforeWrite` is an
+// injected test barrier (runs after the lock is taken, before the re-read).
+async function guardedWrite(filePath, raw, out, { beforeWrite = null, lockWaitMs } = {}) {
+  const release = await acquireGatewayLock(filePath, lockWaitMs === undefined ? {} : { waitMs: lockWaitMs });
+  if (!release) return 'locked';
+  try {
+    await beforeWrite?.(filePath);
+    if (raw === null) return (await createGatewayFile(filePath, out)) ? 'written' : 'changed-concurrently';
+    let current = null;
+    let mode = 0o600;
+    try { current = await fs.readFile(filePath, 'utf8'); mode = (await fs.stat(filePath)).mode & 0o777; } catch (err) {
+      return err?.code === 'ENOENT' ? 'changed-concurrently' : 'unreadable';
+    }
+    if (current !== raw) return 'changed-concurrently';
+    await writeGatewayFile(filePath, out, mode);
+    return 'written';
+  } finally {
+    await release();
   }
-  if (current !== raw) return 'changed-concurrently';
-  await writeGatewayFile(filePath, out);
-  return 'written';
 }
 
 function redact(value) {
@@ -181,21 +243,29 @@ const nonEmpty = (v) => (typeof v === 'number' && Number.isFinite(v)) || (typeof
 
 // Where an embedding field comes from: env name(s) > gatewayDecision.json (incl.
 // the UKIT_ENBEDDING_* misspelling) > default. Sources only — never values of secrets.
-function fieldSource(env, file, envNames, fileKey) {
-  if (envNames.some((n) => nonEmpty(env[n]))) return 'env';
-  if (nonEmpty(file?.[fileKey]) || nonEmpty(file?.[fileKey.replace('EMBEDDING', 'ENBEDDING')])) return 'gatewayDecision.json';
+// `valid` mirrors the runtime parse: a value the runtime ignores (e.g. dimension 'abc') is reported
+// as 'default (invalid <source> value ignored)', never as its source.
+function fieldSource(env, file, envNames, fileKey, valid = () => true) {
+  const fromEnv = envNames.find((n) => nonEmpty(env[n]));
+  const fileVal = nonEmpty(file?.[fileKey]) ? file[fileKey] : file?.[fileKey.replace('EMBEDDING', 'ENBEDDING')];
+  // The runtime takes the first non-empty value (env, then file) and parses only that one.
+  if (fromEnv) return valid(env[fromEnv]) ? 'env' : 'default (invalid env value ignored)';
+  if (nonEmpty(fileVal)) return valid(fileVal) ? 'gatewayDecision.json' : 'default (invalid gatewayDecision.json value ignored)';
   return 'default';
 }
+const validDimension = (v) => { const n = Number.parseInt(String(v), 10); return Number.isInteger(n) && n > 0; };
 
 function embeddingStatus(homeDir, file) {
   const env = { ...process.env, HOME: homeDir, USERPROFILE: homeDir };
   const state = embedConfigState(env);
   const cfg = state.cfg;
   return {
-    model: cfg?.model ?? embedConfig({ ...env, UKIT_INDEX_EMBED_URL: '' , UKIT_DECISION_API_KEY: 'x' })?.model ?? null,
+    // Lane off: model/dimension are still resolved for display through an env-URL probe config
+    // (no key, never used for a request).
+    model: cfg?.model ?? embedConfig({ ...env, UKIT_INDEX_EMBED_URL: 'http://status.invalid' })?.model ?? null,
     modelSource: fieldSource(env, file, ['UKIT_INDEX_EMBED_MODEL', 'UKIT_EMBEDDING_MODEL'], 'UKIT_EMBEDDING_MODEL'),
-    dimension: cfg?.dims ?? embedConfig({ ...env, UKIT_INDEX_EMBED_URL: '', UKIT_DECISION_API_KEY: 'x' })?.dims ?? null,
-    dimensionSource: fieldSource(env, file, ['UKIT_EMBEDDING_DIMENSION'], 'UKIT_EMBEDDING_DIMENSION'),
+    dimension: cfg?.dims ?? embedConfig({ ...env, UKIT_INDEX_EMBED_URL: 'http://status.invalid' })?.dims ?? null,
+    dimensionSource: fieldSource(env, file, ['UKIT_EMBEDDING_DIMENSION'], 'UKIT_EMBEDDING_DIMENSION', validDimension),
     endpointSource: cfg ? (cfg.source === 'env' ? 'env URL' : 'decision-gateway') : (state.state === 'unpaired' ? `unpaired: ${state.reason}` : 'off'),
     ...(state.state === 'unpaired' ? { unpaired: state.reason } : {}),
     keyConfigured: Boolean(cfg?.key),
@@ -217,7 +287,7 @@ async function printStatus(projectRoot, homeDir = os.homedir()) {
   }, null, 2));
 }
 
-export async function runDecision({ projectRoot, argv, homeDir = os.homedir() }) {
+export async function runDecision({ projectRoot, argv, homeDir = os.homedir(), beforeWrite = null }) {
   if (argv.some((a) => HELP_FLAGS.has(a))) {
     printUsage();
     return;
@@ -237,7 +307,7 @@ export async function runDecision({ projectRoot, argv, homeDir = os.homedir() })
 
   const filePath = path.join(homeDir, GATEWAY_FILE);
 
-  if (args.status || (!args.baseUrl && !args.key && !args.setUnic && !args.clear)) {
+  if (args.status || (!args.baseUrl && !args.key && !args.scheme && !args.setUnic && !args.clear)) {
     await printStatus(projectRoot, homeDir);
     return;
   }
@@ -250,9 +320,10 @@ export async function runDecision({ projectRoot, argv, homeDir = os.homedir() })
   }
   migrateLegacy(json);
   const save = async (out) => {
-    const res = await guardedWrite(filePath, raw, out);
+    const res = await guardedWrite(filePath, raw, out, { beforeWrite });
     if (res === 'written') return true;
-    console.error(`gatewayDecision.json ${res === 'changed-concurrently' ? 'changed while updating; nothing written, rerun the command' : 'could not be read'}`);
+    const why = { 'changed-concurrently': 'changed while updating; nothing written, rerun the command', locked: 'is being updated by another ukit process; nothing written, rerun the command' }[res] ?? 'could not be read';
+    console.error(`gatewayDecision.json ${why}`);
     process.exitCode = 1;
     return false;
   };

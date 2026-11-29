@@ -1,5 +1,5 @@
 ---
-description: "Owner-only: run the current task with Sol (Codex, read-only) reviewing the plan and the final diff. Claude Code only."
+description: "Owner-activated (this command or plain words like \"cho Sol review\"): run the current task with Sol (Codex, read-only) reviewing the plan and the final diff. Claude Code only."
 argument-hint: "<goal> (empty = attach to the live task)"
 disable-model-invocation: true
 ---
@@ -8,15 +8,19 @@ disable-model-invocation: true
 **Role: ORCHESTRATOR (main session, whatever model the owner chose)**
 **Implementer: `feature-implementer` (Sonnet, unic-code)** · **Reviewer: Sol via `codex exec --sandbox read-only`** (alias `solReview.reviewerModel`, default `unic-sol`)
 
-Only the owner typing this command activates the mode. Preflight already ran in the `UserPromptExpansion` hook before this text reached you: if you see this, the Codex CLI, its login, the reviewer alias, and the gateway probe all passed (the main-session model is never restricted), and the mode is bound to this task (`.ukit/storage/sol-review/<session>.json`). Other hosts (omp, Codex): this command is Claude-Code-only — say so and handle the request through the normal UKit flow.
+Only the owner activates the mode — with this command or in plain words ("cho Sol review …", "nhờ Sol phản biện …", "review với Sol"); both run the same preflight. Preflight already ran in the `UserPromptExpansion` hook before this text reached you: if you see this, the Codex CLI, its login, the reviewer alias, and the gateway probe all passed (the main-session model is never restricted), and the mode is bound to this task (`.ukit/storage/sol-review/<session>.json`). Other hosts (omp, Codex): this command is Claude-Code-only — say so and handle the request through the normal UKit flow.
 
 Goal: $ARGUMENTS
+
+## No retyping, no confirmation (owner policy)
+- After activation UKit keeps the mode attached by itself: a new task id for the same goal, a compact/resume or an unbound activation is re-attached/bound automatically to the live task (same ledger, plan and findings). Only an owner STOP since the activation prevents it.
+- A failed preflight is reported with its cause and retried automatically on the owner's next turn. Never tell the owner to retype `/ukit:sol-review`, copy a path or type a fixed phrase; never ask Có/Không for a Sol round.
 
 ## Goals accumulate (never dropped)
 - Typing `/ukit:sol-review <goal>` again while the previous Sol task is still open (not cancelled, final not ĐẠT) starts a new Sol task that **carries every earlier goal forward**; a host `/goal <condition>` set on top of an open Sol task joins the same list. `sol-review.mjs status` shows the list.
 - Plan and final review receive the list as `OWNER GOALS FOR THIS SOL TASK`; ĐỒNG Ý / ĐẠT require that **every** goal is covered — your plan must address all of them, and the task is done only when all are met (plus the host `/goal` check, which runs separately).
 - A new host `/goal` replaces the previous host goal (the host keeps one); `/ukit:sol-review` goals are never replaced by it. A host goal added after the plan was approved is checked at the final review (re-plan if it changes scope).
-- To drop earlier goals, cancel first (`sol-review.mjs cancel`) and then type the new command. A STOP during activation also discards that activation; a later STOP does not cancel the Sol task, so its goals still carry (cancel to drop them). `/goal clear` is applied only when its text reaches UKit's prompt hook (best effort).
+- To drop earlier goals, cancel first (`sol-review.mjs cancel`), then start the new goal (command or plain words). A STOP during activation also discards that activation; a later STOP does not cancel the Sol task, so its goals still carry (cancel to drop them). `/goal clear` is applied only when its text reaches UKit's prompt hook (best effort).
 
 ## Protocol (in order — the Stop gate enforces 2 and 5)
 1. **Plan.** Read what you need, then write the plan to `.ukit/storage/sol-review/plan-<short>.md` (scope, files, approach, tests, risks). An existing diff in the worktree is part of the input; the runner sends it automatically.
@@ -37,7 +41,7 @@ Goal: $ARGUMENTS
 Outside this owner-activated mode, Sol is also the primary agent's continuous cross-checker on every host with the Codex CLI (Claude Code, Codex, omp): `node .claude/ukit/runtime/sol-review.mjs advise --stage <stage> --question "<q>"`. Sol reads the user's own prompts from the mission journal, the project rules, task state, the diff and prior findings, and answers advice/minor/concern/critical items (or a one-line "on-track"). It is read-only, advisory and never approval; plan/final reviews of this mode also receive the user's prompts. Details: the "Sol advisor" section of CLAUDE.md/AGENTS.md.
 
 ## Rules
-- **Decide, don't ask (owner policy).** Once the owner typed the command, the main session makes every decision itself: accept or rebut findings, scope and split plans, choose approaches, order batches, proceed after `ĐỒNG Ý`/`ĐẠT`/`PRIMARY_DECISION`. Never ask the owner to confirm a step, pick between options you can evaluate, or approve continuing. Ask (AskUserQuestion) ONLY when every option on the table is wrong — your own position and Sol's position both fail the owner's goals or a project rule, and no third option within scope fixes it. Keep plans small enough to converge within the round bound so `BLOCKED_WITH_EVIDENCE` stays rare; when it happens, report it with the disputed findings and the next step you chose — not a question. This covers technical decisions inside the authorised scope only: it grants no new permissions, and owner-only confirmations (cost, infrastructure or account changes, data loss, scope expansion) still require the owner.
+- **Decide, don't ask (owner policy).** Once the owner asked for Sol review, the main session makes every decision itself: accept or rebut findings, scope and split plans, choose approaches, order batches, proceed after `ĐỒNG Ý`/`ĐẠT`/`PRIMARY_DECISION`. Never ask the owner to confirm a step, pick between options you can evaluate, or approve continuing. Ask (AskUserQuestion) ONLY when every option on the table is wrong — your own position and Sol's position both fail the owner's goals or a project rule, and no third option within scope fixes it. Keep plans small enough to converge within the round bound so `BLOCKED_WITH_EVIDENCE` stays rare; when it happens, report it with the disputed findings and the next step you chose — not a question. This covers technical decisions inside the authorised scope only: it grants no new permissions, and owner-only confirmations (cost, infrastructure or account changes, data loss, scope expansion) still require the owner.
 - A reviewer error, timeout, quota or route failure is **never** approval. Retry within the normal limits; if it persists, report it as a blocker with the verbatim reason and keep the work.
 - Malformed, late or stale verdicts are rejected by the runner — do not hand-edit the state file.
 - Owner STOP wins: running review jobs of this session are cancelled and late results ignored; do not restart them.

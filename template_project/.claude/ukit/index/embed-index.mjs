@@ -64,6 +64,7 @@ async function pass(allowRebuild) {
     rebuild: allowRebuild,
     optIn: !background,
     maxEmbed: background ? MAX_AUTO : 0,
+    probeUnchanged: !background, // background no-change refresh: zero requests
   });
   if (result.overBudget) {
     log(`[ukit:index:embed] ${result.toEmbed} documents exceed UKIT_EMBEDDING_MAX_AUTO=${MAX_AUTO}; skipped (run \`node .claude/ukit/index/embed-index.mjs\` in the foreground to build)`);

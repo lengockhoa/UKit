@@ -238,7 +238,7 @@ describe('requestBatch persisted circuit breaker (FR-004)', () => {
 
 describe('runRouteDecisionShadow circuit skip (FR-004)', () => {
   const config = {
-    decisionPlane: {
+    decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 },
       enabled: true,
       stage: 'shadow',
       families: { route: { stage: 'off' }, rigor: { stage: 'shadow' } },
@@ -293,7 +293,7 @@ describe('runRouteDecisionShadow circuit skip (FR-004)', () => {
 
 describe('runRouteDecisionShadow timeout budget', () => {
   const config = {
-    decisionPlane: { enabled: true, stage: 'shadow', timeoutMs: 5000 },
+    decisionPlane: { routeShadow: { enabled: true, inline: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow', timeoutMs: 5000 },
   };
   const capture = async (extra) => {
     const { runRouteDecisionShadow } = await loadRouteTaskModule();

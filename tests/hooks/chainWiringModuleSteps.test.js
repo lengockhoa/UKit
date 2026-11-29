@@ -87,6 +87,7 @@ const EXPECTED = {
   'UserPromptSubmit/-': [
     ['sensitive-data-guard.mjs', 8],
     ['record-execution.mjs', 8],
+    ['sol-review-gate.mjs', 30],
     ['skill-router.sh', 20],
     ['vision-router.sh', 12],
     ['context-window-guard.sh', 10],

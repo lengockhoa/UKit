@@ -1955,6 +1955,108 @@ const DECISION_SHADOW_TIMEOUT_CAP_MS = 3000;
 // 3s cap timed out a large share of calls and tripped the circuit breaker.
 const DECISION_SHADOW_DETACHED_CAP_MS = 8000;
 
+// Route shadow = observation-only (no consumer changes behaviour), so it is
+// strictly opt-in: `decisionPlane.routeShadow.enabled === true`. Enabled runs
+// are bounded by a per-day call budget (`maxPerDay`, default 20), a hard
+// timeout (`timeoutMs`, default 8000 ceiling, killed with SIGKILL) and a cooldown after
+// a deterministic provider rejection (`rejectCooldownMs`, default 10 min) so a
+// misconfigured endpoint is never retried per prompt.
+const ROUTE_SHADOW_DEFAULTS = Object.freeze({ maxPerDay: 20, timeoutMs: 8000, rejectCooldownMs: 600_000 });
+const ROUTE_SHADOW_REJECT_CODES = new Set(['endpoint-rejected', 'auth-rejected', 'gateway-error']);
+
+export function resolveRouteShadowPolicy(config = null) {
+  const raw = config?.decisionPlane?.routeShadow;
+  const pos = (v, d) => (Number.isFinite(v) && v > 0 ? v : d);
+  return {
+    enabled: raw?.enabled === true,
+    // Explicit second opt-in: run on the calling thread (blocks up to timeoutMs).
+    inline: raw?.inline === true,
+    maxPerDay: Number.isFinite(raw?.maxPerDay) && raw.maxPerDay >= 0 ? Math.floor(raw.maxPerDay) : ROUTE_SHADOW_DEFAULTS.maxPerDay,
+    timeoutMs: pos(raw?.timeoutMs, ROUTE_SHADOW_DEFAULTS.timeoutMs),
+    rejectCooldownMs: pos(raw?.rejectCooldownMs, ROUTE_SHADOW_DEFAULTS.rejectCooldownMs),
+  };
+}
+
+function routeShadowGuardPath(rootDir) {
+  return path.join(rootDir, '.ukit', 'storage', 'cache', 'route-shadow-guard.json');
+}
+
+function readRouteShadowGuard(rootDir) {
+  try {
+    const raw = JSON.parse(fsSync.readFileSync(routeShadowGuardPath(rootDir), 'utf8'));
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeRouteShadowGuard(rootDir, next) {
+  try {
+    const file = routeShadowGuardPath(rootDir);
+    fsSync.mkdirSync(path.dirname(file), { recursive: true });
+    // tmp + rename: a concurrent reader never sees a torn file (which would reset count and cooldown).
+    const tmp = `${file}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
+    fsSync.writeFileSync(tmp, JSON.stringify(next), 'utf8');
+    try { fsSync.renameSync(tmp, file); } catch (e) { try { fsSync.rmSync(tmp, { force: true }); } catch { /* ignore */ } throw e; }
+  } catch {
+    // Advisory state: a write failure only loosens the guard for one prompt.
+  }
+}
+
+// Claims one budget unit (returns a skip code instead when the shadow must not
+// run). The claim is taken BEFORE the call so a crash cannot leak free calls.
+// The read-check-increment runs under an exclusive lock file so two concurrent prompts cannot both
+// take the last unit; a busy lock (or one that cannot be created) skips the shadow (fail closed).
+// A lock left by a crashed claimer is ignored after ROUTE_SHADOW_LOCK_STALE_MS.
+const ROUTE_SHADOW_LOCK_STALE_MS = 10_000;
+// Runs fn under the guard-file lock, or returns null when the lock cannot be taken (callers fail
+// closed). The lock holds a per-call token; it is removed only by its owner. A stale takeover
+// re-checks what it moved: a fresh lock moved by mistake (another taker won meanwhile) is put back.
+function withRouteShadowLock(rootDir, fn) {
+  const lock = `${routeShadowGuardPath(rootDir)}.lock`;
+  const token = `${process.pid}-${Math.random().toString(16).slice(2)}`;
+  const take = () => { fsSync.mkdirSync(path.dirname(lock), { recursive: true }); fsSync.writeFileSync(lock, token, { flag: 'wx' }); };
+  const isStale = (p) => Date.now() - fsSync.statSync(p).mtimeMs >= ROUTE_SHADOW_LOCK_STALE_MS;
+  try { take(); } catch (e) {
+    if (e?.code !== 'EEXIST') return null;
+    try {
+      if (!isStale(lock)) return null;
+      const grave = `${lock}.stale-${token}`;
+      fsSync.renameSync(lock, grave);
+      if (!isStale(grave)) { try { fsSync.linkSync(grave, lock); } catch { /* a newer lock exists */ } fsSync.rmSync(grave, { force: true }); return null; }
+      fsSync.rmSync(grave, { force: true });
+      take();
+    } catch { return null; }
+  }
+  try { return fn(); } finally {
+    try { if (fsSync.readFileSync(lock, 'utf8') === token) fsSync.rmSync(lock, { force: true }); } catch { /* gone */ }
+  }
+}
+
+function claimRouteShadowSlot(rootDir, policy, nowMs) {
+  return withRouteShadowLock(rootDir, () => claimRouteShadowSlotLocked(rootDir, policy, nowMs)) ?? { skip: 'budget-lock' };
+}
+
+function claimRouteShadowSlotLocked(rootDir, policy, nowMs) {
+  const guard = readRouteShadowGuard(rootDir);
+  if (Number.isFinite(guard.cooldownUntil) && nowMs < guard.cooldownUntil) return { skip: 'cooldown' };
+  const day = new Date(nowMs).toISOString().slice(0, 10);
+  const count = guard.day === day && Number.isInteger(guard.count) ? guard.count : 0;
+  if (count >= policy.maxPerDay) return { skip: 'budget-exhausted' };
+  writeRouteShadowGuard(rootDir, { ...guard, day, count: count + 1 });
+  return { day };
+}
+
+function recordRouteShadowOutcome(rootDir, policy, fallbackCode, nowMs) {
+  if (!ROUTE_SHADOW_REJECT_CODES.has(fallbackCode)) return;
+  // Same lock as the claim, so a concurrent claim's count increment is never overwritten.
+  withRouteShadowLock(rootDir, () => writeRouteShadowGuard(rootDir, {
+    ...readRouteShadowGuard(rootDir),
+    cooldownUntil: nowMs + policy.rejectCooldownMs,
+    cooldownReason: fallbackCode,
+  }));
+}
+
 
 // Probability → band for receipts. Bands only; raw probabilities never leave
 // the adapter result.
@@ -2137,9 +2239,15 @@ export async function runRouteDecisionShadow({
   appendDecisionImpl = null,
   now = () => Date.now(),
   timeoutCapMs = DECISION_SHADOW_TIMEOUT_CAP_MS,
+  inline = false,
 } = {}) {
   const stage = resolveDecisionPlaneStage(config);
   if (stage === 'off') return null;
+  // Strictly opt-in (the answer has no consumer). An inline caller (helper /
+  // Codex path) would block the prompt on spawnSync, so it never runs there —
+  // only the detached `--decision-shadow` child does.
+  const policy = resolveRouteShadowPolicy(config);
+  if (!policy.enabled || (inline && !policy.inline)) return null;
   // Greeting fast-path: a social turn carries nothing the decision plane could
   // answer — never spawn the adapter shadow for one.
   if (routingContext?.greetingFastPath) return null;
@@ -2193,6 +2301,7 @@ export async function runRouteDecisionShadow({
       ? config.decisionPlane.timeoutMs
       : timeoutCapMs) + 1000,
     timeoutCapMs + 1000,
+    policy.timeoutMs + 1000,
   );
   const batchId = `route-shadow-${now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
   // BL-017: historySignals feed laneDeepening/verificationDepth features —
@@ -2233,6 +2342,12 @@ export async function runRouteDecisionShadow({
   } catch {
     circuitOpen = false;
   }
+  const slot = circuitOpen ? null : claimRouteShadowSlot(rootDir, policy, startedAt);
+  if (slot?.skip) {
+    // Cooldown / budget: no spawn, no receipt rows — a skipped call is free.
+    return { stage, outcomeClass: 'skipped', decisionKeys: [], probabilityBands: {},
+      checkpoint: null, latencyClass: 'unknown', fallbackCode: slot.skip, agreement: 'unknown' };
+  }
   if (circuitOpen) {
     result = { status: 'unavailable', fallbackCode: 'circuit-open' };
   } else try {
@@ -2244,6 +2359,7 @@ export async function runRouteDecisionShadow({
         input: JSON.stringify(batch),
         encoding: 'utf8',
         timeout: timeoutMs,
+        killSignal: 'SIGKILL',
       },
     );
     if (spawned && !spawned.error && spawned.status === 0 && spawned.stdout) {
@@ -2257,6 +2373,7 @@ export async function runRouteDecisionShadow({
   if (!result || typeof result !== 'object') {
     result = { status: 'unavailable', fallbackCode: 'malformed-response' };
   }
+  recordRouteShadowOutcome(rootDir, policy, result.fallbackCode, now());
   if (result.latencyClass == null) {
     const elapsed = now() - startedAt;
     result = {
@@ -2900,6 +3017,7 @@ async function finalizeTaskRoute({
     config: escalationConfig,
     routeSummary,
     routingContext,
+    inline: true,
   });
   if (decisionShadow) {
     routeSummary.decisionPlane = decisionShadow;

@@ -2327,7 +2327,7 @@ export async function resolveContext({ targetFile, taskType }) {
       ].join('\n'),
       'utf8',
     );
-    await writeDecisionConfig({ decisionPlane: { enabled: true, stage: 'shadow' } });
+    await writeDecisionConfig({ decisionPlane: { routeShadow: { enabled: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' } });
 
     await installRouteResolver();
     await createSkill('frontend-vue');
@@ -2361,6 +2361,30 @@ export async function resolveContext({ targetFile, taskType }) {
     // Hook output still emitted the route — the shadow never blocks it.
   }, 30_000);
 
+  it('default config (stage default, routeShadow not opted in): zero shadow calls and no decisions rows', async () => {
+    const markerPath = path.join(tmpDir, 'adapter-called.marker');
+    const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
+    await fs.writeFile(
+      fakeCli,
+      `import fs from 'node:fs';\nfs.appendFileSync(${JSON.stringify(markerPath)}, 'called\\n');\nprocess.stdout.write('{}');\n`,
+      'utf8',
+    );
+    await writeDecisionConfig({ decisionPlane: { enabled: true, stage: 'default' } });
+    await installRouteResolver();
+    await createSkill('frontend-vue');
+    const output = runHookSync({
+      cwd: tmpDir,
+      input: { prompt: 'fix the vue save button alignment' },
+      env: { UKIT_DECISION_CLI_PATH: fakeCli },
+    });
+    expect(output).toContain('[ukit-skill-router] Route:');
+    // A detached child would have needed time; give it a generous window to (not) appear.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await expect(fs.stat(markerPath)).rejects.toThrow();
+    const rows = await waitForDecisionsRows((r) => r.length >= 2, 500);
+    expect(rows === null || rows.slice(1).every((l) => !l.includes('route-shadow'))).toBe(true);
+  }, 30_000);
+
   it('feature packets stay bounded: no prompt text in decisions.tsv (case 5)', async () => {
     const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
     await fs.writeFile(
@@ -2368,7 +2392,7 @@ export async function resolveContext({ targetFile, taskType }) {
       `process.stdout.write(JSON.stringify({ status: 'accepted', checkpoint: 'ck', latencyClass: 'fast', answers: [] }) + '\\n');\n`,
       'utf8',
     );
-    await writeDecisionConfig({ decisionPlane: { enabled: true, stage: 'shadow' } });
+    await writeDecisionConfig({ decisionPlane: { routeShadow: { enabled: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' } });
 
     await installRouteResolver();
     await createSkill('frontend-vue');
@@ -2416,7 +2440,7 @@ export async function resolveContext({ targetFile, taskType }) {
     const offDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-skill-router-off-'));
     try {
       await fs.cp(path.join(tmpDir, '.claude'), path.join(offDir, '.claude'), { recursive: true });
-      await writeDecisionConfig({ decisionPlane: { enabled: true, stage: 'shadow' } });
+      await writeDecisionConfig({ decisionPlane: { routeShadow: { enabled: true, maxPerDay: 1000 }, enabled: true, stage: 'shadow' } });
       await fs.mkdir(path.join(offDir, '.ukit', 'storage'), { recursive: true });
       await fs.writeFile(
         path.join(offDir, '.ukit', 'storage', 'config.json'),

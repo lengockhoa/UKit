@@ -139,11 +139,12 @@ describe('fix 3: runReview refuses unbound / mismatched tasks before spawning', 
     sol.writeActivation(tmp, { sessionId: SID, goal: 'g', details: {} });
     expect(await sol.runReview({ projectRoot: tmp, sessionId: SID, phase: 'plan', planText: 'p', spawn: noSpawn })).toEqual({ status: 'failed', reason: 'not-bound' });
   });
-  it('route sidecar names another task -> task-mismatch', async () => {
+  it('route sidecar names another task -> re-attached automatically (no retype); half-written marker -> route-unverified', async () => {
     sol.writeActivation(tmp, { sessionId: SID, goal: 'g', details: {} }); sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: 'T1' });
     routeSidecar(SID, 'T2');
-    const r = await sol.runReview({ projectRoot: tmp, sessionId: SID, phase: 'plan', planText: 'p', spawn: noSpawn });
-    expect(r.status).toBe('failed'); expect(r.reason).toMatch(/^task-mismatch: .*T2.*retype \/ukit:sol-review/);
+    await sol.runReview({ projectRoot: tmp, sessionId: SID, phase: 'plan', planText: 'p', spawn: noSpawn }).catch(() => null);
+    const st = sol.readSolState(tmp, SID);
+    expect(st.activeTaskId).toBe('T2'); expect(st.tasks.T1.supersededBy).toBe('T2');
     // a half-written (deadline) marker is never proof of the live task: refused as unverified
     const d = path.join(tmp, '.ukit/storage/cache/route-state');
     fs.writeFileSync(path.join(d, `${SID}.json`), JSON.stringify({ sessionId: SID, engine: 'claude', taskInstanceId: 'T3', routePublicationIncomplete: true }));

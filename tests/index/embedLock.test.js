@@ -81,9 +81,34 @@ describe('lock helpers', () => {
     expect(a).toBeTruthy();
     releaseEmbedLock(idx(), a);
     await fs.writeFile(idx('embed.lock'), '{not json');
+    const old = new Date(Date.now() - 60_000);
+    await fs.utimes(idx('embed.lock'), old, old);
     const b = acquireEmbedLock(idx());
     expect(b).toBeTruthy();
     expect((await fs.readdir(idx())).filter((n) => n.startsWith('embed.lock.'))).toEqual([]);
+  });
+
+  it('a young empty/unparseable lock (O_EXCL writer mid-create) is treated as held, not stolen', async () => {
+    await fs.writeFile(idx('embed.lock'), '');
+    expect(acquireEmbedLock(idx())).toBeNull();
+    expect(await fs.readFile(idx('embed.lock'), 'utf8')).toBe('');
+  });
+
+  it('a dead reaper mutex is cleared atomically (rename) and no grave file is left', async () => {
+    await fs.writeFile(idx('embed.lock'), JSON.stringify({ pid: 2147483646, token: 'dead', at: 1 }));
+    await fs.writeFile(idx('embed.lock.reap'), JSON.stringify({ pid: 2147483645, token: 'deadreaper', at: 1 }));
+    expect(acquireEmbedLock(idx())).toBeNull(); // yields this start, clears the dead mutex
+    expect((await fs.readdir(idx())).filter((n) => n.startsWith('embed.lock.'))).toEqual([]);
+    const t = acquireEmbedLock(idx());
+    expect(t).toBeTruthy();
+    releaseEmbedLock(idx(), t);
+  });
+
+  it('a live reaper mutex is never cleared', async () => {
+    await fs.writeFile(idx('embed.lock'), JSON.stringify({ pid: 2147483646, token: 'dead', at: 1 }));
+    await fs.writeFile(idx('embed.lock.reap'), JSON.stringify({ pid: process.pid, token: 'live', at: 1 }));
+    expect(acquireEmbedLock(idx())).toBeNull();
+    expect(JSON.parse(await fs.readFile(idx('embed.lock.reap'), 'utf8')).token).toBe('live');
   });
 });
 
@@ -121,9 +146,12 @@ describe('embed-index.mjs process behaviour', () => {
   it('embed.pending written during a build causes exactly one follow-up pass and is removed', async () => {
     onFirstRequest = () => fs.writeFile(idx('embed.pending'), '1');
     await embed(['--background'], OPT);
-    // pass 1: one batch of descriptors; pass 2: probe only (store is current)
-    expect(requests).toHaveLength(2);
-    expect(requests[1]).toEqual(['ukit-embedding-probe']);
+    // pass 1: one batch of descriptors; pass 2 (follow-up): store is current, background
+    // no-change pass sends nothing at all (not even the probe)
+    expect(requests).toHaveLength(1);
+    const passes = (await fs.readFile(idx('embed.log'), 'utf8')).split('\n').filter((l) => /\d+ embedded, \d+ reused/.test(l));
+    expect(passes).toHaveLength(2);
+    expect(passes[1]).toMatch(/^.*0 embedded/);
     expect(await exists(idx('embed.pending'))).toBe(false);
     expect(await exists(idx('embed.lock'))).toBe(false);
   });

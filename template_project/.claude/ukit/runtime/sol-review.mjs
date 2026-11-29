@@ -12,7 +12,7 @@ import { scanText } from './sensitive-value-scanner.mjs';
 import { userGoalSection, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
-const HINT = 'Hoặc gửi prompt thường để chạy theo default của UKit.';
+const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
 const BUNDLE_CAP = 400 * 1024;
 
 function safeSeg(value) {
@@ -56,6 +56,58 @@ export function isSolReviewPrompt(text) {
   return typeof text === 'string' && /^\s*\/(?:ukit:)?sol-review(?:\s|$)/.test(text);
 }
 
+// Natural-language activation: the owner asks for a Sol review in plain words ("cho Sol review", "dùng sol review",
+// "nhờ Sol phản biện", "sol review lại đi", "review với Sol", "chạy sol-review"). Conservative: the FIRST line must
+// open with a request for Sol plus review/phản biện/kiểm tra; questions about Sol ("sol là gì?") never match.
+// Returns null or { goal } — goal = the rest of the prompt ('' when it carries no goal of its own).
+const NL_POLITE = String.raw`(?:(?:hay|please|pls|vui long|xin|giup|giup toi|toi muon|minh muon|em muon|anh muon|bay gio|now|ok|oke|roi|gio)\s+)*`;
+const NL_VERB = String.raw`(?:cho|dung|nho|chay|goi|bat|kich hoat|de|use|run|ask|let|have|start|enable|get)`;
+const NL_REVIEW = String.raw`(?:review|re-review|phan bien|kiem tra|danh gia|soat)`;
+const NL_HEAD = [
+  new RegExp(String.raw`^${NL_POLITE}${NL_VERB}\s+(?:(?:con|thang|ong|ban|anh|em|chi)\s+)?sol(?:[\s-]?review)?\b`),
+  new RegExp(String.raw`^${NL_POLITE}sol[\s-]?(?:review|phan bien|kiem tra)\b`),
+  new RegExp(String.raw`^${NL_POLITE}${NL_REVIEW}(?:\s+lai)?(?:\s+[a-z0-9-]+){0,6}?\s+(?:voi|bang|qua|cung|with|by|using|via)\s+sol\b`),
+];
+const NL_QUESTION_TAIL = /\b(?:khong|chua|ko|a|ha|nhi)\s*$/;
+const NL_QUESTION_CO = /\b(?:co|da)\b.*\b(?:khong|chua|ko)\s*$/;
+const NL_QUESTION = /\b(?:la gi|la ai|what is|what's|whats|how does|how do|tai sao|vi sao|why|nhu the nao|the nao|co phai|is it|does it|hoat dong ra sao|dung de lam gi)\b/;
+const NL_FILLER = new Set(['di', 'lai', 'nhe', 'nha', 'giup', 'toi', 'minh', 'em', 'anh', 'cho', 'task', 'nay', 'viec', 'cai', 'plan', 'va', 'final', 'please', 'pls', 'now', 'this', 'the', 'it', 'luon', 'ngay', 'voi', 'review', 'phan', 'bien', 'kiem', 'tra', 'sol', 'sol-review', 'lam', 'phai', 'can', 'nua', 'a', 'ha', 'o', 'tren', 'cua', 'for', 'on', 'of', 'again', 'giup', 'dum', 'ho', 'with', 'by', 'thi', 'de', 'hien', 'tai', 'current', 'work', 'thay', 'doi', 'changes', 'change', 'diff', 'code', 'ket', 'qua', 'het', 'toan', 'bo', 'all']);
+function foldWithMap(text) {
+  let out = ''; const map = [];
+  for (let i = 0; i < text.length; i++) {
+    const f = text[i].normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+    for (const ch of f) { out += ch; map.push(i); }
+  }
+  map.push(text.length);
+  return { out, map };
+}
+export function naturalSolReviewRequest(text) {
+  if (typeof text !== 'string' || isSolReviewPrompt(text)) return null;
+  const raw = text.trim();
+  if (!raw || raw.length > 4000 || /^[/>"'`“]/.test(raw)) return null;
+  const firstLine = raw.split(/\r?\n/)[0];
+  const lead = firstLine.replace(/^[\s*#_-]+/, '');
+  const offset = raw.indexOf(lead);
+  const { out, map } = foldWithMap(lead);
+  const firstSentence = out.split(/[.!;\n]/)[0];
+  if (/[?？]/.test(firstSentence) || NL_QUESTION.test(firstSentence) || NL_QUESTION_CO.test(firstSentence) || (NL_QUESTION_TAIL.test(firstSentence) && /\b(?:co|khong)\b/.test(firstSentence))) return null;
+  let m = null;
+  for (const re of NL_HEAD) { m = re.exec(out); if (m) break; }
+  if (!m) return null;
+  if (!new RegExp(NL_REVIEW.replace('(?:', '(?:sol-review|')).test(out.slice(0, m[0].length + 60)) && !/sol[\s-]?review/.test(m[0])) return null;
+  let restOrig = raw.slice(offset + map[m[0].length]).replace(/^[\s:,\-–—]+/, '').trim();
+  // Drop leading request words ("phản biện", "lại", "đi", "giúp") so the goal starts at its own content.
+  for (let guard = 0; guard < 8; guard++) {
+    const w = /^(\S+)\s*/.exec(restOrig);
+    const f = w ? foldWithMap(w[1]).out.replace(/[^a-z0-9-]/g, '') : '';
+    if (!w || !['review', 'phan', 'bien', 'kiem', 'tra', 'lai', 'di', 'nhe', 'nha', 'giup', 'dum', 'ho', 'voi', 'cho', 'toi', 'minh'].includes(f)) break;
+    restOrig = restOrig.slice(w[0].length).replace(/^[\s:,\-–—]+/, '');
+  }
+  const restTokens = foldWithMap(restOrig).out.replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter(Boolean);
+  const goal = restTokens.some((t) => !NL_FILLER.has(t)) ? restOrig : '';
+  return { goal };
+}
+
 // ---------- session model ----------
 export function recordSessionModel(projectRoot, sessionId, model) {
   try {
@@ -86,9 +138,9 @@ function observedMainModel(projectRoot, payload) {
 // ---------- preflight ----------
 const MSG = {
   'not-claude-code': () => `\`/ukit:sol-review\` chỉ chạy trong Claude Code (cần hook gate + Agent Opus/Sonnet). ${HINT}`,
-  'codex-cli-missing': () => `Không tìm thấy Codex CLI. Cài Codex rồi gọi lại \`/ukit:sol-review\`, hoặc gửi prompt thường để chạy theo default của UKit.`,
-  'codex-cli-unsupported': () => `Codex CLI quá cũ: thiếu \`--output-schema\` hoặc \`--sandbox\`. Cập nhật Codex rồi gọi lại. ${HINT}`,
-  unauthenticated: () => `Codex CLI chưa đăng nhập. Chạy \`codex login\` rồi gọi lại \`/ukit:sol-review\`. ${HINT}`,
+  'codex-cli-missing': () => `Không tìm thấy Codex CLI. Cài Codex — UKit tự thử lại Sol review ở lượt sau (không cần gõ lại lệnh); trong lúc đó task chạy theo default của UKit.`,
+  'codex-cli-unsupported': () => `Codex CLI quá cũ: thiếu \`--output-schema\` hoặc \`--sandbox\`. Cập nhật Codex — UKit tự thử lại ở lượt sau. ${HINT}`,
+  unauthenticated: () => `Codex CLI chưa đăng nhập. Chạy \`codex login\` — UKit tự thử lại Sol review ở lượt sau (không cần gõ lại lệnh). ${HINT}`,
   'alias-missing': (d) => `Codex chưa có model/alias \`${d.alias}\` (đổi bằng config \`solReview.reviewerModel\` hoặc khai báo alias trong ~/.codex/config.toml). ${HINT}`,
   'gateway-error': (d) => `Gọi thử reviewer \`${d.alias}\` thất bại: ${d.reason || 'không rõ lý do'}. ${HINT}`,
 };
@@ -457,6 +509,86 @@ export function reattachActivation(projectRoot, { sessionId, taskInstanceId, cla
     return true;
   }));
 }
+
+const reviewRichness = (t) => (t?.review ? Object.values(t.review).reduce((n, ph) => n + (ph?.rounds || 0) + (ph?.findings?.length || 0), 0) : 0)
+  + (t?.plan?.verdict ? 1 : 0) + (t?.final?.verdict ? 1 : 0);
+
+// Automatic re-attach (no owner question, no retype): the session's route moved the live work to another task id
+// (new id for the same goal, compact/resume, a route rewritten in between). The Sol task moves to that id with its
+// goals merged and the richer review history (plan, ledger, final) kept; the old record stays, marked supersededBy.
+// Refused when the owner STOPped since the activation, the task was cancelled, or a review job is still running.
+export function attachTask(projectRoot, { sessionId, fromTaskId, toTaskId }) {
+  if (!sessionId || !fromTaskId || !toTaskId || toTaskId === 'pending' || fromTaskId === toTaskId) return false;
+  return Boolean(mutate(projectRoot, sessionId, (s) => {
+    const from = s.tasks?.[fromTaskId];
+    if (!from || from.cancelled || s.activeTaskId !== fromTaskId) return NOWRITE;
+    const since = Date.parse(from.activatedAt || '') || 0;
+    if (ownerStopSince(projectRoot, sessionId, since)) return NOWRITE;
+    if ((from.jobs || []).some((j) => j.status === 'running' && (!j.pid || pidAlive(j.pid)))) return NOWRITE;
+    const existing = s.tasks[toTaskId];
+    const other = existing && !existing.cancelled ? existing : null;
+    const base = other && reviewRichness(other) > reviewRichness(from) ? other : from;
+    const goals = mergeGoals(taskGoals(from), other ? taskGoals(other) : []);
+    const { supersededBy: _drop, ...rest } = base;
+    s.tasks[toTaskId] = { ...rest, goals, jobs: [...(base.jobs || [])], attachedFrom: fromTaskId, attachedAt: new Date().toISOString() };
+    from.supersededBy = toTaskId;
+    s.activeTaskId = toTaskId;
+    return true;
+  }));
+}
+
+// ---------- per-turn activation marker + auto-retry intent (UserPromptSubmit activation) ----------
+// The gate (UserPromptSubmit, before skill-router) activates Sol review for a plain-words request or a retried
+// activation and leaves a one-shot marker bound to this session + this exact prompt; the router consumes it to bind
+// the activation to the task it commits (kind 'activate') or to keep the live task (kind 'reattach').
+// A preflight failure leaves a bounded retry intent: the next owner turn retries automatically (no retype, no question).
+const cacheDir = (root, name) => path.join(root, '.ukit', 'storage', 'cache', name);
+const promptHash = (text) => crypto.createHash('sha256').update(String(text || '').trim()).digest('hex').slice(0, 32);
+export const TURN_MARKER_TTL_MS = 120000;
+export const RETRY_MAX_ATTEMPTS = 3;
+export const RETRY_TTL_MS = 6 * 3600 * 1000;
+export function turnMarkerFile(root, sid) { return path.join(cacheDir(root, 'sol-review-turn'), `${sidFile(sid)}.json`); }
+export function retryIntentFile(root, sid) { return path.join(cacheDir(root, 'sol-review-retry'), `${sidFile(sid)}.json`); }
+const readJson = (f) => { try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return j && typeof j === 'object' ? j : null; } catch { return null; } };
+
+export function writeTurnMarker(projectRoot, { sessionId, kind, goal = '', prompt, now = Date.now() }) {
+  const m = { kind, goal: String(goal || ''), promptHash: promptHash(prompt), sessionId, at: now, consumed: false };
+  atomicWrite(turnMarkerFile(projectRoot, sessionId), JSON.stringify(m));
+  return m;
+}
+// True when this exact prompt already produced an activation in this session moments ago (duplicate delivery).
+export function turnMarkerSeen(projectRoot, { sessionId, prompt, now = Date.now() }) {
+  const m = readJson(turnMarkerFile(projectRoot, sessionId));
+  return Boolean(m && m.sessionId === sessionId && m.promptHash === promptHash(prompt) && now - Number(m.at) >= 0 && now - Number(m.at) < TURN_MARKER_TTL_MS);
+}
+// One-shot: returns the fresh, unconsumed marker for this prompt and marks it consumed.
+export function takeTurnMarker(projectRoot, { sessionId, prompt, now = Date.now() }) {
+  const f = turnMarkerFile(projectRoot, sessionId);
+  if (!fs.existsSync(f)) return null;
+  try {
+    return withLock(f, () => {
+      const m = readJson(f);
+      if (!m || m.consumed || m.sessionId !== sessionId || m.promptHash !== promptHash(prompt)) return null;
+      if (now - Number(m.at) < 0 || now - Number(m.at) >= TURN_MARKER_TTL_MS) return null;
+      atomicWrite(f, JSON.stringify({ ...m, consumed: true, consumedAt: now }));
+      return m;
+    });
+  } catch { return null; }
+}
+
+export function readRetryIntent(projectRoot, sessionId, now = Date.now()) {
+  const r = readJson(retryIntentFile(projectRoot, sessionId));
+  if (!r || r.sessionId !== sessionId || (r.attempts || 0) >= RETRY_MAX_ATTEMPTS || now - Number(r.at) >= RETRY_TTL_MS) return null;
+  return r;
+}
+export function writeRetryIntent(projectRoot, { sessionId, goal = '', needGoal = false, code = null, now = Date.now() }) {
+  const prev = readJson(retryIntentFile(projectRoot, sessionId));
+  const attempts = prev && prev.sessionId === sessionId && now - Number(prev.at) < RETRY_TTL_MS ? (prev.attempts || 0) + 1 : 1;
+  const r = { sessionId, goal: String(goal || prev?.goal || ''), needGoal: Boolean(needGoal && !(goal || prev?.goal)), code, attempts, at: now };
+  atomicWrite(retryIntentFile(projectRoot, sessionId), JSON.stringify(r));
+  return r;
+}
+export function clearRetryIntent(projectRoot, sessionId) { try { fs.unlinkSync(retryIntentFile(projectRoot, sessionId)); } catch { /* none */ } }
 
 // Post-commit STOP: flag the pending this claim wrote as cancelled, or put back the task a reattach displaced.
 export function revokeActivation(projectRoot, { sessionId, claim, restoreTaskId = null, reattachedId = null }) {
@@ -849,12 +981,11 @@ function spawnCodex(args, spawnImpl, env) {
 // ---------- runReview ----------
 export async function runReview({ projectRoot, sessionId, phase, planText, fingerprint, counter = null, spawn = nodeSpawn, now = () => Date.now() }) {
   const cfg = readSolReviewConfig(projectRoot);
-  const s0 = readSolState(projectRoot, sessionId);
-  const taskId = s0?.activeTaskId;
-  const t0 = taskId ? s0.tasks[taskId] : null;
+  let s0 = readSolState(projectRoot, sessionId);
+  let taskId = s0?.activeTaskId;
+  let t0 = taskId ? s0.tasks[taskId] : null;
   if (!t0 || t0.cancelled) return { status: 'failed', reason: 'no-active-task' };
   if (!['plan', 'final'].includes(phase)) return { status: 'failed', reason: 'bad-phase' };
-  if (taskId === 'pending') return { status: 'failed', reason: 'not-bound' };
   // The session's committed route must name exactly this task: a missing/unreadable/foreign sidecar is
   // not proof of which task is live, so nothing is reviewed until it is.
   let route = null;
@@ -863,8 +994,23 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
     route = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${seg}.json`), 'utf8'));
   } catch { route = null; }
   const rsid = route && (route.sessionId || route.session_id);
-  if (!route || !route.taskInstanceId || rsid !== sessionId || route.engine !== 'claude' || route.routePublicationIncomplete) return { status: 'failed', reason: 'route-unverified: this session has no readable route of its own; retype /ukit:sol-review <goal> to attach' };
-  if (route.taskInstanceId !== taskId) return { status: 'failed', reason: `task-mismatch: this session now routes task ${route.taskInstanceId}; retype /ukit:sol-review to attach` };
+  const routeOk = Boolean(route && route.taskInstanceId && rsid === sessionId && route.engine === 'claude' && !route.routePublicationIncomplete);
+  const NO_RETYPE = 'never ask the owner to retype /ukit:sol-review or confirm — the owner already asked for this review';
+  if (taskId === 'pending') {
+    // An activation the router could not bind yet: bind it automatically to the verified live route (owner STOP wins).
+    if (!routeOk || ownerStopSince(projectRoot, sessionId, Date.parse(t0.activatedAt || '') || 0)) return { status: 'failed', reason: 'not-bound' };
+    bindActivation(projectRoot, { sessionId, taskInstanceId: route.taskInstanceId });
+  } else if (!routeOk) {
+    return { status: 'failed', reason: `route-unverified: this session has no readable route of its own yet; UKit re-attaches automatically once the session route is written (next prompt or tool turn) — retry this command then; ${NO_RETYPE}` };
+  } else if (route.taskInstanceId !== taskId && !attachTask(projectRoot, { sessionId, fromTaskId: taskId, toTaskId: route.taskInstanceId })) {
+    return { status: 'failed', reason: `task-mismatch: this session now routes task ${route.taskInstanceId}; automatic re-attach refused (owner STOP since activation, task cancelled, or a review job still running) — report the cause; ${NO_RETYPE}` };
+  }
+  if (taskId === 'pending' || route.taskInstanceId !== taskId) {
+    s0 = readSolState(projectRoot, sessionId);
+    taskId = s0?.activeTaskId;
+    t0 = taskId ? s0.tasks[taskId] : null;
+    if (!t0 || t0.cancelled || taskId !== route.taskInstanceId) return { status: 'failed', reason: 'not-bound' };
+  }
 
   let startFp = null; let approvedPlan = null;
   if (phase === 'plan') {
@@ -1049,6 +1195,7 @@ export { buildBundle as _buildBundleForTest };
 
 export function cancelSession(projectRoot, sessionId, reason = 'cancelled') {
   let n = 0;
+  clearRetryIntent(projectRoot, sessionId); // a cancel/STOP also drops any pending automatic retry
   try { n += cancelAdvisor(projectRoot, sessionId, reason); } catch { /* advisor optional */ }
   // Always record the cancel (state created if missing): an expansion still in preflight has no task to flag yet.
   mutate(projectRoot, sessionId, (s) => {

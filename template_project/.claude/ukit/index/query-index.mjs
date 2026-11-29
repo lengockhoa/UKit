@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as indexCore from './lib/index-core.mjs';
-import { embedConfig, semanticStoreSignature } from './lib/semantic-lane.mjs';
+import { embedConfig, semanticCacheSignature } from './lib/semantic-lane.mjs';
 import {
   DEFAULT_RECENT_CACHE_MAX_ENTRIES,
   readRecentCacheEntry,
@@ -43,8 +43,8 @@ if (!query && !symbolQuery) {
     query,
     limit: effectiveLimit,
     showOutline,
-    // Lane on: key on the vector store's mtime+size (or "none") so building vectors invalidates.
-    semantic: embedConfig() ? `1:${await semanticStoreSignature(rootDir)}` : 0,
+    // Consent + store generation + live-contract match: any config/consent change invalidates.
+    semantic: await semanticCacheSignature(rootDir),
   });
   const cached = await readRecentCacheEntry(cachePath, requestKey, {
     maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,

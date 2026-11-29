@@ -77,6 +77,7 @@ afterEach(async () => {
 });
 
 const enable = () => {
+  process.env.UKIT_INDEX_EMBED_AUTO = '1'; // fixture repo is opted in
   process.env.UKIT_INDEX_EMBED_URL = baseUrl;
   process.env.UKIT_INDEX_EMBED_MODEL = 'fake-model';
 };
@@ -360,7 +361,7 @@ describe('semantic lane build and failure modes', () => {
     expect(embedConfig({ UKIT_INDEX_EMBED_URL: 'http://h/v1/embeddings' }).url).toBe('http://h/v1');
     process.env.UKIT_INDEX_EMBED_URL = `${baseUrl}/embeddings`;
     process.env.UKIT_INDEX_EMBED_MODEL = 'fake-model';
-    const r = await buildSemanticVectors({ rootDir: root, env: process.env });
+    const r = await buildSemanticVectors({ rootDir: root, env: process.env, optIn: true });
     expect(r.embedded).toBeGreaterThan(0);
   });
 

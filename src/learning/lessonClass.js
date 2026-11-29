@@ -52,7 +52,18 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-export const LESSON_INSTRUCTION = 'Is this a real recurring problem worth remembering for future edits?';
+// Constant instruction: the candidate text is DATA in the state packet
+// (`items[].text`), never part of the tool description (R-62e89dda).
+export const LESSON_INSTRUCTION = 'Is the item in state.items with this key a real recurring problem worth remembering for future edits?';
+
+// The untrusted text lives only here, in the user-message data.
+export function buildLessonStatePacket(items) {
+  return {
+    task: 'learn-candidate-class',
+    candidateCount: items.length,
+    items: items.map((item, i) => ({ key: `c${i + 1}`, text: oneLine(item?.text) })),
+  };
+}
 
 // One yes/no question per ambiguous candidate (index i → decisionKey #c<i+1>).
 export function buildLessonQuestion(item, i) {
@@ -62,7 +73,7 @@ export function buildLessonQuestion(item, i) {
     family: 'learn',
     owner: 'lessonClass',
     kind: 'noul',
-    instruction: `${LESSON_INSTRUCTION} ${oneLine(item?.text)}`,
+    instruction: `${LESSON_INSTRUCTION} key=c${i + 1}`,
     candidates: [],
   };
 }
@@ -84,7 +95,7 @@ export async function refineWithDecision(items, {
     if (ambiguous.length === 0) return { items: list, meta };
     meta.asked = ambiguous.length;
     const result = await withTimeout(client.requestBatch({
-      statePacket: { task: 'learn-candidate-class', candidateCount: ambiguous.length },
+      statePacket: buildLessonStatePacket(ambiguous),
       questions: ambiguous.map(buildLessonQuestion),
       deadlineMs: timeoutMs,
     }), timeoutMs);

@@ -82,7 +82,7 @@ export const HOOK_EVENT_MAP = {
     // Delegation result: releases the per-task execution claim taken by the pre-call guard.
     'MultiEdit|NotebookEdit|Agent|Task': ['record-execution.mjs'],
   },
-  before_agent_start: ['sensitive-data-guard.mjs', 'record-execution.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh', 'mission-capture.mjs', 'shell-watch.mjs'],
+  before_agent_start: ['sensitive-data-guard.mjs', 'record-execution.mjs', 'sol-review-gate.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh', 'mission-capture.mjs', 'shell-watch.mjs'],
   'session.compacting': ['reinject-context.sh'],
   // TASK-003 (FR-003): the in-proc emit step runs LAST — project-important.sh
   // owns the mandate-first lead (TASK-042 contract); the emit is advisory,

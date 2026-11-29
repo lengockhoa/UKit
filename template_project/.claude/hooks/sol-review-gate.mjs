@@ -1,7 +1,13 @@
 // sol-review-gate.mjs — in-proc chain step for `/ukit:sol-review` (see docs/plans/SOL_REVIEW_DESIGN.md).
-//  * UserPromptExpansion: preflight + activation (owner-typed slash command only). Failure blocks BEFORE any state write.
-//  * PreToolUse: codex-rescue subagent denied unless the owner typed a /codex: command; source edits denied until Sol approves the plan.
-//  * SessionStart: remember the main-session model (display only; never restricted).
+//  * UserPromptExpansion: preflight + activation for the slash command. Failure blocks BEFORE any state write and
+//    leaves a bounded automatic retry (next owner turn) — the owner never retypes the command.
+//  * UserPromptSubmit: the same activation for a plain-words request ("cho Sol review …", "nhờ Sol phản biện") and for
+//    that automatic retry. Never blocks the owner's prompt: plain-text context only, skill-router still runs.
+//  * PreToolUse: codex-rescue subagent denied unless the owner typed a /codex: command; source edits denied until Sol
+//    approves the plan. An unbound activation binds itself to the verified live task (owner STOP wins).
+//  * UserPromptSubmit (all engines): a plain-words answer resolves the session's pending owner-only confirmation once.
+//  * SessionStart: remember the main-session model; after compact/resume remind a pending owner confirmation.
+// Sol review never asks the owner to confirm or retype: inside the scope the owner gave, UKit continues by itself.
 // Fail-open on internal faults.
 
 import fs from 'node:fs';
@@ -9,7 +15,9 @@ import path from 'node:path';
 import { isSourceTarget } from './delegation-gate.mjs';
 import {
   readSolReviewConfig, preflight, writeActivation, bindActivation, reattachActivation, claimExpansion, releaseClaim, revokeActivation, ownerStopSince, recordSessionModel, planApprovedFor, activeFor, readSolState,
+  naturalSolReviewRequest, isSolReviewPrompt, writeTurnMarker, turnMarkerSeen, readRetryIntent, writeRetryIntent, clearRetryIntent,
 } from '../ukit/runtime/sol-review.mjs';
+import { readPendingConfirmation, resolveConfirmation, cancelConfirmation, renderProposal } from '../ukit/runtime/pending-confirmation.mjs';
 
 export const hookFailClosed = false;
 
@@ -27,6 +35,89 @@ function liveTask(root, sessionId) {
   } catch { /* none */ }
   return null;
 }
+
+// This session's last explicit owner prompt (router state), used as the goal when a request names none.
+function lastOwnerPrompt(root, sessionId) {
+  try {
+    const st = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+    if (st?.sessionId !== sessionId) return '';
+    const t = String(st.routingContext?.lastExplicitUserPromptText || '').trim();
+    return t && !isSolReviewPrompt(t) && !naturalSolReviewRequest(t) ? t.slice(0, 4000) : '';
+  } catch { return ''; }
+}
+
+const isOtherHarness = (payload, env) => payload?.ukit_harness === 'omp' || ['omp', 'codex'].includes(String(env.UKIT_HARNESS || '').toLowerCase());
+
+const activeText = (d, sid, how) => [
+  `[ukit sol-review ACTIVE]${how ? ` (${how})` : ''} Reviewer: ${d.reviewerModel} (read-only, effort ${d.effort}${d.effortNote ? `; ${d.effortNote}` : ''}). Roles: main session (${d.mainModel || 'owner model'}) orchestrates, Sonnet feature-implementer implements, Sol reviews.`,
+  `Protocol: 1) write the plan to a file; 2) run \`node .claude/ukit/runtime/sol-review.mjs plan --session ${sid} --plan-file <f>\`; 3) edit source ONLY after verdict ĐỒNG Ý (PHẢN BIỆN -> counter-review every finding with evidence via --counter-file, fix only valid ones, rerun; rounds bounded by solReview.maxRounds, BLOCKED_WITH_EVIDENCE -> report to owner, no new rounds); 4) delegate implementation to the Sonnet feature-implementer; 5) run \`node .claude/ukit/runtime/sol-review.mjs final --session ${sid}\`; 6) done only after ĐẠT for the current diff (any later change needs a new final review). Rounds run automatically: never ask the owner to confirm a round or retype a command.`,
+].join('\n');
+
+// Claim → bounded preflight → commit (reattach the live task, or a new activation) → post-commit STOP check.
+// Returns { ok:true, details, reattached } or { ok:false, message, code }.
+async function activate({ root, sid, payload, env, goal, deadlineMs, afterCommit }) {
+  const claim = claimExpansion(root, { sessionId: sid });
+  const pf = await Promise.race([
+    preflight({ projectRoot: root, payload, env, probe: true }),
+    new Promise((resolve) => setTimeout(() => resolve({ ok: false, code: 'timeout', message: 'Preflight Sol review quá thời gian (CLI/gateway không phản hồi kịp) — UKit tự thử lại ở lượt sau.' }), Math.max(1000, deadlineMs - 1000)).unref()),
+  ]);
+  if (!pf.ok) { releaseClaim(root, { sessionId: sid, claim }); return { ok: false, message: pf.message, code: pf.code || 'preflight' }; }
+  const liveNow = liveTask(root, sid);
+  if (!goal && !liveNow) { releaseClaim(root, { sessionId: sid, claim }); return { ok: false, code: 'no-goal', message: 'no-goal' }; }
+  const prevActive = readSolState(root, sid)?.activeTaskId ?? null;
+  let committed; let reattachedId = null;
+  if (!goal && liveNow) {
+    committed = reattachActivation(root, { sessionId: sid, taskInstanceId: liveNow, claim });
+    if (committed) reattachedId = liveNow;
+    else {
+      // The live task cannot be reattached (no Sol record yet, or cancelled): fresh activation, bound to it.
+      committed = writeActivation(root, { sessionId: sid, goal: '', details: pf.details, claim });
+      if (committed) bindActivation(root, { sessionId: sid, taskInstanceId: liveNow });
+    }
+  } else {
+    committed = writeActivation(root, { sessionId: sid, goal, details: pf.details, claim });
+  }
+  if (!committed) return { ok: false, code: 'superseded', message: 'superseded' };
+  if (typeof afterCommit === 'function') { try { afterCommit(); } catch { /* test seam */ } } // test-only seam; no-op in production
+  if (ownerStopSince(root, sid, claim.at)) {
+    revokeActivation(root, { sessionId: sid, claim, restoreTaskId: prevActive, reattachedId });
+    return { ok: false, code: 'owner-stop', message: 'owner-stop' };
+  }
+  return { ok: true, details: pf.details, reattached: Boolean(reattachedId) };
+}
+
+const confirmationMessage = (status, p) => (status === 'confirmed' ? `Owner xác nhận đề xuất "${p.summary}": thực hiện bước đó qua luồng chính thức và tiếp tục cùng task (giữ tiến độ, ledger, plan).`
+  : status === 'declined' ? `Owner từ chối bước "${p.summary}": dừng bước đó, lưu tiến độ (docs/STATUS.md/mission), chờ hướng mới; không hỏi lại.`
+    : status === 'expired' ? `Đề xuất "${p.summary}" đã hết hạn: KHÔNG thực hiện; báo owner là đề xuất đã hết hạn.`
+      : status === 'wrong-task' ? `Câu trả lời không áp dụng cho đề xuất "${p.summary}" (task đã đổi): KHÔNG thực hiện bước đó.`
+        : null);
+
+async function confirmationTurn(root, sid, payload, prompt) {
+  try {
+    if (!fs.existsSync(path.join(root, '.ukit', 'storage', 'confirmations')) || !prompt) return null; // fast path
+    if (String(payload.ukit_prompt_origin || '').toLowerCase() === 'system') return null;
+    const p = readPendingConfirmation(root, sid);
+    if (!p) return null;
+    const pi = await import('../ukit/index/publication-intent.mjs');
+    if (pi.classifyOwnerControl(prompt).kind === 'stop' || payload.ukit_owner_input === 'contains-stop') {
+      cancelConfirmation({ projectRoot: root, sessionId: sid, reason: 'owner-stop' });
+      return null; // STOP is handled by the router; the proposal is simply gone
+    }
+    const res = resolveConfirmation({ projectRoot: root, sessionId: sid, taskInstanceId: routeTaskAnyEngine(root, sid), reply: prompt });
+    const msg = confirmationMessage(res.status, p);
+    return msg ? `[ukit-confirm ${p.id}] ${msg}` : null;
+  } catch { return null; }
+}
+
+// The live task of this session's route regardless of engine (confirmations work on Claude Code, Codex and omp).
+function routeTaskAnyEngine(root, sessionId) {
+  try {
+    const r = JSON.parse(fs.readFileSync(path.join(root, '.ukit', 'storage', 'cache', 'route-state', `${seg(sessionId)}.json`), 'utf8'));
+    return (r.sessionId || r.session_id) === sessionId && r.taskInstanceId && !r.routePublicationIncomplete ? r.taskInstanceId : null;
+  } catch { return null; }
+}
+
+const ctxOut = (text) => ({ code: 0, stdout: `${text}\n`, stderr: '' });
 
 function block(env, event, reason) {
   const inChain = Boolean(env.UKIT_HOOK_CHAIN_RUNNER);
@@ -71,6 +162,10 @@ export async function runHook(ctx) {
 
     if (event === 'SessionStart') {
       if (payload.model && sid) recordSessionModel(root, sid, typeof payload.model === 'string' ? payload.model : payload.model?.id || payload.model?.name);
+      if (sid && ['compact', 'resume'].includes(String(payload.source || ''))) {
+        const p = readPendingConfirmation(root, sid);
+        if (p && Date.now() <= Number(p.expiresAt)) return ctxOut(`[ukit-confirm] Owner decision still pending: ${renderProposal(p)} The owner answers in plain words (Có/OK/đồng ý or Không/thôi); keep the rest of the task moving.`);
+      }
       return PASS;
     }
 
@@ -79,49 +174,85 @@ export async function runHook(ctx) {
       const cfg = readSolReviewConfig(root);
       if (!cfg.enabled) return block(env, event, 'Sol review đang tắt (`solReview.enabled=false`). Gửi prompt thường để chạy theo default của UKit.');
       if (!sid) return block(env, event, 'Sol review cần session id của host (không xác định được session) — gửi prompt thường để chạy theo default của UKit.');
-      const args = String(payload.command_args ?? '').trim();
-      const live = liveTask(root, sid);
-      if (!args && !live) return block(env, event, 'Cần mục tiêu: `/ukit:sol-review <mục tiêu>`');
-      // Claim first (before any await): a newer expansion takes a higher seq, so this one can no longer commit over it.
-      const claim = claimExpansion(root, { sessionId: sid });
-      // Bounded by the chain runner's per-step deadline (ctx.deadlineMs): a preflight that cannot finish
-      // in time blocks (never activates on a partial check).
+      let args = String(payload.command_args ?? '').trim();
       const deadlineMs = Number(ctx?.deadlineMs) > 0 ? Number(ctx.deadlineMs) : 30000;
-      const pf = await Promise.race([
-        preflight({ projectRoot: root, payload, env, probe: true }),
-        new Promise((resolve) => setTimeout(() => resolve({ ok: false, message: 'Preflight Sol review quá thời gian (CLI/gateway không phản hồi kịp). Kiểm tra mạng/gateway rồi thử lại. Hoặc gửi prompt thường để chạy theo default của UKit.' }), Math.max(1000, deadlineMs - 1000)).unref()),
-      ]);
-      if (!pf.ok) { releaseClaim(root, { sessionId: sid, claim }); return block(env, event, pf.message); }
-      // Re-read after the (slow) preflight: a newer command may have routed another task meanwhile.
-      const liveNow = liveTask(root, sid);
-      if (!args && !liveNow) { releaseClaim(root, { sessionId: sid, claim }); return block(env, event, 'Cần mục tiêu: `/ukit:sol-review <mục tiêu>`'); }
-      const prevActive = readSolState(root, sid)?.activeTaskId ?? null;
-      let committed; let reattachedId = null;
-      if (!args && liveNow) {
-        committed = reattachActivation(root, { sessionId: sid, taskInstanceId: liveNow, claim });
-        if (committed) reattachedId = liveNow;
-        else {
-          // The live task cannot be reattached (cancelled meanwhile): fall back to a fresh activation, still claim-guarded.
-          committed = writeActivation(root, { sessionId: sid, goal: '', details: pf.details, claim });
-          if (committed) bindActivation(root, { sessionId: sid, taskInstanceId: liveNow });
+      // No goal and no live task: the owner's last request in this session is the goal (no retype, no question).
+      let fallback = false;
+      if (!args && !liveTask(root, sid)) { args = lastOwnerPrompt(root, sid); fallback = Boolean(args); }
+      if (!args && !liveTask(root, sid)) {
+        writeRetryIntent(root, { sessionId: sid, needGoal: true, code: 'no-goal' });
+        return block(env, event, 'Sol review đã sẵn sàng nhưng chưa có mục tiêu: cứ gửi yêu cầu bằng một tin nhắn bình thường — UKit tự bật Sol review cho yêu cầu đó.');
+      }
+      const r = await activate({ root, sid, payload, env, goal: args, deadlineMs, afterCommit: ctx?.afterCommit });
+      if (!r.ok) {
+        if (r.code === 'owner-stop') return block(env, event, 'Bạn đã dừng (STOP) trong lúc Sol review đang kích hoạt: Sol review không được bật.');
+        if (r.code === 'superseded') return block(env, event, 'Yêu cầu Sol review mới hơn (hoặc STOP/cancel) đã thay thế lệnh này — yêu cầu mới hơn được áp dụng, không cần làm gì thêm.');
+        if (r.code === 'no-goal') {
+          writeRetryIntent(root, { sessionId: sid, needGoal: true, code: 'no-goal' });
+          return block(env, event, 'Sol review đã sẵn sàng nhưng chưa có mục tiêu: cứ gửi yêu cầu bằng một tin nhắn bình thường — UKit tự bật Sol review cho yêu cầu đó.');
         }
-      } else {
-        committed = writeActivation(root, { sessionId: sid, goal: args, details: pf.details, claim });
+        if (r.code !== 'not-claude-code') writeRetryIntent(root, { sessionId: sid, goal: args, code: r.code });
+        return block(env, event, r.message);
       }
-      if (!committed) return block(env, event, 'Lệnh `/ukit:sol-review` này đã bị thay thế bởi lệnh mới hơn, hoặc bạn đã dừng/hủy (STOP/cancel) trong lúc kiểm tra trước (preflight). Không kích hoạt Sol review; gõ lại `/ukit:sol-review <mục tiêu>` nếu vẫn muốn.');
-      if (typeof ctx?.afterCommit === 'function') { try { ctx.afterCommit(); } catch { /* test seam */ } } // test-only seam; no-op in production
-      if (ownerStopSince(root, sid, claim.at)) {
-        revokeActivation(root, { sessionId: sid, claim, restoreTaskId: prevActive, reattachedId });
-        return block(env, event, 'Bạn đã dừng (STOP) trong lúc `/ukit:sol-review` đang kích hoạt: Sol review không được bật. Gõ lại `/ukit:sol-review <mục tiêu>` nếu vẫn muốn.');
-      }
-      const d = pf.details;
-      const ctxText = [
-        `[ukit sol-review ACTIVE] Reviewer: ${d.reviewerModel} (read-only, effort ${d.effort}${d.effortNote ? `; ${d.effortNote}` : ''}). Roles: main session (${d.mainModel || 'owner model'}) orchestrates, Sonnet feature-implementer implements, Sol reviews.`,
-        `Protocol: 1) write the plan to a file; 2) run \`node .claude/ukit/runtime/sol-review.mjs plan --session ${sid} --plan-file <f>\`; 3) edit source ONLY after verdict ĐỒNG Ý (PHẢN BIỆN -> counter-review every finding with evidence via --counter-file, fix only valid ones, rerun; rounds bounded by solReview.maxRounds, BLOCKED_WITH_EVIDENCE -> report to owner, no new rounds); 4) delegate implementation to the Sonnet feature-implementer; 5) run \`node .claude/ukit/runtime/sol-review.mjs final --session ${sid}\`; 6) done only after ĐẠT for the current diff (any later change needs a new final review).`,
-      ].join('\n');
+      clearRetryIntent(root, sid);
       // Plain-text context, NOT hookSpecificOutput: the --emit-verdict chain runner treats a clean
       // hookSpecificOutput as the chain's verdict and would stop before skill-router mints/binds the task.
-      return { code: 0, stdout: `${ctxText}\n`, stderr: '' };
+      return ctxOut(activeText(r.details, sid, fallback ? `goal = your last request: ${args.slice(0, 160)}` : ''));
+    }
+
+    if (event === 'UserPromptSubmit') {
+      if (payload.tool_name || !sid) return PASS;
+      const prompt = String(payload.prompt ?? '').trim();
+      // Owner-only confirmation (all engines): a plain-words answer resolves the session's single pending proposal
+      // once; an owner STOP cancels it. Sol review never creates proposals.
+      const confirmText = await confirmationTurn(root, sid, payload, prompt);
+      if (confirmText) return ctxOut(confirmText);
+      if (isOtherHarness(payload, env)) return PASS; // Sol review is Claude-Code-only
+      if (!prompt || isSolReviewPrompt(prompt)) return PASS; // the slash command activates at UserPromptExpansion
+      const nl = naturalSolReviewRequest(prompt);
+      const retry = nl ? null : readRetryIntent(root, sid);
+      if (!nl && !retry) return PASS; // fast path: an ordinary prompt with nothing to retry
+      if (!readSolReviewConfig(root).enabled) return PASS;
+      if (retry) {
+        // An owner STOP drops the automatic retry (STOP always wins); never retried on a system-injected prompt.
+        if (String(payload.ukit_prompt_origin || '').toLowerCase() === 'system') return PASS;
+        try {
+          const pi = await import('../ukit/index/publication-intent.mjs');
+          if (pi.classifyOwnerControl(prompt).kind === 'stop') { clearRetryIntent(root, sid); return PASS; }
+        } catch { /* classifier unavailable: continue */ }
+      }
+      if (turnMarkerSeen(root, { sessionId: sid, prompt })) return PASS; // duplicate delivery of the same prompt: once
+      const live = liveTask(root, sid);
+      const open = live ? activeFor(root, sid, live) : null;
+      if (retry && open && open.final?.verdict !== 'ĐẠT') { clearRetryIntent(root, sid); return PASS; } // already active
+      let goal = ''; let kind = 'activate';
+      if (nl) {
+        goal = nl.goal;
+        if (!goal) {
+          if (open || live) kind = 'continue'; // "cho Sol review" mid-task: review the live task itself
+          else goal = lastOwnerPrompt(root, sid); // the router routes this goal and binds the activation to it
+        }
+      } else {
+        goal = retry.goal || (retry.needGoal ? prompt : '');
+        kind = goal ? 'bind' : 'continue'; // bind: this prompt routes as usual and the activation binds to its task
+      }
+      if (!goal && !live) {
+        writeRetryIntent(root, { sessionId: sid, needGoal: true, code: 'no-goal' });
+        return ctxOut('[ukit sol-review] The owner asked for a Sol review but no task/goal exists yet in this session: reply briefly that Sol review will start with their next request (any plain message) — do not ask them to type a command, path or fixed phrase.');
+      }
+      const deadlineMs = Number(ctx?.deadlineMs) > 0 ? Number(ctx.deadlineMs) : 30000;
+      const r = await activate({ root, sid, payload, env, goal: kind === 'continue' && !goal ? '' : goal, deadlineMs, afterCommit: ctx?.afterCommit });
+      if (!r.ok) {
+        if (r.code === 'owner-stop' || r.code === 'superseded') return PASS;
+        const rr = r.code === 'not-claude-code' ? null : writeRetryIntent(root, { sessionId: sid, goal, needGoal: !goal, code: r.code });
+        const left = rr ? Math.max(0, 3 - rr.attempts) : 0;
+        return ctxOut(`[ukit sol-review] Sol review could not start this turn: ${r.message === 'no-goal' ? 'no goal yet' : r.message} ${left ? `UKit retries automatically on the next owner turn (${left} attempt(s) left).` : 'Automatic retries are exhausted; report the cause.'} Continue the owner's task through the normal UKit flow now; never ask the owner to retype /ukit:sol-review or confirm.`);
+      }
+      clearRetryIntent(root, sid);
+      // Marker for skill-router (next in this chain): activate = route the goal and bind; bind = route the prompt as
+      // usual and bind; continue = the live task already carries the review (no new task).
+      writeTurnMarker(root, { sessionId: sid, kind: goal ? kind : 'continue', goal, prompt });
+      return ctxOut(activeText(r.details, sid, nl ? 'activated from your plain-words request' : 'automatic retry'));
     }
 
     if (event === 'PreToolUse') {
@@ -140,7 +271,14 @@ export async function runHook(ctx) {
         // An activation the router could not bind (unverified/foreign/half-written route) fails CLOSED for source edits.
         if (st?.activeTaskId === 'pending' && st.tasks?.pending && !st.tasks.pending.cancelled) {
           if (!isSourceTarget(target, { projectRoot: root, cwd: payload.cwd || root })) return PASS;
-          return block(env, event, 'Sol review chưa gắn được vào task của phiên này (route chưa xác minh): gõ lại `/ukit:sol-review <mục tiêu>` để gắn, hoặc `node .claude/ukit/runtime/sol-review.mjs cancel` để tắt chế độ.');
+          // Bind automatically to the verified live task (the owner already asked for Sol review); owner STOP wins.
+          const liveNow = liveTask(root, sid);
+          const since = Date.parse(st.tasks.pending.activatedAt || '') || 0;
+          if (liveNow && !ownerStopSince(root, sid, since)) bindActivation(root, { sessionId: sid, taskInstanceId: liveNow });
+          const st2 = readSolState(root, sid);
+          if (st2?.activeTaskId === 'pending') return block(env, event, 'Sol review chưa gắn được vào task của phiên này (route chưa xác minh): UKit tự gắn ở lượt kế tiếp. Viết plan và chạy `node .claude/ukit/runtime/sol-review.mjs plan --session <sid> --plan-file <f>` trước khi sửa source; không yêu cầu owner gõ lại lệnh hay xác nhận.');
+          if (planApprovedFor(root, sid, st2.activeTaskId)) return PASS;
+          return block(env, event, 'Sol chưa ĐỒNG Ý plan hiện tại: chạy `node .claude/ukit/runtime/sol-review.mjs plan --session <sid> --plan-file <f>` và chỉ sửa source sau khi có ĐỒNG Ý.');
         }
         const task = liveTask(root, sid) || bound;
         if (!task || !activeFor(root, sid, task)) return PASS;

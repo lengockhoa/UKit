@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { withFileLock } from '../core/fileOps.js';
 
 import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, isLikelyTestFilePath } from './paths.js';
-import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticStoreSignature } from './semanticLane.js';
+import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticCacheSignature } from './semanticLane.js';
 import { importsNeedAliasContext, loadImportAliasContext, resolveImportSpecifier } from './importResolution.js';
 import {
   buildSearchDescriptor,
@@ -79,7 +79,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
     query: normalizedQuery,
     limit,
     contentLane,
-    semantic: semantic && embedConfig() ? `1:${await semanticStoreSignature(absoluteRoot)}` : 0,
+    semantic: semantic ? await semanticCacheSignature(absoluteRoot) : 0,
   });
   if (QUERY_RESULT_CACHE.has(queryCacheKey)) {
     return QUERY_RESULT_CACHE.get(queryCacheKey);
