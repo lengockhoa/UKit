@@ -251,8 +251,10 @@ is never read.
   `decisionGateway` in `~/.ukit/storage/config.json` → default
   `https://openai.unicjsc.com`.
 - Key: env `UKIT_DECISION_API_KEY` (+ `UKIT_DECISION_SCHEME`) → the same two
-  files → the shared UNIC token (`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`)
-  as the last fallback.
+  files. There is **no further fallback**: Claude/engine credentials
+  (`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`, Claude `settings.json` env) are
+  never read or forwarded (3.5.40 security fix). No dedicated key → the lane
+  returns `unavailable` (`decision-key-unconfigured`) without sending any request.
 
 | Scheme (`UKIT_DECISION_SCHEME`) | Header sent |
 |---|---|

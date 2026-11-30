@@ -628,14 +628,14 @@ describe('gatewayProbe', () => {
         .toEqual({ value: 'cfg-key', scheme: 'api-key', source: 'ukit-config-json' });
     });
 
-    it('falls back to the shared UNIC token when no decision key exists', async () => {
+    it('never falls back to Claude credentials when no decision key exists (3.5.40)', async () => {
       const { resolveDecisionApiKey } = await import('../../src/core/gatewayProbe.js');
       const result = resolveDecisionApiKey({
         projectRoot: '/tmp/no-root-ukit',
         homeDir: '/tmp/no-home-ukit',
-        env: { ANTHROPIC_AUTH_TOKEN: 'shared-tok' },
+        env: { ANTHROPIC_AUTH_TOKEN: 'claude-tok', ANTHROPIC_API_KEY: 'claude-key' },
       });
-      expect(result).toEqual({ value: 'shared-tok', scheme: 'auth-token', source: 'shared-unic-token' });
+      expect(result).toEqual({ value: null, scheme: null, source: null });
     });
   });
 });

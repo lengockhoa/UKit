@@ -15,8 +15,10 @@
  *
  * - Endpoint + credentials resolve via gatewayProbe env indirection only —
  *   no literal keys, no new credential store.
- * - Auth header mirrors Claude Code's own forwarding: ANTHROPIC_AUTH_TOKEN →
- *   `Authorization: Bearer`, ANTHROPIC_API_KEY → `x-api-key`.
+ * - Auth uses ONLY the lane's own key (UKIT_DECISION_API_KEY / gatewayDecision.json);
+ *   scheme 'auth-token' → `Authorization: Bearer`, 'api-key' → `x-api-key`.
+ *   Claude/engine credentials are never forwarded; no key → 'unavailable',
+ *   zero requests (3.5.40 security fix).
  * - Typed outcomes: accepted | abstained | invalid | unavailable | timeout |
  *   blocked-sensitive | unsupported.
  * - One bounded same-request retry for transient failures inside deadlineMs;
@@ -293,6 +295,7 @@ export function createDecisionClient({
     const base = await resolveDecisionBaseUrl({ projectRoot, homeDir, env });
     if (!base?.baseUrl) return null;
     const key = await resolveDecisionApiKey({ projectRoot, homeDir, env });
+    if (!key?.value) return { missingKey: true };
     return {
       url: `${decisionCompletionsUrl(base.baseUrl)}`,
       headers: buildAuthHeaders(key),
@@ -430,6 +433,12 @@ export function createDecisionClient({
     if (probing) probeInFlight = true;
     try {
       const endpoint = await resolveEndpoint();
+      if (endpoint?.missingKey) {
+        return outcome('unavailable', {
+          fallbackCode: 'decision-key-unconfigured',
+          checkpoint,
+        });
+      }
       if (!endpoint) {
         return outcome('unsupported', {
           fallbackCode: 'endpoint-unconfigured',
@@ -591,6 +600,7 @@ export function createDecisionClient({
     if (dp.enabled === false) return { status: 'unavailable' };
     if (!transport) return { status: 'unsupported' };
     const endpoint = await resolveEndpoint();
+    if (endpoint?.missingKey) return { status: 'unavailable', fallbackCode: 'decision-key-unconfigured' };
     if (!endpoint) return { status: 'unsupported' };
     const checkpoint = resolveCheckpoint('multilingual', config);
     const body = JSON.stringify({

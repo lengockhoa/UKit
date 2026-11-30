@@ -433,7 +433,9 @@ function pickString(...candidates) {
 //   2. ~/.ukit/storage/gatewayDecision.json — fields named exactly like the
 //      env vars; one file per lane: gateway<Lane>.json.
 //   3. ~/.ukit/storage/config.json -> "decisionGateway" (same env-style names)
-//   4. shared UNIC token (ANTHROPIC_*) — existing installs need nothing extra.
+//   4. default endpoint only. The KEY has no fallback: Claude/engine credentials
+//      (ANTHROPIC_*) are never read or forwarded for this lane (3.5.40). No key →
+//      'unavailable' with zero requests.
 const DEFAULT_DECISION_BASE_URL = 'https://openai.unicjsc.com';
 const USER_GATEWAY_REL = () => path.join('.ukit', 'storage', 'gatewayDecision.json');
 const USER_CONFIG_REL = () => path.join('.ukit', 'storage', 'config.json');
@@ -470,60 +472,6 @@ function resolveDecisionApiKey({ projectRoot, homeDir, env }) {
   if (block.apiKey) {
     const scheme = block.scheme === 'api-key' ? 'api-key' : 'auth-token';
     return { value: block.apiKey, scheme, source: block.source };
-  }
-  const shared = resolveGatewayApiKey({ projectRoot, homeDir, env });
-  if (shared?.value) return { ...shared, source: 'shared-unic-token' };
-  return { value: null, scheme: null, source: null };
-}
-
-function readSettingsEnvBlock(filePath) {
-  const json = safeReadJson(filePath);
-  if (!json || typeof json !== 'object') return null;
-  const envBlock = json.env;
-  if (!envBlock || typeof envBlock !== 'object' || Array.isArray(envBlock)) return null;
-  return envBlock;
-}
-
-function resolveGatewayBaseUrl({ projectRoot, homeDir, env }) {
-  const envUrl = pickString(env?.ANTHROPIC_BASE_URL);
-  if (envUrl) return { baseUrl: envUrl, source: 'env' };
-  const settingsPaths = [
-    ...(projectRoot ? [path.join(projectRoot, '.claude', 'settings.json')] : []),
-    path.join(homeDir ?? os.homedir(), '.claude', 'settings.json'),
-  ];
-  for (const settingsPath of settingsPaths) {
-    const envBlock = readSettingsEnvBlock(settingsPath);
-    const value = pickString(envBlock?.ANTHROPIC_BASE_URL);
-    if (value) return { baseUrl: value, source: 'claude-settings' };
-  }
-  return { baseUrl: null, source: null };
-}
-
-function pickApiKey(envLike) {
-  if (!envLike || typeof envLike !== 'object') return null;
-  // ANTHROPIC_API_KEY → x-api-key; ANTHROPIC_AUTH_TOKEN → Authorization: Bearer.
-  // The wrong header 401s token-auth gateways (gatewayProbe.js comment).
-  if (typeof envLike.ANTHROPIC_API_KEY === 'string' && envLike.ANTHROPIC_API_KEY.length > 0) {
-    return { value: envLike.ANTHROPIC_API_KEY, scheme: 'api-key' };
-  }
-  if (typeof envLike.ANTHROPIC_AUTH_TOKEN === 'string' && envLike.ANTHROPIC_AUTH_TOKEN.length > 0) {
-    return { value: envLike.ANTHROPIC_AUTH_TOKEN, scheme: 'auth-token' };
-  }
-  return null;
-}
-
-function resolveGatewayApiKey({ projectRoot, homeDir, env }) {
-  const envKey = pickApiKey(env ?? {});
-  if (envKey) return { ...envKey, source: 'env' };
-  const settingsPaths = [
-    ...(projectRoot ? [path.join(projectRoot, '.claude', 'settings.json')] : []),
-    path.join(homeDir ?? os.homedir(), '.claude', 'settings.json'),
-  ];
-  for (const settingsPath of settingsPaths) {
-    const envBlock = readSettingsEnvBlock(settingsPath);
-    if (!envBlock) continue;
-    const key = pickApiKey(envBlock);
-    if (key) return { ...key, source: 'claude-settings' };
   }
   return { value: null, scheme: null, source: null };
 }
@@ -985,6 +933,9 @@ export async function requestBatch(batch, {
     });
   }
   const key = resolveDecisionApiKey({ projectRoot, homeDir, env });
+  if (!key?.value) {
+    return outcome('unavailable', { fallbackCode: 'decision-key-unconfigured', checkpoint });
+  }
   const endpoint = {
     url: decisionCompletionsUrl(base.baseUrl),
     headers: buildAuthHeaders(key),
@@ -1157,6 +1108,7 @@ export async function runHealthProbe({
   const base = resolveDecisionBaseUrl({ homeDir, env });
   if (!base?.baseUrl) return { status: 'unsupported', fallbackCode: 'endpoint-unconfigured' };
   const key = resolveDecisionApiKey({ projectRoot, homeDir, env });
+  if (!key?.value) return { status: 'unavailable', fallbackCode: 'decision-key-unconfigured' };
   const checkpoint = resolveCheckpoint('multilingual', config);
   const timeoutMs = Number.isFinite(dp.timeoutMs) ? dp.timeoutMs : DEFAULT_TIMEOUT_MS;
   const body = JSON.stringify({

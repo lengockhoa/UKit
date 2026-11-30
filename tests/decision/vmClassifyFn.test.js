@@ -80,7 +80,7 @@ function makeClient(transport) {
     homeDir: tmpDir,
     env: {
       ANTHROPIC_BASE_URL: 'https://unic.example.test',
-      ANTHROPIC_AUTH_TOKEN: 'token-abc',
+      UKIT_DECISION_API_KEY: 'token-abc',
     },
   });
 }

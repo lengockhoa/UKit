@@ -32,9 +32,11 @@ const SETTINGS_RELATIVE_PROBE_PATH = path.join('.claude', 'settings.json');
 //      the env vars ({UKIT_DECISION_BASE_URL, UKIT_DECISION_API_KEY,
 //      UKIT_DECISION_SCHEME}); one file per lane: gateway<Lane>.json.
 //   3. ~/.ukit/storage/config.json -> "decisionGateway" (same env-style names)
-//   4. DEFAULT_DECISION_BASE_URL + the shared UNIC token (ANTHROPIC_*).
-// Missing key → the caller surfaces 'unavailable' and deterministic policy
-// stays authoritative.
+//   4. DEFAULT_DECISION_BASE_URL (endpoint only).
+// The API key has NO fallback: Claude/engine credentials (ANTHROPIC_*, Claude
+// settings env) are never read or forwarded for this lane (3.5.40 security
+// fix). Missing key → the caller returns 'unavailable' WITHOUT sending any
+// request and deterministic policy stays authoritative.
 export const DEFAULT_DECISION_BASE_URL = 'https://openai.unicjsc.com';
 const USER_GATEWAY_REL = path.join('.ukit', 'storage', 'gatewayDecision.json');
 const USER_CONFIG_REL = path.join('.ukit', 'storage', 'config.json');
@@ -68,8 +70,8 @@ export function resolveDecisionBaseUrl({ homeDir = os.homedir(), env = process.e
 
 // API key for the decision lane. `scheme` (env UKIT_DECISION_SCHEME or the
 // file field of the same name): 'auth-token' → Authorization: Bearer (UNIC
-// OpenAI-compatible default) | 'api-key' → x-api-key. Falls back to the
-// host's UNIC token so existing installs need no duplicate credential.
+// OpenAI-compatible default) | 'api-key' → x-api-key. Only a key configured
+// for this lane counts — never the host's Claude/engine token.
 export function resolveDecisionApiKey({ projectRoot, homeDir = os.homedir(), env = process.env } = {}) {
   const envKey = pickString(env?.UKIT_DECISION_API_KEY);
   if (envKey) {
@@ -81,8 +83,6 @@ export function resolveDecisionApiKey({ projectRoot, homeDir = os.homedir(), env
     const scheme = block.scheme === 'api-key' ? 'api-key' : 'auth-token';
     return { value: block.apiKey, scheme, source: block.source };
   }
-  const shared = resolveGatewayApiKey({ projectRoot, homeDir, env });
-  if (shared?.value) return { ...shared, source: 'shared-unic-token' };
   return { value: null, scheme: null, source: null };
 }
 

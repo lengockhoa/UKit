@@ -28,7 +28,7 @@ const BASE_CONFIG = {
 
 const ENV = {
   ANTHROPIC_BASE_URL: 'https://unic.example.test',
-  ANTHROPIC_AUTH_TOKEN: 'token-abc',
+  UKIT_DECISION_API_KEY: 'token-abc',
 };
 
 // Resolved-route shape (C01 groups) the shadow evaluator consumes.

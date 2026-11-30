@@ -2267,7 +2267,7 @@ describe('Fast Path enforcement (FR-004)', () => {
 describe('decisionPlane stage gating (FR-008/FR-009)', () => {
   const decisionEnv = {
     ANTHROPIC_BASE_URL: 'https://unic.example.test',
-    ANTHROPIC_AUTH_TOKEN: 'token-abc',
+    UKIT_DECISION_API_KEY: 'token-abc',
   };
 
   function toolCall(name, args) {

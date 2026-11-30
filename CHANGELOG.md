@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.40 - 2026-11-30
+
+**Security fix — upgrade from 3.5.38 / 3.5.39.**
+
+- **The decision lane never reuses Claude credentials.** In 3.5.38 and 3.5.39, when no dedicated decision key was configured, `unic-decision` fell back to the Claude/engine token (`ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN`, from env or Claude `settings.json`) and sent it to the decision endpoint (default `https://openai.unicjsc.com`). This was flagged by LPM Firewall.
+  - The fallback is removed from both `src/core/gatewayProbe.js` and the installed runtime `.claude/ukit/index/unic-decision.mjs`; the Claude-credential helpers in the runtime are deleted.
+  - Machine configured only for Claude → the decision lane sends **zero requests** and reports `unavailable` (`decision-key-unconfigured`); deterministic rules stay authoritative.
+  - Remote decision still works with a key configured for the decision gateway: `UKIT_DECISION_API_KEY` (env) or `~/.ukit/storage/gatewayDecision.json` / `ukit decision --key`.
+  - `ukit install` no longer reports "using shared UNIC token"; it warns when the decision key is missing.
+  - The embedding lane already required its own key — unchanged.
+- Regression: `tests/decision/claudeCredentialIsolation.test.js` (offline, fake keys, recording transport, isolated HOME).
+
 ## 3.5.39 - 2026-11-29
 
 Post-release hardening of the 3.5.38 decision/embedding work. Closure register: `docs/pstack/POST_RELEASE_CLOSURE_3539.md`.

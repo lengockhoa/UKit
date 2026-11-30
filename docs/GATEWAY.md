@@ -251,9 +251,11 @@ engine's LLM endpoint, in this order:
    decision`, and `ukit update` never overwrites user values.
 3. `~/.ukit/storage/config.json` → `{"decisionGateway": {...}}` — same
    env-style fields, second source (the lane file wins field-by-field).
-4. Default `https://openai.unicjsc.com`; the credential then falls back to the
-   shared UNIC token (`ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN`), so a host
-   already on UNIC needs no extra config.
+4. Default `https://openai.unicjsc.com` (endpoint only). The credential has
+   **no fallback**: Claude/engine credentials (`ANTHROPIC_API_KEY`/
+   `ANTHROPIC_AUTH_TOKEN`) are never reused for the decision lane (3.5.40). A
+   machine configured only for Claude sends zero decision requests; set
+   `UKIT_DECISION_API_KEY` (or `ukit decision --key`) for the lane's gateway.
 
 Decision requests are non-streaming single POSTs; each `tools[]` item is a
 question schema (never a callable) and `choices[0].message.tool_calls` is data

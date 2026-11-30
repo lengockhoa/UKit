@@ -3,9 +3,9 @@
 // The decision lane resolves its own endpoint/key independently of the
 // engine's LLM gateway. Precedence (highest first): env UKIT_DECISION_* >
 // ~/.ukit/storage/gatewayDecision.json > ~/.ukit/storage/config.json
-// "decisionGateway" > default base https://openai.unicjsc.com. The key falls
-// back to the shared UNIC token for the decision lane; the embedding lane
-// requires an explicit UKIT_DECISION_API_KEY. This
+// "decisionGateway" > default base https://openai.unicjsc.com. Both the
+// decision and embedding lanes require an explicit UKIT_DECISION_API_KEY —
+// Claude/engine credentials (ANTHROPIC_*) are never reused (3.5.40). This
 // command edits gatewayDecision.json (one file per lane: gateway<Lane>.json)
 // so a user who runs the engine on a non-UNIC provider (e.g. OpenAI) can
 // point the decision lane at UNIC — or anywhere — without hand-editing JSON.
@@ -31,7 +31,7 @@ import { embedConfig, embedConfigState, embedRepoStatus } from '../../index/sema
 const GATEWAY_FILE = path.join('.ukit', 'storage', 'gatewayDecision.json');
 const UNIC_DEFAULT = 'https://openai.unicjsc.com';
 // Template defaults — written on --clear/--set-unic so the file always keeps
-// its full key set (empty = default endpoint + shared UNIC token). Field
+// its full key set (empty = default endpoint, no key → lane off). Field
 // names mirror the env vars exactly.
 const TEMPLATE_BLOCK = {
   _help: "UNIC gateway for unic-decision (POST <base>/v1/chat/completions) and the index embedding lane (POST <base>/v1/embeddings). Empty UKIT_DECISION_BASE_URL = default https://openai.unicjsc.com. UKIT_DECISION_SCHEME: 'auth-token' (Bearer) or 'api-key' (x-api-key). Embedding needs UKIT_DECISION_API_KEY; UKIT_EMBEDDING_MODEL (default unic-embedding), UKIT_EMBEDDING_DIMENSION (default 1024, capped at the endpoint size). UKIT_EMBEDDING_REVISION: bump to force a new vector generation when the provider changes the model behind the same alias.",

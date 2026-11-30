@@ -24,7 +24,7 @@ The file is shared by two readers:
 | Value | Precedence (first wins) | Default |
 |---|---|---|
 | Decision base URL | env `UKIT_DECISION_BASE_URL` → gatewayDecision.json → project config `decisionGateway` | `https://openai.unicjsc.com` |
-| Decision key | env → gatewayDecision.json → config → shared UNIC token | none |
+| Decision key | env → gatewayDecision.json → config (no Claude-credential fallback since 3.5.40) | none |
 | Embedding endpoint | `UKIT_INDEX_EMBED_URL` (`off` disables) → decision base URL, but only with an **explicit** decision key | lane off |
 | Embedding scheme | taken from env only when the key also comes from env | auth-token |
 | Embedding model | `UKIT_INDEX_EMBED_MODEL` → `UKIT_EMBEDDING_MODEL` (env → file → legacy `ENBEDDING` spelling) | `unic-embedding` |

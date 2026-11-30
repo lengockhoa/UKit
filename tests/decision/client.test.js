@@ -238,9 +238,9 @@ describe('requestBatch', () => {
       calls.push(url);
       return okResponse([]);
     };
-    const client = makeClient({ transport, env: {} });
+    const client = makeClient({ transport, env: { UKIT_DECISION_API_KEY: 'token-abc' } });
     const result = await client.requestBatch(makeBatch());
-    // No user file, no env → DEFAULT_DECISION_BASE_URL (openai.unicjsc.com);
+    // Key set, no URL anywhere → DEFAULT_DECISION_BASE_URL (openai.unicjsc.com);
     // abstained answers, never 'unsupported' — the default is always set.
     expect(calls).toHaveLength(1);
     expect(calls[0]).toBe('https://openai.unicjsc.com/v1/chat/completions');
@@ -411,7 +411,7 @@ describe('requestBatch — deadline + retry budget (TASK-C91-011)', () => {
 });
 
 describe('auth header by key source', () => {
-  it('uses Authorization: Bearer for ANTHROPIC_AUTH_TOKEN', async () => {
+  it('uses Authorization: Bearer for the default auth-token scheme', async () => {
     const calls = [];
     const client = makeClient({
       transport: async (url, init) => {
@@ -419,8 +419,8 @@ describe('auth header by key source', () => {
         return okResponse([toolCall('route.intent-kind.v1', { value: 'fix' })]);
       },
       env: {
-        ANTHROPIC_BASE_URL: 'https://unic.example.test',
-        ANTHROPIC_AUTH_TOKEN: 'tok-1',
+        UKIT_DECISION_BASE_URL: 'https://unic.example.test',
+        UKIT_DECISION_API_KEY: 'tok-1',
       },
     });
     await client.requestBatch(makeBatch());
@@ -428,7 +428,7 @@ describe('auth header by key source', () => {
     expect(calls[0].headers['x-api-key']).toBeUndefined();
   });
 
-  it('uses x-api-key for ANTHROPIC_API_KEY', async () => {
+  it('uses x-api-key for UKIT_DECISION_SCHEME=api-key', async () => {
     const calls = [];
     const client = makeClient({
       transport: async (url, init) => {
@@ -436,8 +436,9 @@ describe('auth header by key source', () => {
         return okResponse([toolCall('route.intent-kind.v1', { value: 'fix' })]);
       },
       env: {
-        ANTHROPIC_BASE_URL: 'https://unic.example.test',
-        ANTHROPIC_API_KEY: 'key-1',
+        UKIT_DECISION_BASE_URL: 'https://unic.example.test',
+        UKIT_DECISION_API_KEY: 'key-1',
+        UKIT_DECISION_SCHEME: 'api-key',
       },
     });
     await client.requestBatch(makeBatch());

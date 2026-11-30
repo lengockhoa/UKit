@@ -238,6 +238,7 @@ describe('P1 review partial evaluation under the batch cap (single call)', () =>
     ...Array.from({ length: 12 }, (_, i) => ({ id: `M${i}`, severity: 'minor', summary: `nit ${i}` })),
   ];
   const cfg = { decisionPlane: { enabled: true, stage: 'default' } };
+  const KEY_ENV = { UKIT_DECISION_API_KEY: 'test-only-decision-key' };
   const approveAll = (batch) => response(batch.questions.map(q => call(q.decisionKey, { value: q.candidates.includes('APPROVED') ? 'APPROVED' : 'Dismissed' })));
 
   it('asks verdict + semantically changeable findings in ONE batch of at most 8; skipped keep deterministic buckets', async () => {
@@ -251,7 +252,7 @@ describe('P1 review partial evaluation under the batch cap (single call)', () =>
       const body = response([call(wire.tools[0].function.name, args)]);
       return { ok: true, status: 200, text: async () => JSON.stringify(body) };
     };
-    const r = await runReviewVerdict({ findings: many(), config: cfg, transport });
+    const r = await runReviewVerdict({ findings: many(), config: cfg, transport, env: KEY_ENV });
     expect(sent).toHaveLength(1);
     expect(sent[0].tools).toHaveLength(1);
     expect(Object.keys(sent[0].tools[0].function.parameters.properties).length).toBeLessThanOrEqual(8);
@@ -268,7 +269,7 @@ describe('P1 review partial evaluation under the batch cap (single call)', () =>
 
   it('transport failure keeps the deterministic verdict; only the client\'s existing single retry, same batch', async () => {
     const bodies = [];
-    const r = await runReviewVerdict({ findings: many(), config: cfg, transport: async (_u, init) => { bodies.push(init.body); throw new Error('network prohibited'); } });
+    const r = await runReviewVerdict({ findings: many(), config: cfg, env: KEY_ENV, transport: async (_u, init) => { bodies.push(init.body); throw new Error('network prohibited'); } });
     expect(bodies.length).toBeLessThanOrEqual(2);
     expect(new Set(bodies).size).toBe(1);
     expect(r.verdict).toBe('CHANGES-REQUESTED');

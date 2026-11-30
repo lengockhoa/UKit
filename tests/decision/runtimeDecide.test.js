@@ -85,7 +85,7 @@ function makeDecider({ transport, client, confidenceFloor } = {}) {
       homeDir: tmpDir,
       env: {
         ANTHROPIC_BASE_URL: 'https://unic.example.test',
-        ANTHROPIC_AUTH_TOKEN: 'token-abc',
+        UKIT_DECISION_API_KEY: 'token-abc',
       },
     });
   return createRuntimeDecider({ client: resolvedClient, confidenceFloor });
