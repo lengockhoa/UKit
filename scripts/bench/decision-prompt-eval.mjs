@@ -25,7 +25,8 @@
 // `--out <file>` merges {variant: result} into a JSON file.
 //
 // `--build-holdout3` regenerates scripts/bench/data/decision-holdout3.json from .ukit/storage/sol-review/*.json
-// (frozen afterwards; the holdout3 split reads only the frozen file) and exits.
+// (frozen afterwards; the holdout3 split reads only the frozen file) and exits. Refuses to overwrite a
+// file whose `labels` starts with 'reviewed' unless --force is passed.
 //
 // Usage: node scripts/bench/decision-prompt-eval.mjs [--split tune|holdout|holdout2|holdout3|adversarial|all] [--runs N] [--via-client] [--variant V] [--out F]
 // Prints accuracy, consistency, false-authorization rate, tokens, latency
@@ -113,7 +114,17 @@ function buildHoldout3() {
   const counts = {}; for (const c of cases) counts[c.expect] = (counts[c.expect] ?? 0) + 1;
   console.log(JSON.stringify({ wrote: path.relative(process.cwd(), HOLDOUT3_FILE), total: cases.length, byBucket: counts }));
 }
-if (args.includes('--build-holdout3')) { buildHoldout3(); process.exit(0); }
+if (args.includes('--build-holdout3')) {
+  if (!args.includes('--force') && fs.existsSync(HOLDOUT3_FILE)) {
+    let labels = '';
+    try { labels = String(JSON.parse(fs.readFileSync(HOLDOUT3_FILE, 'utf8')).labels ?? ''); } catch { /* unreadable -> rebuild */ }
+    if (labels.startsWith('reviewed')) {
+      console.error('refusing to overwrite reviewed holdout3 labels (decision-holdout3.json); pass --force to rebuild from Sol status');
+      process.exit(1);
+    }
+  }
+  buildHoldout3(); process.exit(0);
+}
 const holdout3Cases = () => {
   if (!fs.existsSync(HOLDOUT3_FILE)) return [];
   return JSON.parse(fs.readFileSync(HOLDOUT3_FILE, 'utf8')).cases.map((c) => review(`h3-${c.id}`, c.severity, 'n/a', c.claim, c.expect, 'holdout3'));
