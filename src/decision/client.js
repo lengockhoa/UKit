@@ -472,11 +472,13 @@ export function createDecisionClient({
       const maxAttempts = probing ? 1 : 1 + DEFAULT_MAX_RETRIES;
       let lastError = null;
       let lastStatus = null;
+      let httpStatus = null;
       for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
         const startedAt = now();
         if (deadlineAt - startedAt <= 0) {
           lastError = 'timeout';
           lastStatus = null;
+          httpStatus = null;
           break;
         }
         let call;
@@ -487,6 +489,7 @@ export function createDecisionClient({
             err?.name === 'AbortError' || err?.code === 'ABORT_ERR';
           lastError = isTimeout ? 'timeout' : 'unavailable';
           lastStatus = null;
+          httpStatus = null;
           // Timeouts never retry; transient transport errors retry once inside
           // the remaining budget.
           if (isTimeout || attempt + 1 >= maxAttempts) break;
@@ -529,12 +532,15 @@ export function createDecisionClient({
           if (status === 401 || status === 403) {
             lastError = 'unavailable';
             lastStatus = 'auth-rejected';
+            httpStatus = status;
           } else if (status === 400 || status === 404 || status === 422) {
             lastError = 'unsupported';
             lastStatus = 'endpoint-rejected';
+            httpStatus = status;
           } else {
             lastError = 'unavailable';
             lastStatus = 'gateway-error';
+            httpStatus = status;
           }
           break;
         }
@@ -548,9 +554,11 @@ export function createDecisionClient({
             // malformed response.
             lastError = 'timeout';
             lastStatus = null;
+            httpStatus = null;
           } else {
             lastError = 'invalid';
             lastStatus = 'malformed-response';
+            httpStatus = null;
           }
           break;
         }
@@ -585,6 +593,7 @@ export function createDecisionClient({
         checkpoint,
         fallbackCode:
           lastStatus ?? (lastError === 'timeout' ? 'deadline-exceeded' : 'transport-error'),
+        ...(httpStatus !== null ? { httpStatus } : {}),
         requestFingerprint: fingerprint,
       });
     } finally {

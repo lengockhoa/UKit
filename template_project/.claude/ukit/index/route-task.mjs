@@ -2169,6 +2169,7 @@ async function appendPerQuestionShadowReceipts({
   routeSummary,
   questions,
   batchId,
+  routeFingerprint = null,
   appendDecisionImpl,
   now,
 }) {
@@ -2181,7 +2182,12 @@ async function appendPerQuestionShadowReceipts({
   );
   const outcomeClass = result?.status ?? 'unavailable';
   const kind = outcomeClass === 'unavailable' ? 'fallback' : 'shadow';
-  const checkpointCell = `${result?.checkpoint ?? 'no-checkpoint'} batch=${batchId}`;
+  // Route identity (joins receipts to route-audit rows): first 16 chars of the
+  // fingerprint digest; `batch=` stays first so older parsers keep working.
+  const fpDigest = typeof routeFingerprint === 'string' && routeFingerprint
+    ? routeFingerprint.replace(/^routefp-v3:/, '').slice(0, 16)
+    : '';
+  const checkpointCell = `${result?.checkpoint ?? 'no-checkpoint'} batch=${batchId}${fpDigest ? ` route=${fpDigest}` : ''}`;
   for (const question of questions) {
     const answer = answerByKey.get(question.decisionKey) ?? null;
     let agreement = 'unknown';
@@ -2194,7 +2200,11 @@ async function appendPerQuestionShadowReceipts({
           : 'disagree';
       }
     }
-    const fallbackCode = result?.fallbackCode ?? (answer ? null : 'no-answer');
+    // Gateway rejections keep their HTTP status (e.g. endpoint-rejected:400)
+    // so a contract break is distinguishable from a missing route.
+    const fallbackCode = result?.fallbackCode
+      ? (Number.isInteger(result?.httpStatus) ? `${result.fallbackCode}:${result.httpStatus}` : result.fallbackCode)
+      : (answer ? null : 'no-answer');
     try {
       await append(rootDir, {
         kind,
@@ -2240,6 +2250,7 @@ export async function runRouteDecisionShadow({
   now = () => Date.now(),
   timeoutCapMs = DECISION_SHADOW_TIMEOUT_CAP_MS,
   inline = false,
+  routeFingerprint = null,
 } = {}) {
   const stage = resolveDecisionPlaneStage(config);
   if (stage === 'off') return null;
@@ -2280,11 +2291,19 @@ export async function runRouteDecisionShadow({
   // (agreement 'unknown'), so asking it only spends tokens: skip it
   // (`no-baseline`). Comparable questions keep table order, cut at the cap.
   const hasBaseline = (q) => shadowBaselineFor(q.decisionKey, routeSummary) != null;
-  const ranked = candidatesForBatch.filter(hasBaseline);
+  // A baseline outside the question's candidate vocabulary can never be
+  // agreed with (e.g. rescue-override 'execute-current-milestone'): skip it
+  // (`baseline-out-of-vocab`) rather than score a guaranteed disagree.
+  const inVocab = (q) => {
+    const value = String(shadowBaselineFor(q.decisionKey, routeSummary)).toLowerCase();
+    return (q.candidates ?? []).some((c) => String(c).toLowerCase() === value);
+  };
+  const ranked = candidatesForBatch.filter((q) => hasBaseline(q) && inVocab(q));
   const picked = new Set(ranked.slice(0, shadowCaps.batch));
   for (const q of candidatesForBatch) {
     if (!picked.has(q)) {
-      skippedDecisions.push({ decisionKey: q.decisionKey, reason: hasBaseline(q) ? 'batch-cap' : 'no-baseline' });
+      const reason = !hasBaseline(q) ? 'no-baseline' : !inVocab(q) ? 'baseline-out-of-vocab' : 'batch-cap';
+      skippedDecisions.push({ decisionKey: q.decisionKey, reason });
     }
   }
   const questions = candidatesForBatch.filter((q) => picked.has(q));
@@ -2405,6 +2424,7 @@ export async function runRouteDecisionShadow({
     routeSummary,
     questions,
     batchId,
+    routeFingerprint,
     appendDecisionImpl,
     now,
   });
@@ -2527,6 +2547,7 @@ async function runHookPathDecisionShadow({
       config,
       routeSummary,
       routingContext,
+      routeFingerprint: state?.fingerprint ?? null,
       timeoutCapMs: DECISION_SHADOW_DETACHED_CAP_MS,
     });
   } catch {
@@ -3018,6 +3039,7 @@ async function finalizeTaskRoute({
     routeSummary,
     routingContext,
     inline: true,
+    routeFingerprint: routeFingerprint ?? routeSummary?.routeFingerprint ?? null,
   });
   if (decisionShadow) {
     routeSummary.decisionPlane = decisionShadow;

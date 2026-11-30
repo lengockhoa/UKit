@@ -982,11 +982,13 @@ export async function requestBatch(batch, {
   const maxAttempts = 1 + DEFAULT_MAX_RETRIES;
   let lastError = null;
   let lastStatus = null;
+  let httpStatus = null;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const startedAt = now();
     if (deadlineAt - startedAt <= 0) {
       lastError = 'timeout';
       lastStatus = null;
+      httpStatus = null;
       break;
     }
     let call;
@@ -996,6 +998,7 @@ export async function requestBatch(batch, {
       const isTimeout = err?.name === 'AbortError' || err?.code === 'ABORT_ERR';
       lastError = isTimeout ? 'timeout' : 'unavailable';
       lastStatus = null;
+      httpStatus = null;
       if (isTimeout || attempt + 1 >= maxAttempts) break;
       continue;
     }
@@ -1035,12 +1038,15 @@ export async function requestBatch(batch, {
       if (status === 401 || status === 403) {
         lastError = 'unavailable';
         lastStatus = 'auth-rejected';
+        httpStatus = status;
       } else if (status === 400 || status === 404 || status === 422) {
         lastError = 'unsupported';
         lastStatus = 'endpoint-rejected';
+        httpStatus = status;
       } else {
         lastError = 'unavailable';
         lastStatus = 'gateway-error';
+        httpStatus = status;
       }
       break;
     }
@@ -1054,9 +1060,11 @@ export async function requestBatch(batch, {
         // malformed response.
         lastError = 'timeout';
         lastStatus = null;
+        httpStatus = null;
       } else {
         lastError = 'invalid';
         lastStatus = 'malformed-response';
+        httpStatus = null;
       }
       break;
     }
@@ -1086,6 +1094,7 @@ export async function requestBatch(batch, {
     batchId: batch?.batchId ?? null,
     checkpoint,
     fallbackCode: finalCode,
+    ...(httpStatus !== null ? { httpStatus } : {}),
     requestFingerprint: fingerprint,
   });
 }

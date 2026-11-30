@@ -12,6 +12,11 @@
 //   decisions     .ukit/storage/memory/rollout-receipts.jsonl
 //                   bounded receipts from memoryFlags.appendRolloutReceipt
 //                   → mapped onto the decisionAdapter shape
+//   decision_receipts  .ukit/storage/decisions.tsv
+//                   unic-decision plane receipts (appendDecisionReceipt TSV,
+//                   header `ts phase decision why evidence result`); only
+//                   phase `decision-plane` rows map → adaptDecisionReceipts,
+//                   every other row (and the header) counts as rejected/skipped
 //   context       .ukit/storage/cache/retriever-lanes.jsonl
 //                   each event's mergedPaths become injected context items
 //                   → adaptContextItems
@@ -54,6 +59,7 @@ const HOOK_LATENCY_DIR_REL = path.join(CACHE_REL, 'hook-latency');
 const ROUTE_AUDIT_REL = path.join(CACHE_REL, 'route-audit.json');
 const EXEC_LEDGER_DIR_REL = path.join(CACHE_REL, 'exec-ledger');
 const ROLLOUT_RECEIPTS_REL = path.join(STORAGE_REL, 'memory', 'rollout-receipts.jsonl');
+const DECISIONS_TSV_REL = path.join(STORAGE_REL, 'decisions.tsv');
 const RETRIEVER_LANES_REL = path.join(CACHE_REL, 'retriever-lanes.jsonl');
 const CURSOR_REL = path.join(STORAGE_REL, 'observability', 'ingest-cursors.json');
 
@@ -140,7 +146,7 @@ function splitLines(buf, start) {
  * stored offset) resets the cursor to 0 — the kept lines re-emit as
  * bounded duplicates rather than silently vanishing.
  */
-async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired) {
+async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired, parseLine = JSON.parse) {
   let stat;
   try {
     stat = await fs.stat(filePath);
@@ -174,11 +180,13 @@ async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired) {
     if (text.length > 0) {
       let parsed = null;
       try {
-        parsed = JSON.parse(text);
+        parsed = parseLine(text);
       } catch {
         /* malformed line → permanent reject below */
       }
-      if (parsed === null) cov.rejected += 1;
+      if (parsed === undefined) {
+        cov.read -= 1; // parseLine asked to skip silently (e.g. TSV header)
+      } else if (parsed === null) cov.rejected += 1;
       else if (rowFn(parsed) === 'skipped') {
         cov.skipped += lines.length - i;
         partial = true;
@@ -300,6 +308,53 @@ function decisionReceiptShape(line) {
     outcomeClass: line.outcome,
     fallbackCode: line.code,
     latencyClass: line.latencyBand,
+  };
+}
+
+const DECISION_TSV_HEADER = 'ts\tphase\tdecision\twhy\tevidence\tresult';
+
+// decisions.tsv line → row object. undefined = header (skip silently);
+// null = malformed (wrong column count). Cell formats mirror
+// appendDecisionReceipt in execution-ledger.mjs.
+function parseDecisionTsvLine(text) {
+  if (text === DECISION_TSV_HEADER) return undefined;
+  const cells = text.split('\t');
+  if (cells.length !== 6) return null;
+  const [ts, phase, decision, why, evidence, result] = cells;
+  return { ts, phase, decision, why, evidence, result };
+}
+
+function decisionTsvShape(row) {
+  if (!isPlainObject(row) || row.phase !== 'decision-plane') return null;
+  // decision = `<boundary>-<kind>`; multi-word kinds (gate-release,
+  // review-policy) must not be split on their own dash.
+  const KINDS = ['review-policy', 'gate-release', 'applied', 'fallback', 'shadow'];
+  const kind = KINDS.find((k) => row.decision === k || row.decision.endsWith(`-${k}`)) ?? null;
+  // evidence = `<checkpoint> [batch=<id>] [route=<fp>] <latencyClass> keys=<k,..>`
+  // (route-shadow rows carry batch/route tokens inside the checkpoint cell).
+  const ev = row.evidence.split(' ').filter(Boolean);
+  const keysAt = ev.findIndex((t) => t.startsWith('keys='));
+  const latencyToken = keysAt > 1 ? ev[keysAt - 1] : null;
+  const res = row.result.split(' ').filter(Boolean);
+  const tokenOf = (tokens, prefix) => {
+    const hit = tokens.find((t) => t.startsWith(prefix));
+    return hit ? hit.slice(prefix.length) : null;
+  };
+  const keys = tokenOf(ev, 'keys=');
+  const fallback = tokenOf(res, 'fallback=');
+  const agree = tokenOf(res, 'agree=');
+  return {
+    ts: row.ts,
+    stage: row.why.startsWith('stage=') ? row.why.slice(6) : null,
+    experiment: 'decision-plane',
+    outcomeClass: res[0] && !res[0].includes('=') ? res[0] : null,
+    fallbackCode: fallback && fallback !== 'none' ? fallback : null,
+    latencyClass: latencyToken && !latencyToken.includes('=') ? latencyToken : null,
+    decisionKeys: keys && keys !== 'none' ? keys.split(',') : [],
+    checkpoint: ev[0] ?? null,
+    batchId: tokenOf(ev, 'batch='),
+    agreement: agree ? { value: agree } : null,
+    ...(kind === 'applied' ? { status: 'applied' } : {}),
   };
 }
 
@@ -550,6 +605,37 @@ async function ingestOnce({
       (cov.errors ??= []).push(outcome.error);
     }
     if (outcome.entry) cursors.sources.decisions = { entry: outcome.entry };
+    if (outcome.partial) cov.deadlineHit = true;
+  });
+
+  // --- decision_receipts ---
+  await runSource('decision_receipts', async (cov) => {
+    const stored = cursors.sources.decision_receipts;
+    const ctxOpts = { writerId: 'ingest-decision-receipts' };
+    const outcome = await consumeJsonlFile(
+      path.join(projectRoot, DECISIONS_TSV_REL),
+      isPlainObject(stored?.entry) ? stored.entry : null,
+      cov,
+      (row) => {
+        const shaped = decisionTsvShape(row);
+        const records = shaped ? adaptDecisionReceipts([shaped], ctxOpts) : [];
+        if (records.length === 0) {
+          cov.rejected += 1;
+          return 'consumed';
+        }
+        for (const record of records) {
+          emitCounted(recorder, cov, record);
+        }
+        return 'consumed';
+      },
+      expired,
+      parseDecisionTsvLine,
+    );
+    if (outcome.error) {
+      degraded = true;
+      (cov.errors ??= []).push(outcome.error);
+    }
+    if (outcome.entry) cursors.sources.decision_receipts = { entry: outcome.entry };
     if (outcome.partial) cov.deadlineHit = true;
   });
 

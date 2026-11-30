@@ -198,7 +198,7 @@ describe('ingestStoredTelemetry — empty storage', () => {
 
     expect(result.ok).toBe(true);
     expect(result.status).toBe('complete');
-    for (const key of ['hook_latency', 'routes', 'decisions', 'context']) {
+    for (const key of ['hook_latency', 'routes', 'decisions', 'decision_receipts', 'context']) {
       expect(result.coverage[key].read).toBe(0);
       expect(result.coverage[key].emitted).toBe(0);
       expect(result.coverage[key].rejected).toBe(0);
@@ -267,7 +267,7 @@ describe('ingestStoredTelemetry — cursor', () => {
     const second = await ingestStoredTelemetry({ projectRoot: root, recorder });
     expect(second.status).toBe('complete');
     expect(emitted().length).toBe(firstTotal);
-    for (const key of ['hook_latency', 'routes', 'decisions', 'context']) {
+    for (const key of ['hook_latency', 'routes', 'decisions', 'decision_receipts', 'context']) {
       expect(second.coverage[key].emitted).toBe(0);
     }
 
@@ -493,7 +493,7 @@ describe('ingestStoredTelemetry — overlapping collectors (C90-10)', () => {
     expect(winner.coverage.routes.emitted).toBe(1);
     expect(winner.coverage.decisions.emitted).toBe(1);
     expect(winner.coverage.context.emitted).toBe(2);
-    for (const key of ['hook_latency', 'routes', 'decisions', 'context']) {
+    for (const key of ['hook_latency', 'routes', 'decisions', 'decision_receipts', 'context']) {
       expect(loser.coverage[key].emitted).toBe(0);
     }
     expect(emittedA().length + emittedB().length).toBe(6);

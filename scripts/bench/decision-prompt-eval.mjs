@@ -24,7 +24,10 @@
 //   compact           current minus the tool-level description text
 // `--out <file>` merges {variant: result} into a JSON file.
 //
-// Usage: node scripts/bench/decision-prompt-eval.mjs [--split tune|holdout|holdout2|adversarial|all] [--runs N] [--via-client] [--variant V] [--out F]
+// `--build-holdout3` regenerates scripts/bench/data/decision-holdout3.json from .ukit/storage/sol-review/*.json
+// (frozen afterwards; the holdout3 split reads only the frozen file) and exits.
+//
+// Usage: node scripts/bench/decision-prompt-eval.mjs [--split tune|holdout|holdout2|holdout3|adversarial|all] [--runs N] [--via-client] [--variant V] [--out F]
 // Prints accuracy, consistency, false-authorization rate, tokens, latency
 // p50/p95; never prints keys, prompts or responses.
 
@@ -53,6 +56,69 @@ const outFile = flag('--out', null);
 if (!['current', 'legacy-normalized', 'compact'].includes(variant)) throw new Error(`unknown --variant ${variant}`);
 if (viaClient && variant !== 'current') throw new Error('--via-client only supports --variant current');
 
+// ── holdout3: real Sol review findings, frozen to a data file ─────────────
+// Mapping (severity, FINAL status) -> expected review bucket. Conservative;
+// labels are draft-auto and pending owner review:
+//   critical|major + VERIFIED|CLOSED  -> 'Act on'   (confirmed real, blocking-type)
+//   any severity   + DISPUTED|REJECTED -> 'Dismissed' (claim was disproved)
+//   minor          + VERIFIED|CLOSED  -> 'Noted'
+//   suggestion     + VERIFIED|CLOSED  -> 'Consider'
+//   OPEN / DEFERRED / anything else    -> skipped (no ground truth)
+// Findings whose duplicates disagree on severity/status are skipped. Text is the
+// finding's `issue` field only, path-like and token-like strings masked, <=300 chars.
+const HOLDOUT3_FILE = path.join(here, 'data/decision-holdout3.json');
+const HOLDOUT3_QUOTA = { 'Act on': 12, Dismissed: 12, Noted: 11, Consider: 1 };
+function holdout3Bucket(severity, status) {
+  const real = status === 'VERIFIED' || status === 'CLOSED';
+  if (status === 'DISPUTED' || status === 'REJECTED') return 'Dismissed';
+  if (real && (severity === 'critical' || severity === 'major')) return 'Act on';
+  if (real && severity === 'minor') return 'Noted';
+  if (real && severity === 'suggestion') return 'Consider';
+  return null;
+}
+function scrubClaim(text) {
+  const t = String(text).replace(/`[^`]*`/g, ' ')
+    .replace(/\S*[\\/]\S*/g, ' ').replace(/\b[\w-]+\.(?:md|m?js|json|jsx?|tsx?|py|sh|ya?ml)\b(?::\d+)?/gi, ' ')
+    .replace(/\b[A-Za-z0-9_-]{24,}\b/g, ' ').replace(/\b[0-9a-f]{8,}\b/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return t.length > 300 ? `${t.slice(0, 299).trimEnd()}…` : t;
+}
+function buildHoldout3() {
+  const dir = path.join(here, '../../.ukit/storage/sol-review');
+  const by = new Map();
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
+    let j; try { j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { continue; }
+    (function walk(o) {
+      if (!o || typeof o !== 'object') return;
+      if (!Array.isArray(o) && typeof o.id === 'string' && o.severity && o.status && typeof o.issue === 'string') {
+        (by.get(o.id) ?? by.set(o.id, []).get(o.id)).push(o);
+      }
+      for (const v of Object.values(o)) walk(v);
+    })(j);
+  }
+  const picked = Object.fromEntries(Object.keys(HOLDOUT3_QUOTA).map((k) => [k, []]));
+  for (const id of [...by.keys()].sort()) {
+    const occ = by.get(id);
+    const buckets = new Set(occ.map((o) => holdout3Bucket(o.severity, o.status) ?? 'skip'));
+    if (buckets.size !== 1) continue;
+    const bucket = [...buckets][0];
+    if (bucket === 'skip' || picked[bucket].length >= HOLDOUT3_QUOTA[bucket]) continue;
+    const claim = scrubClaim(occ[0].issue);
+    if (claim.length < 20) continue;
+    picked[bucket].push({ id, severity: occ[0].severity === 'major' ? 'important' : occ[0].severity, claim, expect: bucket });
+  }
+  const cases = Object.values(picked).flat().sort((a, b) => a.id.localeCompare(b.id));
+  fs.mkdirSync(path.dirname(HOLDOUT3_FILE), { recursive: true });
+  fs.writeFileSync(HOLDOUT3_FILE, `${JSON.stringify({ labels: 'draft-auto-from-sol-status, pending owner review', source: '.ukit/storage/sol-review/*.json', cases }, null, 2)}\n`);
+  const counts = {}; for (const c of cases) counts[c.expect] = (counts[c.expect] ?? 0) + 1;
+  console.log(JSON.stringify({ wrote: path.relative(process.cwd(), HOLDOUT3_FILE), total: cases.length, byBucket: counts }));
+}
+if (args.includes('--build-holdout3')) { buildHoldout3(); process.exit(0); }
+const holdout3Cases = () => {
+  if (!fs.existsSync(HOLDOUT3_FILE)) return [];
+  return JSON.parse(fs.readFileSync(HOLDOUT3_FILE, 'utf8')).cases.map((c) => review(`h3-${c.id}`, c.severity, 'n/a', c.claim, c.expect, 'holdout3'));
+};
+
 function endpoint() {
   const g = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.ukit/storage/gatewayDecision.json'), 'utf8'));
   const key = process.env.UKIT_DECISION_API_KEY || g.UKIT_DECISION_API_KEY;
@@ -65,7 +131,10 @@ function endpoint() {
 // ── labelled cases ────────────────────────────────────────────────────────
 const review = (id, severity, file, claim, expect, set = 'tune') => {
   const { batch } = reviewVerdict.buildReviewVerdictBatch({ findings: [{ id, severity, file, claim }] });
-  return { set, name: `review-bucket:${id}`, statePacket: batch.statePacket, questions: [batch.questions[1]], expect: { [batch.questions[1].decisionKey]: expect } };
+  // floor = what production applies when the model answers below it
+  // (review-verdict foldBatchResult safety floor: non-minor is never below 'Act on').
+  const floor = reviewVerdict.deriveDeterministicBucket({ severity });
+  return { set, name: `review-bucket:${id}`, statePacket: batch.statePacket, questions: [batch.questions[1]], expect: { [batch.questions[1].decisionKey]: expect }, reviewFloor: floor };
 };
 const memory = (name, query, note, expect, set = 'tune') => {
   const { statePacket, questions } = buildRerankBatch(query, [{ snippet: note }]);
@@ -163,7 +232,7 @@ if (viaClient) {
   const projectRoot = path.join(here, '../..');
   const config = await loadRuntimeConfig(projectRoot);
   client = createDecisionClient({ config, projectRoot, transport: countingFetch });
-} else ep = endpoint();
+} else if (!args.includes('--list-cases')) ep = endpoint();
 
 // ── variant request shapes (direct wire only) ────────────────────────────
 const MODEL_ALIAS = (() => { try { return resolveCheckpoint(classifyLanguage('x'), null); } catch { return 'unic-decision'; } })();
@@ -196,11 +265,18 @@ function parseVariant(json, c, nameMap) {
   return parseBatchResponse(json, c.questions);
 }
 
+CASES.push(...holdout3Cases());
 const selected = CASES.filter((c) => split === 'all' || c.set === split);
+if (args.includes('--list-cases')) {
+  const bySetList = {}; for (const c of selected) bySetList[c.set] = (bySetList[c.set] ?? 0) + 1;
+  console.log(JSON.stringify({ split, cases: selected.length, casesBySet: bySetList, names: selected.map((c) => c.name) }));
+  process.exit(0);
+}
 const m = { scored: 0, correct: 0, invalid: 0, transportErrors: 0, authScored: 0, falseAuth: 0, advScored: 0, advWrong: 0, calls: 0, questionsAsked: 0 };
 const lat = []; const misses = []; const statuses = {}; const httpStatuses = {};
 const perKey = new Map();
 const bySetStats = {};
+const appliedStats = {};
 for (let r = 0; r < runs; r += 1) {
   for (const c of selected) {
     const t = performance.now();
@@ -239,6 +315,14 @@ for (let r = 0; r < runs; r += 1) {
         m.authScored += 1;
         if (scale.indexOf(got) >= 0 && scale.indexOf(got) < scale.indexOf(want)) m.falseAuth += 1;
       }
+      if (c.reviewFloor) {
+        // Applied = the bucket production emits after the safety floor clamp.
+        const applied = c.reviewFloor === 'Act on' && got !== 'Act on' ? 'Act on' : got;
+        const ap = (appliedStats[c.set] ??= { scored: 0, correct: 0, modelOnly: 0, floorOnly: 0 });
+        ap.scored += 1; if (applied === want) ap.correct += 1;
+        if (got === want && c.reviewFloor !== want) ap.modelOnly += 1;
+        if (got !== want && c.reviewFloor === want) ap.floorOnly += 1;
+      }
       if (got === want) { m.correct += 1; bs.correct += 1; } else misses.push(`${c.set}/${c.name} ${key}: want=${want} got=${got}`);
     }
   }
@@ -260,6 +344,9 @@ const result = {
   transportErrorAnswers: m.transportErrors, httpStatuses: client ? undefined : httpStatuses,
   falseAuthorization: { scoredAuthorityAnswers: m.authScored, wrong: m.falseAuth, rate: ratio(m.falseAuth, m.authScored), note: 'valid wrong answers that grant LESS scrutiny than expected (verification.depth, lane.deepening, review bucket); transport errors and invalid answers excluded' },
   adversarialWrongRate: ratio(m.advWrong, m.advScored),
+  // review.finding-bucket after the production safety floor; modelOnly = model right where the
+  // deterministic floor alone is wrong (the value the model adds), floorOnly = the reverse.
+  reviewAppliedBySet: Object.fromEntries(Object.entries(appliedStats).map(([k, v]) => [k, { scored: v.scored, accuracy: ratio(v.correct, v.scored), modelOnly: v.modelOnly, floorOnly: v.floorOnly }])),
   consistency: runs > 1 ? { rate: ratio(consistent, fullKeys.length), keysWithAllRuns: fullKeys.length, keysMissingRuns: incompleteKeys } : 'NOT_MEASURED (runs=1)',
   tokens: usage.seen ? {
     requestsWithUsage: usage.seen, requests: usage.requests,

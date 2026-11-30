@@ -44,6 +44,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { requestBatch, parseBatchResponse } from './unic-decision.mjs';
+import { appendDecisionReceipt } from '../runtime/execution-ledger.mjs';
 
 // ---------------------------------------------------------------------------
 // Review-verdict logic — literal port of src/decision/reviewVerdict.js.
@@ -421,7 +422,7 @@ const VERDICT_SEVERITY_RANK = {
   CRITICAL: 3,
 };
 
-function foldBatchResult(result, built, mode, stage) {
+export function foldBatchResult(result, built, mode, stage) {
   const folded = parseVerdictAnswer(result, { findings: built.findings });
   if (stage === 'shadow') {
     return deterministicResult({ mode, stage, outcomeClass: folded.status,
@@ -480,12 +481,48 @@ function foldBatchResult(result, built, mode, stage) {
 }
 
 /**
+ * Pure receipt fields for the decision-plane audit row (decisions.tsv). Carries
+ * only enums/keys/checkpoint — never finding or prompt text. `agreement`
+ * compares the model verdict with the deterministic floor over the full finding
+ * set ('unknown' when the model gave no usable verdict).
+ */
+export function buildReviewVerdictReceipt({ emitted, batchResult = null, built } = {}) {
+  const stage = emitted?.stage;
+  const kind = stage === 'shadow'
+    ? 'shadow'
+    : (emitted?.verdictSource === 'model' ? 'applied' : 'fallback');
+  let agreement = 'unknown';
+  try {
+    const modelVerdict = parseVerdictAnswer(batchResult, { findings: built.findings }).verdict;
+    if (modelVerdict) {
+      agreement = modelVerdict === deriveDeterministicVerdict(built.fullFindings ?? built.findings)
+        ? 'agree' : 'disagree';
+    }
+  } catch {
+    agreement = 'unknown';
+  }
+  const status = Number.isFinite(batchResult?.httpStatus) ? `:${batchResult.httpStatus}` : '';
+  const code = emitted?.fallbackCode ?? null;
+  return {
+    kind,
+    boundary: 'review-verdict',
+    stage,
+    outcomeClass: emitted?.outcomeClass,
+    checkpoint: batchResult?.checkpoint ?? 'no-checkpoint',
+    latencyClass: batchResult?.latencyClass ?? 'unknown',
+    decisionKeys: (built?.questions ?? []).map((q) => q.decisionKey),
+    agreement,
+    fallbackCode: code ? `${code}${status}` : null,
+  };
+}
+
+/**
  * Run the verdict pass over a findings list. Returns the emitted object; the
  * caller prints it. Never throws and never touches transport when stage is
  * 'off'.
  */
 export async function runReviewVerdict({ findings, mode = 'solo', config,
-  projectRoot, homeDir, env, transport } = {}) {
+  projectRoot, homeDir, env, transport, appendDecisionImpl, requestBatchImpl } = {}) {
   const capValue = config?.decisionPlane?.maxBatchQuestions;
   const built = buildReviewVerdictBatch({
     findings, mode,
@@ -508,14 +545,27 @@ export async function runReviewVerdict({ findings, mode = 'solo', config,
     });
   }
 
-  const result = await requestBatch(built.batch, {
+  const result = await (requestBatchImpl ?? requestBatch)(built.batch, {
     config,
     transport,
     projectRoot,
     homeDir,
     env,
   });
-  return foldBatchResult(result, built, normalizedMode, stage);
+  const emitted = foldBatchResult(result, built, normalizedMode, stage);
+  // Best-effort audit receipt: never alters the verdict or CLI output.
+  if (projectRoot) {
+    try {
+      const pending = (appendDecisionImpl ?? appendDecisionReceipt)(
+        projectRoot,
+        buildReviewVerdictReceipt({ emitted, batchResult: result, built }),
+      );
+      if (pending?.catch) await pending.catch(() => {});
+    } catch {
+      // Receipt loss is advisory.
+    }
+  }
+  return emitted;
 }
 
 /**

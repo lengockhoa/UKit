@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 3.5.41 - 2026-11-30
+
+Decision-plane measurement: live `unic-decision` quality can now be read from `decisions.tsv`.
+
+- **Route shadow no longer scores impossible comparisons.** When the deterministic baseline is not one of the question's candidates (e.g. `resume.next-action` = `execute-current-milestone`), the question is skipped as `baseline-out-of-vocab` instead of being recorded as a disagreement. Live data had `resume.next-action` agreeing 2/40 for this reason alone.
+- **Receipts can be joined to routes.** Per-question shadow rows carry `route=<16-char fingerprint>` after `batch=<id>` (helper path and hook path).
+- **Gateway rejections keep their HTTP status.** `unic-decision` (runtime and `src/decision/client.js`, parity-tested) returns `httpStatus` on 4xx/5xx; receipts record `fallback=endpoint-rejected:400` and similar. `fallbackCode` values are unchanged.
+- **Review verdict writes a receipt.** `review-verdict.mjs` appends one `review-verdict-{applied|fallback|shadow}` row (stage, outcome, keys, model-vs-deterministic agreement, no finding text). Best effort: a write failure never changes the verdict.
+- **Observability reads `decisions.tsv`.** New ingest source `decision_receipts` (byte-offset cursor, rotation-safe; non-decision-plane rows are counted as rejected).
+- **Eval on real findings.** `scripts/bench/decision-prompt-eval.mjs` gains a frozen `holdout3` split (36 Sol findings, draft labels pending owner review, `--build-holdout3` to regenerate) and a `reviewAppliedBySet` metric that scores the review bucket after the production safety floor. Results and the R10 decision: `docs/pstack/DECISION_EMBEDDING_AUDIT.md` §7.
+
 ## 3.5.40 - 2026-11-30
 
 **Security fix — upgrade from 3.5.38 / 3.5.39.**

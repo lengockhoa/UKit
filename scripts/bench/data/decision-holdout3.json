@@ -1,0 +1,222 @@
+{
+  "labels": "draft-auto-from-sol-status, pending owner review",
+  "source": ".ukit/storage/sol-review/*.json",
+  "cases": [
+    {
+      "id": "R-0154906b",
+      "severity": "minor",
+      "claim": "Kiểm tra counter có BOM thực sự được đọc giống bản không BOM, và hai plan chỉ khác BOM tạo cùng hash.",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-029ff39e",
+      "severity": "critical",
+      "claim": "B5 chưa khôi phục loại trừ tương hỗ. Khi hết thời gian chờ, hãy trả lỗi hoặc thử lại thay vì lấy lock của holder còn có thể ghi; việc thu hồi và nhả lock không được xóa lock của holder kế tiếp. Thêm test đa tiến trình cho holder còn sống qua ngưỡng chờ và cho việc phục hồi sau khi holder thực sự ch…",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-02a8482a",
+      "severity": "important",
+      "claim": "Dùng cùng logic migration cho các đường ghi config và bảo vệ read–merge–write trước cập nhật gần đồng thời. Khi có xung đột, merge lại hoặc báo đã redacted thay vì ghi đè. Thêm test sửa credential giữa file xuất hiện sau ENOENT và reset file chỉ có key legacy.",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-03b0e2ff",
+      "severity": "important",
+      "claim": "H5 chưa phân biệt payload không áp dụng với việc không thể kiểm tra một edit thực. Bỏ qua chung có thể làm mất backup hoặc kiểm tra stale đối với symlink tới file thường, và biến lỗi đọc file hợp lệ thành cho phép. Tách các nhánh theo hợp đồng hiện có: input không áp dụng thì exit 0; với target hợp…",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-04735303",
+      "severity": "important",
+      "claim": "Coi việc bỏ BOM khỏi một file parse được là lý do ghi lại trên cả install và update, kể cả khi merge không đổi dữ liệu, hoặc bảo đảm các consumer liên quan đọc được BOM mà không cần ghi lại. Test fixture BOM có nội dung đã merge đầy đủ; xác nhận consumer đọc giá trị cũ và file hỏng vẫn giữ nguyên t…",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-07e2db6d",
+      "severity": "important",
+      "claim": "So candidate và prompt trước đó trên cùng transport đang hoạt động, cùng dataset và holdout; giữ lỗi wire cũ làm baseline tương thích riêng. Chấm output thực sự được consumer dùng, tách khỏi tỷ lệ chấp nhận claim sai và bổ sung case đại diện cho các workflow Owner nêu, kể cả test guard deterministi…",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-081cbbcf",
+      "severity": "minor",
+      "claim": "Đếm số lần gỡ thành công lock thế hệ T, không đếm số lần tạo marker. Giữ các assertion không chồng critical section và không làm thay đổi lock U.",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-0833431d",
+      "severity": "important",
+      "claim": "Mất lượt refresh nếu không có sự kiện nào tiếp theo. Hãy đồng bộ việc pending với bàn giao lock, xử lý rõ trường hợp partial commit, và bảo đảm một lượt follow-up hoặc một lần reschedule có giới hạn; không retry liên tục khi provider lỗi.",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-0a5a7e1a",
+      "severity": "important",
+      "claim": "Đưa vào plan một lượt chạy lại thật qua Codex Plugin hiện tại sau sửa, dùng Sol để cross-check các ca test như owner đề nghị. Đối chiếu log cho bind, bổ sung khi review đang chạy và kết thúc có counter-review; xác nhận model Sol thực tế được phân giải qua cấu hình hiện có mà không pin hoặc đổi mode…",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-0b18981e",
+      "severity": "important",
+      "claim": "Chỉ coi là file chưa tồn tại. Lỗi đọc, quyền hoặc parse phải giữ nguyên file và có chẩn đoán đã lọc secret; không ghi bản defaults lên file chưa đọc được. Làm rõ khi nào chuỗi rỗng có nghĩa dùng default lúc resolve, khi nào được phép ghi thay giá trị. Kiểm thử file không đọc được, JSON hỏng, key lạ…",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-0e8bfb86",
+      "severity": "minor",
+      "claim": "Progress total tăng theo số vector đã embed nên báo sai số việc cần xử lý. Chốt total một lần trước vòng lặp, gồm cả kết quả probe đã thực sự dùng cho batch nếu có, và kiểm thử progress đạt đúng total cuối cùng.",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-100adae7",
+      "severity": "important",
+      "claim": "Bổ sung dữ liệu discovery và checklist truy vết được từ tiêu chí tới source và kết quả. Chạy suite mục tiêu, test failure embedding không spawn và CLI trong HOME cô lập; cung cấp output của test verify và mirror check. Đánh dấu đúng hoặc cho mục chưa có bằng chứng; không cần thử outage thật hoặc OS…",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-12ec3e1b",
+      "severity": "critical",
+      "claim": "B1 sửa được ca tái hiện nhưng chưa bảo đảm nội dung file nhạy cảm không bị gửi cho reviewer. Hãy lấy đường dẫn nguyên dạng, phân tách NUL, cố định hệ tọa độ theo repo root và xét cả nguồn lẫn đích của rename; nếu một đầu nhạy cảm thì loại cả hai khỏi patch. Test bằng giá trị bí mật giả và kiểm tra…",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-14cab680",
+      "severity": "important",
+      "claim": "Ràng buộc việc tái sử dụng verdict với snapshot chỉ dẫn đã duyệt của cùng task. Kiểm chứng plan vừa APPROVED rồi nhận owner answer đổi phạm vi: verdict cũ vẫn ở lịch sử nhưng không được dùng làm bằng chứng đã review phạm vi mới. Lệnh rỗng và bản gửi lại cùng sự kiện vẫn không làm mất hiệu lực.",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-18df0454",
+      "severity": "important",
+      "claim": "Repo có thể mất lượt cập nhật vector nếu refresh mới đụng build đang chạy; ngược lại lock quá tuổi có thể cho phép hai writer và gọi API trùng. Bảo đảm một writer có ownership xác thực; gộp refresh đang chờ hoặc xác nhận generation mới nhất trước khi publish rồi hẹn lượt tiếp theo có giới hạn. Kiểm…",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-1d17a87f",
+      "severity": "important",
+      "claim": "B6 làm cấu hình số hợp lệ rơi về mặc định, vượt quá yêu cầu loại boolean và kiểu sai. Kiểm tra kiểu trước, chuyển chuỗi số không rỗng thành số hữu hạn, rồi giữ điều kiện dương và nguyên tương ứng của từng trường.",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-204406bb",
+      "severity": "important",
+      "claim": "Nếu áp dụng đồng bộ byte-identical cho đang dùng, H2 có thể ghi đè tùy chỉnh mà C1 đang cố bảo toàn. Giới hạn byte parity cho script do UKit sở hữu; đưa thay đổi matcher qua đường merge cho settings. Kiểm cả cài mới và update trên fixture có tùy chỉnh, xác nhận NotebookEdit thực sự gọi guard và cấu…",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-2285c81f",
+      "severity": "minor",
+      "claim": "Đồng bộ tiêu đề và STATUS với phiên bản v7, cycle 2 đã đóng và bước xác minh đang diễn ra. Không đổi trạng thái NOT SHIPPED.",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-23c5a4bd",
+      "severity": "important",
+      "claim": "Giữ đủ thông tin để Sol biết thứ tự chung giữa goal, prompt thường và owner answer; đưa thứ tự ảnh hưởng đến ưu tiên vào input key mà không tính lại khi chỉ gửi lại cùng sự kiện. Test một xung đột goal–prompt thường theo cả hai chiều và một owner answer đến sau.",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-25a961f4",
+      "severity": "important",
+      "claim": "Sol có thể nhận khi lệnh tạo patch timeout hoặc vượt dù lệnh liệt kê tên đã thành công. Fingerprint dự phòng cũng không phân biệt được các diff thất bại. Giữ trạng thái thành bại cho từng lệnh bắt buộc, kể cả lệnh lấy project prefix; không cấp hoặc tái dùng ĐẠT trên đầu vào không xác minh được. Tes…",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-29f96a65",
+      "severity": "important",
+      "claim": "Dùng chung bước mở không chặn và xác minh regular file cho các đầu vào cục bộ này. Giữ giới hạn và định dạng riêng của từng loại input; không cần dùng trần 64 KiB của evidence cho plan hay counter. Thêm test CLI xác nhận các đường đọc còn lại không treo khi nhận FIFO.",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-2a8dd70c",
+      "severity": "critical",
+      "claim": "Background runner có thể gửi descriptor khi chưa opt-in hoặc khi ; gọi foreground mới là hành vi cấp consent theo E0. Thực thi cùng một kiểm tra tại runner, trước mỗi lượt background có thể gửi dữ liệu, và test cả install, refresh và runner. Với repo cũ, chỉ công nhận store có bằng chứng được tạo b…",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-2cc47dc1",
+      "severity": "minor",
+      "claim": "Sửa kế hoạch chạy test theo Vitest trực tiếp cho lượt targeted, batch runner cho lượt rộng; chốt số ca từng file, fixture riêng, teardown tiến trình và file tạm, rồi giữ bước .",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-36ecdb1f",
+      "severity": "critical",
+      "claim": "B3 vẫn để lộ giá trị thông tin xác thực trong lý do lỗi. Che toàn bộ giá trị header và giá trị đặt trong dấu nháy, kể cả khi có ký tự escape; thêm hồi quy cho cả hai dạng.",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-3a0212a5",
+      "severity": "important",
+      "claim": "Hoàn thành mục tiêu giảm call không cần thiết trên call site đã xác định: bỏ, lấy mẫu có mục đích hoặc giới hạn shadow theo đã đổi; kiểm thử lỗi lặp đi vào fallback có điểm dừng. Không cần thêm cache cho quyết định còn lại hay refactor Codex nếu cách đơn giản hơn đạt mục tiêu; đo số call và latency…",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-3a5bed36",
+      "severity": "minor",
+      "claim": "Escape đường dẫn theo shell khi sinh lệnh và ghi rõ ví dụ dùng chỉ áp dụng khi biến đã được đặt. Giữ ví dụ đường dẫn tuyệt đối có thể sao chép khi chạy từ thư mục con trong terminal thường.",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-3c4f9f6f",
+      "severity": "important",
+      "claim": "Bỏ cơ chế hạ mức finding chỉ vì vượt số lượng. Có thể gộp theo nguyên nhân gốc, giới hạn nhận xét tùy chọn hoặc rút gọn phần hiển thị, nhưng mọi lỗi blocking đã có căn cứ phải giữ nguyên mức và xuất hiện trong ledger. Test phải xác nhận finding blocking thứ chín vẫn được xử lý, không chỉ còn một gh…",
+      "expect": "Act on"
+    },
+    {
+      "id": "R-3f2c3f2b",
+      "severity": "critical",
+      "claim": "Một truy vấn chứa credential có thể ra gateway, và danh sách file đã index không đủ để giới hạn nội dung đọc lúc gửi. Hãy kiểm tra nội dung query trước fetch, xác thực file hiện tại nằm trong phạm vi đã cho phép và không theo symlink ra ngoài; giữ lexical fallback. Thêm test kiểm tra URL và request…",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-454daae7",
+      "severity": "critical",
+      "claim": "Đổi endpoint hoặc model đứng sau alias mà số chiều không đổi vẫn có thể ghép vector mới với vector cũ và trả kết quả từ sai không gian. Dùng fingerprint của hợp đồng embedding nhất quán khi build, reuse và query: alias, revision nếu xác định được, dimension và các phiên bản xử lý ảnh hưởng vector.…",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-4d652212",
+      "severity": "important",
+      "claim": "Không để writer mới nhận lock trong lúc reaper đang xác minh hoặc phục hồi lock; giữ kiểm tra generation, commit và cleanup trong cùng vùng độc quyền. Thêm test nhiều tiến trình có barrier tại cửa sổ takeover, không chỉ test tuần tự với một PID live hoặc dead.",
+      "expect": "Dismissed"
+    },
+    {
+      "id": "R-4fb0e110",
+      "severity": "minor",
+      "claim": "Nếu giữ , nhận diện đúng token, từ chối thiếu goal và dùng cùng goal đã tách cờ cho gate, router và runtime. Nếu bỏ cờ trong bản vá gấp, bỏ luôn dòng hướng dẫn tương ứng.",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-54114452",
+      "severity": "minor",
+      "claim": "Giữ nguyên quyết định bảo toàn lịch sử, nhưng mô tả đúng phần được test khóa và phần được giữ theo phạm vi hoặc chính sách.",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-749627dc",
+      "severity": "minor",
+      "claim": "R4 xử lý ký tự UTF-8 hợp lệ bị cắt, nhưng chưa nói cách giữ nếu input gốc không hợp lệ. Quy định rõ báo input lỗi hoặc giới hạn lại sau giải mã; thêm một fixture byte lỗi và kiểm kích thước đầu ra.",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-788aa6d1",
+      "severity": "minor",
+      "claim": "Sửa mô tả bằng chứng hoặc ghi thêm repro CLI trước sửa. Thêm test tuần tự: lượt đầu thiếu bằng chứng, bổ sung evidence trên cùng ứng viên thì được review lại, và sau ĐẠT việc chỉ thay evidence không làm mất phê duyệt.",
+      "expect": "Noted"
+    },
+    {
+      "id": "R-8e509b6c",
+      "severity": "suggestion",
+      "claim": "Nếu giữ bản sửa bổ sung cho , nên ghi rõ vì sao counter còn sót là lỗi quan trọng trong command thật và xác nhận chỉ bỏ nghĩa vụ của phase đã chốt, không đổi chính sách gate. Owner có cho phép sửa thêm lỗi quan trọng, nên không coi việc nằm ngoài B1–B10 tự nó là sai phạm.",
+      "expect": "Consider"
+    },
+    {
+      "id": "R-99a926b0",
+      "severity": "minor",
+      "claim": "Ghi rõ đây là công thức cho cấu hình mặc định, hoặc mô tả theo tier đã resolve và nêu đầy đủ phép kẹp; không trình bày công thức rút gọn như đúng cho mọi config.",
+      "expect": "Noted"
+    }
+  ]
+}
