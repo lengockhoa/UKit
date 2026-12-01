@@ -235,7 +235,15 @@ describe('block-dangerous.sh', () => {
 
   it('fails closed on an allowlisted target when realpath is unavailable', () => {
     const { project, env } = makeProjectFixture();
-    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-norealpath-'));
+    const binRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-norealpath-'));
+    // win32: the MSYS runtime derives its root from the dir holding msys-2.0.dll
+    // (<root>/usr/bin), so keep that layout and give it a real <root>/tmp — a flat
+    // copy maps /tmp to a missing dir and mktemp fails before the gate runs.
+    const bin = process.platform === 'win32' ? path.join(binRoot, 'usr', 'bin') : binRoot;
+    if (process.platform === 'win32') {
+      fs.mkdirSync(bin, { recursive: true });
+      fs.mkdirSync(path.join(binRoot, 'tmp'));
+    }
     try {
       // Minimal PATH with every tool the hook needs EXCEPT realpath: the
       // allowlist target cannot be resolved and must defer, never allow.
@@ -276,7 +284,7 @@ describe('block-dangerous.sh', () => {
       expect(result.stderr).toMatch(/outside safe cleanup targets/);
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
-      fs.rmSync(bin, { recursive: true, force: true });
+      fs.rmSync(binRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
   });
 
