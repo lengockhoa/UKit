@@ -26,7 +26,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await fs.rm(tmpDir, { recursive: true, force: true });
+  // maxRetries absorbs transient EBUSY/ENOTEMPTY on Windows while a just-exited
+  // child process still holds a handle on its cwd.
+  await fs.rm(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
 const realHome = () => process.env[TEST_HOME_REAL_ENV];
@@ -125,7 +127,9 @@ describe('P0 test-home isolation', () => {
     ).resolves.toBeUndefined();
 
     expect(await sha256OrNothing(realInstallJson)).toBe(before);
-  });
+    // The installer child gets 180s; the test budget must cover it (the 15s default
+    // timed out on the slower Windows runner and left the child holding the cwd).
+  }, 200_000);
 
   it('a pipeline call without homeDir (the P0 root-cause pattern) writes the user layer into the isolated HOME only', async () => {
     const projectDir = path.join(tmpDir, 'installed');

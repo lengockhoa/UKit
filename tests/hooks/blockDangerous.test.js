@@ -253,6 +253,8 @@ describe('block-dangerous.sh', () => {
         if (usrBin && fs.existsSync(usrBin)) {
           for (const name of fs.readdirSync(usrBin)) {
             if (/^realpath(\.exe)?$/i.test(name)) continue;
+            // usr\bin also holds directories (e.g. core_perl); only files are tools/DLLs.
+            if (!fs.statSync(path.join(usrBin, name)).isFile()) continue;
             fs.copyFileSync(path.join(usrBin, name), path.join(bin, name));
           }
         }
