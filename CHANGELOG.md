@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 3.7.1 - 2026-12-01
+
+Routing fix found by a real-LLM A/B benchmark of 3.7.0.
+
+- **Technical-intelligence routing covers compiled-binary questions.** Prompts such as "What exactly is bin/syncd? … the Go toolchain version it was built with" or "what is this binary" did not route to technical-intelligence in 3.7.0; they do now. Ordinary prompts ("fix the binary search in src/search.js", "what is the Go version in go.mod?") still do not route. Route catalog mirrors stay byte-identical; regression cases added.
+
 ## 3.7.0 - 2026-12-01
 
 Lean Intelligence replaces the Full REA engine. 3.6.1 was never published; its Sol changes ship here.

@@ -41,6 +41,8 @@ describe('technical-intelligence routing', () => {
     'thư viện này khác với tài liệu, phân tích bundle đã build giúp mình',
     'phiên bản mới đổi hành vi, so sánh 2 bản build',
     'what is inside this minified bundle in dist/',
+    'What exactly is bin/syncd? Give its Go module path and the Go toolchain version it was built with.',
+    'what is this binary and which libraries does it link?',
   ];
   it.each(positives)('routes: %s', (prompt) => {
     expect(activeIds(prompt)).toContain('technical-intelligence');
@@ -56,6 +58,8 @@ describe('technical-intelligence routing', () => {
     'sửa lỗi hiển thị ở trang đăng nhập',
     'thêm API xuất báo cáo',
     'why is my CSS not applying to the header',
+    'fix the binary search in src/search.js',
+    'what is the Go version in go.mod?',
   ];
   it.each(negatives)('does not route: %s', (prompt) => {
     expect(activeIds(prompt)).not.toContain('technical-intelligence');
