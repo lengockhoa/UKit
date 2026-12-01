@@ -60,6 +60,8 @@ describe('technical-intelligence routing', () => {
     'why is my CSS not applying to the header',
     'fix the binary search in src/search.js',
     'what is the Go version in go.mod?',
+    'what is the binary search complexity',
+    'what is the executable bit on unix',
   ];
   it.each(negatives)('does not route: %s', (prompt) => {
     expect(activeIds(prompt)).not.toContain('technical-intelligence');
