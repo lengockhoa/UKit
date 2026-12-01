@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 3.7.3 - 2026-12-01
+
+Windows fix found by cross-platform CI.
+
+- **Stop completion gate now runs on Windows.** `stop-coordinator.mjs` decided whether it was launched directly by comparing `new URL(import.meta.url).pathname` (`/C:/…`) with the argv path (`C:\…`). On Windows these never matched, so the coordinator exited 0 without evaluating and every Stop was silently allowed. It now uses `fileURLToPath`. macOS/Linux behaviour is unchanged.
+- **Windows CI test harness fixes (no test removed or weakened).** npm is spawned through the product's `cmd.exe` invocation (`npm.cmd`); the realpath-missing harness keeps the MSYS `<root>/usr/bin` + `<root>/tmp` layout; packed-path comparisons use the native realpath (8.3 names); POSIX exec-bit assertions run on POSIX only (Windows has no exec bit; releases are packed on POSIX); the Round4 Stop replay prints the hook's output on failure.
+
 ## 3.7.2 - 2026-12-01
 
 Fixes found by cross-platform CI (Windows/Linux).
