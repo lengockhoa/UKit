@@ -161,7 +161,16 @@ function timedFs(op, deadlineMs, signal) {
   return Promise.race([op(), timeout]).finally(() => clearTimeout(timer));
 }
 
+// Windows: Node returns C:\\… paths while the gate's containment checks and the
+// project-relative joins use '/'; compare in one separator form.
+const toSlash = (s) => (process.platform === 'win32' ? s.replace(/\\/g, '/') : s);
+
 async function canonicalPath(p, env, deadlineMs, signal) {
+  const raw = await canonicalPathRaw(typeof p === 'string' ? toSlash(p) : p, env, deadlineMs, signal);
+  return raw ? toSlash(raw) : raw;
+}
+
+async function canonicalPathRaw(p, env, deadlineMs, signal) {
   if (env && env.UKIT_REALPATH_MISSING === '1') return '';
   const deadlineAt = Date.now() + (Number.isFinite(deadlineMs) ? deadlineMs : FS_OP_BUDGET_MS);
   const remaining = () => deadlineAt - Date.now();

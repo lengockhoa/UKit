@@ -99,7 +99,7 @@ docs/
 
 **Trước khi handoff:**
 
-1. Update `docs/memory.md` với context
+1. Update `docs/MEMORY.md` với context
 2. Summarize work done
 3. List blockers/questions
 4. Point to relevant docs
@@ -175,11 +175,11 @@ user - service.js;
 
 # Step 1: Load context
 cat docs/README.md
-cat docs/project.md
-cat docs/memory.md
+cat docs/PROJECT.md
+cat docs/MEMORY.md
 
 # Step 2: Check if similar feature exists
-grep -r "authentication" docs/memory.md
+grep -r "authentication" docs/MEMORY.md
 cat docs/context/known-issues.md
 
 # Step 3: Load relevant docs
@@ -198,7 +198,7 @@ echo "## [2025-01-24] - User Authentication
 **Context**: Need secure user auth
 **Decision**: Using bcrypt + JWT
 **Impact**: New users table, auth middleware
-**Next**: Implement signup/login endpoints" >> docs/memory.md
+**Next**: Implement signup/login endpoints" >> docs/MEMORY.md
 ```
 
 ### Example 2: Debugging Issue
@@ -214,7 +214,7 @@ cat docs/standards/coding-conventions.md
 # → Found: We use UUID, not auto-increment!
 
 # Step 3: Check memory for similar cases
-grep -r "auto-increment\|UUID" docs/memory.md
+grep -r "auto-increment\|UUID" docs/MEMORY.md
 
 # Step 4: Provide solution based on conventions
 # Step 5: Update docs if needed

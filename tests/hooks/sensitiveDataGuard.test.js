@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import yaml from 'yaml';
 import { fileURLToPath } from 'node:url';
+import { resolveHookCommand } from '../../template_project/.claude/ukit/runtime/hook-process.mjs';
 
 const HOOK = path.join(process.cwd(), 'template_project', '.claude', 'hooks', 'sensitive-data-guard.sh');
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -30,12 +31,19 @@ function makeProjectRoot({ config, allowlist } = {}) {
   return root;
 }
 
+// Windows cannot exec a .sh directly; launch through the repo's Git Bash resolver
+// (identity on POSIX) exactly like production hook dispatch does.
+function hookExec(script, options) {
+  const launch = resolveHookCommand(script);
+  return execFileSync(launch.command || 'bash', launch.args, options);
+}
+
 function runHook(payload, { projectRoot } = {}) {
   const input = JSON.stringify(payload);
   const env = { ...process.env };
   if (projectRoot) env.CLAUDE_PROJECT_DIR = projectRoot;
   try {
-    const stdout = execFileSync(HOOK, [], {
+    const stdout = hookExec(HOOK, {
       input,
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -610,7 +618,7 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
       for (const text of [`key=${FAKE_OPENAI_KEY}`, 'a perfectly normal prompt']) {
         let status = 0;
         try {
-          execFileSync(stagedHook, [], {
+          hookExec(stagedHook, {
             input: JSON.stringify(promptPayload(text)),
             encoding: 'utf8',
             stdio: ['pipe', 'pipe', 'pipe'],
@@ -648,7 +656,7 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
     try {
       let status = 0;
       try {
-        execFileSync(stagedHook, [], {
+        hookExec(stagedHook, {
           input: JSON.stringify(promptPayload(`key=${FAKE_OPENAI_KEY}`)),
           encoding: 'utf8',
           stdio: ['pipe', 'pipe', 'pipe'],

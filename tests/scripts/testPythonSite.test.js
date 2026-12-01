@@ -41,7 +41,7 @@ describe('provisioned test Python venv', () => {
       ['-c', 'import PIL, sys, site; print(PIL.__file__); print(site.ENABLE_USER_SITE)'],
       { env: process.env },
     );
-    const [pilFile] = stdout.trim().split('\n');
+    const [pilFile] = stdout.trim().split(/\r?\n/);
     expect(fs.realpathSync(pilFile).startsWith(fs.realpathSync(site.venvDir) + path.sep)).toBe(true);
     expect(pilFile.startsWith(process.env.UKIT_TEST_REAL_HOME + path.sep)).toBe(false);
   });

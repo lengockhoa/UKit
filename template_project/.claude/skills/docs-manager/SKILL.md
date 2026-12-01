@@ -33,10 +33,10 @@ Mọi project sử dụng skill này PHẢI có folder `docs/` theo cấu trúc 
 cat docs/README.md
 
 # Bước 2: Hiểu project
-cat docs/project.md
+cat docs/PROJECT.md
 
 # Bước 3: Load context
-cat docs/memory.md
+cat docs/MEMORY.md
 
 # Bước 4: Xác định vai trò
 cat docs/agents/agent-roles.md
@@ -70,7 +70,7 @@ cat docs/workflows/development.md
 cat docs/context/known-issues.md
 cat docs/guides/troubleshooting.md
 cat docs/workflows/debugging.md
-cat docs/memory.md  # Tìm cases tương tự
+cat docs/MEMORY.md  # Tìm cases tương tự
 ```
 
 #### Nếu task = "Design architecture"
@@ -102,7 +102,7 @@ cat docs/architecture/data-model.md
    - Apply `docs/standards/error-handling.md`
 
 2. **Document decisions**
-   - Quyết định quan trọng → ghi vào `docs/memory.md`
+   - Quyết định quan trọng → ghi vào `docs/MEMORY.md`
    - Phát hiện issue mới → ghi vào `docs/context/known-issues.md`
    - Thay đổi architecture → update `docs/architecture/`
 
@@ -202,7 +202,7 @@ Skill hoạt động tốt khi:
 
 ### Problem: Docs outdated
 
-**Solution**: Đọc `docs/memory.md` - decision gần nhất là gì?
+**Solution**: Đọc `docs/MEMORY.md` - decision gần nhất là gì?
 
 ### Problem: Không biết dùng agent nào
 

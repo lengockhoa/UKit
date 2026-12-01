@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
+import { spawnSync } from 'node:child_process';
 
 import {
   runHookProcess,
@@ -174,7 +175,8 @@ describe('resolveHookCommand / resolveWindowsBash', () => {
         env: { UKIT_HOOK_SHELL_PLATFORM: 'win32', UKIT_BASH_BIN: '/bin/bash' },
       }),
     ).toEqual({ command: '/bin/bash', args: ['C:/a/b.sh'], viaBash: true });
-    expect(resolveHookCommand('C:\\a\\b.sh', { env: {} })).toEqual({
+    // Explicit non-win32 value: an empty env falls back to the host platform (win32 on Windows CI).
+    expect(resolveHookCommand('C:\\a\\b.sh', { env: { UKIT_HOOK_SHELL_PLATFORM: 'linux' } })).toEqual({
       command: 'C:\\a\\b.sh',
       args: [],
       viaBash: false,
@@ -241,7 +243,9 @@ describe('runHookProcess spawn-failure signal', () => {
     const tmp = makeTempRoot();
     const script = path.join(tmp, 'ok.sh');
     fs.writeFileSync(script, '#!/bin/sh\nprintf ok\nexit 0\n', { mode: 0o755 });
-    const result = await runHookProcess({ command: script });
+    // Windows cannot exec a .sh directly (EFTYPE): launch exactly as production does.
+    const launch = resolveHookCommand(script);
+    const result = await runHookProcess({ command: launch.command, args: launch.args });
     expect(result).toMatchObject({
       code: 0,
       stdout: 'ok',
@@ -263,7 +267,14 @@ describe('runHookProcess spawn-failure signal', () => {
     );
     const result = await runHookProcess({ command: 'bash', args: [toBashPath(script)] });
     expect(result.code).toBe(2);
-    expect(result.stdout).toBe(fs.realpathSync(hooksDir));
+    if (process.platform === 'win32') {
+      // Git Bash prints MSYS paths (/tmp/..., /c/...); map back to a native path before comparing.
+      const msys = result.stdout.trim();
+      const native = spawnSync('cygpath', ['-w', msys], { encoding: 'utf8' }).stdout.trim() || msys;
+      expect(fs.realpathSync.native(native).toLowerCase()).toBe(fs.realpathSync.native(hooksDir).toLowerCase());
+    } else {
+      expect(result.stdout).toBe(fs.realpathSync(hooksDir));
+    }
     expect(result.failureKind).toBe('none');
     expect(result.spawnFailed).toBe(false);
   });

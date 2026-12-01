@@ -9,6 +9,7 @@ import {
   TEST_HOME_ENV,
   TEST_HOME_REAL_ENV,
   assertIsolatedTestHome,
+  buildIsolatedEnv,
   ensureIsolatedTestHome,
   looksIsolated,
 } from '../helpers/testHomeIsolation.mjs';
@@ -95,7 +96,8 @@ describe('P0 test-home isolation', () => {
     ).toThrow(/real user home/);
     expect(() => assertIsolatedTestHome({ env: { HOME: '/Users/someone' } })).toThrow(/not a temp dir/);
     const sample = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-test-home-'));
-    expect(() => assertIsolatedTestHome({ env: { HOME: sample } })).not.toThrow();
+    // Full per-platform var set: win32 also requires USERPROFILE/APPDATA/LOCALAPPDATA.
+    expect(() => assertIsolatedTestHome({ env: buildIsolatedEnv(sample) })).not.toThrow();
   });
 
   it('the real installer seeds install.json + registry in the isolated HOME and never in the real one', async () => {

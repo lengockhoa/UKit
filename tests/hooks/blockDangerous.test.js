@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { resolveWindowsBash } from '../../template_project/.claude/ukit/runtime/hook-process.mjs';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'block-dangerous.sh');
@@ -242,8 +243,22 @@ describe('block-dangerous.sh', () => {
         'bash', 'dirname', 'pwd', 'mktemp', 'head', 'sleep', 'wc', 'tr',
         'rm', 'cat', 'jq', 'node', 'sed', 'awk', 'xargs', 'basename', 'grep',
       ];
-      const searchDirs = ['/bin', '/usr/bin', '/usr/local/bin', path.dirname(process.execPath), ...process.env.PATH.split(':')];
-      for (const tool of tools) {
+      const searchDirs = ['/bin', '/usr/bin', '/usr/local/bin', path.dirname(process.execPath), ...process.env.PATH.split(path.delimiter)];
+      if (process.platform === 'win32') {
+        // Windows: symlinks need privileges and msys tools live in Git\usr\bin next to
+        // their runtime DLLs. Copy every Git-for-Windows tool + DLL EXCEPT realpath, so
+        // the shell finds all it needs but no realpath, then run with PATH=bin.
+        const gitBash = resolveWindowsBash();
+        const usrBin = gitBash ? path.join(path.dirname(path.dirname(gitBash)), 'usr', 'bin') : null;
+        if (usrBin && fs.existsSync(usrBin)) {
+          for (const name of fs.readdirSync(usrBin)) {
+            if (/^realpath(\.exe)?$/i.test(name)) continue;
+            fs.copyFileSync(path.join(usrBin, name), path.join(bin, name));
+          }
+        }
+        fs.copyFileSync(process.execPath, path.join(bin, 'node.exe'));
+      }
+      for (const tool of process.platform === 'win32' ? [] : tools) {
         const src = tool === 'node'
           ? process.execPath
           : searchDirs.map((dir) => path.join(dir, tool)).find((candidate) => fs.existsSync(candidate));
