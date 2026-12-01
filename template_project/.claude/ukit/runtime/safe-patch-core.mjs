@@ -72,7 +72,7 @@ export function resolveProjectFile(projectRoot, filePath) {
   if (!raw) return null;
   const absolute = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(root, raw);
   const relative = path.relative(root, absolute);
-  if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
     throw new Error(`Path escapes project root: ${filePath}`);
   }
   return {

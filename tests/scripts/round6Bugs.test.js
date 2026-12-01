@@ -25,9 +25,12 @@ describe('round 6 bugs', () => {
     expect(countOccurrences('aaa', 'aa').count).toBe(2);
   });
 
-  it('resolveProjectFile accepts in-project names starting with two dots', () => {
+  it('resolveProjectFile keeps the strict C97 contract: dot-prefixed names and traversal are both refused', () => {
+    // Not a bug: C97 (tests/index/c97ExternalSpecPaths.test.js f1-a/f1-c) pins
+    // that the strict resolver refuses `..name` so callers emit a structured
+    // `invalid-project-target` block instead of silently editing it.
     const root = mk();
-    expect(() => resolveProjectFile(root, '..foo/bar.js')).not.toThrow();
+    expect(() => resolveProjectFile(root, '..foo/bar.js')).toThrow();
     expect(() => resolveProjectFile(root, '../x.js')).toThrow();
   });
 

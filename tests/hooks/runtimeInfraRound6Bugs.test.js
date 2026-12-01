@@ -17,10 +17,11 @@ describe('safe-patch-core ".."-prefixed names inside the root', () => {
     const target = path.join(os.tmpdir(), '..cache', 'x.txt');
     expect(sp.isOsTempPath(target, '/nonexistent-project-root')).toBe(true);
   });
-  it('resolveEditTarget: ".."-prefixed name still resolves inside the root', async () => {
+  it('resolveEditTarget keeps the strict C97 contract for a relative ".."-prefixed name', async () => {
+    // C97 (tests/index/c97ExternalSpecPaths.test.js f1-a/f1-c) pins that the
+    // strict resolver refuses `..name` so callers emit a structured block.
     const sp = await load('safe-patch-core.mjs');
-    const r = sp.resolveEditTarget(tmp, '..cache/x');
-    expect(r.relative).toBe('..cache/x');
+    expect(() => sp.resolveEditTarget(tmp, '..cache/x')).toThrow(/escapes project root/);
   });
 });
 
