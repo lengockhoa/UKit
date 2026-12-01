@@ -144,7 +144,7 @@ export function normalizeCommand(command, projectRoot) {
   if (root) {
     const esc = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     text = text.replace(new RegExp(`^cd\\s+(?:"${esc}"|'${esc}'|${esc})\\s*(?:;|&&)\\s*`), '');
-    text = text.split(root).join('.');
+    text = text.replace(new RegExp(`${esc}(?![^\\s/\\\\"'\`;&|<>()])`, 'g'), '.');
   }
   return text;
 }

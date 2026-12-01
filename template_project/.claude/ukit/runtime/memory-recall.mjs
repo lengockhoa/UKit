@@ -111,6 +111,7 @@ const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\
 
 export function normalize(text) {
   return String(text ?? '')
+    .normalize('NFC')
     .toLowerCase()
     .replace(UUID_RE, ' ')
     .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')

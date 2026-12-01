@@ -796,6 +796,24 @@ try {
       await flushAndExit(emitVerdict ? 0 : 2);
     }
   }
+  // An unparseable payload under --emit-verdict used to throw into the outer catch, which exits 1:
+  // Claude Code treats exit 1 as a NON-blocking error, so a fail-closed gate chain silently failed
+  // OPEN on a payload it could not inspect. Deny instead (exit 0 + decision JSON, as for truncation).
+  if (emitVerdict && scriptPaths.some((p) => FAIL_CLOSED_SCRIPTS.has(failClosedName(p)))) {
+    let parseable = true;
+    try { JSON.parse(payloadText || '{}'); } catch { parseable = false; }
+    if (!parseable) {
+      process.stdout.write(JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason:
+            'UKit could not parse this tool-call payload as JSON, so the fail-closed gate chain cannot prove it safe.',
+        },
+      }));
+      await flushAndExit(0);
+    }
+  }
   const chain = await run(payloadText, scriptPaths, {
     chainMarker: !emitVerdict,
     // B1: only the --emit-verdict contract short-circuits on a decision; the

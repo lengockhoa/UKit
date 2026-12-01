@@ -338,7 +338,11 @@ async function extractErrorDetail(response) {
       ? parsed.error.message
       : null;
   if (!message) return null;
-  return message.slice(0, ERROR_DETAIL_MAX_CHARS);
+  if (message.length <= ERROR_DETAIL_MAX_CHARS) return message;
+  // Never end on a lone high surrogate (cut inside an emoji).
+  const cut = /[\ud800-\udbff]/.test(message[ERROR_DETAIL_MAX_CHARS - 1]) && /[\udc00-\udfff]/.test(message[ERROR_DETAIL_MAX_CHARS])
+    ? ERROR_DETAIL_MAX_CHARS - 1 : ERROR_DETAIL_MAX_CHARS;
+  return message.slice(0, cut);
 }
 
 /**

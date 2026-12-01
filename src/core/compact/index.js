@@ -245,7 +245,11 @@ function truncateToTokenBudget(line, maxTokens) {
   if (maxTokens <= 0) return '';
   const maxChars = Math.max(1, (maxTokens * 4) - 4);
   const value = String(line ?? '');
-  return value.length <= maxChars ? value : `${value.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
+  if (value.length <= maxChars) return value;
+  let end = Math.max(1, maxChars - 1);
+  // Never cut between the halves of a surrogate pair (emoji): a lone high surrogate is invalid UTF-16.
+  if (end < value.length && /[\ud800-\udbff]/.test(value[end - 1] ?? '') && /[\udc00-\udfff]/.test(value[end] ?? '')) end -= 1;
+  return `${value.slice(0, Math.max(1, end)).trimEnd()}…`;
 }
 
 export async function readCompactHistory(projectRoot, options = {}) {

@@ -223,7 +223,7 @@ export function countOccurrences(text, needle) {
 }
 
 export function lineNumberForIndex(text, index) {
-  return String(text ?? '').slice(0, Math.max(0, index)).split(/\n/).length;
+  return String(text ?? '').slice(0, Math.max(0, index)).split(/\r\n|\n|\r/).length;
 }
 
 export function buildLineWindow(text, line, contextLines = 3) {

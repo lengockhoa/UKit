@@ -207,7 +207,10 @@ function markerOutcome(entry) {
 }
 
 function isFailedOutcome(outcome) {
-  return typeof outcome === 'string' && FAILURE_PATTERN.test(outcome);
+  if (typeof outcome !== 'string') return false;
+  // Negated phrasing ("no-errors", "without errors", "zero failures") is a pass, not a failed round.
+  const cleaned = outcome.replace(/\b(?:no|without|zero|0|non)[\s_-]+(?:\w+[\s_-]+)?(?:fail\w*|errors?|timeouts?|aborts?|crash\w*|block\w*)/gi, ' ');
+  return FAILURE_PATTERN.test(cleaned);
 }
 
 function isCorrectionMarker(entry) {

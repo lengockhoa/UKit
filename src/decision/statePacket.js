@@ -36,7 +36,11 @@ const MAX_ARRAY_ITEMS = 24;
 
 function sanitizeValue(value, key) {
   if (typeof value === 'string') {
-    return value.slice(0, key === 'summary' ? MAX_SUMMARY_LENGTH : MAX_CODE_LENGTH);
+    const max = key === 'summary' ? MAX_SUMMARY_LENGTH : MAX_CODE_LENGTH;
+    if (value.length <= max) return value;
+    // Never end on a lone high surrogate (cut inside an emoji).
+    const end = /[\ud800-\udbff]/.test(value[max - 1] ?? '') && /[\udc00-\udfff]/.test(value[max] ?? '') ? max - 1 : max;
+    return value.slice(0, end);
   }
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : undefined;

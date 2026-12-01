@@ -67,7 +67,11 @@ function collapseWhitespace(text) {
 }
 
 function truncate(text, max) {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  if (text.length <= max) return text;
+  let end = max - 1;
+  // Do not split a surrogate pair at the cut.
+  if (/[\ud800-\udbff]/.test(text[end - 1] ?? '') && /[\udc00-\udfff]/.test(text[end] ?? '')) end -= 1;
+  return `${text.slice(0, end)}…`;
 }
 
 function normalizeSeverity(raw) {

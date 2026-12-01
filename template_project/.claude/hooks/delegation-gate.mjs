@@ -138,6 +138,15 @@ function tokenize(text) {
       if (target !== null) redirects.push(target);
       continue;
     }
+    if (ch === '<') {
+      // Input redirect / heredoc / here-string: the operator and its operand are never write targets.
+      if (word !== null && /^\d$/.test(word)) word = null; else pushWord();
+      i += 1;
+      if (text[i] === '(') continue; // process substitution
+      while (text[i] === '<' || text[i] === '-') i += 1;
+      readRedirectTarget();
+      continue;
+    }
     if (ch === '>' ) {
       // `2>file` : the fd digit already landed in `word`; drop it when it is a bare fd number.
       if (word !== null && /^\d$/.test(word)) word = null; else pushWord();
@@ -209,7 +218,7 @@ export function scanBashMutations(command, ctx = {}, depth = 0) {
       const inPlace = args.some((a) => (cmd === 'sed' ? /^-[A-Za-z]*i|^--in-place/ : /^-[A-Za-z]*i/).test(a));
       if (inPlace) {
         const eIndex = args.findIndex((a) => a === '-e' || a === '-f');
-        const files = args.filter((a, idx) => !isFlag(a) && !(eIndex >= 0 && idx === eIndex + 1));
+        const files = args.filter((a, idx) => a !== '' && !isFlag(a) && !(eIndex >= 0 && idx === eIndex + 1)); // '' = BSD `sed -i ''` suffix
         const candidates = cmd === 'sed' && eIndex < 0 ? files.slice(1) : files;
         for (const target of candidates) if (isSourceTarget(target, ctx)) hits.push({ kind: 'sed-inplace', target });
       }

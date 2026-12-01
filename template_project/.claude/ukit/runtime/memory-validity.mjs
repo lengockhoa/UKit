@@ -146,6 +146,7 @@ const memoSha1 = (root, rel, memo) => {
 async function evaluateEntry(root, entry, memo = { stat: new Map(), sha1: new Map() }) {
   let changed = false;
   for (const [rel, was] of Object.entries(entry?.files ?? {}).slice(0, MAX_FILES)) {
+    if (!was || typeof was !== 'object') continue; // corrupt file state: cannot prove a change
     const { st, err } = await memoStat(root, rel, memo);
     if (err) {
       if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return 'missing';

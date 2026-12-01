@@ -2353,7 +2353,7 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   });
 
   const top = prioritized[0] ?? null;
-  const lane = deepKeywords.some((k) => signature.toLowerCase().includes(k))
+  const lane = deepKeywords.some((k) => new RegExp(`\\b${k}`, 'i').test(signature))
     ? 'deep'
     : (top && top.score >= 8 ? 'fast' : 'deep');
   const directRecommendedTestFile = prioritized.flatMap((item) => item.tests ?? []).find(Boolean);
@@ -5249,7 +5249,8 @@ function buildResolvedImportGraphs(rootDir, imports, indexedFileSet, importAlias
   return { resolvedImportsBySource, importersByTarget };
 }
 
-function isLikelyTestFilePath(filePath) {
+function isLikelyTestFilePath(rawFilePath) {
+  const filePath = String(rawFilePath).replace(/\\/g, '/');
   const lower = filePath.toLowerCase();
   return (
     lower.startsWith('__tests__/')

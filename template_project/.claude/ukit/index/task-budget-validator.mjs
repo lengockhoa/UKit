@@ -119,7 +119,7 @@ function countTestCases(body) {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.startsWith('|'));
-  const separatorIdx = rows.findIndex((r) => /^\|[-\s|]+\|\s*$/.test(r));
+  const separatorIdx = rows.findIndex((r) => /^\|[-:\s|]+\|\s*$/.test(r));
   if (separatorIdx >= 0) {
     // Header row + separator row precede the data rows.
     return rows.length - (separatorIdx + 1);

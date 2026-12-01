@@ -86,6 +86,9 @@ export function createPayloadReference(text, {
       cleanup() {
         try { fs.rmSync(finalPath, { force: true }); } catch { /* best effort */ }
       },
+      async cleanupAsync() {
+        try { await fsp.rm(finalPath, { force: true }); } catch { /* best effort */ }
+      },
     };
   } catch {
     return inlineReference(payloadText, bytes);
@@ -152,7 +155,12 @@ export async function createPayloadReferenceAsync(text, {
   });
   const winner = await Promise.race([stage.catch(() => null), deadline]);
   clearTimeout(timer);
-  return winner ?? inlineReference(payloadText, bytes);
+  if (winner) return winner;
+  // The deadline (or a failure) won, so the caller transports inline and never learns the staged
+  // path. If the losing write still completes it would leave an orphan payload file (full tool
+  // output) until a 1-in-16 sampled sweep eventually ages it out: remove it once it settles.
+  stage.then((late) => late?.cleanupAsync?.()).catch(() => { /* best effort */ });
+  return inlineReference(payloadText, bytes);
 }
 
 // probePayloadIntegrity(reference) -> null | 'missing' | 'partial'

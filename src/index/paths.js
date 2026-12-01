@@ -35,7 +35,8 @@ export function normalizeRelative(rootDir, absolutePath) {
   return path.relative(rootDir, absolutePath).replace(/\\/g, '/');
 }
 
-export function isLikelyTestFilePath(filePath) {
+export function isLikelyTestFilePath(rawFilePath) {
+  const filePath = String(rawFilePath).replace(/\\/g, '/');
   const lower = filePath.toLowerCase();
   return (
     lower.startsWith('__tests__/')

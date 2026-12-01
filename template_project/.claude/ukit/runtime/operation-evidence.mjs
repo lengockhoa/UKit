@@ -92,12 +92,19 @@ export function foldOperationEvidence(bank = {}, receipt, ledger) {
 
 export function conditionalAbsenceGoal(promptText, target) {
   if (typeof target !== 'string' || !/^[a-f0-9]{8}(?:[a-f0-9-]{0,28})$/.test(target)) return false;
-  const text = String(promptText || '').normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
-  return text.split(/[\n;.,]/).some((clause) => clause.split(/\s+/).some((word) => word === target)
+  // Lowercase BEFORE folding diacritics so a capital "Đ" folds to "d" like "đ" does.
+  const lowered = String(promptText || '').toLowerCase();
+  const text = lowered.normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const rawClauses = lowered.normalize('NFC').split(/[\n;.,]/);
+  // "đừng" (do not) and "dùng" (use) fold to the same ASCII: negate only on the real "đừng"
+  // or an ASCII-typed "dung", never on the accented verb "dùng".
+  const negatedRaw = (i) => /(?<![\p{L}])(?:đừng|dung)(?![\p{L}])/u.test(rawClauses[i] ?? '');
+  return text.split(/[\n;.,]/).some((clause, i) => clause.split(/\s+/).some((word) => word === target)
     && /\b(?:cron|scheduled\s+job)\b/.test(clause)
     && /\b(?:delete|remove|cancel|xoa|huy)\b/.test(clause)
-    && !/\b(?:do not|don't|never|khong|dung)\b/.test(clause)
+    && !/\b(?:do not|don't|never|khong)\b/.test(clause)
+    && !negatedRaw(i)
     && /\b(?:if\s+(?:it\s+)?(?:still\s+)?exists|if\s+present|neu\s+(?:van\s+|con\s+)?ton tai)\b/.test(clause));
 }
 

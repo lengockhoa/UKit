@@ -141,7 +141,13 @@ export function adviseOnBlock({ projectRoot, payload = {}, reason, now = Date.no
     // session-scoped fallback (never a global key) keeps never-routed sessions bounded
     // to themselves; a later route change simply stops matching (stale rejection).
     const taskKey = readSessionRouteTaskKey(projectRoot, sid) || `session:${sid}`;
-    const entry = sessions[sig] || (sessions[sig] = { count: 0, first: now, last: now, agents: [], tool, reason: normalized });
+    let entry = sessions[sig] || (sessions[sig] = { count: 0, first: now, last: now, agents: [], tool, reason: normalized });
+    // The count belongs to ONE route task: a denial stamped for a different task is history, not
+    // a retry loop of this one. Without this reset, the first block of task B inherited task A's
+    // count, fired the STOP directive early and re-stamped the old exhaustion onto B.
+    if (entry.taskKey && entry.taskKey !== taskKey) {
+      entry = sessions[sig] = { count: 0, first: now, last: now, agents: [], tool, reason: normalized };
+    }
     entry.count += 1;
     entry.last = now;
     entry.taskKey = taskKey;

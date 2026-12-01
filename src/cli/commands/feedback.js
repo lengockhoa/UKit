@@ -107,7 +107,7 @@ export async function runFeedback({ projectRoot, argv = [], config } = {}) {
     return;
   }
 
-  let text = null;
+  const textParts = [];
   let targetFile;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
@@ -128,10 +128,10 @@ export async function runFeedback({ projectRoot, argv = [], config } = {}) {
       process.exitCode = 1;
       return;
     }
-    if (text == null) {
-      text = arg;
-    }
+    textParts.push(arg);
   }
+  // Unquoted multi-word labels (`ukit feedback wrong route picked`) arrive as separate argv entries.
+  const text = textParts.length > 0 ? textParts.join(' ') : null;
 
   if (!text || !text.trim()) {
     console.error('Missing feedback text.');

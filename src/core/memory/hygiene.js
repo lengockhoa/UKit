@@ -67,7 +67,7 @@ function redactValue(value, patterns) {
 function inferDecisionCategory(decisionText) {
   const normalized = normalize(decisionText);
   for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
-    if (keywords.some((keyword) => normalized.includes(keyword))) {
+    if (keywords.some((keyword) => ` ${normalized} `.includes(` ${keyword} `))) {
       return category;
     }
   }

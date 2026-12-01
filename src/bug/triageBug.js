@@ -24,7 +24,7 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
 
   const topResult = prioritizedResults[0] ?? null;
 
-  const deepByKeyword = DEEP_KEYWORDS.some((keyword) => signature.toLowerCase().includes(keyword));
+  const deepByKeyword = DEEP_KEYWORDS.some((keyword) => new RegExp(`\\b${keyword}`, 'i').test(signature));
   const fastByScore = Boolean(topResult && topResult.score >= 8);
   const directRecommendedTestFile = prioritizedResults
     .flatMap((item) => item.tests ?? [])
