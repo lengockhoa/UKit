@@ -181,10 +181,18 @@ describe('A: embedded continuation', () => {
     const first = state();
     route('A', 'Giải thích giúp tôi router hoạt động thế nào?');
     expect(state().suspendedContract?.taskInstanceId).toBe(first.taskInstanceId);
-    route('A', 'Nếu có tiến triển thì tiếp tục');
+    const r = route('A', 'Nếu có tiến triển thì tiếp tục');
     const s = state();
-    expect(s.taskInstanceId).not.toBe(first.taskInstanceId);
-    expect(evidence(s)).toEqual([]);
+    // Intermittent under full-suite load (release:verify 3.7.3 batch 2: ['impact-evidence']); not reproducible
+    // in isolation or under synthetic CPU load — the message carries enough state to root-cause the next hit.
+    const diag = JSON.stringify({
+      stdout: String(r.stdout).slice(0, 600), stderr: String(r.stderr).slice(0, 600),
+      source: s.source, taskIdOrigin: s.taskIdOrigin, promptText: s.routingContext?.promptText,
+      lastExplicit: s.lastExplicitUserPromptText, contract: s.routeSummary?.executionContract,
+      suspended: Boolean(s.suspendedContract),
+    });
+    expect(s.taskInstanceId, diag).not.toBe(first.taskInstanceId);
+    expect(evidence(s), diag).toEqual([]);
   });
 
   it('"tiếp tục, rồi sửa X" is a fresh task', () => {
