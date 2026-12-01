@@ -19,6 +19,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
 import { withAsyncLock } from './async-lock.mjs';
@@ -3746,7 +3747,7 @@ function isDirectRun() {
   const selfPath = path.resolve(argvPath);
   let selfUrlPath = null;
   try {
-    selfUrlPath = new URL(import.meta.url).pathname;
+    selfUrlPath = fileURLToPath(import.meta.url);
   } catch {
     selfUrlPath = null;
   }
