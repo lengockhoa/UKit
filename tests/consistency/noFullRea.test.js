@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { npmExecSync } from '../helpers/npmExec.mjs';
 
 const ROOT = process.cwd();
 const walk = (dir, out = []) => {
@@ -54,7 +54,7 @@ describe('no Full REA anywhere', () => {
   });
 
   it('npm pack file list ships no provider-lock or rea files', () => {
-    const out = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+    const out = npmExecSync(['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
     const files = JSON.parse(out)[0].files.map((f) => f.path);
     expect(files.length).toBeGreaterThan(10);
     expect(files.filter((f) => /provider-lock|(^|\/)rea[-.]|rea-agents|reaSync/i.test(f))).toEqual([]);

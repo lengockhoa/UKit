@@ -6,6 +6,7 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { npmExecAsync } from '../helpers/npmExec.mjs';
 
 const execFileAsync = promisify(execFile);
 const PACKAGE_ROOT = path.resolve(
@@ -228,7 +229,7 @@ let commands;
 
 beforeAll(async () => {
   const cacheDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ukit-ref-npm-cache-'));
-  const { stdout } = await execFileAsync('npm', ['pack', '--dry-run', '--json'], {
+  const { stdout } = await npmExecAsync(['pack', '--dry-run', '--json'], {
     cwd: PACKAGE_ROOT,
     env: { ...process.env, npm_config_cache: cacheDir },
   });

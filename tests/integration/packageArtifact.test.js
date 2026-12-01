@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { npmExecAsync, npmPath } from '../helpers/npmExec.mjs';
 import { fileURLToPath } from 'node:url';
 
 const execFileAsync = promisify(execFile);
@@ -126,11 +127,11 @@ async function getPackedFiles({ dryRun = true, packDestination = null, cwd = PAC
     args.push('--dry-run');
   }
   if (packDestination) {
-    args.push('--pack-destination', packDestination);
+    args.push('--pack-destination', npmPath(packDestination));
   }
   args.push('--json');
 
-  const { stdout } = await execFileAsync('npm', args, {
+  const { stdout } = await npmExecAsync(args, {
     cwd,
     env: {
       ...process.env,
@@ -155,9 +156,9 @@ async function preparePackedArtifact() {
   await fs.mkdir(consumerDir);
   await fs.writeFile(path.join(consumerDir, 'package.json'), JSON.stringify({ private: true }));
   // Install the tarball with only its declared production graph, never checkout dependencies.
-  await execFileAsync('npm', [
-    'install', '--prefix', consumerDir, '--omit=dev', '--ignore-scripts',
-    '--no-audit', '--no-fund', '--prefer-offline', tarballPath,
+  await npmExecAsync([
+    'install', '--prefix', npmPath(consumerDir), '--omit=dev', '--ignore-scripts',
+    '--no-audit', '--no-fund', '--prefer-offline', npmPath(tarballPath),
   ], {
     cwd: tmpDir,
     env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '' },

@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { npmExecSync } from '../helpers/npmExec.mjs';
 import { renderInstructionsFromDisk } from '../../src/render/instructionRenderer.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -16,7 +16,7 @@ describe('repo-only overlay stays out of the npm tarball', () => {
   });
 
   it('npm pack --dry-run does not list the repo overlay but keeps the other overlays', () => {
-    const out = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+    const out = npmExecSync(['pack', '--dry-run', '--json', '--ignore-scripts'], {
       cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120_000,
     });
     const paths = JSON.parse(out)[0].files.map((f) => f.path);
