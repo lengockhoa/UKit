@@ -5,9 +5,9 @@ export const DEFAULT_WORD_THRESHOLD = 500;
 
 function stripFrontmatter(content) {
   if (!content.startsWith('---')) return content;
-  const end = content.indexOf('\n---', 3);
-  if (end === -1) return content;
-  return content.slice(end + 4);
+  const close = /\r?\n---[ \t]*(?:\r?\n|$)/.exec(content.slice(3));
+  if (!close) return content;
+  return content.slice(3 + close.index + close[0].length);
 }
 
 function countWords(text) {

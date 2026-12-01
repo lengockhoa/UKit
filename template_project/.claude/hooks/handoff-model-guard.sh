@@ -214,7 +214,7 @@ const VISION_LANE_MESSAGE =
   'is a vision capability lane, not a handoff role; use unic-smart for planning/review and unic-code for implementation.';
 
 function extractField(text, name) {
-  const matches = [...text.matchAll(new RegExp(name + ':\\s*(.+)', 'g'))];
+  const matches = [...text.matchAll(new RegExp('(?:^|[^A-Za-z0-9_])' + name + ':[ \\t]*(.*)', 'g'))];
   if (matches.length === 0) return '';
   return matches[matches.length - 1][1].trim();
 }
@@ -1322,7 +1322,7 @@ async function mainAgentOwnershipGate() {
   const filePath = String(input.file_path || input.path || '');
   if (!filePath) return;
   const rel = path.relative(projectRoot, filePath).replace(/\\/g, '/');
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return;
+  if (!rel || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return;
   if (/^(docs|\.ukit|\.claude|\.omp|\.codex|\.cache|node_modules)(\/|$)/.test(rel)) return;
   const run = await readTextSafe(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md'));
   const phase = (run.match(/^Phase:\s*(\S+)/im) || [])[1] || '';

@@ -35,6 +35,7 @@ export function reconcileTaskRecord(source, destination, proof, evidence) {
     const ev = evidence.get(p.evidence);
     if (typeof ev !== 'string' || !ev.includes(p.text)) fail('addition-evidence-missing');
     const headings = [...p.text.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => m[1]);
+    if (!/^\s*#{1,6}\s/.test(p.text)) fail('metadata-section-unsupported');
     if (!headings.length || headings.some((h) => !/^(?:Reviewer Verdict|Recovery (?:evidence|persistence|integration debt)|Owner-bound integration blocker)(?:\s|$)/.test(h))) fail('metadata-section-unsupported');
     for (const v of verdicts(p.text)) {
       if (knownVerdicts.size && !knownVerdicts.has(v)) fail('verdict-changed');

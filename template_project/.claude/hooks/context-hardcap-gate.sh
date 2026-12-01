@@ -235,7 +235,7 @@ async function pathExists(filePath) {
     const input = payload?.tool_input || {};
     const target = String(input.file_path || input.notebook_path || '');
     const rel = target ? path.relative(projectRoot, path.resolve(projectRoot, target)).split(path.sep).join('/') : '';
-    const persistWrite = toolName !== 'Bash' && rel && !rel.startsWith('..')
+    const persistWrite = toolName !== 'Bash' && rel && rel !== '..' && !rel.startsWith('../')
       && /^(docs\/(STATUS|WORKLOG|TASKS)\.md|docs\/AI_HANDOFF\/|\.ukit\/)/.test(rel);
     if (persistWrite) {
       process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);

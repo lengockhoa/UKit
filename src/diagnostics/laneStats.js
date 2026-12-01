@@ -70,8 +70,12 @@ export async function collectLaneStats(projectRoot, { maxEvents = 2000 } = {}) {
       } catch {
         // skip malformed line
       }
-      if (events.length >= maxEvents) break;
     }
+    if (events.length === 0) {
+      return { ...result, empty: true };
+    }
+    // The log is append-only (oldest first): when over the cap keep the NEWEST rows.
+    if (events.length > maxEvents) events.splice(0, events.length - Math.max(0, maxEvents));
     if (events.length === 0) {
       return { ...result, empty: true };
     }

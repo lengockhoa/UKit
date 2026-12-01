@@ -31,6 +31,16 @@ function recordId(sourceKind, type, text) {
     .digest('hex')}`;
 }
 
+// Legacy timestamps may be epoch ms or ISO strings; anything else -> null.
+function toEpochMs(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+}
+
 function sessionText(session) {
   return [
     session.taskDescription,
@@ -161,8 +171,9 @@ export function mapLegacySources(sources, {
     }
     for (const decision of Array.isArray(content.decisions) ? content.decisions : []) {
       if (!decision || typeof decision !== 'object') continue;
-      const text = decision.why ? `${decision.what} — ${decision.why}` : String(decision.what ?? '');
-      if (!text) continue;
+      const what = typeof decision.what === 'string' ? decision.what : '';
+      if (!what) continue;
+      const text = decision.why ? `${what} — ${decision.why}` : what;
       emit({
         type: 'derived_fact', scope: 'repo', text,
         confidence: 0.9, provenance: 'legacy:decisions', projectId: pid,
@@ -211,7 +222,7 @@ export function mapLegacySources(sources, {
     if (!session || typeof session !== 'object') continue;
     const text = sessionText(session);
     if (!text) continue;
-    const createdAt = session.startedAt ?? session.endedAt ?? null;
+    const createdAt = toEpochMs(session.startedAt) ?? toEpochMs(session.endedAt);
     emit({
       type: 'episode', scope: 'session', text,
       confidence: 0.7, provenance: 'legacy:session',

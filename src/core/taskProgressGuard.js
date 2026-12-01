@@ -151,8 +151,10 @@ function collectAllProgressEntries(markdown) {
 export function checkMilestoneProgress({
   markdown,
   now = Date.now(),
-  milestoneIntervalMin = 5,
+  milestoneIntervalMin: rawIntervalMin = 5,
 } = {}) {
+  // NaN/zero/negative would disable or invert the staleness rule; fall back to the default.
+  const milestoneIntervalMin = Number.isFinite(rawIntervalMin) && rawIntervalMin > 0 ? rawIntervalMin : 5;
   const violations = [];
 
   if (typeof markdown !== 'string' || markdown.length === 0) {

@@ -37,15 +37,15 @@ async function detectAdapterLabels(projectRoot, primaryAgent) {
 }
 
 function normalizeCompactEntries(rawHistory) {
-  if (Array.isArray(rawHistory)) {
-    return rawHistory;
-  }
+  const list = Array.isArray(rawHistory)
+    ? rawHistory
+    : (Array.isArray(rawHistory?.entries) ? rawHistory.entries : []);
+  // Hand-edited/corrupt history may hold null or scalar rows; they must not crash `ukit status`.
+  return list.filter((entry) => entry && typeof entry === 'object');
+}
 
-  if (Array.isArray(rawHistory?.entries)) {
-    return rawHistory.entries;
-  }
-
-  return [];
+function finiteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
 function buildCompactSummary(entries) {
@@ -57,10 +57,10 @@ function buildCompactSummary(entries) {
     };
   }
 
-  const sorted = [...entries].sort((left, right) => (left.timestamp ?? 0) - (right.timestamp ?? 0));
+  const sorted = [...entries].sort((left, right) => finiteNumber(left.timestamp) - finiteNumber(right.timestamp));
   const latest = sorted[sorted.length - 1];
-  const totalBefore = sorted.reduce((sum, item) => sum + (item.tokensBefore ?? 0), 0);
-  const totalSaved = sorted.reduce((sum, item) => sum + (item.savedTokens ?? 0), 0);
+  const totalBefore = sorted.reduce((sum, item) => sum + finiteNumber(item.tokensBefore), 0);
+  const totalSaved = sorted.reduce((sum, item) => sum + finiteNumber(item.savedTokens), 0);
   const percentage = totalBefore > 0 ? Math.trunc((totalSaved / totalBefore) * 100) : 0;
   const bySourceMap = new Map();
 
@@ -75,8 +75,8 @@ function buildCompactSummary(entries) {
       totalSaved: 0,
     };
     bucket.entryCount += 1;
-    bucket.totalBefore += Number(entry.tokensBefore ?? 0);
-    bucket.totalSaved += Number(entry.savedTokens ?? 0);
+    bucket.totalBefore += finiteNumber(entry.tokensBefore);
+    bucket.totalSaved += finiteNumber(entry.savedTokens);
     bySourceMap.set(source, bucket);
   }
 
@@ -94,7 +94,9 @@ function buildCompactSummary(entries) {
     ));
 
   return {
-    lastCompact: latest.timestamp ? new Date(latest.timestamp).toISOString() : 'unknown',
+    lastCompact: Number.isFinite(new Date(latest.timestamp).getTime()) && latest.timestamp
+      ? new Date(latest.timestamp).toISOString()
+      : 'unknown',
     savingsLabel: `${percentage}% avg`,
     bySource,
   };

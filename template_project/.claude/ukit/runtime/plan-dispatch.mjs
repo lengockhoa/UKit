@@ -49,7 +49,8 @@ async function save(projectRoot, loaded, plan) {
 export async function dispatchSubtask(projectRoot, subtaskId, toolInput = null, identity = {}) {
   const result = await withAsyncLock(`${resumableRunPath(projectRoot, parentOf(subtaskId))}.dispatch`, {},
     () => dispatchLocked(projectRoot, subtaskId, toolInput, identity));
-  return result.ok ? result.value : { ok: false, reason: result.reason };
+  // Header contract: fail-open on IO trouble. A busy/aborted lock must not block the delegation.
+  return result.ok ? result.value : { ok: true, tracked: false };
 }
 
 async function dispatchLocked(projectRoot, subtaskId, toolInput, identity) {

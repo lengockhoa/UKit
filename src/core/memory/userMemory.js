@@ -135,7 +135,7 @@ export async function userMemoryStats({ homeDir } = {}) {
  */
 export async function loadMergedRecords(projectRoot, { homeDir } = {}) {
   const [projectRecords, userRecords] = await Promise.all([
-    loadRecords(projectRoot),
+    loadRecords(projectRoot, { homeDir }),
     loadUserRecords({ homeDir }),
   ]);
   const merged = new Map();

@@ -11,7 +11,7 @@ export function isSensitivePath(value) {
   if (/\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(base)) {
     return true;
   }
-  if (/^(?:credentials?|\.npmrc|\.netrc|\.pypirc)(?:\.[^/]*)?$/i.test(base)) {
+  if (/^(?:credentials?|\.git-credentials|\.npmrc|\.netrc|\.pypirc)(?:\.[^/]*)?$/i.test(base)) {
     return true;
   }
   if (/^id_(?:rsa|dsa|ecdsa|ed25519)(?:\.[^/]*)?$/i.test(base)) {

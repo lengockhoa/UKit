@@ -49,10 +49,14 @@ function readUserDecisionBlock(homeDir) {
   const cj = c && typeof c === 'object' ? c : null;
   // Field-level merge — the lane file wins field-by-field over the config
   // block (env still outranks both, applied by the resolvers below).
+  const srcOf = (field) => (pickString(gj?.[field]) ? 'gatewayDecision-json'
+    : (pickString(cj?.[field]) ? 'ukit-config-json' : null));
   return {
     baseUrl: pickString(gj?.UKIT_DECISION_BASE_URL, cj?.UKIT_DECISION_BASE_URL),
     apiKey: pickString(gj?.UKIT_DECISION_API_KEY, cj?.UKIT_DECISION_API_KEY),
     scheme: pickString(gj?.UKIT_DECISION_SCHEME, cj?.UKIT_DECISION_SCHEME),
+    baseUrlSource: srcOf('UKIT_DECISION_BASE_URL'),
+    apiKeySource: srcOf('UKIT_DECISION_API_KEY'),
     source: gj ? 'gatewayDecision-json' : (cj ? 'ukit-config-json' : null),
   };
 }
@@ -64,7 +68,7 @@ export function resolveDecisionBaseUrl({ homeDir = os.homedir(), env = process.e
   const fromEnv = pickString(env?.UKIT_DECISION_BASE_URL);
   if (fromEnv) return { baseUrl: fromEnv, source: 'env' };
   const block = readUserDecisionBlock(homeDir);
-  if (block.baseUrl) return { baseUrl: block.baseUrl, source: block.source };
+  if (block.baseUrl) return { baseUrl: block.baseUrl, source: block.baseUrlSource };
   return { baseUrl: DEFAULT_DECISION_BASE_URL, source: 'default' };
 }
 
@@ -81,7 +85,7 @@ export function resolveDecisionApiKey({ projectRoot, homeDir = os.homedir(), env
   const block = readUserDecisionBlock(homeDir);
   if (block.apiKey) {
     const scheme = block.scheme === 'api-key' ? 'api-key' : 'auth-token';
-    return { value: block.apiKey, scheme, source: block.source };
+    return { value: block.apiKey, scheme, source: block.apiKeySource };
   }
   return { value: null, scheme: null, source: null };
 }

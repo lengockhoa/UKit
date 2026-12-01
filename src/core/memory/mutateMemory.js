@@ -305,9 +305,14 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
           });
           if (!gate.ok) return { result: { status: 'rejected', reason: gate.reason, code: gate.code } };
         }
-        const patched = applyRecordPatch(records, existing.id, {
-          ...patch, revision: (existing.revision ?? 1) + 1,
-        });
+        let patched;
+        try {
+          patched = applyRecordPatch(records, existing.id, {
+            ...patch, revision: (existing.revision ?? 1) + 1,
+          });
+        } catch {
+          return { result: { status: 'rejected', reason: 'invalid-record' } };
+        }
         appliedRecordId = patched.record.id;
         return { result: { status: 'ok', record: patched.record }, records: patched.records, postWrite };
       }

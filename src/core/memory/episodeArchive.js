@@ -40,8 +40,17 @@ function archivePathFor(projectRoot) {
   return path.join(buildRuntimePaths(projectRoot).memoryV2Dir, ARCHIVE_FILE);
 }
 
-async function readArchive(archivePath) {
-  const doc = await readJsonIfExists(archivePath).catch(() => null);
+// A present-but-unparsable archive is copied aside (never silently replaced by
+// the next write) when `preserve` is set; the caller then starts from [].
+async function readArchive(archivePath, { preserve = false } = {}) {
+  let doc = null;
+  try {
+    doc = await readJsonIfExists(archivePath);
+  } catch {
+    if (preserve) {
+      await fs.copyFile(archivePath, `${archivePath}.corrupt-${Date.now()}`).catch(() => {});
+    }
+  }
   return Array.isArray(doc?.records) ? doc.records : [];
 }
 
@@ -78,7 +87,7 @@ export async function archiveLegacyEpisodes(projectRoot, { dryRun = false, homeD
     {
       sink: async (toArchive) => {
         ({ backupDir } = await createBackup({ projectRoot }));
-        const existing = await readArchive(archivePath);
+        const existing = await readArchive(archivePath, { preserve: true });
         const ids = new Set(existing.map((r) => r?.id));
         const merged = [...existing, ...toArchive.filter((r) => !ids.has(r.id))];
         await writeJson(archivePath, {

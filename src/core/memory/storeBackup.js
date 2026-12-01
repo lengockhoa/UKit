@@ -34,7 +34,7 @@ function resolveStores({ projectRoot, homeDir, includeUser } = {}) {
       kind: 'project',
       paths,
       recordsPath: paths.memoryV2RecordsPath,
-      target: { kind: 'project', projectRoot },
+      target: { kind: 'project', projectRoot, homeDir },
     });
   }
   if (includeUser || (homeDir && !projectRoot)) {

@@ -91,7 +91,7 @@ function isSensitive(value) {
   const base = segments[segments.length - 1] ?? '';
   return base.toLowerCase().startsWith('.env')
     || /\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(base)
-    || /^(?:credentials?|\.npmrc|\.netrc|\.pypirc)(?:\.[^/]*)?$/i.test(base)
+    || /^(?:credentials?|\.git-credentials|\.npmrc|\.netrc|\.pypirc)(?:\.[^/]*)?$/i.test(base)
     || /^id_(?:rsa|dsa|ecdsa|ed25519)(?:\.[^/]*)?$/i.test(base)
     || segments.includes('.ssh') || segments.includes('.aws') || segments.includes('.gnupg');
 }

@@ -345,9 +345,15 @@ async function readTextSafe(filePath) {
     alreadyPending.filter((m) => typeof m?.ref === 'string').map((m) => m.ref)
   );
   const analyzedRefs = new Set(analyzed.filter((a) => typeof a?.ref === 'string').map((a) => a.ref));
-  const unresolvedLocal = localMatches.filter(
-    (m) => !armedRefs.has(m.trim()) && !pendingRefs.has(m.trim()) && !analyzedRefs.has(m.trim())
-  );
+  // Compare the CLEANED ref (what was handed to the extractor via --ref), not the raw
+  // regex match: `"/x/shot.png".` never equals the extractor's `/x/shot.png`.
+  const cleanedLocal = [];
+  for (const m of localMatches) cleanedLocal.push([m, (await stripPathNoise(m)).trim()]);
+  const unresolvedLocal = cleanedLocal
+    .filter(([m, c]) => !armedRefs.has(c) && !armedRefs.has(m.trim())
+      && !pendingRefs.has(c) && !pendingRefs.has(m.trim())
+      && !analyzedRefs.has(c) && !analyzedRefs.has(m.trim()))
+    .map(([m]) => m);
   const cases = [];
   if (pendingMarkers.some((m) => !m?.source)) cases.push('pasted image');
   if (pendingMarkers.some((m) => m?.source === 'path')) cases.push('local file path');

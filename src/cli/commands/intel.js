@@ -25,7 +25,11 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a.startsWith('--')) {
       const k = a.slice(2);
-      if (valued.has(k)) { if (k === 'find') finds.push(argv[i + 1]); else flags[k] = argv[i + 1]; i += 1; } else flags[k] = true;
+      if (valued.has(k)) {
+        const next = argv[i + 1];
+        // A following flag is never a value: leave it for the next iteration.
+        if (typeof next === 'string' && !next.startsWith('--')) { if (k === 'find') finds.push(next); else flags[k] = next; i += 1; }
+      } else flags[k] = true;
     } else pos.push(a);
   }
   return { flags, pos, finds: finds.filter((f) => typeof f === 'string' && f) };
@@ -64,7 +68,14 @@ export async function inspectIntelForDoctor({ projectRoot, homeDir }) {
 async function setEnabled(projectRoot, value) {
   const file = path.join(projectRoot, '.ukit', 'storage', 'config.json');
   let doc = {};
-  try { doc = JSON.parse(await fs.readFile(file, 'utf8')); } catch { /* new */ }
+  let raw = null;
+  try { raw = await fs.readFile(file, 'utf8'); } catch { /* new */ }
+  if (raw !== null) {
+    try { doc = JSON.parse(raw); } catch (e) {
+      throw new Error(`${file} is not valid JSON (${e.message}); fix it before enable/disable so settings are not overwritten`);
+    }
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error(`${file} is not a JSON object; fix it before enable/disable`);
+  }
   doc.techIntel = { ...(doc.techIntel ?? {}), enabled: value };
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, `${JSON.stringify(doc, null, 2)}\n`);

@@ -111,7 +111,7 @@ const DENY_TARGET_RES = (process.platform === 'win32' || process.platform === 'd
 
 function normalizeTargets(pattern) {
   const files = Array.isArray(pattern?.files)
-    ? pattern.files.filter((f) => typeof f === 'string' && f.trim())
+    ? pattern.files.filter((f) => typeof f === 'string' && f.trim()).map((f) => f.trim())
     : [];
   return files.map((f) => path.posix.normalize(f.replace(/\\/g, '/')));
 }

@@ -1679,7 +1679,7 @@ async function evalVerifyPass(projectRoot) {
   if (entries.length === 0) return { pass: false, detail: 'no exec ledger recorded' };
   let newest = null;
   let newestMs = -1;
-  for (const name of entries.slice(0, 64)) {
+  for (const name of entries) {
     try {
       const st = await fs.stat(path.join(dir, name));
       if (st.mtimeMs > newestMs) { newestMs = st.mtimeMs; newest = name; }
@@ -2868,9 +2868,9 @@ export async function markRunCursorPaused(runRoot) {
   } catch {
     return { ok: false, reason: 'no-run-md' };
   }
-  if (/^Paused:\s*yes\b/im.test(text)) return { ok: true, already: true };
-  const next = /^Paused:/m.test(text)
-    ? text.replace(/^Paused:.*$/m, 'Paused: yes')
+  if (/^Paused:[ \t]*yes\b/im.test(text)) return { ok: true, already: true };
+  const next = /^Paused:/im.test(text)
+    ? text.replace(/^Paused:.*$/im, 'Paused: yes')
     : `${text.replace(/\s*$/, '\n')}Paused: yes\n`;
   const tmp = `${runMdPath}.tmp-pause-${process.pid}-${Date.now()}`;
   try {
@@ -2998,10 +2998,10 @@ async function resolveRunRoot(projectRoot, cwd) {
 // The run's pinned cycle (RUN.md `Cycle:`, normalized by parseRunCycle) — the
 // watchdog's cycle-scoping input so per-task anchors from a PREVIOUS cycle are
 // reset instead of false-tripping a reused task id. Unreadable/blank → null.
-async function readRunCycle(runRoot) {
+export async function readRunCycle(runRoot) {
   try {
     const text = await fs.readFile(path.join(runRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
-    return parseRunCycle((String(text).match(/^Cycle:\s*(.+)$/m) || [])[1] || '');
+    return parseRunCycle((String(text).match(/^Cycle:[ \t]*(.+)$/m) || [])[1] || '');
   } catch {
     return null;
   }
@@ -3053,7 +3053,7 @@ export async function stopCoordinationInput({ projectRoot, payload = {}, authori
   // change. Hash the binding named by the cursor; never replay across it.
   try {
     const cursor = await fs.readFile(path.join(await resolveRunRoot(projectRoot, payload?.cwd), 'docs/AI_HANDOFF/RUN.md'), 'utf8');
-    const runId = /^RunId:\s*(\S+)\s*$/im.exec(cursor)?.[1];
+    const runId = /^RunId:[ \t]*(\S+)[ \t]*\r?$/im.exec(cursor)?.[1];
     if (runId) {
       const { provenancePath } = await import('./handoff-provenance.mjs');
       inputs.push(provenancePath(projectRoot, runId));
@@ -3163,7 +3163,7 @@ const MISSION_DRIFT_ACTIONABLE = new Set(['req-without-task', 'stale-ac', 'stale
 async function newestPassingVerification(projectRoot) {
   try {
     const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'exec-ledger');
-    const names = (await fs.readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'gate-crash-counter.json').slice(0, 64);
+    const names = (await fs.readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'gate-crash-counter.json');
     let newest = null; let ms = -1;
     for (const n of names) {
       try { const st = await fs.stat(path.join(dir, n)); if (st.mtimeMs > ms) { ms = st.mtimeMs; newest = n; } } catch { /* vanished */ }
@@ -3483,7 +3483,7 @@ export async function runStopCoordinator({
   if (ownership.status === 'UNKNOWN' && ownership.reason !== 'run cursor absent') {
     try {
       const cursorText = await fs.readFile(path.join(runRoot, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
-      const phase = /^Phase:\s*(\S+)/im.exec(cursorText)?.[1]?.toLowerCase();
+      const phase = /^Phase:[ \t]*(\S+)/im.exec(cursorText)?.[1]?.toLowerCase();
       if (phase === 'done' && !/^Paused:\s*yes\b/im.test(cursorText)) {
         ownership = { status: 'NOT_OWNED', reason: 'terminal run cursor (Phase: done)' };
       }

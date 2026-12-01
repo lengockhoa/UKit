@@ -113,7 +113,11 @@ MATCH_PATH="${FILE_PATH//\\//}"
 BASENAME=$(basename "$MATCH_PATH")
 
 # Allow .env.example explicitly
-if [[ "$BASENAME" == ".env.example" ]]; then
+# Lowercased copy for matching: macOS/Windows filesystems are case-insensitive, so
+# `.ENV` / `Yarn.lock` are the same protected files. (tr, not ${var,,}: bash 3.2.)
+BASENAME_LC=$(printf '%s' "$BASENAME" | tr '[:upper:]' '[:lower:]')
+
+if [[ "$BASENAME_LC" == ".env.example" ]]; then
   exit 0
 fi
 
@@ -122,8 +126,12 @@ fi
 # check blocked both, which could appear as a mysterious stopped edit.
 PATH_SLASHED="/${MATCH_PATH#/}"
 PROTECTED_MATCH=""
-case "$BASENAME" in
-  .env|.env.local|.env.production|package-lock.json|yarn.lock)
+# `.env.<anything>` (.env.staging, .env.development.local, ...) holds secrets just like
+# `.env.local`; only the committed templates and the `.d.ts` typing file are source.
+case "$BASENAME_LC" in
+  .env.sample|.env.template|.env.dist|.env.d.ts)
+    ;;
+  .env|.env.*|package-lock.json|yarn.lock)
     PROTECTED_MATCH="$BASENAME"
     ;;
 esac

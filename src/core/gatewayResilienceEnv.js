@@ -205,6 +205,7 @@ export async function applyGatewayResilienceEnv({
       applied: [],
       unchanged: [],
       skipped: [],
+      migrated: [],
       changed: false,
     };
   }
@@ -256,6 +257,7 @@ export async function applyGatewayResilienceEnv({
       applied: [],
       unchanged: [],
       skipped: [],
+      migrated: [],
       changed: false,
       reason: 'settings JSON is not an object',
     };

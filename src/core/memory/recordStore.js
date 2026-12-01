@@ -122,8 +122,9 @@ export async function writeRecordStore(recordsPath, records, { generation, tombs
  */
 export function isTombstoned(doc, { id, fingerprint } = {}) {
   const tombstones = Array.isArray(doc?.tombstones) ? doc.tombstones : [];
-  return tombstones.some((t) => (id !== undefined && t.id === id)
-    || (fingerprint !== undefined && t.fingerprint === fingerprint));
+  return tombstones.some((t) => t != null && typeof t === 'object'
+    && ((id !== undefined && t.id === id)
+      || (fingerprint !== undefined && t.fingerprint === fingerprint)));
 }
 
 /**

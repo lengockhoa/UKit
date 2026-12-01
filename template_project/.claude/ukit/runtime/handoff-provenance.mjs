@@ -185,7 +185,7 @@ export async function describeLegacyHandoffCursor({ runRoot }) {
   let bytes;
   try { bytes = await fs.readFile(path.join(runRoot, 'docs/AI_HANDOFF/RUN.md')); } catch { return null; }
   const text = bytes.toString('utf8');
-  if ([...text.matchAll(/^RunId:\s*(\S+)\s*$/gim)].length) return null;
+  if ([...text.matchAll(/^RunId:[ \t]*(\S+)[ \t]*\r?$/gim)].length) return null;
   const phase = /^Phase:[ \t]*(\S+)/im.exec(text)?.[1]?.toLowerCase();
   if (phase === 'done' || !/^Command:/m.test(text)) return null;
   return { runId: legacyHandoffRunId(bytes) };
@@ -225,7 +225,7 @@ export async function adoptLegacyHandoffRun({ projectRoot, runRoot = projectRoot
     const snapshot = await fs.readFile(cursorFile);
     const text = snapshot.toString('utf8');
     if (legacyHandoffRunId(snapshot) !== runId) throw new Error('legacy cursor changed since the run was identified');
-    if ([...text.matchAll(/^RunId:\s*(\S+)\s*$/gim)].length) throw new Error('cursor already carries a RunId; this is not a legacy run');
+    if ([...text.matchAll(/^RunId:[ \t]*(\S+)[ \t]*\r?$/gim)].length) throw new Error('cursor already carries a RunId; this is not a legacy run');
     if (/^Phase:[ \t]*done\b/im.test(text)) throw new Error('a completed run cannot be adopted');
     if (!/^Command:/m.test(text)) throw new Error('legacy cursor has no Command line');
     let present = false;
@@ -257,7 +257,7 @@ export async function resolveCursorApplicability({ projectRoot, runRoot = projec
   try { route = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit/storage/cache/route-state', `${safeSession}.json`), 'utf8')); }
   catch { return { status: 'UNKNOWN', reason: 'route identity unavailable' }; }
   if (route?.routePublicationIncomplete || route?.sessionId !== sessionId || !route.taskInstanceId || !route.routeGeneration) return { status: 'UNKNOWN', reason: 'route identity unavailable or foreign' };
-  const ids = [...text.matchAll(/^RunId:\s*(\S+)\s*$/gim)];
+  const ids = [...text.matchAll(/^RunId:[ \t]*(\S+)[ \t]*\r?$/gim)];
   // A legacy cursor (no RunId at all) has no authority record, so nobody can own it until an
   // explicit --adopt-legacy-run stamps one. A session whose published route carries no handoff
   // binding provably never claimed a run: it is an ordinary session beside a stale cursor, not an

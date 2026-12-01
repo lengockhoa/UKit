@@ -210,7 +210,12 @@ function isFailedOutcome(outcome) {
   if (typeof outcome !== 'string') return false;
   // Negated phrasing ("no-errors", "without errors", "zero failures") is a pass, not a failed round.
   const cleaned = outcome.replace(/\b(?:no|without|zero|0|non)[\s_-]+(?:\w+[\s_-]+)?(?:fail\w*|errors?|timeouts?|aborts?|crash\w*|block\w*)/gi, ' ');
-  return FAILURE_PATTERN.test(cleaned);
+  // Hyphenated/negated forms: "error-free", "failure free", "unblocked", "not failed", "did not fail".
+  const positive = cleaned
+    .replace(/\b(?:fail\w*|errors?|timeouts?|aborts?|crash\w*|block\w*)[\s_-]+free\b/gi, ' ')
+    .replace(/\bun(?:blocked|failed|aborted)\b/gi, ' ')
+    .replace(/\b(?:not|never|didn['’]?t|did\s+not|hasn['’]?t|has\s+not|isn['’]?t|is\s+not|wasn['’]?t|was\s+not)[\s_-]+(?:\w+[\s_-]+)?(?:fail\w*|timed?[\s_-]?out|aborted|crash\w*|blocked)\b/gi, ' ');
+  return FAILURE_PATTERN.test(positive);
 }
 
 function isCorrectionMarker(entry) {

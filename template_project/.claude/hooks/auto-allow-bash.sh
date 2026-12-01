@@ -291,7 +291,7 @@ fi
 # prompt (exit 0, nothing minted).
 UKIT_DENY_SHELL_CONSTRUCT='for while until if then else elif fi do done case esac select function coproc { } [[ ]] ! builtin'
 UKIT_DENY_STATE_BUILTIN='cd pushd popd source . exec export set unset alias trap declare typeset local readonly let shopt umask ulimit wait return exit shift break continue'
-UKIT_DENY_WRAPPER='eval nice timeout xargs ssh su chroot docker sudo doas watch stdbuf noglob'
+UKIT_DENY_WRAPPER='eval nice timeout xargs ssh su chroot docker sudo doas watch stdbuf noglob nohup setsid caffeinate'
 # UKIT:AUTO-ALLOW:DENYLIST:END
 
 # Exact whole-word match on the basename (quoted token, space-padded on both

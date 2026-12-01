@@ -36,12 +36,17 @@ export function parseVerdictBlock(text) {
   // reviewer can never be dropped as unparsed while the panel approves.
   // `[ \t]` (not `\s`) around the colon: `\s` would swallow the newline and
   // let a stray word on the next line fabricate a verdict.
-  const verdictMatch = src.match(
-    /^VERDICT[ \t]*:[ \t]*(APPROVED[-_]WITH[-_]MINOR|APPROVED|CHANGES[-_]REQUESTED|CRITICAL[-_]BLOCK|CRITICAL)[ \t]*\r?$/im,
-  );
-  if (!verdictMatch) return null;
-  const rawVerdict = verdictMatch[1].toUpperCase().replace(/_/g, '-');
-  const verdict = rawVerdict === 'CRITICAL-BLOCK' ? 'CRITICAL' : rawVerdict;
+  // Every VERDICT line is read; contradictory lines fail closed (most severe wins)
+  // so an echoed/quoted earlier APPROVED can never mask a later block.
+  const verdictRe = /^VERDICT[ \t]*:[ \t]*(APPROVED[-_]WITH[-_]MINOR|APPROVED|CHANGES[-_]REQUESTED|CRITICAL[-_]BLOCK|CRITICAL)[ \t]*\r?$/img;
+  const VERDICT_RANK = { APPROVED: 0, 'APPROVED-WITH-MINOR': 1, 'CHANGES-REQUESTED': 2, CRITICAL: 3 };
+  let verdict = null;
+  for (const m of src.matchAll(verdictRe)) {
+    const raw = m[1].toUpperCase().replace(/_/g, '-');
+    const v = raw === 'CRITICAL-BLOCK' ? 'CRITICAL' : raw;
+    if (verdict === null || VERDICT_RANK[v] > VERDICT_RANK[verdict]) verdict = v;
+  }
+  if (verdict === null) return null;
 
   const memberMatch = src.match(/^PANEL_MEMBER\s*:\s*(\S+)\s*$/im);
   const member = memberMatch && memberMatch[1] !== '-' ? memberMatch[1] : null;

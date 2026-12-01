@@ -74,7 +74,7 @@ async function hint(ctx, signal, commit) {
   const raw = p.tool_input?.file_path;
   if (typeof raw !== 'string' || !raw) return NONE;
   const rel = path.relative(projectRoot, path.resolve(p.cwd || projectRoot, raw)).split(path.sep).join('/');
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return NONE;
+  if (!rel || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return NONE;
 
   const config = await readJson(path.join(projectRoot, '.ukit/storage/config.json'));
   if (config?.memory?.editHints?.enabled === false) return NONE;

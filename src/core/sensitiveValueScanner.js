@@ -43,6 +43,15 @@ const TOKEN_PATTERNS = [
   { label: 'generic-credential', re: /(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*['"]?[A-Za-z0-9/+=_.\-]{16,}/gi },
 ];
 
+// generic-credential matches `key = "value"`; an operator allowlists the bare
+// secret VALUE, so the digest must also be checked against the value alone.
+function isAllowlisted(allowed, label, matched) {
+  if (allowed.has(sha256(matched))) return true;
+  if (label !== 'generic-credential') return false;
+  const value = matched.replace(/^[^:=]*[:=]\s*['"]?/, '');
+  return value.length > 0 && allowed.has(sha256(value));
+}
+
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 
 /**
@@ -76,7 +85,7 @@ export function scanText(text, options = {}) {
     re.lastIndex = 0;
     let match;
     while ((match = re.exec(text)) !== null) {
-      if (allowed.has(sha256(match[0]))) {
+      if (isAllowlisted(allowed, label, match[0])) {
         sawAllowlisted = true;
         continue;
       }
@@ -118,7 +127,7 @@ export function redactText(text, options = {}) {
   for (const { label, re } of TOKEN_PATTERNS) {
     const marker = `[REDACTED:${label}]`;
     out = out.replace(re, (match) => {
-      if (allowed.has(sha256(match))) return match;
+      if (isAllowlisted(allowed, label, match)) return match;
       labels.add(label);
       return marker;
     });

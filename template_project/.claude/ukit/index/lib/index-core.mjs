@@ -188,6 +188,7 @@ const QUERY_RESULT_CACHE = new Map();
 const ANALOG_RESULT_CACHE = new Map();
 const RELATED_TEST_LOOKUP_CACHE = new Map();
 const RESOLUTION_SUFFIXES = ['', '.js', '.ts', '.jsx', '.tsx', '.mjs', '.cjs', '.vue', '/index.js', '/index.ts', '/index.jsx', '/index.tsx', '/index.mjs', '/index.cjs', '/index.vue'];
+const TS_SOURCE_FOR_EMITTED = { js: ['.ts', '.tsx'], jsx: ['.tsx'], mjs: ['.mts'], cjs: ['.cts'] };
 const DEFAULT_ALIAS_RULES = [
   { pattern: '@/*', targets: ['src/*', '*'] },
   { pattern: '~/*', targets: ['*', 'src/*'] },
@@ -5399,6 +5400,15 @@ function resolveCandidateBase(relativeBase, indexedFileSet) {
     if (indexedFileSet.has(candidate)) return candidate;
   }
 
+  // TS ESM convention: `./foo.js` names the emitted file; the indexed source is foo.ts/.tsx.
+  const emitted = normalizedBase.match(/^(.*)\.(js|jsx|mjs|cjs)$/);
+  if (emitted) {
+    for (const ext of TS_SOURCE_FOR_EMITTED[emitted[2]]) {
+      const candidate = path.posix.normalize(`${emitted[1]}${ext}`);
+      if (indexedFileSet.has(candidate)) return candidate;
+    }
+  }
+
   return null;
 }
 
@@ -5414,6 +5424,7 @@ function matchAliasPattern(specifier, pattern) {
   const [prefix, suffix] = pattern.split('*');
   if (!specifier.startsWith(prefix)) return null;
   if (suffix && !specifier.endsWith(suffix)) return null;
+  if (specifier.length < prefix.length + suffix.length) return null;
 
   return specifier.slice(prefix.length, specifier.length - suffix.length);
 }

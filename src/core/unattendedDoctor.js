@@ -225,8 +225,9 @@ export async function inspectUnattendedMode({ projectRoot, ompPath = 'omp' }) {
       'install-repairable',
       'Run ukit install to strip `prompt` approvals (unattended mode cannot surface prompts).',
       {
-        ...(omp.exists ? {} : { applicable: false, detail: '.omp/config.yml absent' }),
-        detail: `${promptPolicyCount} prompt/ask policy(ies)`,
+        ...(omp.exists
+          ? { detail: `${promptPolicyCount} prompt/ask policy(ies)` }
+          : { applicable: false, detail: '.omp/config.yml absent' }),
       },
     ),
     // 5 — project override active

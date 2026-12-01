@@ -48,6 +48,7 @@ export async function deriveVerificationPlan({
     taskType: effectiveTaskType,
     skillIds,
     context,
+    impactContext,
     autonomyLevel,
   });
 
@@ -409,6 +410,7 @@ function buildVerificationPlanCacheKey({
   taskType,
   skillIds = [],
   context = {},
+  impactContext = null,
   autonomyLevel = 'balanced',
 } = {}) {
   return JSON.stringify({
@@ -418,6 +420,11 @@ function buildVerificationPlanCacheKey({
     taskType: String(taskType || '').trim(),
     skillIds: unique(skillIds).sort(),
     context,
+    impactContext: {
+      tests: unique(impactContext?.recommendedTestFiles ?? []),
+      requiresImpactCheck: Boolean(impactContext?.requiresImpactCheck),
+      riskLabels: unique(impactContext?.riskLabels ?? []),
+    },
     autonomyLevel: String(autonomyLevel || 'balanced').trim(),
   });
 }
