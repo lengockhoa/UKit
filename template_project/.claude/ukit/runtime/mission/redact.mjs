@@ -5,7 +5,7 @@
 // `[REDACTED:<label>]`; the redactions list holds labels and counts only, never values.
 import { TOKEN_PATTERNS } from '../sensitive-value-scanner.mjs';
 
-const ASSIGN_RE = /\b((?:pass(?:word|wd)?|secret|api[_-]?key|access[_-]?token|auth[_-]?token|token)\s*[:=]\s*)(["']?)([^\s"']{6,})\2/gi;
+const ASSIGN_RE = /\b((?:[A-Za-z0-9_-]*?)(?:pass(?:word|wd)?|secret|api[_-]?key|access[_-]?token|auth[_-]?token|token)["']?\s*[:=]\s*)(["']?)([^\s"']{6,})\2/gi;
 
 export function redactText(text) {
   try {

@@ -102,7 +102,9 @@ function truncateWords(text, maxChars) {
   if (text.length <= maxChars) return text;
   const slice = text.slice(0, maxChars);
   const lastSpace = slice.lastIndexOf(' ');
-  const cut = lastSpace > 0 ? slice.slice(0, lastSpace) : slice;
+  // The cut already sits on a word boundary when the next char is whitespace.
+  const onBoundary = /\s/.test(text[maxChars]);
+  const cut = onBoundary ? slice : lastSpace > 0 ? slice.slice(0, lastSpace) : slice;
   return cut.trimEnd();
 }
 

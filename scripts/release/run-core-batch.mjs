@@ -1,6 +1,7 @@
 import { spawn, execFileSync } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { statSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { HEAVY_FIRST } from './heavy-first.mjs';
 
 // Runs batch <index> of <count> of the release core suite (everything `yarn test:release-core`
@@ -39,7 +40,7 @@ export function assertBatchRunnable(batch, cwd = process.cwd()) {
   if (missing.length) throw new Error(`core batch lists file(s) not found on disk (would run 0 tests): ${missing.join(', ')}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(path.resolve(process.argv[1]))).href) {
   const index = Number(process.argv[2]);
   const count = Number(process.argv[3]);
   if (!Number.isInteger(index) || !Number.isInteger(count) || count < 1 || index < 1 || index > count) {

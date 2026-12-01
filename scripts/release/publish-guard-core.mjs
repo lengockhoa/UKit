@@ -57,6 +57,12 @@ const fail = (reason) => { console.error(`[release:publish-guard] REFUSED: ${rea
 const sha256File = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 const expandHome = (p) => (p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p);
 
+// Exact version token: `2.3.1` must not be satisfied by `2.3.10`, `12.3.1` or `2.3.1.4`-style prefixes.
+export function transcriptMentionsVersion(text, version) {
+  const escaped = String(version).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\w.-])v?${escaped}(?![\\w-]|\\.\\d)`).test(String(text));
+}
+
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
@@ -239,7 +245,7 @@ export async function main() {
   if (finalValue !== 'APPROVED') fail(`transcript final verdict must be exactly APPROVED (found: '${finalValue}') — NOT APPROVED, CHANGES-REQUESTED, REVIEW_PENDING, REJECTED or any other terminal verdict blocks publish.`);
   const conflicting = transcriptText.match(/\b(?:verdict|decision)\s*[:—-]\s*(?:NOT\s+APPROVED|REJECTED?|CHANGES[_\s-]REQUESTED|REVIEW[_\s]PENDING|NEEDS[_\s-]CHANGES|BLOCKED|DECLINED)\b/i);
   if (conflicting) fail(`review transcript contains a conflicting terminal verdict ('${conflicting[0].trim()}') alongside the final APPROVED — publish blocked.`);
-  if (!transcriptText.includes(version)) fail(`review transcript does not mention candidate version ${version}.`);
+  if (!transcriptMentionsVersion(transcriptText, version)) fail(`review transcript does not mention candidate version ${version}.`);
   // Required-findings gate: unresolved required findings block a publish.
   const requiredFindings = receipt.findings?.required;
   if (!Array.isArray(requiredFindings)) fail('review receipt must declare findings.required (an array; use [] when the review has zero required findings).');

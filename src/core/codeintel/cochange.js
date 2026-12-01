@@ -99,12 +99,12 @@ export async function mineCoChanges(projectRoot, { maxCommits = 500, timeoutMs =
   const truncated = commits.length > cap;
   if (truncated) commits = commits.slice(0, cap);
 
-  const fileCounts = {};
+  const fileCountMap = new Map(); // Map: names like 'constructor' must not hit Object.prototype
   const pairs = new Map(); // 'a|b' → { a, b, count, lastSha }
   for (const commit of commits) {
     const seen = new Set(commit.files);
     for (const rel of seen) {
-      fileCounts[rel] = (fileCounts[rel] ?? 0) + 1;
+      fileCountMap.set(rel, (fileCountMap.get(rel) ?? 0) + 1);
     }
     // Giant commits (merge/squash noise) still count for fileCounts but are
     // skipped for pair accumulation.
@@ -131,7 +131,7 @@ export async function mineCoChanges(projectRoot, { maxCommits = 500, timeoutMs =
     generatedAt: new Date().toISOString(),
     headSha,
     pairs: [...pairs.values()].sort((x, y) => pairKey(x.a, x.b).localeCompare(pairKey(y.a, y.b))),
-    fileCounts,
+    fileCounts: Object.fromEntries(fileCountMap),
     truncated,
   };
 

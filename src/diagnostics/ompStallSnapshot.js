@@ -110,6 +110,7 @@ export function summarizeSessionTail(text) {
   for (const line of text.split('\n')) {
     let row;
     try { row = JSON.parse(line); } catch { continue; }
+    if (row === null || typeof row !== 'object') continue;
     const ts = time(row.timestamp);
     if (ts) result.lastProgressAt = Date.parse(ts);
     if (row.type === 'session' && id(row.id)) { result.sessionId = id(row.id); result.sessionIdentityObserved = true; }

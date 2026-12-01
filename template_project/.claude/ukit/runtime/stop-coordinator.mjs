@@ -912,8 +912,9 @@ async function loadHandoffGateConfig(projectRoot) {
   }
 }
 
-function parseRunCursor(text) {
-  const field = (name) => (String(text).match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1] || '').trim();
+export function parseRunCursor(text) {
+  // [ \t]* not \s*: an empty field must not read the next line as its value.
+  const field = (name) => (String(text).match(new RegExp(`^${name}:[ \\t]*(.+)$`, 'm'))?.[1] || '').trim();
   return {
     command: field('Command'),
     goal: field('Goal'),

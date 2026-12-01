@@ -569,7 +569,7 @@ export function resolveHandoffRunRoot(projectRoot, cwd) {
 
 // Paused: `Paused: yes`, `Phase: paused`, or token PAUSED in Cursor/Next. Never resume/spawn; RUN.md untouched.
 export function runCursorPaused(text) {
-  const field = (name) => (String(text || '').match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1] || '').trim();
+  const field = (name) => (String(text || '').match(new RegExp(`^${name}:[ \\t]*(.+)$`, 'm'))?.[1] || '').trim();
   if (/^(?:yes|true|1)\b/i.test(field('Paused'))) return true;
   if (/^paused\b/i.test(field('Phase'))) return true;
   return /\bPAUSED\b/.test(field('Cursor')) || /\bPAUSED\b/.test(field('Next'));

@@ -169,7 +169,8 @@ function unique(values = []) {
 function readFlagValue(args, flag) {
   const index = args.indexOf(flag);
   if (index === -1) return null;
-  return args[index + 1] ?? null;
+  const value = args[index + 1];
+  return value && !value.startsWith('--') ? value : null;
 }
 
 function getRootDir(args) {

@@ -4,6 +4,12 @@ const VALID_ITEM_TYPES = new Set(['command', 'skill', 'agent', 'hook', 'config',
 const VALID_MERGE_STRATEGIES = new Set(['overwrite_with_backup', 'skip', 'append', 'prepend', 'merge_env_overwrite_with_backup', 'managed_template']);
 const VALID_ITEM_LEVELS = new Set(['project', 'user']);
 
+// Absolute on ANY host: path.isAbsolute is platform-bound, so a Windows drive/UNC
+// path slipped through on POSIX (and a POSIX root through on win32).
+function isAbsoluteAnyPlatform(rawPath) {
+  return path.isAbsolute(rawPath) || /^[A-Za-z]:[\\/]/.test(rawPath) || /^[\\/]{2}/.test(rawPath) || rawPath.startsWith('\\');
+}
+
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -69,7 +75,7 @@ export function validateManifest(manifest) {
     if (typeof item.sourceTemplate !== 'string' || item.sourceTemplate.trim() === '') {
       errors.push(`${prefix}.sourceTemplate must be a non-empty string.`);
     } else {
-      if (path.isAbsolute(item.sourceTemplate)) {
+      if (isAbsoluteAnyPlatform(item.sourceTemplate)) {
         errors.push(`${prefix}.sourceTemplate must be a relative path.`);
       }
 
@@ -81,7 +87,7 @@ export function validateManifest(manifest) {
     if (typeof item.targetPath !== 'string' || item.targetPath.trim() === '') {
       errors.push(`${prefix}.targetPath must be a non-empty string.`);
     } else {
-      if (path.isAbsolute(item.targetPath)) {
+      if (isAbsoluteAnyPlatform(item.targetPath)) {
         errors.push(`${prefix}.targetPath must be a relative path.`);
       }
 
@@ -106,7 +112,7 @@ export function validateManifest(manifest) {
       } else {
         for (const [childKey, strategy] of Object.entries(item.managedChildStrategies)) {
           const childPrefix = `${prefix}.managedChildStrategies["${childKey}"]`;
-          if (childKey.trim() === '' || path.isAbsolute(childKey) || /^[A-Za-z]:[\\/]/.test(childKey)) {
+          if (childKey.trim() === '' || isAbsoluteAnyPlatform(childKey)) {
             errors.push(`${childPrefix} key must be a non-empty relative path.`);
           } else if (containsPathTraversal(childKey)) {
             errors.push(`${childPrefix} key must not contain path traversal segments.`);

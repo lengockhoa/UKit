@@ -47,9 +47,10 @@ const isRestriction = (kind, text) => isRestrictionReq(kind, text);
 export const isLiveReq = (r) => Boolean(r && (r.status === 'active' || r.status === 'conflict') && !isRestriction(r.kind, r.text));
 const live = isLiveReq;
 
+const normPath = (p) => String(p).replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
 function pathsOverlap(a, b) {
-  const x = String(a).replace(/\/+$/, '');
-  const y = String(b).replace(/\/+$/, '');
+  const x = normPath(a);
+  const y = normPath(b);
   return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
 }
 

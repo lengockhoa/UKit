@@ -62,7 +62,7 @@ async function detectFlutter(projectRoot) {
 async function detectMonorepo(projectRoot, packageJson) {
   // yarn/npm workspaces, lerna, nx, turborepo, pnpm-workspace
   if (Array.isArray(packageJson?.workspaces) && packageJson.workspaces.length > 0) return true;
-  if (typeof packageJson?.workspaces === 'object' && Array.isArray(packageJson.workspaces?.packages)) return true;
+  if (typeof packageJson?.workspaces === 'object' && Array.isArray(packageJson.workspaces?.packages) && packageJson.workspaces.packages.length > 0) return true;
   const markers = ['lerna.json', 'nx.json', 'pnpm-workspace.yaml', 'turbo.json'];
   const checks = await Promise.all(markers.map((f) => pathExists(path.join(projectRoot, f))));
   return checks.some(Boolean);

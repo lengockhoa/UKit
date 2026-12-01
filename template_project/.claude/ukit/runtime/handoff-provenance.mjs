@@ -186,7 +186,7 @@ export async function describeLegacyHandoffCursor({ runRoot }) {
   try { bytes = await fs.readFile(path.join(runRoot, 'docs/AI_HANDOFF/RUN.md')); } catch { return null; }
   const text = bytes.toString('utf8');
   if ([...text.matchAll(/^RunId:\s*(\S+)\s*$/gim)].length) return null;
-  const phase = /^Phase:\s*(\S+)\s*$/im.exec(text)?.[1]?.toLowerCase();
+  const phase = /^Phase:[ \t]*(\S+)/im.exec(text)?.[1]?.toLowerCase();
   if (phase === 'done' || !/^Command:/m.test(text)) return null;
   return { runId: legacyHandoffRunId(bytes) };
 }
@@ -226,7 +226,7 @@ export async function adoptLegacyHandoffRun({ projectRoot, runRoot = projectRoot
     const text = snapshot.toString('utf8');
     if (legacyHandoffRunId(snapshot) !== runId) throw new Error('legacy cursor changed since the run was identified');
     if ([...text.matchAll(/^RunId:\s*(\S+)\s*$/gim)].length) throw new Error('cursor already carries a RunId; this is not a legacy run');
-    if (/^Phase:\s*done\s*$/im.test(text)) throw new Error('a completed run cannot be adopted');
+    if (/^Phase:[ \t]*done\b/im.test(text)) throw new Error('a completed run cannot be adopted');
     if (!/^Command:/m.test(text)) throw new Error('legacy cursor has no Command line');
     let present = false;
     for (const candidate of [file, authority, `${file}.transferred`, `${file}.active`]) {

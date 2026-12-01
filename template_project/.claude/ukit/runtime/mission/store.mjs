@@ -30,7 +30,7 @@ export function missionRoot(projectRoot) {
   return path.join(String(projectRoot || process.cwd()), '.ukit', 'storage', 'mission');
 }
 export function missionDir(projectRoot, mid) {
-  return path.join(missionRoot(projectRoot), String(mid).replace(/[^A-Za-z0-9_.-]/g, '_'));
+  return path.join(missionRoot(projectRoot), String(mid).replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^\.+$/, '_'));
 }
 
 function readJson(file, fallback) {

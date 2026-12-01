@@ -45,10 +45,25 @@ export function validTopicDir(dir) {
 }
 
 export function topicSlug(dir) {
-  return norm(dir).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'root';
+  const n = norm(dir);
+  const base = n.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'root';
+  // Plain `a/b` dirs keep the bare slug; any dir with other punctuation/case would collide
+  // (`src/a-b` vs `src/a/b`), so it gets a short hash of the exact dir.
+  if (/^[a-z0-9]+(?:\/[a-z0-9]+)*$/.test(n) || n === '') return base;
+  return `${base}-${crypto.createHash('sha1').update(n).digest('hex').slice(0, 6)}`;
 }
 
 export const topicRel = (dir) => `${TOPIC_DIR}/${topicSlug(dir)}.md`;
+// Pre-3.7.5 slug (no collision suffix): pages built before the fix are found and moved.
+const legacyTopicRel = (dir) => `${TOPIC_DIR}/${norm(dir).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'root'}.md`;
+async function legacyPageFor(root, dir) {
+  const rel = legacyTopicRel(dir);
+  if (rel === topicRel(dir)) return null;
+  const st = await fsp.lstat(path.resolve(root, rel)).catch(() => null);
+  if (!st || !st.isFile()) return null;
+  const text = (await readRegular(path.resolve(root, rel))) ?? '';
+  return parseTopicHeader(text)?.dir === norm(dir) ? { rel, text } : null;
+}
 
 async function readJson(file, maxBytes = MAX_INDEX_BYTES) {
   try {
@@ -396,7 +411,8 @@ export async function writeTopicPage(root, dir, notes = []) {
   }
   const pst = await fsp.lstat(abs).catch(() => null);
   if (pst && (pst.isSymbolicLink() || !pst.isFile())) throw new Error(`Refusing to write: ${rel} is a symlink or not a regular file`);
-  const existing = pst ? (await readRegular(abs)) ?? '' : '';
+  const legacy = pst ? null : await legacyPageFor(root, dir);
+  const existing = pst ? (await readRegular(abs)) ?? '' : legacy?.text ?? '';
   const built = await buildTopicPage({ root, dir, notes, existingText: existing });
   await fsp.mkdir(path.dirname(abs), { recursive: true });
   if (!(await topicsDirOk(root))) throw new Error(`Refusing to write: ${TOPIC_DIR} does not resolve inside the project`);
@@ -408,6 +424,7 @@ export async function writeTopicPage(root, dir, notes = []) {
     await fsp.unlink(tmp).catch(() => {});
     throw error;
   }
+  if (legacy) await fsp.unlink(path.resolve(root, legacy.rel)).catch(() => {});
   return built;
 }
 
@@ -499,8 +516,12 @@ export async function findTopicFor(root, relFile, { checkStale = true } = {}) {
     for (let n = parts.length - 1; n >= 1; n -= 1) {
       const dir = parts.slice(0, n).join('/');
       if (!validTopicDir(dir)) continue;
-      const rel = topicRel(dir);
-      const head = (await readRegular(path.resolve(root, rel), { head: 600 })) ?? '';
+      let rel = topicRel(dir);
+      let head = (await readRegular(path.resolve(root, rel), { head: 600 })) ?? '';
+      if (!head && legacyTopicRel(dir) !== rel) {
+        rel = legacyTopicRel(dir);
+        head = (await readRegular(path.resolve(root, rel), { head: 600 })) ?? '';
+      }
       const header = parseTopicHeader(head.split('\n').slice(0, 3).join('\n'));
       if (!header || header.dir !== dir) continue;
       if (!checkStale) return { rel, dir, stale: null };

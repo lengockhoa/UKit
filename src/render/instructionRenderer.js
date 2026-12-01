@@ -53,7 +53,10 @@ export function parseSections(markdown) {
       if (open) {
         fence = { char: open[1][0], length: open[1].length };
       } else if (line.startsWith('## ') && line.length > 3) {
-        boundaries.push({ index: offset, matchLength: line.length, heading: line.slice(3).trimEnd() });
+        const heading = line.slice(3).trimEnd();
+        // matchLength stops at the trimmed heading so trailing spaces / the CR of a
+        // CRLF heading line stay in the body slice and re-emit byte-exact.
+        boundaries.push({ index: offset, matchLength: 3 + heading.length, heading });
       }
     }
     offset += line.length + 1;

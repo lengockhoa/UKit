@@ -28,7 +28,15 @@ export async function recordMemoryItem({ projectRoot, missionId, bucket, text, p
     if (promptId) data.promptId = promptId;
     if (acId) data.acId = acId;
     if (bucket === 'decision') data.status = status === 'rejected' ? 'rejected' : 'accepted';
-    const r = await appendEvent(projectRoot, missionId, { kind, dedupeKey: `${id}:${data.status || ''}`, ref: { promptId }, data });
+    // The dedupe ring remembers ids for 512 events, so a status flip back (accepted -> rejected -> accepted)
+    // must carry a fresh key or the last flip is dropped as a duplicate and the stale status wins.
+    let dedupeKey = `${id}:${data.status || ''}`;
+    if (bucket === 'decision') {
+      const cur = readMemoryItems(projectRoot, missionId).decisions.find((x) => x.id === id);
+      if (cur && cur.status === data.status) return { ok: true, id };
+      if (cur) dedupeKey += `:${Date.now()}:${crypto.randomBytes(3).toString('hex')}`;
+    }
+    const r = await appendEvent(projectRoot, missionId, { kind, dedupeKey, ref: { promptId }, data });
     return { ok: Boolean(r.ok), id };
   } catch { return { ok: false, reason: 'error' }; }
 }

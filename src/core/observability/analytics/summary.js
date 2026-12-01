@@ -174,7 +174,7 @@ export function summarizeTrace(records) {
     if (name === 'cache.miss') cache.misses += 1;
     if (name === 'telemetry.dropped') {
       drops.events += 1;
-      const count = typeof payload.dropped_count === 'number' ? payload.dropped_count : 1;
+      const count = Number.isFinite(payload.dropped_count) && payload.dropped_count >= 0 ? payload.dropped_count : 1;
       drops.dropped_count += count;
       const reason = typeof payload.reason_code === 'string' ? payload.reason_code : 'UNSPECIFIED';
       drops.by_reason[reason] = (drops.by_reason[reason] || 0) + count;

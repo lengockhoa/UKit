@@ -9,7 +9,8 @@ import crypto from 'node:crypto';
 
 export const STALE_DONE_MS = 30 * 60 * 1000;
 const live = (r) => r && (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question';
-const overlap = (a, b) => { const x = String(a).replace(/\/+$/, ''); const y = String(b).replace(/\/+$/, ''); return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`); };
+const normPath = (p) => String(p).replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
+const overlap = (a, b) => { const x = normPath(a); const y = normPath(b); return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`); };
 
 export function detectDrift(graph, { checkpoint, writtenPaths = [], newPromptSinceVerify = false, now = Date.now(), staleMs = STALE_DONE_MS } = {}) {
   const out = [];
