@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 3.7.2 - 2026-12-01
+
+Fixes found by cross-platform CI (Windows/Linux).
+
+- **block-dangerous hook on Windows.** Project-containment checks compared backslash paths against `root + '/'`, so allowlisted in-project targets were misjudged on Windows. Paths are now normalised to forward slashes on win32 before canonicalisation and comparison (no behaviour change on macOS/Linux).
+- **docs-manager skill uses the real doc names.** `SKILL.md`, `conventions-and-examples.md` and `init-project-docs.sh` referred to `docs/project.md` / `docs/memory.md`; installs create `docs/PROJECT.md` / `docs/MEMORY.md`. Case-sensitive filesystems (Linux) missed them.
+- **Windows-safe tests (no test removed or weakened).** Isolated test HOME sets USERPROFILE/APPDATA/LOCALAPPDATA; `.sh` hooks launch through the hook shell resolver; Git Bash MSYS paths are mapped with `cygpath`; CRLF output is handled; the installer isolation test has a budget covering its 180 s child and teardown retries on EBUSY; the realpath-missing harness copies only files from Git `usr/bin`.
+
 ## 3.7.1 - 2026-12-01
 
 Routing fix found by a real-LLM A/B benchmark of 3.7.0.
