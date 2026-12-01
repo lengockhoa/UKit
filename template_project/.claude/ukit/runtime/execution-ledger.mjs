@@ -5698,16 +5698,22 @@ function applySolReviewGate(args, result) {
     if (!sessionId || !taskId || !args.cwd || result.outcome === 'blocked') return result;
     const sol = solObligations(args.cwd, sessionId, taskId, { fingerprint: contentFingerprint(args.cwd) });
     if (!sol?.active) return result;
-    if (sol.blocked?.length) {
-      const names = sol.blocked.map((b) => `${b.phase}: ${b.ids.join(', ') || '(none listed)'}`).join('; ');
-      return { continue: false, notify: true, complete: false, outcome: 'handback', gateRelease: 'sol-review-blocked', missingEvidence: [...new Set([...(result.missingEvidence || []), ...sol.missing])],
-        reason: `UKit handback: Sol review ended BLOCKED_WITH_EVIDENCE after the bounded rounds; disputed/unresolved findings: ${names}. Report BLOCKED_WITH_EVIDENCE to the owner with the findings and your counter-evidence; do NOT start new review rounds and do not claim completion.` };
-    }
     if (sol.missing.length === 0) return result;
     const missingEvidence = [...new Set([...(result.missingEvidence || []), ...sol.missing])];
+    // Round cap reached without a recorded decision: the primary agent decides now (mutual-learning model) — this is a
+    // continuation for the primary, never a handback for the owner to break a tie.
+    if (sol.decisionPending?.length) {
+      const names = sol.decisionPending.map((b) => `${b.phase}: ${b.ids.join(', ') || '(none listed)'}`).join('; ');
+      const reason = `UKit: Sol review reached its round cap; the final decision is yours. Record your decision for each open finding (${names}) with --counter-file — adopt it (plan: ACCEPTED/PARTIALLY_ACCEPTED + the concrete change; final: fix it, then ALREADY_RESOLVED + evidence) or decline it with REJECTED_WITH_EVIDENCE/OUT_OF_SCOPE + evidence — and rerun the same sol-review command. Do not ask the owner to break the tie and do not claim completion before the decision is recorded.`;
+      const requestLedger0 = effectiveRequestLedger(state, args.ledger, args.cwd) || {};
+      if (Number(requestLedger0.continuationCount || 0) >= MAX_CONTINUATIONS) {
+        return { continue: false, notify: true, complete: false, outcome: 'handback', gateRelease: 'sol-review-decision-pending', missingEvidence, reason: `${reason} (continuation cap reached: report the open decision state.)` };
+      }
+      return { continue: true, notify: true, complete: false, missingEvidence, gateRelease: 'sol-review-decision-pending', reason };
+    }
     const pend = sol.counterPending?.length ? ` Counter-review pending for: ${sol.counterPending.join(', ')}.` : '';
     const goalList = sol.goals?.length > 1 ? ` This Sol task carries ${sol.goals.length} owner goals that must ALL be met before ĐẠT: ${sol.goals.map((g, i) => `(${i + 1}) ${String(g).slice(0, 160)}`).join(' ')}.` : '';
-    const how = `Sol review protocol: write/refresh the plan file and run \`node .claude/ukit/runtime/sol-review.mjs plan --session <id> --plan-file <file>\`; after implementing and verifying, run \`node .claude/ukit/runtime/sol-review.mjs final --session <id>\`. From round 2 on, counter-review EVERY open finding first (--counter-file <json> of {id, decision: ACCEPTED|PARTIALLY_ACCEPTED|REJECTED_WITH_EVIDENCE|ALREADY_RESOLVED|OUT_OF_SCOPE|OPTIONAL_IMPROVEMENT|NEEDS_EVIDENCE, evidence, action}), fix only the valid findings, and rerun; rounds are bounded (solReview.maxRounds) and end in APPROVED, APPROVED_WITH_NON_BLOCKING_FINDINGS, PRIMARY_DECISION (you rebutted every remaining blocker with evidence: your decision stands, report it) or BLOCKED_WITH_EVIDENCE.${pend}${goalList} A reviewer error, timeout or quota failure is never approval: report it as a blocker if it persists.`;
+    const how = `Sol review protocol: write/refresh the plan file and run \`node .claude/ukit/runtime/sol-review.mjs plan --session <id> --plan-file <file>\`; after implementing and verifying, run \`node .claude/ukit/runtime/sol-review.mjs final --session <id>\`. From round 2 on, counter-review EVERY open finding first (--counter-file <json> of {id, decision: ACCEPTED|PARTIALLY_ACCEPTED|REJECTED_WITH_EVIDENCE|ALREADY_RESOLVED|OUT_OF_SCOPE|OPTIONAL_IMPROVEMENT|NEEDS_EVIDENCE, evidence, action}), fix only the valid findings, and rerun; it is a learning exchange, not a debate: adopt what improves the result, decline with evidence what does not. Rounds are bounded (solReview.maxRounds) and end in APPROVED, APPROVED_WITH_NON_BLOCKING_FINDINGS or PRIMARY_DECISION (at the cap your recorded decision on every remaining finding stands; report Sol's view, your decision and what was learned). DECISION_PENDING means: record your decision now — never ask the owner to break a tie.${pend}${goalList} A reviewer error, timeout or quota failure is never approval: report it as a blocker if it persists.`;
     if (sol.waitingOn) {
       return { continue: false, notify: true, complete: false, wait: true, outcome: 'waiting', waitingOn: `sol-review:${sol.waitingOn}`, missingEvidence,
         reason: `UKit WAIT: Sol review job ${sol.waitingOn} is still running. Wait for its result; do not launch a duplicate and do not claim completion. Missing ${missingEvidence.join(', ')}.` };

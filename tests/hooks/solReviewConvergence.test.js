@@ -164,17 +164,23 @@ describe('bounded rounds', () => {
     script(V('PHẢN BIỆN'), V('PHẢN BIỆN', [F({ ref: id, severity: 'critical' })]), V('PHẢN BIỆN', [F({ ref: id, severity: 'critical' })]));
     return id;
   };
-  it('unresolved critical at the cap -> BLOCKED_WITH_EVIDENCE; the next call is refused without spawning codex', async () => {
+  it('undecided critical at the cap -> DECISION_PENDING (never an owner tie); a NEEDS_EVIDENCE retry is refused without spawning codex; the primary decision then records', async () => {
     const id = await disagree();
     await plan('p2', cn([id], 'NEEDS_EVIDENCE'));
     const r3 = await plan('p3', cn([id], 'NEEDS_EVIDENCE', 'still gathering the reproduction'));
-    expect(r3).toMatchObject({ outcome: 'BLOCKED_WITH_EVIDENCE', round: 3 });
+    expect(r3).toMatchObject({ outcome: 'DECISION_PENDING', round: 3, ids: [id] });
+    expect(r3.note).toMatch(/You decide; never ask the owner/);
     const before = calls();
-    const r4 = await plan('p4', cn([id]));
-    expect(r4).toMatchObject({ status: 'blocked', outcome: 'BLOCKED_WITH_EVIDENCE' });
+    const r4 = await plan('p3', cn([id], 'NEEDS_EVIDENCE', 'still gathering the reproduction again'));
+    expect(r4).toMatchObject({ status: 'decision-required', outcome: 'DECISION_PENDING', ids: [id] });
     expect(r4.findings[0].id).toBe(id);
     expect(calls()).toBe(before);
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
+    const r5 = await plan('p3', cn([id], 'ACCEPTED', 'adopted: plan section 2 now adds the guard Sol proposed'));
+    expect(r5).toMatchObject({ status: 'done', outcome: 'PRIMARY_DECISION', verdict: 'ĐỒNG Ý', primaryDecided: [id], primaryOverruled: [] });
+    expect(r5.decisions[0]).toMatchObject({ id, primaryDecision: 'ACCEPTED' });
+    expect(calls()).toBe(before);
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
   });
 
   it('evidenced rebuttal kept to the cap -> PRIMARY_DECISION: the main agent decides, Sol objection stays on record', async () => {
@@ -182,7 +188,7 @@ describe('bounded rounds', () => {
     await plan('p2', cn([id], 'REJECTED_WITH_EVIDENCE'));
     const r3 = await plan('p3', cn([id], 'REJECTED_WITH_EVIDENCE', 'second rebuttal with different evidence'));
     expect(r3).toMatchObject({ outcome: 'PRIMARY_DECISION', verdict: 'ĐỒNG Ý', primaryOverruled: [id] });
-    expect(r3.note).toMatch(/report each overruled id/);
+    expect(r3.note).toMatch(/Sol's view, your decision and why, and what each side learned/);
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
     expect(task().review.plan.findings.find((f) => f.id === id).status).toBe('DISPUTED');
     expect(prompt(2)).toMatch(/primary agent makes the final decision/);
@@ -193,7 +199,7 @@ describe('bounded rounds', () => {
     expect(sol.readSolReviewConfig(tmp).maxRounds).toBe(2);
     const id = await disagree();
     const r2 = await plan('p2', cn([id], 'NEEDS_EVIDENCE'));
-    expect(r2.outcome).toBe('BLOCKED_WITH_EVIDENCE');
+    expect(r2.outcome).toBe('DECISION_PENDING');
     expect(calls()).toBe(2);
   });
 
@@ -318,8 +324,9 @@ describe('persistence, reset path, legacy, advisor isolation', () => {
     expect(calls()).toBe(0);
     script(V('PHẢN BIEN'.replace('BIEN', 'BIỆN'), first.ids.map((ref) => F({ ref }))));
     const r = await plan('new plan', cn(first.ids, 'ACCEPTED'));
-    expect(r).toMatchObject({ mode: 'targeted-final', outcome: 'BLOCKED_WITH_EVIDENCE', round: 18 });
-    expect((await plan('new plan 2', cn(first.ids))).status).toBe('blocked');
+    // accepted blockers with a concrete action are the primary agent's decision at the cap
+    expect(r).toMatchObject({ mode: 'targeted-final', outcome: 'PRIMARY_DECISION', round: 18 });
+    expect(r.primaryDecided.sort()).toEqual([...first.ids].sort());
     expect(calls()).toBe(1);
   });
 
@@ -341,15 +348,17 @@ describe('persistence, reset path, legacy, advisor isolation', () => {
 });
 
 describe('gate + owner answers', () => {
-  it('solObligations reports blocked and the completion gate hands back (not continue)', async () => {
+  it('solObligations reports decisionPending and the completion gate continues the primary agent (no owner handback)', async () => {
     script(V('PHẢN BIỆN', [F({ severity: 'critical' })]));
     setCfg({ maxRounds: 1 });
     const r = await plan('p1');
-    expect(r.outcome).toBe('BLOCKED_WITH_EVIDENCE');
+    expect(r.outcome).toBe('DECISION_PENDING');
     const o = sol.solObligations(tmp, SID, 'T1', { fingerprint: 'x' });
-    expect(o.blocked).toEqual([{ phase: 'plan', ids: [ids()[0]] }]);
+    expect(o.decisionPending).toEqual([{ phase: 'plan', ids: [ids()[0]] }]);
     const g = ledgerMod.evaluateCompletion({ state: { taskInstanceId: 'T1', sessionId: SID }, payload: { session_id: SID }, ledger: {}, cwd: tmp });
-    expect(g).toMatchObject({ continue: false, complete: false, outcome: 'handback', gateRelease: 'sol-review-blocked' });
+    expect(g).toMatchObject({ continue: true, complete: false, gateRelease: 'sol-review-decision-pending' });
+    expect(g.outcome).not.toBe('handback');
+    expect(g.reason).toMatch(/final decision is yours/);
     expect(g.reason).toContain(ids()[0]);
   });
 

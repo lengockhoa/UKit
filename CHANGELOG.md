@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 3.7.4 - 2026-12-01
+
+Sol review is now a mutual-learning exchange; the primary agent always makes the final decision and the owner is never asked to break a tie.
+
+- **Lesson from the last run.** A plan review ended BLOCKED_WITH_EVIDENCE at round 3 although the primary had ACCEPTED all 13 critical/major findings with concrete actions. Only evidenced rebuttals counted as decisions, so agreeing was penalised and arguing was rewarded, and the owner had to confirm by hand.
+- **Agreement counts as a decision.** Plan phase: ACCEPTED / PARTIALLY_ACCEPTED / ALREADY_RESOLVED with an evidenced action, or an evidenced rebuttal. Final phase: ALREADY_RESOLVED with evidence (the code really changed), or an evidenced rebuttal.
+- **No more owner dead end.** At the round cap the outcome is PRIMARY_DECISION when every open blocker has a recorded decision, otherwise DECISION_PENDING (never closed). A post-cap call with missing decisions returns `decision-required` with the ids and does not call Codex. An unchanged candidate records PRIMARY_DECISION without Codex. A changed candidate gets one more learning round. A legacy BLOCKED_WITH_EVIDENCE state on disk is treated as pending.
+- **Stop gate continues instead of handing back.** DECISION_PENDING returns `continue: true` (`gateRelease: sol-review-decision-pending`) with the ids to decide. It hands back only at the continuation cap.
+- **Prompts rewritten as collaboration.** Sol and the primary share knowledge, say what is good, learn from each other and aim for a result above the owner's expectations. The PRIMARY_DECISION result carries a per-id decision list (Sol's view, the primary's decision and reason) to report to the owner.
+
 ## 3.7.3 - 2026-12-01
 
 Windows fix found by cross-platform CI.

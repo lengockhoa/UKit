@@ -68,7 +68,7 @@ const blockAtCap = async (counterDecision = 'ACCEPTED') => {
   setCfg({ maxRounds: 1 });
   script(V('PHẢN BIỆN', [F()]));
   const r = await plan('p1');
-  expect(r.outcome).toBe('BLOCKED_WITH_EVIDENCE');
+  expect(r.outcome).toBe('DECISION_PENDING');
   return ids()[0];
 };
 
@@ -194,7 +194,7 @@ describe('PRIMARY_DECISION rules (7)', () => {
     await plan('p1'); const [id] = ids();
     script(V('PHẢN BIỆN'), V('PHẢN BIỆN', [F({ ref: id, new_evidence: 'reproduced: handler crashes on empty input' })]));
     const r = await plan('p2', cn([id], 'REJECTED_WITH_EVIDENCE'));
-    expect(r.outcome).toBe('BLOCKED_WITH_EVIDENCE');
+    expect(r).toMatchObject({ outcome: 'DECISION_PENDING', ids: [id] });
   });
 
   it('post-cap: evidenced rebuttals for every blocker record PRIMARY_DECISION without codex or a round', async () => {
@@ -208,12 +208,30 @@ describe('PRIMARY_DECISION rules (7)', () => {
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
   });
 
-  it('post-cap: an ACCEPTED / NEEDS_EVIDENCE / missing counter stays blocked', async () => {
+  it('post-cap: NEEDS_EVIDENCE / missing / evidence-less counters stay decision-required; an ACCEPTED plan change is the primary decision', async () => {
+    const before = calls();
     const id = await blockAtCap();
-    expect((await plan('p1', cn([id], 'ACCEPTED'))).status).toBe('blocked');
-    expect((await plan('p1', cn([id], 'NEEDS_EVIDENCE'))).status).toBe('blocked');
-    expect((await plan('p1')).status).toBe('blocked');
+    expect((await plan('p1', cn([id], 'NEEDS_EVIDENCE'))).status).toBe('decision-required');
+    expect((await plan('p1')).status).toBe('decision-required');
+    expect((await plan('p1', [{ id, decision: 'ACCEPTED', evidence: '', action: '' }])).status).toBe('decision-required');
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
+    const r = await plan('p1', cn([id], 'ACCEPTED'));
+    expect(r).toMatchObject({ status: 'done', outcome: 'PRIMARY_DECISION', primaryDecided: [id], primaryOverruled: [] });
+    expect(calls()).toBe(before + 1);
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
+  });
+
+  it('post-cap final: an accepted-but-unfixed defect is not a decision; ALREADY_RESOLVED with evidence is', async () => {
+    script(V('ĐỒNG Ý'));
+    await plan('p1');
+    setCfg({ maxRounds: 1 });
+    script(null, { verdict: 'CẦN SỬA', grounds: ['g'], findings: [F()] });
+    const fp = await fin('one');
+    expect((await final(fp)).outcome).toBe('DECISION_PENDING');
+    const id = task().review.final.findings[0].id;
+    expect((await final(fp, cn([id], 'ACCEPTED'))).status).toBe('decision-required');
+    const r = await final(fp, cn([id], 'ALREADY_RESOLVED', 'fixed in a.js; covered by the new unit test'));
+    expect(r).toMatchObject({ status: 'done', outcome: 'PRIMARY_DECISION', verdict: 'ĐẠT', primaryDecided: [id] });
   });
 
   it('post-cap final: PRIMARY_DECISION is bound to the current fingerprint', async () => {
@@ -222,7 +240,7 @@ describe('PRIMARY_DECISION rules (7)', () => {
     setCfg({ maxRounds: 1 });
     script(null, { verdict: 'CẦN SỬA', grounds: ['g'], findings: [F()] });
     const fp = await fin('one');
-    expect((await final(fp)).outcome).toBe('BLOCKED_WITH_EVIDENCE');
+    expect((await final(fp)).outcome).toBe('DECISION_PENDING');
     const id = task().review.final.findings[0].id;
     const r = await final(fp, cn([id], 'REJECTED_WITH_EVIDENCE'));
     expect(r).toMatchObject({ status: 'done', outcome: 'PRIMARY_DECISION', verdict: 'ĐẠT', primaryOverruled: [id] });
@@ -300,27 +318,30 @@ describe('material change key includes the user goal (11)', () => {
 });
 
 describe('hardening round 3 (post-cap freshness, lock, synthetic, candidate)', () => {
-  it('post-cap: resubmitting an old counter stays blocked; a fresh one for a finding Sol just gave new_evidence on records the decision', async () => {
+  it('post-cap: resubmitting an old counter stays decision-required; a fresh one for a finding Sol just gave new_evidence on records the decision', async () => {
     setCfg({ maxRounds: 2 });
     script(V('PHẢN BIỆN', [F()]));
     await plan('p1'); const [id] = ids();
     script(V('PHẢN BIỆN'), V('PHẢN BIỆN', [F({ ref: id, new_evidence: 'reproduced: handler crashes on empty input' })]));
-    expect((await plan('p2', cn([id], 'REJECTED_WITH_EVIDENCE'))).outcome).toBe('BLOCKED_WITH_EVIDENCE');
+    expect((await plan('p2', cn([id], 'REJECTED_WITH_EVIDENCE'))).outcome).toBe('DECISION_PENDING');
     const before = calls();
     const same = await plan('p2', cn([id], 'REJECTED_WITH_EVIDENCE'));
-    expect(same.status).toBe('blocked');
+    expect(same.status).toBe('decision-required');
     expect(calls()).toBe(before);
     const fresh = await plan('p2', cn([id], 'REJECTED_WITH_EVIDENCE', 'a different, newly gathered proof in src/b.js'));
     expect(fresh).toMatchObject({ status: 'done', outcome: 'PRIMARY_DECISION' });
     expect(calls()).toBe(before);
   });
 
-  it('post-cap: a changed plan cannot inherit the primary decision', async () => {
+  it('post-cap: a changed plan cannot inherit the primary decision — it gets one more learning round, then the decision stands', async () => {
     const id = await blockAtCap();
+    const before = calls();
+    script(null, V('PHẢN BIỆN', [F({ ref: id })]));
     const r = await plan('p1 changed', cn([id], 'REJECTED_WITH_EVIDENCE'));
-    expect(r.status).toBe('blocked');
-    expect(r.reason).toBe('candidate changed since the last review — the primary decision applies only to the reviewed version');
-    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
+    expect(calls()).toBe(before + 1);
+    expect(r).toMatchObject({ status: 'done', outcome: 'PRIMARY_DECISION', primaryOverruled: [id] });
+    expect(task().plan.hash).not.toBe(undefined);
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
   });
 
   it('post-cap: a cancelled task is not written to', async () => {
