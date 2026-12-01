@@ -167,6 +167,8 @@ function unique(values = []) {
 }
 
 function readFlagValue(args, flag) {
+  const eq = args.find((arg) => arg.startsWith(`${flag}=`));
+  if (eq !== undefined) return eq.slice(flag.length + 1) || null;
   const index = args.indexOf(flag);
   if (index === -1) return null;
   const value = args[index + 1];

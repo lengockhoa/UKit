@@ -42,7 +42,7 @@ const LOCK_MS = 8000;
 export function stateFile(root, missionId) {
   const base = path.join(root, '.ukit', 'storage');
   return missionId
-    ? path.join(base, 'mission', String(missionId).replace(/[^A-Za-z0-9_.-]/g, '_'), 'recovery.json')
+    ? path.join(base, 'mission', String(missionId).replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^\.+$/, '_'), 'recovery.json')
     : path.join(base, 'rescue', 'recovery.json');
 }
 

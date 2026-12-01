@@ -19,7 +19,7 @@ async function writeJson(f, v) {
 
 export function reasonCodeFor(owner, reason) {
   const norm = String(reason || '').split('\n', 1)[0]
-    .replace(/'[^']*'|"[^"]*"/g, '<Q>').replace(/(?:[A-Za-z]:)?[\\/][\w.\-@\\/]+/g, '<P>')
+    .replace(/(?<![A-Za-z0-9])'[^']*'|"[^"]*"/g, '<Q>').replace(/(?:[A-Za-z]:)?[\\/][\w.\-@\\/]+/g, '<P>')
     .replace(/\d+/g, 'N').replace(/\s+/g, ' ').trim().slice(0, 160);
   return `${owner || 'unknown'}:${sha(norm)}`;
 }

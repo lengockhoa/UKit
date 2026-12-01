@@ -58,7 +58,7 @@ function readConfig(projectRoot) {
 export function normalizeBlockReason(reason) {
   return String(reason || '')
     .replace(/\s+/g, ' ')
-    .replace(/'[^']*'|"[^"]*"/g, '<Q>')
+    .replace(/(?<![A-Za-z0-9])'[^']*'|"[^"]*"/g, '<Q>')
     .replace(/(?:[A-Za-z]:)?[\\/][\w.\-@\\/]+/g, '<P>')
     .replace(/agent-[0-9a-f]+/gi, 'agent-<A>')
     .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '<ID>')

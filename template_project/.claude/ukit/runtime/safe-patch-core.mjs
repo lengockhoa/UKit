@@ -72,7 +72,7 @@ export function resolveProjectFile(projectRoot, filePath) {
   if (!raw) return null;
   const absolute = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(root, raw);
   const relative = path.relative(root, absolute);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new Error(`Path escapes project root: ${filePath}`);
   }
   return {
@@ -94,10 +94,10 @@ export function isOsTempPath(filePath, projectRoot) {
   const candidates = [path.resolve(raw), realpathNearest(path.resolve(raw))].filter(Boolean);
   // A project that itself lives inside a temp root (sandboxes) gets no exemption for that root.
   const home = projectRoot ? [path.resolve(projectRoot), realpathNearest(path.resolve(projectRoot))].filter(Boolean) : [];
-  const insideRoot = (c, root) => { const rel = path.relative(root, c); return rel && !rel.startsWith('..') && !path.isAbsolute(rel); };
+  const insideRoot = (c, root) => { const rel = path.relative(root, c); return rel && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel); };
   return candidates.some((c) => osTempRoots().filter((root) => !home.some((h) => insideRoot(h, root) || h === root)).some((root) => {
     const rel = path.relative(root, c);
-    return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+    return rel && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
   }));
 }
 
@@ -156,7 +156,7 @@ export function resolveEditTarget(projectRoot, filePath) {
     if (real) {
       for (const worktree of listedLinkedWorktrees(root)) {
         const inside = path.relative(worktree, real);
-        if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) continue;
+        if (!inside || inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) continue;
         if (inside.split(path.sep)[0] === '.git') break;
         return {
           absolute: real,
@@ -217,7 +217,7 @@ export function countOccurrences(text, needle) {
     const index = haystack.indexOf(query, start);
     if (index === -1) break;
     indexes.push(index);
-    start = index + Math.max(query.length, 1);
+    start = index + 1;
   }
   return { count: indexes.length, indexes };
 }

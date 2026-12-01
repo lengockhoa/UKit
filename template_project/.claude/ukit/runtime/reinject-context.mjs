@@ -172,7 +172,12 @@ export async function missionRestore(projectRoot, payload, rescue = '') {
 }
 
 export function capSummaryInstructions(output, cap = PRECOMPACT_OUTPUT_CAP) {
-  return output.length > cap ? `${output.slice(0, cap - 1)}…` : output;
+  if (output.length <= cap) return output;
+  let end = Math.max(0, cap - 1);
+  // Never cut between the halves of a surrogate pair: a lone high surrogate is invalid text.
+  const last = output.charCodeAt(end - 1);
+  if (end > 0 && last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return `${output.slice(0, end)}…`;
 }
 
 async function main() {

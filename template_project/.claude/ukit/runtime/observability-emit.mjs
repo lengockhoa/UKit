@@ -190,7 +190,7 @@ const REDACTION_RULES = [
   { tag: 'secret', re: /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi },
   { tag: 'secret', re: /\bssh-(?:rsa|ed25519|dss)\s+[A-Za-z0-9+/=]{20,}/g },
   { tag: 'secret', re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi },
-  { tag: 'secret', re: /\b(?:SECRET|TOKEN|PASSWORD|PASSWD|API[_-]?KEY|PRIVATE[_-]?KEY|CREDENTIALS?)[A-Z0-9_-]*\s*=\s*[^\s"']+/gi },
+  { tag: 'secret', re: /\b[A-Za-z_][A-Za-z0-9_-]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/gi },
   { tag: 'path', re: /\/(?:[\w.@+-]+)(?:\/[\w.@+-]+)+/g },
   { tag: 'path', re: /\b[A-Za-z]:\\(?:[^\s"']+\\)*[^\s"']*/g },
   { tag: 'pii', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
@@ -441,7 +441,7 @@ export function validateSemanticRecord(record) {
       if (!isPlainObject(resource)) {
         errors.push('payload.resource must be an object {value, source}');
       } else {
-        if (!RESOURCE_SOURCES.includes(resource.source)) {
+        if (!RESOURCE_SOURCES.has(resource.source)) {
           errors.push('payload.resource.source invalid');
         }
         if (resource.value !== null && resource.value !== undefined && typeof resource.value !== 'number') {

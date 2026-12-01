@@ -8,7 +8,7 @@ export function renderMarkdown(report) {
   const typeRows = Object.entries(m.byType ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([type, value]) => [type, value.agents, value.calls, fmt(value.inputSide), fmt(value.uncached), fmt(value.output), fmt(value.latencyP50)]);
   const topRows = (items, key) => (items ?? []).map((item) => [item[key], item.agentType ?? 'N/A', item.calls, fmt(item.uncached), fmt(item.inputSide), fmt(item.output)]);
-  const flowRows = (m.tokenFlow ?? []).flatMap((turn) => turn.calls.map((call) => [turn.turnId, new Date(call.ts).toISOString(), call.agentType ?? 'main', call.depth, fmt(call.input), fmt(call.cacheRead), fmt(call.cacheWrite), fmt(call.output)]));
+  const flowRows = (m.tokenFlow ?? []).flatMap((turn) => turn.calls.map((call) => [turn.turnId, Number.isFinite(call.ts) ? new Date(call.ts).toISOString() : 'N/A', call.agentType ?? 'main', call.depth, fmt(call.input), fmt(call.cacheRead), fmt(call.cacheWrite), fmt(call.output)]));
   const flags = (value) => (value?.turnIds ?? []).map((turnId) => [turnId]);
   return [
     '# Sub-agent cost audit report',

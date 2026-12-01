@@ -82,7 +82,10 @@ export class TypeScriptSemanticProvider {
 
   #boundedFiles(ctx) {
     if (isSemanticFile(ctx.file)) {
-      return [path.resolve(this.projectRoot, ctx.file)];
+      const abs = path.resolve(this.projectRoot, ctx.file);
+      const rel = path.relative(path.resolve(this.projectRoot), abs);
+      // Never read outside the project root (../ traversal or foreign absolute path).
+      return rel === '' || rel.startsWith('..') || path.isAbsolute(rel) ? [] : [abs];
     }
     try {
       const filesPath = getArtifactPath(this.projectRoot, INDEX_ARTIFACTS.files);
@@ -200,7 +203,7 @@ export class TypeScriptSemanticProvider {
 
 function occurrencesOf(source, symbol) {
   const positions = [];
-  const pattern = new RegExp(`\\b${symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g');
+  const pattern = new RegExp(`(?<![\\w$])${symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`, 'g');
   let match;
   while ((match = pattern.exec(source)) !== null && positions.length < 50) {
     positions.push(match.index);

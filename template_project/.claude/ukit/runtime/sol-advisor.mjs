@@ -91,8 +91,13 @@ export function guardItems(items, ledger = [], { maxNotes = 8 } = {}) {
       prev = (ledger || []).find((f) => jaccard(tk, semanticTokens(f.title)) >= 0.6);
       if (prev) id = prev.id;
     }
-    if (seen.has(id)) { dropped.push({ id, reason: 'duplicate-in-response' }); continue; }
     const rank = RANK[raw.kind] || 1;
+    if (seen.has(id)) {
+      // A later, more severe restatement of the same finding replaces the earlier note instead of vanishing.
+      const at = kept.findIndex((k) => k.id === id);
+      if (at >= 0 && rank > (RANK[kept[at].kind] || 1)) { dropped.push({ id, reason: 'duplicate-in-response' }); kept[at] = { ...raw, id, escalated: Boolean(prev) }; continue; }
+      dropped.push({ id, reason: 'duplicate-in-response' }); continue;
+    }
     if (prev && rank <= (RANK[prev.kind] || 1)) { dropped.push({ id, reason: prev.status === 'resolved' ? 'already-resolved' : 'already-raised' }); continue; }
     seen.add(id);
     kept.push({ ...raw, id, escalated: Boolean(prev) });
@@ -498,7 +503,7 @@ export function classifyFailure(stderr) {
 
 const redact = (text) => { const r = redactText(redactLine(text)); return scrub(r) ? r : '[redacted: sensitive content]'; };
 const redactLine = (text) => { const ls = String(text || '').split('\n').filter((l) => l.trim()); return ls.find((l) => /error|fail|quota|rate.?limit|unauthori[sz]ed|denied|refused|not found/i.test(l)) || ls[0]; };
-const redactText = (line) => String(line || '').replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]').replace(/((?:key|token)=)\S*/gi, '$1[redacted]').trim().slice(0, 200) || '';
+const redactText = (line) => String(line || '').replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]').replace(/(Authorization\s*[:=]\s*).*$/i, '$1[redacted]').replace(/\b(Basic)\s+\S+/gi, '$1 [redacted]').replace(/(["']?(?:[\w-]*(?:api[_-]?key|token|password|passwd|secret|key))["']?\s*[=:]\s*)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\S*)/gi, '$1[redacted]').trim().slice(0, 200) || '';
 
 export async function runAdvise({
   projectRoot, sessionId, stage = 'implementation', question, files = [], evidenceText = '', planText = '',

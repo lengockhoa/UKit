@@ -47,6 +47,7 @@ export function redact(text) {
     .replace(/\b(sk|pk|rk)-[A-Za-z0-9_-]{8,}/g, '[redacted]')
     .replace(/\bgh[pousr]_[A-Za-z0-9]{10,}/g, '[redacted]')
     .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/(--?[A-Za-z0-9_.-]*(?:key|token|secret|password|passwd|pwd)[A-Za-z0-9_.-]*)(\s+)(?!-)("[^"]*"|'[^']*'|\S+)/gi, '$1$2[redacted]')
     .replace(/\b([A-Za-z0-9_.-]*(?:key|token|secret|password|passwd|pwd|auth)[A-Za-z0-9_.-]*)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1$2[redacted]')
     .replace(/\b[0-9a-fA-F]{32,}\b/g, '[redacted]')
     .replace(/[A-Za-z0-9+/_-]{40,}={0,2}/g, '[redacted]');

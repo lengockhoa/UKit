@@ -195,7 +195,7 @@ export function reasonCodeForFailure({ exitCode, signal, code, errno, cancelReas
 
 /** Only registry-known codes may reach payload.error_code/reason_code. */
 export function registryCode(code) {
-  return isNonEmptyString(code) && REASON_CODES[code] ? code : 'HOST_BLIND';
+  return isNonEmptyString(code) && Object.hasOwn(REASON_CODES, code) ? code : 'HOST_BLIND';
 }
 
 /**

@@ -17,7 +17,7 @@ export function engageFreeze(root, info = {}) {
 export function activeFreeze(root, now = Date.now()) {
   let marker;
   try { marker = JSON.parse(readFileSync(path.join(root, FREEZE_REL), 'utf8')); } catch { return null; }
-  if (!marker || !Number.isInteger(marker.pid) || now - Date.parse(marker.startedAt) > TTL_MS) return null;
+  if (!marker || !Number.isInteger(marker.pid) || !(now - Date.parse(marker.startedAt) <= TTL_MS)) return null;
   try { process.kill(marker.pid, 0); } catch (error) { if (error.code !== 'EPERM') return null; }
   return marker;
 }

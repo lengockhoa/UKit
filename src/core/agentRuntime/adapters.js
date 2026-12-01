@@ -417,7 +417,7 @@ const HOST_ENV_MARKERS = {
 export function detectHost(env = process.env) {
   const source = env && typeof env === 'object' ? env : {};
   const explicit = source.UKIT_HOST ?? source.UKIT_AGENT_ID;
-  if (typeof explicit === 'string' && HOST_ADAPTERS[explicit]) return explicit;
+  if (typeof explicit === 'string' && Object.hasOwn(HOST_ADAPTERS, explicit)) return explicit;
   const hits = HOST_NAMES.filter(
     (name) => HOST_ENV_MARKERS[name].some((key) => source[key] != null),
   );
@@ -492,7 +492,7 @@ function probeRunnerPrimitives(opts = {}) {
  *   completionApi:string|null, primitives:object}}
  */
 export function probeHostAdapter(name, opts = {}) {
-  const descriptor = HOST_ADAPTERS[name];
+  const descriptor = typeof name === 'string' && Object.hasOwn(HOST_ADAPTERS, name) ? HOST_ADAPTERS[name] : undefined;
   if (!descriptor) {
     return {
       name: null,

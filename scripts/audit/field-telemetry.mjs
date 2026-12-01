@@ -67,7 +67,7 @@ export function normalizeMessage(text, max = 140) {
 export function redact(text) {
   return String(text ?? '')
     .replace(
-      /\b([A-Za-z_][A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|PWD|CREDENTIAL|AUTH)[A-Za-z0-9_]*)\s*([=:])\s*("[^"]*"|'[^']*'|[^\s;&|]+)/gi,
+      /\b([A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|PWD|CREDENTIAL|AUTH)[A-Za-z0-9_]*)\s*([=:])\s*(?!(?:Bearer|Basic)\s)("[^"]*"|'[^']*'|[^\s;&|]+)/gi,
       '$1$2<redacted>',
     )
     // vendor-formatted keys

@@ -162,7 +162,7 @@ function validatePayload(payload, semanticName, errors) {
   }
   for (const field of REASON_CODE_FIELDS) {
     const code = payload[field];
-    if (code !== undefined && code !== null && !REASON_CODES[code]) {
+    if (code !== undefined && code !== null && !Object.hasOwn(REASON_CODES, code)) {
       errors.push(`payload.${field} ${JSON.stringify(code)} is not in the reason-code registry`);
     }
   }
@@ -231,7 +231,7 @@ export function validateSemanticRecord(record, context) {
 
   if (!isNonEmptyString(record.semantic_name)) {
     errors.push('semantic_name must be a non-empty string');
-  } else if (!SEMANTIC_REGISTRY[record.semantic_name]) {
+  } else if (!Object.hasOwn(SEMANTIC_REGISTRY, record.semantic_name)) {
     errors.push(`unknown semantic name: ${record.semantic_name}`);
   }
 

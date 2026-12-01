@@ -43,9 +43,13 @@ function gitignorePatternToRegExp(pattern) {
     body = body.slice(1);
   }
   const escaped = body
-    .split('*')
-    .map((part) => part.replace(/[.+^${}()|[\]\\]/g, '\\$&'))
-    .join('[^/]*');
+    .split('**')
+    .map((seg) => seg
+      .split('*')
+      .map((part) => part.split('?').map((p) => p.replace(/[.+^${}()|[\]\\]/g, '\\$&')).join('[^/]'))
+      .join('[^/]*'))
+    .join('.*')
+    .replace(/\/\.\*\//g, '/(?:.*/)?');
   if (anchored || body.includes('/')) {
     return { re: new RegExp(`^${escaped}(?:/.*)?$`), dirOnly };
   }

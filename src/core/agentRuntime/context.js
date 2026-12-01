@@ -84,7 +84,7 @@ export function compileRuntimeContext({
     }
     const source = typeof ev.source === 'string' ? ev.source : 'evidence';
     const ref = ev.ref != null ? String(ev.ref) : 'unknown';
-    const ttl = typeof ev.ttlMs === 'number' ? ev.ttlMs : STALE_MS;
+    const ttl = Number.isFinite(ev.ttlMs) ? ev.ttlMs : STALE_MS;
     const age = typeof ev.observedAt === 'number' ? nowMs - ev.observedAt : null;
     if (age != null && age > ttl) {
       omit(source, ref, 'stale');
@@ -379,7 +379,7 @@ export async function buildSubagentContext({
       }
     }
     if (typeof cand.observedAt === 'number') {
-      const ttl = typeof cand.ttlMs === 'number' ? cand.ttlMs : STALE_MS;
+      const ttl = Number.isFinite(cand.ttlMs) ? cand.ttlMs : STALE_MS;
       if (nowMs - cand.observedAt > ttl) {
         exclude(ref, 'stale', { text, provenance });
         continue;

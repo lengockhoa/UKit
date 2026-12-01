@@ -113,7 +113,7 @@ function countTargetFiles(body) {
   const lines = body.split('\n');
   let count = 0;
   for (const line of lines) {
-    if (/^-\s+\S/.test(line)) count += 1;
+    if (/^[-*+]\s+\S/.test(line)) count += 1;
   }
   return count;
 }
@@ -154,7 +154,8 @@ function extractVerificationCommands(body) {
     if (fenceEnd.test(line.trim())) break;
     out.push(line);
   }
-  return out.map((l) => l.trim()).filter(Boolean);
+  // Blank lines and shell comments are not commands — they cost nothing to run.
+  return out.map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 }
 
 // Trim the Goal body — strip code fences, blank lines, leading whitespace noise so

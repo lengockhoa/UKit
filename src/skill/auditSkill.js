@@ -61,7 +61,7 @@ export async function recordAuditEntry({ rootDir = process.cwd(), skillName, ent
   if (!skillName) {
     throw new Error('skillName is required. Usage: yarn skill:audit record <skill-name>');
   }
-  if (!entry || !entry.phase) {
+  if (!entry || !['RED', 'GREEN', 'REFACTOR'].includes(entry.phase)) {
     throw new Error('entry with a "phase" field (RED|GREEN|REFACTOR) is required');
   }
 

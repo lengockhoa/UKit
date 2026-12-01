@@ -66,7 +66,13 @@ export async function migrateMarkerStore({ projectRoot, apply = false, attestWri
   const store = path.join(projectRoot, STORE_REL);
   const journal = `${store}.migration.json`;
   const stat = fs.existsSync(store) ? fs.statSync(store) : null;
-  const pending = fs.existsSync(journal) ? JSON.parse(fs.readFileSync(journal, 'utf8')) : null;
+  let pending = null;
+  if (fs.existsSync(journal)) {
+    try { pending = JSON.parse(fs.readFileSync(journal, 'utf8')); } catch { /* unreadable below */ }
+    if (!pending || typeof pending !== 'object' || typeof pending.id !== 'string') {
+      return refuse('migration journal is unreadable or corrupt; nothing was changed, keep the files and contact the maintainer');
+    }
+  }
   if (!pending && !stat) return { ok: true, status: 'no-store' };
   if (!pending && !stat.isDirectory()) return refuse('marker store path is not a directory');
 

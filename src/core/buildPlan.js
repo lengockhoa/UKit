@@ -159,6 +159,7 @@ export async function buildInstallPlan({
   // does not install files that belong to filtered-out packs.
   // Skip link items — their sourceTemplate is relative to projectRoot, not templatesRoot.
   const excludedSourceDirs = [];
+  const excludedSourceFiles = new Set();
   for (const item of manifest.items) {
     if (!selectedIds.has(item.id) && item.type !== 'link') {
       const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
@@ -173,8 +174,9 @@ export async function buildInstallPlan({
         }
         throw error;
       }
-      const sourceDir = (stat.isDirectory() ? sourcePath : path.dirname(sourcePath)) + path.sep;
-      excludedSourceDirs.push(sourceDir);
+      // A file item excludes only itself — its siblings are not part of the filtered pack.
+      if (stat.isDirectory()) excludedSourceDirs.push(sourcePath + path.sep);
+      else excludedSourceFiles.add(sourcePath);
     }
   }
 
@@ -288,6 +290,7 @@ export async function buildInstallPlan({
     const autoFiles = [];
     for (const filePath of allTemplateFiles) {
       if (manifestSourcePaths.has(filePath)) continue;
+      if (excludedSourceFiles.has(filePath)) continue;
       if (excludedSourceDirs.some((dir) => filePath.startsWith(dir))) continue;
 
       const relativePath = path.relative(templatesRoot, filePath);

@@ -21,7 +21,8 @@ const GIT_TIMEOUT_MS = 1500;
 const LEDGER_MAX_BYTES = 8 * 1024 * 1024;
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 
-const ASSIGN_RE = /\b((?:pass(?:word|wd)?|secret|api[_-]?key|access[_-]?token|auth[_-]?token|token)\s*[:=]\s*)(["']?)([^\s"']{6,})\2/gi;
+// Keyword may follow a _/- prefix (DB_PASSWORD) and may be a quoted JSON key; lookbehind avoids lazy-prefix backtracking.
+const ASSIGN_RE = /(?<![A-Za-z0-9])((?:pass(?:word|wd)?|secret|api[_-]?key|access[_-]?token|auth[_-]?token|token)["']?\s*[:=]\s*)(["']?)([^\s"']{6,})\2/gi;
 
 export function redact(text) {
   try {

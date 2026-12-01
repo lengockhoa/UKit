@@ -180,6 +180,7 @@ export async function impactSet(projectRoot, seeds, {
   const visited = new Set(); // `${file}|${side}`
   const sideHop = new Map(); // `${file}|${side}` → unsigned hop
   let truncated = false;
+  const dropped = new Set(); // nodes refused by nodeCap
 
   const emitEdge = (edge) => {
     const key = `${edge.from}|${edge.to}|${edge.kind}|${edge.symbol ?? ''}`;
@@ -206,16 +207,18 @@ export async function impactSet(projectRoot, seeds, {
       if (hop >= depthLimit) continue;
       for (const edge of adjacency.get(file) ?? []) {
         const next = edge.to;
-        emitEdge(edge);
         const visitKey = `${next}|${side}`;
-        if (visited.has(visitKey)) continue;
+        if (dropped.has(next)) continue; // dropped by nodeCap: no dangling edges
+        if (visited.has(visitKey)) { emitEdge(edge); continue; }
         visited.add(visitKey);
         const nextHop = hop + 1;
         sideHop.set(visitKey, nextHop);
         if (nodes.size >= nodeCap && !nodes.has(next)) {
+          dropped.add(next);
           truncated = true;
           continue;
         }
+        emitEdge(edge);
         const existing = nodes.get(next);
         if (!existing || Math.abs(nextHop) < Math.abs(existing.hop)) {
           nodes.set(next, { file: next, hop: sign * nextHop, via: [edge] });

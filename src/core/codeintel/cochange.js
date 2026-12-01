@@ -114,7 +114,7 @@ export async function mineCoChanges(projectRoot, { maxCommits = 500, timeoutMs =
       for (let j = i + 1; j < files.length; j += 1) {
         const a = files[i] < files[j] ? files[i] : files[j];
         const b = files[i] < files[j] ? files[j] : files[i];
-        const key = pairKey(a, b);
+        const key = JSON.stringify([a, b]); // '|' may appear in file names
         const existing = pairs.get(key);
         if (existing) {
           existing.count += 1;

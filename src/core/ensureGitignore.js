@@ -121,8 +121,10 @@ export async function ensureGitignore(projectRoot) {
   let content = '';
   try {
     content = await fs.readFile(gitignorePath, 'utf8');
-  } catch {
-    // no .gitignore yet
+  } catch (error) {
+    // Only ENOENT means "no .gitignore yet". An unreadable file (EACCES, EISDIR…)
+    // exists: treating it as empty would overwrite the owner's rules.
+    if (error?.code !== 'ENOENT') return false;
   }
 
   const bom = content.startsWith('\uFEFF') ? '\uFEFF' : '';

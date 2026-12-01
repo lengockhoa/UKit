@@ -53,7 +53,7 @@ async function checkJson(absPath, relPath) {
     return null; // missing file → skip
   }
   try {
-    JSON.parse(content);
+    JSON.parse(content.charCodeAt(0) === 0xFEFF ? content.slice(1) : content);
     return null;
   } catch (error) {
     const message = error?.message ?? String(error);

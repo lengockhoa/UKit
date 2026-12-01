@@ -217,7 +217,9 @@ async function reconcileOne({
   if (isTerminal(effectiveState)) {
     // state cache recorded a terminal outcome but the journal never got the
     // commit — backfill exactly one terminal event (idempotent on seq).
-    return persistTerminal(journalState, stateFileState, 'exited_unconfirmed');
+    // no journal events yet (journalState null): validateTransition rejects a null
+    // `from` as unknown_state, so the backfill would be reported stale_owner forever.
+    return persistTerminal(journalState ?? 'recovery_required', stateFileState, 'exited_unconfirmed');
   }
   // --- fencing: never mutate under a stale owner ----------------------------
   // Any durable resolution below re-validates via validateTransition; check
