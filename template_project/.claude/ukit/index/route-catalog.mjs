@@ -286,6 +286,17 @@ export const ROUTE_CATALOG = [
     ],
   },
   {
+    id: 'technical-intelligence',
+    path: '.claude/skills/technical-intelligence/SKILL.md',
+    order: 20.5,
+    // Discovery only: dropped from routing unless techIntel.autoRoute === true in .ukit/storage/config.json.
+    requiresConfig: 'techIntel.autoRoute',
+    signals: [
+      { type: 'prompt', regex: /\b(reverse[- ]engineer|how does this app work|compare behaviou?r between versions|built package|minified bundle|asar)\b|phân tích package đã build|tìm nguyên nhân thật sự/i, score: 5 },
+      { type: 'file', regex: /\.asar(?:\.unpacked)?(?:\/|$)|(?:^|\/)(?:dist|build)\/[^/]+\.(?:min\.)?js$/i, score: 3 },
+    ],
+  },
+  {
     id: 'canvas-design',
     path: '.claude/skills/canvas-design/SKILL.md',
     order: 17,

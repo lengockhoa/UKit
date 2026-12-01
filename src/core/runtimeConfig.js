@@ -709,6 +709,15 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         },
       },
     },
+    techIntel: {
+      enabled: true,
+      autoRoute: false,
+      maxDepth: 'standard',
+      timeoutMs: 120000,
+      maxHeapMb: 768,
+      maxOutputBytes: 8 * 1024 * 1024,
+      cache: { maxEntries: 64, maxBytes: 256 * 1024 * 1024, ttlDays: 30 },
+    },
   }, safeOverrides);
 
   // learning.selfImprove.codeProposalsCommit is hard-false forever: writing an
@@ -741,6 +750,27 @@ export function validateRuntimeConfig(config) {
     }
     pushBooleanError(errors, config.autonomy.affectVerification, 'autonomy.affectVerification');
     pushBooleanError(errors, config.autonomy.affectDelegation, 'autonomy.affectDelegation');
+  }
+
+  if (config.techIntel !== undefined) {
+    const t = config.techIntel;
+    if (!isPlainObject(t)) {
+      errors.push('techIntel must be an object.');
+    } else {
+      pushBooleanError(errors, t.enabled, 'techIntel.enabled');
+      pushBooleanError(errors, t.autoRoute, 'techIntel.autoRoute');
+      if (t.maxDepth !== 'standard') errors.push("techIntel.maxDepth must be 'standard'.");
+      pushPositiveNumberError(errors, t.timeoutMs, 'techIntel.timeoutMs');
+      pushPositiveNumberError(errors, t.maxHeapMb, 'techIntel.maxHeapMb');
+      pushPositiveNumberError(errors, t.maxOutputBytes, 'techIntel.maxOutputBytes');
+      if (!isPlainObject(t.cache)) {
+        errors.push('techIntel.cache must be an object.');
+      } else {
+        pushPositiveNumberError(errors, t.cache.maxEntries, 'techIntel.cache.maxEntries');
+        pushPositiveNumberError(errors, t.cache.maxBytes, 'techIntel.cache.maxBytes');
+        pushPositiveNumberError(errors, t.cache.ttlDays, 'techIntel.cache.ttlDays');
+      }
+    }
   }
 
   if (config.shellWatch !== undefined) {

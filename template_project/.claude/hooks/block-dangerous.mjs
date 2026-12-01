@@ -33,6 +33,8 @@ const SP = '[\\t\\n\\v\\f\\r ]';
 // --- byte-pinned verdicts ----------------------------------------------------
 const REASON_DANGEROUS =
   'Dangerous command pattern detected; it could cause irreversible damage. UKit defers this to a human decision.';
+const REASON_DIRECT_REA =
+  'Direct rea / rea-agents / npx rea-agents invocation is not allowed; it bypasses the UKit authorization, admission and sandbox checks. Use `ukit rea analyze <target>` instead.';
 const REASON_UNSAFE_TARGET =
   'Unsafe delete target detected; recursive force-delete could cause irreversible damage. UKit defers this to a human decision.';
 const REASON_GENERIC_RM =
@@ -109,6 +111,12 @@ const DANGEROUS_LITERALS = [
   ':(){ :|:& };:',
   'dd if=/dev/',
 ];
+// Defense-in-depth: REA must only run through `ukit rea ...` (never PATH, npx or npm exec).
+// Command position only, so `ukit rea ...` and prose that merely mentions rea stay allowed.
+const DIRECT_REA_RE = new RegExp(
+  `(^|[;&|(\`]|\\$\\()${SP}*(?:(?:env${SP}+)?(?:[A-Za-z_][A-Za-z0-9_]*=[^${SP.slice(1, -1)}]*${SP}+)*)?` +
+  `(?:(?:npx|npm${SP}+exec|pnpm${SP}+(?:dlx|exec)|yarn${SP}+dlx|bunx)${SP}+(?:-{1,2}[^${SP.slice(1, -1)}]*${SP}+)*)?` +
+  `(?:[^${SP.slice(1, -1)}]*/)?rea(?:-agents)?(?:@[^${SP.slice(1, -1)}]*)?(?=${SP}|$|[;&|)])`, 'm');
 const DANGEROUS_REGEXES = [
   // "rm -rf \.?\.([[:space:]]|$)" — rm -rf . / rm -rf .. (+ trailing ws/EOL)
   new RegExp(`rm -rf \\.?\\.(${SP}|$)`, 'm'),
@@ -237,6 +245,8 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   for (const re of DANGEROUS_REGEXES) {
     if (re.test(scan)) return emitDangerous(REASON_DANGEROUS, env);
   }
+
+  if (DIRECT_REA_RE.test(scan)) return emitDangerous(REASON_DIRECT_REA, env);
 
   // rm handling: allow safe cleanup targets only; everything else defers.
   const projectRootCanon = await canonicalPath(projectRoot, env, remaining(), signal);

@@ -1,4 +1,5 @@
 import { buildPathConfig } from '../../core/paths.js';
+import { ensureReaProvider } from '../../core/techIntel/sync.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { formatRepairReport } from '../../core/repairBrokenHooks.js';
 import { formatGatewayResilienceReport } from '../../core/gatewayResilienceEnv.js';
@@ -268,7 +269,7 @@ export async function pruneDeselectedAdapters({
   return { retainedManagedPaths: [...new Set(retainedManagedPaths)] };
 }
 
-export async function runInstall({ packageRoot, projectRoot, packageVersion, argv = [] }) {
+export async function runInstall({ packageRoot, projectRoot, packageVersion, argv = [], ensureRea = ensureReaProvider }) {
   if (argv.includes('--help') || argv.includes('-h')) {
     console.log('Usage: ukit install [options]');
     console.log('');
@@ -277,6 +278,7 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.log('Options:');
     console.log(`  --tools=<list>     Adapters to enable (default: all). Values: ${TOOLS_FLAG_HELP}`);
     console.log('  --with-codegraph   Enable CodeGraph MCP integration in CLAUDE.md');
+    console.log('  --no-rea           Skip the one-time REA (technical intelligence) provider install');
     console.log('  --help, -h         Show this help message');
     console.log('');
     console.log('Also auto-installs the official Codex plugin for Claude Code (opt out: UKIT_CODEX_PLUGIN=off).');
@@ -286,7 +288,7 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   // parseToolsArg owns only --tools and throws on anything else, so hand it the argv with
   // the flags consumed here (--with-codegraph) already removed — order-dependent parsing
   // used to make the documented `ukit install --with-codegraph` fail 100% of the time.
-  const toolsArg = parseToolsArg(argv.filter((arg) => arg !== '--with-codegraph'));
+  const toolsArg = parseToolsArg(argv.filter((arg) => arg !== '--with-codegraph' && arg !== '--no-rea'));
   const selectedOptionalTools = resolveOptionalToolKeys(toolsArg);
   const withCodegraph = argv.includes('--with-codegraph');
 
@@ -416,6 +418,10 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   } catch {
     // advisory only — never fail install on the check
   }
+
+  // Technical Intelligence (REA): install/upgrade the managed provider. Non-fatal, exit code
+  // untouched; opt-outs: techIntel.enabled=false, --no-rea, UKIT_SKIP_REA=1, test env.
+  await ensureRea({ context: 'install', projectRoot, argv });
 
   const docsLabels = [
     'docs/PROJECT.md',

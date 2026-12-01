@@ -108,6 +108,10 @@ Type `/ukit:sol-review <goal>` in Claude Code to run that task with a three-mode
 - **Sol is also an always-available advisor** (Claude Code, Codex, omp — anywhere the Codex CLI runs). Without activating anything, the agent can ask Sol for an independent cross-check at any stage — unclear intent, a design choice, a stuck debug, a risky change, or before claiming done — with `node .claude/ukit/runtime/sol-review.mjs advise --stage <stage> --question "<q>"`. Sol reads your own prompts (original and later, verbatim), the project rules, task state, the diff and its earlier findings (secrets withheld), and answers `on-track` in one line or a few advice / minor / concern / critical items with evidence and a fix. Resolved findings are not repeated, an unchanged question returns the cached answer, and a failure is never approval. The agent weighs the advice and stays responsible; nothing is gated.
 - Config: `.ukit/storage/config.json` → `solReview` (`enabled`, `reviewerModel`, `effort`, `timeoutMs`, `maxRounds`, `advisor`). Design: [`docs/plans/SOL_REVIEW_DESIGN.md`](docs/plans/SOL_REVIEW_DESIGN.md).
 
+## Technical intelligence (`ukit rea`)
+
+UKit ships REA (`rea-agents@6.7.0`) for static analysis of built/minified/packaged JavaScript. `ukit install` and `ukit update` install or verify it automatically (one-time ~133 MB download plus self-test); if Node conflicts or setup fails, install still succeeds with a warning and the exact fix, and UKit runs without REA. Opt out with `ukit rea disable`, `--no-rea`, or `UKIT_SKIP_REA=1`; CI and tests skip it automatically. Details: [docs/TECHNICAL_INTELLIGENCE.md](docs/TECHNICAL_INTELLIGENCE.md).
+
 ## Maintainer docs
 
 Maintainer internals live in dedicated docs — linked here, not duplicated:

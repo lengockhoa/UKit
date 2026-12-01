@@ -821,6 +821,15 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   }
 
 
+  // Technical intelligence (REA) — optional provider; one non-fatal WARN line, never moves the exit code.
+  if (installMeta) {
+    try {
+      const { inspectReaForDoctor } = await import('./rea.js');
+      const line = await inspectReaForDoctor({ projectRoot, homeDir });
+      if (line) console.log(`[UKit] ${line}`);
+    } catch { /* optional */ }
+  }
+
   // TASK-C85-014 (BL-014) — verification-map recipe check. Advisory only:
   // warn rows never enter the blocking set and never fabricate a command —
   // a recipe naming an absent harness prints its fallback RECEIPT spec.

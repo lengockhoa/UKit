@@ -2,9 +2,9 @@
 <!-- generated: template_project/instructions/ — edit sources, then yarn docs:render -->
 
 ## Core Rule
-<!-- RULES: CORE-01 CORE-02 -->
+<!-- RULES: CORE-01 CORE-02 CORE-03 -->
 - One command: `ukit install`; then work in natural language inside **Claude Code / Codex / omp**.
-- **Quality first, then speed, then token discipline.**
+- **Quality first, then speed, then token discipline.** Optimize total cost to correct completion: investigate before planning only when the value gate says so (technical-intelligence skill); reuse verified knowledge first; no overhead on ordinary tasks.
 - **Never stop after read-only steps** — implement/apply/fix continues to Edit/Write + verification same turn.
 
 ## Fast Classification
@@ -55,7 +55,7 @@
 - Smallest effective set (1-2 skills); upgrade as evidence sharpens. Prefer routed context/verification over broad reading; reuse `.claude/ukit/skill-router-state.json` route memory.
 
 ### Common skill triggers
-- review/audit/diff → `code-review` · bug/error/crash → `debugging-toolkit` · test/coverage → `testing-quality` · docs/README/`docs/` → `docs-quality` (`.claude/skills/docs-quality/SKILL.md`) · open-ended/continue → `next-step` · wrap-up/`docs/STATUS.md` → `update-status` · auth/security/risky → `discover-security` · stale workspace/cleanup → `repo-maintenance`
+- review/audit/diff → `code-review` · bug/error/crash → `debugging-toolkit` · test/coverage → `testing-quality` · docs/README/`docs/` → `docs-quality` (`.claude/skills/docs-quality/SKILL.md`) · open-ended/continue → `next-step` · wrap-up/`docs/STATUS.md` → `update-status` · auth/security/risky → `discover-security` · stale workspace/cleanup → `repo-maintenance` · built/minified/.asar artifact or "how does this app really work" → `technical-intelligence`
 
 ## Playbooks (automatic — no command)
 - Non-trivial work runs a playbook from `~/.ukit/playbooks/<id>.md`. When the router injects one (`<ukit-playbook>` block or `playbook:` route line), copy its numbered steps verbatim as your first todos — a skipped step stays as `skip: <reason>`, a non-applicable one as `n/a: <reason>` — and end with its **Reply** contract.

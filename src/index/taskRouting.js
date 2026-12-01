@@ -1705,6 +1705,15 @@ function buildContinuationState({
   };
 }
 
+async function readAutoRouteFlag(rootDir) {
+  try {
+    const cfg = JSON.parse(await fs.readFile(path.join(rootDir, '.ukit', 'storage', 'config.json'), 'utf8'));
+    return cfg?.techIntel?.autoRoute === true;
+  } catch {
+    return false;
+  }
+}
+
 async function selectActiveSkills({ rootDir, promptText, commandText, targetFile, intentMode = null }) {
   const routeSignals = {
     promptRawText: String(promptText || '').toLowerCase(),
@@ -1713,7 +1722,9 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
     commandNormalizedText: buildRouteSignalText(commandText),
     fileText: String(targetFile || '').toLowerCase(),
   };
+  const autoRoute = await readAutoRouteFlag(rootDir);
   const scoredEntries = ROUTE_CATALOG
+    .filter((entry) => !entry.requiresConfig || autoRoute)
     .map((entry) => scoreSkillRouteEntry(entry, routeSignals))
     .filter((entry) => entry.score > 0)
     .filter((entry) => shouldKeepRouteEntryForIntent(entry, intentMode))

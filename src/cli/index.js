@@ -75,6 +75,12 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
+  if (command === 'rea') {
+    const { runRea } = await import('./commands/rea.js');
+    await runRea({ projectRoot, argv: commandArgv });
+    return;
+  }
+
   if (command === 'playbook') {
     await runPlaybook({ projectRoot, argv: commandArgv });
     return;
@@ -163,6 +169,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  code               Context compiler surface (peek/search/context/impact)');
     console.log('  status             Show UKit runtime status');
     console.log('  memory             Inspect shared UKit memory');
+    console.log('  rea                Technical intelligence on shipped artifacts (status/setup/analyze; warns and skips on failure)');
     console.log('  playbook           List/show playbooks (project > user > builtin)');
     console.log('  metrics            Telemetry roll-up (route outcomes, failure patterns, memory)');
     console.log('  telemetry          Flight recorder (collect/status/usage/digest/export-support/import/evaluate)');

@@ -33,6 +33,14 @@ rules:
       Ordering of priorities for all work: quality first, then speed, then
       token discipline.
     marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
+  - id: CORE-03
+    title: Optimize total cost to correct completion
+    kind: supporting
+    statement: >-
+      Optimize total cost to correct completion: investigate before planning
+      only when the value gate says so (`ukit rea decide`), reuse verified
+      knowledge first, and add no overhead to ordinary tasks.
+    marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
   - id: CLS-01
     title: Trivial lane acts directly
     kind: critical

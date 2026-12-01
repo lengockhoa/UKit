@@ -6027,7 +6027,12 @@ function applyTaskSemantics(contract, semantic) {
     targetFile: filePath,
   });
 
-  const catalog = await loadRouteCatalog(projectRoot);
+  let techIntelAutoRoute = false;
+  try {
+    const cfg = JSON.parse(await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    techIntelAutoRoute = cfg?.techIntel?.autoRoute === true;
+  } catch { /* default off */ }
+  const catalog = (await loadRouteCatalog(projectRoot)).filter((entry) => !entry.requiresConfig || techIntelAutoRoute);
 
   const scoredCatalog = catalog
     .map((entry) => scoreSkillRouteEntry(entry, routeSignals))

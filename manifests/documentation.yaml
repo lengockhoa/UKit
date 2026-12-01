@@ -268,6 +268,16 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+  - id: docs-technical-intelligence
+    path: docs/TECHNICAL_INTELLIGENCE.md
+    class: canonical
+    audience: [agent, maintainer, user]
+    owner: product
+    source_of_truth: docs/TECHNICAL_INTELLIGENCE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
   - id: docs-route-publication
     path: docs/ROUTE_PUBLICATION.md
     class: canonical

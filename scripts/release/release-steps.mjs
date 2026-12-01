@@ -55,6 +55,13 @@ export const releaseSteps = [
     env: process.env,
   })),
   {
+    // Warn-level: reports upstream REA drift; always exits 0 (also when the registry is unreachable).
+    label: 'REA upstream drift check (warn-level)',
+    command: 'yarn',
+    args: ['node', 'scripts/release/check-rea-upstream.mjs'],
+    env: process.env,
+  },
+  {
     label: 'Local package dry-run',
     command: 'npm',
     args: ['pack', '--dry-run', '--json', '--cache', npmCacheDir],

@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 3.6.0 - 2026-12-01
+
+Technical Intelligence layer: evidence-backed analysis of shipped artifacts through a managed REA provider.
+
+- **Managed REA provider.** `rea-agents@6.7.0` is pinned and installed under `~/.ukit/providers/rea` with a lock profile (zod / isomorphic-git overrides). REA 6.8.0 to 7.0.0 are not adopted: they need Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
+- **Auto-install and verify.** `ukit install` and `ukit update` install/verify the provider with a self-test, rollback on failure, and warn+skip (never fatal). Supported Node: `^22.19.0 || ^24.11.0 || >=26.0.0`.
+- **`ukit rea` commands.** status, setup, sync, enable/disable, allow, decide, analyze, compare, evidence, brief, promote, runs, cache. `analyze --force` re-runs; the `no-new-evidence` stop rule otherwise returns the previous evidence id for the same question + target digest.
+- **Security.** Targets must be static and inside the project; anything else needs `ukit rea allow`. Admission checks, owner STOP, and TOCTOU re-hash apply on every run. Direct `rea` / `rea-agents` invocations are blocked by `block-dangerous`.
+- **Evidence, projection, cache.** Envelopes, size-capped model projections, and an LRU/TTL result cache under `.ukit/storage/tech-intel/`.
+- **Skill and routing.** New skill `technical-intelligence`; its route entry is gated by `techIntel.autoRoute` (default `false`).
+- **Tooling.** `yarn bench:tech-intel` benchmark; `check-rea-upstream` release step reports upstream REA drift.
+
 ## 3.5.41 - 2026-11-30
 
 Decision-plane measurement: live `unic-decision` quality can now be read from `decisions.tsv`.

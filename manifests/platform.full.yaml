@@ -461,6 +461,42 @@ items:
     packs:
       - core
 
+  - id: technical-intelligence-skill
+    type: skill
+    sourceTemplate: .claude/skills/technical-intelligence/SKILL.md
+    targetPath: .claude/skills/technical-intelligence/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: technical-intelligence-ref-evidence-plan
+    type: skill
+    sourceTemplate: .claude/skills/technical-intelligence/references/evidence-plan-template.md
+    targetPath: .claude/skills/technical-intelligence/references/evidence-plan-template.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: technical-intelligence-ref-troubleshooting
+    type: skill
+    sourceTemplate: .claude/skills/technical-intelligence/references/troubleshooting-codes.md
+    targetPath: .claude/skills/technical-intelligence/references/troubleshooting-codes.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: code-review-skill
     type: skill
     sourceTemplate: .claude/skills/code-review/SKILL.md
