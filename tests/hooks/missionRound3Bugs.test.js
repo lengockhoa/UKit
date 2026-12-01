@@ -56,3 +56,18 @@ describe('mission round 3 bugs', () => {
     expect(d[0].status).toBe('accepted');
   });
 });
+
+describe('mission redact: credential-assignment regex stays linear', () => {
+  it('redacting 200 KB of a-a-a-… finishes fast (no quadratic backtracking)', () => {
+    const blob = 'a-'.repeat(100_000);
+    const t0 = Date.now();
+    const out = redactText(blob).text;
+    expect(Date.now() - t0).toBeLessThan(500);
+    expect(out).toBe(blob);
+  });
+  it('still redacts prefixed keys and leaves embedded words alone', () => {
+    expect(redactText('DB_PASSWORD=supersecret1').text).toContain('[REDACTED');
+    expect(redactText('x-api-key: abcdef123456').text).toContain('[REDACTED');
+    expect(redactText('mytoken=abcdef123456').text).toBe('mytoken=abcdef123456');
+  });
+});

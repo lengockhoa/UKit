@@ -5,7 +5,9 @@
 // `[REDACTED:<label>]`; the redactions list holds labels and counts only, never values.
 import { TOKEN_PATTERNS } from '../sensitive-value-scanner.mjs';
 
-const ASSIGN_RE = /\b((?:[A-Za-z0-9_-]*?)(?:pass(?:word|wd)?|secret|api[_-]?key|access[_-]?token|auth[_-]?token|token)["']?\s*[:=]\s*)(["']?)([^\s"']{6,})\2/gi;
+// Keyword may follow a _/- prefix (DB_PASSWORD, GITHUB_TOKEN). A lookbehind, not a lazy
+// [\w-]*? prefix: that one backtracks quadratically on long a-a-a-… runs (200 KB ≈ 20 s).
+const ASSIGN_RE = /(?<![A-Za-z0-9])((?:pass(?:word|wd)?|secret|api[_-]?key|access[_-]?token|auth[_-]?token|token)["']?\s*[:=]\s*)(["']?)([^\s"']{6,})\2/gi;
 
 export function redactText(text) {
   try {
