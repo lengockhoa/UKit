@@ -78,9 +78,9 @@ export async function admitTarget(real, { limits = {}, now = Date.now } = {}) {
     } else if (st.isFile()) {
       verdict = await fileEntry(real, path.basename(real), path.dirname(real));
       const unpacked = `${real}.unpacked`;
-      if (!verdict && /\.asar$/i.test(real) && await fs.lstat(unpacked).then((s) => s.isDirectory(), () => false)) {
-        const realUnpacked = await fs.realpath(unpacked);
-        if (realUnpacked !== unpacked) return { ok: false, code: 'denied:symlink-escape', detail: '.asar.unpacked is a symlink' };
+      const unpackedSt = !verdict && /\.asar$/i.test(real) ? await fs.lstat(unpacked).catch(() => null) : null;
+      if (unpackedSt?.isSymbolicLink()) return { ok: false, code: 'denied:symlink-escape', detail: '.asar.unpacked is a symlink' };
+      if (unpackedSt?.isDirectory()) {
         const base = lines.length;
         verdict = await walkDir(unpacked, '.unpacked', unpacked);
         void base;

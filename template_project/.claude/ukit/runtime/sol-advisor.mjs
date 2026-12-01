@@ -273,7 +273,7 @@ function liveTaskId(projectRoot, sessionId) {
 function diffContext(projectRoot, { prevDiffHash, repoAccess = false }) {
   const names = git(projectRoot, ['diff', 'HEAD', '--name-only', '-z', '--no-renames']).split('\0').filter(Boolean);
   const withheld = names.filter(sensitivePath);
-  const args = ['diff', 'HEAD', '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...withheld.map((f) => `:(exclude,literal)${f}`)];
+  const args = ['diff', 'HEAD', '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...withheld.map((f) => `:(top,exclude,literal)${f}`)];
   let diff = git(projectRoot, args);
   const untracked = git(projectRoot, ['ls-files', '-o', '--exclude-standard', '-z']).split('\0').filter((f) => f && !sensitivePath(f) && !f.startsWith('.ukit/'));
   const stamp = untracked.slice(0, 400).map((f) => { try { const st = fs.statSync(path.join(projectRoot, f)); return `${f}:${st.size}:${st.mtimeMs}`; } catch { return f; } });
@@ -292,6 +292,9 @@ function filesContext(projectRoot, files) {
     const abs = path.resolve(projectRoot, f);
     const rel = path.relative(projectRoot, abs);
     if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || sensitivePath(rel)) { skipped.push(f); continue; }
+    let real = abs; try { real = fs.realpathSync(abs); } catch { /* unreadable: readText below skips it */ }
+    const relReal = path.relative(fs.realpathSync(projectRoot), real); // a symlink must not smuggle an outside or sensitive file in
+    if (!relReal || relReal.startsWith('..') || path.isAbsolute(relReal) || sensitivePath(relReal)) { skipped.push(f); continue; }
     const t = readText(abs);
     if (t === null || t.includes('\0') || !scrub(t)) { skipped.push(f); continue; }
     const chunk = `### ${rel}\n${clipBytes(t, Math.max(2000, CAP.files - used))}`;
@@ -485,16 +488,17 @@ function spawnCodex(args, spawnImpl, env, cwd) {
 
 export function classifyFailure(stderr) {
   const t = String(stderr || '');
-  if (/quota|rate.?limit|429|insufficient/i.test(t)) return 'quota';
-  if (/401|403|unauthori[sz]ed|not logged in|login/i.test(t)) return 'auth';
-  if (/model.*(not found|unknown|unavailable)|404/i.test(t)) return 'model-unavailable';
+  if (/quota|rate.?limit|\b429\b|insufficient/i.test(t)) return 'quota';
+  if (/\b40[13]\b|unauthori[sz]ed|not logged in|login/i.test(t)) return 'auth';
+  if (/model.*(not found|unknown|unavailable)|\b404\b/i.test(t)) return 'model-unavailable';
   if (/context|too long|maximum.*tokens/i.test(t)) return 'context-limit';
   if (/ECONN|ENOTFOUND|network|socket|timed? ?out/i.test(t)) return 'connection';
   return 'codex-error';
 }
 
-const redact = (text) => { const r = redactLine(text); return scrub(r) ? r : '[redacted: sensitive content]'; };
-const redactLine = (text) => String(text || '').split('\n').find((l) => l.trim())?.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]').replace(/((?:key|token)=)\S*/gi, '$1[redacted]').trim().slice(0, 200) || '';
+const redact = (text) => { const r = redactText(redactLine(text)); return scrub(r) ? r : '[redacted: sensitive content]'; };
+const redactLine = (text) => { const ls = String(text || '').split('\n').filter((l) => l.trim()); return ls.find((l) => /error|fail|quota|rate.?limit|unauthori[sz]ed|denied|refused|not found/i.test(l)) || ls[0]; };
+const redactText = (line) => String(line || '').replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]').replace(/((?:key|token)=)\S*/gi, '$1[redacted]').trim().slice(0, 200) || '';
 
 export async function runAdvise({
   projectRoot, sessionId, stage = 'implementation', question, files = [], evidenceText = '', planText = '',

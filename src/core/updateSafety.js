@@ -37,7 +37,7 @@ const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 function insideProject(projectRoot, rel) {
   const abs = path.resolve(projectRoot, rel);
   const relBack = path.relative(path.resolve(projectRoot), abs);
-  return relBack !== '' && !relBack.startsWith('..') && !path.isAbsolute(relBack) ? abs : null;
+  return relBack !== '' && relBack !== '..' && !relBack.startsWith(`..${path.sep}`) && !path.isAbsolute(relBack) ? abs : null;
 }
 
 export async function preflightUpdate({ projectRoot, spawnSync = defaultSpawnSync, checkNpm = true } = {}) {
@@ -122,6 +122,10 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
   const failures = [];
   let restored = 0;
 
+  // Read the NEW ledger (written by the failed install) before the loop below restores
+  // the snapshot's install.json over it — afterwards it no longer lists the new files.
+  const failedLedger = await readInstallMetadata(path.join(projectRoot, INSTALL_META_REL)).catch(() => null);
+
   for (const file of manifest.files) {
     const abs = insideProject(projectRoot, file.rel);
     if (!abs) continue;
@@ -142,8 +146,7 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
   // Files tracked by the failed install but unknown to the snapshot: created by it.
   const known = new Set(manifest.files.map((f) => f.rel));
   try {
-    const meta = await readInstallMetadata(path.join(projectRoot, INSTALL_META_REL));
-    for (const entry of Array.isArray(meta?.files) ? meta.files : []) {
+    for (const entry of Array.isArray(failedLedger?.files) ? failedLedger.files : []) {
       const rel = toPosix(typeof entry === 'string' ? entry : entry?.p ?? '');
       if (!rel || known.has(rel)) continue;
       const abs = insideProject(projectRoot, rel);

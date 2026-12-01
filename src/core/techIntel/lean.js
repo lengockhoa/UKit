@@ -561,6 +561,7 @@ export async function leanRecon({ real, kind, finds = [], maxBytes = 6144, deadl
   const ctx = makeCtx({ finds, stopCheck, deadlineMs, toolRunner, platform, trustedDirs, collector: c });
   let targetType = 'unknown';
   let aborted = null;
+  let partial = false;
   try {
     const st = await fs.lstat(real);
     const head = st.isFile() ? await readSlice(real, 0, Math.min(64, st.size)) : Buffer.alloc(0);
@@ -577,7 +578,7 @@ export async function leanRecon({ real, kind, finds = [], maxBytes = 6144, deadl
       } else targetType = 'binary';
     }
     if (targetType === 'directory') await reconEntries(ctx, await walkDir(real, ctx), 'directory');
-    else if (['elf', 'macho', 'macho-fat', 'pe'].includes(targetType)) await reconNativeBinary(ctx, real, st, targetType, head);
+    else if (['elf', 'macho', 'macho-fat', 'pe'].includes(targetType)) await reconNativeBinary(ctx, real, st, targetType, await readSlice(real, 0, Math.min(4096, st.size)));
     else if (targetType === 'wasm') await reconWasm(ctx, real, st);
     else if (targetType === 'sqlite') await reconSqlite(ctx, real, st, await readSlice(real, 0, 100));
     else if (targetType === 'zip') await reconZip(ctx, real, st);
@@ -587,12 +588,13 @@ export async function leanRecon({ real, kind, finds = [], maxBytes = 6144, deadl
     else if (targetType === 'binary') { c.obs('observation', 'format', `unrecognised binary, ${st.size} bytes`, 'magic bytes'); c.unknown('unknown binary format'); }
   } catch (e) {
     if (e instanceof StopError) aborted = 'stop-active';
-    else if (e instanceof DeadlineError) c.unknown('deadline reached; results are partial');
-    else c.unknown(`read-error: ${e?.code ?? e?.message ?? 'unexpected'}`);
+    else if (e instanceof DeadlineError) { c.unknown('deadline reached; results are partial'); partial = true; }
+    else { c.unknown(`read-error: ${e?.code ?? e?.message ?? 'unexpected'}`); partial = true; }
   } finally {
     if (ctx.state.tmpDir) await fs.rm(ctx.state.tmpDir, { recursive: true, force: true }).catch(() => {});
   }
   const result = c.result(targetType);
   if (aborted) result.aborted = aborted;
+  if (partial) result.partial = true;
   return result;
 }

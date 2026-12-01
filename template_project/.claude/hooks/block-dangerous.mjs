@@ -113,6 +113,13 @@ const DANGEROUS_REGEXES = [
   // "rm -rf \.?\.([[:space:]]|$)" — rm -rf . / rm -rf .. (+ trailing ws/EOL)
   new RegExp(`rm -rf \\.?\\.(${SP}|$)`, 'm'),
   /git checkout \./,
+  // git clean with any flag cluster/order containing f (-df, -xdf, -f -d, --force)
+  new RegExp(`git clean${SP}+(?:[^;&|\\n]*${SP})?(?:-[a-zA-Z]*f[a-zA-Z]*|--force)(?:${SP}|$)`),
+  // git push with -f/--force/+refspec AFTER the remote/branch
+  new RegExp(`git push${SP}+[^;&|\\n]*${SP}(?:-[a-zA-Z]*f[a-zA-Z]*|--force[a-z-]*)(?:${SP}|$)`),
+  new RegExp(`git push${SP}+[^;&|\\n]*${SP}\\+[^\\t\\n\\v\\f\\r ]`),
+  // git checkout -- .  (same effect as git checkout .)
+  new RegExp(`git checkout${SP}+--${SP}+\\.(?:${SP}|$)`),
   /git restore \./,
 ];
 
@@ -334,6 +341,9 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     let anyUnsafe = false;
     for (let target of targets) {
       // Strip ONE trailing slash (never shrink a bare `/` or `~` to '').
+      // A fully-quoted literal word is the same word after shell quote removal.
+      const q = /^(["'])([^"'$`\\\s]+)\1$/.exec(target);
+      if (q) target = q[2];
       if (target.length > 1 && target.endsWith('/')) target = target.slice(0, -1);
       if (isFreshTempTarget(target, segIdx)) {
         // created by this command's own `mktemp -d`: always inside the OS temp area

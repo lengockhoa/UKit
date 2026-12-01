@@ -144,11 +144,16 @@ function isStructuredLine(line) {
   );
 }
 
+// Separators glued between two digits (12:30, 1,000) are data, not punctuation: leave them.
+function spaceSeparator(_re, out) {
+  return (match, offset, str) => (!/\s/.test(match) && /\d/.test(str[offset - 1] ?? '') && /\d/.test(str[offset + match.length] ?? '') ? match : out);
+}
+
 function normalizeWhitespace(value) {
   return value
     .replace(/\s+\|\s+/g, ' | ')
-    .replace(/\s*[:;]\s*/g, ': ')
-    .replace(/\s*,\s*/g, ', ')
+    .replace(/\s*[:;]\s*/g, spaceSeparator(null, ': '))
+    .replace(/\s*,\s*/g, spaceSeparator(null, ', '))
     .replace(/\s+/g, ' ')
     .trim();
 }

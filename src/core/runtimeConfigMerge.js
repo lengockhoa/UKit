@@ -75,7 +75,7 @@ export function mergeRuntimeConfigText(existingText, renderedText) {
     return { text: renderedText, changed: renderedText !== existingText, report };
   }
   try {
-    existing = JSON.parse(existingText);
+    existing = JSON.parse(existingText.replace(/^\uFEFF/, ''));
   } catch {
     report.fallback = 'existing-unparseable';
     return { text: renderedText, changed: true, report };

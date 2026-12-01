@@ -39,7 +39,7 @@ function safeResolve(basePath, relativePath) {
   const resolvedPath = path.resolve(basePath, relativePath);
   const relativeToBase = path.relative(basePath, resolvedPath);
 
-  if (relativeToBase.startsWith('..') || path.isAbsolute(relativeToBase)) {
+  if ((relativeToBase === '..' || relativeToBase.startsWith(`..${path.sep}`)) || path.isAbsolute(relativeToBase)) {
     throw new Error(`Path escapes base directory: ${relativePath}`);
   }
 

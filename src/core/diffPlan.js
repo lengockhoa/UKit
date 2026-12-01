@@ -152,7 +152,7 @@ function isPlainObject(value) {
 function parseSettingsJson(content) {
   if (typeof content !== 'string') return null;
   try {
-    const parsed = JSON.parse(content);
+    const parsed = JSON.parse(content.replace(/^\uFEFF/, ''));
     return isPlainObject(parsed) ? parsed : null;
   } catch {
     return null;

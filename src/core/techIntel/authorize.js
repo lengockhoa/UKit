@@ -49,8 +49,9 @@ export async function allowRoot(targetPath, { homeDir = os.homedir(), env = proc
   if (!isTTY) return { ok: false, code: 'denied:not-tty', detail: 'allow requires an interactive terminal' };
   let real;
   try { real = await fs.realpath(path.resolve(targetPath)); } catch { return { ok: false, code: 'denied:not-found' }; }
-  if (real === path.parse(real).root || real === (await fs.realpath(homeDir).catch(() => homeDir))) {
-    return { ok: false, code: 'denied:too-broad', detail: 'refusing filesystem root or home directory' };
+  const realHome = await fs.realpath(homeDir).catch(() => homeDir);
+  if (real === path.parse(real).root || inside(real, realHome)) {
+    return { ok: false, code: 'denied:too-broad', detail: 'refusing filesystem root, home directory, or an ancestor of it' };
   }
   const file = userConfigPath(homeDir);
   let doc = {};

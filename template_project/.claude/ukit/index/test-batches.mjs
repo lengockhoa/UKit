@@ -369,8 +369,10 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
   const notRun = batches.filter((b) => !batchResults.some((r) => r.index === b.index)).map((b) => b.index);
   const unsafe = guard?.changed?.length ? guard.changed : [];
   let verdict;
+  const noInventory = inventory.files.length === 0;
+  if (noInventory) warnings.push('inventory is empty: no test files were discovered (check the filter after `--` or the framework config) — nothing ran, so this is not a pass');
   if (unsafe.length) verdict = 'UNSAFE';
-  else if (incomplete.length || notRun.length || unaccounted.length || unaccountedFiles.length || deferred) verdict = 'INCOMPLETE';
+  else if (noInventory || incomplete.length || notRun.length || unaccounted.length || unaccountedFiles.length || deferred) verdict = 'INCOMPLETE';
   else if (counts.failed || counts.error || fileErrors.length) verdict = 'FAIL';
   else verdict = 'PASS';
   return {

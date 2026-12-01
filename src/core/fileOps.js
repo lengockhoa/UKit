@@ -46,7 +46,7 @@ export async function cleanupEmptyParents(targetPath, projectRoot) {
 
   while (currentDir !== stopDir) {
     const relative = path.relative(stopDir, currentDir);
-    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+    if (!relative || (relative === '..' || relative.startsWith(`..${path.sep}`)) || path.isAbsolute(relative)) {
       break;
     }
 
@@ -92,7 +92,7 @@ export function resolveProjectRelativePath(projectRoot, relPath) {
   const root = path.resolve(projectRoot);
   const relative = path.relative(root, absolute);
 
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (!relative || (relative === '..' || relative.startsWith(`..${path.sep}`)) || path.isAbsolute(relative)) {
     return null;
   }
 
@@ -154,7 +154,7 @@ export async function resolveProjectPathReal(projectRoot, relPath) {
   }
 
   const relative = path.relative(realRoot, real);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (!relative || (relative === '..' || relative.startsWith(`..${path.sep}`)) || path.isAbsolute(relative)) {
     return null;
   }
   return real;

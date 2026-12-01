@@ -38,12 +38,16 @@ async function scanOnce(filePath, maxBytes) {
   const start = Math.max(0, stat.size - cap);
   const length = Math.min(cap, stat.size);
   const truncated = start > 0;
+  // Read one byte BEFORE the window: when it is a newline the window starts exactly on a
+  // record boundary and its first line is complete (must not be dropped as a partial).
+  const readStart = truncated ? start - 1 : 0;
+  const readLength = truncated ? length + 1 : length;
   const handle = await fsp.open(filePath, 'r');
   let bytesRead = 0;
   let text = '';
   try {
-    const buffer = Buffer.allocUnsafe(length);
-    ({ bytesRead } = await handle.read(buffer, 0, length, start));
+    const buffer = Buffer.allocUnsafe(readLength);
+    ({ bytesRead } = await handle.read(buffer, 0, readLength, readStart));
     text = buffer.toString('utf8', 0, bytesRead);
   } finally {
     try {
@@ -55,9 +59,11 @@ async function scanOnce(filePath, maxBytes) {
   // complete line. If the window holds no newline at all, nothing parseable is in it.
   let payload = text;
   if (truncated) {
+    // text[0] is the byte just before the window; its first newline ends the partial (or
+    // empty, when the window is boundary-aligned) leading line.
     const firstNewline = text.indexOf('\n');
     if (firstNewline === -1) {
-      return { entries: [], truncated: true, bytesRead };
+      return { entries: [], truncated: true, bytesRead: Math.max(0, bytesRead - 1) };
     }
     payload = text.slice(firstNewline + 1);
   }
@@ -72,7 +78,7 @@ async function scanOnce(filePath, maxBytes) {
       entries.push(JSON.parse(line));
     } catch { /* partial or non-JSON record — skip */ }
   }
-  return { entries, truncated, bytesRead };
+  return { entries, truncated, bytesRead: truncated ? Math.max(0, bytesRead - 1) : bytesRead };
 }
 
 export async function scanTranscriptTail(transcriptPath, { maxBytes, signal } = {}) {

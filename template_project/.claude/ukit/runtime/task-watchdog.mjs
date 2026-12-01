@@ -228,7 +228,11 @@ export function parseTaskFile(markdown) {
   PROGRESS_ENTRY_REGEX.lastIndex = 0;
   for (const m of markdown.matchAll(PROGRESS_ENTRY_REGEX)) {
     const candidate = m[1];
-    if (!lastProgressIso || candidate > lastProgressIso) lastProgressIso = candidate;
+    if (!lastProgressIso) { lastProgressIso = candidate; continue; }
+    // Compare instants: entries may carry different UTC offsets, so string order is wrong.
+    const a = Date.parse(candidate);
+    const b = Date.parse(lastProgressIso);
+    if (Number.isFinite(a) && Number.isFinite(b) ? a > b : candidate > lastProgressIso) lastProgressIso = candidate;
   }
   return {
     id: idMatch ? `TASK-${idMatch[1]}` : null,

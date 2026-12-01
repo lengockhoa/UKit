@@ -224,7 +224,7 @@ function isSameOrDescendantProjectPath(candidatePath, parentPath) {
 async function hasSymlinkedParent(projectRoot, absolutePath) {
   const root = path.resolve(projectRoot);
   const relative = path.relative(root, path.resolve(absolutePath));
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (!relative || (relative === '..' || relative.startsWith(`..${path.sep}`)) || path.isAbsolute(relative)) {
     // Outside the project root entirely — nothing here is safe to delete.
     return true;
   }

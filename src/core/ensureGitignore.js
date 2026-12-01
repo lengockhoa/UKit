@@ -56,7 +56,8 @@ const MARKER_END = '# /UKit';
  * @param {string} content
  * @returns {{ eol: string, lines: string[] }}
  */
-function parseGitignore(content) {
+function parseGitignore(rawContent) {
+  const content = rawContent.replace(/^\uFEFF/, '');
   const crlfCount = (content.match(/\r\n/g) ?? []).length;
   const lfCount = (content.match(/\n/g) ?? []).length;
   const bareLfCount = lfCount - crlfCount;
@@ -124,6 +125,7 @@ export async function ensureGitignore(projectRoot) {
     // no .gitignore yet
   }
 
+  const bom = content.startsWith('\uFEFF') ? '\uFEFF' : '';
   const { eol, lines } = parseGitignore(content);
   const blockLines = [MARKER_START, ...UKIT_ENTRIES, MARKER_END];
   const block = locateBlock(lines);
@@ -161,7 +163,7 @@ export async function ensureGitignore(projectRoot) {
       : [...blockLines, ''];
   }
 
-  const next = nextLines.join(eol);
+  const next = bom + nextLines.join(eol);
   if (next === content) {
     return false; // already up to date
   }
@@ -189,6 +191,7 @@ export async function removeGitignoreBlock(projectRoot) {
     return false; // no .gitignore — nothing to remove
   }
 
+  const bom = content.startsWith('\uFEFF') ? '\uFEFF' : '';
   const { eol, lines } = parseGitignore(content);
 
   let result = lines;
@@ -212,6 +215,6 @@ export async function removeGitignoreBlock(projectRoot) {
   }
 
   const joined = result.join(eol).trimEnd();
-  await writeFileAtomic(gitignorePath, joined ? joined + eol : '');
+  await writeFileAtomic(gitignorePath, joined ? bom + joined + eol : '');
   return true;
 }
