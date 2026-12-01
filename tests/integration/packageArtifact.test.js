@@ -211,7 +211,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       import { createRequire } from 'node:module';
       import fs from 'node:fs';
       const require = createRequire(process.argv[1]);
-      console.log(JSON.stringify(fs.realpathSync(require.resolve('yaml'))));
+      // .native = same resolver as fs.promises.realpath below (win32: expands 8.3 names like RUNNER~1).
+      console.log(JSON.stringify(fs.realpathSync.native(require.resolve('yaml'))));
     `, path.join(artifactRoot, 'package.json')], {
       cwd: tmpDir,
       env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '' },
@@ -316,12 +317,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
         const state = JSON.parse(await fs.readFile(path.join(projectDir, '.claude/ukit/skill-router-state.json'), 'utf8'));
         expect(state.routeSummary.executionContract.taskKind).toBe(kind);
         expect(state.semanticIdentity.promptFingerprint).toBeTruthy();
-        const { stdout } = await execFileAsync(process.execPath, ['--input-type=module', '-e', invoke, '.claude/hooks/completion-gate.sh', JSON.stringify({ session_id, hook_event_name: 'Stop', stop_hook_active: false })], options);
+        const { stdout, stderr: stopStderr } = await execFileAsync(process.execPath, ['--input-type=module', '-e', invoke, '.claude/hooks/completion-gate.sh', JSON.stringify({ session_id, hook_event_name: 'Stop', stop_hook_active: false })], options);
+        const stopDiag = `Stop stdout=${stdout.slice(0, 600)} stderr=${String(stopStderr).slice(0, 600)}`;
         const stop = stdout.trim() ? JSON.parse(stdout) : {};
         expect(stop.reason || '').not.toMatch(/operation-verification|release-publication|invariant violation/);
         if (kind === 'CODE_IMPLEMENTATION') {
-          expect(stop.decision).toBe('block');
-          expect(stop.reason).toContain('write-evidence');
+          expect(stop.decision, stopDiag).toBe('block');
+          expect(stop.reason, stopDiag).toContain('write-evidence');
         }
       }
     };
@@ -1284,7 +1286,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     for (const filePath of executableFiles) {
       const mode = modeByPath.get(filePath);
       expect(mode, `missing packed mode for ${filePath}`).toBeTypeOf('number');
-      expect(mode & 0o001, `${filePath} should be executable in the published tarball`).toBe(0o001);
+      // Windows has no POSIX exec bit, so npm pack there records none; releases are packed on POSIX.
+      if (process.platform !== 'win32') {
+        expect(mode & 0o001, `${filePath} should be executable in the published tarball`).toBe(0o001);
+      }
     }
   });
 
@@ -1434,7 +1439,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     expect(missing).toEqual([]);
 
     const modeByPath = new Map(packMeta.files.map((entry) => [entry.path, Number(entry.mode ?? 0)]));
-    expect(modeByPath.get('template_project/.claude/hooks/project-important.sh') & 0o001).toBe(0o001);
+    expect(modeByPath.get('template_project/.claude/hooks/project-important.sh')).toBeTypeOf('number');
+    if (process.platform !== 'win32') { // no POSIX exec bit on Windows (see above)
+      expect(modeByPath.get('template_project/.claude/hooks/project-important.sh') & 0o001).toBe(0o001);
+    }
   });
 
   it('seeds PROJECT_IMPORTANT.md and wires the project-important hook from a packed install', async () => {
@@ -1456,7 +1464,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // Runtime hook installed + executable, plus the runtime modules it resolves.
     const hookPath = path.join(projectDir, '.claude', 'hooks', 'project-important.sh');
     const hookStat = await fs.stat(hookPath);
-    expect(hookStat.mode & 0o111).not.toBe(0);
+    expect(hookStat.isFile()).toBe(true);
+    if (process.platform !== 'win32') expect(hookStat.mode & 0o111).not.toBe(0); // no exec bit on Windows
     await expect(
       fs.access(path.join(projectDir, '.claude', 'ukit', 'runtime', 'project-important.mjs')),
     ).resolves.toBeUndefined();
