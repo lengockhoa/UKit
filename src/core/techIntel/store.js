@@ -3,7 +3,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import zlib from 'node:zlib';
 
 import { buildRuntimePaths } from '../runtimePaths.js';
 
@@ -25,8 +24,8 @@ export function techPaths(projectRoot) {
 
 export const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
-export function cacheKey({ inputDigests, op, params, reaVersion, profileId, schema = EVIDENCE_SCHEMA }) {
-  return sha256(JSON.stringify({ i: [...inputDigests], op, p: params, v: reaVersion, f: profileId, s: schema }));
+export function cacheKey({ inputDigests, op, params, providerVersion, schema = EVIDENCE_SCHEMA }) {
+  return sha256(JSON.stringify({ i: [...inputDigests], op, p: params, v: providerVersion, s: schema }));
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{6,80}$/;
@@ -39,23 +38,10 @@ async function writeAtomic(file, data) {
   await fs.rename(tmp, file);
 }
 
-/** Strip target-local paths so a result is path-independent. */
-export function stripLocalPath(rea) {
-  const clone = JSON.parse(JSON.stringify(rea));
-  if (clone?.subject) delete clone.subject.local_path;
-  if (clone?.normalized_result) delete clone.normalized_result.input_path;
-  return clone;
-}
-
-export async function writeResult(projectRoot, key, reaJson) {
+export async function writeResult(projectRoot, key, result) {
   if (!isSafeId(key)) throw new Error('bad result key');
-  const p = techPaths(projectRoot);
-  const stripped = stripLocalPath(reaJson);
-  const raw = stripped.raw_result;
-  const body = { ...stripped, raw_result: undefined };
-  const doc = { schema: 'ukit.techintel.result.v1', key, storedAt: Date.now(), result: body };
-  await writeAtomic(path.join(p.results, `${key}.json`), JSON.stringify(doc));
-  if (raw != null) await writeAtomic(path.join(p.results, `${key}.raw.gz`), zlib.gzipSync(JSON.stringify(raw)));
+  const doc = { schema: 'ukit.techintel.result.v1', key, storedAt: Date.now(), result };
+  await writeAtomic(path.join(techPaths(projectRoot).results, `${key}.json`), JSON.stringify(doc));
   return doc;
 }
 

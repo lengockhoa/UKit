@@ -1,11 +1,10 @@
 // lifecycle.js — run records, process identity, and reconciliation of abandoned runs.
-// A pgid is killed ONLY after start-time + cmdline verification against the run record.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { signalProcessTree, GROUP_KILL_SUPPORTED } from '../../../template_project/.claude/ukit/runtime/hook-process.mjs';
+import { GROUP_KILL_SUPPORTED } from '../../../template_project/.claude/ukit/runtime/hook-process.mjs';
 import { ownerStopGovernsStart } from '../../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { techPaths } from './store.js';
 
@@ -73,42 +72,25 @@ export async function listRuns(projectRoot, { taskId } = {}) {
   return out.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** TERM -> grace -> KILL for a process group. Resolves once signalled (best effort). */
-export async function killGroup(pid, { graceMs = 500, child = null } = {}) {
-  if (!signalProcessTree(pid, 'SIGTERM')) { try { child?.kill('SIGTERM'); } catch { /* gone */ } }
-  await sleep(graceMs);
-  if (!signalProcessTree(pid, 'SIGKILL')) { try { child?.kill('SIGKILL'); } catch { /* gone */ } }
-}
-
 /**
- * reconcileRuns(projectRoot): for every `running` record whose launcher is dead, kill the child
- * group only if start time AND cmdline (containing the provider root) match; then mark the
- * record abandoned (or cancelled-by-stop under an active owner STOP). Never throws.
+ * reconcileRuns(projectRoot): mark every `running` record whose launcher process is gone as
+ * abandoned (or cancelled-by-stop under an active owner STOP). Recon runs in-process, so there is
+ * no child group to kill. Never throws.
  */
-export async function reconcileRuns(projectRoot, { identity = processIdentity, graceMs = 300 } = {}) {
+export async function reconcileRuns(projectRoot, { identity = processIdentity } = {}) {
   const report = [];
   for (const rec of await listRuns(projectRoot)) {
     if (rec.state !== 'running') continue;
-    if (pidAlive(rec.launcherPid) && rec.launcherPid !== process.pid) {
+    if (rec.launcherPid === process.pid) continue;
+    if (pidAlive(rec.launcherPid)) {
       const lid = identity(rec.launcherPid);
       if (!rec.launcherStart || !lid || lid.start === rec.launcherStart) continue; // genuinely alive
-    } else if (rec.launcherPid === process.pid) continue;
-    let killed = false;
-    let skippedKill = null;
-    if (Number.isInteger(rec.pgid) && pidAlive(rec.pgid)) {
-      const id = identity(rec.pgid);
-      if (id && rec.childStart && id.start === rec.childStart && rec.providerRoot && id.command.includes(rec.providerRoot)) {
-        await killGroup(rec.pgid, { graceMs });
-        killed = true;
-      } else skippedKill = 'identity-mismatch';
     }
     let stop = false;
     try { stop = await ownerStopGovernsStart(projectRoot, [rec.sessionId]); } catch { /* ignore */ }
     const state = stop ? 'cancelled-by-stop' : 'abandoned';
-    await updateRun(projectRoot, rec.runId, { state, reconciledAt: new Date().toISOString(), killedGroup: killed });
-    report.push({ runId: rec.runId, state, killed, skippedKill });
+    await updateRun(projectRoot, rec.runId, { state, reconciledAt: new Date().toISOString() });
+    report.push({ runId: rec.runId, state });
   }
   return report;
 }

@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } from '../../core/updateSafety.js';
-import { runReaSyncAfterUpdate } from '../../core/reaSyncAfterUpdate.js';
 import { updateUkit, runInstallAfterUpdate, runAdvisorRefreshAfterUpdate, readInstalledGlobalVersion, UKIT_PACKAGE_NAME } from '../../core/update.js';
 
 const KNOWN_UPDATE_FLAGS = new Set(['--help', '-h', '--no-install']);
@@ -78,17 +77,6 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
       : `[UKit] Updated: ${packageVersion} -> ${installedVersion}`
     : '[UKit] Updated (could not read the new version — run `ukit --version`)';
   console.log(versionLine);
-
-  // Non-fatal: install/refresh the managed REA provider with the NEW binary (old process = old pin).
-  try {
-    const sync = (safety.syncRea ?? runReaSyncAfterUpdate)({ projectRoot: cwd });
-    const res = sync && typeof sync.then === 'function' ? await sync : sync;
-    // The child `ukit install` below inherits this env and must not sync REA a second time.
-    process.env.UKIT_REA_SYNC_DONE = '1';
-    if (res && res.ran === false) console.log(`[UKit] WARNING: REA sync skipped (${res.reason}) — run \`ukit rea sync\` later`);
-  } catch (error) {
-    console.log(`[UKit] WARNING: REA sync skipped (${error?.message ?? 'error'}) — run \`ukit rea sync\` later`);
-  }
 
   if (argv.includes('--no-install')) {
     safety.refreshAdvisor?.();

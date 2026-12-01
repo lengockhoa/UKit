@@ -1,115 +1,76 @@
-# Technical Intelligence (`ukit rea`)
+# Technical Intelligence (`ukit intel`)
 
-Static analysis of built, minified or packaged JavaScript targets (`dist/` bundles, `.asar`, version pairs) for cases where readable source and tests cannot answer a question. The provider is the npm package `rea-agents`, pinned and wrapped by UKit. The agent-facing workflow is the `technical-intelligence` skill (`template_project/.claude/skills/technical-intelligence/`).
+Lean Intelligence ("lean") gives agents bounded, read-only reconnaissance of built or compiled targets when source, tests and docs cannot answer a question. It is pure Node plus optional trusted system tools: zero install, no download, no network, no execution of the target.
 
-Goal: lowest **total cost to correct completion**. Ordinary tasks pay nothing; investigation happens only when the value gate (`ukit rea decide`) says it is worth it.
+Inspired by [aicodeking/leanrea](https://github.com/aicodeking/leanrea) @ `09ba4aa0217f82cd880f855a60b877f59f39b22b` (MIT, © 2026 AICodeKing). The adapted target table ships as `.claude/skills/technical-intelligence/references/lean-router.md` with the upstream license (`LEANREA-LICENSE.txt`).
 
-## Default behavior: REA ships with UKit
+## Levels
 
-- `ukit install` and `ukit update` both install or verify REA automatically: a one-time download of about 133 MB from npm plus a self-test.
-  - Already installed: `ukit update` upgrades to the new pin (`ukit rea sync --after-update`), self-tests it and rolls back on failure.
-  - Never installed: it is installed automatically, once.
-- Install and update **always succeed**. If Node is out of range, something is missing, or setup fails, UKit prints a warning that names what is missing and the exact fix, then carries on without REA (source-first).
-- Opt out:
-  - `ukit rea disable` (persistent; `ukit rea enable` reverses it),
-  - `--no-rea` flag on install/update,
-  - env `UKIT_SKIP_REA=1`.
-- CI and test runs skip REA automatically.
-- The agent never calls the network itself; only `ukit install|update|rea setup|rea sync` download anything.
-
-## Audit: UKit modules reused
-
-| Need | Reused module |
-|---|---|
-| Spawn, deadline, output cap, group kill | `hook-process` (`runHookProcess`, `signalProcessTree`) |
-| One analysis at a time per project | `async-lock` (`withAsyncLock`) |
-| Owner STOP governs a start | `execution-ledger` (`ownerStopGovernsStart`) |
-| Redaction of every outward string | `sensitiveValueScanner` (`redactText`) |
-| Prompt-injection cap on projections | `prompt-injection-cap` (`capPromptInjection`) |
-| Durable findings | memory v2 (`mutateMemory`, candidate `derived_fact`) |
-| Toggles and limits | `runtimeConfig` (`techIntel.*`) |
-
-Code: `src/core/techIntel/`, CLI `src/cli/commands/rea.js`.
-
-## REA version decision
-
-- Pinned `rea-agents@6.7.0`; engine `^22.19.0 || ^24.11.0 || >=26.0.0`.
-- 6.8.0 to 7.0.0 require `^22.23.4 || ^24.22.1 || >=26.12.1`, which would exclude Node versions that 6.7.0 supports; not adopted.
-- Lock profile overrides `zod@4.6.7` and `isomorphic-git@1.44.19`, which clear the high-severity advisories. The remaining `minimatch` moderate advisory is not reachable with the allowed operations.
-- Upstream skill `reverse-engineer-anything` is not imported: it relies on `npx`, MCP and setup flows that UKit forbids.
-- CLI only: no MCP server, no daemon, no listening port.
-
-## Compatibility matrix
-
-| Platform | Node | Status |
+| Level | What | Who decides |
 |---|---|---|
-| darwin arm64 / x64 | 22.19+, 24.11+, 26+ | PASS-local (only where verified on that machine) |
-| linux, win32 | any | UNVERIFIED (win32 also lacks process-group kill: `host-unsupported`) |
-| any | < 22.19 (and gaps outside the range) | UNSUPPORTED: warn and skip (`node-unsupported`) |
+| L0 | Repo source, tests, logs, git history, official docs, verified knowledge (`ukit memory recall`) | always first |
+| L1 | `ukit intel decide` then one `ukit intel recon` (or `compare`), then at most 1-2 capped read-only slices of derived copies | agent, automatically when the value gate says so |
+| L2 (advanced) | Runtime/dynamic analysis: attach, debugger, frida, network capture, running the target | explicit owner authorization only; never by default |
 
-## CLI contract
+Turn budget: 2-4 tool calls; stop when every asked item has evidence. Evidence labels: observation, inference, hypothesis, verified. Findings that change behaviour become regression tests; verified claims are promoted with `ukit intel promote`.
+
+## What recon detects
+
+Detection uses magic bytes and `stat`, never the file name alone.
+
+| Target | Result |
+|---|---|
+| directory build | `package.json` summary, bounded JS inventory (dot-dirs such as `.webpack`/`.vite` included, `node_modules`/`.git` skipped), `sourceMappingURL`, Electron IPC/preload/webPreferences surface, channel literals |
+| `.asar` | pure-Node header parse, in-memory reads (no extraction), `.asar.unpacked` honoured, path-escaping entries rejected, same JS sweeps |
+| Go binary | build info (toolchain, module path, deps, build settings) parsed in Node |
+| Mach-O / ELF / PE | architecture, linked libs, exports, imports (trusted tools when present, else printable strings), Rust hints as inference |
+| wasm | version, sections, imports/exports |
+| SQLite | schema via read-only immutable `sqlite3` when present, else header fields |
+| zip / apk / jar | capped central directory, Android/Flutter/React Native inferences |
+| Hermes | bytecode version; decompilation reported as unknown (no decompiler bundled) |
+| plain/minified JS | size, source map reference, `--find` literal slices |
+
+## CLI
 
 ```
-ukit rea status [--verify] [--json]       problems, active provider, last self-test
-ukit rea setup [--repair]                 install/repair provider (explicit)
-ukit rea sync [--after-update]            align with the pin (used by ukit update)
-ukit rea enable | disable                 persistent toggle
-ukit rea allow <path>                     widen scope; TTY only
-ukit rea decide --target P --question Q --gap G [--gap-kind K] [--force-static] [--json]
-ukit rea analyze <dir|.asar> [--artifact] [--claim H] [--question Q] [--gap G] [--strict] [--json]
-ukit rea compare <A> <B> ...              two analyses diffed by UKit
-ukit rea evidence show <id> [--section observations|limitations]
-ukit rea brief <id> [--claim T]           compact file for sol-review --evidence-file
-ukit rea promote <id> --claim T           candidate memory record bound to the digest
-ukit rea runs | cache status|clear
+ukit intel status [--json]
+ukit intel decide <target> --gap "<gap>" [--gap-kind acceptance|architecture|plan|curiosity] [--question Q] [--json]
+ukit intel recon <target> [--find <literal>]... [--question Q] [--gap G] [--force-static] [--json]
+ukit intel compare <a> <b> [--json]
+ukit intel evidence <id> [--section s] [--claim c]
+ukit intel brief <id>
+ukit intel promote <id> --claim <c>
+ukit intel runs
+ukit intel cache [status|clear]
+ukit intel allow <root>      # owner, in a terminal
+ukit intel enable | disable
 ```
 
-Operations are a closed allowlist: `analyze-javascript-application` (dir/.asar), `inspect-artifact` (single file), `compare` (two analyses). Everything else is denied. Failures print one redacted line (cause, fix, "Continuing source-first"), exit 0 with `status:skipped`; `--strict` exits 3. Same question plus same target digest returns `no-new-evidence`.
+`decide` answers `none`, `use-knowledge`, `source-first`, `use-cache`, `skip:low-value` or `recon`. Config (`.ukit/storage/config.json` -> `techIntel`): `enabled`, `autoRoute` (default true), `timeoutMs` (20000), `maxOutputBytes` (6144), `cache {maxEntries, maxBytes, ttlDays}`. Skill auto-routing is dropped only when `autoRoute` is `false`.
 
 ## Security model
 
-- Default scope is `static-in-project`: read-only, no execution of the target.
-- Outside the project only via user-level `~/.ukit/config.json` `techIntel.allowedRoots`, set by `ukit rea allow <path>`. It is TTY-only and refused under agent env markers (`CLAUDECODE`, `CODEX_*`, `OMP*`). Project config can never widen scope.
-- Admission: realpath/lstat walk (also `.asar.unpacked`); symlink escape denied; any sensitive file (`.env*`, `*.pem`, `id_*`, ...) denies the target; 20k files / 512 MB / walk deadline; arguments starting with `-` rejected; content digest before and after (`target-changed`).
-- Provider: lockfile-pinned install with `--ignore-scripts`, tree manifest and receipt verified on every resolve; never PATH, project `node_modules` or npx. Direct `rea` / `rea-agents` / `npx rea-agents` commands are denied by the `block-dangerous` hook.
-- Spawn: `shell:false`, env allowlist, private 0700 TMPDIR, deadline, process-group kill, ppid watchdog, owner STOP honored.
-- Output: target-derived text is untrusted; every outward path goes through `projectForModel` (redact, injection cap, 6 KB cap, untrusted banner). Raw results stay in gitignored `.ukit/storage/tech-intel/` (mode 0600).
+- Static and read-only; the target is never executed, and results are never written back to it.
+- Authorization: targets must sit under allowed roots (the project by default); outside roots need the owner's `ukit intel allow`. Symlink escapes and sensitive files (`.env`, keys) are denied.
+- Admission bounds files, depth and bytes; owner STOP cancels runs; a lock prevents concurrent runs.
+- Trusted tools are resolved only to absolute files in fixed system directories (never `PATH`, cwd, project or `node_modules`), spawned with an argv array, no shell, a deadline, an output cap and a minimal scrubbed environment. A missing tool is an `unknowns` entry, never a failure and never a download.
+- Everything derived from the target is untrusted: projections carry an untrusted banner, are redacted for secrets and capped at 6 KB.
+- Cache and knowledge are keyed by the target digest; a changed target invalidates them (TOCTOU re-digest after the run).
+
+## Platform matrix
+
+| Capability | macOS | Linux | Windows |
+|---|---|---|---|
+| asar / dir / JS / wasm / zip / Go buildinfo / header parse (pure Node) | yes | yes | yes |
+| linked libs, exports, imports | `otool -L`, `nm -gU`, `nm -u` | `readelf -dW`, `nm -D --defined-only` | `objdump -x` if present, else strings |
+| SQLite schema | `sqlite3` if present | `sqlite3` if present | header fields |
+
+Tool probes are optional everywhere; the pure-Node path always works.
+
+## Why there is no Full REA
+
+An earlier design delivered a managed Full REA engine (`rea-agents`): a large separate download, provider lock files, install/update sync, a self-test and platform-specific failure modes, for static analysis the lean pipeline covers in pure Node. Owner decision: remove it entirely, not behind a flag. There is no dependency, provider, MCP server, sync step or fallback. The upstream LeanREA project publishes its own benchmark comparing lean tooling against heavier agents; treat that as reference data from upstream, not a UKit savings claim.
 
 ## Troubleshooting
 
-Every code below is warn + skip; `ukit rea status` lists current problems.
-
-| Code | Fix |
-|---|---|
-| node-unsupported | switch shell Node to a supported range (nvm/fnm); UKit never changes Node |
-| platform-unsupported | use a verified platform or continue without |
-| host-unsupported | run on macOS/Linux or inspect manually |
-| npm-missing | install Node with npm, then `ukit rea setup` |
-| provider-missing | `ukit rea setup` |
-| provider-corrupt | `ukit rea setup --repair` |
-| selftest-failed | `ukit rea setup --repair`; if it persists continue source-first |
-| setup-failed / setup-network / setup-permission / setup-disk | read detail; check network/proxy, `~/.ukit` permissions, free 300 MB |
-| target-unsupported | dir/.asar for analyze, single file for `--artifact` |
-| bad-output / spawn-error | retry once; `ukit rea status --verify`, `ukit rea setup --repair` |
-| timeout / budget-exceeded / oom-or-killed | analyze a subdirectory; raise `techIntel.timeoutMs` / `maxHeapMb` |
-| knowledge-unavailable | `ukit doctor`; the analysis is still valid |
-| target-changed | rerun when the target is stable |
-| disabled | `ukit rea enable` |
-| stop-active / busy / cancelled | do not work around; retry later |
-| low-disk | free 300 MB |
-| denied:outside-allowed-roots | owner runs `ukit rea allow <path>` in a terminal |
-| denied:symlink-escape / sensitive-file / bad-argument / not-found / operation / unsupported-depth | fix the target or request as the message says |
-
-## Upgrade and freshness
-
-`ukit update` runs `ukit rea sync --after-update`: installs REA if missing, otherwise upgrades to the new pin with a self-test and rollback to the previous verified provider. Maintainers check upstream with `scripts/release/check-rea-upstream.mjs`. Version bumps of the pin go through the lock profile in `src/core/techIntel/provider-lock/`.
-
-## Disable, rollback, uninstall
-
-- Disable: `ukit rea disable` (or `UKIT_SKIP_REA=1`, `--no-rea`).
-- Rollback: a failed upgrade self-test restores the previous provider automatically; manual repair with `ukit rea setup --repair`.
-- Uninstall: `rm -rf ~/.ukit/providers/rea`. Project evidence and cache live in `.ukit/storage/tech-intel/` (`ukit rea cache clear` for results).
-
-## Benchmark
-
-`yarn bench:tech-intel` (or `node scripts/bench/tech-intel-tools.mjs [--json]`): 16 deterministic cases, groups A (value gate), B (degrade), C (security), D (evidence), E (cost: projection vs raw bytes, cache hit avoids spawn). Uses fake runners and `tests/fixtures/tech-intel/rea-js-app.json`; real REA only when `UKIT_REA_REAL_ROOT` is set.
+Degrade codes and fixes: `.claude/skills/technical-intelligence/references/troubleshooting-codes.md`. Every warning is a skip with exit 0; the agent continues source-first. `ukit intel status` lists the current state.

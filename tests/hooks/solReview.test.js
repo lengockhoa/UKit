@@ -245,11 +245,11 @@ describe('fixture: activation and review flow', () => {
     expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: 'x' }).active).toBe(false);
   }, 30000);
 
-  it('quota error mid-task is failed, not approval', async () => {
+  it('quota error mid-task is unavailable (degraded pass), never approval', async () => {
     await activate(); process.env.FAKE_CODEX_MODE = 'fail-quota';
     const r = await review('plan');
-    expect(r.status).toBe('failed');
-    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
+    expect(r.status).toBe('unavailable');
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true); expect(sol.readSolState(tmp, SID).tasks.T1.plan.verdict).not.toBe('ĐỒNG Ý');
   });
 
   it('owner STOP cancels a sleeping job; other session untouched', async () => {

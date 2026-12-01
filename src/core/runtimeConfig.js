@@ -651,7 +651,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       timeoutMs: 600_000,
       maxRounds: 3,
       plugin: { autoInstall: true },
-      advisor: { enabled: true, timeoutMs: 300_000, maxCallsPerTask: 40, maxNotes: 8, repoAccess: false },
+      advisor: { enabled: true, autoHint: false, timeoutMs: 300_000, maxCallsPerTask: 40, maxNotes: 8, repoAccess: false },
     },
     subagents: {
       enabled: true,
@@ -711,11 +711,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     techIntel: {
       enabled: true,
-      autoRoute: false,
-      maxDepth: 'standard',
-      timeoutMs: 120000,
-      maxHeapMb: 768,
-      maxOutputBytes: 8 * 1024 * 1024,
+      autoRoute: true,
+      timeoutMs: 20000,
+      maxOutputBytes: 6144,
       cache: { maxEntries: 64, maxBytes: 256 * 1024 * 1024, ttlDays: 30 },
     },
   }, safeOverrides);
@@ -759,9 +757,7 @@ export function validateRuntimeConfig(config) {
     } else {
       pushBooleanError(errors, t.enabled, 'techIntel.enabled');
       pushBooleanError(errors, t.autoRoute, 'techIntel.autoRoute');
-      if (t.maxDepth !== 'standard') errors.push("techIntel.maxDepth must be 'standard'.");
       pushPositiveNumberError(errors, t.timeoutMs, 'techIntel.timeoutMs');
-      pushPositiveNumberError(errors, t.maxHeapMb, 'techIntel.maxHeapMb');
       pushPositiveNumberError(errors, t.maxOutputBytes, 'techIntel.maxOutputBytes');
       if (!isPlainObject(t.cache)) {
         errors.push('techIntel.cache must be an object.');
@@ -1393,6 +1389,7 @@ export function validateRuntimeConfig(config) {
         } else {
           if (adv.enabled !== undefined) pushBooleanError(errors, adv.enabled, 'solReview.advisor.enabled');
           if (adv.repoAccess !== undefined) pushBooleanError(errors, adv.repoAccess, 'solReview.advisor.repoAccess');
+          if (adv.autoHint !== undefined) pushBooleanError(errors, adv.autoHint, 'solReview.advisor.autoHint');
           for (const k of ['timeoutMs', 'maxCallsPerTask', 'maxNotes']) {
             if (adv[k] !== undefined) pushPositiveNumberError(errors, adv[k], `solReview.advisor.${k}`);
           }

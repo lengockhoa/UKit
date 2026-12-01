@@ -1,4 +1,4 @@
-// admission.js — walk a target before REA sees it: symlink escape, sensitive files, budgets,
+// admission.js — walk a target before recon reads it: symlink escape, sensitive files, budgets,
 // and a content digest (taken before and after the run to catch TOCTOU).
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';

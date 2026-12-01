@@ -1708,9 +1708,9 @@ function buildContinuationState({
 async function readAutoRouteFlag(rootDir) {
   try {
     const cfg = JSON.parse(await fs.readFile(path.join(rootDir, '.ukit', 'storage', 'config.json'), 'utf8'));
-    return cfg?.techIntel?.autoRoute === true;
+    return cfg?.techIntel?.autoRoute !== false;
   } catch {
-    return false;
+    return true;
   }
 }
 

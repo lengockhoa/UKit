@@ -108,8 +108,15 @@ describe('/ukit:sol-review router + completion integration (fixture)', () => {
 
 describe('Sol advisor hint in the router output (fixture)', () => {
   const run = (prompt, extraEnv = {}) => execFileSync(HOOK, [], { cwd: tmp, env: { ...env(), ...extraEnv }, input: JSON.stringify({ session_id: SID, hook_event_name: 'UserPromptSubmit', prompt }), encoding: 'utf8' });
-  it('non-trivial prompts get one advisor line; trivial prompts and the advisor child get none', () => {
-    const big = run('Refactor the authentication middleware across src/auth and migrate the session store to Redis, then fix the race in token refresh');
+  const BIG = 'Refactor the authentication middleware across src/auth and migrate the session store to Redis, then fix the race in token refresh';
+  it('default (owner decision): no advisor line even on non-trivial prompts — Sol is used on demand', () => {
+    expect(run(BIG)).not.toContain('[ukit-skill-router] Sol: ');
+  }, 60000);
+
+  it('opt-in autoHint: non-trivial prompts get one advisor line; trivial prompts and the advisor child get none', () => {
+    fs.mkdirSync(path.join(tmp, '.ukit/storage'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '.ukit/storage/config.json'), JSON.stringify({ solReview: { advisor: { autoHint: true } } }));
+    const big = run(BIG);
     expect(big.match(/\[ukit-skill-router\] Sol: /g) || []).toHaveLength(1);
     expect(big).toContain('sol-review.mjs advise');
     expect(run('fix typo in README')).not.toContain('[ukit-skill-router] Sol: ');

@@ -614,17 +614,30 @@ function pidAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
 }
 
+// Reviewer-unavailable (timeout, Codex missing, quota/rate-limit/auth/network): never approval, but never a hostage either.
+const UNAVAILABLE_RE = /quota|rate.?limit|\b429\b|insufficient_quota|too many requests|unauthori[sz]ed|\bauth|not logged in|login|ECONN\w*|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|network|connection/i;
+export function isReviewerUnavailable(reason) {
+  const r = String(reason || '');
+  return r === 'timeout' || r === 'spawn-error' || (/^exit-/.test(r) && UNAVAILABLE_RE.test(r));
+}
+const UNAVAILABLE_NOTE = 'Sol unavailable — NOT approval; continue with your own verification and tell the owner Sol did not review.';
+
 export function planApprovedFor(projectRoot, sessionId, taskInstanceId) {
   const t = activeFor(projectRoot, sessionId, taskInstanceId);
-  return Boolean(t?.plan && t.plan.verdict === 'ĐỒNG Ý');
+  return Boolean(t?.plan && (t.plan.verdict === 'ĐỒNG Ý' || t.plan.reviewerUnavailable));
 }
 
 export function solObligations(projectRoot, sessionId, taskInstanceId, { fingerprint = null } = {}) {
   const t = activeFor(projectRoot, sessionId, taskInstanceId);
   if (!t) return { active: false, missing: [], waitingOn: null };
   const missing = [];
-  if (!(t.plan && t.plan.verdict === 'ĐỒNG Ý')) missing.push('sol-review-plan-approval');
-  if (!(t.final && t.final.verdict === 'ĐẠT' && fingerprint && t.final.fingerprint === fingerprint)) missing.push('sol-review-final-approval');
+  const degraded = [];
+  if (!(t.plan && t.plan.verdict === 'ĐỒNG Ý')) {
+    if (t.plan?.reviewerUnavailable) degraded.push({ phase: 'plan', reason: t.plan.reviewerUnavailable.reason }); else missing.push('sol-review-plan-approval');
+  }
+  if (!(t.final && t.final.verdict === 'ĐẠT' && fingerprint && t.final.fingerprint === fingerprint)) {
+    if (t.final?.reviewerUnavailable) degraded.push({ phase: 'final', reason: t.final.reviewerUnavailable.reason }); else missing.push('sol-review-final-approval');
+  }
   const live = (t.jobs || []).find((j) => j.status === 'running' && j.pid && pidAlive(j.pid));
   const blocked = []; const counterPending = [];
   for (const ph of ['plan', 'final']) {
@@ -633,7 +646,7 @@ export function solObligations(projectRoot, sessionId, taskInstanceId, { fingerp
     // An approved phase needs no further round, so its leftover (non-blocking) open findings are not pending counters.
     else if (!(ph === 'plan' ? t.plan?.verdict === 'ĐỒNG Ý' : t.final?.verdict === 'ĐẠT')) counterPending.push(...pendingCounters(l));
   }
-  return { active: true, missing, waitingOn: live ? live.id : null, blocked: blocked.length ? blocked : null, counterPending, goals: taskGoals(t).map((g) => g.text) };
+  return { active: true, missing, degraded, waitingOn: live ? live.id : null, blocked: blocked.length ? blocked : null, counterPending, goals: taskGoals(t).map((g) => g.text) };
 }
 
 // Lazy: execution-ledger imports this module, so it must never be a static dependency here.
@@ -1066,7 +1079,9 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
       }
     }
     if (ph.outcome === 'BLOCKED_WITH_EVIDENCE') { early = { status: 'blocked', outcome: ph.outcome, reason: 'review cycle closed: BLOCKED_WITH_EVIDENCE — report it to the owner, do not start new rounds', round: ph.rounds, findings: summarize(ph) }; return NOWRITE; }
-    if ((ph.failStreak || 0) >= 3 && ph.failKey === key) { early = { status: 'failed', reason: 'reviewer-unavailable: 3 consecutive failures — report it to the owner as a blocker; retry only after a change' }; return NOWRITE; }
+    if ((ph.failStreak || 0) >= 3 && ph.failKey === key) { early = ph.failUnavailable
+      ? { status: 'unavailable', reason: 'reviewer-unavailable: 3 consecutive failures', note: UNAVAILABLE_NOTE }
+      : { status: 'failed', reason: 'reviewer-unavailable: 3 consecutive failures — report it to the owner as a blocker; retry only after a change' }; return NOWRITE; }
     const { n: fresh } = applyCounters(ph, counters);
     const ids = ph.findings.length ? pendingCounters(ph) : [];
     if (ids.length) { early = { status: 'counter-review-required', ids, round: ph.rounds + 1, findings: summarize(ph) }; return; }
@@ -1089,7 +1104,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
     if (j) Object.assign(j, patch);
   });
 
-  const failRound = (patch) => { setJob(patch); mutate(projectRoot, sessionId, (s) => { const ph = s.tasks[taskId] && ensureLedger(s.tasks[taskId], phase); if (ph) { ph.failStreak = (ph.failStreak || 0) + 1; ph.failKey = key; } }); };
+  const failRound = (patch) => { setJob(patch); mutate(projectRoot, sessionId, (s) => { const ph = s.tasks[taskId] && ensureLedger(s.tasks[taskId], phase); if (ph) { ph.failStreak = (ph.failStreak || 0) + 1; ph.failKey = key; ph.failUnavailable = isReviewerUnavailable(patch.reason); if (ph.failUnavailable) { const tk = s.tasks[taskId]; if (tk[phase]) tk[phase].reviewerUnavailable = { at: new Date().toISOString(), reason: String(patch.reason).slice(0, 200) }; } } }); return isReviewerUnavailable(patch.reason) ? { status: 'unavailable', reason: patch.reason, note: UNAVAILABLE_NOTE } : { status: patch.status, reason: patch.reason }; };
   let bundleDir = null;
   try {
     bundleDir = buildBundle({ projectRoot, phase, planText, approvedPlan, goalText });
@@ -1131,11 +1146,10 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
     clearInterval(poll); clearTimeout(tmo);
 
     if (cancelled) { setJob({ status: 'cancelled', reason: 'cancelled' }); return { status: 'cancelled' }; }
-    if (timedOut) { failRound({ status: 'failed', reason: 'timeout' }); return { status: 'failed', reason: 'timeout' }; }
+    if (timedOut) return failRound({ status: 'failed', reason: 'timeout' });
     if (spawnErr || exitCode !== 0) {
       const reason = spawnErr ? 'spawn-error' : `exit-${exitCode}: ${redactReason(stderr)}`;
-      failRound({ status: 'failed', reason });
-      return { status: 'failed', reason };
+      return failRound({ status: 'failed', reason });
     }
     // late / stale / cancelled gates
     const cur = readSolState(projectRoot, sessionId);
@@ -1151,7 +1165,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
 
     let verdict = null;
     try { verdict = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* malformed */ }
-    if (!verdict || !validateVerdict(phase, verdict)) { failRound({ status: 'rejected', reason: 'malformed' }); return { status: 'rejected', reason: 'malformed' }; }
+    if (!verdict || !validateVerdict(phase, verdict)) { return failRound({ status: 'rejected', reason: 'malformed' }); }
 
     const at = new Date().toISOString();
     let result;
@@ -1162,7 +1176,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
       const material = ph.lastKey !== key;
       const candidateChanged = ph.lastCandidate !== candidate;
       const { dropped, newEvidenceIds } = applyRound(ph, verdict, { round: snap.round, mode: snap.mode, material, candidateChanged });
-      ph.rounds += 1; ph.roundsSinceApproval += 1; ph.lastKey = key; ph.lastCandidate = candidate; ph.failStreak = 0; ph.failKey = null;
+      ph.rounds += 1; ph.roundsSinceApproval += 1; ph.lastKey = key; ph.lastCandidate = candidate; ph.failStreak = 0; ph.failKey = null; ph.failUnavailable = false; if (t[phase]) delete t[phase].reviewerUnavailable;
       const openB = ph.findings.filter((f) => effBlocking(f) && OPEN_S.includes(f.status));
       const nonBlk = ph.findings.some((f) => f.status === 'DEFERRED' || (!effBlocking(f) && OPEN_S.includes(f.status)));
       // The primary agent owns the final decision: at the round cap, blockers it rebutted with evidence (DISPUTED,

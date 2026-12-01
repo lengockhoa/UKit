@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { runUpdate } from '../../src/cli/commands/update.js';
 
-// The default safety object uses runReaSyncAfterUpdate; mock it so no real spawn is attempted.
-vi.mock('../../src/core/reaSyncAfterUpdate.js', () => ({ runReaSyncAfterUpdate: vi.fn(() => ({ ran: true })) }));
 vi.mock('../../src/core/update.js', () => ({
   updateUkit: vi.fn(),
   runAdvisorRefreshAfterUpdate: vi.fn(() => ({ ran: true, reason: null })),
@@ -11,14 +9,12 @@ vi.mock('../../src/core/update.js', () => ({
   UKIT_PACKAGE_NAME: '@ngockhoale/ukit',
 }));
 
-import { runReaSyncAfterUpdate } from '../../src/core/reaSyncAfterUpdate.js';
 import { updateUkit, runInstallAfterUpdate, runAdvisorRefreshAfterUpdate, readInstalledGlobalVersion } from '../../src/core/update.js';
 
 const base = { packageVersion: '1.6.2' };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  runReaSyncAfterUpdate.mockReturnValue({ ran: true });
   runInstallAfterUpdate.mockReturnValue({ ran: true, reason: null });
 });
 
@@ -62,15 +58,6 @@ describe('runUpdate — auto-install after update', () => {
     });
     await runUpdate({ ...base, argv: [] });
     expect(order).toEqual(['update', 'install']);
-  });
-
-  it('syncs REA after the CLI upgrade and before the project install', async () => {
-    const order = [];
-    updateUkit.mockImplementation(() => order.push('update'));
-    runReaSyncAfterUpdate.mockImplementation(() => { order.push('sync'); return { ran: true }; });
-    runInstallAfterUpdate.mockImplementation(() => { order.push('install'); return { ran: true, reason: null }; });
-    await runUpdate({ ...base, argv: [] });
-    expect(order).toEqual(['update', 'sync', 'install']);
   });
 
   it('--no-install still refreshes the user-level Codex advisor with the new CLI', async () => {

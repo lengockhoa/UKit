@@ -497,6 +497,30 @@ items:
     packs:
       - core
 
+  - id: technical-intelligence-ref-lean-router
+    type: skill
+    sourceTemplate: .claude/skills/technical-intelligence/references/lean-router.md
+    targetPath: .claude/skills/technical-intelligence/references/lean-router.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: technical-intelligence-ref-leanrea-license
+    type: skill
+    sourceTemplate: .claude/skills/technical-intelligence/references/LEANREA-LICENSE.txt
+    targetPath: .claude/skills/technical-intelligence/references/LEANREA-LICENSE.txt
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: code-review-skill
     type: skill
     sourceTemplate: .claude/skills/code-review/SKILL.md

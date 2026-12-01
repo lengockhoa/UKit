@@ -821,11 +821,11 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   }
 
 
-  // Technical intelligence (REA) — optional provider; one non-fatal WARN line, never moves the exit code.
+  // Lean technical intelligence — optional status line, never moves the exit code.
   if (installMeta) {
     try {
-      const { inspectReaForDoctor } = await import('./rea.js');
-      const line = await inspectReaForDoctor({ projectRoot, homeDir });
+      const { inspectIntelForDoctor } = await import('./intel.js');
+      const line = await inspectIntelForDoctor({ projectRoot, homeDir });
       if (line) console.log(`[UKit] ${line}`);
     } catch { /* optional */ }
   }

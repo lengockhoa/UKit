@@ -11,17 +11,17 @@ import fs from 'node:fs/promises';
 
 const LOC = 'tech-intel:';
 
-/** Records created by promote, with their evidence digest/profile (stored in record.meta). */
+/** Records created by promote, with their evidence digest (stored in record.meta). */
 async function techRecords(projectRoot) {
   const store = await readRecordStore(buildRuntimePaths(projectRoot).memoryV2RecordsPath);
   return store.records.filter((r) => r.meta?.techIntel);
 }
 
-/** {hit, stale[]} for a target relPath at a given digest + profile. */
-export async function findKnowledge(projectRoot, { relPath, digest, profileId }) {
+/** {hit, stale[]} for a target relPath at a given digest. */
+export async function findKnowledge(projectRoot, { relPath, digest }) {
   try {
     const recs = (await techRecords(projectRoot)).filter((r) => r.meta.techIntel.relPath === relPath && r.status !== 'archived');
-    const hit = recs.find((r) => r.status === 'active' && r.meta.techIntel.digest === digest && r.meta.techIntel.profileId === profileId);
+    const hit = recs.find((r) => r.status === 'active' && r.meta.techIntel.digest === digest);
     const stale = recs.filter((r) => r.status === 'active' && r.meta.techIntel.digest !== digest);
     return { hit: Boolean(hit), record: hit ?? null, stale };
   } catch { return { hit: false, record: null, stale: [] }; }
@@ -49,7 +49,7 @@ export async function promoteClaim(projectRoot, envelope, claim, { homeDir } = {
       { kind: 'file', locator: path.relative(projectRoot, path.join(techPaths(projectRoot).envelopes, `${envelope.evidenceId}.json`)), observed_at: Date.now(), fingerprint: envelope.target?.digest ?? null, trust_tier: 'candidate' },
       { kind: 'command', locator: `${LOC}${envelope.evidenceId}`, observed_at: Date.now(), fingerprint: envelope.target?.digest ?? null, trust_tier: 'candidate' },
     ],
-    meta: { techIntel: { evidenceId: envelope.evidenceId, relPath: envelope.target?.relPath, digest: envelope.target?.digest, reaVersion: envelope.provider?.reaVersion, profileId: envelope.provider?.profileId } },
+    meta: { techIntel: { evidenceId: envelope.evidenceId, relPath: envelope.target?.relPath, digest: envelope.target?.digest, providerVersion: envelope.provider?.version } },
   };
   try {
     const res = await mutateMemory({ kind: 'project', projectRoot, homeDir }, { op: 'add', actor: 'agent', payload });

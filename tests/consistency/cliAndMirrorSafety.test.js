@@ -19,7 +19,7 @@ describe('CLI flag parsing owns only --tools', () => {
     it(`${commandFile} strips --with-codegraph before parseToolsArg`, () => {
       const source = read(commandFile);
       const pattern = commandFile.endsWith('install.js')
-        ? /parseToolsArg\(argv\.filter\(\(arg\) => arg !== '--with-codegraph'( && arg !== '--no-rea')?\)\)/
+        ? /parseToolsArg\(argv\.filter\(\(arg\) => arg !== '--with-codegraph'\)\)/
         : /parseToolsArg\(argv\.filter\(\(arg\) => arg !== '--with-codegraph'\)\)/;
       expect(source).toMatch(pattern);
     });

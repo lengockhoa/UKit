@@ -6027,11 +6027,11 @@ function applyTaskSemantics(contract, semantic) {
     targetFile: filePath,
   });
 
-  let techIntelAutoRoute = false;
+  let techIntelAutoRoute = true;
   try {
     const cfg = JSON.parse(await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
-    techIntelAutoRoute = cfg?.techIntel?.autoRoute === true;
-  } catch { /* default off */ }
+    techIntelAutoRoute = cfg?.techIntel?.autoRoute !== false;
+  } catch { /* default on */ }
   const catalog = (await loadRouteCatalog(projectRoot)).filter((entry) => !entry.requiresConfig || techIntelAutoRoute);
 
   const scoredCatalog = catalog
@@ -6155,6 +6155,10 @@ function applyTaskSemantics(contract, semantic) {
     }
 
     await emitSourceResolutionAdvisory({ promptText, commandText, skip: informationalNoTargetPrompt || greetingFastPath || deliveryOnlyNoRoute });
+    // "How does this app/binary really work?" is a question, yet it is the main Lean Intelligence
+    // trigger: name the skill read-only (no task contract, no debt) so investigation is evidence-first.
+    const techIntelHint = informationalNoTargetPrompt ? active.filter((entry) => entry.id === 'technical-intelligence') : [];
+    if (techIntelHint.length) process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(techIntelHint).join(', ')}\n`);
 
     await ensureDir(statePath);
     // A no-route prompt (short nudge, informational question) must not wipe the last full
@@ -6566,12 +6570,13 @@ function applyTaskSemantics(contract, semantic) {
   if (!payload.tool_name && promptText && routingContext.taskType !== 'trivial') {
     await writePlaybookLines(routeSummary);
   }
-  // Sol advisor availability: one line per non-trivial user prompt (never per tool call), so the primary agent
-  // remembers it can get an independent cross-check grounded in the user's own words. Advisory, no gate.
+  // Owner decision (2026-12-01): Sol is used on owner demand (/ukit:sol-review), not nudged on every prompt —
+  // its quota often runs out and auto-calls burn it. The per-prompt "Sol available" hint is opt-in only.
   if (!payload.tool_name && promptText && routingContext.taskType === 'non-trivial'
+    && runtimeConfig?.solReview?.advisor?.autoHint === true
     && runtimeConfig?.solReview?.enabled !== false && runtimeConfig?.solReview?.advisor?.enabled !== false
     && process.env.UKIT_SOL_ADVISOR !== '1') {
-    process.stdout.write('[ukit-skill-router] Sol: independent cross-check available when useful (unclear intent, design choice, failed debug, risky change, before claiming done) — node .claude/ukit/runtime/sol-review.mjs advise --stage <stage> --question "<q>"\n');
+    process.stdout.write('[ukit-skill-router] Sol: independent cross-check available on real uncertainty only — node .claude/ukit/runtime/sol-review.mjs advise --stage <stage> --question "<q>"\n');
   }
     if (
       routeSummary.helperHint

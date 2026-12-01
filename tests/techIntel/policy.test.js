@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { buildReaArgs, checkOperation, checkTargetArg } from '../../src/core/techIntel/policy.js';
+import { checkOperation, effectiveParams, checkTargetArg } from '../../src/core/techIntel/policy.js';
 import { allowRoot, authorizeTarget, isAgentEnv } from '../../src/core/techIntel/authorize.js';
 import { makeApp, tmp } from './helpers.js';
 
@@ -11,18 +11,14 @@ const mk = async () => { const d = await tmp(); dirs.push(d); return d; };
 afterEach(async () => { while (dirs.length) await fs.rm(dirs.pop(), { recursive: true, force: true }); });
 
 describe('policy allowlist', () => {
-  it.each(['js-app', 'artifact', 'compare'])('allows %s', (op) => expect(checkOperation(op).ok).toBe(true));
-  it.each(['runtime', 'frida', 'adb', 'setup', 'mcp', 'constructor', '__proto__', ''])('denies %j', (op) => expect(checkOperation(op).code).toBe('denied:operation'));
-  it('refuses deep depth', () => expect(checkOperation('js-app', 'deep').code).toBe('denied:unsupported-depth'));
+  it.each(['recon', 'compare'])('allows %s', (op) => expect(checkOperation(op).ok).toBe(true));
+  it.each(['runtime', 'frida', 'js-app', 'artifact', 'adb', 'setup', 'mcp', 'constructor', '__proto__', ''])('denies %j', (op) => expect(checkOperation(op).code).toBe('denied:operation'));
+  it('refuses deep depth', () => expect(checkOperation('recon', 'deep').code).toBe('denied:unsupported-depth'));
   it.each(['-rf', '--format', '', 'a\0b'])('rejects arg %j', (a) => expect(checkTargetArg(a).ok).toBe(false));
-  it('builds js-app argv with heap and timeout', () => {
-    const r = buildReaArgs('js-app', '/x/app', { maxHeapMb: 512, timeoutMs: 60000 });
-    expect(r.args).toEqual(['analyze-javascript-application', '/x/app', '--format', 'json', '--max-heap-mb', '512', '--analysis-timeout-ms', '55000']);
+  it('effectiveParams carries sorted finds and output cap only', () => {
+    expect(effectiveParams({ maxOutputBytes: 100 }, ['b', 'a'])).toEqual({ maxOutputBytes: 100, finds: ['a', 'b'] });
+    expect(effectiveParams({}).maxOutputBytes).toBe(6144);
   });
-  it('builds artifact argv without js-app flags', () => {
-    expect(buildReaArgs('artifact', '/x/f.bin').args).toEqual(['inspect-artifact', '/x/f.bin', '--format', 'json']);
-  });
-  it('compare never builds a single argv', () => expect(buildReaArgs('compare', '/x').ok).toBe(false));
 });
 
 describe('authorize', () => {

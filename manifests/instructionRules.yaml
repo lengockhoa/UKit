@@ -38,7 +38,7 @@ rules:
     kind: supporting
     statement: >-
       Optimize total cost to correct completion: investigate before planning
-      only when the value gate says so (`ukit rea decide`), reuse verified
+      only when the value gate says so (`ukit intel decide`), reuse verified
       knowledge first, and add no overhead to ordinary tasks.
     marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
   - id: CLS-01

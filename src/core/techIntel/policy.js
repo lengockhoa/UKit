@@ -1,8 +1,7 @@
-// policy.js — positive allowlist of REA operations. Anything else is denied.
+// policy.js — positive allowlist of Lean Intelligence operations. Anything else is denied.
 export const OPS = Object.freeze({
-  'js-app': { rea: 'analyze-javascript-application', targetKind: 'dir-or-asar' },
-  artifact: { rea: 'inspect-artifact', targetKind: 'file' },
-  compare: { rea: null, targetKind: 'two-dir-or-asar' }, // two js-app runs diffed by UKit
+  recon: { targetKind: 'any' },
+  compare: { targetKind: 'two' }, // two recons diffed by UKit
 });
 
 export const DEPTHS = new Set(['standard']);
@@ -21,22 +20,9 @@ export function checkTargetArg(arg) {
   return { ok: true };
 }
 
-export function effectiveParams(config = {}) {
+export function effectiveParams(config = {}, finds = []) {
   return {
-    maxHeapMb: Number(config.maxHeapMb) || 768,
-    analysisTimeoutMs: Math.max(1000, (Number(config.timeoutMs) || 120000) - 5000),
+    maxOutputBytes: Number(config.maxOutputBytes) || 6144,
+    finds: [...finds].map(String).sort(),
   };
-}
-
-/** Build the REA argv for a single-target operation (never includes the provider path). */
-export function buildReaArgs(op, targetAbs, config = {}) {
-  const chk = checkOperation(op);
-  if (!chk.ok) return chk;
-  if (op === 'compare') return { ok: false, code: 'denied:operation' };
-  const t = checkTargetArg(targetAbs);
-  if (!t.ok) return t;
-  const p = effectiveParams(config);
-  const args = [chk.spec.rea, targetAbs, '--format', 'json'];
-  if (op === 'js-app') args.push('--max-heap-mb', String(p.maxHeapMb), '--analysis-timeout-ms', String(p.analysisTimeoutMs));
-  return { ok: true, args, params: p };
 }

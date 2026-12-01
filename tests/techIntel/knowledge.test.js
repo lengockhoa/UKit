@@ -11,25 +11,25 @@ const mk = async () => { const d = await tmp(); dirs.push(d); return d; };
 afterEach(async () => { while (dirs.length) await fs.rm(dirs.pop(), { recursive: true, force: true }); });
 
 const env = (digest = 'd1') => buildEnvelope({
-  runId: 'r1', op: 'js-app', target: { relPath: 'dist', digest, kind: 'directory' }, result: { normalized_result: { x: 1 } },
-  provider: { reaVersion: '6.7.0', profileId: 'p1' }, cacheHit: false,
+  runId: 'r1', target: { relPath: 'dist', digest, kind: 'directory' }, result: { targetType: 'directory', observations: [{ type: 'observation', kind: 'package', text: 'x@1', cite: 'package.json' }], sections: [], unknowns: [] },
+  provider: { id: 'lean', version: '1.0.0' }, cacheHit: false,
 });
 
 describe('tech-intel knowledge', () => {
-  it('promote then find by relPath+digest+profile', async () => {
+  it('promote then find by relPath+digest', async () => {
     const proj = await mk(), home = await mk(); const e = env(); await writeEnvelope(proj, e);
     const r = await promoteClaim(proj, e, 'bundle uses express', { homeDir: home });
     expect(r.ok).toBe(true);
-    const k = await findKnowledge(proj, { relPath: 'dist', digest: 'd1', profileId: e.provider.profileId });
+    const k = await findKnowledge(proj, { relPath: 'dist', digest: 'd1' });
     expect(k.hit).toBe(true);
   });
   it('different digest is not a hit and is reported stale; markStale retires it', async () => {
     const proj = await mk(), home = await mk(); const e = env(); await writeEnvelope(proj, e);
     await promoteClaim(proj, e, 'claim', { homeDir: home });
-    const k = await findKnowledge(proj, { relPath: 'dist', digest: 'd2', profileId: e.provider.profileId });
+    const k = await findKnowledge(proj, { relPath: 'dist', digest: 'd2' });
     expect(k.hit).toBe(false); expect(k.stale.length).toBe(1);
     await markStale(proj, k.stale, { homeDir: home });
-    expect((await findKnowledge(proj, { relPath: 'dist', digest: 'd2', profileId: e.provider.profileId })).stale.length).toBe(0);
+    expect((await findKnowledge(proj, { relPath: 'dist', digest: 'd2' })).stale.length).toBe(0);
   });
   it('empty claim is refused without throwing', async () => {
     const r = await promoteClaim(await mk(), env(), '   ');
@@ -54,7 +54,7 @@ describe('tech-intel knowledge', () => {
     expect(r.ok === true || r.code === 'knowledge-unavailable').toBe(true);
   });
   it('findKnowledge on an empty project is a clean miss', async () => {
-    expect((await findKnowledge(await mk(), { relPath: 'a', digest: 'x', profileId: 'p' })).hit).toBe(false);
+    expect((await findKnowledge(await mk(), { relPath: 'a', digest: 'x' })).hit).toBe(false);
   });
   it('writeBrief writes an untrusted-bannered file', async () => {
     const proj = await mk(); const file = await writeBrief(proj, env(), { claim: 'c' });

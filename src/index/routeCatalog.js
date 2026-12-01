@@ -289,10 +289,10 @@ export const ROUTE_CATALOG = [
     id: 'technical-intelligence',
     path: '.claude/skills/technical-intelligence/SKILL.md',
     order: 20.5,
-    // Discovery only: dropped from routing unless techIntel.autoRoute === true in .ukit/storage/config.json.
+    // Dropped from routing only when techIntel.autoRoute is explicitly false in .ukit/storage/config.json (default on).
     requiresConfig: 'techIntel.autoRoute',
     signals: [
-      { type: 'prompt', regex: /\b(reverse[- ]engineer|how does this app work|compare behaviou?r between versions|built package|minified bundle|asar)\b|phân tích package đã build|tìm nguyên nhân thật sự/i, score: 5 },
+      { type: 'prompt', regex: /\b(reverse[- ]engineer\w*|decompil\w+|disassembl\w+|asar|minified|compiled binary|built (?:package|bundle|artifact)|shipped (?:bundle|artifact|binary)|dependency internals|compare (?:two |the )?(?:builds|versions)|(?:new|latest|newer) version (?:changed?|changes|broke|breaks) (?:the )?behaviou?r|behaves? differently (?:than|from) (?:the )?docs|how (?:does|do) (?:this|the) (?:app|package|binary|library|dependency|bundle) (?:really|actually|truly) work)\b|(?:thực sự|thật sự|thuc su|that su) (?:hoạt động|hoat dong)|phân tích (?:package|bundle|file|app|binary) (?:đã )?build|(?:khác|khac) (?:với|voi) (?:tài liệu|tai lieu|docs)|(?:phiên bản|phien ban) mới (?:đổi|thay đổi|doi|thay doi) (?:hành vi|hanh vi)|so sánh (?:hai|2) (?:bản )?build|tìm nguyên nhân thật sự/i, score: 5 },
       { type: 'file', regex: /\.asar(?:\.unpacked)?(?:\/|$)|(?:^|\/)(?:dist|build)\/[^/]+\.(?:min\.)?js$/i, score: 3 },
     ],
   },

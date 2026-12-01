@@ -22,41 +22,24 @@ export function safeText(value, max = 160) {
   return JSON.stringify(s);
 }
 
-/** Typed observations derived from normalized REA output. Only direct facts are `observation`. */
-export function extractObservations(normalized, { maxItems = 40 } = {}) {
-  const out = [];
-  const n = normalized ?? {};
-  if (n.statistics && typeof n.statistics === 'object') {
-    for (const [k, v] of Object.entries(n.statistics)) {
-      if (typeof v === 'number') out.push({ type: 'observation', kind: 'statistic', name: k, value: v });
-    }
-  }
-  const nodes = n.graph?.nodes ?? [];
-  const edges = n.graph?.edges ?? [];
-  out.push({ type: 'observation', kind: 'graph-size', nodes: nodes.length, edges: edges.length });
-  const byRel = {};
-  for (const e of edges) byRel[e.relation] = (byRel[e.relation] ?? 0) + 1;
-  for (const [relation, count] of Object.entries(byRel)) out.push({ type: 'observation', kind: 'edge-relation', relation: String(relation), count });
-  for (const node of nodes) {
-    for (const o of node.observations ?? []) {
-      const p = o.properties ?? {};
-      if (p.semantic_role === 'export-binding' && p.module_path) {
-        out.push({ type: o.evidence?.state === 'inferred' ? 'inference' : 'observation', kind: 'export', module: p.module_path, name: p.exported_name ?? null });
-      }
-    }
-  }
-  return out.slice(0, maxItems);
+/** Redact + strip + cap WITHOUT quoting (for stored observation text; render quotes on output). */
+export function cleanText(value, max = 160) {
+  let s = redactText(String(value ?? '')).text;
+  s = s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.length > max ? `${s.slice(0, max)}...` : s;
 }
 
 export function buildEnvelope({ evidenceId = newEvidenceId(), runId, taskId = 'manual', sessionId = 'manual', projectId = null, question = '', gap = '', target, provider, resultKey, result, cacheHit = false, resources = {}, hypotheses = [] }) {
-  const norm = result?.normalized_result ?? {};
-  const observations = [...extractObservations(norm), ...hypotheses.map((h) => ({ type: 'hypothesis', text: String(h) }))];
-  const limitations = [...new Set([...(result?.limitations ?? []), ...(norm.limitations ?? [])])].slice(0, 12);
+  const prebuilt = (result?.observations ?? []).map((o) => ({ ...o }));
+  const sections = (result?.sections ?? []).map((s) => ({ name: String(s.name), lines: (s.lines ?? []).map(String) }));
+  const observations = [...prebuilt, ...hypotheses.map((h) => ({ type: 'hypothesis', text: String(h) }))];
+  const limitations = [...new Set(result?.unknowns ?? [])].slice(0, 20);
   const env = {
     schema: EVIDENCE_SCHEMA, evidenceId, runId, taskId, sessionId, projectId,
     question: String(question).slice(0, 500), gap: String(gap).slice(0, 500),
-    target, provider, resultKey, observations, limitations,
-    confidence: { level: result?.confidence ?? 'unknown', basis: 'rea-reported' },
+    target, provider, resultKey, observations, sections, limitations,
+    targetType: result?.targetType ?? 'unknown', tools: result?.tools ?? [], inventory: result?.inventory ?? null,
+    confidence: { level: observations.some((o) => o.type === 'observation') ? 'medium' : 'low', basis: 'lean-static' },
     verification: 'unverified', classification: 'untrusted-target-derived', authorization: 'static-read-only',
     resources, cacheHit, createdAt: new Date().toISOString(),
   };
@@ -65,13 +48,9 @@ export function buildEnvelope({ evidenceId = newEvidenceId(), runId, taskId = 'm
 }
 
 function renderObservation(o) {
-  switch (o.kind) {
-    case 'statistic': return `${o.type}: stat ${safeText(o.name, 60)} = ${o.value}`;
-    case 'graph-size': return `${o.type}: graph nodes=${o.nodes} edges=${o.edges}`;
-    case 'edge-relation': return `${o.type}: edges ${safeText(o.relation, 60)} x${o.count}`;
-    case 'export': return `${o.type}: export ${safeText(o.module, 120)} :: ${safeText(o.name, 80)}`;
-    default: return o.type === 'hypothesis' ? `hypothesis: ${safeText(o.text, 200)}` : `${o.type}: ${safeText(JSON.stringify(o), 200)}`;
-  }
+  if (o.type === 'hypothesis') return `hypothesis: ${safeText(o.text, 200)}`;
+  if (o.kind === 'diff') return `${o.type}: diff ${o.change} ${safeText(o.item, 200)}`;
+  return `${o.type}: ${o.kind ?? 'fact'} ${safeText(o.text, 300)}${o.cite ? ` [${safeText(o.cite, 80)}]` : ''}`;
 }
 
 /**
@@ -83,7 +62,7 @@ export function projectForModel(envelope, { section, claim } = {}) {
   const lines = [UNTRUSTED_BANNER];
   lines.push(`evidence ${e.evidenceId} (${e.schema}) verification=${e.verification ?? 'unverified'} confidence=${e.confidence?.level ?? 'unknown'}`);
   if (e.target) lines.push(`target ${safeText(e.target.relPath, 200)} digest=${String(e.target.digest ?? '').slice(0, 16)}`);
-  if (e.provider) lines.push(`provider rea ${safeText(e.provider.reaVersion, 20)} profile=${String(e.provider.profileId ?? '').slice(0, 8)} op=${safeText(e.provider.op, 30)}`);
+  if (e.provider) lines.push(`provider ${safeText(e.provider.id ?? 'lean', 20)} ${safeText(e.provider.version, 20)} op=${safeText(e.provider.op, 30)} type=${safeText(e.targetType, 20)}`);
   if (!section || section === 'observations') {
     let obs = e.observations ?? [];
     if (claim) {
@@ -95,6 +74,12 @@ export function projectForModel(envelope, { section, claim } = {}) {
     lines.push(`observations (${obs.length}):`);
     for (const o of obs) lines.push(`- ${renderObservation(o)}`);
   }
+  if (!section || section === 'sections') {
+    for (const sec of e.sections ?? []) {
+      lines.push(`section ${safeText(sec.name, 40)}:`);
+      for (const l of sec.lines) lines.push(`  ${safeText(l, 240)}`);
+    }
+  }
   if (!section || section === 'limitations') {
     lines.push('limitations:');
     for (const l of e.limitations ?? []) lines.push(`- ${safeText(l, 200)}`);
@@ -102,7 +87,7 @@ export function projectForModel(envelope, { section, claim } = {}) {
   let text = lines.join('\n');
   text = capPromptInjection(text, MODEL_CAP_BYTES);
   if (Buffer.byteLength(text) > MODEL_CAP_BYTES) {
-    text = `${Buffer.from(text).subarray(0, MODEL_CAP_BYTES - 80).toString('utf8')}\n[truncated: use \`ukit rea evidence show ${e.evidenceId} --section observations\`]`;
+    text = `${Buffer.from(text).subarray(0, MODEL_CAP_BYTES - 80).toString('utf8')}\n[truncated: use \`ukit intel evidence ${e.evidenceId} --section observations\`]`;
   }
   return text;
 }
@@ -118,18 +103,20 @@ export function projectJson(envelope, opts) {
   };
 }
 
-/** Diff two normalized js-app results (UKit-derived => `inference`). */
-export function diffNormalized(a, b) {
+/** Diff two lean results by inventory (UKit-derived => `inference`). */
+export function diffInventory(a, b) {
   const sig = (r) => {
     const set = new Set();
-    for (const o of extractObservations(r?.normalized_result, { maxItems: 100000 })) {
-      if (o.kind === 'export') set.add(`export:${o.module}:${o.name}`);
-      if (o.kind === 'edge-relation') set.add(`edge:${o.relation}:${o.count}`);
-    }
+    const inv = r?.inventory ?? {};
+    for (const x of inv.exports ?? []) set.add(`export:${x}`);
+    for (const x of inv.channels ?? []) set.add(`channel:${x}`);
+    for (const x of inv.deps ?? []) set.add(`dep:${x}`);
+    for (const x of inv.files ?? []) set.add(`file:${x}`);
     return set;
   };
   const A = sig(a); const B = sig(b);
   const added = [...B].filter((x) => !A.has(x)).sort();
   const removed = [...A].filter((x) => !B.has(x)).sort();
-  return { added, removed, observations: [...added.map((x) => ({ type: 'inference', kind: 'diff', change: 'added', item: x })), ...removed.map((x) => ({ type: 'inference', kind: 'diff', change: 'removed', item: x }))] };
+  const cap = (arr) => arr.slice(0, 60);
+  return { added, removed, observations: [...cap(added).map((x) => ({ type: 'inference', kind: 'diff', change: 'added', item: x })), ...cap(removed).map((x) => ({ type: 'inference', kind: 'diff', change: 'removed', item: x }))] };
 }

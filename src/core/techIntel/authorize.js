@@ -1,4 +1,4 @@
-// authorize.js — where may REA read? Project root by default; wider only via USER-level config
+// authorize.js — where may recon read? Project root by default; wider only via USER-level config
 // (~/.ukit/config.json techIntel.allowedRoots). Project config can never widen scope.
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -43,7 +43,7 @@ export async function authorizeTarget({ projectRoot, target, homeDir = os.homedi
   return { ok: true, real, root, rel: path.relative(realProject, real) || '.', insideProject: root === realProject };
 }
 
-/** `ukit rea allow <path>`: TTY-only, refused under agent env markers. */
+/** `ukit intel allow <path>`: TTY-only, refused under agent env markers. */
 export async function allowRoot(targetPath, { homeDir = os.homedir(), env = process.env, isTTY = Boolean(process.stdin.isTTY && process.stdout.isTTY) } = {}) {
   if (isAgentEnv(env)) return { ok: false, code: 'denied:agent-env', detail: 'allow is refused inside an agent session' };
   if (!isTTY) return { ok: false, code: 'denied:not-tty', detail: 'allow requires an interactive terminal' };

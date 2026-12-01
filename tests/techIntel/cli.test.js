@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { makeApp, makeFakeProvider, tmp } from './helpers.js';
+import { makeApp, tmp } from './helpers.js';
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'bin', 'ukit');
 const dirs = [];
@@ -16,54 +16,60 @@ function ukit(cwd, home, args) {
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 const json = (s) => JSON.parse(s.slice(s.indexOf('{')));
+const APP = { 'index.js': "ipcMain.handle('app:open', () => 1);\n", 'package.json': '{"name":"x","main":"index.js"}' };
 
-describe('ukit rea CLI', () => {
-  it('status with no provider: warn, exit 0, cause + fix', async () => {
-    const r = ukit(await mk(), await mk(), ['rea', 'status', '--json']);
+describe('ukit intel CLI', () => {
+  it('status is ok with no setup, zero install', async () => {
+    const r = ukit(await mk(), await mk(), ['intel', 'status', '--json']);
     expect(r.code).toBe(0); const j = json(r.out);
-    expect(j.status).toBe('warn'); expect(JSON.stringify(j)).toContain('provider-missing');
+    expect(j.status).toBe('ok'); expect(j.provider).toBe('lean'); expect(j.tools).toBeTypeOf('object');
   });
-  it('analyze without provider: skipped, exit 0, never downloads', async () => {
-    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'dist'));
-    const r = ukit(proj, home, ['rea', 'analyze', 'dist', '--json', '--force-static']);
-    expect(r.code).toBe(0); const j = json(r.out);
-    expect(j.status).toBe('skipped'); expect(j.code).toBe('provider-missing'); expect(j.fix).toBeTruthy();
-    await expect(fs.access(path.join(home, '.ukit', 'providers', 'rea', 'active.json'))).rejects.toThrow();
+  it('recon completes and prints bannered evidence', async () => {
+    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'dist'), APP);
+    const r = ukit(proj, home, ['intel', 'recon', 'dist', '--force-static', '--find', 'app:open']);
+    expect(r.code).toBe(0); expect(r.out).toContain('UNTRUSTED'); expect(r.out).toContain('app:open');
+  });
+  it('recon --json returns completed with evidence id', async () => {
+    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'dist'), APP);
+    const j = json(ukit(proj, home, ['intel', 'recon', 'dist', '--json', '--force-static']).out);
+    expect(j.status).toBe('completed'); expect(j.evidenceId).toMatch(/^ev_/);
+  });
+  it('decide returns source-first for plain source and recon for bundles', async () => {
+    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'lib'), APP); await makeApp(path.join(proj, 'dist'), APP);
+    expect(json(ukit(proj, home, ['intel', 'decide', 'lib', '--gap', 'g', '--json']).out).action).toBe('source-first');
+    expect(json(ukit(proj, home, ['intel', 'decide', 'dist', '--gap', 'g', '--json']).out).action).toBe('recon');
+  });
+  it('compare + evidence + brief round trip', async () => {
+    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'a'), APP); await makeApp(path.join(proj, 'b'), { ...APP, 'extra.js': 'x' });
+    const j = json(ukit(proj, home, ['intel', 'compare', 'a', 'b', '--json', '--force-static']).out);
+    expect(j.status).toBe('completed');
+    expect(ukit(proj, home, ['intel', 'evidence', j.evidenceId]).out).toContain('diff added');
+    expect((await fs.readFile(ukit(proj, home, ['intel', 'brief', j.evidenceId]).out.trim(), 'utf8'))).toContain('UNTRUSTED');
   });
   it('--strict turns a skip into exit 3', async () => {
-    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'dist'));
-    expect(ukit(proj, home, ['rea', 'analyze', 'dist', '--json', '--force-static', '--strict']).code).toBe(3);
+    expect(ukit(await mk(), await mk(), ['intel', 'recon', '/etc', '--json', '--strict']).code).toBe(3);
   });
-  it('analyze with a fake provider completes and prints evidence', async () => {
-    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'dist'));
-    const { cannedScript } = await import('./helpers.js'); await makeFakeProvider(home, cannedScript());
-    const r = ukit(proj, home, ['rea', 'analyze', 'dist', '--json', '--force-static']);
-    expect(r.code).toBe(0); expect(json(r.out).status).toBe('completed');
-  });
-  it('analyze outside the project is denied, exit 0', async () => {
-    const r = ukit(await mk(), await mk(), ['rea', 'analyze', '/etc', '--json']);
+  it('outside project is denied, exit 0', async () => {
+    const r = ukit(await mk(), await mk(), ['intel', 'recon', '/etc', '--json']);
     expect(r.code).toBe(0); expect(json(r.out).code).toBe('denied:outside-allowed-roots');
   });
-  it('disable then analyze reports disabled', async () => {
-    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'dist'));
-    ukit(proj, home, ['rea', 'disable']);
-    expect(json(ukit(proj, home, ['rea', 'analyze', 'dist', '--json']).out).code).toBe('disabled');
+  it('disable then recon reports disabled; enable restores', async () => {
+    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'dist'), APP);
+    ukit(proj, home, ['intel', 'disable']);
+    expect(json(ukit(proj, home, ['intel', 'recon', 'dist', '--json']).out).code).toBe('disabled');
+    ukit(proj, home, ['intel', 'enable']);
+    expect(json(ukit(proj, home, ['intel', 'recon', 'dist', '--json', '--force-static']).out).status).toBe('completed');
   });
-  it('unknown subcommand does not crash with a stack trace', async () => {
-    const r = ukit(await mk(), await mk(), ['rea', 'bogus']);
-    expect(r.err).not.toMatch(/\n\s+at /);
+  it('unknown subcommand does not crash with a stack trace; rea is gone', async () => {
+    expect(ukit(await mk(), await mk(), ['intel', 'bogus']).err).not.toMatch(/\n\s+at /);
+    expect(ukit(await mk(), await mk(), ['rea', 'status']).out).not.toContain('lean');
   });
   it('allow refuses without a TTY / under agent env', async () => {
-    const proj = await mk(), home = await mk();
-    const r = ukit(proj, home, ['rea', 'allow', proj]);
-    expect(r.code).not.toBe(0);
+    const proj = await mk(); expect(ukit(proj, await mk(), ['intel', 'allow', proj]).code).not.toBe(0);
   });
-});
-
-describe('node floor', () => {
-  it('warn-skips under unsupported Node (no auto-upgrade)', async () => {
-    const { resolveRea } = await import('../../src/core/techIntel/provider.js');
-    const r = await resolveRea({ homeDir: await mk(), nodeVersion: '20.18.3' });
-    expect(r.ok).toBe(false); expect(r.code).toBe('node-unsupported');
+  it('cache status reports entries', async () => {
+    const proj = await mk(), home = await mk(); await makeApp(path.join(proj, 'dist'), APP);
+    ukit(proj, home, ['intel', 'recon', 'dist', '--force-static']);
+    expect(json(ukit(proj, home, ['intel', 'cache']).out).entries).toBe(1);
   });
 });

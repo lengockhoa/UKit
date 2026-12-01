@@ -2,6 +2,20 @@
 
 All notable changes to UKit are documented here.
 
+## 3.7.0 - 2026-12-01
+
+Lean Intelligence replaces the Full REA engine. 3.6.1 was never published; its Sol changes ship here.
+
+- **Full REA removed.** UKit no longer installs, syncs, downloads or runs `rea-agents`: the managed provider, lock profile, self-test fixture, `ukit rea` command, install/update sync, `--no-rea`/`UKIT_SKIP_REA`, the REA upstream release check and the direct-REA hook rule are gone. No MCP server was ever registered by UKit.
+- **Lean Intelligence (`ukit intel`).** Bounded, read-only recon in pure Node, with optional trusted system tools (absolute system paths only, never PATH/project): directories (incl. hidden `.webpack`/`.vite` bundles), `.asar` read in memory (no extraction, traversal rejected), Go build info, Mach-O/ELF/PE, wasm, SQLite (read-only, immutable), zip/apk/jar, Hermes, minified JS. Subcommands: `status`, `decide`, `recon`, `compare`, `evidence`, `brief`, `promote`, `runs`, `cache`, `allow`, `enable`, `disable`. Zero install.
+- **Reused, not rebuilt.** Authorization roots, admission bounds, owner STOP, job lock, digest-keyed cache, the evidence envelope (6 KB untrusted-banner projection, redaction) and the knowledge/promote path now serve the lean provider.
+- **Automatic routing on by default** (`techIntel.autoRoute`, default true) with tighter EN/VN triggers for built/minified/compiled artifacts; ordinary coding prompts do not route there.
+- **Skill rewritten** from aicodeking/leanrea@09ba4aa (MIT, attribution and licence shipped): L0 source/knowledge → L1 `ukit intel recon` → at most 1–2 capped slices; runtime/attach/network capture only with owner authorization; no npx/brew/rm examples.
+- **Legacy cleanup.** `ukit install`/`ukit update` remove the 3.6.x provider at `~/.ukit/providers/rea` — only when UKit's own marker files are present, never through a symlink, non-fatal.
+- **Sol advisor is opt-in by uncertainty.** The core rule now says the default is not to call Sol. Call it only on real uncertainty: an unclear request, a non-obvious decision, a risky change, a twice-failed debugging attempt, or before claiming a risky task complete. Small or clear tasks never call it.
+- **No automatic Sol nudges.** The per-prompt router hint suggesting a Sol advisor call is now opt-in (`solReview.advisor.autoHint`, default off). Sol is used when the owner asks (`/ukit:sol-review` or plain words).
+- **Sol out of quota never stalls work.** When the `/ukit:sol-review` reviewer is unavailable (quota/rate limit, auth, timeout, connection), the phase is marked degraded — never approved — and the edit/completion gates stop waiting on it. The agent continues with its own verification and reports the gap. A later successful review clears the marker.
+
 ## 3.6.0 - 2026-12-01
 
 Technical Intelligence layer: evidence-backed analysis of shipped artifacts through a managed REA provider.

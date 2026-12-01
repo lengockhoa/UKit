@@ -270,11 +270,11 @@ describe('concurrency (9)', () => {
 describe('reviewer failure cap (10)', () => {
   it('three consecutive failures on an unchanged key stop spawning; a change or success resets', async () => {
     script({ __exit: true }, { __exit: true }, { __exit: true });
-    for (let i = 0; i < 3; i++) expect((await plan('p1')).status).toBe('failed');
+    for (let i = 0; i < 3; i++) expect((await plan('p1')).status).toBe('unavailable');
     expect(calls()).toBe(3);
     expect(task().review.plan.failStreak).toBe(3);
     const r = await plan('p1');
-    expect(r.status).toBe('failed'); expect(r.reason).toMatch(/^reviewer-unavailable: 3 consecutive failures/);
+    expect(r.status).toBe('unavailable'); expect(r.reason).toMatch(/^reviewer-unavailable: 3 consecutive failures/);
     expect(calls()).toBe(3);
     expect(task().review.plan.rounds).toBe(0);
     script({ __exit: true }, { __exit: true }, { __exit: true }, V('ĐỒNG Ý'));

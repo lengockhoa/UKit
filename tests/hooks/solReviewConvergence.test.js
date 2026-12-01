@@ -280,11 +280,11 @@ describe('guards', () => {
     expect(sol.validateVerdict('final', V('ĐẠT', [F()]))).toBe(true);
   });
 
-  it('quota failure is failed, not approval', async () => {
+  it('quota failure is unavailable (degraded pass), never approval', async () => {
     script({ __exit: 1 });
     const r = await plan('p1');
-    expect(r.status).toBe('failed');
-    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
+    expect(r.status).toBe('unavailable');
+    expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true); expect(task().plan.verdict).not.toBe('ĐỒNG Ý');
   });
 
   it('owner STOP cancels a running round', async () => {

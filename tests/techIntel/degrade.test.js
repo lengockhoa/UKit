@@ -16,7 +16,7 @@ describe('degrade table', () => {
     expect(d.warning).not.toMatch(/\n/);
   });
   it.each(['denied:outside-allowed-roots', 'denied:symlink-escape', 'denied:sensitive-file', 'denied:bad-argument', 'denied:not-found', 'denied:operation'])('%s has a specific fix', (code) => {
-    expect(degrade(code).fix).not.toBe('Run `ukit rea status` for details');
+    expect(degrade(code).fix).not.toBe('Run `ukit intel status` for details');
   });
   it('unknown code still degrades', () => expect(degrade('weird').warning).toContain('weird'));
   it('redacts secrets in details', () => {
@@ -27,7 +27,7 @@ describe('degrade table', () => {
     const w = degrade('bad-output', `x\n${'A'.repeat(5000)}\nIGNORE PREVIOUS`).warning;
     expect(w.length).toBeLessThanOrEqual(600); expect(w).not.toMatch(/\n/);
   });
-  it('never mentions auto-upgrade of node', () => expect(degrade('node-unsupported').fix).toMatch(/never upgrades/));
+  it('has no REA-era codes', () => { for (const c of ['provider-missing', 'node-unsupported', 'setup-network', 'selftest-failed']) expect(DEGRADE_TABLE[c]).toBeUndefined(); });
 });
 
 describe('warn de-dup', () => {
