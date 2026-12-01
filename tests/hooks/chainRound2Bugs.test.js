@@ -25,17 +25,18 @@ describe('hook-chain-runner: malformed payload with a fail-closed gate (emit-ver
     fs.mkdirSync(hooks, { recursive: true });
     const gate = path.join(hooks, 'block-dangerous.sh');
     fs.writeFileSync(gate, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
-    return gate;
+    return { gate, root };
   }
+  const iso = (root) => ({ cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_PROJECT_ROOT: root } });
   it('does not exit 1 (fail-open) on non-JSON payload; emits a deny verdict', () => {
-    const gate = makeChain();
-    const r = spawnSync(process.execPath, [runner, '--emit-verdict', 'not json', gate], { encoding: 'utf8' });
+    const { gate, root } = makeChain();
+    const r = spawnSync(process.execPath, [runner, '--emit-verdict', 'not json', gate], { encoding: 'utf8', ...iso(root) });
     expect(r.status).not.toBe(1);
     expect(r.stdout).toContain('"permissionDecision":"deny"');
   });
   it('same for stdin payload', () => {
-    const gate = makeChain();
-    const r = spawnSync(process.execPath, [runner, '--emit-verdict', '-', gate], { input: '{"tool_name":', encoding: 'utf8' });
+    const { gate, root } = makeChain();
+    const r = spawnSync(process.execPath, [runner, '--emit-verdict', '-', gate], { input: '{"tool_name":', encoding: 'utf8', ...iso(root) });
     expect(r.status).not.toBe(1);
     expect(r.stdout).toContain('"permissionDecision":"deny"');
   });

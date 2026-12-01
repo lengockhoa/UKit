@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 3.7.5 - 2026-12-01
+
+Three bug-hunt rounds: 62 concrete bugs, each reproduced by a test that fails on 3.7.4 and passes now. No test was removed or weakened.
+
+- **Round 1 (22).** Guard: `block-dangerous` caught `git clean` flag clusters/`--force`, `git push` `-f`/`--force*` after the remote and `+refspec`, `git checkout -- .`, quoted rm targets. Tech intel: symlinked `.asar.unpacked` denied, allowRoot refuses home ancestors, PE/fat Mach-O header slice, partial results not cached. Sol advisor: literal pathspec, realpath `--file` checks, word-bounded HTTP status, error-line reason. Install/update: UTF-8 BOM in gitignore/settings/config merge, snapshot restore reads the failed ledger first, `..`-prefixed names no longer treated as escapes. Runtime: `test-batches run` with an empty inventory is INCOMPLETE (was PASS), transcript-tail boundary, digit-separator token counts, watchdog date compare.
+- **Round 2 (21).** Lowercase digests in the sensitive-value scanner; delegation-gate tokenizer handles `sed ''` and `<`/`<<`/`<<<` redirects; safe-patch line numbers on CR/CRLF; task-budget validator counts aligned `|:---|` separators (src + runtime twin); surrogate-safe truncation (compact, output, review verdict, state packet, gateway probe); `ukit feedback` keeps every word; memory recall NFC normalisation, whole-word decision categories, sibling-dir episode rewrite, one corrupt validity anchor no longer disables the rest; triage no longer reads "trace" as "race"; "no errors" outcomes are not failed fix-loop rounds; Windows `\\` test paths; `resolve-context` flags; hook chain denies malformed payloads under fail-closed scripts (was exit 1 = fail open); `dùng`/`Đừng` negation; block-breaker count scoped per task; orphaned staged payload cleanup.
+- **Round 3 (19).** `refresh-index`/`triage`/`build-index`/`impact-context` no longer take the next `--flag` as a value; topic slugs no longer collide (`src/a-b` vs `src/a/b`), old pages are migrated with their agent notes; renderer keeps CRLF/trailing space on `##` headings; manifest rejects Windows-absolute paths on any host; empty `workspaces.packages` is not a monorepo; omp stall snapshot skips `null` JSON lines; codeintel last-word truncation and `constructor` file counts; observability drop totals ignore NaN/negatives and timestamps normalise to UTC; mission journal redacts `DB_PASSWORD=`/`"token":` values, Windows path overlap, `..` mission id, re-accepted decisions; handoff `Phase:`/`Paused:`/RUN cursor empty fields no longer swallow the next line, `Phase: done (note)` is terminal; publish guard version match is whole-token (`2.3.1` ≠ `2.3.10`); `run-core-batch` runs from paths with spaces/symlinks.
+
 ## 3.7.4 - 2026-12-01
 
 Sol review is now a mutual-learning exchange; the primary agent always makes the final decision and the owner is never asked to break a tie.
