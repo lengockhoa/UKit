@@ -618,7 +618,11 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     backupPaths.push(importantPlan.backupPath); // existing byte-identical backup
   }
 
-  if (ompConfigRewrite !== null) {
+  // The rewrite is not part of safeEntries, so it needs its own symlinked-parent guard:
+  // a linked .omp would otherwise redirect the write outside the project.
+  if (ompConfigRewrite !== null && await hasSymlinkedParent(projectRoot, ompConfigAbs)) {
+    console.warn('[UKit] Refusing to rewrite .omp/config.yml: a parent directory is a symlink.');
+  } else if (ompConfigRewrite !== null) {
     await fs.writeFile(ompConfigAbs, ompConfigRewrite, 'utf8');
   }
 

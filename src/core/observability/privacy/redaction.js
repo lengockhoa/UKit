@@ -36,7 +36,7 @@ export const REDACTION_RULES = [
   // KEY=value assignments for well-known secret names (.env content)
   {
     tag: 'secret',
-    re: /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*[^\s"']+/g,
+    re: /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
   },
   // absolute POSIX paths (two or more segments)
   { tag: 'path', re: /\/(?:[\w.@+-]+)(?:\/[\w.@+-]+)+/g },

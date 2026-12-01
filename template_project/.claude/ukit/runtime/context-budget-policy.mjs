@@ -242,6 +242,7 @@ export function checkDispatch(plan, taskId) {
 export function applySubtaskStatus(plan, taskId, status) {
   const { done, running } = planProgress(plan);
   running.delete(taskId);
+  done.delete(taskId); // 'pending' (failed -> retryable) and 'running' must leave `done`
   if (status === 'done') done.add(taskId);
   if (status === 'running') running.add(taskId);
   return { ...plan, done: [...done], running: [...running] };

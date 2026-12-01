@@ -54,7 +54,8 @@ export function selfImproveDue(projectRoot, now = Date.now()) {
   if (config?.learning?.selfImprove?.enabled === false) return false;
   const stamp = readJson(path.join(projectRoot, '.ukit', 'storage', 'learning', 'self-improve.json'));
   const lastRunAt = Date.parse(stamp?.lastRunAt ?? '');
-  return !(Number.isFinite(lastRunAt) && now - lastRunAt < MIN_INTERVAL_MS);
+  // A stamp in the future (clock skew/rewind) is not evidence of a recent run.
+  return !(Number.isFinite(lastRunAt) && now - lastRunAt >= 0 && now - lastRunAt < MIN_INTERVAL_MS);
 }
 
 // Returns true when a pass was launched.

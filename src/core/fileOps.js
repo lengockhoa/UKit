@@ -18,7 +18,7 @@ export async function pathExists(targetPath) {
 export async function readJsonIfExists(filePath) {
   try {
     const raw = await fs.readFile(filePath, 'utf8');
-    return JSON.parse(raw);
+    return JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch (error) {
     if (error?.code === 'ENOENT') {
       return null;
@@ -170,6 +170,14 @@ export async function writeFileAtomic(filePath, content, { fsync = false } = {})
 
   const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
+  // rename() replaces the inode, so a tighter mode on the existing file (e.g. 0600 on a
+  // settings.json holding tokens) would silently widen to the umask default. Carry it over.
+  let existingMode = null;
+  try {
+    const st = await fs.stat(filePath);
+    if (st.isFile()) existingMode = st.mode & 0o777;
+  } catch { /* new file */ }
+
   try {
     // C44: temp write, rename, and the EXDEV copy+rm fallback each retry
     // transient kernel errors (EAGAIN/EBUSY/EMFILE/ENFILE/ESTALE) — the same
@@ -179,6 +187,9 @@ export async function writeFileAtomic(filePath, content, { fsync = false } = {})
       await withTransientFsRetry(() => fs.writeFile(tempPath, content));
     } else {
       await withTransientFsRetry(() => fs.writeFile(tempPath, content, 'utf8'));
+    }
+    if (existingMode !== null) {
+      await fs.chmod(tempPath, existingMode).catch(() => {});
     }
     if (fsync) {
       // Best-effort durability: flush the tmp file to stable storage before

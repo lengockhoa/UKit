@@ -414,7 +414,8 @@ export async function checkpointPredecessorLink(projectRoot, payload = {}, promp
     if (!ledger || ledger.taskInstanceId !== previous.taskInstanceId) return null;
     const link = { predecessorTaskInstanceId: previous.taskInstanceId, predecessorSessionKey: ledger.sessionKey, workspace: projectRoot };
     const ids = new Set((ledger.receipts || []).map((r) => r?.backgroundTaskId).filter(Boolean));
-    if ([...ids].some((id) => text.includes(id))) return link;
+    const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if ([...ids].some((id) => new RegExp(`(?:^|[^A-Za-z0-9_-])${escapeRe(String(id))}(?![A-Za-z0-9_-])`).test(text))) return link;
     const head = gitOutput(['rev-parse', 'HEAD'], projectRoot);
     const prior = String(previous.routingContext?.lastExplicitUserPromptText || '');
     for (const sha of text.match(/\b[0-9a-f]{7,40}\b/g) || []) {
@@ -633,7 +634,8 @@ export function isCompletionGateContinuationText(text) {
 
 export function completionContinuationTaskId(text) {
   if (!isCompletionGateContinuationText(text)) return null;
-  return String(text).trim().match(/\[task=([^\]\s]+) contract=/)?.[1] || null;
+  // Anchor on the trailing diagnostics block: an earlier `[task=x contract=y]` inside the reason text is not the gate's own tag.
+  return String(text).trim().match(/\[task=([^\]\s]+) contract=\S+ accepted-count=\d+[^\]]*\]\s*$/)?.[1] || null;
 }
 
 // Binds a marker to the EXACT reason text the gate emitted (hash only — the
@@ -938,7 +940,14 @@ function simpleCommandVerifierKind(tokens) {
     if (t[0] && /^[({]/.test(t[0]) && !t[0].startsWith('$(')) t[0] = t[0].replace(/^[({]+/, '');
     if (!t[0]) return null;
     const head = t[0].replace(/^.*\//, '');
-    if (head === 'env') { t.shift(); while (t.length && (/^-/.test(t[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0]))) t.shift(); continue; }
+    if (head === 'env') {
+      t.shift();
+      while (t.length && (/^-/.test(t[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0]))) {
+        const flag = t.shift();
+        if (/^(?:-u|--unset|-C|--chdir|-S|--split-string)$/.test(flag) && t.length) t.shift();
+      }
+      continue;
+    }
     if (head === 'timeout') { t = dropOptions(t.slice(1), new Set(['-s', '--signal', '-k', '--kill-after'])); t.shift(); continue; }
     if (head === 'sudo') { t = dropOptions(t.slice(1), new Set(['-u', '--user', '-g', '--group'])); continue; }
     break;
@@ -950,7 +959,7 @@ function simpleCommandVerifierKind(tokens) {
   if (PM_WORDS.has(head)) {
     let r = dropOptions(rest, PM_VALUE_FLAGS);
     if (r[0] === 'workspace' && r.length > 2) r = dropOptions(r.slice(2), PM_VALUE_FLAGS);
-    if (r[0] === 'run' || r[0] === 'exec' || r[0] === 'dlx' || r[0] === 'x') r = dropOptions(r.slice(1), PM_SUBCOMMAND_VALUE_FLAGS);
+    if (r[0] === 'run' || r[0] === 'run-script' || r[0] === 'exec' || r[0] === 'dlx' || r[0] === 'x') r = dropOptions(r.slice(1), PM_SUBCOMMAND_VALUE_FLAGS);
     if (!r[0]) return null;
     return runnerWordKind(r[0]) || pmScriptKind(r[0]);
   }
@@ -1724,10 +1733,14 @@ const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls
 function isReadOnlyBashCommand(command) {
   const text = String(command || '').trim();
   if (!text || /[>`]|\$\(|<\(|\btee\b|\s-i\b|--in-place|-exec\b|-delete\b/.test(text)) return false;
-  return text.split(/&&|\|\||;|\||\n/).every((segment) => {
+  return text.split(/&&|\|\||;|\||&|\n/).every((segment) => {
     const words = segment.trim().split(/\s+/).filter(Boolean);
     while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
     if (words.length === 0) return false;
+    // An option that names an output file / sets state makes an otherwise read-only tool mutate.
+    if (words.some((w) => /^--(?:output|set)(?:=|$)/.test(w) || (words[0] === 'sort' && /^-[a-zA-Z]*o/.test(w)) || (words[0] === 'date' && /^-[a-zA-Z]*s/.test(w)))) return false;
+    // `env` only prints the environment when it wraps no command.
+    if (words[0] === 'env' && words.length > 1) return false;
     if (words[0] === 'git') return READ_ONLY_GIT.has(words.find((w, i) => i > 0 && !w.startsWith('-')) || '');
     return READ_ONLY_BASH.has(words[0]);
   });
@@ -2032,7 +2045,10 @@ function matchesRoutedCommand(command, routedCommand) {
   const receipt = terminalShellCommandUnit(command);
   const routed = String(routedCommand || '').trim();
   if (!receipt || !routed) return false;
-  return receipt === routed || receipt.startsWith(routed) || routed.startsWith(receipt);
+  // Prefix match must end on a word boundary: `yarn test` is not `yarn test:e2e`, `a.test.js` is not `a.test.js2`.
+  const extends_ = (longer, shorter) => longer === shorter || (longer.startsWith(shorter) && /\s/.test(longer[shorter.length]));
+  // A receipt SHORTER than the routed command is the broader run (`yarn vitest run` vs a routed single file) — never targeted.
+  return extends_(receipt, routed);
 }
 
 function routedVerificationCommands(routeSummary = {}) {
@@ -2852,7 +2868,8 @@ export function buildPlaybookTrace(ledger = {}, playbookId = null, priorTrace = 
   }
   const receipts = Array.isArray(ledger.receipts) ? ledger.receipts : [];
   const steps = playbookStepsFor(id);
-  const firstWriteIndex = receipts.findIndex((receipt) => receipt?.kind === 'write');
+  // A failed Edit/Write changed nothing: only a SUCCESSFUL write anchors the fix step / post-fix verification.
+  const firstWriteIndex = receipts.findIndex((receipt) => receipt?.kind === 'write' && receipt.success !== false);
   const stepEvidence = new Map();
   let loaded = false;
   let anyVerificationFailed = false;
@@ -2861,6 +2878,7 @@ export function buildPlaybookTrace(ledger = {}, playbookId = null, priorTrace = 
   receipts.forEach((receipt, index) => {
     if (!receipt || typeof receipt !== 'object') return;
     if (receipt.kind === 'source') {
+      if (receipt.success === false) return; // a failed Read/Grep located nothing
       const playbookRead = isPlaybookRead(receipt.file, id);
       if (playbookRead) loaded = true;
       const beforeWrite = firstWriteIndex === -1 || index < firstWriteIndex;
@@ -2872,6 +2890,7 @@ export function buildPlaybookTrace(ledger = {}, playbookId = null, priorTrace = 
       return;
     }
     if (receipt.kind === 'write') {
+      if (receipt.success === false) return;
       const file = boundedTraceText(receipt.file);
       if (file && !outputs.includes(file) && outputs.length < MAX_PLAYBOOK_OUTPUTS) {
         outputs.push(file);
@@ -2883,6 +2902,8 @@ export function buildPlaybookTrace(ledger = {}, playbookId = null, priorTrace = 
     }
     if (receipt.kind === 'verification') {
       const evidence = { at: receipt.ts, evidence: boundedTraceText(receipt.command) };
+      // Exit status unproven (masked wrapper / background ack): proves neither a failure nor a pass.
+      if (receipt.exitStatusUnproven === true) return;
       if (receipt.success !== true) {
         anyVerificationFailed = true;
         if ((firstWriteIndex === -1 || index < firstWriteIndex) && !stepEvidence.has('pre-fail')) {

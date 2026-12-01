@@ -255,7 +255,9 @@ async function captureInner({ projectRoot, payload = {}, harness, now = Date.now
         const text = buf.subarray(0, bytesRead).toString('utf8');
         const lastNl = text.lastIndexOf('\n');
         if (lastNl >= 0) {
-          consumed = Buffer.byteLength(text.slice(0, lastNl + 1), 'utf8');
+          // Byte position of the last newline: re-encoding the decoded text is wrong when the
+          // window starts inside a multibyte char (the partial bytes decode to U+FFFD = 3 bytes).
+          consumed = buf.subarray(0, bytesRead).lastIndexOf(0x0a) + 1;
           lines = text.slice(0, lastNl + 1).split('\n');
           if (!(await startsAtLineBoundary(handle, offset))) lines = lines.slice(1); // window began mid-line
         }

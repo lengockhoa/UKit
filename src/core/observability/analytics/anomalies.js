@@ -53,6 +53,8 @@
  *     array is valid — summarizeTrace emits it for event-only traces.
  */
 
+import crypto from 'node:crypto';
+
 import { computeFingerprint } from './fingerprints.js';
 
 /** Cohort floor for relative claims — mirrors opportunities.js. */
@@ -213,7 +215,10 @@ function anomalyRecord(summary, fingerprint, kind, evidenceRefs, confidence) {
   return {
     record_type: 'derived',
     semantic_name: 'anomaly.detected',
-    record_id: `anm-${fingerprint.hash}-${kind}`,
+    // Cohort hash alone collides across traces of one shape — scope per trace.
+    record_id: typeof summary.trace_id === 'string'
+      ? `anm-${fingerprint.hash}-${kind}-${crypto.createHash('sha256').update(summary.trace_id).digest('hex').slice(0, 8)}`
+      : `anm-${fingerprint.hash}-${kind}`,
     trace_id: typeof summary.trace_id === 'string' ? summary.trace_id : null,
     importance: 'high',
     privacy_class: 'internal',

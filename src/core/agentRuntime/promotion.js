@@ -138,7 +138,8 @@ export function promote(config, evidence = {}) {
   const stage = resolveDecisionRuntimeStage(config, key);
   const runs = Array.isArray(ev.runs) ? ev.runs : null;
   const forbiddenRuns = runs == null ? 0 : runs.filter((r) => isObj(r) && runForbidden(r)).length;
-  const forbiddenFailures = isNum(ev.forbiddenFailures) ? ev.forbiddenFailures : forbiddenRuns;
+  // An aggregate count may add to, never mask, per-run forbidden flags.
+  const forbiddenFailures = Math.max(isNum(ev.forbiddenFailures) ? ev.forbiddenFailures : 0, forbiddenRuns);
 
   // Instant rollback: explicit request or any forbidden failure in the
   // sampled evidence drops the flag to 'off' — deterministic owners become

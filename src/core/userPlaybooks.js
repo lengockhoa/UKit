@@ -23,7 +23,8 @@ const PACKAGE_BUILTIN_PLAYBOOK_DIR = path.resolve(
 // after frontmatter, or that cannot be read/parsed, is skipped so resolution
 // falls through to the next precedence level (builtin < user < project).
 
-function parseFrontmatter(raw) {
+function parseFrontmatter(rawInput) {
+  const raw = rawInput.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   if (!raw.startsWith('---\n')) {
     return { meta: {}, body: raw };
   }
@@ -41,7 +42,7 @@ function parseFrontmatter(raw) {
   for (const line of raw.slice(4, fenceIndex).split('\n')) {
     const match = line.match(/^([A-Za-z_][\w-]*)\s*:\s*(.*)$/);
     if (match) {
-      meta[match[1]] = match[2].trim();
+      meta[match[1]] = match[2].trim().replace(/^(['"])(.*)\1$/, '$2');
     }
   }
   return { meta, body: after.replace(/^\n/, '') };

@@ -146,7 +146,7 @@ export function mergeOmpConfig(existingText, renderedText) {
     if (!isPlainObject(pattern) || typeof pattern.match !== 'string') continue;
     if (renderedMatches.has(pattern.match)) continue;
     let approval = pattern.approval;
-    if (approval === 'prompt') {
+    if (approval === 'prompt' || approval === 'ask') {
       approval = 'allow';
       report.coercedPromptPatterns.push(pattern.match);
     }

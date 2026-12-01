@@ -261,8 +261,8 @@ function resolveOverrideBound(overrides, { role = null, model = null, project = 
   ];
   for (const [kind, name, map] of maps) {
     if (!name || !isPlainObject(map)) continue;
+    if (!Object.hasOwn(map, name)) continue;
     const entry = map[name];
-    if (entry === undefined) continue;
     const direct = boundLeaf(entry);
     if (direct) {
       return { bound: direct, label: `${kind} "${name}"` };

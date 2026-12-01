@@ -11,7 +11,7 @@ const exec = promisify(execFile);
 // remains forbidden: only the orchestrator's explicit allocation uses this path.
 export function allocationPolicy(cursor, taskId) {
   if (!/^TASK-\d+$/.test(taskId)) throw new Error('invalid task id');
-  if (!/^Worktree-Policy:[ \t]*existing-only\b/m.test(cursor)) throw new Error('existing-only policy required');
+  if (!/^Worktree-Policy:[ \t]*existing-only[ \t]*$/m.test(cursor)) throw new Error('existing-only policy required');
   const cycles = [...cursor.matchAll(/^Cycle:[ \t]*(\d+)[ \t]*$/gm)];
   if (cycles.length !== 1) throw new Error('ambiguous cycle');
   const cycle = cycles[0][1];

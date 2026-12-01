@@ -152,7 +152,8 @@ function spaceSeparator(_re, out) {
 function normalizeWhitespace(value) {
   return value
     .replace(/\s+\|\s+/g, ' | ')
-    .replace(/\s*[:;]\s*/g, spaceSeparator(null, ': '))
+    .replace(/(?<!:)\s*:(?!:)\s*/g, spaceSeparator(null, ': '))
+    .replace(/\s*;\s*/g, '; ')
     .replace(/\s*,\s*/g, spaceSeparator(null, ', '))
     .replace(/\s+/g, ' ')
     .trim();

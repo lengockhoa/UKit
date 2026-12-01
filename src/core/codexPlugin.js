@@ -21,7 +21,7 @@ export function claudeInvocation(args, { platform = process.platform, env = proc
   if (platform !== 'win32') return { command: 'claude', args: [...args], options: {} };
   return {
     command: env.ComSpec || env.COMSPEC || 'cmd.exe',
-    args: ['/d', '/s', '/c', ['claude', ...args].join(' ')],
+    args: ['/d', '/s', '/c', ['claude', ...args].join(' ').replace(/\^/g, '^^')],
     options: { windowsVerbatimArguments: true, windowsHide: true },
   };
 }

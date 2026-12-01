@@ -705,16 +705,41 @@ export function estimateCases(text, lang) {
     for (let i = 0; i < lines.length; i += 1) {
       if (!/^\s*(async\s+)?def\s+test_/.test(lines[i])) continue;
       let mult = 1;
-      for (let j = i - 1; j >= 0 && /^\s*@/.test(lines[j]); j -= 1) {
-        const m = lines[j].match(/parametrize\([^,]+,\s*\[(.*)\]\s*\)/);
-        if (m) mult *= Math.max(1, splitTopLevel(m[1]).length);
-      }
+      const block = [];
+      for (let j = i - 1; j >= 0 && lines[j].trim() && !/^\s*(async\s+)?(def|class)\s/.test(lines[j]); j -= 1) block.unshift(lines[j]);
+      mult *= parametrizeMultiplier(block.join('\n'));
       n += mult;
     }
     return n;
   }
   return (text.match(/^\s*(it|test)(\.each\([^)]*\))?\s*\(/gm) ?? []).length
     + (text.match(/^\s*(it|test)\.(skip|only|todo|concurrent)\s*\(/gm) ?? []).length;
+}
+
+// Product of literal argvalues counts over every `parametrize(` call in a decorator block (multi-line, list or tuple
+// argvalues, extra kwargs such as ids= ignored). Non-literal argvalues count as 1.
+function parametrizeMultiplier(block) {
+  let mult = 1;
+  let from = 0;
+  for (;;) {
+    const at = block.indexOf('parametrize(', from);
+    if (at < 0) return mult;
+    let i = at + 'parametrize('.length;
+    const start = i;
+    let depth = 1; let quote = null;
+    for (; i < block.length && depth > 0; i += 1) {
+      const ch = block[i];
+      if (quote) { if (ch === quote) quote = null; continue; }
+      if (ch === '"' || ch === "'") quote = ch;
+      else if ('([{'.includes(ch)) depth += 1;
+      else if (')]}'.includes(ch)) depth -= 1;
+    }
+    from = i;
+    if (depth > 0) return mult;
+    const argv = splitTopLevel(block.slice(start, i - 1))[1]?.trim() ?? '';
+    const lit = argv.match(/^[[(]([\s\S]*)[\])]$/);
+    if (lit) mult *= Math.max(1, splitTopLevel(lit[1]).length);
+  }
 }
 
 function splitTopLevel(s) {

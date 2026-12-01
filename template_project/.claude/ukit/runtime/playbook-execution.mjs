@@ -137,6 +137,9 @@ const STEPS_MARKER_RE = /\[ukit-steps\s+([A-Za-z0-9_, -]{1,160})\]/;
 const SCOPE_MARKER_RE = /\[ukit-scope\s+([^\]]{1,480})\]/;
 const SUBTASK_RE = /\[ukit-subtask\s+([A-Za-z0-9_-]+\.(?:\d+|integrate))\]/;
 const AGENT_ID_RE = /^[A-Za-z0-9_-]{4,96}$/;
+// "no CRITICAL issues" / "not approved" must not mint the verdict word they negate.
+const NEGATED_VERDICT_RE = /\b(?:no|not|without|zero|0)\s+(?:\w+\s+)?(?:APPROVED-WITH-MINOR|APPROVED|CHANGES-REQUESTED|CRITICAL)\b/gi;
+const NEGATED_PASS_RE = /\b(?:not|never|no|n't|un|without|didn't|did\s+not|does\s+not|doesn't|cannot|can't)\s+(?:\w+\s+)?(?:pass(?:ed|es|ing)?|verified)\b|\b(?:fail(?:ed|s|ing)?)\s+to\s+(?:pass|verify)\b/gi;
 const VERDICT_RE = /\b(APPROVED-WITH-MINOR|APPROVED|CHANGES-REQUESTED|CRITICAL)\b/;
 export const REVIEW_VERDICTS = Object.freeze(['APPROVED', 'APPROVED-WITH-MINOR', 'CHANGES-REQUESTED', 'CRITICAL']);
 const APPROVING_VERDICTS = new Set(['APPROVED', 'APPROVED-WITH-MINOR']);
@@ -171,7 +174,7 @@ function normalizePathEntry(entry, root) {
   if (!text) return null;
   const abs = path.isAbsolute(text) ? text : path.resolve(root || '.', text);
   const rel = root ? path.relative(path.resolve(root), abs) : text;
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return null;
   return rel.split(path.sep).join('/').slice(0, 200);
 }
 
@@ -221,7 +224,7 @@ export function buildHandbackRecord({ toolInput, toolResponse, projectRoot, succ
   let findings = [];
   if (role === 'reviewer' && text) {
     const labelled = /verdict\W{0,6}(APPROVED-WITH-MINOR|APPROVED|CHANGES-REQUESTED|CRITICAL)/i.exec(text);
-    reviewVerdict = labelled ? labelled[1].toUpperCase() : (VERDICT_RE.exec(text)?.[1] ?? null);
+    reviewVerdict = labelled ? labelled[1].toUpperCase() : (VERDICT_RE.exec(text.replace(NEGATED_VERDICT_RE, ' '))?.[1] ?? null);
     findings = text.split(/\r?\n/).map((line) => /^\s*[-*]\s+(.{4,})$/.exec(line)?.[1]).filter(Boolean)
       .slice(0, 5).map((line) => line.trim().slice(0, 160));
   }
@@ -242,7 +245,7 @@ export function buildHandbackRecord({ toolInput, toolResponse, projectRoot, succ
     scope: scopeMarker ? listOf(scopeMarker[1], 8, 160).map((e) => normalizePathEntry(e, root)).filter(Boolean) : [],
     isolated: input.isolation === 'worktree',
     outcome: failed ? 'failed' : 'completed',
-    claimedPass: !failed && /\b(pass(ed|es|ing)?|all green|verified|status:\s*done)\b/i.test(text.slice(-2400)),
+    claimedPass: !failed && /\b(pass(ed|es|ing)?|all green|verified|status:\s*done)\b/i.test(text.slice(-2400).replace(NEGATED_PASS_RE, ' ')),
     requested: { model: str(input.model, 64), effort: str(input.effort ?? input.reasoning_effort, 16) },
     observed: { model: str(resp.model, 64), effort: str(resp.effort, 16) },
     durationMs: count(resp.totalDurationMs ?? resp.total_duration_ms),

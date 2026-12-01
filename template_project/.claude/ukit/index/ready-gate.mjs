@@ -84,8 +84,8 @@ function indexStatuses(root) {
       continue;
     }
     if (cells.length <= statusCol) continue;
-    const id = cells[0];
-    if (!/^TASK-/i.test(id)) continue;
+    if (!/^TASK-/i.test(cells[0])) continue;
+    const id = cells[0].replace(/^task-/i, 'TASK-');
     statuses.set(id, cells[statusCol].toLowerCase());
   }
   return statuses;

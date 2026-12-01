@@ -133,7 +133,9 @@ export async function maybeRefreshSupport(opts = {}) {
 
   const stampPath = lastProjectionStampPath(root);
   const lastAt = await readStamp(stampPath);
-  if (lastAt !== null && now - lastAt < projectionMinIntervalMs(config)) {
+  // A stamp ahead of `now` (clock moved back / bad write) is not a valid
+  // "recent projection" — treat it as absent instead of blocking indefinitely.
+  if (lastAt !== null && lastAt <= now && now - lastAt < projectionMinIntervalMs(config)) {
     return { status: 'skipped', reason: 'min_interval' };
   }
 

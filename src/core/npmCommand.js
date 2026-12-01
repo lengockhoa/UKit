@@ -20,7 +20,7 @@ export function npmInvocation(args, { platform = process.platform, env = process
   if (platform !== 'win32') return { command: 'npm', args: [...args], options: {} };
   return {
     command: env.ComSpec || env.COMSPEC || 'cmd.exe',
-    args: ['/d', '/s', '/c', ['npm', ...args].join(' ')],
+    args: ['/d', '/s', '/c', ['npm', ...args].join(' ').replace(/\^/g, '^^')],
     options: { windowsVerbatimArguments: true, windowsHide: true },
   };
 }

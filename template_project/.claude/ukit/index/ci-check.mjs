@@ -101,6 +101,7 @@ export function parseWorkflowFacts(text) {
         m = t.match(/^runs-on\s*:\s*(.+)$/);
         if (m && ind === jobIndent + 2) job.runsOn = unquote(m[1]);
         if (/^matrix\s*:\s*$/.test(t)) { inMatrix = true; matrixIndent = ind; continue; }
+        if (/^matrix\s*:\s*\S/.test(t)) { errors.push(`job ${job.id}: matrix must be a block mapping (fail-closed)`); continue; }
         if (inMatrix && ind <= matrixIndent) inMatrix = false;
         if (inMatrix) {
           m = t.match(/^([\w-]+)\s*:\s*(.*)$/);
@@ -154,7 +155,8 @@ export function budgetGuard(text, policy) {
     const dims = Object.values(job.matrix);
     const osList = job.runsOn && /\$\{\{\s*matrix\.os\s*\}\}/.test(job.runsOn) ? job.matrix.os : job.runsOn ? [job.runsOn] : null;
     if (!osList) { failures.push(`job ${job.id}: runs-on not resolvable`); continue; }
-    const others = dims.filter((d) => d !== job.matrix.os).reduce((n, d) => n * d.length, 1);
+    const osFromMatrix = osList === job.matrix.os;
+    const others = dims.filter((d) => !osFromMatrix || d !== job.matrix.os).reduce((n, d) => n * d.length, 1);
     for (const label of osList) {
       if (!STANDARD_RUNNER.test(label)) { failures.push(`job ${job.id}: runner "${label}" is not a standard GitHub-hosted runner`); continue; }
       const family = label.split('-')[0];
@@ -555,6 +557,13 @@ export function buildReport(run, logs = {}) {
     const verdict = job.status !== 'completed' ? 'INCOMPLETE'
       : job.conclusion === 'success' ? (missingStages.length || Object.values(stages).some((v) => v !== 'PASS') ? 'INCOMPLETE' : 'PASS')
         : ['failure', 'timed_out'].includes(job.conclusion) ? 'FAIL' : 'INCOMPLETE';
+    const jobRank = { FAIL: 2, INCOMPLETE: 1, PASS: 0 };
+    const prior = platforms[os.label];
+    // Several jobs may map to one OS (matrix): keep the worst verdict, never let a later pass hide a failure.
+    if (prior.present && (jobRank[prior.verdict] ?? 1) >= (jobRank[verdict] ?? 1)) {
+      for (const s of failed) failingStages.push(`${os.label}: ${s}`);
+      continue;
+    }
     platforms[os.label] = {
       present: true, job: job.name, verdict, conclusion: job.conclusion || null, url: job.url || null, durationSeconds: secs,
       billedMinutes: secs == null ? null : Math.ceil(secs / 60) * MINUTE_MULTIPLIER[os.family],

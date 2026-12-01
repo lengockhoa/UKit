@@ -47,7 +47,7 @@ export const SECRET_RULES = [
   /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
   /\bssh-(?:rsa|ed25519|dss)\s+[A-Za-z0-9+/=]{20,}/g,
   /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi,
-  /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*[^\s"']+/g,
+  /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
   /["']?\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|npm[_-]?token)["']?\s*:\s*["'][^"'\s]{6,}["']/gi,
   /\/\/[^\s/]+\/:_authToken=\S+/g,
 ];

@@ -128,7 +128,10 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
   let role = null; let proven = false; let target = null; let remoteSync = null; let github = null; let ghObserved = false;
   for (const seg of real) {
     // `git diff --check` is a real verification, not a dry-run mutation.
-    if (!seg || /^cd\s+\S+$/.test(seg) || (DRY_RUN.test(seg.replace(/'[^']*'|"[^"]*"/g, '""'))
+    // `git commit -n` is --no-verify (a real commit), unlike push/clean/etc. where -n is a dry run.
+    const dryProbe = seg.replace(/'[^']*'|"[^"]*"/g, '""');
+    const dryText = /^git\s+commit\b/.test(seg) ? dryProbe.replace(/(?:^|\s)-n(?=\s|$)/g, ' ') : dryProbe;
+    if (!seg || /^cd\s+\S+$/.test(seg) || (DRY_RUN.test(dryText)
       && !(domain === 'git-integrity' && /^git\s+diff\s+--check(?:\s|$)/.test(seg)))) continue;
     if (domain === 'git-integrity') {
       const lsRemote = seg.match(GIT_LS_REMOTE);

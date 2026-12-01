@@ -40,6 +40,7 @@ function normStatus(status) {
 // or req.checkId → check.checkId. Either direction is accepted so callers may
 // key evidence from whichever side they own.
 function checkFor(req, checks) {
+  if (req == null || typeof req !== 'object') return undefined;
   return checks.find(
     (c) =>
       c != null

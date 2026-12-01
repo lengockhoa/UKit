@@ -187,7 +187,7 @@ export async function repairBrokenHooks({ projectRoot, homeDir = os.homedir() } 
 
     let settings;
     try {
-      settings = JSON.parse(raw);
+      settings = JSON.parse(raw.replace(/^\uFEFF/, ''));
     } catch {
       // Malformed settings are not ours to rewrite.
       continue;

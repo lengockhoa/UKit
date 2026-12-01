@@ -587,7 +587,7 @@ export async function suspendResumableRun(projectRoot, {
     carried.push(previousPhase);
   }
   const checkpoint = Array.isArray(completedBlocks) ? completedBlocks : [];
-  const merged = [...new Set([...carried, ...checkpoint])];
+  const merged = [...new Set([...carried, ...checkpoint])].slice(-MAX_COMPLETED_BLOCKS);
 
   const fingerprint = await resumableRunSourceFingerprint(projectRoot);
   const record = {
@@ -1435,8 +1435,11 @@ function parseCliFlags(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const match = /^--([\w-]+)$/.exec(argv[i]);
     if (match) {
-      flags[match[1]] = argv[i + 1] !== undefined ? argv[i + 1] : '';
-      i += 1;
+      // A following `--flag` is the next flag, never this flag's value.
+      const next = argv[i + 1];
+      const hasValue = next !== undefined && !/^--[\w-]+$/.test(next);
+      flags[match[1]] = hasValue ? next : '';
+      if (hasValue) i += 1;
     }
   }
   return flags;

@@ -226,8 +226,8 @@ function shortenProjectRootSegments(value, projectRoot) {
   for (const variant of buildProjectRootVariants(projectRoot)) {
     const escaped = escapeRegExp(variant);
     next = next
-      .replace(new RegExp(`${escaped}(?:[\\\\/])`, 'g'), '')
-      .replace(new RegExp(`${escaped}(?=$|[\\s)'":])`, 'g'), '.');
+      .replace(new RegExp(`(?<![\\w./\\\\-])${escaped}(?:[\\\\/])`, 'g'), '')
+      .replace(new RegExp(`(?<![\\w./\\\\-])${escaped}(?=$|[\\s)'":])`, 'g'), '.');
   }
 
   return next;

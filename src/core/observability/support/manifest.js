@@ -113,7 +113,7 @@ export function verifyManifest(manifest, entries, opts = {}) {
 
   if (strict) {
     const unlisted = [...entries.keys()].filter(
-      (name) => name !== MANIFEST_NAME && !manifest.files[name],
+      (name) => name !== MANIFEST_NAME && !Object.hasOwn(manifest.files, name),
     );
     if (unlisted.length > 0) {
       return { ok: false, reason: 'unlisted_entries', details: { unlisted } };

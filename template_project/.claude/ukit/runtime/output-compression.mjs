@@ -335,8 +335,8 @@ function shortenProjectRootSegments(value, projectRoot) {
   for (const variant of buildProjectRootVariants(projectRoot)) {
     const escaped = escapeRegExp(variant);
     next = next
-      .replace(new RegExp(`${escaped}(?:[\\\\/])`, 'g'), '')
-      .replace(new RegExp(`${escaped}(?=$|[\\s)'":])`, 'g'), '.');
+      .replace(new RegExp(`(?<![\\w./\\\\-])${escaped}(?:[\\\\/])`, 'g'), '')
+      .replace(new RegExp(`(?<![\\w./\\\\-])${escaped}(?=$|[\\s)'":])`, 'g'), '.');
   }
 
   return next;
@@ -1245,6 +1245,7 @@ function extractExitCode(payload) {
     payload?.exit_code,
   ];
   for (const candidate of candidates) {
+    if (candidate === null || candidate === undefined || candidate === '') continue; // Number(null) is 0, a false success
     const value = Number(candidate);
     if (Number.isFinite(value)) return value;
   }
@@ -1451,7 +1452,15 @@ export function isVerbatimOutputCommand(command) {
   const head = (first[0] || '').replace(/^.*\//, '');
   if (VERBATIM_READ_HEADS.has(head)) return true;
   if (head === 'git') {
-    const sub = first.slice(1).find((w) => !w.startsWith('-'));
+    // Skip git global options (`-C <dir>`, `-c k=v`, `--git-dir=..`) to reach the real subcommand.
+    const rest = first.slice(1);
+    let at = 0;
+    while (at < rest.length) {
+      if (rest[at] === '-C' || rest[at] === '-c' || rest[at] === '--git-dir' || rest[at] === '--work-tree') at += 2;
+      else if (rest[at].startsWith('-')) at += 1;
+      else break;
+    }
+    const sub = rest[at];
     const listingOnly = first.some((w) => /^--(stat|numstat|shortstat|name-only|name-status)\b/.test(w));
     if (VERBATIM_GIT_SUBCOMMANDS.has(sub) && !listingOnly) return true;
     if (sub === 'log' && first.some((w) => w === '-p' || w === '--patch')) return true;
