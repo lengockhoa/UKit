@@ -329,5 +329,7 @@ export function isRecordUsable(record, now = Date.now()) {
   if (!record || typeof record !== 'object') return false;
   if (record.status !== 'active') return false;
   if (record.valid_until != null && record.valid_until <= now) return false;
+  // Not yet in force: a record whose validity window has not opened is not usable.
+  if (typeof record.valid_from === 'number' && record.valid_from > now) return false;
   return true;
 }

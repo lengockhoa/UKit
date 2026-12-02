@@ -47,9 +47,14 @@ function hasFlag(args, flag) {
   return args.includes(flag);
 }
 
-function parsePositiveInt(value, fallback) {
-  const parsed = Number.parseInt(value ?? '', 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+// A supplied-but-invalid value ("abc", "0", "-2", "5x") is a usage error — it used
+// to fall back silently to the default, hiding the typo. Absent value → fallback.
+function parsePositiveInt(value, fallback, flag = 'value') {
+  if (value === null || value === undefined) return fallback;
+  if (!/^[1-9]\d*$/.test(String(value))) {
+    throw new Error(`Invalid ${flag}: ${value}. Expected a positive integer.`);
+  }
+  return Number(value);
 }
 
 function printPacket(packet, { json }) {
@@ -131,7 +136,7 @@ export async function runCode({ projectRoot, argv = [] }) {
 
   if (subcommand === 'search') {
     const { value: limitArg, rest: args } = extractFlag(withoutJson, '--limit');
-    const limit = parsePositiveInt(limitArg, 20);
+    const limit = parsePositiveInt(limitArg, 20, '--limit');
     assertNoUnknownOptions(args);
     const query = args.join(' ').trim();
     if (!query) {
@@ -156,7 +161,7 @@ export async function runCode({ projectRoot, argv = [] }) {
   if (subcommand === 'context') {
     const { value: mode, rest: afterMode } = extractFlag(withoutJson, '--mode');
     const { value: budgetArg, rest: afterBudget } = extractFlag(afterMode, '--budget');
-    const budget = budgetArg !== null ? parsePositiveInt(budgetArg, null) : undefined;
+    const budget = budgetArg !== null ? parsePositiveInt(budgetArg, null, '--budget') : undefined;
     const diagnostics = hasFlag(afterBudget, '--diagnostics');
     const args = afterBudget.filter((arg) => arg !== '--diagnostics');
     assertNoUnknownOptions(args);
@@ -177,7 +182,7 @@ export async function runCode({ projectRoot, argv = [] }) {
 
   // subcommand === 'impact'
   const { value: depthArg, rest: impactArgs } = extractFlag(withoutJson, '--depth');
-  const depth = depthArg !== null ? parsePositiveInt(depthArg, null) : undefined;
+  const depth = depthArg !== null ? parsePositiveInt(depthArg, null, '--depth') : undefined;
   assertNoUnknownOptions(impactArgs);
   const target = impactArgs[0];
   if (!target) {

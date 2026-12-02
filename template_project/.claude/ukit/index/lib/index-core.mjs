@@ -3453,8 +3453,8 @@ export function extractSymbols(filePath, content) {
       }
     }
   } else {
-    addMatches(/export\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
-    addMatches(/export\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
+    addMatches(/export\s+(?:declare\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
+    addMatches(/export\s+(?:(?:abstract|declare)\s+)*class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
     for (const decl of findParenArrowDeclarations(content)) {
     addSymbol(decl.name, 'callable', decl.index);
   }
@@ -3469,7 +3469,7 @@ export function extractSymbols(filePath, content) {
     // Unexported declarations (3.5.4). Line-anchored, so `export function` / `export class`
     // (indexed above as exported) never double-count. Local types rank below exported ones.
     addMatches(/^[ \t]*(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*[(<]/gm, 'local-function');
-    addMatches(/^[ \t]*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?function\b/gm, 'callable');
+    addMatches(/^[ \t]*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?function\b/gm, 'callable');
     addMatches(/^[ \t]*(?:abstract\s+)?class\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'local-class');
     if (/\.(?:ts|tsx|mts|cts|vue|svelte)$/.test(filePath)) {
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?(?:const\s+)?(?:interface|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'type');

@@ -2384,10 +2384,13 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
   let openNextCycle = null;
   if (terminal === 'done' && !effectivePredicate) {
     const doneIndex = await readIndexSnapshot(runRoot);
-    if (!doneIndex.trim()) return { kind: 'none' }; // legacy release: no index, nothing in scope
+    // Only a MISSING index is a legacy release; an index that exists but cannot be read
+    // (EACCES/EISDIR) proves nothing, so it falls through to the default predicate, which fails closed.
+    const indexExists = await fs.stat(path.join(runRoot, 'docs', 'AI_HANDOFF', 'INDEX.md')).then(() => true, () => false);
+    if (!doneIndex.trim() && !indexExists) return { kind: 'none' }; // legacy release: no index, nothing in scope
     // A finalized cycle resets INDEX.md to a header-only table before `Phase: done`:
     // zero task rows = nothing in scope, so release rather than fail all-done.
-    if (!/^\s*\|\s*TASK-/im.test(doneIndex)) {
+    if (doneIndex.trim() && indexTaskRows(doneIndex).length === 0) {
       // Header-only INDEX = this CYCLE is finalized, not necessarily the GOAL: a run-all goal
       // continues while consumable queued blueprints remain (or the backlog is unreadable).
       if (goalScope !== 'run-all') return { kind: 'none' };

@@ -158,7 +158,9 @@ async function evaluate({ rawInput, projectRoot, env }) {
 
   const allowlist = (await readJsonSafe(path.join(projectRoot, '.ukit', 'storage', 'security', 'allowlist.json'), null)) || {};
   const allowedValueHashes = new Set(
-    Array.isArray(allowlist.values) ? allowlist.values.filter((v) => typeof v === 'string') : [],
+    Array.isArray(allowlist.values)
+      ? allowlist.values.filter((v) => typeof v === 'string').map((v) => v.trim().toLowerCase())
+      : [],
   );
   const allowedPaths = Array.isArray(allowlist.paths) ? allowlist.paths.filter((p) => typeof p === 'string') : [];
 
@@ -210,12 +212,13 @@ async function evaluate({ rawInput, projectRoot, env }) {
     // check is anchored on the dotenv name itself).
     if (/^\.env[._-]?.*\b(example|examples|sample|template|dist)\b/i.test(base)) return null;
     if (base === '.env' || base.startsWith('.env.')) return 'dotenv/secret env file';
+    if (base === 'environ' && /(^|\/)proc\/[^/]+\/environ$/.test(normalized)) return 'process environment dump';
     if (base.endsWith('.pub') || base.endsWith('.public')) return null;
     if (/^id_(rsa|dsa|ecdsa|ed25519)(\.|$)/.test(base)) return 'SSH private key';
     if (/\.(pem|key|p12|pfx|keystore|jks)$/.test(base)) return 'key/certificate file';
     if (/^credentials\.(json|ya?ml|txt|ini)$/.test(base)) return 'credentials file';
     if (/^service[_-]?account.*\.json$/.test(base)) return 'service-account key file';
-    if (base === '.npmrc' || base === '.netrc' || base === '.htpasswd') return 'credentials file';
+    if (base === '.npmrc' || base === '.netrc' || base === '.htpasswd' || base === '.git-credentials' || base === '.pgpass') return 'credentials file';
     if (/^secrets?\.(json|ya?ml|txt|ini|env)$/.test(base)) return 'secrets file';
     if (/(^|\/)\.aws\/credentials$/i.test(normalized)) return 'AWS credentials file';
     return null;
@@ -225,6 +228,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
   const DUMP_VERBS = new Set([
     'cat', 'head', 'tail', 'less', 'more', 'zless', 'zcat', 'xxd', 'strings',
     'base64', 'od', 'hexdump', 'bat', 'grep', 'egrep', 'fgrep', 'rg', 'awk', 'sed',
+    // Other plain content printers: they echo the file just like cat does.
+    'nl', 'tac', 'rev', 'sort', 'cut', 'uniq', 'fold', 'paste', 'column', 'diff', 'comm',
   ]);
 
   // W2-D03: token normalisation must mirror what the shell does to a word
@@ -800,9 +805,21 @@ async function evaluate({ rawInput, projectRoot, env }) {
       // dequote once. Every literal comparison goes through unquote.
       const unquote = stripQuotes;
 
-      if ((head === 'env' || head === 'printenv' || head === 'history') && tokens.length === 1) {
+      // A flag-only `env -0` / `printenv -0` (and `env FOO=1`, which prints the
+      // whole environment plus the assignment) dumps exactly like the bare form.
+      const rest = tokens.slice(1).map((t) => unquote(t));
+      const bareEnvDump = (head === 'env' || head === 'printenv')
+        && rest.every((t) => /^-[A-Za-z0-9]*$/.test(t) || /^--[a-z-]+$/.test(t)
+          || (head === 'env' && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t)));
+      if ((head === 'env' || head === 'printenv' || head === 'history') && (tokens.length === 1 || bareEnvDump)) {
         if (head !== 'history' && envPipedToCountGrep(segments, seps, si)) continue;
         found.push({ label: `bare \`${head}\` dumps environment/history (may contain tokens)`, value: segment });
+        continue;
+      }
+      // Bare `export` / `declare -x|-p` / `typeset -x|-p` list every exported variable.
+      if ((head === 'export' && tokens.length === 1)
+        || ((head === 'declare' || head === 'typeset') && tokens.length === 2 && /^-[xp]+$/.test(unquote(tokens[1])))) {
+        found.push({ label: `bare \`${head}\` dumps all environment variables`, value: segment });
         continue;
       }
       if (head === 'export' && (unquote(tokens[1]) === '-p' || unquote(tokens[1]) === '--print')) {
@@ -1030,6 +1047,14 @@ async function evaluate({ rawInput, projectRoot, env }) {
     } else if (toolName === 'Grep') {
       if (typeof toolInput.path === 'string' && toolInput.path.trim()) filePathChannels.push(toolInput.path);
       if (typeof toolInput.pattern === 'string') textChannels.push({ channel: 'grep pattern', text: toolInput.pattern });
+      // `Grep { path: <dir>, glob: '.env*' }` prints the matching lines of every
+      // secret file the glob selects without naming one in `path`.
+      if (typeof toolInput.glob === 'string' && toolInput.glob.trim()) {
+        for (const piece of toolInput.glob.split(/[\s,{}]+/)) {
+          const bare = piece.replace(/^!+/, '').split('/').pop().replace(/[*?[\]]/g, '');
+          if (bare) filePathChannels.push(bare);
+        }
+      }
     } else if (toolName === 'Bash' && typeof toolInput.command === 'string') {
       bashCommand = toolInput.command;
     }

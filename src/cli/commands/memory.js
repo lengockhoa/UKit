@@ -789,7 +789,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
 
   if (subcommand === 'list') {
     if (rest.includes('--pending')) {
-      const pending = await listAllPendingPatternCandidates(projectRoot, runtimePaths);
+      const pending = await listAllPendingPatternCandidates(projectRoot, runtimePaths, { homeDir });
       if (pending.length === 0) {
         console.log('[UKit] No pending pattern candidates.');
         return;
@@ -929,11 +929,9 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
   if (subcommand === 'approve' || subcommand === 'reject') {
-    const projectFlagIndex = rest.indexOf('--project');
-    const explicitProjectId = projectFlagIndex >= 0 ? rest[projectFlagIndex + 1] : null;
-    const candidateArgs = projectFlagIndex >= 0
-      ? [...rest.slice(0, projectFlagIndex), ...rest.slice(projectFlagIndex + 2)]
-      : rest;
+    const projectFlag = extractFlag(rest, '--project');
+    const explicitProjectId = projectFlag.value;
+    const candidateArgs = projectFlag.rest;
     const candidateId = candidateArgs.join(' ').trim();
     if (!candidateId) {
       throw new Error(`Missing candidate id. Usage: ukit memory ${subcommand} <candidateId> [--project <id>]`);
@@ -953,8 +951,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
   if (subcommand === 'hygiene') {
-    const projectFlagIndex = rest.indexOf('--project');
-    const explicitProjectId = projectFlagIndex >= 0 ? rest[projectFlagIndex + 1] : null;
+    const explicitProjectId = extractFlag(rest, '--project').value;
     const projectId = explicitProjectId ?? (await detectProjectContext(projectRoot, { homeDir })).project.name;
 
     const result = await runProjectHygiene(projectRoot, projectId);

@@ -162,7 +162,9 @@ export function upsertAdvisorBlock(original, { skillFile, remove = false } = {})
     }
     const after = out.slice(end).match(/^\r?\n/);
     if (after) end += after[0].length;
-    const before = out.slice(0, start).match(/\r?\n$/);
+    // Only the trailing block of a file also drops the blank-line separator appending added;
+    // mid-file the preceding break is the end of the previous line and must stay.
+    const before = out.slice(end).length === 0 ? out.slice(0, start).match(/\r?\n$/) : null;
     if (before) start -= before[0].length;
     out = `${out.slice(0, start)}${out.slice(end)}`;
   }

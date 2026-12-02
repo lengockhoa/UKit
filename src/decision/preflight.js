@@ -311,14 +311,16 @@ export function validatePreflightAnswers(
   const rigorCandidates = candidateMap?.rigor ?? RIGOR_ORDER;
   let rigor = null;
   if (rigorScore !== undefined) {
-    rigor = rigorCandidates[rigorScore - 1] ?? null;
+    rigor = Object.hasOwn(rigorCandidates, Number(rigorScore) - 1)
+      ? rigorCandidates[Number(rigorScore) - 1] : null;
     if (rigor === null) errors.push(`preflight.rigor.v1: score ${rigorScore} is out of the candidate legend.`);
   }
 
   const capabilitySets = candidateMap?.capabilities ?? {};
   let activeCapabilities = null;
   if (capabilityLabel !== undefined) {
-    activeCapabilities = capabilitySets[capabilityLabel] ?? null;
+    activeCapabilities = Object.hasOwn(capabilitySets, capabilityLabel)
+      ? capabilitySets[capabilityLabel] : null;
     if (activeCapabilities === null) {
       errors.push(`preflight.capabilities.v1: unknown capability set '${capabilityLabel}'.`);
     }

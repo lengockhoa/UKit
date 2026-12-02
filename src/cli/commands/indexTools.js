@@ -65,11 +65,16 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     await refreshIndexIfStale(projectRoot);
 
     const limitArg = flags.get('--limit');
-    const limit = Number.parseInt(limitArg ?? '5', 10);
+    // A non-numeric / zero / negative --limit used to be accepted ("2abc" -> 2,
+    // 0 -> a misleading "No index matches found"); reject it instead.
+    if (limitArg !== undefined && !/^[1-9]\d*$/.test(limitArg)) {
+      throw new Error(`Invalid --limit value: ${limitArg}. Expected a positive integer.`);
+    }
+    const limit = limitArg === undefined ? 5 : Number(limitArg);
     const results = await queryCodeIndex({
       rootDir: projectRoot,
       query,
-      limit: Number.isNaN(limit) ? 5 : limit,
+      limit,
       semantic: true,
     });
 

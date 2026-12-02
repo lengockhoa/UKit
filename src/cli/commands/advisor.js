@@ -41,6 +41,15 @@ export async function runAdvisor({ argv = [], homeDir, env, packageVersion } = {
     if (code) process.exitCode = code;
     return;
   }
+  // A mistyped flag (e.g. `--dryrun`) used to be ignored, so `install`/`uninstall`
+  // ran for real. Reject unknown options on the mutating/status subcommands.
+  if (['status', 'install', 'uninstall'].includes(subcommand)) {
+    const allowed = subcommand === 'install' ? ['--dry-run', '--refresh-only'] : subcommand === 'uninstall' ? ['--dry-run'] : [];
+    const bad = rest.filter((a) => !allowed.includes(a));
+    if (bad.length > 0) {
+      throw new Error(`Unknown option(s) for advisor ${subcommand}: ${bad.join(', ')}. Run \`ukit advisor --help\`.`);
+    }
+  }
   const dryRun = rest.includes('--dry-run');
   const refreshOnly = rest.includes('--refresh-only');
 

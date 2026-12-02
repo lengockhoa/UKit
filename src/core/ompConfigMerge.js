@@ -280,7 +280,7 @@ export function mergeOmpConfig(existingText, renderedText) {
         if (indent <= baseIndent) break;
         insertAt += 1;
       }
-      const fragment = extraApprovalEntries.map(([k, v]) => `${' '.repeat(baseIndent + 2)}${k}: ${v}`);
+      const fragment = extraApprovalEntries.map(([k, v]) => `${' '.repeat(baseIndent + 2)}${YAML.stringify({ [k]: v }).trimEnd()}`);
       lines.splice(insertAt, 0, ...fragment);
     }
   }

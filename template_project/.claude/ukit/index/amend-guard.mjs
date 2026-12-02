@@ -83,6 +83,11 @@ function main() {
       console.log(`AMEND_GUARD: usage error — ${base} is not a guarded planning file (${[...GUARDED].join(', ')})`);
       process.exit(2);
     }
+    const relToRoot = path.relative(path.resolve(root), path.resolve(root, rel));
+    if (path.isAbsolute(rel) || relToRoot === '..' || relToRoot.startsWith('..' + path.sep)) {
+      console.log(`AMEND_GUARD: usage error — ${rel} escapes the handoff root`);
+      process.exit(2);
+    }
     const target = path.join(root, rel);
     const st = lstatSafe(target);
     if (!st) {

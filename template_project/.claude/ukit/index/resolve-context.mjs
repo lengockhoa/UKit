@@ -136,7 +136,9 @@ function isFlagOrValue(argv, index, flagsWithValues = []) {
     const prev = argv[index - 1];
     return Boolean(prev && flagsWithValues.includes(prev));
   }
-  return true;
+  // An intent may itself start with `--` (e.g. "--max-old-space-size exceeded");
+  // a real flag is `--name` or `--name=value`, nothing else.
+  return /^--[\w-]*(=|$)/.test(arg);
 }
 
 function buildRequestKey({

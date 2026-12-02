@@ -68,7 +68,7 @@ export function resolveModelRoles(config = null) {
     return { roles: resolved, warnings };
   }
   for (const [role, value] of Object.entries(configured)) {
-    if (!(role in DEFAULT_MODEL_ROLES)) {
+    if (!Object.hasOwn(DEFAULT_MODEL_ROLES, role)) {
       warnings.push(`modelRoles.${role} is not a known role; ignored.`);
       continue;
     }

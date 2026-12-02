@@ -2130,6 +2130,15 @@ function carriedEvidenceLedger(fresh, current) {
   return {
     ...fresh,
     taskStartedAt: Number.isFinite(current.taskStartedAt) ? current.taskStartedAt : (fresh.taskStartedAt ?? null),
+    // The task-scoped clock and per-job/pointer markers belong to the same request: a re-key that
+    // restarted startedAt made pendingAsyncAgent() ignore an agent launched before the re-key, and
+    // dropping waitReleasedFor re-released WAIT for a job already released once.
+    startedAt: Number.isFinite(current.startedAt) ? current.startedAt : fresh.startedAt,
+    waitReleasedFor: current.waitReleasedFor || fresh.waitReleasedFor || undefined,
+    resumableRun: current.resumableRun || fresh.resumableRun || undefined,
+    stopProgressFingerprint: current.stopProgressFingerprint || fresh.stopProgressFingerprint || undefined,
+    releasePreflight: current.releasePreflight || fresh.releasePreflight || undefined,
+    lastContinuationAt: Math.max(Number(fresh.lastContinuationAt || 0), Number(current.lastContinuationAt || 0)) || undefined,
     parentSessionId: current.parentSessionId || fresh.parentSessionId || null,
     taskPrompt: current.taskPrompt || fresh.taskPrompt || null,
     operationBank: current.operationBank || {},

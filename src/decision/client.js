@@ -371,6 +371,10 @@ export function createDecisionClient({
       return outcome('invalid', { fallbackCode: 'empty-batch' });
     }
 
+    if (questions.some(q => q === null || typeof q !== 'object' || Array.isArray(q))) {
+      return outcome('invalid', { fallbackCode: 'malformed-question' });
+    }
+
     const maxBatch = dp.maxBatchQuestions ?? 8;
     const maxEnum = dp.maxEnumLabels ?? 11;
     if (![maxBatch, maxEnum].every(n => Number.isInteger(n) && n > 0)) {
