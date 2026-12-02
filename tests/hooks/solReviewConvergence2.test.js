@@ -245,7 +245,7 @@ describe('PRIMARY_DECISION rules (7)', () => {
     const r = await final(fp, cn([id], 'REJECTED_WITH_EVIDENCE'));
     expect(r).toMatchObject({ status: 'done', outcome: 'PRIMARY_DECISION', verdict: 'ĐẠT', primaryOverruled: [id] });
     expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: fp }).missing).toEqual([]);
-    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: 'other' }).missing).toContain('sol-review-final-approval');
+    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: 'other' }).wouldMiss).toContain('sol-review-final-approval');
   });
 });
 

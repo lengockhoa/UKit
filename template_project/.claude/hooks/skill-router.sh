@@ -5684,7 +5684,7 @@ function applyTaskSemantics(contract, semantic) {
     try {
       const solRuntime = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'sol-review.mjs')).href);
       const solTask = solRuntime.activeFor(projectRoot, sessionId, previous.taskInstanceId);
-      solOpenTaskContinuation = Boolean(solTask && !solTask.cancelled && solTask.final?.verdict !== 'ĐẠT');
+      solOpenTaskContinuation = typeof solRuntime.isSolTaskOpen === 'function' ? solRuntime.isSolTaskOpen(solTask) : Boolean(solTask && !solTask.cancelled && !solTask.completedAt && solTask.final?.verdict !== 'ĐẠT');
       // Host `/goal <condition>` on top of an open Sol task: the condition joins that task's goals, so Sol's
       // plan/final review must cover it as well as every earlier /ukit:sol-review goal.
       const hostGoal = solOpenTaskContinuation && typeof solRuntime.hostGoalCondition === 'function'

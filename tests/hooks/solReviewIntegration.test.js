@@ -69,20 +69,19 @@ describe('/ukit:sol-review router + completion integration (fixture)', () => {
     expect(g.missingEvidence.filter((m) => m.startsWith('sol-review'))).toEqual([]);
   }, 60000);
 
-  it('active mode: plan + final approvals are required; WAIT while a job runs; ĐẠT binds to the exact diff', async () => {
+  it('active mode (advisor-only): no sol-review missingEvidence, no WAIT while a job runs, verdicts never gate', async () => {
     sol.writeActivation(tmp, { sessionId: SID, goal: 'Fix the bug in src/a.js so a equals 2' });
     const s = expansion('Fix the bug in src/a.js so a equals 2');
     await doWork();
     let g = await gate();
-    expect(g.complete).not.toBe(true);
-    expect(g.missingEvidence).toEqual(expect.arrayContaining(['sol-review-plan-approval', 'sol-review-final-approval']));
+    expect(g.missingEvidence.filter((m) => m.startsWith('sol-review'))).toEqual([]);
 
     const child = spawn(process.execPath, ['-e', 'setTimeout(()=>{},20000)'], { stdio: 'ignore' });
     try {
       patchSol((st) => { st.tasks[s.taskInstanceId].jobs = [{ id: 'job-1', status: 'running', pid: child.pid }]; });
       g = await gate();
-      expect(g.wait).toBe(true);
-      expect(g.waitingOn).toBe('sol-review:job-1');
+      expect(g.wait).not.toBe(true);
+      expect(g.waitingOn).not.toBe('sol-review:job-1');
     } finally { child.kill(); }
 
     const fp = solReviewFingerprint(tmp);
@@ -92,8 +91,7 @@ describe('/ukit:sol-review router + completion integration (fixture)', () => {
 
     fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 3;\n');
     g = await gate();
-    expect(g.missingEvidence).toContain('sol-review-final-approval');
-    expect(g.missingEvidence).not.toContain('sol-review-plan-approval');
+    expect(g.missingEvidence.filter((m) => m.startsWith('sol-review'))).toEqual([]);
   }, 60000);
 
   it('a cancelled (owner STOP) task stops demanding approvals and is never approved', async () => {
@@ -155,7 +153,7 @@ describe('/ukit:sol-review through the shipped settings.json chain (fixture)', (
     fs.writeFileSync(path.join(tmp, 'tr.jsonl'), `${JSON.stringify({ type: 'assistant', isSidechain: false, message: { model: 'claude-opus-5-5' } })}\n`);
     const r = runChain({ PATH: `${path.join(tmp, 'bin')}${path.delimiter}${process.env.PATH}`, CODEX_HOME: path.join(tmp, 'ch') }, { transcript_path: path.join(tmp, 'tr.jsonl') });
     expect(r.code).toBe(0);
-    expect(r.out).toContain('[ukit sol-review ACTIVE]');
+    expect(r.out).toContain('[ukit sol-review ACTIVE — advisor mode]');
     expect(r.out).toContain('[ukit-skill-router]');
     const s = routeState();
     expect(s?.taskInstanceId).toBeTruthy();

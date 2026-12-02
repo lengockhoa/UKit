@@ -1,48 +1,55 @@
 ---
-description: "Owner-activated (this command or plain words like \"cho Sol review\"): run the current task with Sol (Codex, read-only) reviewing the plan and the final diff. Claude Code only."
+description: "Owner-activated (this command or plain words like \"cho Sol review\"): run the goal end to end — the main session plans, implements, verifies and finishes; Sol (Codex, read-only) critiques as a direct advisor. Sol holds no gate. Claude Code only."
 argument-hint: "<goal> (empty = attach to the live task)"
 disable-model-invocation: true
 ---
-# /ukit:sol-review — main session orchestrates · Sonnet implements · Sol reviews
+# /ukit:sol-review — main session owns the goal end to end · Sol advises directly
 
-**Role: ORCHESTRATOR (main session, whatever model the owner chose)**
-**Implementer: `feature-implementer` (Sonnet, unic-code)** · **Reviewer: Sol via `codex exec --sandbox read-only`** (alias `solReview.reviewerModel`, default `unic-sol`)
+**Main agent: this session (whatever model the owner chose, e.g. Opus)** — owns understanding, plan, implementation, verification, fixes and completion.
+**Implementer lane (optional): `feature-implementer` (unic-code)** for bounded code work. **Advisor: Sol via `codex exec --sandbox read-only`** (alias `solReview.reviewerModel`, default `unic-sol`).
 
-Only the owner activates the mode — with this command or in plain words ("cho Sol review …", "nhờ Sol phản biện …", "review với Sol"); both run the same preflight. Preflight already ran in the `UserPromptExpansion` hook before this text reached you: if you see this, the Codex CLI, its login, the reviewer alias, and the gateway probe all passed (the main-session model is never restricted), and the mode is bound to this task (`.ukit/storage/sol-review/<session>.json`). Other hosts (omp, Codex): this command is Claude-Code-only — say so and handle the request through the normal UKit flow.
+Only the owner activates the mode — with this command or in plain words ("cho Sol review …", "nhờ Sol phản biện …", "review với Sol"); both run the same preflight. Preflight already ran in the `UserPromptExpansion` hook before this text reached you: if you see this, the Codex CLI, its login, the reviewer alias and the gateway probe passed, and the mode is bound to this task (`.ukit/storage/sol-review/<session>.json`). Other hosts (omp, Codex): this command is Claude-Code-only — say so and handle the request through the normal UKit flow.
 
 Goal: $ARGUMENTS
 
-## No retyping, no confirmation (owner policy)
-- After activation UKit keeps the mode attached by itself: a new task id for the same goal, a compact/resume or an unbound activation is re-attached/bound automatically to the live task (same ledger, plan and findings). Only an owner STOP since the activation prevents it.
-- A failed preflight is reported with its cause and retried automatically on the owner's next turn. Never tell the owner to retype `/ukit:sol-review`, copy a path or type a fixed phrase; never ask Có/Không for a Sol round.
+## One command runs the goal to the end
+- The goal above plus every later owner directive is the task's requirement. Plan, implement, test, fix, re-verify and finish everything assigned and permitted — in this turn and across resumes (the normal goal/checkpoint/resume flow applies).
+- **You decide technical choices inside the scope.** Pick the recommended option, note assumptions that matter, continue. Never ask the owner to approve a plan, pick a technical option, allow another review round or confirm continuing. Ask (AskUserQuestion) only for a permission or an essential fact you cannot obtain yourself — exactly that question — and finish the independent work first.
+- Recoverable obstacles (failing test, lint, review finding, reviewer timeout) are yours to resolve within scope; they are never a reason to stop.
 
-## Goals accumulate (never dropped)
-- Typing `/ukit:sol-review <goal>` again while the previous Sol task is still open (not cancelled, final not ĐẠT) starts a new Sol task that **carries every earlier goal forward**; a host `/goal <condition>` set on top of an open Sol task joins the same list. `sol-review.mjs status` shows the list.
-- Plan and final review receive the list as `OWNER GOALS FOR THIS SOL TASK`; ĐỒNG Ý / ĐẠT require that **every** goal is covered — your plan must address all of them, and the task is done only when all are met (plus the host `/goal` check, which runs separately).
-- A new host `/goal` replaces the previous host goal (the host keeps one); `/ukit:sol-review` goals are never replaced by it. A host goal added after the plan was approved is checked at the final review (re-plan if it changes scope).
-- To drop earlier goals, cancel first (`sol-review.mjs cancel`), then start the new goal (command or plain words). A STOP during activation also discards that activation; a later STOP does not cancel the Sol task, so its goals still carry (cancel to drop them). `/goal clear` is applied only when its text reaches UKit's prompt hook (best effort).
+## Sol is a direct advisor — no gate
+- **Sol grants nothing and blocks nothing.** No `ĐỒNG Ý` is needed before source edits and no `ĐẠT` before completion. `PHẢN BIỆN`, `CẦN SỬA`, exhausted rounds, timeout or reviewer error are information only. Completion rests on the owner's goal and the mandatory acceptance evidence (tests, `/goal`, completion contract, release policy) — never on a Sol verdict.
+- Sol and you share the same ground truth: Sol is told to work with you toward the goal, agree when the work is sound, turn what it cannot see into a concrete `verify` check instead of an objection, and challenge your stated decisions only with contrary evidence.
+- Sol receives the owner's prompts verbatim (original + later directives, from the mission journal; secrets and sensitive files withheld by the existing policy), the goals list, the project rules (CLAUDE.md/AGENTS.md/PROJECT_IMPORTANT.md), the current plan or diff and the evidence you pass. Its findings come back to you with content: issue, evidence, root cause, a concrete `verify` check and the version they were raised on (`raisedOn`).
 
-## Protocol (in order — the Stop gate enforces 2 and 5)
-1. **Plan.** Read what you need, then write the plan to `.ukit/storage/sol-review/plan-<short>.md` (scope, files, approach, tests, risks). An existing diff in the worktree is part of the input; the runner sends it automatically.
-   (`<session_id>` must be this session's own id; a `--session` that differs from the host's id is refused as `session-mismatch`.)
-2. **Plan review.** `node .claude/ukit/runtime/sol-review.mjs plan --session <session_id> --plan-file <file>` (run it in the background when it may take minutes; wait for the notification — never start a duplicate).
-   - `ĐỒNG Ý` → proceed. Approval binds to this exact plan text; a significant replan must be re-reviewed.
-   - `PHẢN BIỆN` → the output lists findings with ids (`R-xxxxxxxx`, severity, blocking). This is a **learning exchange, not a debate**: Sol shares knowledge, risks and better alternatives; you share source facts, constraints and the owner's intent. Answer EVERY open finding — adopt what improves the result (often going beyond the finding itself), adapt it when your context shows a better variant, decline with evidence what does not fit — revise the plan, review again. Never argue to win and never keep a position only to defend it; aim for a result better than the owner expects. Source edits are blocked until the current plan is approved.
-   - **Counter-review (mandatory from round 2) = your decision per finding.** Write a JSON array `[{ "id": "R-…", "decision": "…", "evidence": "…", "action": "…" }]` and pass `--counter-file <file>`. Decisions: `ACCEPTED`, `PARTIALLY_ACCEPTED`, `REJECTED_WITH_EVIDENCE`, `ALREADY_RESOLVED`, `OUT_OF_SCOPE`, `OPTIONAL_IMPROVEMENT`, `NEEDS_EVIDENCE`; `REJECTED_WITH_EVIDENCE`, `ALREADY_RESOLVED` and `OUT_OF_SCOPE` need concrete evidence (>= 15 chars). Missing counter-reviews return `counter-review-required` (no round used); an unchanged plan/diff without new counter-reviews returns `no-material-change`.
-   - **Rounds are bounded** (`solReview.maxRounds`, default 3: independent → resolution → targeted-final). Only critical/major blocking findings hold approval; minor/nit/suggestion never block. Outcomes: `APPROVED`, `APPROVED_WITH_NON_BLOCKING_FINDINGS`, `CHANGES_REQUESTED`, `PRIMARY_DECISION` (at the cap you have recorded a decision on every remaining blocker — adopted with a concrete change, or declined with evidence: **the final decision is yours** — proceed, and report per id Sol's view, your decision and what each side learned), `DECISION_PENDING` (cap reached but some blocker has no decision yet, or Sol just brought new evidence for it: the output lists the ids — record your decision via `--counter-file` and rerun; an unchanged candidate records `PRIMARY_DECISION` without another Sol round, a revised one gets one more learning round and then your decision stands). The cycle never ends in a tie for the owner to break. Owner answers given via AskUserQuestion are visible to Sol.
-3. **Implement.** Delegate the code work to `feature-implementer` (Sonnet) with the approved plan; keep orchestration, integration and verification yourself. Preserve the owner's in-progress changes.
-4. **Verify.** Run the targeted tests/checks the existing gate requires.
-5. **Final review.** `node .claude/ukit/runtime/sol-review.mjs final --session <session_id>` — covers staged, unstaged and new files (sensitive files are withheld by policy).
-   - `ĐẠT` for the current diff → done (together with the normal completion gate).
-   - `CẦN SỬA` / `CHƯA ĐỦ BẰNG CHỨNG` → answer the findings (`--counter-file`): fix real defects (then `ALREADY_RESOLVED` + evidence), add the missing evidence, or decline with evidence; verify; review again within the round bound. In the final phase "accepted but not fixed" is not a decision — fix it or decline it. Any change to the diff after `ĐẠT` invalidates it.
+## Protocol
+1. **Understand + invite Sol early.** Write a short plan to `.ukit/storage/sol-review/plan-<short>.md` (requirements as the owner stated them, approach, files, tests, risks, and the **decisions/constraints you already know from the source** with file:line — Sol only sees the bundle, so state what it cannot see instead of letting it guess), then run `node .claude/ukit/runtime/sol-review.mjs plan --session <session_id> --plan-file <file>` **in the background** and keep working on independent parts meanwhile — never wait idle, never start a duplicate. (`<session_id>` must be this session's id; a mismatching `--session` is refused.)
+2. **Implement + verify.** Do the work (delegate bounded code to `feature-implementer` if it shrinks context), run the targeted tests/checks.
+3. **Handle every important finding before you conclude** (the runner reports each with its id `R-xxxxxxxx`):
+   - correct → apply it to the plan, code or tests;
+   - two reasonable directions → choose by the requirement, code or tests; note the trade-off;
+   - factual/behavioural disagreement → run the check that tells the two claims apart (the finding's `verify` is a starting point) and act on the result;
+   - raised on an older plan/diff (marked stale) → re-check on the current version; drop it if it no longer applies;
+   - needs an owner-only decision → ask exactly that, keep working on the rest.
+   Record your decision with `--counter-file` on the next call: `[{ "id": "R-…", "decision": "ACCEPTED|PARTIALLY_ACCEPTED|REJECTED_WITH_EVIDENCE|ALREADY_RESOLVED|OUT_OF_SCOPE|OPTIONAL_IMPROVEMENT|NEEDS_EVIDENCE", "evidence": "…", "action": "…" }]` (rejections/resolutions need concrete evidence). This ledger keeps Sol's view, your decision and the evidence.
+4. **Milestone review.** At meaningful milestones (diff ready, before claiming done) run `node .claude/ukit/runtime/sol-review.mjs final --session <session_id> --evidence-file <test/command output>` (staged, unstaged and new files) — background is fine. Always pass the verification output: without it Sol can only say "not enough evidence"; with it Sol judges the real behaviour. A real defect Sol shows and you confirm: fix it and rerun the relevant checks.
+5. **Finish.** Done = the goal met with its mandatory evidence. Report per important finding Sol's view, your decision and the evidence; if Sol was unavailable or did not review the final version, say so plainly — that is a reporting fact, not a blocker.
 6. Status/cancel: `node .claude/ukit/runtime/sol-review.mjs status|cancel --session <session_id>`.
 
-## Advisor mode (always available — no activation, no gate)
-Outside this owner-activated mode, Sol is also the primary agent's continuous cross-checker on every host with the Codex CLI (Claude Code, Codex, omp): `node .claude/ukit/runtime/sol-review.mjs advise --stage <stage> --question "<q>"`. Sol reads the user's own prompts from the mission journal, the project rules, task state, the diff and prior findings, and answers advice/minor/concern/critical items (or a one-line "on-track"). It is read-only, advisory and never approval; plan/final reviews of this mode also receive the user's prompts. Details: the "Sol advisor" section of CLAUDE.md/AGENTS.md.
+## Ending disagreements with action
+- Rounds are bounded (`solReview.maxRounds`, default 3). After that your recorded decisions stand (`PRIMARY_DECISION`) — no tie for the owner. Do not re-ask Sol the same thing to change a verdict: an unchanged plan/diff returns `no-material-change` with the open findings. Ask again only with new evidence, a changed candidate, or a specific question that changes your next step: `--question "<specific question>"` (allowed even after the cap).
+
+## Goals accumulate (never dropped)
+- `/ukit:sol-review <goal>` while an earlier Sol task is still open starts a new Sol task that **carries every earlier goal forward**; a host `/goal <condition>` joins the same list. `sol-review.mjs status` shows it. Sol checks coverage of every goal; you finish only when all are met.
+- To drop earlier goals, cancel first (`sol-review.mjs cancel`), then start the new goal.
 
 ## Rules
-- **Decide, don't ask (owner policy).** Once the owner asked for Sol review, the main session makes every decision itself: accept or rebut findings, scope and split plans, choose approaches, order batches, proceed after `ĐỒNG Ý`/`ĐẠT`/`PRIMARY_DECISION`, and record your decision on `DECISION_PENDING`. Never ask the owner to confirm a step, pick between options you can evaluate, or approve continuing. Ask (AskUserQuestion) ONLY when every option on the table is wrong — your own position and Sol's position both fail the owner's goals or a project rule, and no third option within scope fixes it. Keep plans small enough to converge within the round bound; at the cap the decision is yours — report Sol's view, your decision and the lessons learned, not a question. This covers technical decisions inside the authorised scope only: it grants no new permissions, and owner-only confirmations (cost, infrastructure or account changes, data loss, scope expansion) still require the owner.
-- A reviewer error, timeout, quota or route failure is **never** approval. Retry within the normal limits; if it persists, report it as a blocker with the verbatim reason and keep the work.
-- Malformed, late or stale verdicts are rejected by the runner — do not hand-edit the state file.
-- Owner STOP wins: running review jobs of this session are cancelled and late results ignored; do not restart them.
+- **Independent gates stay in force:** Owner STOP, tool/host permissions, user permissions, required tests, acceptance criteria and the commit/release/deploy policy. When one of them is not met, state the exact condition and keep doing everything else that is permitted.
+- Owner STOP wins: this session's running review jobs are cancelled and late results ignored; an upgrade or resume never restarts a STOPped task.
+- Malformed, late, wrong-task or stale verdicts are rejected by the runner and never change task state — do not hand-edit the state file.
+- Older tasks that waited only on Sol (`BLOCKED_WITH_EVIDENCE`, `DECISION_PENDING`, missing approval) are no longer held: their findings and history remain as advice; continue from the checkpoint. Other blockers stay.
+- Never tell the owner to retype `/ukit:sol-review`, copy a path or type a fixed phrase.
 - Do not change Codex auth, provider, base URL, profile or the Codex plugin's review gate. Native `/codex:*` commands are separate and keep their own behavior.
+
+## Advisor calls outside this mode
+`node .claude/ukit/runtime/sol-review.mjs advise --stage <stage> --question "<q>"` — same read-only advisor on every host with the Codex CLI. See the "Sol Advisor" section of CLAUDE.md/AGENTS.md.

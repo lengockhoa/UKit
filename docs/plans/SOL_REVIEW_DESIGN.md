@@ -1,6 +1,6 @@
-# /ukit:sol-review — design contract (3.5.25)
+# /ukit:sol-review — design contract (3.5.25; advisor contract 3.7.8)
 
-Roles: main session (owner-chosen model, never restricted) orchestrates · Sonnet (feature-implementer, unic-code) implements · Sol (`codex exec`, alias `solReview.reviewerModel`, default `unic-sol`) reviews read-only.
+Roles (3.7.8): the main session (owner-chosen model, e.g. Opus) owns the goal end to end — understanding, plan, implementation, verification, fixes, completion — and decides every technical choice in scope; it may delegate bounded code to `feature-implementer` (unic-code). Sol (`codex exec`, alias `solReview.reviewerModel`, default `unic-sol`) is a direct read-only advisor: it grants nothing, revokes nothing and holds no edit or completion gate.
 
 ## Activation (owner-only)
 - UserPromptSubmit fires first with prompt `/ukit:sol-review …`: skill-router.sh, record-execution, mission-capture make NO task/state write for a prompt matching `^\s*/(ukit:)?sol-review(\s|$)` (exit 0 early). Quoted/embedded mentions don't match (anchored) and route normally.
@@ -20,9 +20,11 @@ Verdicts schema-validated (plan: ĐỒNG Ý|PHẢN BIỆN; final: ĐẠT|CẦN S
 ## State
 `.ukit/storage/sol-review/<sessionSeg>.json` (task-keyed inside). Owner STOP: runner polls ownerStopGovernsStart, kills child, marks cancelled; late results ignored; no auto-restart.
 
-## Gates
-- Completion: evaluateCompletionContract adds `sol-review-plan-approval` / `sol-review-final-approval` to missingEvidence when mode active for the task (existing continuation cap = anti-loop). Pending live job → WAIT.
-- PreToolUse Edit|Write|MultiEdit|NotebookEdit on source targets before the current plan is approved → deny.
+## Gates (advisor contract, 3.7.8)
+- Sol holds none. No ĐỒNG Ý before source edits (PreToolUse Edit/Write/MultiEdit/NotebookEdit always passes; it only binds a pending activation to the live task) and no ĐẠT before completion: `solObligations().missing` is always `[]` (the former obligations are reported as `wouldMiss` for display), no WAIT on a running Sol job, no handback at the round cap. PHẢN BIỆN / CẦN SỬA / exhausted rounds / timeout / reviewer error are information. `final` no longer needs an approved plan.
+- The completion decision is the independent contract (required tests, acceptance criteria, `/goal`, Owner STOP, release policy). When it already asks for a continuation, `applySolReviewGate` appends Sol's open important findings (id, phase, severity, raisedOn, issue) to the reason — information, not an obligation.
+- Legacy states (BLOCKED_WITH_EVIDENCE, DECISION_PENDING, missing approvals) no longer hold a task: findings, counters and history stay as advice (`legacyDecisionPending`); a STOPped task is never restarted by an upgrade.
+- Findings reach the primary with content: issue, rootCause, evidence, `verify` (the check that would confirm/refute it) and `raisedOn` (`plan vN` / `diff <fp12>`). The round prompt marks points raised on an older version for re-check on the current text; a re-confirmed point gets the current `raisedOn` and a history note. `--question "<q>"` adds a specific question and may open a round after the cap or before every counter is recorded; an identical rerun returns `no-material-change` without a Sol call.
 - PreToolUse Agent/Task `codex:codex-rescue` → deny unless the session's last owner prompt was a `/codex:*` command (native plugin commands keep native behavior; Agent tool otherwise untouched).
 
 ## Advisor mode (3.5.27) — Sol as continuous cross-checker

@@ -255,7 +255,7 @@ export function renderPrompts(prompts, { budget = CAP.prompts, originalKnown = t
   return out.join('\n\n');
 }
 
-function projectRules(projectRoot) {
+export function projectRules(projectRoot) {
   const parts = [];
   const imp = safe(readText(path.join(projectRoot, 'PROJECT_IMPORTANT.md')) || readText(path.join(projectRoot, 'docs', 'PROJECT_IMPORTANT.md')), 'PROJECT_IMPORTANT.md');
   if (imp) parts.push(`### PROJECT_IMPORTANT.md\n${clipBytes(imp, Math.floor(CAP.instructions / 2))}`);

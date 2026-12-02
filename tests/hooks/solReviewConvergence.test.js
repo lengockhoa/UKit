@@ -348,27 +348,28 @@ describe('persistence, reset path, legacy, advisor isolation', () => {
 });
 
 describe('gate + owner answers', () => {
-  it('solObligations reports decisionPending and the completion gate continues the primary agent (no owner handback)', async () => {
+  it('solObligations reports legacyDecisionPending + advisory and the completion gate never waits or hands back for Sol (advisor-only)', async () => {
     script(V('PHẢN BIỆN', [F({ severity: 'critical' })]));
     setCfg({ maxRounds: 1 });
     const r = await plan('p1');
     expect(r.outcome).toBe('DECISION_PENDING');
     const o = sol.solObligations(tmp, SID, 'T1', { fingerprint: 'x' });
-    expect(o.decisionPending).toEqual([{ phase: 'plan', ids: [ids()[0]] }]);
+    expect(o.decisionPending).toBeNull();
+    expect(o.legacyDecisionPending).toEqual([{ phase: 'plan', ids: [ids()[0]] }]);
+    expect(o.advisory).toEqual([expect.objectContaining({ phase: 'plan', id: ids()[0], severity: 'critical' })]);
     const g = ledgerMod.evaluateCompletion({ state: { taskInstanceId: 'T1', sessionId: SID }, payload: { session_id: SID }, ledger: {}, cwd: tmp });
-    expect(g).toMatchObject({ continue: true, complete: false, gateRelease: 'sol-review-decision-pending' });
+    expect(g.gateRelease).not.toBe('sol-review-decision-pending');
     expect(g.outcome).not.toBe('handback');
-    expect(g.reason).toMatch(/final decision is yours/);
-    expect(g.reason).toContain(ids()[0]);
+    expect(g.missingEvidence.filter((m) => m.startsWith('sol-review'))).toEqual([]);
   });
 
-  it('pending counter-reviews are listed in the obligations and the gate text no longer says "until ĐỒNG Ý"', async () => {
+  it('pending counter-reviews are listed in the obligations and the gate never blocks on them (advisor-only)', async () => {
     script(V('PHẢN BIỆN', [F()]));
     await plan('p1');
     expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: 'x' }).counterPending).toEqual(ids());
     const g = ledgerMod.evaluateCompletion({ state: { taskInstanceId: 'T1', sessionId: SID }, payload: { session_id: SID }, ledger: {}, cwd: tmp });
-    expect(JSON.stringify(g)).toMatch(/counter-file/);
-    expect(JSON.stringify(g)).not.toMatch(/until ĐỒNG Ý/);
+    expect(g.missingEvidence.filter((m) => m.startsWith('sol-review'))).toEqual([]);
+    expect(g.continue).not.toBe(true);
   });
 
   it('ownerAnswers reads AskUserQuestion answers (non-sidechain only) and appears in userGoalSection', async () => {
@@ -393,7 +394,8 @@ describe('gate + owner answers', () => {
 describe('Sol completeness — no drip-feeding', () => {
   it('round 1 demands one exhaustive pass; objections list all blockers; advisor gives complete advice', () => {
     const src = fs.readFileSync(path.join(RTDIR, 'sol-review.mjs'), 'utf8');
-    expect(src).toMatch(/ONE exhaustive review now — report EVERY real problem/);
+    expect(src).toMatch(/complete view in this single pass — every real blocking problem/);
+    expect(src).toMatch(/at most 5 of the most valuable non-blocking suggestions/);
     expect(src).toMatch(/do not drip-feed/);
     expect(src).toMatch(/list all blocking problems together with what would satisfy each/);
     expect(adv.ADVISOR_PROMPT).toMatch(/COMPLETE advice in this one reply/);

@@ -110,29 +110,30 @@ describe('/ukit:sol-review binds on every skill-router exit (E1)', () => {
     expect(sidecarTask()).toBe(id);
     expect(sol.readSolState(tmp, SID).activeTaskId).toBe(id);
     expect(sol.activeFor(tmp, SID, id)).toBeTruthy();
-    // denied by the Sol plan gate for THIS task (not the unbound-activation branch)
-    const denied = await preToolEdit();
-    expect(denied.stdout).toMatch(/"permissionDecision":"deny"/);
-    expect(denied.stdout).toMatch(/Sol chưa ĐỒNG Ý plan hiện tại/);
+    // advisor-only: the edit gate never denies, even without plan approval
+    const allowed = await preToolEdit();
+    expect(allowed.code).toBe(0);
+    expect(allowed.stdout).toBe('');
     // an explicit continuation afterwards stays on the Sol task: the old parked contract is gone
     runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'tiếp tục' });
     expect(sidecarTask()).toBe(id);
   }, 60000);
 
-  it('PreToolUse source edit is denied before plan approval and allowed after (no-route path)', async () => {
+  it('PreToolUse source edit is allowed before and after plan approval (no-route path)', async () => {
     typeSolReview('hi');
     const id = expectBound();
-    const denied = await preToolEdit();
-    expect(denied.stdout).toMatch(/"permissionDecision":"deny"/);
-    patchSol((s) => { s.tasks[id].plan = { verdict: 'ĐỒNG Ý' }; });
     const allowed = await preToolEdit();
-    expect(allowed.stdout).toBe('');
     expect(allowed.code).toBe(0);
+    expect(allowed.stdout).toBe('');
+    patchSol((s) => { s.tasks[id].plan = { verdict: 'ĐỒNG Ý' }; });
+    const after = await preToolEdit();
+    expect(after.stdout).toBe('');
+    expect(after.code).toBe(0);
   }, 60000);
 
-  it('an activation the router could not bind keeps source edits blocked (fails closed)', async () => {
+  it('an activation the router could not bind never blocks source edits (advisor-only)', async () => {
     sol.writeActivation(tmp, { sessionId: SID, goal: 'g', details: {} }); // router never bound it
-    expect((await preToolEdit()).stdout).toMatch(/"permissionDecision":"deny"/);
+    expect((await preToolEdit()).stdout).toBe(''); // advisor-only: never blocks
     sol.cancelSession(tmp, SID, 'test'); // the owner's way out
     expect((await preToolEdit()).stdout).toBe('');
   }, 60000);
@@ -142,30 +143,42 @@ describe('/ukit:sol-review binds on every skill-router exit (E1)', () => {
     expectBound();
     for (const r of [{ engine: 'omp', taskInstanceId: 'omp-task' }, { taskInstanceId: 'unstamped' }, { engine: 'claude', taskInstanceId: 'half', routePublicationIncomplete: true }]) {
       fs.writeFileSync(sidecarPath(), JSON.stringify({ sessionId: SID, ...r }));
-      expect((await preToolEdit()).stdout).toMatch(/"permissionDecision":"deny"/);
+      expect((await preToolEdit()).stdout).toBe(''); // advisor-only: gate always passes
     }
   }, 60000);
 
 
-  it('Stop completion gate requires the Sol plan approval after a no-route activation', async () => {
+  it('Stop completion gate adds no sol-review missingEvidence after a no-route activation', async () => {
     typeSolReview('hi');
     expectBound();
     const state = JSON.parse(sidecarRaw());
     const g = await evaluateCompletion({ state, ledger: (await readExecutionLedger(tmp, { session_id: SID })) || {}, cwd: tmp });
-    expect(g.complete).not.toBe(true);
-    expect(g.missingEvidence).toEqual(expect.arrayContaining(['sol-review-plan-approval']));
+    expect(g.missingEvidence.filter((m) => m.startsWith('sol-review'))).toEqual([]);
   }, 60000);
 
-  it('an ordinary owner follow-up prompt keeps the open Sol task (gate + obligations stay active)', async () => {
+  it('an ordinary owner follow-up prompt keeps the open Sol task (task binding and advisory ledger stay active)', async () => {
     typeSolReview('hi');
     const id = expectBound();
     runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'nhớ là file nào muốn xoá cũng phải đưa vào ukit update' });
     expect(sidecarTask()).toBe(id);
     expect(sol.activeFor(tmp, SID, id)).toBeTruthy();
     expect(sol.solObligations(tmp, SID, id).active).toBe(true);
-    const denied = await preToolEdit();
-    expect(denied.stdout).toMatch(/"permissionDecision":"deny"/);
-    expect(denied.stdout).toMatch(/Sol chưa ĐỒNG Ý plan hiện tại/);
+    const allowed = await preToolEdit();
+    expect(allowed.code).toBe(0);
+    expect(allowed.stdout).toBe('');
+  }, 60000);
+
+  it('release path: once the independent completion gate marks the task complete (no ĐẠT ever), an unrelated prompt mints a fresh task', async () => {
+    typeSolReview('hi');
+    const id = expectBound();
+    expect(sol.markSolTaskComplete(tmp, SID, id)).toBe(true);
+    expect(sol.markSolTaskComplete(tmp, SID, id)).toBe(false); // idempotent
+    expect(sol.isSolTaskOpen(sol.readSolState(tmp, SID).tasks[id])).toBe(false);
+    runRouter({ hook_event_name: 'UserPromptSubmit', prompt: 'hi there' });
+    expect(sidecarTask()).not.toBe(id);
+    // An explicit reattach by the owner reopens the task.
+    expect(sol.reattachActivation(tmp, { sessionId: SID, taskInstanceId: id })).toBe(true);
+    expect(sol.isSolTaskOpen(sol.readSolState(tmp, SID).tasks[id])).toBe(true);
   }, 60000);
 
   it('release path: after cancel an ordinary prompt mints a fresh task and edits are allowed', async () => {

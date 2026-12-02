@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 3.7.8 - 2026-12-02
+
+`/ukit:sol-review <goal>` becomes an end-to-end goal run: the main session (e.g. Opus) owns the goal and Sol is a direct read-only advisor with no gate.
+
+- **No Sol gate.** Source edits no longer wait for ĐỒNG Ý, and completion no longer waits for ĐẠT, for a running Sol job, or at the round cap. PHẢN BIỆN, CẦN SỬA, exhausted rounds, timeout and reviewer errors are information only. `final` runs without an approved plan. Completion rests on the independent contract: required tests, acceptance criteria, `/goal`, Owner STOP and the release policy. If that contract already continues, Sol's open important findings are appended with their content.
+- **Direct advice with content.** Sol is told it advises the owning agent. It reads the owner's verbatim prompts to catch requirements a plan summary dropped. Findings come back with issue, root cause, evidence, a concrete `verify` check and `raisedOn` (plan version or diff fingerprint). Points raised on an older version are re-checked on the current one. `--question` asks a specific question, including after the round cap. Identical reruns cost no Sol call.
+- **Legacy tasks resume.** Tasks held by BLOCKED_WITH_EVIDENCE, DECISION_PENDING or missing approvals continue, with findings and history kept. Late, stale and post-STOP results still never change state, and an upgrade never restarts a STOPped task.
+- **Sol and the main session share one context.** Sol's review bundle now carries the project rules and the test/command output (`--evidence-file`). New evidence counts as a material change, so Sol re-checks. The prompt tells Sol to work with the main agent: agree when the work is sound, turn what it cannot see into a concrete `verify` check instead of an objection, and challenge stated decisions only with contrary evidence. The first round gives every real blocker plus at most 5 suggestions. Before, Sol saw only the plan and diff, so it often raised by-design behaviour as defects or answered "not enough evidence". Secrets in evidence are withheld.
+- **The task closes on real completion.** Because ĐẠT is optional, a Sol task now also closes when the independent completion gate reports the task complete (`completedAt`). Later unrelated prompts are no longer treated as continuations of that task.
+- The command protocol, the Sol Advisor rule section and the design doc now describe the new contract. A new regression suite (`solReviewAdvisorContract`) covers the missed requirement, the disagreement settled by a check, a bug fixed and re-reviewed, a late answer, a timeout, STOP, a failing required test and the BAGuide plan-v4 state.
+
 ## 3.7.7 - 2026-12-02
 
 Three more bug-hunt rounds: 98 concrete bugs, each reproduced by a focused test that fails on the pre-round tree and passes now. No test was removed or weakened.

@@ -12,9 +12,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { isSourceTarget } from './delegation-gate.mjs';
 import {
-  readSolReviewConfig, preflight, writeActivation, bindActivation, reattachActivation, claimExpansion, releaseClaim, revokeActivation, ownerStopSince, recordSessionModel, planApprovedFor, activeFor, readSolState,
+  readSolReviewConfig, preflight, writeActivation, bindActivation, reattachActivation, claimExpansion, releaseClaim, revokeActivation, ownerStopSince, recordSessionModel, activeFor, readSolState,
   naturalSolReviewRequest, isSolReviewPrompt, writeTurnMarker, turnMarkerSeen, readRetryIntent, writeRetryIntent, clearRetryIntent,
 } from '../ukit/runtime/sol-review.mjs';
 import { readPendingConfirmation, resolveConfirmation, cancelConfirmation, renderProposal } from '../ukit/runtime/pending-confirmation.mjs';
@@ -49,8 +48,8 @@ function lastOwnerPrompt(root, sessionId) {
 const isOtherHarness = (payload, env) => payload?.ukit_harness === 'omp' || ['omp', 'codex'].includes(String(env.UKIT_HARNESS || '').toLowerCase());
 
 const activeText = (d, sid, how) => [
-  `[ukit sol-review ACTIVE]${how ? ` (${how})` : ''} Reviewer: ${d.reviewerModel} (read-only, effort ${d.effort}${d.effortNote ? `; ${d.effortNote}` : ''}). Roles: main session (${d.mainModel || 'owner model'}) orchestrates, Sonnet feature-implementer implements, Sol reviews.`,
-  `Protocol: 1) write the plan to a file; 2) run \`node .claude/ukit/runtime/sol-review.mjs plan --session ${sid} --plan-file <f>\`; 3) edit source ONLY after verdict ĐỒNG Ý (PHẢN BIỆN -> a learning exchange, not a debate: answer every finding via --counter-file — adopt what improves the result, decline with evidence what does not — then rerun; rounds bounded by solReview.maxRounds; at the cap YOU decide: DECISION_PENDING -> record your decision per finding, PRIMARY_DECISION -> proceed; never ask the owner to break a tie); 4) delegate implementation to the Sonnet feature-implementer; 5) run \`node .claude/ukit/runtime/sol-review.mjs final --session ${sid}\`; 6) done only after ĐẠT for the current diff (any later change needs a new final review). Rounds run automatically: never ask the owner to confirm a round or retype a command.`,
+  `[ukit sol-review ACTIVE — advisor mode]${how ? ` (${how})` : ''} Advisor: Sol ${d.reviewerModel} (read-only, effort ${d.effort}${d.effortNote ? `; ${d.effortNote}` : ''}). You (${d.mainModel || 'owner model'}) own the task end to end: understand, plan, implement, test, weigh the critique and conclude. Sol reads the owner's own prompts, the current plan/diff and the evidence, and advises; its verdict grants nothing, blocks nothing and holds no gate.`,
+  `How to use it: 1) invite Sol EARLY — write the plan (or the open question) to a file and start \`node .claude/ukit/runtime/sol-review.mjs plan --session ${sid} --plan-file <f> [--question "<what you want checked>"]\` in the background; keep doing the allowed independent work meanwhile. 2) When it returns, check each important finding on the CURRENT plan/diff/tests: real -> put it into the plan, fix or test now; two reasonable options -> pick one and note the trade-off; a factual disagreement -> run the check that tells the two claims apart and decide by its result; stale (raised on an older version), already handled or out of scope -> note why in one line and move on; only a decision that only the owner can make -> ask exactly that and keep working on the rest. 3) At milestones, \`node .claude/ukit/runtime/sol-review.mjs final --session ${sid}\` gives a second look at the diff (open risks, changed behaviour). 4) Ask Sol again only with new evidence or a specific --question; never rerun to get a different verdict. Record your decision per important finding with --counter-file when you rerun. Sol timeout/error/disagreement -> note it and continue. Your required tests, acceptance criteria, Owner STOP, tool permissions and release policy apply on their own, independent of Sol. Never ask the owner to confirm a round or retype a command.`,
 ].join('\n');
 
 // Claim → bounded preflight → commit (reattach the live task, or a new activation) → post-commit STOP check.
@@ -224,7 +223,7 @@ export async function runHook(ctx) {
       if (turnMarkerSeen(root, { sessionId: sid, prompt })) return PASS; // duplicate delivery of the same prompt: once
       const live = liveTask(root, sid);
       const open = live ? activeFor(root, sid, live) : null;
-      if (retry && open && open.final?.verdict !== 'ĐẠT') { clearRetryIntent(root, sid); return PASS; } // already active
+      if (retry && open && !open.completedAt && open.final?.verdict !== 'ĐẠT') { clearRetryIntent(root, sid); return PASS; } // already active
       let goal = ''; let kind = 'activate';
       if (nl) {
         goal = nl.goal;
@@ -262,29 +261,17 @@ export async function runHook(ctx) {
         if (payload.transcript_path && lastOwnerPromptIsCodexCommand(payload.transcript_path)) return PASS;
         return block(env, event, 'UKit default lane: Codex rescue chỉ chạy khi bạn gõ /codex:rescue.');
       }
+      // Advisor model (3.7.8): Sol is a read-only advisor and never holds the source-edit gate. A missing/unbound
+      // activation is bound to the live task (owner STOP wins) so its findings follow the work; the edit always passes
+      // this hook — tool permissions, protect-files and the other independent gates in the chain still apply.
       if (EDIT_TOOLS.has(tool)) {
-        // An unverified route (missing, foreign engine, half-written) never switches the gate off: fall back to the
-        // session's bound Sol task, so its plan approval is still enforced.
         const st = readSolState(root, sid);
-        const bound = st?.activeTaskId && st.activeTaskId !== 'pending' ? st.activeTaskId : null;
-        const target = input.file_path || input.notebook_path || input.path;
-        // An activation the router could not bind (unverified/foreign/half-written route) fails CLOSED for source edits.
         if (st?.activeTaskId === 'pending' && st.tasks?.pending && !st.tasks.pending.cancelled) {
-          if (!isSourceTarget(target, { projectRoot: root, cwd: payload.cwd || root })) return PASS;
-          // Bind automatically to the verified live task (the owner already asked for Sol review); owner STOP wins.
           const liveNow = liveTask(root, sid);
           const since = Date.parse(st.tasks.pending.activatedAt || '') || 0;
-          if (liveNow && !ownerStopSince(root, sid, since)) bindActivation(root, { sessionId: sid, taskInstanceId: liveNow });
-          const st2 = readSolState(root, sid);
-          if (st2?.activeTaskId === 'pending') return block(env, event, 'Sol review chưa gắn được vào task của phiên này (route chưa xác minh): UKit tự gắn ở lượt kế tiếp. Viết plan và chạy `node .claude/ukit/runtime/sol-review.mjs plan --session <sid> --plan-file <f>` trước khi sửa source; không yêu cầu owner gõ lại lệnh hay xác nhận.');
-          if (planApprovedFor(root, sid, st2.activeTaskId)) return PASS;
-          return block(env, event, 'Sol chưa ĐỒNG Ý plan hiện tại: chạy `node .claude/ukit/runtime/sol-review.mjs plan --session <sid> --plan-file <f>` và chỉ sửa source sau khi có ĐỒNG Ý.');
+          if (liveNow && !ownerStopSince(root, sid, since)) { try { bindActivation(root, { sessionId: sid, taskInstanceId: liveNow }); } catch { /* advisory */ } }
         }
-        const task = liveTask(root, sid) || bound;
-        if (!task || !activeFor(root, sid, task)) return PASS;
-        if (!isSourceTarget(target, { projectRoot: root, cwd: payload.cwd || root })) return PASS;
-        if (planApprovedFor(root, sid, task)) return PASS;
-        return block(env, event, 'Sol chưa ĐỒNG Ý plan hiện tại: chạy `node .claude/ukit/runtime/sol-review.mjs plan --session <sid> --plan-file <f>` và chỉ sửa source sau khi có ĐỒNG Ý.');
+        return PASS;
       }
     }
     return PASS;

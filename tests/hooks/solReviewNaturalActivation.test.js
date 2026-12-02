@@ -117,7 +117,7 @@ describe('failed preflight: reported, retried automatically, never a retype', ()
     expect(sol.readRetryIntent(tmp, SID)).toMatchObject({ goal: 'thêm cache cho API', attempts: 1 });
     process.env.FAKE_CODEX_MODE = 'ok';
     const r2 = await say('đã login rồi');
-    expect(r2.stdout).toMatch(/sol-review ACTIVE\] \(automatic retry\)/);
+    expect(r2.stdout).toMatch(/sol-review ACTIVE — advisor mode\] \(automatic retry\)/);
     expect(sol.readSolState(tmp, SID).tasks.pending.goal).toBe('thêm cache cho API');
     expect(sol.readRetryIntent(tmp, SID)).toBeNull();
   });
@@ -165,7 +165,8 @@ describe('automatic re-attach (no proposal, no question)', () => {
     route({ taskInstanceId: 'T7' });
     const r = await gate.runHook({ projectRoot: tmp, env: { CLAUDE_PROJECT_DIR: tmp }, payload: { hook_event_name: 'PreToolUse', session_id: SID, tool_name: 'Edit', tool_input: { file_path: path.join(tmp, 'src/a.js') }, cwd: tmp } });
     expect(sol.readSolState(tmp, SID).activeTaskId).toBe('T7');
-    expect(JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason).toMatch(/chưa ĐỒNG Ý plan/);
+    expect(r.code ?? 0).toBe(0);
+    expect(r.stdout || '').toBe('');
     expect(r.stdout).not.toMatch(NO_RETYPE);
   });
 });

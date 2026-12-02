@@ -176,12 +176,12 @@ describe('fixture: activation and review flow', () => {
     expect(sol.readSolState(tmp, SID).tasks.pending).toBeUndefined();
   });
 
-  it('plan rejected: not approved, edit denied; agreed: edit allowed', async () => {
+  it('plan rejected: not approved but edit still allowed (advisor-only); agreed: approved', async () => {
     await activate();
     process.env.FAKE_CODEX_MODE = 'ok-reject';
     const r = await review('plan'); expect(r.verdict).toBe('PHẢN BIỆN');
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
-    const d = await edit(); expect(d.code).toBe(2); expect(d.stdout).toContain('permissionDecision');
+    const d = await edit(); expect(d.code).toBe(0); expect(d.stdout).not.toContain('permissionDecision');
     process.env.FAKE_CODEX_MODE = 'ok-agree';
     const ids = sol.readSolState(tmp, SID).tasks.T1.review.plan.findings.map((f) => f.id);
     await review('plan', { planText: 'plan v2', counter: ids.map((id) => ({ id, decision: 'ACCEPTED', evidence: '', action: 'revised' })) });
@@ -210,9 +210,9 @@ describe('fixture: activation and review flow', () => {
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
   });
 
-  it('final requires an approved plan', async () => {
+  it('final no longer requires an approved plan (advisor-only)', async () => {
     await activate();
-    expect((await review('final')).reason).toBe('plan-not-approved');
+    expect((await review('final')).status).toBe('done');
   });
 
   it('final CẦN SỬA keeps obligation; ĐẠT satisfies it; diff change reopens it', async () => {
@@ -221,7 +221,8 @@ describe('fixture: activation and review flow', () => {
     process.env.FAKE_CODEX_MODE = 'ok-reject';
     let fp = await sol.currentFingerprint(tmp);
     expect((await review('final', { fingerprint: fp })).verdict).toBe('CẦN SỬA');
-    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: fp }).missing).toEqual(['sol-review-final-approval']);
+    const ob1 = sol.solObligations(tmp, SID, 'T1', { fingerprint: fp });
+    expect(ob1.missing).toEqual([]); expect(ob1.wouldMiss).toContain('sol-review-final-approval');
     process.env.FAKE_CODEX_MODE = 'ok-agree';
     const ids = sol.readSolState(tmp, SID).tasks.T1.review.final.findings.map((f) => f.id);
     // an ACCEPTED finding is only closed by an approving verdict after a material change (a real fix), not on an identical diff
@@ -230,8 +231,8 @@ describe('fixture: activation and review flow', () => {
     fp = await sol.currentFingerprint(tmp);
     expect((await review('final', { fingerprint: fp, counter: ids.map((id) => ({ id, decision: 'ACCEPTED', evidence: '', action: 'fixed' })) })).verdict).toBe('ĐẠT');
     expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: fp })).toMatchObject({ active: true, missing: [] });
-    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: 'fp-2' }).missing).toContain('sol-review-final-approval');
-    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: null }).missing).toContain('sol-review-final-approval');
+    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: 'fp-2' }).wouldMiss).toContain('sol-review-final-approval');
+    expect(sol.solObligations(tmp, SID, 'T1', { fingerprint: null }).wouldMiss).toContain('sol-review-final-approval');
   }, 30000);
 
   it('final is rejected as stale when the working tree changes while it runs', async () => {

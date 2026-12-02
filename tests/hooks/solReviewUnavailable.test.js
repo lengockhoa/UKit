@@ -74,7 +74,7 @@ describe('unavailable reviewer', () => {
     script(unavail());
     const r = await plan('p1');
     expect(r.status).toBe('unavailable');
-    expect(r.note).toMatch(/NOT approval/);
+    expect(r.note).toMatch(/not an approval/);
     expect(task().plan.reviewerUnavailable.reason).toMatch(/quota/);
     expect(task().plan.verdict).toBeNull();
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(true);
@@ -105,12 +105,13 @@ describe('unavailable reviewer', () => {
     expect(sol.planApprovedFor(tmp, SID, 'T1')).toBe(false);
   });
 
-  it('solObligations lists degraded phase instead of missing plan approval', async () => {
+  it('solObligations lists degraded phase; nothing is missing (advisor-only)', async () => {
     script(unavail());
     await plan('p1');
     const o = sol.solObligations(tmp, SID, 'T1', { fingerprint: 'fp' });
-    expect(o.missing).not.toContain('sol-review-plan-approval');
-    expect(o.missing).toContain('sol-review-final-approval');
+    expect(o.missing).toEqual([]);
+    expect(o.wouldMiss).not.toContain('sol-review-plan-approval');
+    expect(o.wouldMiss).toContain('sol-review-final-approval');
     expect(o.degraded).toEqual([{ phase: 'plan', reason: expect.stringMatching(/quota/) }]);
   });
 
