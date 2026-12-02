@@ -50,6 +50,8 @@ export const SECRET_RULES = [
   /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
   /["']?\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|npm[_-]?token)["']?\s*:\s*["'][^"'\s]{6,}["']/gi,
   /\/\/[^\s/]+\/:_authToken=\S+/g,
+  /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"[^"]*"|'[^']*'|[^\s"',;&]+)/gi,
+  /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/g,
 ];
 
 export function redactSecrets(value) {
