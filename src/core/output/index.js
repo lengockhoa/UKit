@@ -16,7 +16,7 @@ import {
 } from '../token/index.js';
 
 export const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
-const ANSI_RE = /\u001b\[[0-9;]*m/g;
+const ANSI_RE = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_])/g;
 const RAW_OUTPUT_SAVE_MIN_TOKENS = 600;
 const RAW_OUTPUT_SAVE_MIN_SAVED_TOKENS = 250;
 const GENERIC_NOISE_PATTERNS = [

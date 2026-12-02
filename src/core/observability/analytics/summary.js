@@ -233,7 +233,7 @@ export function summarizeTrace(records) {
     if (typeof span.attempt_index === 'number' && span.attempt_index > 1) {
       retries.retries += 1;
     }
-    if (span.parent_span_id && spansById.has(span.parent_span_id)) {
+    if (span.parent_span_id && span.parent_span_id !== span.span_id && spansById.has(span.parent_span_id)) {
       const list = children.get(span.parent_span_id) || [];
       list.push(span);
       children.set(span.parent_span_id, list);

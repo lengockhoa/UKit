@@ -210,8 +210,8 @@ export async function mutateWatchdogState(statePath, updater, { signal, deadline
 
 // ─── Task parser ──────────────────────────────────────────────────────────
 const TASK_ID_REGEX = /^#\s+TASK-((?:C\d+-)?[0-9]+[A-Za-z0-9._-]*)\b/m;
-const STATUS_REGEX = /^-\s*Status:\s*`?([a-z_]+)`?/m;
-const SIZE_REGEX = /^-\s*Size:\s*`?([SML])`?/m;
+const STATUS_REGEX = /^-\s*Status:\s*`?([A-Za-z_-]+)`?/m;
+const SIZE_REGEX = /^-\s*Size:\s*`?([SMLsml])`?/m;
 
 // Progress entries follow the format fixed by src/core/taskProgressGuard.js:
 //   - <ISO-8601> · milestone: <name> · ...
@@ -236,8 +236,8 @@ export function parseTaskFile(markdown) {
   }
   return {
     id: idMatch ? `TASK-${idMatch[1]}` : null,
-    status: statusMatch ? statusMatch[1] : null,
-    size: sizeMatch ? sizeMatch[1] : null,
+    status: statusMatch ? statusMatch[1].toLowerCase().replace(/-/g, '_') : null,
+    size: sizeMatch ? sizeMatch[1].toUpperCase() : null,
     lastProgressIso,
   };
 }

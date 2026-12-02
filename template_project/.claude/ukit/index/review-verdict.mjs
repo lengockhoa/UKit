@@ -431,8 +431,15 @@ export function foldBatchResult(result, built, mode, stage) {
       verdictOverride: deriveDeterministicVerdict(built.fullFindings ?? built.findings) });
   }
   const skipped = new Set(built.skippedFindingIds ?? []);
-  folded.buckets = folded.buckets.map((bucket, index) => {
-    const floor = deriveDeterministicBucket(built.findings[index]);
+  // Pair each bucket with its finding by id, never by position: a bucket answer
+  // for an unknown id appends a phantom entry and findings without an id are
+  // never seeded, so index alignment compared buckets with the wrong finding.
+  const findingById = new Map();
+  for (const f of built.findings) {
+    if (isPlainObject(f) && typeof f.id === 'string' && f.id.length > 0) findingById.set(f.id, f);
+  }
+  folded.buckets = folded.buckets.filter((bucket) => findingById.has(bucket.findingId)).map((bucket) => {
+    const floor = deriveDeterministicBucket(findingById.get(bucket.findingId));
     if (skipped.has(bucket.findingId)) {
       return { findingId: bucket.findingId, bucket: floor, bucketStatus: 'deterministic:not-asked' };
     }

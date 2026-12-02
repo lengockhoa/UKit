@@ -371,7 +371,7 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
     config = null;
   }
   const defaults = retrieverDefaults(config);
-  const effectiveLimit = typeof limit === 'number' && limit > 0 ? limit : defaults.limit;
+  const effectiveLimit = typeof limit === 'number' && limit >= 1 ? Math.floor(limit) : defaults.limit;
   const effectiveMerge = merge === 'concat' || merge === 'rrf' ? merge : defaults.merge;
   const effectiveWeights = { ...defaults.weights };
   if (weights && typeof weights === 'object') {

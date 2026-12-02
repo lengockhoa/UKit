@@ -71,7 +71,12 @@ function spaceSeparator(_re, out) {
 function normalizeWhitespace(value) {
   return value
     .replace(/\s+\|\s+/g, ' | ')
-    .replace(/(?<!:)\s*:(?!:)\s*/g, spaceSeparator(null, ': '))
+    .replace(/(?<!:)\s*:(?!:)\s*/g, (match, offset, str) => (
+      // Windows drive prefix (C:\dir) is data, not punctuation
+      !/\s/.test(match) && /(?:^|[^A-Za-z0-9])[A-Za-z]$/.test(str.slice(0, offset)) && /^\\/.test(str.slice(offset + match.length))
+        ? match
+        : spaceSeparator(null, ': ')(match, offset, str)
+    ))
     .replace(/\s*;\s*/g, '; ')
     .replace(/\s*,\s*/g, spaceSeparator(null, ', '))
     .replace(/\s+/g, ' ')
@@ -383,9 +388,10 @@ export async function deletePromptCacheEntries(projectRoot, { selectedIds } = {}
 export function buildPromptCacheStats(rawCache) {
   const cache = normalizePromptCacheDocument(rawCache);
   const totalEntries = cache.entries.length;
-  const totalHits = cache.entries.reduce((sum, entry) => sum + (entry.hitCount ?? 0), 0);
-  const totalBefore = cache.entries.reduce((sum, entry) => sum + (entry.tokensBefore ?? 0), 0);
-  const totalSaved = cache.entries.reduce((sum, entry) => sum + (entry.savedTokens ?? 0), 0);
+  const numeric = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  const totalHits = cache.entries.reduce((sum, entry) => sum + numeric(entry.hitCount), 0);
+  const totalBefore = cache.entries.reduce((sum, entry) => sum + numeric(entry.tokensBefore), 0);
+  const totalSaved = cache.entries.reduce((sum, entry) => sum + numeric(entry.savedTokens), 0);
   const savingsPercent = totalBefore > 0 ? Math.trunc((totalSaved / totalBefore) * 100) : 0;
   const byKindMap = new Map();
 
@@ -401,9 +407,9 @@ export function buildPromptCacheStats(rawCache) {
       totalSaved: 0,
     };
     bucket.entryCount += 1;
-    bucket.totalHits += Number(entry.hitCount ?? 0);
-    bucket.totalBefore += Number(entry.tokensBefore ?? 0);
-    bucket.totalSaved += Number(entry.savedTokens ?? 0);
+    bucket.totalHits += numeric(entry.hitCount);
+    bucket.totalBefore += numeric(entry.tokensBefore);
+    bucket.totalSaved += numeric(entry.savedTokens);
     byKindMap.set(kind, bucket);
   }
 

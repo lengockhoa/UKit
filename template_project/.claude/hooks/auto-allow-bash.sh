@@ -229,7 +229,15 @@ while :; do
   if [[ "$__ukit_word" =~ $__ukit_assign_re ]]; then
     continue
   fi
+  # An all-digit word glued to a redirection operator is a file-descriptor prefix
+  # (`2>&1 ls`, `2>/dev/null cmd`), not a binary — minting Bash(2:*) was junk.
   case "$__ukit_word" in
+    *[!0-9]*|'') ;;
+    *) case "${COMMAND:I:1}" in '<'|'>') break ;; esac ;;
+  esac
+  # The wrapper may be spelled by path (`/usr/bin/env ls`, `/usr/bin/time ls`): the basename
+  # decides, otherwise Bash(/usr/bin/env:*) is minted and allows ANY command through env.
+  case "${__ukit_word##*/}" in
     time|command|env) continue ;;
   esac
   BIN="$__ukit_word"

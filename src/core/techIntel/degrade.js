@@ -53,6 +53,7 @@ export async function shouldWarn(storageDir, { sessionId = 'manual', code, nodeV
   const file = path.join(storageDir, 'warned.json');
   let doc = {};
   try { doc = JSON.parse(await fs.readFile(file, 'utf8')); } catch { /* first warning */ }
+  if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) doc = {};
   const key = `${code}@${nodeVersion}`;
   const seen = Array.isArray(doc[sessionId]) ? doc[sessionId] : [];
   if (seen.includes(key)) return false;

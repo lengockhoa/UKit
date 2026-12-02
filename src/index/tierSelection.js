@@ -252,7 +252,9 @@ export async function loadTierMap(projectRoot, { now = () => Date.now() } = {}) 
     if (doc.decision !== 'promote' && doc.decision !== 'hold') return null;
     const derivedAtMs = Date.parse(doc.derivedAt ?? '');
     if (!Number.isFinite(derivedAtMs)) return null;
-    if (now() - derivedAtMs > TIER_MAP_MAX_AGE_MS) return null;
+    // A future-dated artifact (clock skew / hand edit) would never expire: reject it too.
+    const ageMs = now() - derivedAtMs;
+    if (ageMs > TIER_MAP_MAX_AGE_MS || ageMs < -TIER_MAP_MAX_AGE_MS) return null;
     const byMode = {};
     if (doc.byMode && typeof doc.byMode === 'object') {
       for (const [mode, tier] of Object.entries(doc.byMode)) {

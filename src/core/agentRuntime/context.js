@@ -35,7 +35,7 @@ function renderLine(c) {
   const label = c.label ? ` ${c.label}` : '';
   const age = c.age != null ? ` age=${c.age}ms` : '';
   const prefix = c.label === 'unverified' ? '> ' : '';
-  return `${prefix}[${c.source}${label} ref=${c.ref}${age}] ${oneLine(c.text)}`;
+  return `${prefix}[${c.source}${label} ref=${oneLine(c.ref)}${age}] ${oneLine(c.text)}`;
 }
 
 export function compileRuntimeContext({

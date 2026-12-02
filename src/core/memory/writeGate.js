@@ -36,7 +36,12 @@ async function fileExists(projectRoot, locator) {
   if (abs !== root && !abs.startsWith(root + path.sep)) return false;
   try {
     await fsp.stat(abs);
-    return true;
+    // A symlink (or symlinked directory) inside the project may point outside
+    // it: such a target is not project evidence.
+    const real = await fsp.realpath(abs);
+    const realRoot = await fsp.realpath(root).catch(() => root);
+    const inside = (r, base) => r === base || r.startsWith(base + path.sep);
+    return inside(real, realRoot) || inside(real, root);
   } catch {
     return false;
   }

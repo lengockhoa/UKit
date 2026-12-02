@@ -152,7 +152,12 @@ function spaceSeparator(_re, out) {
 function normalizeWhitespace(value) {
   return value
     .replace(/\s+\|\s+/g, ' | ')
-    .replace(/(?<!:)\s*:(?!:)\s*/g, spaceSeparator(null, ': '))
+    .replace(/(?<!:)\s*:(?!:)\s*/g, (match, offset, str) => (
+      // Windows drive prefix (C:\dir) is data, not punctuation
+      !/\s/.test(match) && /(?:^|[^A-Za-z0-9])[A-Za-z]$/.test(str.slice(0, offset)) && /^\\/.test(str.slice(offset + match.length))
+        ? match
+        : spaceSeparator(null, ': ')(match, offset, str)
+    ))
     .replace(/\s*;\s*/g, '; ')
     .replace(/\s*,\s*/g, spaceSeparator(null, ', '))
     .replace(/\s+/g, ' ')
@@ -314,7 +319,8 @@ export function compactContextBlock(
 
 function normalizeAnchorPattern(pattern) {
   if (pattern instanceof RegExp) {
-    return (line) => pattern.test(line);
+    // /g and /y regexes carry lastIndex between test() calls; reset so every line is matched independently
+    return (line) => { pattern.lastIndex = 0; return pattern.test(line); };
   }
   if (typeof pattern === 'string' && pattern.trim()) {
     const prefix = pattern.trim();

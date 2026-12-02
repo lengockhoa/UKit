@@ -102,7 +102,7 @@ function relativeWritten(projectRoot, file) {
   for (const root of rootSpellings(projectRoot)) {
     for (const candidate of candidates) {
       const rel = path.relative(root, candidate);
-      if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return rel.split(path.sep).join('/');
+      if (rel && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)) return rel.split(path.sep).join('/');
     }
   }
   return null;

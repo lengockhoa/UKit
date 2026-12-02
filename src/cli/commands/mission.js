@@ -31,6 +31,13 @@ export async function runMission({ projectRoot = process.cwd(), argv = [], log =
   const sub = (argv[0] ?? 'status').toLowerCase();
   if (['help', '--help', '-h'].includes(sub)) { printMissionHelp(log); return; }
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
+  // An unknown subcommand is a usage error even before any mission exists — a typo such as
+  // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture'].includes(sub)) {
+    printMissionHelp(log);
+    process.exitCode = 1;
+    return;
+  }
   try {
     const [store, graphMod, redact] = await Promise.all([load(projectRoot, 'store.mjs'), load(projectRoot, 'graph.mjs'), load(projectRoot, 'redact.mjs')]);
     if (!store || !graphMod || !redact) { fail('runtime not installed (run `ukit install`).'); return; }

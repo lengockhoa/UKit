@@ -166,7 +166,11 @@ function tokenize(text) {
     if (i >= n) return null;
     if (text[i] === "'" || text[i] === '"') return readQuoted(text[i]);
     let out = '';
-    while (i < n && !/[\s;|&<>()]/.test(text[i])) { out += text[i]; i += 1; }
+    while (i < n && !/[\s;|&<>()]/.test(text[i])) {
+      // `src/a\ b.js`: a backslash escapes the next char (space included) — same word.
+      if (text[i] === '\\' && i + 1 < n && text[i + 1] !== '\n') { out += text[i + 1]; i += 2; continue; }
+      out += text[i]; i += 1;
+    }
     return out || null;
   }
   return { segments: segments.filter((s) => s.length), redirects };
@@ -176,8 +180,16 @@ function isFlag(word) { return /^-/.test(word); }
 
 function stripLeading(words) {
   const out = [...words];
+  // Wrapper options that consume the NEXT word (`sudo -u bob tee f`, `env -u X cmd`, `nice -n 5 cmd`).
+  const OPTION_ARG = { sudo: /^-[ughpCDRTU]$/, env: /^-[uCS]$/, nice: /^-n$/ };
   while (out.length) {
-    if (/^[A-Za-z_]\w*=/.test(out[0]) || WRAPPERS.has(out[0])) out.shift(); else break;
+    if (/^[A-Za-z_]\w*=/.test(out[0])) { out.shift(); continue; }
+    if (!WRAPPERS.has(out[0])) break;
+    const wrapper = out.shift();
+    while (out.length && isFlag(out[0]) && out[0] !== '--') {
+      const flag = out.shift();
+      if (OPTION_ARG[wrapper]?.test(flag) && out.length) out.shift();
+    }
   }
   return out;
 }
@@ -223,7 +235,12 @@ export function scanBashMutations(command, ctx = {}, depth = 0) {
         for (const target of candidates) if (isSourceTarget(target, ctx)) hits.push({ kind: 'sed-inplace', target });
       }
     } else if (cmd === 'cp' || cmd === 'mv' || cmd === 'install') {
-      if (plain.length >= 2 && isSourceTarget(plain[plain.length - 1], ctx)) hits.push({ kind: 'copy', target: plain[plain.length - 1] });
+      // `cp -t DIR a b` / `--target-directory=DIR`: the destination is the option's value, not the last word.
+      const tIdx = args.findIndex((a) => a === '-t' || a.startsWith('--target-directory'));
+      let dest = null;
+      if (tIdx >= 0) dest = args[tIdx].includes('=') ? args[tIdx].split('=').slice(1).join('=') : args[tIdx + 1];
+      if (dest) { if (isSourceTarget(dest, ctx)) hits.push({ kind: 'copy', target: dest }); }
+      else if (plain.length >= 2 && isSourceTarget(plain[plain.length - 1], ctx)) hits.push({ kind: 'copy', target: plain[plain.length - 1] });
     } else if (cmd === 'patch' || (cmd === 'git' && /^(apply|am)$/.test(plain[0] || '') && !args.includes('--check') && !args.includes('--stat'))) {
       hits.push({ kind: 'patch', target: null });
     } else if (cmd === 'dd') {

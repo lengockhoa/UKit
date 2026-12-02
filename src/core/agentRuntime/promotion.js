@@ -94,7 +94,7 @@ export const PROMOTION_CRITERIA = Object.freeze({
 });
 
 export function promotionCriteriaFor(key) {
-  const entry = PROMOTION_CRITERIA[key];
+  const entry = Object.hasOwn(PROMOTION_CRITERIA, key) ? PROMOTION_CRITERIA[key] : undefined;
   return isObj(entry) ? entry : DEFAULT_PROMOTION_CRITERIA;
 }
 

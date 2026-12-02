@@ -125,6 +125,9 @@ fi
 # `.env.d.ts` and `app.envrc` are source files, not secrets. The old `*".env"*`
 # check blocked both, which could appear as a mysterious stopped edit.
 PATH_SLASHED="/${MATCH_PATH#/}"
+# Directory components are case-folded like the basename: `.GIT/config` / `Node_Modules/x` /
+# `.CLAUDE/settings.local.json` are the same protected paths on case-insensitive filesystems.
+PATH_SLASHED_LC=$(printf '%s' "$PATH_SLASHED" | tr '[:upper:]' '[:lower:]')
 PROTECTED_MATCH=""
 # `.env.<anything>` (.env.staging, .env.development.local, ...) holds secrets just like
 # `.env.local`; only the committed templates and the `.d.ts` typing file are source.
@@ -136,7 +139,7 @@ case "$BASENAME_LC" in
     ;;
 esac
 if [ -z "$PROTECTED_MATCH" ]; then
-  case "$PATH_SLASHED" in
+  case "$PATH_SLASHED_LC" in
     */.git/*) PROTECTED_MATCH=".git/" ;;
     */node_modules/*) PROTECTED_MATCH="node_modules/" ;;
     */.claude/settings.local.json) PROTECTED_MATCH=".claude/settings.local.json" ;;

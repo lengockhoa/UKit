@@ -264,10 +264,12 @@ export async function impactSet(projectRoot, seeds, {
       const minCount = typeof cochangeConfig?.minCount === 'number' ? cochangeConfig.minCount : 2;
       const coEdges = await coChangeEdges(rootDir, seedFiles, { minCount });
       for (const edge of coEdges) {
-        emitEdge(edge);
         if (!nodes.has(edge.to)) {
+          // peers obey maxNodes too; a refused peer gets no dangling edge
+          if (nodes.size >= nodeCap) { truncated = true; continue; }
           nodes.set(edge.to, { file: edge.to, hop: 0, via: [] });
         }
+        emitEdge(edge);
       }
     }
   }

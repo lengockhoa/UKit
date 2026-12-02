@@ -105,7 +105,7 @@ if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   }, HOOK_DEADLINE_MS).unref();
 }
 
-const ANSI_RE = /\u001b\[[0-9;]*m/g;
+const ANSI_RE = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_])/g;
 const DEFAULT_MAX_OUTPUT_TOKENS = 600;
 const DEFAULT_MAX_OUTPUT_LINES = 40;
 const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
@@ -1428,7 +1428,13 @@ function splitShellCommand(command) {
 
 function segmentWords(segment) {
   const words = segment.split(/\s+/).filter(Boolean);
-  while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
+  const isAssign = (w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w);
+  while (words.length && isAssign(words[0])) words.shift();
+  // Transparent wrappers: `sudo cat f` / `time cat f` read exactly like `cat f`.
+  while (words.length > 1 && /^(?:sudo|time|command|env|nohup|builtin|exec)$/.test(words[0].replace(/^.*\//, ''))) {
+    words.shift();
+    while (words.length > 1 && (words[0].startsWith('-') || isAssign(words[0]))) words.shift();
+  }
   return words;
 }
 

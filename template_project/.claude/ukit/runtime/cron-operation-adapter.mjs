@@ -123,6 +123,10 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
     start = separator.index + 2;
   }
   real.push(command.slice(start).trim());
+  // `git -C <dir> / -c k=v / --no-pager <verb>` is the same git operation as `git <verb>`.
+  for (let i = 0; i < real.length; i += 1) {
+    real[i] = real[i].replace(/^git(?:\s+(?:-C\s+\S+|-c\s+\S+|--no-pager|--git-dir=\S+|--work-tree=\S+))+(?=\s)/, 'git');
+  }
   const text = responseText(response);
   const hasOutputField = typeof response === 'string' || typeof response?.stdout === 'string' || typeof response?.output === 'string';
   let role = null; let proven = false; let target = null; let remoteSync = null; let github = null; let ghObserved = false;
@@ -130,7 +134,9 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
     // `git diff --check` is a real verification, not a dry-run mutation.
     // `git commit -n` is --no-verify (a real commit), unlike push/clean/etc. where -n is a dry run.
     const dryProbe = seg.replace(/'[^']*'|"[^"]*"/g, '""');
-    const dryText = /^git\s+commit\b/.test(seg) ? dryProbe.replace(/(?:^|\s)-n(?=\s|$)/g, ' ') : dryProbe;
+    let dryText = /^git\s+commit\b/.test(seg) ? dryProbe.replace(/(?:^|\s)-n(?=\s|$)/g, ' ') : dryProbe;
+    // Clustered short flags (`git push -fn`, `git add -nA`) are still a dry run.
+    if (/^git\s+(?:push|clean|add|rm|mv)\b/.test(seg)) dryText = dryText.replace(/(?:^|\s)-[A-Za-z]*n[A-Za-z]*(?=\s|$)/g, ' -n ');
     if (!seg || /^cd\s+\S+$/.test(seg) || (DRY_RUN.test(dryText)
       && !(domain === 'git-integrity' && /^git\s+diff\s+--check(?:\s|$)/.test(seg)))) continue;
     if (domain === 'git-integrity') {

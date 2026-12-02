@@ -1,7 +1,7 @@
 export function summarizeDiff(diffResults) {
   const summary = { create: 0, update: 0, unchanged: 0, skip: 0 };
   for (const entry of diffResults) {
-    if (entry.action in summary) {
+    if (Object.hasOwn(summary, entry.action)) {
       summary[entry.action] += 1;
     }
   }

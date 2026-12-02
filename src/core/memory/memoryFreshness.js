@@ -62,18 +62,19 @@ async function checkFileEvidence(projectRoot, entry) {
   // Symlink defense (SPEC §14): a locator that resolves inside projectRoot
   // but lands on a symlink pointing outside must never be followed — the
   // realpath containment check makes escapes unverifiable → 'unknown'.
+  // Realpath containment covers symlinked intermediate directories too, not
+  // just a symlinked final component. A missing path falls through to stat.
   try {
-    const lst = await fsp.lstat(abs);
-    if (lst.isSymbolicLink()) {
-      const root = path.resolve(projectRoot);
-      const real = await fsp.realpath(abs).catch(() => null);
-      if (real == null || (real !== root && !real.startsWith(root + path.sep))) {
-        return { state: UNKNOWN, detail: 'locator-unverifiable' };
-      }
+    const real = await fsp.realpath(abs);
+    const root = path.resolve(projectRoot);
+    const realRoot = await fsp.realpath(root).catch(() => root);
+    const inside = (r, base) => r === base || r.startsWith(base + path.sep);
+    if (!inside(real, realRoot) && !inside(real, root)) {
+      return { state: UNKNOWN, detail: 'locator-unverifiable' };
     }
   } catch {
-    // lstat failure → fall through to the normal stat path, which maps
-    // ENOENT to 'file-missing' and other errors to 'file-unverified'.
+    // realpath failure (ENOENT etc.) → the normal stat path maps it to
+    // 'file-missing' or 'file-unverified'.
   }
 
   const fp = entry.fingerprint;

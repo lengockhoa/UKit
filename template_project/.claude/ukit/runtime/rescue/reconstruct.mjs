@@ -36,7 +36,7 @@ export function redact(text) {
   } catch { return '[REDACTION-FAILED]'; }
 }
 
-const SUPERSEDE_RE = /\b(instead|no longer|actually|ignore (?:the )?(?:previous|earlier|above)|supersede[sd]?|scrap that|forget (?:that|it)|do not|don't|thay vì|bỏ qua|không cần nữa)\b/i;
+const SUPERSEDE_RE = /(?<![\p{L}\p{N}_])(instead|no longer|actually|ignore (?:the )?(?:previous|earlier|above)|supersede[sd]?|scrap that|forget (?:that|it)|do not|don't|thay vì|bỏ qua|không cần nữa)(?![\p{L}\p{N}_])/iu;
 const SYSTEM_PREFIX_RE = /^(<|Caveat:|\[Request interrupted|\[ukit|This session is being continued|Stop hook feedback|UserPromptSubmit hook|\[Image)/;
 
 function userText(content) {

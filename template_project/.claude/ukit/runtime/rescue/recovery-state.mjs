@@ -49,7 +49,20 @@ export function stateFile(root, missionId) {
 const fresh = () => ({ state: 'HEALTHY', epoch: 0, version: 0, ring: [], breaker: {}, history: [] });
 
 export async function readState({ root, missionId }) {
-  try { return { ...fresh(), ...JSON.parse(await fsp.readFile(stateFile(root, missionId), 'utf8')) }; } catch { return fresh(); }
+  try {
+    const raw = JSON.parse(await fsp.readFile(stateFile(root, missionId), 'utf8'));
+    const base = fresh();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+    const merged = { ...base, ...raw };
+    // A persisted explicit null / wrong-typed field must not survive the merge.
+    if (typeof merged.state !== 'string') merged.state = base.state;
+    if (!Number.isFinite(merged.epoch)) merged.epoch = base.epoch;
+    if (!Number.isFinite(merged.version)) merged.version = base.version;
+    if (!Array.isArray(merged.ring)) merged.ring = base.ring;
+    if (!Array.isArray(merged.history)) merged.history = base.history;
+    if (!merged.breaker || typeof merged.breaker !== 'object' || Array.isArray(merged.breaker)) merged.breaker = base.breaker;
+    return merged;
+  } catch { return fresh(); }
 }
 
 async function writeAtomic(file, data) {

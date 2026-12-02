@@ -4,7 +4,7 @@ const DEFAULT_CONFIG = {
   maxPatternCandidates: 50,
   conflictResolution: 'latest_wins',
   redactPatterns: [
-    /sk-[a-z0-9_-]+/gi,
+    /\bsk-[a-z0-9_-]+/gi,
     /api[_-]?key\s*[:=]\s*[^\s,;]+/gi,
     /password\s*[:=]\s*[^\s,;]+/gi,
   ],

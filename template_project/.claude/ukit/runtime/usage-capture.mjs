@@ -261,6 +261,13 @@ async function captureInner({ projectRoot, payload = {}, harness, now = Date.now
           lines = text.slice(0, lastNl + 1).split('\n');
           if (!(await startsAtLineBoundary(handle, offset))) lines = lines.slice(1); // window began mid-line
         }
+        else if (pendingBytes > 0) {
+          // A full window without a single newline = one record longer than MAX_READ_BYTES. Leaving the
+          // cursor put would re-read the same window on every Stop and never advance: skip it as a declared gap.
+          consumed = bytesRead;
+          skippedBytes += bytesRead;
+          reasons.push('oversized-line');
+        }
       }
       if (pendingBytes > 0) reasons.push('backlog');
       next.offset = offset + consumed;

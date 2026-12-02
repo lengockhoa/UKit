@@ -31,6 +31,7 @@ function* stringLeaves(value) {
 
 function* payloadStrings(payload) {
   if (typeof payload.text === 'string') yield payload.text;
+  if (typeof payload.provenance === 'string') yield payload.provenance;
   if (payload.meta && typeof payload.meta === 'object') {
     yield* stringLeaves(payload.meta);
   }
@@ -112,6 +113,7 @@ export function redactWritePayload(payload, { config } = {}) {
 
     const next = { ...payload };
     if (typeof payload.text === 'string') next.text = redactValue(payload.text);
+    if (typeof payload.provenance === 'string') next.provenance = redactValue(payload.provenance);
     if (payload.meta && typeof payload.meta === 'object') next.meta = redactValue(payload.meta);
     if (Array.isArray(payload.evidence)) {
       next.evidence = payload.evidence.map((ev) => {

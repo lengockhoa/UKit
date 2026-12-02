@@ -167,7 +167,7 @@ function sensitivePath(rel) {
   const p = String(rel).split(path.sep).join('/');
   const b = path.posix.basename(p);
   if (/^\.env/i.test(b) && b !== '.env.example') return true;
-  if (/\.(pem|key|p12|pfx)$/i.test(b) || /^id_(rsa|ed25519|ecdsa)/i.test(b) || /^credentials/i.test(b) || /\.npmrc$/i.test(b)) return true;
+  if (/\.(pem|key|p12|pfx)$/i.test(b) || (/^id_(rsa|dsa|ed25519|ecdsa)/i.test(b) && !/\.pub$/i.test(b)) || /^credentials/i.test(b) || /\.npmrc$/i.test(b) || /^\.(netrc|pgpass|git-credentials)$/i.test(b)) return true;
   return p.startsWith('.ukit/storage/') || p.startsWith('.claude/ukit/');
 }
 const scrub = (text) => (scanText(text).hasSecret ? null : text);

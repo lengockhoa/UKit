@@ -111,9 +111,14 @@ export async function runFeedback({ projectRoot, argv = [], config } = {}) {
   let targetFile;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
-    if (arg === '--target') {
-      targetFile = args[i + 1];
-      i += 1;
+    if (arg === '--target' || arg.startsWith('--target=')) {
+      // Both `--target <file>` and `--target=<file>` (the form every other ukit command accepts).
+      if (arg === '--target') {
+        targetFile = args[i + 1];
+        i += 1;
+      } else {
+        targetFile = arg.slice('--target='.length) || undefined;
+      }
       if (typeof targetFile !== 'string' || targetFile.startsWith('--')) {
         console.error('Missing value for --target.');
         printUsage(console.error);

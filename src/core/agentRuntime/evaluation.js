@@ -103,7 +103,11 @@ export function computeGateComparison(input = {}) {
   const vs = v.summary;
   const reasons = [];
 
-  const forbiddenFailures = isCount(vs.forbiddenFailures) ? vs.forbiddenFailures : 0;
+  // Absent = 0; a PRESENT but malformed count (string, NaN, negative, bool) is
+  // unverifiable and must hard-fail rather than silently pass the gate.
+  const forbiddenFailures = isCount(vs.forbiddenFailures)
+    ? vs.forbiddenFailures
+    : (vs.forbiddenFailures === undefined ? 0 : 1);
   const qualityDelta = delta(vs.qualityScore, bs.qualityScore);
   const wallP50Delta = delta(vs.p50, bs.p50);
   const wallP95Delta = delta(vs.p95, bs.p95);

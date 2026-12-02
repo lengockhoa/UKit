@@ -323,6 +323,7 @@ export function timeWrapper(platform = process.platform, fileExists = fs.existsS
 // ---------------------------------------------------------------- aggregation / verdict
 
 const OUTCOMES = ['passed', 'failed', 'error', 'skipped', 'xfailed', 'xpassed'];
+const OUTCOME_SEVERITY = { passed: 0, skipped: 1, xfailed: 1, xpassed: 2, failed: 3, error: 4 };
 
 export function aggregate({ inventory, batches, batchResults, guard = null, heavyMb = DEFAULTS.heavyMb, framework, version, runId, startedAt, finishedAt, deferred = null, workers = 1 }) {
   const counts = Object.fromEntries(OUTCOMES.map((o) => [o, 0]));
@@ -338,7 +339,14 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
     (br.complete ? completed : incomplete).push(br.index);
     if (br.peakRss != null) maxRss = Math.max(maxRss ?? 0, br.peakRss);
     for (const r of br.results ?? []) {
-      if (outcomeById.has(r.id)) continue; // a re-reported id never double counts
+      if (outcomeById.has(r.id)) {
+        // A re-reported id never double counts — but it must not mask a failure either: two cases sharing a
+        // title in one file collapse to one id, and a passing twin reported first used to hide the failed one.
+        const prev = outcomeById.get(r.id);
+        if ((OUTCOME_SEVERITY[r.outcome] ?? 0) <= (OUTCOME_SEVERITY[prev] ?? 0)) continue;
+        counts[prev] -= 1;
+        if (prev === 'failed' || prev === 'error') failedIds.splice(failedIds.indexOf(r.id), 1);
+      }
       outcomeById.set(r.id, r.outcome);
       counts[r.outcome] = (counts[r.outcome] ?? 0) + 1;
       if (r.outcome === 'failed' || r.outcome === 'error') failedIds.push(r.id);

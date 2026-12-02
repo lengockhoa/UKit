@@ -85,7 +85,7 @@ export function readPendingConfirmation(projectRoot, sessionId) {
 const norm = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const STOP_TOKENS = new Set(['stop', 'dung', 'ngung', 'huy', 'cancel', 'abort', 'halt', 'pause']);
 const YES_CORE = new Set(['co', 'ok', 'okay', 'oke', 'okie', 'yes', 'yep', 'yeah', 'y', 'duoc', 'vang', 'da', 'u', 'uh', 'ung', 'chot']);
-const YES_PHRASES = ['cu lam theo de xuat', 'lam theo de xuat', 'theo de xuat', 'dong y', 'lam di', 'lam luon', 'cu lam', 'go ahead', 'de xuat', 'recommended'];
+const YES_PHRASES = ['cu lam theo de xuat', 'cu lam di', 'cu lam luon', 'lam theo de xuat', 'theo de xuat', 'dong y', 'lam di', 'lam luon', 'cu lam', 'go ahead', 'de xuat', 'recommended'];
 const NO_CORE = new Set(['khong', 'ko', 'k', 'no', 'nope', 'thoi']);
 const NO_PHRASES = ['khong can', 'bo qua', 'khong dong y'];
 const SOFT = new Set(['nhe', 'nha', 'a', 'ha', 'please', 'pls', 'ban', 'oi', 'roi', 'luon', 'di', 'vay', 'the', 'thi', 'em', 'anh', 'chi', 'minh']);

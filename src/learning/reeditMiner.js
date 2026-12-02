@@ -73,6 +73,7 @@ export async function readGitCommits(projectRoot, { sinceDays = 90, limit = 400 
     const shallow = await git(projectRoot, ['rev-parse', '--is-shallow-repository']);
     if (shallow === null || shallow.trim() !== 'false') return [];
     const raw = await git(projectRoot, [
+      '-c', 'core.quotePath=false',
       'log', `--since=${sinceDays}.days`, '--no-merges', '--name-only', `-n${limit}`,
       '--format=C%x01%H%x01%ct%x01%s',
     ]);

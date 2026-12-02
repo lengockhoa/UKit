@@ -247,11 +247,15 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
       .replace(/"[^"]*"/g, '"Q"');
   }
 
+  // Blank runs between words are one separator to the shell: `git  reset  --hard` and
+  // `git<TAB>push -f` run exactly like the single-space spelling, so the single-space literals
+  // below must see them collapsed (newlines stay: they separate commands).
+  const flatScan = scan.replace(/[ \t]+/g, ' ');
   for (const literal of DANGEROUS_LITERALS) {
-    if (scan.includes(literal)) return emitDangerous(REASON_DANGEROUS, env);
+    if (flatScan.includes(literal)) return emitDangerous(REASON_DANGEROUS, env);
   }
   for (const re of DANGEROUS_REGEXES) {
-    if (re.test(scan)) return emitDangerous(REASON_DANGEROUS, env);
+    if (re.test(flatScan)) return emitDangerous(REASON_DANGEROUS, env);
   }
 
 

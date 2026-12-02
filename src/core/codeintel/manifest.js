@@ -49,7 +49,8 @@ function gitignorePatternToRegExp(pattern) {
       .map((part) => part.split('?').map((p) => p.replace(/[.+^${}()|[\]\\]/g, '\\$&')).join('[^/]'))
       .join('[^/]*'))
     .join('.*')
-    .replace(/\/\.\*\//g, '/(?:.*/)?');
+    .replace(/\/\.\*\//g, '/(?:.*/)?')
+    .replace(/^\.\*\//, '(?:.*/)?');
   if (anchored || body.includes('/')) {
     return { re: new RegExp(`^${escaped}(?:/.*)?$`), dirOnly };
   }

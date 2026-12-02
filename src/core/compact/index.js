@@ -128,7 +128,8 @@ export function compactContextBlock(
 
 function normalizeAnchorPattern(pattern) {
   if (pattern instanceof RegExp) {
-    return (line) => pattern.test(line);
+    // /g and /y regexes carry lastIndex between test() calls; reset so every line is matched independently
+    return (line) => { pattern.lastIndex = 0; return pattern.test(line); };
   }
   if (typeof pattern === 'string' && pattern.trim()) {
     const prefix = pattern.trim();

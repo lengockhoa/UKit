@@ -98,7 +98,7 @@ function criticalPathSpans(summary) {
   const roots = [];
   const byId = new Set(spans.map((s) => s.span_id));
   for (const span of spans) {
-    if (span.parent_span_id && byId.has(span.parent_span_id)) {
+    if (span.parent_span_id && span.parent_span_id !== span.span_id && byId.has(span.parent_span_id)) {
       const list = children.get(span.parent_span_id) || [];
       list.push(span);
       children.set(span.parent_span_id, list);
