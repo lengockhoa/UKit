@@ -911,7 +911,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
 
     let resolved;
     try {
-      resolved = await resolveGatewayBaseUrl({ projectRoot });
+      resolved = await resolveGatewayBaseUrl({ projectRoot, homeDir });
     } catch {
       resolved = { baseUrl: null, source: null };
     }
@@ -924,7 +924,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       // order as the baseUrl — otherwise the probe authenticates keyless and misreports.
       let keyInfo = null;
       try {
-        keyInfo = await resolveGatewayApiKey({ projectRoot });
+        keyInfo = await resolveGatewayApiKey({ projectRoot, homeDir });
       } catch {
         keyInfo = null;
       }

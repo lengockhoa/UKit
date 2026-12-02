@@ -78,7 +78,7 @@ function indexStatuses(root) {
   let statusCol = -1;
   for (const line of lines) {
     if (!line.startsWith('|')) continue;
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = line.split('|').slice(1, -1).map((c) => c.trim().replace(/^`+|`+$/g, '').trim());
     if (statusCol < 0) {
       statusCol = cells.findIndex((c) => /^status$/i.test(c));
       continue;

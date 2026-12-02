@@ -272,14 +272,23 @@ function newestTranscriptMtime(root) {
   } catch {
     return null;
   }
-  for (const entry of entries) {
+  const consider = (target) => {
     try {
-      const stat = fs.statSync(path.join(root, entry.name));
-      const mtime = stat.mtime;
+      const mtime = fs.statSync(target).mtime;
       if (newest == null || mtime > newest) newest = mtime;
     } catch {
-      continue; // unreadable entry: not evidence, skip
+      // unreadable entry: not evidence, skip
     }
+  };
+  for (const entry of entries) {
+    consider(path.join(root, entry.name));
+    if (!entry.isDirectory()) continue;
+    // New sub-agent transcripts change <session>/subagents (and their own mtime), never the session dir.
+    const subagentsDir = path.join(root, entry.name, 'subagents');
+    let subagentEntries = [];
+    try { subagentEntries = fs.readdirSync(subagentsDir); } catch { continue; }
+    consider(subagentsDir);
+    for (const name of subagentEntries) consider(path.join(subagentsDir, name));
   }
   return newest ? newest.toISOString() : null;
 }

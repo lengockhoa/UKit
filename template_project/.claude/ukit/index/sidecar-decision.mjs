@@ -76,7 +76,8 @@ function normalizedPathTokens(targetPath) {
 
 function targetIsRisky(context) {
   for (const token of normalizedPathTokens(context?.targetPath)) {
-    if (RISKY_PATH_TOKENS.has(token)) return true;
+    // `.env` variants (.env.local, .env.production) are the same secret store.
+    if (RISKY_PATH_TOKENS.has(token) || token.startsWith('.env.')) return true;
   }
   return false;
 }

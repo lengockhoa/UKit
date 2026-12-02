@@ -64,9 +64,9 @@ function printUsage() {
 }
 
 // Same fail-safe posture as telemetry: unreadable config resolves {} → 'off'.
-async function loadConfig(projectRoot) {
+async function loadConfig(projectRoot, homeDir = os.homedir()) {
   try {
-    const inspection = await inspectRuntimeConfig(projectRoot, { homeDir: os.homedir() });
+    const inspection = await inspectRuntimeConfig(projectRoot, { homeDir });
     return inspection && inspection.config && typeof inspection.config === 'object'
       ? inspection.config
       : {};
@@ -230,7 +230,7 @@ async function evidenceCommand({ projectRoot, config, key, json }) {
 
 // --- dispatch -------------------------------------------------------------
 
-export async function runVm({ projectRoot, argv = [] }) {
+export async function runVm({ projectRoot, argv = [], homeDir = os.homedir() }) {
   const args = Array.isArray(argv) ? argv : [];
   const sub = (args[0] ?? '').toLowerCase();
 
@@ -273,7 +273,7 @@ export async function runVm({ projectRoot, argv = [] }) {
   }
 
   // G-D1 gate: 'off' refuses every subcommand with zero writes.
-  const config = await loadConfig(projectRoot);
+  const config = await loadConfig(projectRoot, homeDir);
   if (resolveDecisionRuntimeStage(config, 'vm') === 'off') {
     refuseStageOff();
     return;

@@ -299,11 +299,12 @@ export function deriveRiskFloor({
   riskSignals = [],
 } = {}) {
   const signalText = buildRouteSignalText(promptText, commandText);
-  const target = String(targetFile || '');
+  // Same normalisation as isSharedImpactFile so `./x` and Windows `\\` targets classify identically.
+  const target = String(targetFile || '').trim().replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
   const skillIds = Array.isArray(activeSkillIds) ? activeSkillIds : [];
   const codes = [];
   if (
-    /\b(auth|security|token|permission|secret|credential|password|vulnerab|exploit|xss|injection)\b/i.test(signalText)
+    /\b(auth(?:entication|orization|enticate|orize|orise|orisation)?|security|token|permissions?|secrets?|credentials?|passwords?|vulnerab\w*|exploits?|xss|injections?)\b/i.test(signalText)
     || skillIds.includes('discover-security')
   ) {
     codes.push('security-sensitive');
@@ -318,8 +319,8 @@ export function deriveRiskFloor({
     codes.push('public-contract');
   }
   if (
-    /(^|\/)(migrations?|db|database|prisma|schema)/i.test(target)
-    || /\b(migration|migrate|schema|alter table|add column|drop column)\b/i.test(signalText)
+    /(^|\/)(migrations?|db|database|prisma|schemas?)(?![a-z0-9])/i.test(target)
+    || /\b(migrations?|migrate[sd]?|migrating|schemas?|alter table|add column|drop column)\b/i.test(signalText)
   ) {
     codes.push('schema-change');
   }

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { compactContextBlock, recordCompaction } from '../compact/index.js';
 import { readCompactPressureState } from '../compact/threshold.js';
 import {
@@ -355,7 +356,8 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   }
 
   const items = await listMemoryItems(projectRoot, { homeDir });
-  const queryTokens = tokenize(query);
+  // Distinct tokens: a repeated query word must not multiply a legacy item's score.
+  const queryTokens = [...new Set(tokenize(query))];
   const inScope = items.filter((item) => withinScope(item, scope, projectId, projectAliases));
   const legacyResults = inScope
     .map((item) => ({
@@ -607,6 +609,11 @@ function buildContextRequestKey({
     items: selectedItems.map((item) => ({
       id: item.id,
       timestamp: getTimestamp(item),
+      // v2 records and markdown bullets carry no content timestamp (markdown is 0,
+      // an edited record keeps created_at): the text itself must bust the cache.
+      ...(typeof item.text === 'string'
+        ? { text: crypto.createHash('sha1').update(item.text).digest('hex') }
+        : {}),
     })),
     // FR-006: freshness signature — a stale transition changes the key so a
     // cached "fresh" block is never served after evidence changed.

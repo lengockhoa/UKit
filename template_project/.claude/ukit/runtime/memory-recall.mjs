@@ -392,8 +392,12 @@ export function normalizeMemorySources(config) {
   const out = [];
   for (const entry of list) {
     if (typeof entry !== 'string') continue;
-    const rel = entry.trim().replace(/\\/g, '/');
-    if (!rel || path.isAbsolute(rel) || rel.split('/').includes('..')) continue;
+    const spelled = entry.trim().replace(/\\/g, '/');
+    if (!spelled || path.isAbsolute(spelled) || spelled.split('/').includes('..')) continue;
+    // One spelling per file: `./docs/MEMORY.md`, `docs//MEMORY.md` and `docs/./MEMORY.md`
+    // are the same source, so it must not be loaded (and recalled) twice.
+    const rel = spelled.split('/').filter((seg) => seg !== '' && seg !== '.').join('/');
+    if (!rel) continue;
     if (!/\.md$/i.test(rel) || seen.has(rel)) continue;
     if (rel.includes('*') && !DIR_GLOB_RE.test(rel)) continue;
     seen.add(rel);
@@ -470,11 +474,12 @@ function resolveMarkdownSupersession(docs) {
 // Top-level bullets ("- " / "* ") with their indented continuation lines.
 export function parseMarkdownBullets(content, relPath) {
   const docs = [];
-  const lines = String(content ?? '').split(/\r?\n/);
+  const lines = String(content ?? '').replace(/^\uFEFF/, '').split(/\r?\n/);
   let heading = '';
   let fenced = false;
   let learned = false;
   let current = null;
+  let inComment = false;
   const flush = () => {
     if (!current) return;
     // Supersession tags (3.5.4): `[id: slug]` names a bullet, `[supersedes: a, b]`
@@ -504,13 +509,28 @@ export function parseMarkdownBullets(content, relPath) {
     }
     current = null;
   };
-  lines.forEach((line, idx) => {
-    if (/^\s*(```|~~~)/.test(line)) {
+  lines.forEach((rawLine, idx) => {
+    let line = rawLine;
+    if (!inComment && /^\s*(```|~~~)/.test(line)) {
       fenced = !fenced;
       flush();
       return;
     }
     if (fenced) return;
+    // A multi-line HTML comment is not memory: commented-out bullets stay out of recall.
+    if (inComment) {
+      const close = line.indexOf('-->');
+      if (close < 0) return;
+      inComment = false;
+      line = line.slice(close + 3);
+      if (line.trim() === '') return;
+    }
+    const open = line.lastIndexOf('<!--');
+    if (open >= 0 && line.indexOf('-->', open) < 0) {
+      inComment = true;
+      line = line.slice(0, open);
+      if (line.trim() === '') { flush(); return; }
+    }
     if (LEARNED_START_RE.test(line)) { learned = true; flush(); return; }
     if (LEARNED_END_RE.test(line)) { learned = false; return; }
     if (learned) return;

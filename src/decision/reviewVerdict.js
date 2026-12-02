@@ -324,7 +324,7 @@ export function parseVerdictAnswer(result, { findings = [] } = {}) {
       }
       continue;
     }
-    if (decisionKey === REVIEW_VERDICT_KEYS.bucket && findingId !== null) {
+    if (decisionKey === REVIEW_VERDICT_KEYS.bucket && findingId !== null && bucketByFinding.has(findingId)) {
       bucketByFinding.set(
         findingId,
         valid && BUCKET_CANDIDATES.includes(answer.value)

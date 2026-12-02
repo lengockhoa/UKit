@@ -165,6 +165,22 @@ export function signalProcessTree(pid, signal) {
   }
 }
 
+// A capture cut at maxBuffer can end inside a multibyte code point; decoding it as-is
+// leaves a trailing U+FFFD in the replayed diagnostic. Drop the dangling partial sequence
+// (overflow only: a complete capture is decoded untouched).
+function decodeCapture(buf, overflowed) {
+  if (!overflowed || buf.length === 0) return buf.toString('utf8');
+  let lead = buf.length - 1;
+  let back = 0;
+  while (lead > 0 && back < 3 && (buf[lead] & 0xc0) === 0x80) { lead -= 1; back += 1; }
+  const b = buf[lead];
+  if (b >= 0xc0) {
+    const need = b >= 0xf0 ? 4 : b >= 0xe0 ? 3 : 2;
+    if (buf.length - lead < need) return buf.subarray(0, lead).toString('utf8');
+  }
+  return buf.toString('utf8');
+}
+
 export function runHookProcess({
   command,
   args = [],
@@ -249,8 +265,8 @@ export function runHookProcess({
       resolve({
         code,
         signal,
-        stdout: stdoutRef.value.toString('utf8'),
-        stderr: stderrRef.value.toString('utf8'),
+        stdout: decodeCapture(stdoutRef.value, overflowed),
+        stderr: decodeCapture(stderrRef.value, overflowed),
         failureKind,
         elapsedMs: Date.now() - startedAt,
         spawnFailed,

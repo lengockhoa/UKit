@@ -316,7 +316,7 @@ async function main() {
   // landing creates files in is not an authority location and could be
   // clobbered). The recommended location is coordinator-owned, outside both.
   const receiptRel = path.relative(destinationRoot, receiptAbs);
-  if (receiptRel && !receiptRel.startsWith('..') && !path.isAbsolute(receiptRel)) {
+  if (receiptRel && receiptRel !== '..' && !receiptRel.startsWith(`..${path.sep}`) && !path.isAbsolute(receiptRel)) {
     const relPosix = receiptRel.split(path.sep).join('/');
     const receiptDir = path.posix.dirname(relPosix);
     for (const t of targetPaths) {

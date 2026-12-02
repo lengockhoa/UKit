@@ -51,14 +51,30 @@ export async function readHookInput({
     chunks.push(buf);
   }
   if (overflow) throw new HookInputOverflow(maxBytes);
-  const body = Buffer.concat(chunks);
+  let body = Buffer.concat(chunks);
+  // A byte cut can land inside a multibyte code point: back off so the text never ends in U+FFFD
+  // and never re-encodes to more than maxBytes. temp-file keeps the raw (cut) bytes untouched.
+  let textBody = body;
+  if (truncated) {
+    let end = textBody.length;
+    let back = 0;
+    while (end > 0 && back < 3 && (textBody[end - 1] & 0xc0) === 0x80) { end -= 1; back += 1; }
+    if (end > 0 && textBody[end - 1] >= 0xc0) {
+      const lead = textBody[end - 1];
+      const need = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : 2;
+      if (textBody.length - (end - 1) < need) end -= 1; else end = textBody.length;
+    } else {
+      end = textBody.length;
+    }
+    textBody = textBody.subarray(0, end);
+  }
   let tempPath = null;
   if (overflowPolicy === 'temp-file') {
     const dir = fs.mkdtempSync(path.join(tempRoot, 'ukit-hook-in.'));
     tempPath = path.join(dir, 'payload');
     fs.writeFileSync(tempPath, body);
   }
-  return { text: body.toString('utf8'), truncated, tempPath };
+  return { text: textBody.toString('utf8'), truncated, tempPath };
 }
 
 function parseArgs(argv) {

@@ -3,6 +3,7 @@
 // and the trigger's own entry point. `--if-due` honors the rate-limit stamp
 // (what triggers pass); without it the pass is forced.
 
+import os from 'node:os';
 import { runSelfImprove } from '../../learning/selfImprove.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
@@ -30,7 +31,7 @@ function describeStep(stepResult) {
   return `  ${name}: ${status}${details ? ` ${details}` : ''}`;
 }
 
-export async function runSelfImproveCommand({ projectRoot, argv = [] }) {
+export async function runSelfImproveCommand({ projectRoot, argv = [], homeDir = os.homedir() }) {
   if (argv.some((flag) => HELP_FLAGS.has(flag))) {
     printUsage();
     return;
@@ -45,6 +46,7 @@ export async function runSelfImproveCommand({ projectRoot, argv = [] }) {
   const dryRun = argv.includes('--dry-run');
   const result = await runSelfImprove(projectRoot, {
     force: !argv.includes('--if-due'),
+    homeDir,
     codeProposalsOpts: { dryRun },
   });
   if (argv.includes('--quiet')) return;

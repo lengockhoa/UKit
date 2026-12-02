@@ -6217,9 +6217,12 @@ function getRootDir(argv) {
   return value ? path.resolve(value) : process.cwd();
 }
 
+// A valued flag never swallows a following known flag (`--adapter --vision` leaves --vision a flag).
+const ROUTE_TASK_KNOWN_FLAGS = new Set(['--root', '--target', '--target-file', '--type', '--tool-command', '--last-prompt', '--session-id', '--task-instance-id', '--adapter', '--transcript', '--vision', '--decision-shadow']);
+
 function readFlagValue(argv, flag) {
   const exact = argv.indexOf(flag);
-  if (exact >= 0 && argv[exact + 1]) return argv[exact + 1];
+  if (exact >= 0 && argv[exact + 1] && !ROUTE_TASK_KNOWN_FLAGS.has(argv[exact + 1])) return argv[exact + 1];
   const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
   return withEquals ? withEquals.slice(flag.length + 1) : null;
 }

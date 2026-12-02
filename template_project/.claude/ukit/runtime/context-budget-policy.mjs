@@ -139,7 +139,13 @@ export function buildDecompositionPlan({
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(file);
   }
-  const subtasks = [...groups.entries()].slice(0, MAX_SUBTASKS).map(([key, files], i) => {
+  // Groups past MAX_SUBTASKS fold into the last subtask: slicing them off silently dropped their files from every subtask.
+  const grouped = [...groups.entries()];
+  if (grouped.length > MAX_SUBTASKS) {
+    const last = grouped[MAX_SUBTASKS - 1];
+    last[1] = [...last[1], ...grouped.slice(MAX_SUBTASKS).flatMap(([, f]) => f)];
+  }
+  const subtasks = grouped.slice(0, MAX_SUBTASKS).map(([key, files], i) => {
     const tests = relatedTests.filter((t) => files.some((f) => t.includes(String(f).split('/').pop().replace(/\.[^.]+$/, ''))));
     const scopeTokens = [...files, ...tests].reduce((s, f) => s + (num(fileTokens[f]) ?? 2_000), 0) + HANDOFF_TOKENS;
     return { id: `${parentId}.${i + 1}`, key, files, tests, deps: [], scopeTokens };

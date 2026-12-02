@@ -80,9 +80,9 @@ function printUsage() {
 
 // Invalid/missing config must not break the read path — stage resolves 'off'
 // on an empty object, which is the fail-safe posture everywhere else.
-async function loadConfig(projectRoot) {
+async function loadConfig(projectRoot, homeDir = os.homedir()) {
   try {
-    const inspection = await inspectRuntimeConfig(projectRoot, { homeDir: os.homedir() });
+    const inspection = await inspectRuntimeConfig(projectRoot, { homeDir });
     return inspection && inspection.config && typeof inspection.config === 'object'
       ? inspection.config
       : {};
@@ -102,8 +102,8 @@ function fmt(value) {
 
 // --- status ------------------------------------------------------------------
 
-async function supportLagMs(projectRoot) {
-  const resolved = await resolveSupportDir({});
+async function supportLagMs(projectRoot, homeDir) {
+  const resolved = await resolveSupportDir({ homeDir });
   if (!resolved.ok) return null;
   const manifestPath = path.join(resolved.dir, projectDirName(projectRoot), 'manifest.json');
   try {
@@ -116,7 +116,7 @@ async function supportLagMs(projectRoot) {
   }
 }
 
-async function statusCommand({ projectRoot, config, json }) {
+async function statusCommand({ projectRoot, config, json, homeDir }) {
   const stage = resolveStage(config);
   // getRecorder memoizes per root; in a one-shot CLI its counters read zero —
   // that is honest per-process state, not a store claim.
@@ -146,7 +146,7 @@ async function statusCommand({ projectRoot, config, json }) {
       (Array.isArray(cov.degraded) ? cov.degraded.length : 0);
   }
 
-  const lag = await supportLagMs(projectRoot);
+  const lag = await supportLagMs(projectRoot, homeDir);
   const crashes = readCrashReports(observabilityRoot(projectRoot));
   const crashCount = crashes.ok ? crashes.crashes.length : null;
   const crashDetail = crashes.ok
@@ -206,7 +206,7 @@ async function statusCommand({ projectRoot, config, json }) {
 }
 
 // --- collect -----------------------------------------------------------------
-async function collectCommand({ projectRoot, config }) {
+async function collectCommand({ projectRoot, config, homeDir }) {
   const stage = resolveStage(config);
   const recorder = getRecorder({ projectRoot, config });
   console.log(`telemetry collect: stage=${stage}`);
@@ -248,7 +248,7 @@ async function collectCommand({ projectRoot, config }) {
   // DF2-FR12: automatic support refresh goes through the schedule seam —
   // projector stage gate + ≥15min interval gate + stamp. A manual
   // `export-support` is an explicit user act and bypasses both gates.
-  const support = await maybeRefreshSupport({ projectRoot, config, recorder });
+  const support = await maybeRefreshSupport({ projectRoot, config, recorder, homeDir });
   console.log(
     `  support: ${support.status}` +
       (support.status === 'refreshed' ? ` bytes=${support.bytes ?? 0}` : '') +
@@ -398,7 +398,7 @@ async function usageCommand({ projectRoot, json }) {
 
 // --- export-support / import --------------------------------------------------
 
-async function exportSupportCommand({ projectRoot, config }) {
+async function exportSupportCommand({ projectRoot, config, homeDir }) {
   // Manual export is an explicit user act: the stage gate governs automatic
   // projection, so a stage-off config is lifted to 'default' for this call.
   // Everything else (sanitizer, pseudonyms, caps) runs unchanged.
@@ -410,7 +410,7 @@ async function exportSupportCommand({ projectRoot, config }) {
   try {
     res = await projectSupport(
       { root: segmentsRoot(projectRoot) },
-      { config: effective, projectRoot },
+      { config: effective, projectRoot, homeDir },
     );
   } catch {
     res = { status: 'degraded', reason: 'projector_error', bytes: 0 };
@@ -520,7 +520,7 @@ async function evaluateCommand({ projectRoot, config, json }) {
 
 // --- dispatch ----------------------------------------------------------------
 
-export async function runTelemetry({ projectRoot, packageRoot, argv = [] }) {
+export async function runTelemetry({ projectRoot, packageRoot, argv = [], homeDir = os.homedir() }) {
   const args = Array.isArray(argv) ? argv : [];
   const sub = (args[0] ?? '').toLowerCase();
 
@@ -570,12 +570,12 @@ export async function runTelemetry({ projectRoot, packageRoot, argv = [] }) {
   // Read-only scan — config is not needed and must not be created (FR-07).
   if (sub === 'usage') return usageCommand({ projectRoot, json });
 
-  const config = await loadConfig(projectRoot);
+  const config = await loadConfig(projectRoot, homeDir);
 
-  if (sub === 'collect') return collectCommand({ projectRoot, config });
-  if (sub === 'status') return statusCommand({ projectRoot, config, json });
+  if (sub === 'collect') return collectCommand({ projectRoot, config, homeDir });
+  if (sub === 'status') return statusCommand({ projectRoot, config, json, homeDir });
   if (sub === 'digest') return digestCommand({ projectRoot, json });
-  if (sub === 'export-support') return exportSupportCommand({ projectRoot, config });
+  if (sub === 'export-support') return exportSupportCommand({ projectRoot, config, homeDir });
   if (sub === 'export-run') return exportRunCommand({ projectRoot, config, operationId: positional[0] });
   if (sub === 'evaluate') return evaluateCommand({ projectRoot, config, json });
   return importCommand({ bundlePath: positional[0] });

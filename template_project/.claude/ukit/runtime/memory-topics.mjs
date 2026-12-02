@@ -35,7 +35,9 @@ const AGENT_PLACEHOLDER = '_Not filled in. The agent working in this module may 
 const HEADER_RE = /^<!--\s*ukit-topic\s+dir=(\S+)\s+fingerprint=([0-9a-f]{40}|none)\s+files=(\d+)\s*-->\s*$/m;
 export const TOPIC_STALE_MARKER = '[module changed since this page was built - verify]';
 
-const norm = (p) => String(p ?? '').trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '');
+// One spelling per path: `src/./x`, `src//x` and `./src/x/` are the same module, so they
+// must share one slug, one page and one fingerprint (and `.` alone is not a module).
+const norm = (p) => String(p ?? '').trim().replace(/\\/g, '/').split('/').filter((seg) => seg !== '' && seg !== '.').join('/');
 const flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -43,6 +45,13 @@ export function validTopicDir(dir) {
   const d = norm(dir);
   return d !== '' && !path.isAbsolute(d) && !d.split('/').includes('..') && /^[A-Za-z0-9._/@-]+$/.test(d);
 }
+
+const namesPathInside = (text, d) => {
+  for (let at = text.indexOf(`${d}/`); at >= 0; at = text.indexOf(`${d}/`, at + 1)) {
+    if (at === 0 || !/[A-Za-z0-9._/@-]/.test(text[at - 1])) return true;
+  }
+  return false;
+};
 
 export function topicSlug(dir) {
   const n = norm(dir);
@@ -358,7 +367,9 @@ export async function buildTopicPage({ root, dir, notes = [], existingText = '',
   const seen = new Set();
   for (const n of Array.isArray(notes) ? notes : []) {
     const text = flat(n?.text);
-    if (!text || !text.includes(`${d}/`) || seen.has(n.ref)) continue;
+    // The module path must stand alone: `tests/src/billing/x.js` or `xsrc/billing/x.js`
+    // do not name a file inside `src/billing`.
+    if (!text || !namesPathInside(text, d) || seen.has(n.ref)) continue;
     seen.add(n.ref);
     named.push({ ref: flat(n.ref), text, type: n.type });
   }

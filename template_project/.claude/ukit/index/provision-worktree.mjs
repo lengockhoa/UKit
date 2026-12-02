@@ -90,7 +90,9 @@ function readPkg(p) {
 const mainPkg = readPkg(path.join(mainRoot, 'package.json'));
 const wtPkg = readPkg(path.join(wtPath, 'package.json'));
 if (mainPkg && wtPkg) {
-  const depsOf = (o) => JSON.stringify({ d: o.dependencies ?? {}, dd: o.devDependencies ?? {} });
+  // Key order is irrelevant to an install: sort so a reordered-but-identical map is not "different".
+  const sorted = (m) => Object.entries(m ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const depsOf = (o) => JSON.stringify({ d: sorted(o.dependencies), dd: sorted(o.devDependencies) });
   if (depsOf(mainPkg) !== depsOf(wtPkg)) {
     fail('package.json dependencies/devDependencies differ from the main tree; run a real install in this worktree instead of symlinking node_modules');
   }
@@ -135,7 +137,7 @@ function excludeNodeModulesFromGit(root) {
 // main index and would be clobbered.
 function trackedClaudeFiles(root) {
   try {
-    const res = gitProbe(['ls-files', '--', '.claude'], root);
+    const res = gitProbe(['ls-files', '-z', '--', '.claude'], root);
     // A timed-out/wedged git must surface loudly: returning an empty set here
     // would let the copy clobber a git-tracked file under .claude/. A non-zero
     // status only means "not a git repo" (unit-test fixture) and stays benign.
@@ -143,7 +145,7 @@ function trackedClaudeFiles(root) {
       fail(`git ls-files probe failed (${res.error.code || res.error.message || res.error}); cannot verify tracked .claude files — aborting rather than risk clobbering them`);
     }
     if (res.status !== 0 || !res.stdout) return new Set();
-    return new Set(res.stdout.split('\n').map((s) => s.trim()).filter(Boolean));
+    return new Set(res.stdout.split('\0').filter(Boolean));
   } catch {
     return new Set();
   }
@@ -194,6 +196,7 @@ if (!fs.existsSync(srcClaude)) {
   const trackedInClaude = trackedClaudeFiles(wtPath);
   fs.cpSync(srcClaude, dstClaude, {
     recursive: true,
+    verbatimSymlinks: true,
     filter: (src) => {
       const rel = path.relative(mainRoot, src).split(path.sep).join('/');
       return !trackedInClaude.has(rel);

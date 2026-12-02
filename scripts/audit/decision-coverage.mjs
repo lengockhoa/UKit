@@ -47,7 +47,7 @@ const DECISION_NAME_RE =
   /^export\s+(?:async\s+)?function\s+((?:derive|resolve|select|choose|decide)[A-Z]\w*)\s*\(/gm;
 const ANNOTATION_RE = /@decision-point\s+([A-Za-z0-9._-]+)/g;
 const CONST_RE =
-  /(?:^|[;{}\n])\s*(?:export\s+)?const\s+([A-Z][A-Za-z0-9_]*)\s*=\s*(?:new\s+Set\s*\(|Object\.freeze\s*\()?\s*([\[{])/g;
+  /(?:^|[;{}\n])\s*(?:export\s+)?const\s+([A-Z][A-Za-z0-9_]*)\s*=\s*(?:Object\.freeze\s*\(\s*)?(?:new\s+Set\s*\(\s*)?([\[{])/g;
 const ALLOWED_REASONS = new Set(['deterministic', 'delegated', 'out-of-scope']);
 
 // --- tiny lexical scanner (strings/comments aware) ---------------------------
@@ -90,22 +90,24 @@ function findMatching(source, openIdx) {
   return -1;
 }
 
-// Commas at bracket depth 0 inside (start, end) — member count = commas + 1.
+// Members at bracket depth 0 inside (start, end): commas + 1, minus a trailing comma
+// (`['a',]` and a multi-line list ending in `,` hold one member, not two).
 function countTopLevelCommas(source, start, end) {
   let depth = 0;
   let commas = 0;
   let sawContent = false;
+  let trailingComma = false;
   for (let i = start; i < end; i += 1) {
     const ch = source[i];
-    if (ch === "'" || ch === '"' || ch === '`') { i = skipString(source, i); sawContent = true; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') { i = skipString(source, i); sawContent = true; trailingComma = false; continue; }
     if (ch === '/' && source[i + 1] === '/') { i = skipLineComment(source, i); continue; }
     if (ch === '/' && source[i + 1] === '*') { i = skipBlockComment(source, i); continue; }
-    if (ch === '{' || ch === '[' || ch === '(') depth += 1;
-    else if (ch === '}' || ch === ']' || ch === ')') depth -= 1;
-    else if (ch === ',' && depth === 0) commas += 1;
-    else if (!/\s/.test(ch)) sawContent = true;
+    if (ch === '{' || ch === '[' || ch === '(') { depth += 1; trailingComma = false; }
+    else if (ch === '}' || ch === ']' || ch === ')') { depth -= 1; trailingComma = false; }
+    else if (ch === ',' && depth === 0) { commas += 1; trailingComma = true; }
+    else if (!/\s/.test(ch)) { sawContent = true; trailingComma = false; }
   }
-  return sawContent ? commas + 1 : 0;
+  return sawContent ? commas + 1 - (trailingComma ? 1 : 0) : 0;
 }
 
 // --- discovery ---------------------------------------------------------------

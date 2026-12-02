@@ -6,9 +6,10 @@
 //   checkpoint = {activeReqIds:[...]}; writtenPaths = paths written this turn (no new prompt => drift);
 //   graph is the object from graph.mjs createGraph/loadGraph.
 import crypto from 'node:crypto';
+import { isRestrictionReq } from './classify.mjs';
 
 export const STALE_DONE_MS = 30 * 60 * 1000;
-const live = (r) => r && (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question';
+const live = (r) => r && (r.status === 'active' || r.status === 'conflict') && !isRestrictionReq(r.kind, r.text);
 const normPath = (p) => String(p).replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
 const overlap = (a, b) => { const x = normPath(a); const y = normPath(b); return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`); };
 

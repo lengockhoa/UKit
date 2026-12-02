@@ -104,10 +104,22 @@ async function rawPass(root) {
         const message = record.message ?? {};
         const rawKey = message.id ?? record.requestId ?? record.uuid ?? `line:${globalLines}`;
         const usage = message.usage ?? {};
-        const hasRead = Object.prototype.hasOwnProperty.call(usage, 'cache_read_input_tokens') || Object.prototype.hasOwnProperty.call(usage, 'cache_read_tokens');
-        const hasWrite = Object.prototype.hasOwnProperty.call(usage, 'cache_creation_input_tokens') || Object.prototype.hasOwnProperty.call(usage, 'cache_creation_tokens');
-        const readValue = Number(usage.cache_read_input_tokens ?? usage.cache_read_tokens) || 0;
-        const writeValue = Number(usage.cache_creation_input_tokens ?? usage.cache_creation_tokens) || 0;
+        // A key counts as recorded only when it holds a usable number (null/''/NaN are absent, like reader.mjs).
+        const recorded = (...keys) => {
+          for (const k of keys) {
+            const v = usage[k];
+            if (v === undefined || v === null) continue;
+            const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+            return Number.isFinite(n) && n >= 0 ? { present: true, value: n } : { present: false, value: 0 };
+          }
+          return { present: false, value: 0 };
+        };
+        const readRec = recorded('cache_read_input_tokens', 'cache_read_tokens');
+        const writeRec = recorded('cache_creation_input_tokens', 'cache_creation_tokens');
+        const hasRead = readRec.present;
+        const hasWrite = writeRec.present;
+        const readValue = readRec.value;
+        const writeValue = writeRec.value;
         entry.cacheMeta.set(String(rawKey), { read: cacheStatus(hasRead, readValue), write: cacheStatus(hasWrite, writeValue) });
         for (const part of message.content ?? []) {
           if (part?.type === 'tool_use' && typeof part.input?.file_path === 'string') {

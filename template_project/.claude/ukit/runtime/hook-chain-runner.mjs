@@ -70,7 +70,13 @@ function boundedUtf8Excerpt(text, maxBytes = CAUSE_EXCERPT_MAX_BYTES) {
 // mark the payload degraded so children see the same truncated-input contract
 // hook-input.sh gives them (UKIT_INPUT_TRUNCATED=1 → fail-closed gates deny).
 const MAX_STDIN_BYTES = 2 * 1024 * 1024;
-const STDIN_STAGE_MS = Number(process.env.UKIT_HOOK_STDIN_STAGE_MS || 2000);
+// A typo'd/non-positive env value must fall back: NaN/negative made setTimeout fire at once, so every
+// stdin read was cut to nothing and fail-closed gates denied every call.
+function positiveEnvMs(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+const STDIN_STAGE_MS = positiveEnvMs('UKIT_HOOK_STDIN_STAGE_MS', 2000);
 
 async function readStdinBounded() {
   return new Promise((resolve) => {
@@ -692,7 +698,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
 // Every emit path ends here: flush stdout/stderr, then exit explicitly. The
 // flush is bounded — a reader that never drains must not turn the fix into a
 // new stall.
-const FLUSH_EXIT_MS = Number(process.env.UKIT_HOOK_FLUSH_EXIT_MS || 2000);
+const FLUSH_EXIT_MS = positiveEnvMs('UKIT_HOOK_FLUSH_EXIT_MS', 2000);
 
 function flushStream(stream) {
   return new Promise((resolve) => {

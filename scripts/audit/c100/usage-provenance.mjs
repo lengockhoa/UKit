@@ -76,7 +76,9 @@ function classifyCacheMetric(usage, ...keys) {
   for (const key of keys) {
     const value = usage[key];
     if (value === undefined || value === null) continue;
-    const numeric = Number(value);
+    // Only a real number (or a non-blank numeric string) is a recording; '' / true / [] coerce to 0 via Number().
+    const numeric = typeof value === 'number' ? value
+      : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
     if (!Number.isFinite(numeric) || numeric < 0) return { state: 'absent', value: 0 };
     return { state: numeric === 0 ? 'zero' : 'positive', value: numeric };
   }

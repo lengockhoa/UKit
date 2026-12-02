@@ -82,7 +82,11 @@ const timestampMs = (value) => {
   const result = typeof value === 'number' ? value : Date.parse(value);
   return Number.isFinite(result) ? result : null;
 };
-const numeric = (value) => (value == null ? null : Number(value));
+// Usable numeric value only: null/undefined, blank strings, booleans and NaN are not recordings.
+const numeric = (value) => {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
 
 /**
  * Raw pass over every transcript: indexes tool_use blocks per session — main-session blocks

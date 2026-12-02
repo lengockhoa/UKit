@@ -1,9 +1,10 @@
+import os from 'node:os';
 import path from 'node:path';
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { parseToolsArg, resolveOptionalToolKeys, toSelectedAdapterItemIds, formatSelectedTools } from '../adapters.js';
 
-export async function runDiff({ packageRoot, projectRoot, packageVersion, argv = [] }) {
+export async function runDiff({ packageRoot, projectRoot, packageVersion, argv = [], homeDir = os.homedir() }) {
   if (argv.includes('--help') || argv.includes('-h')) {
     console.log('Usage: ukit diff [options]');
     console.log('');
@@ -28,6 +29,7 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion, argv =
     dryRun: true,
     selectedAdapterItemIds,
     withCodegraph,
+    homeDir,
   });
 
   console.log('[UKit] Diff preview:');

@@ -145,9 +145,10 @@ function resolveDefaultBranch() {
 const defaultBranch = resolveDefaultBranch();
 const mergedSet = new Set();
 if (defaultBranch) {
-  const merged = git(root, ['branch', '--merged', defaultBranch, '--format=%(refname:short)']);
+  const merged = git(root, ['branch', '--merged', defaultBranch, '--format=%(refname)']);
   if (merged.status === 0) {
-    for (const b of merged.stdout.split('\n').map((s) => s.trim()).filter(Boolean)) mergedSet.add(b);
+    // Full refnames: `%(refname:short)` prints `heads/<b>` when a tag shares the branch's name.
+    for (const b of merged.stdout.split('\n').map((s) => s.trim()).filter(Boolean)) mergedSet.add(b.replace(/^refs\/heads\//, ''));
   }
 }
 
@@ -203,7 +204,7 @@ function classify(wt) {
   if (mergedSet.has(wt.branch)) {
     // `git branch --merged` lists tip-merged branches; zero commits ahead is
     // implied — a merged tip IS zero-ahead. Double-check cheaply.
-    const ahead = git(root, ['rev-list', '--count', `${defaultBranch}..${wt.branch}`]);
+    const ahead = git(root, ['rev-list', '--count', `refs/heads/${defaultBranch}..refs/heads/${wt.branch}`]);
     if (ahead.status === 0 && Number(ahead.stdout.trim()) === 0) return verdict('safe');
   }
   return verdict('skip-active'); // branch carries unmerged work — a run may resume it
