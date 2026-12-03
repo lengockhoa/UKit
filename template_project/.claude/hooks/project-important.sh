@@ -27,7 +27,11 @@ ukit_pi_fingerprint() {
   [ -n "$metadata" ] || return 1
   checksum="$(cksum < "$PROJECT_IMPORTANT_FILE" 2>/dev/null)" || return 1
   [ -n "$checksum" ] || return 1
-  printf '%s|%s' "$metadata" "$checksum"
+  # The renderer is part of the key: a `ukit update` that changes the envelope
+  # wording must not keep replaying bytes rendered by the previous runtime.
+  renderer="$(cksum < "$SCRIPT" 2>/dev/null)" || return 1
+  [ -n "$renderer" ] || return 1
+  printf '%s|%s|%s' "$metadata" "$checksum" "$renderer"
 }
 
 # Resolve the runtime before consulting the cache. A stale cache must never

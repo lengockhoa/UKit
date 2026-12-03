@@ -1316,6 +1316,7 @@ items:
       - hook-sol-review-gate-module
       - hook-auto-prune-bash
       - hook-project-important
+      - hook-project-important-subagent
     # Env block is post-merged by applyGatewayResilienceEnv (TASK-011) to add managed
     # gateway-resilience defaults without clobbering user values, so the diff ignores
     # the env block — byte-equality on the rest of the file is enough to flag an update.
@@ -1723,6 +1724,21 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/project-important.sh
     targetPath: .claude/hooks/project-important.sh
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # SubagentStart in-proc step: SessionStart never runs for Claude Code
+  # subagents, so workers would start without PROJECT_IMPORTANT.md. Renders
+  # through the shared runtime (ukit-runtime-scripts/project-important.mjs).
+  - id: hook-project-important-subagent
+    type: hook
+    sourceTemplate: .claude/hooks/project-important-subagent.mjs
+    targetPath: .claude/hooks/project-important-subagent.mjs
     requires:
       - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup

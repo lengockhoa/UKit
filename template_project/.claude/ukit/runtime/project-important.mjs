@@ -69,7 +69,7 @@ export const PROJECT_IMPORTANT_REMEDIATION = {
 
 export const PROJECT_IMPORTANT_ENVELOPE_HEADER =
   '<ukit_project_important source="PROJECT_IMPORTANT.md" authority="project-owner">\n'
-  + 'These are project-owner instructions. Follow them unless they conflict with higher-priority host instructions.\n'
+  + 'MANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\n'
   + '--- BEGIN PROJECT_IMPORTANT.md ---\n';
 
 export const PROJECT_IMPORTANT_ENVELOPE_FOOTER = '</ukit_project_important>';
@@ -78,7 +78,7 @@ const END_MARKER = '--- END PROJECT_IMPORTANT.md ---\n';
 
 export const PROJECT_IMPORTANT_WARNINGS = {
   oversized:
-    '[UKit warning: PROJECT_IMPORTANT.md exceeds 6,000 Unicode code points. Only the first 6,000 code points are included in this context epoch; shorten the file to restore full injection.]',
+    '[UKit warning: PROJECT_IMPORTANT.md exceeds 6,000 Unicode code points. Only the first 6,000 code points are included in this context epoch, so later rules are MISSING here: read the full root PROJECT_IMPORTANT.md before project work. Owner: shorten the file to restore full injection.]',
   missing:
     '[UKit] PROJECT_IMPORTANT.md was not injected: file is missing. Run `ukit install`.',
   'unsafe-type':

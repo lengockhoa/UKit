@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 3.7.9 - 2026-12-03
+
+PROJECT_IMPORTANT.md now reaches every agent that does project work, and is presented as mandatory.
+
+- **Subagents get the owner rules (Claude Code).** SessionStart never fires for subagents, so every delegated worker (bug-debugger, feature-implementer, reviewers, ...) started without PROJECT_IMPORTANT.md. A real-host probe confirmed it: a subagent answered NOT_IN_CONTEXT. A new `SubagentStart` chain step (`project-important-subagent.mjs`) hands each subagent the same envelope as `additionalContext`. It is fail-open and never blocks a spawn. After the fix the probe subagent quoted the file verbatim.
+- **Workers on omp and Codex.** Neither host can inject context into a subagent, so the AGENTS.md OWN-01 rule now also tells subagents and delegated workers on any engine to read the root file when no `<ukit_project_important>` block is in their context.
+- **Mandatory wording.** The envelope header used to say "follow them unless they conflict with higher-priority host instructions". It now states that the rules are MANDATORY, carry the same authority as CLAUDE.md/AGENTS.md, override UKit defaults, routing and skill guidance, and apply to delegated work.
+- **Oversized files.** Above 6,000 code points the warning now tells the agent that later rules are missing and that it must read the full file. Before, the warning only asked the owner to shorten the file.
+- **Renderer upgrades re-inject.** The SessionStart fingerprint now includes the renderer checksum, so an updated header is not skipped as "unchanged".
+
 ## 3.7.8 - 2026-12-02
 
 `/ukit:sol-review <goal>` becomes an end-to-end goal run: the main session (e.g. Opus) owns the goal and Sol is a direct read-only advisor with no gate.
