@@ -155,9 +155,9 @@ describe('case 1: event table matches settings.json exactly', () => {
 // --- Case 2: a passing Edit gate chain allows the tool -----------------------
 
 describe('case 2: a passing Edit gate chain allows the tool', () => {
-  it('resolves to a non-blocking result and invokes all 8 Edit|Write scripts in declared order', async () => {
+  it('resolves to a non-blocking result and invokes all 9 Edit|Write scripts in declared order', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    expect(scripts.length).toBe(8);
+    expect(scripts.length).toBe(9);
     const { pi, calls } = makeFakePi();
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(false);
@@ -1061,6 +1061,7 @@ describe('classification tables', () => {
       // registered for the thin-wrapper fallback path.
       'block-dangerous.mjs',
       'sensitive-data-guard.mjs',
+      'security-batch-guard.mjs',
     ];
     const expectedAdvisory = [
       'skill-router.sh',
@@ -2179,7 +2180,7 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     expect(surfaced).not.toContain(marker);
     expect(surfaced).not.toContain('xxxxx');
     // The chain short-circuits at the overflowed gate (the fail-open sol-review gate runs first).
-    expect(calls).toEqual(['sol-review-gate.mjs', 'protect-files.sh']);
+    expect(calls).toEqual(['sol-review-gate.mjs', 'security-batch-guard.mjs', 'protect-files.sh']);
   });
 
   it('happy: a normal six-hook chain preserves order and decisions under the taxonomy', async () => {

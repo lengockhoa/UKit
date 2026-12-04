@@ -2,6 +2,58 @@
 
 All notable changes to UKit are documented here.
 
+## 3.8.0 - 2026-12-04
+
+New: `/ukit:security`, an independent security assurance capability. It works on Claude Code, Codex and omp. It does not use, invoke or replace Claude Code's native `/security-review`.
+
+- **One command, read-only by default.** `/ukit:security` infers the mode from plain language: quick, scan, deep, fix, verify or incident ("quét bảo mật", "bị hack"). The helper is `.claude/ukit/security/security.mjs`: 15 zero-dependency modules covering discovery, inventory, intel, providers, findings, import, gate, batch, protect, incident and registry. A scan writes only under `.ukit/storage/security/`. Owner STOP exits 3 before any scan starts.
+- **Live vulnerability intelligence, nothing hardcoded.** Sources are OSV (GHSA and ecosystem advisories), NVD, CISA KEV, FIRST EPSS, endoflife.date, and Node.js and PHP release feeds. Advisories are deduplicated by alias and kept with their modified date and withdrawn/disputed flags. Results are cached under `~/.ukit/cache/security-intel` with a 24 h freshness limit. If intel is offline, stale, failed or empty, the result is `SECURITY_INCOMPLETE`, never a pass. New disclosures are found without a UKit release. Live check: OSV returns CVE-2021-44228 for log4j-core 2.14.1 and CVE-2025-55182 for react-server-dom-webpack 19.0.0.
+- **Coverage registry and providers.** Registry `2026.12.2` maps checks to ASVS (L2 baseline, L3 where it applies), OWASP Top 10, API and LLM Top 10, WSTG, MASVS, CWE, SSDF, CIS and SLSA. No certification is claimed. Built-in detectors run everywhere. External scanners are used only when present or acquired with a pinned version and sha256: Semgrep (local rules only), OSV-Scanner, Trivy, Grype, Syft, Gitleaks, Bandit, Checkov, Kubescape, Schemathesis and ZAP (on an authorized target only). Lynis and OpenSCAP need host authorization, and Garak and PyRIT need red-team authorization. Scanner output is untrusted: ANSI is stripped, parsing is capped, and secrets are masked with a hash.
+- **Semantic Security Reviewer.** This is a UKit-owned provider. Its methodology is adapted, with MIT attribution, from `anthropics/claude-code-security-review` at 0c6a49f. It reviews the whole codebase, including pre-existing issues and low-severity, DoS and prompt-injection findings. Upstream exclusions are treated as hypotheses only. Its findings stay `suspected` until verified. Agreement or disagreement with scanners is shown, and neither side wins automatically.
+- **Strict gate with separate outcomes.** The assessment result, gate (`SECURITY_PASS|FAIL|INCOMPLETE`), remediation, corporate state and `PRODUCTION_VERIFICATION_PENDING` are reported separately. Any open confirmed finding, including low or unknown severity, blocks a pass. A finding closes only as fixed-and-verified, or as not-affected or false-positive with evidence. The binding covers project, git head, dirty tree, scope, task, artifact, provider versions, intel snapshot and registry. Any change invalidates it.
+- **Protected core and product integrity.** Protected-core registry. Remediation classes A–E. Batches are owner-approved and bound to a hash. A PreToolUse guard (Claude Code and omp, fail-closed) blocks writes outside an approved batch. On every host, `validate` diffs the whole tree against a start seal and rejects these changes:
+  - protected or core writes, signature changes, suppressions, undeclared or major dependency changes;
+  - removed features or endpoints, disabled features, weakened tests, removed integrations;
+  - edits to user changes.
+
+  `complete` needs both a security rescan and functional test evidence. Rollback preserves user edits. Temporary mitigations stay open. Non-security defects are reported as `NON_SECURITY_FINDINGS — NOT MODIFIED`.
+- **Corporate reports and incidents.**
+  - Import supports SARIF, Snyk, SonarQube, Burp XML, Qualys, Nessus/Tenable, Rapid7, Fortify FVDL, Checkmarx, CSV, and text extracted from PDFs. Original IDs and evidence are preserved.
+  - Before/after comparison classifies discrepancies. Imports never auto-confirm.
+  - A UKit fix never closes a corporate finding.
+  - Incident mode is read-only and preserves evidence. It classifies on a ladder: automated-probing → detected-vulnerability → attempted-exploitation → suspected-compromise → confirmed-compromise.
+- **Performance** (`scripts/bench/security-scan-bench.mjs`, offline, macOS):
+
+  | Files | Cold | Warm (cache) | `--changed` |
+  |---|---|---|---|
+  | 50 | 3.1 s | 0.24 s | 0.27 s |
+  | 800 | 3.7 s | 0.30 s | 0.31 s |
+  | 6000 | 3.7 s / 242 MB RSS | 0.54 s | 0.54 s |
+- **Final audit hardening** (cross-checked with an independent reviewer):
+  - The gate no longer passes on missing evidence. Empty coverage, no providers or an incomplete evidence binding now gives INCOMPLETE. The evidence binding must carry the full candidate identity (incl. dirty hash and provider versions). A false positive closes only with a repro test that names the finding, bound to that finding. An imported finding never closes through internal triage. Production stays pending.
+  - Corporate findings are reconciled only by a comparable independent after-report (same scanner and format, no parse warnings, asset still in scope). A UKit `verify` never closes them. Tenable JSON is detected.
+  - Batches:
+    - Restarting an active batch is refused.
+    - Rollback keeps files created after validate.
+    - Dependency ops must land on exactly the approved version, and the rest of `package.json` (scripts, exports) is frozen. A corrupt manifest is rejected.
+    - In `package-lock.json`, direct packages move only per an approved op. Removals and newly added install scripts are rejected. Other lockfile formats are not parsed.
+    - Rollback keeps a recoverable copy of every file it overwrites.
+    - A registry-protected manifest stays protected.
+    - Batch git calls have a 60 s timeout.
+    - Snapshots hash in streams under a total byte budget. Going over the budget gives `snapshot-truncated`: `start` refuses and the batch is never certified.
+  - Managed scanners store the executable hash. A swapped binary is not used.
+  - Incidents: `confirmed-compromise` needs a successful request whose path matches the webshell's own repo path, so a same-named file elsewhere does not count. Unlinked indicators stay `suspected`. Incident reads require a contained regular file.
+  - Findings:
+    - The same location reported by two providers keeps one ID.
+    - Structured fields, references, package identity, rule ids and triage evidence are redacted at intake.
+    - Evidence reads require the real path to stay inside the repo.
+  - Inventory:
+    - Unreadable, symlinked or corrupt manifests and lockfiles are reported as gaps.
+    - Lockfile and installed versions stay as separate observations. Declared dependencies missing from an npm lockfile are a gap.
+    - An imported SBOM is `sbom`, not `deployed`, unless the owner attests it.
+  - A project `.mcp.json` alone raises the AI tool-execution checks.
+- **Tests.** 24 files and 378 cases in `tests/security/` (all within the per-file budget), using local fixtures and a local intel HTTP stub. The package's unpacked ceiling was raised once to 11,380,000 for the new 352 KB security runtime.
+
 ## 3.7.9 - 2026-12-03
 
 PROJECT_IMPORTANT.md now reaches every agent that does project work, and is presented as mandatory.

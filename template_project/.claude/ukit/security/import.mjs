@@ -1,0 +1,311 @@
+// import.mjs — external report reconciliation. Untrusted input: never throws, returns [] + warnings.
+// Every imported finding is status 'suspected'; evidence is redacted; provenance `import:<format>` is kept.
+// Formats: sarif nessus qualys burp zap(json|xml) trivy osv gitleaks snyk sonarqube csv text rapid7 tenable fortify(FVDL xml only) checkmarx pdf-text.
+// Report text is DATA: never executed/interpreted as instructions; only redacted evidence.
+import { createHash } from 'node:crypto';
+import { normalize, clean } from './findings.mjs';
+
+export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+export const FORMATS = Object.freeze(['sarif', 'nessus', 'qualys', 'burp', 'zap', 'zap-xml', 'trivy', 'osv', 'gitleaks', 'snyk', 'sonarqube', 'csv', 'text', 'rapid7', 'tenable', 'fortify', 'checkmarx', 'pdf-text']);
+const CVE_RE = /CVE-\d{4}-\d{4,7}/gi;
+const GHSA_RE = /GHSA(?:-[2-9cfghjmpqrvwx]{4}){3}/gi;
+const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
+const uniq = (a) => [...new Set(a)];
+const ids = (re, s) => uniq((String(s ?? '').match(re) ?? []).map((x) => x.toUpperCase()));
+const str = (x) => (x == null ? '' : String(x));
+
+function sev(v, scale) {
+  if (typeof v === 'number' || /^\d+(\.\d+)?$/.test(str(v).trim())) {
+    const n = Number(v);
+    if (scale === 'cvss') return n >= 9 ? 'critical' : n >= 7 ? 'high' : n >= 4 ? 'medium' : n > 0 ? 'low' : 'info';
+    const m = scale === 'qualys' ? [null, 'info', 'low', 'medium', 'high', 'critical'] : ['info', 'low', 'medium', 'high', 'critical'];
+    return m[n] ?? 'unknown';
+  }
+  const s = str(v).toLowerCase();
+  if (/crit|urgent|blocker/.test(s)) return 'critical';
+  if (/high|error|major/.test(s)) return 'high';
+  if (/med|moder|warn/.test(s)) return 'medium';
+  if (/low|minor|note/.test(s)) return 'low';
+  if (/info|none|negligible/.test(s)) return 'info';
+  return 'unknown';
+}
+const safeFile = (f) => {
+  const s = str(f).replace(/^file:\/\//, '').replace(/\\/g, '/');
+  if (!s || s.startsWith('/') || /^[A-Za-z]:/.test(s) || s.split('/').includes('..') || /^[a-z]+:\/\//i.test(s)) return null;
+  return s;
+};
+
+// ---- minimal safe XML tokenizer: no DTD/entities/PI execution, predefined entities only ----
+const ENT = { '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&apos;': "'" };
+const dec = (s) => s.replace(/&(?:lt|gt|amp|quot|apos);|&#x([0-9a-f]+);|&#(\d+);/gi, (m, h, d) => (h || d ? String.fromCodePoint(Math.min(parseInt(h || d, h ? 16 : 10), 0x10ffff) || 63) : ENT[m.toLowerCase()]));
+export function parseXml(text) {
+  if (typeof text !== 'string' || text.length > MAX_IMPORT_BYTES) throw new Error('xml-too-large');
+  if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('xml-doctype-rejected');
+  const root = { name: '#root', attrs: {}, children: [], text: '' };
+  const stack = [root];
+  const re = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<\/([^\s>]+)\s*>|<([^\s/>!?]+)((?:\s+[^\s=>/]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
+  let m; let depth = 0;
+  while ((m = re.exec(text))) {
+    const top = stack[stack.length - 1];
+    if (m[1] !== undefined) top.text += m[1];
+    else if (m[2]) { if (stack.length > 1) stack.pop(); depth--; }
+    else if (m[3]) {
+      const attrs = {};
+      for (const a of m[4].matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = dec(a[2] ?? a[3] ?? '');
+      const node = { name: m[3], attrs, children: [], text: '' };
+      top.children.push(node);
+      if (!m[5]) { stack.push(node); if (++depth > 200) throw new Error('xml-too-deep'); }
+    } else if (m[6]) top.text += dec(m[6]);
+  }
+  return root;
+}
+const kids = (n, name) => (n?.children ?? []).filter((c) => c.name === name);
+const kid = (n, name) => kids(n, name)[0];
+const txt = (n, name) => (name ? kid(n, name)?.text : n?.text)?.trim() ?? '';
+function walk(n, name, out = []) { for (const c of n.children) { if (c.name === name) out.push(c); walk(c, name, out); } return out; }
+
+// ---- CSV ----
+export function parseCsv(text) {
+  const rows = []; let row = []; let cell = ''; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some((x) => x !== '')) rows.push(row); row = []; }
+    else cell += c;
+  }
+  row.push(cell); if (row.some((x) => x !== '')) rows.push(row);
+  return rows;
+}
+const ALIAS = {
+  title: ['title', 'name', 'pluginname', 'vulnerability', 'summary', 'issue', 'vulntitle', 'vulnerabilitytitle'], severity: ['severity', 'risk', 'risklevel', 'riskfactor', 'severitylevel', 'vulnerabilityseverity'],
+  cve: ['cve', 'cveid', 'cves', 'cveids'], asset: ['host', 'ip', 'hostname', 'asset', 'url', 'path', 'location', 'ipaddress', 'dns', 'assetip', 'assetipaddress'], file: ['file', 'filename'],
+  id: ['pluginid', 'qid', 'id', 'ruleid', 'vulnerabilityid'], fix: ['solution', 'remediation', 'fix', 'vulnerabilitysolution'], detail: ['results', 'description', 'output', 'pluginoutput', 'threat', 'vulnerabilityproofs'],
+};
+function fromCsv(text, fmt, w) {
+  const rows = parseCsv(text);
+  const key = (h) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hi = rows.findIndex((r) => r.length > 1 && r.filter((h) => Object.values(ALIAS).some((a) => a.includes(key(h)))).length >= 2);
+  if (hi < 0) { w.push('csv: no recognizable header'); return []; }
+  const head = rows[hi].map(key);
+  const col = (r, f) => { for (const a of ALIAS[f]) { const i = head.indexOf(a); if (i >= 0 && r[i]) return r[i]; } return ''; };
+  return rows.slice(hi + 1).map((r) => {
+    const title = col(r, 'title'); const all = r.join(' ');
+    if (!title && !col(r, 'id')) return null;
+    return mk({ id: col(r, 'id'), title, severity: sev(col(r, 'severity'), fmt === 'qualys' ? 'qualys' : undefined), osev: col(r, 'severity'), asset: col(r, 'asset'), file: col(r, 'file'), cves: ids(CVE_RE, col(r, 'cve') || all), fix: col(r, 'fix'), detail: col(r, 'detail') });
+  }).filter(Boolean);
+}
+
+// mk: build a raw finding carrying import metadata (`imp`) that importReport attaches after normalize.
+function mk(o) {
+  const asset = str(o.asset); const file = safeFile(o.file ?? '');
+  const cves = uniq([...(o.cves ?? []), ...ids(CVE_RE, `${o.title ?? ''} ${o.detail ?? ''}`)]);
+  const ghsa = uniq([...(o.ghsa ?? []), ...ids(GHSA_RE, o.title)]);
+  const secret = o.secret === true;
+  return {
+    ruleId: str(o.id || o.title).slice(0, 120), title: str(o.title || o.id || 'imported finding'), severity: o.severity ?? 'unknown', confidence: o.confidence ?? 'low',
+    category: o.category ?? (o.package ? 'SUP-VULN-DEPS' : secret ? 'DAT-HARDCODED-SECRET' : null), kind: secret ? 'secret' : undefined,
+    file: file ?? undefined, line: o.line ?? undefined, endLine: o.endLine ?? undefined, package: o.package, cve: cves, ghsa, cwe: o.cwe ?? [],
+    snippet: secret ? '[REDACTED]' : o.snippet || `${o.title ?? o.id}|${asset}|${o.port ?? ''}|${o.line ?? ''}`, snippetHash: secret && o.snippet ? createHash('sha256').update(String(o.snippet)).digest('hex') : undefined, message: o.detail || o.title, remediation: o.fix,
+    imp: { originalId: str(o.id), originalSeverity: str(o.osev ?? o.severity), asset: clean(asset, 200), remediation: clean(o.fix, 300), cves, version: str(o.package?.version ?? o.version), auth: o.auth, evidence: secret ? '[REDACTED]' : clean(o.detail ?? o.snippet, 500), raw: clean(JSON.stringify({ id: o.id, title: o.title, sev: o.osev ?? o.severity, asset, port: o.port, file: o.file, detail: secret ? undefined : o.detail }), 2048) },
+  };
+}
+
+// ---- format parsers: (parsedInput, w) -> raw[] ----
+const P = {
+  sarif(d) {
+    const out = [];
+    for (const run of arr(d.runs)) {
+      const scanner = run.tool?.driver?.name ?? 'sarif';
+      const rules = new Map(arr(run.tool?.driver?.rules).map((r) => [r.id, r]));
+      for (const r of arr(run.results)) {
+        const rule = rules.get(r.ruleId) ?? {};
+        const loc = r.locations?.[0]?.physicalLocation;
+        const ss = rule.properties?.['security-severity'] ?? r.properties?.['security-severity'];
+        out.push({ ...mk({ id: r.ruleId, title: rule.shortDescription?.text ?? r.message?.text ?? r.ruleId, severity: ss !== undefined ? sev(ss, 'cvss') : sev(r.level ?? rule.defaultConfiguration?.level ?? 'warning'), osev: r.level, file: loc?.artifactLocation?.uri, line: loc?.region?.startLine, endLine: loc?.region?.endLine, detail: r.message?.text, snippet: loc?.region?.snippet?.text, cwe: arr(rule.properties?.tags).filter((t) => /^external\/cwe\/cwe-/i.test(t)).map((t) => t.split('/').pop().toUpperCase()) }), scanner });
+      }
+    }
+    return out;
+  },
+  nessus(x) {
+    const out = [];
+    for (const h of walk(x, 'ReportHost')) {
+      for (const it of kids(h, 'ReportItem')) {
+        out.push({ ...mk({ id: it.attrs.pluginID, title: it.attrs.pluginName, severity: sev(it.attrs.severity), osev: it.attrs.severity, asset: h.attrs.name, port: it.attrs.port, cves: kids(it, 'cve').map((c) => c.text.trim().toUpperCase()), fix: txt(it, 'solution'), detail: txt(it, 'description') || txt(it, 'plugin_output') }), scanner: 'nessus' });
+      }
+    }
+    return out;
+  },
+  burp(x) { return walk(x, 'issue').map((i) => ({ ...mk({ id: txt(i, 'type'), title: txt(i, 'name'), severity: sev(txt(i, 'severity')), osev: txt(i, 'severity'), asset: txt(i, 'host') + txt(i, 'path'), detail: txt(i, 'issueDetail') || txt(i, 'issueBackground'), fix: txt(i, 'remediationBackground'), confidence: { certain: 'high', firm: 'medium' }[txt(i, 'confidence').toLowerCase()] ?? 'low' }), scanner: 'burp' })); },
+  'zap-xml'(x) { return walk(x, 'alertitem').map((a) => ({ ...mk({ id: txt(a, 'pluginid'), title: txt(a, 'alert') || txt(a, 'name'), severity: sev(txt(a, 'riskcode')), osev: txt(a, 'riskdesc') || txt(a, 'riskcode'), asset: txt(walk(a, 'instance')[0] ?? a, 'uri'), detail: txt(a, 'desc'), fix: txt(a, 'solution'), cwe: txt(a, 'cweid') ? [`CWE-${txt(a, 'cweid')}`] : [] }), scanner: 'zap' })); },
+  zap(d) {
+    const out = [];
+    for (const s of arr(d.site)) for (const a of arr(s.alerts)) out.push({ ...mk({ id: a.pluginid ?? a.alertRef, title: a.alert ?? a.name, severity: sev(a.riskcode ?? a.riskdesc), osev: a.riskdesc ?? a.riskcode, asset: a.instances?.[0]?.uri ?? s['@name'], detail: a.desc, fix: a.solution, cwe: a.cweid ? [`CWE-${a.cweid}`] : [] }), scanner: 'zap' });
+    return out;
+  },
+  trivy(d) {
+    const out = [];
+    for (const r of arr(d.Results)) {
+      for (const v of arr(r.Vulnerabilities)) out.push({ ...mk({ id: v.VulnerabilityID, title: v.Title ?? v.VulnerabilityID, severity: sev(v.Severity), osev: v.Severity, file: r.Target, asset: r.Target, cves: ids(CVE_RE, v.VulnerabilityID), ghsa: ids(GHSA_RE, v.VulnerabilityID), detail: v.Description, fix: v.FixedVersion ? `Upgrade to ${v.FixedVersion}` : '', package: { ecosystem: r.Type ?? 'unknown', name: v.PkgName, version: v.InstalledVersion, fixedIn: v.FixedVersion ? str(v.FixedVersion).split(/,\s*/) : [] } }), scanner: 'trivy' });
+      for (const m of arr(r.Misconfigurations)) out.push({ ...mk({ id: m.ID ?? m.AVDID, title: m.Title, severity: sev(m.Severity), osev: m.Severity, file: r.Target, line: m.CauseMetadata?.StartLine, detail: m.Message, fix: m.Resolution, category: null }), scanner: 'trivy' });
+      for (const s of arr(r.Secrets)) out.push({ ...mk({ id: s.RuleID, title: s.Title, severity: sev(s.Severity), osev: s.Severity, file: r.Target, line: s.StartLine, snippet: s.Match, secret: true }), scanner: 'trivy' });
+    }
+    return out;
+  },
+  osv(d) {
+    const out = [];
+    for (const r of arr(d.results)) for (const p of arr(r.packages)) for (const v of arr(p.vulnerabilities)) {
+      const al = [v.id, ...arr(v.aliases)];
+      out.push({ ...mk({ id: v.id, title: v.summary ?? v.id, severity: sev(v.database_specific?.severity ?? 'unknown'), osev: v.database_specific?.severity, file: r.source?.path, asset: r.source?.path, cves: ids(CVE_RE, al.join(' ')), ghsa: ids(GHSA_RE, al.join(' ')), detail: v.details, package: { ecosystem: p.package?.ecosystem ?? 'unknown', name: p.package?.name, version: p.package?.version, fixedIn: [] } }), scanner: 'osv-scanner' });
+    }
+    return out;
+  },
+  gitleaks(d) { return arr(d).map((g) => ({ ...mk({ id: g.RuleID, title: g.Description || g.RuleID, severity: 'high', osev: 'n/a', file: g.File, line: g.StartLine, endLine: g.EndLine, snippet: g.Match || g.Secret, secret: true, detail: g.Description, confidence: 'medium' }), scanner: 'gitleaks' })); },
+  snyk(d) {
+    const out = [];
+    for (const proj of Array.isArray(d) ? d : [d]) for (const v of arr(proj?.vulnerabilities)) {
+      out.push({ ...mk({ id: v.id, title: v.title, severity: sev(v.severity), osev: v.severity, asset: proj.displayTargetFile ?? proj.path, file: proj.displayTargetFile, cves: arr(v.identifiers?.CVE), cwe: arr(v.identifiers?.CWE), detail: v.description, fix: arr(v.fixedIn).length ? `Upgrade to ${arr(v.fixedIn).join(', ')}` : '', package: { ecosystem: v.packageManager ?? proj.packageManager ?? 'unknown', name: v.packageName ?? v.name, version: v.version, fixedIn: arr(v.fixedIn) } }), scanner: 'snyk' });
+    }
+    return out;
+  },
+  sonarqube(d) { return arr(d.issues).map((i) => ({ ...mk({ id: i.rule, title: i.message, severity: sev(i.severity), osev: i.severity, file: str(i.component).split(':').slice(1).join(':') || i.component, line: i.line ?? i.textRange?.startLine, detail: i.message }), scanner: 'sonarqube' })); },
+  rapid7(x) {
+    const defs = new Map(walk(x, 'vulnerability').map((v) => [v.attrs.id, v])); const out = [];
+    for (const n of walk(x, 'node')) for (const t of walk(n, 'test')) {
+      if (!/^vulnerable/i.test(t.attrs.status ?? '')) continue;
+      const d = defs.get(t.attrs.id); const cv = walk(d ?? t, 'reference').filter((r) => /cve/i.test(r.attrs.source)).map((r) => r.text.trim().toUpperCase());
+      out.push({ ...mk({ id: t.attrs.id, title: d?.attrs.title ?? t.attrs.id, severity: sev(d?.attrs.severity), osev: d?.attrs.severity, asset: n.attrs.address, cves: cv, detail: txt(walk(t, 'Paragraph')[0]), fix: txt(walk(d ?? t, 'solution')[0]) }), scanner: 'rapid7' });
+    }
+    return out;
+  },
+  tenable(d) {
+    return arr(Array.isArray(d) ? d : d?.vulnerabilities ?? d?.response?.results ?? d?.findings).map((v) => { const p = v.plugin ?? v; return { ...mk({ id: p.id ?? v.pluginID ?? v.plugin_id, title: p.name ?? v.pluginName ?? v.plugin_name, severity: sev(v.severity ?? p.risk_factor), osev: v.severity ?? p.risk_factor, asset: v.asset?.ipv4 ?? v.asset?.hostname ?? v.ip ?? v.host, port: v.port?.port ?? v.port, cves: arr(p.cve ?? v.cve).map((c) => str(c).toUpperCase()), fix: p.solution ?? v.solution, detail: v.output ?? p.description ?? v.description }), scanner: 'tenable' }; });
+  },
+  fortify(x) { return walk(x, 'Vulnerability').map((v) => { const c = kid(v, 'ClassInfo'); const fp = kid(kid(v, 'AnalysisInfo'), 'Unified')?.children?.find((n) => n.name === 'Context')?.children?.find((n) => n.name === 'FunctionDeclarationSourceLocation')?.attrs; const sev0 = txt(c, 'DefaultSeverity'); return { ...mk({ id: txt(c, 'ClassID') || txt(c, 'Type'), title: [txt(c, 'Type'), txt(c, 'Subtype')].filter(Boolean).join(': '), severity: sev(+sev0 >= 4 ? 'high' : +sev0 >= 3 ? 'medium' : +sev0 > 0 ? 'low' : sev0), osev: sev0, file: fp?.path, line: Number(fp?.line) || undefined, asset: fp?.path, detail: txt(c, 'Kingdom') }), scanner: 'fortify' }; }); },
+  checkmarx(d) {
+    if (d && typeof d === 'object' && !Array.isArray(d.children)) { const rs = arr(d.scanResults ?? d.results ?? d.vulnerabilities); return rs.map((r) => ({ ...mk({ id: r.id ?? r.queryName ?? r.ruleId, title: r.queryName ?? r.name ?? r.description ?? r.id, severity: sev(r.severity), osev: r.severity, file: r.fileName ?? r.filename ?? r.nodes?.[0]?.fileName, line: Number(r.line ?? r.nodes?.[0]?.line) || undefined, asset: r.fileName ?? r.filename, cwe: r.cweId ? [`CWE-${r.cweId}`] : [], detail: r.description }), scanner: 'checkmarx' })); }
+    return walk(d, 'Result').map((r) => ({ ...mk({ id: r.attrs.NodeId ?? r.attrs.DeepLink, title: r.attrs.Query ?? r.attrs.QueryName ?? r.attrs.name, severity: sev(r.attrs.Severity), osev: r.attrs.Severity, file: r.attrs.FileName, line: Number(r.attrs.Line) || undefined, asset: r.attrs.FileName }), scanner: 'checkmarx' }));
+  },
+  'pdf-text'(t) {
+    const out = [];
+    for (const l of String(t).split(/\r?\n/).slice(0, 20000)) {
+      const cs = ids(CVE_RE, l); const sv = /\b(critical|high|medium|moderate|low|info(?:rmational)?)\b/i.exec(l)?.[1]; const hp = /\b((?:\d{1,3}\.){3}\d{1,3}|[a-z0-9.-]+\.[a-z]{2,})(?::|\s+port\s+)(\d{1,5})\b/i.exec(l);
+      if (!cs.length && !(sv && hp)) continue;
+      out.push({ ...mk({ id: cs[0], title: cs[0] ?? l.trim().slice(0, 120), severity: sev(sv ?? ''), osev: sv ?? '', cves: cs, asset: hp?.[1], port: hp?.[2], detail: l.trim().slice(0, 500), confidence: 'low' }), scanner: 'pdf-text' });
+    }
+    return out;
+  },
+  text(t) { return ids(CVE_RE, t).map((c) => ({ ...mk({ id: c, title: c, severity: 'unknown', cves: [c], asset: '' }), scanner: 'text' })); },
+};
+
+/** detectFormat(text) -> format id | null */
+export function detectFormat(text) {
+  const t = str(text).trimStart();
+  if (!t) return null;
+  if (t[0] === '<') {
+    const root = /<([A-Za-z_][\w.-]*)/.exec(t.replace(/^<\?[\s\S]*?\?>/, '').replace(/<!--[\s\S]*?-->/g, ''))?.[1];
+    if (/^(NexposeReport|NexposeReport2)$/.test(root)) return 'rapid7';
+    if (root === 'FVDL') return 'fortify';
+    if (root === 'CxXMLResults') return 'checkmarx';
+    return root === 'NessusClientData_v2' ? 'nessus' : root === 'issues' ? 'burp' : root === 'OWASPZAPReport' ? 'zap-xml' : null;
+  }
+  if (t[0] === '{' || t[0] === '[') {
+    let d; try { d = JSON.parse(t); } catch { return null; }
+    const o = Array.isArray(d) ? d[0] : d;
+    if (Array.isArray(d) && !d.length) return null;
+    if (o && typeof o === 'object') {
+      if (arr(o.runs).length && o.version) return 'sarif';
+      if ('Results' in o) return 'trivy';
+      if (Array.isArray(o.results) && o.results.some((r) => 'packages' in r)) return 'osv';
+      if ('RuleID' in o) return 'gitleaks';
+      if (Array.isArray(o.issues) && (o.issues[0]?.rule !== undefined || o.paging)) return 'sonarqube';
+      if (Array.isArray(o.vulnerabilities) && o.vulnerabilities.some((x) => x && (x.plugin_id != null || x.pluginID != null || x.plugin?.id != null))) return 'tenable';
+      if ('vulnerabilities' in o && !('Results' in o)) return 'snyk';
+      if (Array.isArray(o.site)) return 'zap';
+    }
+    return null;
+  }
+  const first = t.split(/\r?\n/).find((l) => l.includes(',')) ?? '';
+  if (/(^|,|")QID("|,)/i.test(t.slice(0, 4000))) return 'qualys';
+  if (first && /title|severity|cve|plugin|host/i.test(first)) return 'csv';
+  return CVE_RE.test(t) ? (CVE_RE.lastIndex = 0, 'text') : null;
+}
+
+/**
+ * importReport(text, {format='auto', root, now}) -> {format, reportId, findings, warnings}
+ * Findings are normalized (status always 'suspected'), carry `imported:{scanner,format,reportId,originalId,
+ * originalSeverity,asset,remediation,cves}`; evidence is redacted.
+ */
+export function importReport(text, { format = 'auto', now } = {}) {
+  const warnings = [];
+  try {
+    if (typeof text !== 'string') return { format: null, reportId: null, findings: [], warnings: ['input is not text'] };
+    if (Buffer.byteLength(text) > MAX_IMPORT_BYTES) return { format: null, reportId: null, findings: [], warnings: ['report exceeds 20 MiB cap'] };
+    text = text.replace(/^﻿/, '');
+    if (text.trimStart().startsWith('%PDF')) return { format: null, reportId: null, findings: [], warnings: ['extract text first (pdftotext) — binary PDF not parsed'] };
+    const reportId = createHash('sha256').update(text).digest('hex');
+    const fmt = format === 'auto' ? detectFormat(text) : format;
+    if (!fmt || !FORMATS.includes(fmt)) return { format: null, reportId, findings: [], warnings: [`unrecognized or unsupported format${fmt ? `: ${clean(fmt, 40)}` : ''}`] };
+    let raws;
+    if (['qualys', 'csv', 'rapid7', 'tenable'].includes(fmt) && !/^\s*[<{[]/.test(text)) raws = fromCsv(text, fmt, warnings).map((r) => ({ ...r, scanner: fmt }));
+    else if (fmt === 'pdf-text') raws = P['pdf-text'](text);
+    else if (fmt === 'qualys' || fmt === 'csv') raws = fromCsv(text, fmt, warnings).map((r) => ({ ...r, scanner: fmt }));
+    else if (fmt === 'text') raws = P.text(text);
+    else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) raws = P[fmt](parseXml(text));
+    else raws = P[fmt](JSON.parse(text));
+    raws = raws.slice(0, 50000).filter((r) => r && (r.title || r.ruleId));
+    const providerId = `import:${fmt}`;
+    const fs = normalize(raws.map((r) => ({ ...r, providerId, ruleset: r.scanner })), { imported: true, now });
+    const findings = fs.map((f, i) => {
+      const { imp, scanner } = raws[i];
+      const { auth, version, raw: rw, evidence, ...rest } = imp;
+      // external{} preserves the scanner's original verdict; correlate()/dedup never overwrite it
+      return { ...f, status: 'suspected', origin: 'import', imported: { scanner, format: fmt, reportId, ...rest, version, auth }, external: { scanner, originalId: rest.originalId, originalSeverity: rest.originalSeverity, asset: rest.asset, cves: rest.cves, evidence, remediation: rest.remediation, raw: rw } };
+    });
+    return { format: fmt, reportId, findings, warnings };
+  } catch (e) {
+    return { format: null, reportId: null, findings: [], warnings: [`parse error: ${clean(e?.message, 120)}`] };
+  }
+}
+
+const aliasSet = (f) => new Set([...arr(f.refs?.cve), ...arr(f.refs?.ghsa), ...arr(f.imported?.cves)].map((x) => str(x).toUpperCase()));
+function related(a, b) {
+  const x = aliasSet(a); const shared = [...aliasSet(b)].some((i) => x.has(i));
+  if (shared) return !a.package || !b.package || a.package.name === b.package.name;
+  const fa = a.location?.file;
+  return !!fa && fa === b.location?.file && ((a.checkId && a.checkId === b.checkId) || (a.provenance?.[0]?.ruleId && a.provenance[0].ruleId === b.provenance?.[0]?.ruleId));
+}
+/** correlate(imported, internal) -> {imported, internal, links:[{imported, internal}]}; relatedFindings set on both sides. */
+export function correlate(imported, internal) {
+  const links = [];
+  const im = arr(imported).map((a) => ({ ...a, relatedFindings: [...arr(a.relatedFindings)] }));
+  const int = arr(internal).map((b) => ({ ...b, relatedFindings: [...arr(b.relatedFindings)] }));
+  for (const a of im) for (const b of int) {
+    if (!related(a, b)) continue;
+    links.push({ imported: a.id, internal: b.id });
+    if (!a.relatedFindings.includes(b.id)) a.relatedFindings.push(b.id);
+    if (!b.relatedFindings.includes(a.id)) b.relatedFindings.push(a.id);
+  }
+  return { imported: im, internal: int, links };
+}
+
+/** compareImports(before, after, internal=[]) -> {closed, stillOpen, new, discrepancies}; stillOpen/new entries get discrepancy:true when UKit already fixed/verified the related internal finding. */
+export function compareImports(before, after, internal = []) {
+  const b = new Map(arr(before).map((f) => [f.fingerprint, f]));
+  const a = new Map(arr(after).map((f) => [f.fingerprint, f]));
+  const state = new Map(arr(internal).map((f) => [f.id, f.status]));
+  const { imported } = correlate([...a.values()], internal);
+  const prior = new Map([...b.values()].map((f) => [f.fingerprint, f]));
+  const flag = (f) => {
+    const hit = f.relatedFindings.find((id) => ['fixed', 'verified'].includes(state.get(id)));
+    if (!hit) return f;
+    const o = prior.get(f.fingerprint)?.imported ?? {}; const n = f.imported ?? {};
+    const reason = !o.asset && !n.asset ? 'unknown' : o.asset && n.asset && o.asset !== n.asset ? 'scope-differs' : o.version && n.version && o.version !== n.version ? 'version-differs' : o.auth !== n.auth && (o.auth || n.auth) ? 'auth-differs' : o.originalSeverity && n.originalSeverity && o.originalSeverity !== n.originalSeverity ? 'policy-differs' : 'unknown';
+    return { ...f, discrepancy: true, discrepancyWith: hit, discrepancyReason: reason };
+  };
+  const flagged = imported.map(flag);
+  const stillOpen = flagged.filter((f) => b.has(f.fingerprint));
+  const added = flagged.filter((f) => !b.has(f.fingerprint));
+  return { closed: [...b.values()].filter((f) => !a.has(f.fingerprint)), stillOpen, new: added, discrepancies: [...stillOpen, ...added].filter((f) => f.discrepancy) };
+}

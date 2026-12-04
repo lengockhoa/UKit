@@ -1,0 +1,103 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { refreshIntel } from '../../template_project/.claude/ukit/security/intel.mjs';
+
+let server; let base; let cacheDir; let hits; let behavior;
+const j = (res, obj, code = 200, hdr = {}) => { res.writeHead(code, { 'content-type': 'application/json', ...hdr }); res.end(JSON.stringify(obj)); };
+const read = (req) => new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b)); });
+const VULNS = {
+  'GHSA-react-0001-aaaa': { id: 'GHSA-react-0001-aaaa', aliases: ['CVE-2099-0001'], modified: '2026-01-01T00:00:00Z', summary: 'RCE in server components (React2Shell-style)', affected: [{ package: { ecosystem: 'npm', name: 'rsc-pkg' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '19.0.0' }, { fixed: '19.0.1' }] }] }] },
+  'GHSA-wdrw-0000-0000': { id: 'GHSA-wdrw-0000-0000', modified: '2026-01-01T00:00:00Z', withdrawn: '2026-02-01T00:00:00Z', summary: 'withdrawn', affected: [{ package: { ecosystem: 'npm', name: 'other' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }] }] }] },
+  'GHSA-onlyghsa-0001': { id: 'GHSA-onlyghsa-0001', modified: '2026-01-01T00:00:00Z', summary: 'no cve', affected: [{ package: { ecosystem: 'npm', name: 'nocve' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '2.0.0' }] }] }] },
+};
+const PKG_VULNS = { 'pkg:npm/rsc-pkg@19.0.0': ['GHSA-react-0001-aaaa'], 'pkg:npm/other@1.0.0': ['GHSA-wdrw-0000-0000'], 'pkg:npm/nocve@1.0.0': ['GHSA-onlyghsa-0001'] };
+const inv = (...purls) => ({ components: purls.map((p) => { const m = /pkg:npm\/(.+)@(.+)$/.exec(p); return { purl: p, name: m[1], version: m[2], ecosystem: 'npm', versionKind: 'resolved', scope: 'prod', direct: true, component: '.', source: 'package-lock.json' }; }) });
+const opts = (o = {}) => ({ cacheDir, backoffMs: 0, ...o });
+
+beforeEach(async () => {
+  hits = {}; behavior = {};
+  cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-intel-'));
+  server = http.createServer(async (req, res) => {
+    const u = new URL(req.url, 'http://x'); const key = u.pathname; hits[key] = (hits[key] ?? 0) + 1;
+    if (behavior.fail) return j(res, {}, 500);
+    if (behavior.rateLimit && !behavior.limited) { behavior.limited = true; return j(res, {}, 429, { 'retry-after': '0' }); }
+    if (key === '/osv/v1/querybatch') { const q = JSON.parse(await read(req)); return j(res, { results: behavior.empty ? [] : q.queries.map((x) => ({ vulns: (PKG_VULNS[x.package.purl] ?? []).map((id) => ({ id, modified: VULNS[id].modified })) })) }); }
+    if (key.startsWith('/osv/v1/vulns/')) { const id = decodeURIComponent(key.split('/').pop()); const v = behavior.vulns?.[id] ?? VULNS[id]; return v ? j(res, v) : j(res, {}, 404); }
+    if (key === '/kev.json') return j(res, { vulnerabilities: [{ cveID: 'CVE-2099-0001', dateAdded: '2026-01-05' }] });
+    if (key === '/epss') return j(res, { data: [{ cve: 'CVE-2099-0001', epss: '0.91', percentile: '0.99', date: '2026-01-06' }] });
+    if (key === '/eol/nodejs.json') return j(res, [{ cycle: '14', eol: '2023-04-30' }, { cycle: '22', eol: '2027-04-30' }]);
+    if (key === '/node/index.json') return j(res, [{ version: 'v20.19.5', security: true }, { version: 'v20.11.1', security: false }]);
+    return j(res, {}, 404);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`; process.env.UKIT_SECURITY_INTEL_BASEURL = base;
+});
+afterEach(async () => { delete process.env.UKIT_SECURITY_INTEL_BASEURL; await new Promise((r) => server.close(r)); fs.rmSync(cacheDir, { recursive: true, force: true }); });
+
+describe('refreshIntel over local server', () => {
+  it('fetches, matches, enriches with KEV and EPSS, snapshot complete', async () => {
+    const s = await refreshIntel(inv('pkg:npm/rsc-pkg@19.0.0'), opts());
+    expect(s.complete).toBe(true); expect(s.stale).toBe(false);
+    expect(s.sources.map((x) => x.name)).toEqual(expect.arrayContaining(['osv', 'cisa-kev', 'first-epss']));
+    expect(s.matches).toHaveLength(1);
+    expect(s.matches[0]).toMatchObject({ ghsa: ['GHSA-react-0001-aaaa'], cve: ['CVE-2099-0001'], kev: true, smallestFixedVersion: '19.0.1' });
+    expect(s.matches[0].epss).toMatchObject({ score: 0.91, percentile: 0.99 });
+  });
+  it('advisory without CVE and withdrawn advisory', async () => {
+    const s = await refreshIntel(inv('pkg:npm/nocve@1.0.0', 'pkg:npm/other@1.0.0'), opts());
+    const by = Object.fromEntries(s.matches.map((m) => [m.package.name, m]));
+    expect(by.nocve).toMatchObject({ cve: [], ghsa: ['GHSA-onlyghsa-0001'], kev: null, epss: null }); expect(by.other.withdrawn).toBe(true);
+  });
+  it('second run within maxAge uses cache (no new requests); force refetches', async () => {
+    const i = inv('pkg:npm/rsc-pkg@19.0.0'); await refreshIntel(i, opts()); const n = hits['/osv/v1/querybatch'];
+    await refreshIntel(i, opts()); expect(hits['/osv/v1/querybatch']).toBe(n);
+    await refreshIntel(i, opts({ force: true })); expect(hits['/osv/v1/querybatch']).toBe(n + 1);
+  });
+  it('modified advisory invalidates cached copy and is reported in changed[]', async () => {
+    const i = inv('pkg:npm/rsc-pkg@19.0.0'); const t0 = Date.now(); await refreshIntel(i, opts({ now: t0 }));
+    behavior.vulns = { 'GHSA-react-0001-aaaa': { ...VULNS['GHSA-react-0001-aaaa'], modified: '2026-05-01T00:00:00Z', affected: [{ package: { ecosystem: 'npm', name: 'rsc-pkg' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '19.0.0' }, { fixed: '19.0.7' }] }] }] } };
+    const s = await refreshIntel(i, opts({ now: t0 + 48 * 3600e3 }));
+    expect(s.changed).toContain('GHSA-react-0001-aaaa'); expect(s.matches[0]).toMatchObject({ advisoryModified: '2026-05-01T00:00:00Z', smallestFixedVersion: '19.0.7' });
+  });
+  it('failed retrieval is incomplete, never safe', async () => {
+    behavior.fail = true; const s = await refreshIntel(inv('pkg:npm/rsc-pkg@19.0.0'), opts());
+    expect(s.complete).toBe(false); expect(s.matches).toEqual([]); expect(s.sources.find((x) => x.name === 'osv')).toMatchObject({ ok: false });
+  });
+  it('empty/short response is incomplete', async () => {
+    behavior.empty = true; const s = await refreshIntel(inv('pkg:npm/rsc-pkg@19.0.0'), opts());
+    expect(s.complete).toBe(false);
+  });
+  it('stale cache served when network fails -> stale and incomplete', async () => {
+    const i = inv('pkg:npm/rsc-pkg@19.0.0'); const t0 = Date.now(); await refreshIntel(i, opts({ now: t0 }));
+    behavior.fail = true; const s = await refreshIntel(i, opts({ now: t0 + 48 * 3600e3 }));
+    expect(s.stale).toBe(true); expect(s.complete).toBe(false); expect(s.matches).toHaveLength(1);
+  });
+  it('network off: no requests; cached data still usable, empty cache incomplete', async () => {
+    const i = inv('pkg:npm/rsc-pkg@19.0.0'); const empty = await refreshIntel(i, opts({ network: 'off' }));
+    expect(empty.complete).toBe(false); expect(Object.keys(hits)).toHaveLength(0);
+    await refreshIntel(i, opts()); const warm = await refreshIntel(i, opts({ network: 'off' }));
+    expect(warm.matches).toHaveLength(1); expect(warm.complete).toBe(true);
+  });
+  it('429 with Retry-After is retried', async () => {
+    behavior.rateLimit = true; const s = await refreshIntel(inv('pkg:npm/rsc-pkg@19.0.0'), opts());
+    expect(s.complete).toBe(true); expect(s.matches).toHaveLength(1);
+  });
+  it('unsupported runtime (EOL) and Node security release via runtime feeds', async () => {
+    const i = { components: [
+      { purl: 'pkg:generic/node@14.21.3', name: 'node', version: '14.21.3', ecosystem: 'runtime', versionKind: 'declared', scope: 'build', direct: true, component: '.', source: '.nvmrc' },
+      { purl: 'pkg:generic/node@20.11.1', name: 'node', version: '20.11.1', ecosystem: 'runtime', versionKind: 'declared', scope: 'build', direct: true, component: 'svc', source: 'svc/.nvmrc' }] };
+    const s = await refreshIntel(i, opts());
+    expect(s.matches.find((m) => m.category === 'SUP-EOL' && m.package.version === '14.21.3')).toBeTruthy();
+    expect(s.matches.find((m) => m.package.version === '20.11.1')).toMatchObject({ smallestFixedVersion: '20.19.5' });
+  });
+  it('ignores non-loopback base URL override and writes cache atomically (no tmp files)', async () => {
+    await refreshIntel(inv('pkg:npm/rsc-pkg@19.0.0'), opts());
+    const all = fs.readdirSync(cacheDir, { recursive: true }); expect(all.some((f) => String(f).endsWith('.tmp'))).toBe(false); expect(all.length).toBeGreaterThan(0);
+    process.env.UKIT_SECURITY_INTEL_BASEURL = 'http://example.com'; let called = false;
+    const s = await refreshIntel(inv('pkg:npm/zzz@1.0.0'), opts({ fetchImpl: async (u) => { called = String(u).startsWith('https://api.osv.dev'); throw new Error('offline'); } }));
+    expect(called).toBe(true); expect(s.complete).toBe(false);
+  });
+});

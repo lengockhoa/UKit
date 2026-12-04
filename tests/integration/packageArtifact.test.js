@@ -769,7 +769,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // Same owner decision: measured 11,176,873 unpacked; preserve all safety/runtime/docs.
     // 2026-10-30 owner authorization (one-time): unpacked ceiling 11,200,000 -> 11,300,000; measured 11,247,641
     //   (HEAD 11,199,608, +48,033) — the same shipped-source delta as the packed note above.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_300_000);
+    // 2026-12-04 3.8.0 /ukit:security (owner mission: enterprise security assurance): measured 11,334,022
+    //   unpacked / 3,235,610 packed, 798 files. The new shipped security runtime (15 zero-dep modules,
+    //   command, skill + 5 lazy references, batch guard hook) is 352,340 bytes; no tests, fixtures, bench
+    //   or state packed. Raised once 11,300,000 -> 11,380,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_380_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

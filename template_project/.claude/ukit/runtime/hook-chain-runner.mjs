@@ -41,6 +41,7 @@ const FAIL_CLOSED_SCRIPTS = new Set([
   // suffix is stripped before lookup by the same parser used for .sh args.
   'sensitive-data-guard.mjs',
   'block-dangerous.mjs',
+  'security-batch-guard.mjs',
 ]);
 
 const MAX_BUFFER_BYTES = 2 * 1024 * 1024;

@@ -33,10 +33,14 @@ describe('no local inference runtime', () => {
       if (fs.existsSync(abs)) walk(abs);
     }
     expect(files.length).toBeGreaterThan(50);
+    // Reviewed exemptions: a detection pattern that names a runtime to inventory it in the scanned
+    // project (never connects to it) is not a local-inference reference.
+    const EXEMPT = { 'template_project/.claude/ukit/security/discover.mjs': [String(/\bollama\b/i)] };
     const hits = [];
     for (const f of files) {
       const text = fs.readFileSync(f, 'utf8');
-      for (const re of patterns) if (re.test(text)) hits.push(`${path.relative(ROOT, f)} ~ ${re}`);
+      const rel = path.relative(ROOT, f).split(path.sep).join('/');
+      for (const re of patterns) if (re.test(text) && !(EXEMPT[rel] ?? []).includes(String(re))) hits.push(`${rel} ~ ${re}`);
     }
     expect(hits).toEqual([]);
   });
@@ -55,6 +59,11 @@ describe('no local inference runtime', () => {
       'scripts/measure-decision-gateway.mjs': 'maintainer measurement (not packaged)',
       'template_project/.claude/skills/canvas-design/scripts/fetch-fonts.mjs': 'skill asset: font download on explicit use',
       'template_project/.claude/skills/frontend-vue/composables/useRequest.js': 'skill example code for user apps',
+      'template_project/.claude/ukit/security/intel.mjs': '/ukit:security public advisory feeds (OSV/NVD/KEV/EPSS/endoflife): package coordinates only, never source; --offline + cache',
+      'template_project/.claude/ukit/security/acquire.mjs': '/ukit:security pinned scanner download from the registry URL, sha256-verified, allowNetwork gate',
+      'template_project/.claude/ukit/security/runtime-probe.mjs': '/ukit:security owner-approved target only (scope allowlist, redirect/request/byte caps)',
+      'template_project/.claude/ukit/security/security.mjs': '/ukit:security CLI injects fetch into intel/acquire/probe (no call of its own)',
+      'template_project/.claude/ukit/security/scope.mjs': 'node:net used only for isIP target classification; opens no socket',
     };
     const re = /globalThis\.fetch|\bfetch\(|from 'node:(?:https?|net|dgram)'|from '(?:https?|net|undici|axios|node-fetch)'|require\(['"](?:node:)?(?:https?|net)['"]\)/;
     const found = [];

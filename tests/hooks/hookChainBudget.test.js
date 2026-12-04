@@ -16,7 +16,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const SETTINGS_TEMPLATE = path.join(ROOT, 'template_project/.claude/settings.json');
 const SETTINGS_INSTALLED = path.join(ROOT, '.claude/settings.json');
 
-const MAX_STEPS = 8; // P5 budget cap (current max is 8)
+const MAX_STEPS = 9; // P5 budget cap (current max is 9: security-batch-guard joined Edit|Write)
 const MARGIN_SECONDS = 10; // P6 residual: outer must cover Σ(:N) + 10s
 
 // Same contract as chainTimeoutSuffixes.test.js (read-only reuse): a chain arg
@@ -128,17 +128,17 @@ describe('hookChainBudget — cap, suffixes, outer margin (template + installed)
     ]);
   });
 
-  it('mutation: a 9th step → mismatch', () => {
+  it('mutation: a step beyond the cap → mismatch', () => {
     const grown = JSON.parse(JSON.stringify(templateSettings));
     const group = grown.hooks.PreToolUse.find((g) => g.matcher === 'Edit|Write');
-    // pad to 9 steps; bump outer so ONLY the cap check can fire
-    const extra = 9 - groupArgs(group).length;
+    // pad to MAX_STEPS+1 steps; bump outer so ONLY the cap check can fire
+    const extra = MAX_STEPS + 1 - groupArgs(group).length;
     for (let i = 0; i < extra; i++) {
       group.hooks[0].command += ` "$CLAUDE_PROJECT_DIR/.claude/hooks/filler-${i}.sh":8`;
     }
     group.hooks[0].timeout = 999;
     expect(collectMismatches(grown)).toEqual([
-      expect.stringContaining(`9 steps exceeds cap ${MAX_STEPS}`),
+      expect.stringContaining(`${MAX_STEPS + 1} steps exceeds cap ${MAX_STEPS}`),
     ]);
   });
 

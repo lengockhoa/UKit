@@ -51,6 +51,7 @@ export const HOOK_EVENT_MAP = {
     'Read|Grep|Glob': ['sensitive-data-guard.mjs'],
     'Edit|Write': [
       'sol-review-gate.mjs',
+      'security-batch-guard.mjs',
       'protect-files.sh',
       'stale-spec-guard.sh',
       'pre-edit-backup.sh',
@@ -62,7 +63,7 @@ export const HOOK_EVENT_MAP = {
     // Delegation + multi-file mutation tools. The create-scope guard applies (the delegation gate is
     // Claude Code-only and no-ops here: omp has no verifiable worker identity): it denies
     // implementation-capable subagents / source writes while a handoff-create session is live.
-    'MultiEdit|NotebookEdit|Agent|Task': ['sol-review-gate.mjs', 'delegation-gate.mjs', 'handoff-model-guard.sh'],
+    'MultiEdit|NotebookEdit|Agent|Task': ['sol-review-gate.mjs', 'security-batch-guard.mjs', 'delegation-gate.mjs', 'handoff-model-guard.sh'],
     Bash: [
       'auto-allow-bash.sh',
       'block-dangerous.mjs',
@@ -167,6 +168,7 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
   // module steps; the .sh names stay registered for the thin-wrapper fallback.
   'block-dangerous.mjs',
   'sensitive-data-guard.mjs',
+  'security-batch-guard.mjs',
 ]);
 
 export const ADVISORY_SCRIPTS = new Set([

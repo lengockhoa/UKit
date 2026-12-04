@@ -91,6 +91,7 @@ export const ROUTE_CATALOG = [
     order: 5,
     signals: [
       { type: 'prompt', regex: /\b(auth|authorization|permission|secret|token|security|validation|sanitize|injection|xss|csrf)\b/i, score: 4 },
+      { type: 'prompt', regex: /(\b(security (scan|audit|review)|vulnerabilit(y|ies)|cve-?\d*|pentest|penetration test|hacked|breach)\b|b[aả]o m[aậ]t|l[ỗo] h[ổo]ng|b[ịi] hack|qu[ée]t b[aả]o m[aậ]t)/i, score: 6 },
       { type: 'command', regex: /\b(audit|npm audit|pnpm audit|yarn audit)\b/i, score: 3 },
       { type: 'file', regex: /\b(auth|security|secret|token|permission|credential|session)\b/i, score: 3 },
     ],

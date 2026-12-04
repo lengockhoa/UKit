@@ -593,6 +593,18 @@ items:
     packs:
       - core
 
+  - id: discover-security-references
+    type: skill
+    sourceTemplate: .claude/skills/discover-security/references
+    targetPath: .claude/skills/discover-security/references
+    requires:
+      - discover-security-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: docs-quality-skill
     type: skill
     sourceTemplate: .claude/skills/docs-quality/SKILL.md
@@ -1262,6 +1274,19 @@ items:
     packs:
       - core
 
+  - id: command-security
+    type: command
+    sourceTemplate: .claude/commands/ukit/security.md
+    targetPath: .claude/commands/ukit/security.md
+    requires:
+      - ukit-security-scripts
+      - discover-security-references
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: command-sol-review
     type: command
     sourceTemplate: .claude/commands/ukit/sol-review.md
@@ -1314,6 +1339,7 @@ items:
       - hook-delegation-gate-module
       - hook-owner-stop-gate-module
       - hook-sol-review-gate-module
+      - hook-security-batch-guard-module
       - hook-auto-prune-bash
       - hook-project-important
       - hook-project-important-subagent
@@ -1530,6 +1556,19 @@ items:
 
   # /ukit:sol-review gate: in-proc UserPromptExpansion (owner-typed command preflight, blocks before any state
   # write), PreToolUse (plan-approval edit gate, default-lane codex-rescue guard) and SessionStart (model capture).
+  - id: hook-security-batch-guard-module
+    type: hook
+    sourceTemplate: .claude/hooks/security-batch-guard.mjs
+    targetPath: .claude/hooks/security-batch-guard.mjs
+    requires:
+      - ukit-runtime-scripts
+      - ukit-security-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-sol-review-gate-module
     type: hook
     sourceTemplate: .claude/hooks/sol-review-gate.mjs
@@ -1667,6 +1706,19 @@ items:
     targetPath: .claude/ukit/runtime
     requires:
       - ukit-index-publication-intent-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # /ukit:security orchestrator + modules (directory item; new modules ship without a manifest edit).
+  - id: ukit-security-scripts
+    type: config
+    sourceTemplate: .claude/ukit/security
+    targetPath: .claude/ukit/security
+    requires:
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
