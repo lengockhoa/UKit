@@ -37,7 +37,7 @@ export async function startIntel() {
       if (u.pathname === '/kev.json') return j(res, { vulnerabilities: [] });
       if (u.pathname === '/epss') return j(res, { data: [] });
       if (u.pathname.startsWith('/eol/')) return j(res, []);
-      if (u.pathname === '/node/index.json') return j(res, []);
+      if (u.pathname === '/nvd') return j(res, { totalResults: 0, vulnerabilities: [] });
       return j(res, {}, 404);
     });
   });

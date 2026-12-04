@@ -1,6 +1,6 @@
-// intel.mjs — live vulnerability intelligence (OSV, KEV, EPSS, optional NVD, runtime EOL feeds). Generic: no CVE is
-// hardcoded; named vulns resolve through cached advisory aliases + user namedAliases. Only purl+version / advisory ids
-// leave the machine. A failed or empty retrieval is never "safe": snapshot.complete=false. Never throws.
+// intel.mjs — live vulnerability intelligence (OSV, NVD CPE match for runtimes/products, KEV, EPSS, runtime EOL feeds).
+// Generic: no CVE is hardcoded; named vulns resolve through cached advisory aliases + user namedAliases. Only
+// purl/CPE + version / advisory ids leave the machine. A failed or empty retrieval is never "safe": snapshot.complete=false. Never throws.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -269,8 +269,8 @@ function writeCache(dir, src, key, entry) {
 
 function endpoints() {
   const b = process.env.UKIT_SECURITY_INTEL_BASEURL;
-  if (b) { try { const u = new URL(b); if (['127.0.0.1', 'localhost', '[::1]', '::1'].includes(u.hostname) && u.protocol === 'http:') { const o = b.replace(/\/$/, ''); return { osv: `${o}/osv`, kev: `${o}/kev.json`, epss: `${o}/epss`, nvd: `${o}/nvd`, node: `${o}/node/index.json`, php: `${o}/php`, eol: `${o}/eol` }; } } catch { /* ignore */ } }
-  return { osv: 'https://api.osv.dev', kev: 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json', epss: 'https://api.first.org/data/v1/epss', nvd: 'https://services.nvd.nist.gov/rest/json/cves/2.0', node: 'https://nodejs.org/dist/index.json', php: 'https://www.php.net/releases/index.php', eol: 'https://endoflife.date/api' };
+  if (b) { try { const u = new URL(b); if (['127.0.0.1', 'localhost', '[::1]', '::1'].includes(u.hostname) && u.protocol === 'http:') { const o = b.replace(/\/$/, ''); return { osv: `${o}/osv`, kev: `${o}/kev.json`, epss: `${o}/epss`, nvd: `${o}/nvd`, eol: `${o}/eol` }; } } catch { /* ignore */ } }
+  return { osv: 'https://api.osv.dev', kev: 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json', epss: 'https://api.first.org/data/v1/epss', nvd: 'https://services.nvd.nist.gov/rest/json/cves/2.0', eol: 'https://endoflife.date/api' };
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -334,6 +334,30 @@ async function load(ctx, source, key, url, init, { reduce = (x) => x, isFresh } 
 
 const PRODUCT = { node: 'nodejs', nodejs: 'nodejs', python: 'python', php: 'php', go: 'go', golang: 'go', ruby: 'ruby', ubuntu: 'ubuntu', debian: 'debian', alpine: 'alpine-linux', nginx: 'nginx', postgres: 'postgresql', mysql: 'mysql', redis: 'redis', mongo: 'mongodb', openjdk: 'java', java: 'java' };
 const verOf = (s) => (/^v?(\d+(?:\.\d+)*)/.exec(String(s)) ?? [])[1] ?? null;
+// runtime/product -> NVD CPE vendor:product (application CPEs only; OS packages come from OSV distro advisories)
+const CPE = { node: ['nodejs:node.js'], nodejs: ['nodejs:node.js'], php: ['php:php'], python: ['python:python'], go: ['golang:go'], golang: ['golang:go'], ruby: ['ruby-lang:ruby'], nginx: ['f5:nginx', 'nginx:nginx'], postgres: ['postgresql:postgresql'], mysql: ['oracle:mysql'], redis: ['redis:redis'], mongo: ['mongodb:mongodb'], openjdk: ['oracle:openjdk'] };
+/** NVD CVE API page -> compact CVE list with the affected ranges of the queried product(s). null = bad shape. */
+function nvdCpe(d, prods) {
+  if (!Array.isArray(d?.vulnerabilities)) return null;
+  const mine = (cm) => prods.some((p) => str(cm?.criteria).startsWith(`cpe:2.3:a:${p}:`));
+  const items = d.vulnerabilities.map((x) => x?.cve).filter((c) => c && CVE_RE.test(str(c.id))).map((c) => {
+    const m = c.metrics ?? {}; const ranges = []; const platforms = [];
+    const severity = str([...arr(m.cvssMetricV40), ...arr(m.cvssMetricV31), ...arr(m.cvssMetricV30), ...arr(m.cvssMetricV2)].map((x) => x?.cvssData?.baseSeverity ?? x?.baseSeverity).find(Boolean)).toLowerCase();
+    for (const cfg of arr(c.configurations)) {
+      const cms = arr(cfg?.nodes).flatMap((n) => arr(n?.cpeMatch)); if (!cms.some((cm) => cm?.vulnerable && mine(cm))) continue;
+      if (str(cfg.operator) === 'AND') for (const cm of cms) if (!cm?.vulnerable) platforms.push(str(cm.criteria).split(':').slice(3, 5).join(' '));
+      for (const cm of cms) {
+        if (!cm?.vulnerable || !mine(cm)) continue; const ver = str(cm.criteria).split(':')[5];
+        if (ver && ver !== '*' && ver !== '-') { ranges.push({ type: 'SEMVER', events: [{ introduced: ver }, { last_affected: ver }] }); continue; }
+        const ev = [{ introduced: str(cm.versionStartIncluding) || str(cm.versionStartExcluding) || '0' }];
+        if (cm.versionEndExcluding) ev.push({ fixed: str(cm.versionEndExcluding) }); else if (cm.versionEndIncluding) ev.push({ last_affected: str(cm.versionEndIncluding) });
+        ranges.push({ type: 'SEMVER', events: ev });
+      }
+    }
+    return { id: c.id.toUpperCase(), status: str(c.vulnStatus), published: str(c.published), modified: str(c.lastModified), summary: str(arr(c.descriptions).find((x) => x?.lang === 'en')?.value).slice(0, 400), severity, ranges, platforms: uniq(platforms), disputed: arr(c.cveTags).some((t) => arr(t?.tags).includes('disputed')) };
+  });
+  return { total: Number(d.totalResults) || items.length, items };
+}
 
 /** Refresh intelligence for an inventory -> snapshot. */
 export async function refreshIntel(inventory, opts = {}) {
@@ -386,17 +410,25 @@ export async function refreshIntel(inventory, opts = {}) {
         raw.push({ id, ids: [id], aliases: [], cve: [], ghsa: [], summary: `${product} ${entry.cycle} reached end of life${typeof entry.eol === 'string' ? ` on ${entry.eol}` : ''}; no further security fixes`, details: '', modified: typeof entry.eol === 'string' ? entry.eol : '', published: '', withdrawn: false, disputed: false, severity: 'medium', kind: 'eol', affected: [{ package: { ecosystem: c.ecosystem === 'Docker' ? 'Docker' : 'runtime', name: c.name }, versions: [c.version] }] });
       }
     }
-    for (const c of rt.filter((x) => x.ecosystem === 'runtime' && /^\d+(\.\d+)*$/.test(x.version.replace(/^v/, '')))) {
-      const v = c.version.replace(/^v/, ''); const major = v.split('.')[0];
-      if (c.name === 'node') {
-        const r = await load(ctx, 'node-dist', 'index', ep.node, {}, { reduce: (d) => (Array.isArray(d) ? d.map((x) => ({ version: str(x?.version).replace(/^v/, ''), security: !!x?.security })) : null) }); track(ctx, 'nodejs.org', r);
-        const fix = arr(r.data).filter((x) => x.security && x.version.split('.')[0] === major && compareSemver(x.version, v) > 0).sort((a, b) => compareSemver(a.version, b.version))[0];
-        if (fix) { const id = `NODEJS-SECURITY:${v}`; raw.push({ id, ids: [id], aliases: [], cve: [], ghsa: [], summary: `Node.js ${fix.version} contains security fixes newer than ${v}`, details: '', modified: '', published: '', withdrawn: false, disputed: false, severity: 'high', kind: 'runtime-security', affected: [{ package: { ecosystem: 'runtime', name: 'node' }, ranges: [{ type: 'SEMVER', events: [{ introduced: v }, { fixed: fix.version }] }] }] }); }
-      } else if (c.name === 'php') {
-        const br = v.split('.').slice(0, 2).join('.');
-        const r = await load(ctx, 'php', br, `${ep.php}?json&version=${encodeURIComponent(br)}`, {}, { reduce: (d) => (d && typeof d === 'object' ? d : null) }); track(ctx, 'php.net', r);
-        const vs = r.data ? (typeof r.data.version === 'string' ? [r.data.version] : Object.keys(r.data)) : []; const latest = vs.filter((x) => x.startsWith(`${br}.`)).sort(compareSemver).pop();
-        if (latest && compareSemver(latest, v) > 0) { const id = `PHP-PATCH-BEHIND:${v}`; raw.push({ id, ids: [id], aliases: [], cve: [], ghsa: [], summary: `PHP ${v} is behind the latest ${br} release ${latest} (patch releases carry security fixes)`, details: '', modified: '', published: '', withdrawn: false, disputed: false, severity: 'low', kind: 'runtime-patch-behind', affected: [{ package: { ecosystem: 'runtime', name: 'php' }, ranges: [{ type: 'SEMVER', events: [{ introduced: v }, { fixed: latest }] }] }] }); }
+    // 2b. runtime/product CVEs: one generic NVD CPE match on the exact version (no per-runtime branch).
+    const nvdKey = opts.nvdApiKey ?? process.env.NVD_API_KEY; const nvdInit = nvdKey ? { headers: { apiKey: nvdKey } } : {};
+    const nvdDelay = opts.nvdDelayMs ?? (nvdKey ? 700 : 6500); let pace = false;
+    const fresh = (src, key) => { const e = readCache(ctx.cacheDir, src, key); return !!e && !ctx.force && ctx.now() - Date.parse(e.retrievedAt) < ctx.maxAgeMs; };
+    for (const c of rt) {
+      const nm = c.ecosystem === 'Docker' ? c.name.split('/').pop() : c.name; const prods = CPE[nm];
+      const v = c.ecosystem === 'Docker' ? verOf(c.version) : c.version.replace(/^v/, '');
+      if (!prods || !/^\d+\.\d+\.\d+$/.test(v ?? '')) continue;
+      for (const p of prods) {
+        const cpe = `cpe:2.3:a:${p}:${v}`;
+        for (let start = 0, page = 0; page < 5; page++) {
+          const key = `${cpe}|${start}`;
+          if (pace && ctx.network !== 'off' && !fresh('nvd-cpe', key)) await sleep(nvdDelay);
+          const r = await load(ctx, 'nvd-cpe', key, `${ep.nvd}?virtualMatchString=${encodeURIComponent(cpe)}&resultsPerPage=2000&startIndex=${start}`, nvdInit, { reduce: (d) => nvdCpe(d, prods) });
+          track(ctx, 'nvd', r); if (!r.cached) pace = true;
+          const items = arr(r.data?.items);
+          for (const it of items) raw.push({ id: it.id, ids: [it.id], aliases: [], cve: [it.id], ghsa: [], summary: `${it.summary}${it.platforms.length ? ` (only with: ${it.platforms.join(', ')})` : ''}`.slice(0, 500), details: '', modified: it.modified, published: it.published, withdrawn: /rejected/i.test(it.status), disputed: it.disputed, severity: ({ critical: 'critical', high: 'high', medium: 'medium', low: 'low' })[it.severity] ?? null, kind: 'vuln', affected: [{ package: { ecosystem: c.ecosystem, name: c.name }, versions: [c.version], ranges: it.ranges }] });
+          start += items.length; if (!items.length || start >= (r.data?.total ?? 0)) break;
+        }
       }
     }
     // 3. enrichment: KEV, EPSS, NVD (only when there are CVEs)

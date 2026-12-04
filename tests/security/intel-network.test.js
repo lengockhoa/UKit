@@ -15,7 +15,14 @@ const VULNS = {
 };
 const PKG_VULNS = { 'pkg:npm/rsc-pkg@19.0.0': ['GHSA-react-0001-aaaa'], 'pkg:npm/other@1.0.0': ['GHSA-wdrw-0000-0000'], 'pkg:npm/nocve@1.0.0': ['GHSA-onlyghsa-0001'] };
 const inv = (...purls) => ({ components: purls.map((p) => { const m = /pkg:npm\/(.+)@(.+)$/.exec(p); return { purl: p, name: m[1], version: m[2], ecosystem: 'npm', versionKind: 'resolved', scope: 'prod', direct: true, component: '.', source: 'package-lock.json' }; }) });
-const opts = (o = {}) => ({ cacheDir, backoffMs: 0, ...o });
+const opts = (o = {}) => ({ cacheDir, backoffMs: 0, nvdDelayMs: 0, ...o });
+// NVD CVE API stub: answers virtualMatchString by exact version like the real service (shapes copied from live NVD records)
+const cpeRange = (criteria, from, to) => ({ vulnerable: true, criteria, versionStartIncluding: from, versionEndExcluding: to });
+const NVD = [
+  { hit: (q) => /^cpe:2\.3:a:php:php:8\.(1\.(\d|1\d|2[0-8])|2\.(\d|1\d)|3\.[0-7])$/.test(q), cve: { id: 'CVE-2024-4577', vulnStatus: 'Analyzed', published: '2024-06-09T20:15:11.683', lastModified: '2025-01-01T00:00:00.000', descriptions: [{ lang: 'en', value: 'PHP-CGI argument injection (Best-Fit) on Windows code pages' }], metrics: { cvssMetricV31: [{ cvssData: { baseSeverity: 'CRITICAL' } }] }, configurations: [{ operator: 'AND', nodes: [{ operator: 'OR', cpeMatch: [cpeRange('cpe:2.3:a:php:php:*:*:*:*:*:*:*:*', '8.1.0', '8.1.29'), cpeRange('cpe:2.3:a:php:php:*:*:*:*:*:*:*:*', '8.2.0', '8.2.20'), cpeRange('cpe:2.3:a:php:php:*:*:*:*:*:*:*:*', '8.3.0', '8.3.8')] }, { operator: 'OR', cpeMatch: [{ vulnerable: false, criteria: 'cpe:2.3:o:microsoft:windows:-:*:*:*:*:*:*:*' }] }] }] } },
+  { hit: (q) => q === 'cpe:2.3:a:nodejs:node.js:20.11.1', cve: { id: 'CVE-2099-7001', vulnStatus: 'Analyzed', descriptions: [{ lang: 'en', value: 'node http issue' }], metrics: { cvssMetricV31: [{ cvssData: { baseSeverity: 'HIGH' } }] }, configurations: [{ nodes: [{ operator: 'OR', cpeMatch: [cpeRange('cpe:2.3:a:nodejs:node.js:*:*:*:*:-:*:*:*', '20.0.0', '20.19.5')] }] }] } },
+];
+const rt = (name, version) => ({ purl: `pkg:generic/${name}@${version}`, name, version, ecosystem: 'runtime', versionKind: 'declared', scope: 'build', direct: true, component: '.', source: 'composer.json' });
 
 beforeEach(async () => {
   hits = {}; behavior = {};
@@ -26,10 +33,11 @@ beforeEach(async () => {
     if (behavior.rateLimit && !behavior.limited) { behavior.limited = true; return j(res, {}, 429, { 'retry-after': '0' }); }
     if (key === '/osv/v1/querybatch') { const q = JSON.parse(await read(req)); return j(res, { results: behavior.empty ? [] : q.queries.map((x) => ({ vulns: (PKG_VULNS[x.package.purl] ?? []).map((id) => ({ id, modified: VULNS[id].modified })) })) }); }
     if (key.startsWith('/osv/v1/vulns/')) { const id = decodeURIComponent(key.split('/').pop()); const v = behavior.vulns?.[id] ?? VULNS[id]; return v ? j(res, v) : j(res, {}, 404); }
-    if (key === '/kev.json') return j(res, { vulnerabilities: [{ cveID: 'CVE-2099-0001', dateAdded: '2026-01-05' }] });
+    if (key === '/kev.json') return j(res, { vulnerabilities: [{ cveID: 'CVE-2099-0001', dateAdded: '2026-01-05' }, { cveID: 'CVE-2024-4577', dateAdded: '2024-06-12' }] });
     if (key === '/epss') return j(res, { data: [{ cve: 'CVE-2099-0001', epss: '0.91', percentile: '0.99', date: '2026-01-06' }] });
+    if (key === '/eol/php.json') return j(res, [{ cycle: '8.3', eol: '2027-12-31' }]);
     if (key === '/eol/nodejs.json') return j(res, [{ cycle: '14', eol: '2023-04-30' }, { cycle: '22', eol: '2027-04-30' }]);
-    if (key === '/node/index.json') return j(res, [{ version: 'v20.19.5', security: true }, { version: 'v20.11.1', security: false }]);
+    if (key === '/nvd') { if (behavior.nvdFail) return j(res, {}, 503); const cpe = u.searchParams.get('virtualMatchString'); const list = NVD.filter((x) => x.hit(cpe)).map((x) => ({ cve: x.cve })); return j(res, { totalResults: list.length, vulnerabilities: list }); }
     return j(res, {}, 404);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -85,13 +93,26 @@ describe('refreshIntel over local server', () => {
     behavior.rateLimit = true; const s = await refreshIntel(inv('pkg:npm/rsc-pkg@19.0.0'), opts());
     expect(s.complete).toBe(true); expect(s.matches).toHaveLength(1);
   });
-  it('unsupported runtime (EOL) and Node security release via runtime feeds', async () => {
+  it('unsupported runtime (EOL) and Node runtime CVE via the generic NVD CPE match', async () => {
     const i = { components: [
       { purl: 'pkg:generic/node@14.21.3', name: 'node', version: '14.21.3', ecosystem: 'runtime', versionKind: 'declared', scope: 'build', direct: true, component: '.', source: '.nvmrc' },
       { purl: 'pkg:generic/node@20.11.1', name: 'node', version: '20.11.1', ecosystem: 'runtime', versionKind: 'declared', scope: 'build', direct: true, component: 'svc', source: 'svc/.nvmrc' }] };
     const s = await refreshIntel(i, opts());
     expect(s.matches.find((m) => m.category === 'SUP-EOL' && m.package.version === '14.21.3')).toBeTruthy();
-    expect(s.matches.find((m) => m.package.version === '20.11.1')).toMatchObject({ smallestFixedVersion: '20.19.5' });
+    expect(s.matches.find((m) => m.package.version === '20.11.1')).toMatchObject({ cve: ['CVE-2099-7001'], severity: 'high', smallestFixedVersion: '20.19.5' });
+  });
+  it('PHP2Shell-class runtime CVE comes out of the plain CVE check: 8.3.7 hit (KEV-enriched), 8.3.8 clean', async () => {
+    const s = await refreshIntel({ components: [rt('php', '8.3.7'), rt('php', '8.3.8')] }, opts());
+    expect(s.complete).toBe(true);
+    const m = s.matches.filter((x) => x.cve.includes('CVE-2024-4577'));
+    expect(m).toHaveLength(1);
+    expect(m[0]).toMatchObject({ package: { version: '8.3.7' }, severity: 'critical', kev: true, category: 'SUP-KEV', smallestFixedVersion: '8.3.8', advisoryKind: 'vuln' });
+    expect(m[0].title).toMatch(/only with: microsoft windows/);
+    expect(s.advisories.some((a) => /PATCH-BEHIND|NODEJS-SECURITY/.test(a.id))).toBe(false);
+  });
+  it('runtime CVE lookup failure is incomplete, never a clean runtime', async () => {
+    behavior.nvdFail = true; const s = await refreshIntel({ components: [rt('php', '8.3.7')] }, opts());
+    expect(s.complete).toBe(false); expect(s.sources.find((x) => x.name === 'nvd')).toMatchObject({ ok: false });
   });
   it('ignores non-loopback base URL override and writes cache atomically (no tmp files)', async () => {
     await refreshIntel(inv('pkg:npm/rsc-pkg@19.0.0'), opts());

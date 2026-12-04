@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.8.2 - 2026-12-05
+
+- **Security intel: runtime CVEs come from a generic CVE check.** Runtimes and products (PHP, Node.js, Python, Go, Ruby, nginx, PostgreSQL, MySQL, Redis, MongoDB, OpenJDK) used to go through per-runtime "behind latest release" branches, `PHP-PATCH-BEHIND` and `NODEJS-SECURITY`, which never named a CVE. Now every runtime version goes through one generic NVD CPE match on the exact version (`virtualMatchString`), and each returned CVE becomes a normal advisory. That advisory keeps its affected range and fixed version from NVD, and its platform precondition, for example "only with: microsoft windows". It then flows through the same matching, KEV and EPSS enrichment and gate as any dependency CVE. So PHP2Shell (CVE-2024-4577) on PHP 8.3.7 is reported by its CVE ID as critical, KEV-listed, fixed in 8.3.8, and PHP 8.3.8 is not matched for it. A failed NVD lookup marks the snapshot incomplete and never clean. NVD is paced at 6.5 s per request without `NVD_API_KEY`, results are cached for 24 h, and only the CPE and version leave the machine. The endoflife.date EOL check is unchanged.
+
 ## 3.8.1 - 2026-12-04
 
 - **Security batch guard: symlinked project roots.** While a remediation batch was active, the PreToolUse guard denied every write when the project path went through a symlink, for example the macOS temp dir `/var` -> `/private/var`. The guard failed closed, so nothing unsafe was allowed, but allowlisted fixes could not be applied. `checkWrite` now compares real paths, resolving the deepest existing parent for new files. Protected-core and outside-root writes are still denied. This was found by the 3.8.0 post-publish consumer smoke test, and a regression test was added.
