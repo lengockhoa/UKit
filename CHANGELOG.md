@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.8.1 - 2026-12-04
+
+- **Security batch guard: symlinked project roots.** While a remediation batch was active, the PreToolUse guard denied every write when the project path went through a symlink, for example the macOS temp dir `/var` -> `/private/var`. The guard failed closed, so nothing unsafe was allowed, but allowlisted fixes could not be applied. `checkWrite` now compares real paths, resolving the deepest existing parent for new files. Protected-core and outside-root writes are still denied. This was found by the 3.8.0 post-publish consumer smoke test, and a regression test was added.
+
 ## 3.8.0 - 2026-12-04
 
 New: `/ukit:security`, an independent security assurance capability. It works on Claude Code, Codex and omp. It does not use, invoke or replace Claude Code's native `/security-review`.

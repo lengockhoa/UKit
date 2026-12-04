@@ -197,6 +197,17 @@ export function startBatch(root, id) {
   return { ok: true, files: Object.keys(snap.hashes).length, truncated: snap.truncated, head: snap.head };
 }
 
+// real path of a (possibly not yet existing) target: resolve the deepest existing ancestor, so a root reached through a
+// symlink (macOS /var -> /private/var) and a symlinked target dir both compare against realpath(root)
+function realTarget(abs) {
+  let dir = abs; const rest = [];
+  for (;;) {
+    try { return path.join(fs.realpathSync(dir), ...rest.reverse()); } catch { /* not there yet */ }
+    const up = path.dirname(dir); if (up === dir) return abs;
+    rest.push(path.basename(dir)); dir = up;
+  }
+}
+
 /** PRE-write gate. No active batch -> allowed (normal development unaffected). Unreadable state -> fail closed. */
 export function checkWrite(root, target) {
   const m = dirs(root).marker;
@@ -204,7 +215,7 @@ export function checkWrite(root, target) {
   const marker = readJson(m);
   const rec = marker && ID_RE.test(String(marker.id)) ? loadRecord(root, marker.id) : null;
   if (!rec) return { allowed: false, reason: 'active-batch-unreadable' };
-  const rel = normalizeRel(path.relative(fs.realpathSync(root), path.resolve(root, String(target))).split(path.sep).join('/')) || normalizeRel(path.relative(root, path.resolve(root, String(target))).split(path.sep).join('/'));
+  const rel = normalizeRel(path.relative(fs.realpathSync(root), realTarget(path.resolve(root, String(target)))).split(path.sep).join('/'));
   if (!rel) return { allowed: false, reason: 'outside-root' };
   const b = rec.batch;
   if (!allow(b).includes(rel)) return { allowed: false, reason: 'not-in-batch-allowlist' };

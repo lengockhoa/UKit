@@ -103,6 +103,17 @@ describe('checkWrite (PRE)', () => {
     expect(B.checkWrite(root, 'src/routes/user.js').allowed).toBe(true);
     expect(B.checkWrite(root, path.join(root, 'src/routes/user.js')).allowed).toBe(true);
   });
+  it('a project root reached through a symlink (macOS /var) still resolves; protected stays denied', () => {
+    setup();
+    const link = `${root}-link`; fs.symlinkSync(root, link);
+    try {
+      expect(B.checkWrite(link, path.join(link, 'src/routes/user.js'))).toMatchObject({ allowed: true });
+      expect(B.checkWrite(root, path.join(link, 'src/routes/user.js'))).toMatchObject({ allowed: true });
+      expect(B.checkWrite(link, path.join(link, 'src/routes/new-dir/x.js')).reason).toBe('not-in-batch-allowlist');
+      expect(B.checkWrite(link, path.join(link, 'src/core/engine.js')).allowed).toBe(false);
+      expect(B.checkWrite(link, path.join(root, '..', 'elsewhere.js')).reason).toBe('outside-root');
+    } finally { fs.unlinkSync(link); }
+  });
   it('an allowlisted file that is protected is still rejected (protected write rejected PRE)', () => {
     setup({ files: { modify: ['src/routes/user.js', 'src/core/engine.js'], create: [] } });
     const r = B.checkWrite(root, 'src/core/engine.js');
