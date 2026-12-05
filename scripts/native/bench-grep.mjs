@@ -19,7 +19,7 @@ const native = await import(pathToFileURL(path.join(repo, 'template_project/.cla
 
 const CAP = 512 * 1024;
 const NEEDLES = ['cannot', 'read', 'property'];
-const rels = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 256 * 1024 * 1024 }).toString().split('\0').filter(Boolean)
+const rels = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 256 * 1024 * 1024, timeout: 60_000 }).toString().split('\0').filter(Boolean)
   .filter((r) => /\.(?:m?js|cjs|jsx?|tsx?|py|go|rs|sh|sql)$/i.test(r))
   .filter((r) => { try { return fs.statSync(path.join(root, r)).isFile(); } catch { return false; } });
 

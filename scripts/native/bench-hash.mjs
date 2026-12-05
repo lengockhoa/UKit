@@ -20,7 +20,7 @@ const core = await import(pathToFileURL(path.join(repo, 'template_project/.claud
 const native = await import(pathToFileURL(path.join(repo, 'template_project/.claude/ukit/index/lib/native.mjs')).href);
 const MAX = core.MAX_CONTENT_HASH_BYTES;
 
-const rels = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 256 * 1024 * 1024 }).toString().split('\0').filter(Boolean)
+const rels = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 256 * 1024 * 1024, timeout: 60_000 }).toString().split('\0').filter(Boolean)
   .filter((r) => { try { return fs.statSync(path.join(root, r)).isFile(); } catch { return false; } });
 
 async function median(fn) {
