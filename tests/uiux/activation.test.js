@@ -53,6 +53,22 @@ describe('uiux route-catalog entry', () => {
     'Add a retry with backoff to the orders worker',
   ])('backend prompt stays silent: %s', (p) => expect(fires('prompt', p)).toBe(false));
 
+  // Release-review regression: generic UI words inside backend/CLI/build/docs prompts must not route uiux.
+  it.each([
+    'add a menu subcommand to the CLI',
+    'add pagination to the orders endpoint, 50 items per page',
+    'the form-data multipart upload endpoint returns 500',
+    'write docs for the onboarding flow API',
+    'fix the page cache eviction in the redis layer',
+    'add a CSS minification step to the webpack build',
+    'refactor the plugin component loader in the DI container',
+    'fix the theme config loader crash in node',
+  ])('non-UI prompt with a generic UI word does not route uiux: %s', async (p) => {
+    await skill('uiux'); await skill('backend-api'); await skill('docs-quality'); await skill('debugging-toolkit');
+    const r = await deriveTaskRoute({ rootDir: tmp, promptText: p, commandNamespace: '.codex' });
+    expect(r.activeSkills.map((s) => s.id)).not.toContain('uiux');
+  });
+
   it.each(['src/components/Table.vue', 'app/routes/settings.tsx', 'styles/main.scss', 'tailwind.config.ts', 'src/ui/Button.stories.tsx', 'DESIGN.md'])(
     'UI file fires: %s', (f) => expect(fires('file', f)).toBe(true));
 

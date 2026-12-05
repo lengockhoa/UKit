@@ -189,7 +189,7 @@ export async function runVerify(root, opts = {}, env = process.env) {
   fs.mkdirSync(dir, { recursive: true });
   const deadline = Date.now() + LIMITS.totalDeadlineMs;
   let chrome = null; const onSig = () => { chrome?.kill().finally(() => process.exit(130)); };
-  process.once('SIGINT', onSig);
+  process.once('SIGINT', onSig); process.once('SIGTERM', onSig);
   let code = 0; const seenIds = {}; const nextId = (rule) => `${rule}-${(seenIds[rule] = (seenIds[rule] ?? 0) + 1)}`;
   try {
     try { chrome = await launchChrome(caps.chromium.path); } catch (e) { ev.limitations.push(`found executable but launch failed: ${caps.chromium.path} — ${e.message}`); return finish(2); }
@@ -227,7 +227,8 @@ export async function runVerify(root, opts = {}, env = process.env) {
     }
     if (page.violation) { ev.limitations.push(`aborted: navigation reached non-allowed origin ${page.violation}`); ev.aborted = 'redirect-to-disallowed-origin'; code = 4; }
   } catch (e) { ev.limitations.push(`verification interrupted: ${String(e.message).slice(0, 200)}`); code = 2; }
-  finally { process.removeListener('SIGINT', onSig); await chrome?.kill(); }
-  if (ev.limitations.some((l) => /contrast unknown|more ".*" finding/.test(l)) === false && ev.limitations.length && code === 0) code = 2;
+  finally { process.removeListener('SIGINT', onSig); process.removeListener('SIGTERM', onSig); await chrome?.kill(); }
+  // informational notes (unknown contrast, capped findings) never downgrade; any other limitation does
+  if (code === 0 && ev.limitations.some((l) => !/contrast unknown|more ".*" finding/.test(l))) code = 2;
   return finish(code);
 }

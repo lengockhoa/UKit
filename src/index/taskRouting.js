@@ -1850,6 +1850,17 @@ function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
     return -6;
   }
 
+  // Generic UI words (page, form, menu, css, component) also name backend, CLI, build and docs things
+  // ("items per page", "form-data", "menu subcommand", "CSS minification step"). With such a domain noun and
+  // no explicit UI intent, uiux yields the slot to the domain skill.
+  if (
+    skillId === 'uiux'
+    && /\b(endpoints?|apis?|cli|subcommands?|command[- ]line|flags?|cache|redis|webpack|rollup|esbuild|build (?:step|script|pipeline)|bundl(?:e|er|ing)|minif\w*|form-data|multipart|per page|database|db|migrations?|sql|query|queries|schema|cron|queue|workers?|server|backend|readme|docs|documentation|changelog|logging|logger|loaders?|(?:di|ioc|dependency injection) container|node\.?js|in node)\b/i.test(rawPromptSignals)
+    && !/\b(design|redesign|restyle|polish|look and feel|looks?|layout|responsive|dashboard|screen|toolbar|modal|dialog|drawer|sidebar|navbar|buttons?|data table|table view|ui|ux|user interface|accessibility|a11y|wcag|dark mode|styling|giao dien|man hinh|dep hon|lam dep|(?:settings|management|landing|admin|detail|details|list|login|sign[- ]?up|profile|home|account|checkout|search|report|customers?|employees?|orders?|products?|pricing) page|(?:login|sign[- ]?up|contact|checkout|search|registration|edit|create|settings) form)\b/i.test(combinedPromptSignals)
+  ) {
+    return -6;
+  }
+
   if (
     skillId === 'code-review'
     && /\b(implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|update|change|modify|inject|apply)\b/.test(rawPromptSignals)
