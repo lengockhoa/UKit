@@ -386,10 +386,11 @@ describe('context-hardcap-gate.sh (orange/red advisory; blocks only at the stop 
   it('is registered in the manifest and wired on PreToolUse', () => {
     const manifest = fs.readFileSync(path.join(PROJECT_ROOT, 'manifests', 'platform.full.yaml'), 'utf8');
     expect(manifest).toMatch(/sourceTemplate: \.claude\/hooks\/context-hardcap-gate\.sh/);
+    expect(manifest).toMatch(/sourceTemplate: \.claude\/hooks\/context-hardcap-gate\.mjs/);
 
     const settings = JSON.parse(
       fs.readFileSync(path.join(PROJECT_ROOT, 'template_project', '.claude', 'settings.json'), 'utf8'),
     );
-    expect(JSON.stringify(settings.hooks.PreToolUse)).toMatch(/context-hardcap-gate\.sh/);
+    expect(JSON.stringify(settings.hooks.PreToolUse)).toMatch(/context-hardcap-gate\.mjs/);
   });
 });

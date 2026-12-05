@@ -63,7 +63,7 @@ const EXPECTED = {
     ['skill-router.sh', 20],
     ['delegation-gate.mjs', 10],
     ['handoff-model-guard.sh', 8],
-    ['context-hardcap-gate.sh', 8],
+    ['context-hardcap-gate.mjs', 8],
   ],
   'PreToolUse/Bash': [
     ['auto-allow-bash.sh', 15],
@@ -71,7 +71,7 @@ const EXPECTED = {
     ['sensitive-data-guard.mjs', 8],
     ['delegation-gate.mjs', 10],
     ['handoff-model-guard.sh', 8],
-    ['context-hardcap-gate.sh', 8],
+    ['context-hardcap-gate.mjs', 8],
     ['verification-guard.mjs', 8],
   ],
   'PostToolUse/Read|Grep|Glob': [['record-execution.mjs', 8]],

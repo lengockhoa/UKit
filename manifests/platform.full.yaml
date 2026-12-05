@@ -1497,6 +1497,18 @@ items:
     packs:
       - core
 
+  - id: hook-context-hardcap-gate-module
+    type: hook
+    sourceTemplate: .claude/hooks/context-hardcap-gate.mjs
+    targetPath: .claude/hooks/context-hardcap-gate.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-block-dangerous
     type: hook
     sourceTemplate: .claude/hooks/block-dangerous.sh

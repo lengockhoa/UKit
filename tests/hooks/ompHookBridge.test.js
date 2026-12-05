@@ -1062,6 +1062,7 @@ describe('classification tables', () => {
       'block-dangerous.mjs',
       'sensitive-data-guard.mjs',
       'security-batch-guard.mjs',
+      'context-hardcap-gate.mjs',
     ];
     const expectedAdvisory = [
       'skill-router.sh',

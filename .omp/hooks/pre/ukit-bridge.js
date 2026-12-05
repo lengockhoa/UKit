@@ -58,7 +58,7 @@ export const HOOK_EVENT_MAP = {
       'skill-router.sh',
       'delegation-gate.mjs',
       'handoff-model-guard.sh',
-      'context-hardcap-gate.sh',
+      'context-hardcap-gate.mjs',
     ],
     // Delegation + multi-file mutation tools. The create-scope guard applies (the delegation gate is
     // Claude Code-only and no-ops here: omp has no verifiable worker identity): it denies
@@ -70,7 +70,7 @@ export const HOOK_EVENT_MAP = {
       'sensitive-data-guard.mjs',
       'delegation-gate.mjs',
       'handoff-model-guard.sh',
-      'context-hardcap-gate.sh',
+      'context-hardcap-gate.mjs',
       'verification-guard.mjs',
     ],
   },
@@ -164,6 +164,7 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
   'context-hardcap-gate.sh',
   'block-dangerous.sh',
   'sensitive-data-guard.sh',
+  'context-hardcap-gate.mjs',
   // TASK-005 (SPEC §FR-008): the three ported hooks now run as in-proc .mjs
   // module steps; the .sh names stay registered for the thin-wrapper fallback.
   'block-dangerous.mjs',

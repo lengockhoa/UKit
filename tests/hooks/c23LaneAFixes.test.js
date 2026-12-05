@@ -76,6 +76,8 @@ describe('BUG-C23-05: hardcap internal-error catch announces the fail-open degra
   it('throwing compact-threshold runtime -> exit 0 + stdout systemMessage', async () => {
     const { dir, hookPath } = stageHookTree('context-hardcap-gate.sh', {
       extraRuntime: {
+        // The .sh is a staging wrapper; the gate logic lives in the shared core module.
+        'context-hardcap-core.mjs': fs.readFileSync(path.join(TEMPLATE_RUNTIME, 'context-hardcap-core.mjs'), 'utf8'),
         // Importable module whose evaluation path throws inside the gate's try block.
         'compact-threshold.mjs': [
           'export function buildCompactPressureState() { throw new Error("c23-05 injected internal error"); }',

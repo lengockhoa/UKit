@@ -42,6 +42,7 @@ const FAIL_CLOSED_SCRIPTS = new Set([
   'sensitive-data-guard.mjs',
   'block-dangerous.mjs',
   'security-batch-guard.mjs',
+  'context-hardcap-gate.mjs',
 ]);
 
 const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
