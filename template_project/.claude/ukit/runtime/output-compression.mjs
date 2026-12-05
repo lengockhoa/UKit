@@ -25,7 +25,12 @@ import { updateCompactPressureFromOutput } from './compact-threshold.mjs';
 // SPEC §8 degrade channel: stdout is the only surface the hook consumer reliably
 // shows the user; stderr is model-facing. writeSync(1) because a same-tick
 // process.exit() can discard a buffered async write on a pipe.
+// In-proc chain steps must never write fd 1 (the runner's verdict channel): the step installs a sink
+// that collects messages into its returned stdout instead.
+let messageSink = null;
+export function setCompressionMessageEmitter(fn) { messageSink = typeof fn === 'function' ? fn : null; }
 function emitSystemMessage(text) {
+  if (messageSink) { messageSink(`${JSON.stringify({ systemMessage: text })}\n`); return; }
   try {
     fsSync.writeSync(1, `${JSON.stringify({ systemMessage: text })}\n`);
   } catch { /* stdout already gone */ }
@@ -1558,8 +1563,16 @@ async function main() {
       return {};
     }
   })();
+  const out = await compressHookPayload(payload, { projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd() });
+  if (out) process.stdout.write(out);
+}
 
-  const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+// One body for both entry points: the CLI (`node output-compression.mjs`, stdin) and the in-proc
+// chain step (`hooks/compress-output.mjs` runHook). Returns the hook stdout, or '' when the output
+// passes through untouched (disabled, no command, empty, small, verbatim). Never exits the process.
+export async function compressHookPayload(payload, { projectRoot } = {}) {
+  payload = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+  projectRoot = projectRoot || process.cwd();
   const config = await loadRuntimeConfig(projectRoot);
   // FR-M5-004 (TASK-C97-014): resolved once from the parsed payload and applied at
   // BOTH raw-output pressure updates below. Deliberately NOT an early exit — the
@@ -1574,14 +1587,12 @@ async function main() {
       : undefined,
   };
   if (!shouldCompress(config)) {
-    process.exit(0);
-    return;
+    return '';
   }
 
   const command = extractCommand(payload);
   if (!command) {
-    process.exit(0);
-    return;
+    return '';
   }
 
   // Claude Code carries Bash output under `tool_response`; omp/legacy payloads under
@@ -1591,8 +1602,7 @@ async function main() {
   const stderr = extractText(toolOutputSource, ['stderr', 'error']);
   const exitCode = extractExitCode(payload);
   if (!stdout.trim() && !stderr.trim()) {
-    process.exit(0);
-    return;
+    return '';
   }
 
   // FR-003 skip-small fast path: when the raw output already fits the configured
@@ -1604,15 +1614,13 @@ async function main() {
     config?.tokenPipeline?.outputMaxLines, DEFAULT_MAX_OUTPUT_LINES);
   const rawText = [command, stdout, stderr].filter(Boolean).join('\n');
   if (estimateTokenCount(rawText) <= outputMaxTokens) {
-    process.exit(0);
-    return;
+    return '';
   }
 
   // 3.5.11: content reads, bounded pipelines and chained commands pass through raw.
   // 3.5.14 (#11): count-ranked tables pass through raw (their order is the content).
   if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout)) {
-    process.exit(0);
-    return;
+    return '';
   }
 
   const requestKey = buildCompactMachineKey('tool-output-v1', {
@@ -1662,10 +1670,9 @@ async function main() {
           exitCode,
         }, sessionConfig);
       }
-      process.stdout.write(buildCompressedHookOutput(payload, String(cached.content), {
+      return buildCompressedHookOutput(payload, String(cached.content), {
         rawPath: cached.metadata?.rawPath ?? '',
-      }));
-      return;
+      });
     }
   }
 
@@ -1696,10 +1703,9 @@ async function main() {
       recoveryReason: historyMatch.recoveryReason,
       truncated: historyMatch.truncated,
     });
-    process.stdout.write(buildCompressedHookOutput(payload, String(historyMatch.summary), {
+    return buildCompressedHookOutput(payload, String(historyMatch.summary), {
       rawPath: historyMatch.rawPath,
-    }));
-    return;
+    });
   }
 
   const recoveryReason = buildRawOutputRecoveryReason({
@@ -1794,9 +1800,9 @@ async function main() {
     });
   }
 
-  process.stdout.write(buildCompressedHookOutput(payload, result.summary, {
+  return buildCompressedHookOutput(payload, result.summary, {
     rawPath: rawOutputMetadata.rawPath,
-  }));
+  });
 }
 
 // BUG-C23-13: only run main() on direct CLI invocation — an unguarded bottom

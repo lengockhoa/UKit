@@ -1775,6 +1775,18 @@ items:
     packs:
       - core
 
+  - id: hook-compress-output-module
+    type: hook
+    sourceTemplate: .claude/hooks/compress-output.mjs
+    targetPath: .claude/hooks/compress-output.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-auto-prune-bash
     type: hook
     sourceTemplate: .claude/hooks/auto-prune-bash.sh

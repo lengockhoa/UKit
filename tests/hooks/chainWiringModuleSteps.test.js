@@ -82,7 +82,7 @@ const EXPECTED = {
     ['edit-hint.mjs', 8],
   ],
   'PostToolUse/Bash': [
-    ['compress-output.sh', 12],
+    ['compress-output.mjs', 12],
     ['record-execution.mjs', 8],
   ],
   'UserPromptSubmit/-': [

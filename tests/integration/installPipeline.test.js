@@ -851,13 +851,15 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
 
     expect(await fileExists(path.join(tmpDir, '.claude', 'hooks', 'compress-output.sh'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'runtime', 'output-compression.mjs'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'hooks', 'compress-output.mjs'))).toBe(true);
 
     const postToolHookCommands = (settings.hooks.PostToolUse || [])
       .filter((entry) => entry.matcher === 'Bash')
       .flatMap((entry) => entry.hooks || [])
       .map((hook) => hook.command || '');
 
-    expect(postToolHookCommands.some((command) => command.includes('compress-output.sh'))).toBe(true);
+    // v4 M6: the chain runs the in-proc module step; compress-output.sh stays as the direct-spawn wrapper.
+    expect(postToolHookCommands.some((command) => command.includes('compress-output.mjs\":12'))).toBe(true);
   });
 
   it('ships the verification guard hook file and wires it into the default Bash chain (BUG-C21-16)', async () => {

@@ -641,7 +641,7 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
   });
 
   it('forwards tool_result content, details, error state, and call id into PostToolUse payload', async () => {
-    const stub = { 'compress-output.sh': { stdout: '- Cmd: yarn test (exit 1)\n- FAIL sample' } };
+    const stub = { 'compress-output.mjs': { stdout: '- Cmd: yarn test (exit 1)\n- FAIL sample' } };
     const { pi, execCalls } = makeFakePi(stub);
     const event = {
       type: 'tool_result',
@@ -1072,6 +1072,7 @@ describe('classification tables', () => {
       'post-edit-verify.sh',
       'task-watchdog.sh',
       'compress-output.sh',
+      'compress-output.mjs',
       'reinject-context.sh',
       'project-important.sh',
       'auto-prune-bash.sh',

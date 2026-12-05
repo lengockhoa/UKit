@@ -21,6 +21,7 @@ const SCRIPT_TIMEOUTS = {
   'auto-allow-bash.sh': 15,
   'stale-spec-guard.sh': 11,
   'compress-output.sh': 12,
+  'compress-output.mjs': 12, // in-proc PostToolUse Bash step (v4 M6 consolidated JS path)
   'auto-prune-bash.sh': 12,
   'reset-compact-pressure.sh': 12,
   'vision-router.sh': 12,
