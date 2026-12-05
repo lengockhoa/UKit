@@ -165,6 +165,19 @@ describe('snapshot', () => {
     expect(parseDoc(text).meta.mode).toBe('export');
   });
 
+  it('--out-dir outside the root (relative escape or symlink) is refused and nothing is written', () => {
+    jsRepo();
+    w('draft.md', doc({ body: 'x' }));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-pi-out-'));
+    try {
+      expect(snapshot(path.join(root, 'draft.md'), { root, outDir: path.relative(root, outside) }).code).toBe(2);
+      fs.symlinkSync(outside, path.join(root, 'link'));
+      expect(snapshot(path.join(root, 'draft.md'), { root, outDir: 'link/sub' }).code).toBe(2);
+      expect(fs.readdirSync(outside)).toEqual([]);
+      expect(snapshot(path.join(root, 'draft.md'), { root, outDir: 'docs/pi-new' }).code).toBe(0);
+    } finally { fs.rmSync(outside, { recursive: true, force: true }); }
+  });
+
   it('non-git snapshot is identified by a source fingerprint, missing sections → partial', () => {
     w('src/a/x.js', 'export const x = 1;\n');
     w('draft.md', '---\ndoc_type: project-intelligence\n---\n## PI-01 Intro\n\nOnly one section here with text.\n');

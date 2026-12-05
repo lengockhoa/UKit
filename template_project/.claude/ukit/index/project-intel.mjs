@@ -360,12 +360,25 @@ function generatorVersion(root) {
   return own?.name === '@ngockhoale/ukit' ? `ukit@${own.version}` : 'ukit@unknown';
 }
 
+// The out dir (or its nearest existing ancestor, after symlinks) must resolve inside the root.
+function outDirContained(root, outDir) {
+  let realRoot;
+  try { realRoot = fs.realpathSync(root); } catch { realRoot = path.resolve(root); }
+  let probe = outDir;
+  while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
+  let real;
+  try { real = path.join(fs.realpathSync(probe), path.relative(probe, outDir)); } catch { return false; }
+  const r = path.relative(realRoot, real);
+  return !r.startsWith('..') && !path.isAbsolute(r);
+}
+
 export function snapshot(draftPath, opts = {}) {
   const root = path.resolve(opts.root || '.');
   const draft = readText(draftPath);
   if (draft === null) return { code: 2, error: `cannot read draft ${draftPath}` };
   const { meta: draftMeta, body: rawBody, facts } = parseDoc(draft);
   const outDir = path.resolve(root, opts.outDir || DEFAULT_OUT_DIR);
+  if (!outDirContained(root, outDir)) return { code: 2, error: `--out-dir must stay inside the project root (${opts.outDir})` };
   const relOut = toPosix(path.relative(root, outDir)) || '.';
   const scopes = Array.isArray(draftMeta.scope) ? draftMeta.scope.filter((s) => s !== '.') : [];
   const now = collect(root, { outDir: relOut.startsWith('..') ? DEFAULT_OUT_DIR : relOut, scopes });
