@@ -542,7 +542,7 @@ describe('skill-router hook', () => {
     expect(researchOutput).toContain('.claude/skills/research/SKILL.md');
   });
 
-  it('auto-routes sql optimization, premium frontend design, and static canvas design skills from explicit prompts', async () => {
+  it('auto-routes sql optimization, uiux design, and static canvas design skills from explicit prompts', async () => {
     await createSkill('sql-optimization-patterns');
     await createSkill('postgres');
     await createSkill('uiux');

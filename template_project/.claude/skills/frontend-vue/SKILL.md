@@ -25,6 +25,8 @@ Enabled: false
 
 Vue 2 Options API / Nuxt. Bootstrap 5 + Ant Design Vue. Separate backend via `composables/`.
 
+Visual design, layout, UX and browser verification go through the `uiux` skill (`.claude/skills/uiux/SKILL.md`). This pack covers Vue/Nuxt engineering conventions and component reuse.
+
 ## Reference Files
 
 For full examples, read these files when needed (don't load unless working on that pattern):

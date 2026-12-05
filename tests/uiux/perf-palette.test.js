@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { tmpProject, run, chromiumPath, serveFixtures } from './_uiux.js';
 
 const chromium = chromiumPath();
@@ -30,5 +32,15 @@ describe.skipIf(!chromium)('perf + palette evidence (real chromium)', () => {
     }
     expect(pv[0].perf.requests).toBe(pv[1].perf.requests);
     expect(pv[0].perf.transferBytes).toBe(pv[1].perf.transferBytes);
+  }, 60000);
+
+  it('inp lab proxy: numeric after a click step, null with no interaction', async () => {
+    p = tmpProject({ 'package.json': '{}' });
+    fs.writeFileSync(path.join(p.root, 'steps.json'), JSON.stringify([{ action: 'click', selector: '#go' }]));
+    const a = await run(p.root, ['verify', '--url', `${srv.url}/slow.html`, '--viewports', 'desktop:1000x700', '--steps', 'steps.json', '--json']);
+    const pa = a.json.evidence.perViewport[0].perf;
+    expect(typeof pa.inpMs).toBe('number'); expect(pa.inpMs).toBeGreaterThan(0); expect(pa.inpNote).toMatch(/not field INP/);
+    const b = await run(p.root, ['verify', '--url', `${srv.url}/slow.html`, '--viewports', 'desktop:1000x700', '--json']);
+    expect(b.json.evidence.perViewport[0].perf.inpMs).toBeNull();
   }, 60000);
 });

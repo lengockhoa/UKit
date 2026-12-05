@@ -75,7 +75,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Released 3.9.0 (npm latest, tag v3.9.
 | P1-§15 | Context efficiency: load by phase, compact lines, caches | `route.mjs` load list; `context.mjs` cache; `inventory` incremental | Routed | context-memory "cache hit, invalidated by token-file change…"; inventory "cache is incremental…"; cli "route prints Load line…" | V | Token cost not measured (EVAL new-E: $2.07 / 43 turns) |
 | P1-§16 | Tests + acceptance | `tests/uiux/*` (11 files) | CI | 232/232 pass | V | The full suite was not run in this review |
 | P1-§17.1 | Remove obsolete frontend-design on update | `pruneObsoleteManagedPaths`, `AUTO_PRUNE_OBSOLETE_PREFIXES` (`src/core/runInstallPipeline.js:25`) | `ukit update` | None specific | IbNV | Add an install-pipeline test: old `frontend-design` dir pruned on update |
-| P1-§17.2 | Clean stale references | — | — | grep | PART | Leftovers: `docs/_baseline/skill-wordcounts.txt:14`, `docs/pstack/c82/GAP_ANALYSIS.md:147`, test names "premium frontend design" (3 files), stale dogfood `.claude/skills/uiux/SKILL.md` |
+| P1-§17.2 | Clean stale references | — | — | grep | VERIFIED | 3.9.1: stale dogfood copy removed and test titles renamed; `docs/_baseline` and `docs/pstack` are historical snapshots, intentionally kept |
 | P1-§17.3 | Document the canonical architecture | `R/PROVENANCE.md`; research docs; `docs/UIUX_DESIGN_INTELLIGENCE.md` | — | Doc | VERIFIED | Added in 3.9.0: CHANGELOG, CODE_MAP, STATUS, WORKLOG entries |
 | P1-§18 | Release: version bump + npm publish same cycle | `package.json` 3.9.0 | — | npm 3.9.0 published 2026-12-05; dist-tag latest=3.9.0; gitHead a5ec3a9a = tag v3.9.0; integrity sha512-6k/dGKvv…eTarMg== matches dry-run; `verify-release --post-publish` PASS | VERIFIED | — |
 | P1-§19 | Final deliverable report | — | — | — | MISS | Due after release |
@@ -92,7 +92,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Released 3.9.0 (npm latest, tag v3.9.
 | P2-§6 | Tokens as single source (primitive/semantic/component) | `R/tokens-theming.md`; debt `raw-color`, drift | debt | debt "raw-color hit…", "raw-color exceptions…", "drift rules fire above thresholds" | V (enforcement) | Token-tier guidance itself is IbNV |
 | P2-§7.1 | CSS maintainability: no `!important`, deep selectors, arbitrary values | `debt.mjs` rules | debt | debt "arbitrary-tailwind, important, inline-static-style…", "deep-selector over 3 compound levels", "magic-number repeated 3x…" | V | — |
 | P2-§7.2 | Competing CSS frameworks detection | `debt.mjs` competing-css; `context.mjs` | debt/context | debt "competing-css and duplicate-component…" | V | — |
-| P2-§7.3 | Unused / dead CSS detection | — | — | None | MISS | Add a dead-selector rule (class defined, never referenced) to `debt.mjs` |
+| P2-§7.3 | Unused / dead CSS detection | `debt.mjs` `unused-class` (3.9.1) | `uiux.mjs debt` | debt tests: dead class flagged; markup/classList/@extend/dynamic-prefix/token/vendor/keyframes skipped; >64 KiB reference → INCOMPLETE; cap 30 | VERIFIED | Static name match only; advisory |
 | P2-§8 | Typography & visual rhythm | `R/typography-density.md`, `visual-craft.md` | Phase modules | route "theme / css / layout / typography prompts surface their modules" | PART | Routing verified; outcomes unverified (EVAL density regressions) |
 | P2-§9 | Density / adaptive layout intelligence | `typography-density.md`; `product-ui.md:44` | Routed | EVAL A and E density regressions | PART | Needs an objective density check or a re-evaluation |
 | P2-§10 | Systematic component reuse | `inventory.mjs` `findDuplicates`, `queryInventory`; debt duplicate-component | inventory/debt | inventory "duplicates…", "detects sibling stories/docs and @limitation; query filters…" | V | EVAL: not invoked by the model (0/7) |
@@ -103,7 +103,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Released 3.9.0 (npm latest, tag v3.9.
 | P2-§15 | CSS/UI debt detection with baseline delta | `debt.mjs` baseline | debt | debt "baseline saves then reports delta; bundle and css bytes"; cli "debt text/json, advisory exit 0, baseline delta" | V | — |
 | P2-§16 | Visual + engineering quality together | verify + debt + inventory; SKILL "Before done" line | Routed | cli "route prints … Before done lines" | PART | Both halves are not enforced together; the model skipped both in the eval |
 | P2-§17.1 | Performance: lab perf (LCP, CLS, long tasks, requests, bytes) | `audit-script.mjs` `perfObserverSource` | verify | perf-palette "counts exactly document + 2 resources per viewport…" | V | — |
-| P2-§17.2 | INP / interaction latency | — | — | None | MISS | Add an event-timing observer for step interactions |
+| P2-§17.2 | INP / interaction latency | `audit-script.mjs` event/first-input observers; `verify.mjs` `perf.inpMs` (3.9.1) | verify steps/keyboard | perf-palette: real chromium, 100 ms slow click → inpMs > 0; no steps → null | VERIFIED | Lab proxy, not field INP |
 | P2-§17.3 | Lean JS: dedupe requests, code-split | `R/engineering-reuse.md:54-55` | Routed | Doc | IbNV | — |
 | P2-§18.1 | Permanent integration: manifest, mirrors, instructions | `manifests/platform.full.yaml`; trigger line in `T/../CLAUDE.md`, `AGENTS.md`, `instructions/core.md` | Install | activation "replaces frontend-design and is mirrored" | V | — |
 | P2-§18.2 | Packaged artifact stays lean | uiux ~305,620 B / 835 files (3.9.0 measurement) | pack | `tests/integration/packageArtifact.test.js:336` comment | IbNV | Not run in this review; no uiux-specific assertion |
@@ -136,7 +136,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Released 3.9.0 (npm latest, tag v3.9.
 | P3-§15 | Human-like visual review of screenshots | `review record` ledger; `pending-model` | After verify | verify "records a review by basename…", "refuses unknown screenshot and missing reviewer…" | PART | Ledger verified; the actual image review is model-side with no automation/vision routing check |
 | P3-§16 | Continuous learning without context bloat | Research log + DESIGN.md decisions; load-by-phase | Routed | research-route + context-memory tests | V | — |
 | P3-§17 | Automatic development behaviour | Router + `firstSteps` + edit-hint | Prompt/edit | activation tests; host runs | PART | Skill-following PART (P1-§7.7) |
-| P3-§18 | Prevent process/architecture regressions | Single skill + helper; mirror test | — | activation "replaces frontend-design and is mirrored" | PART | `frontend` pack skill overlap; triplicated yield logic |
+| P3-§18 | Prevent process/architecture regressions | Single skill + helper; mirror test | — | activation "replaces frontend-design and is mirrored" | VERIFIED | 3.9.1: frontend/frontend-vue point visual work to uiux; triplicated guard is a deliberate mirror kept identical by tests |
 | P3-§19 | Acceptance & release | 3.9.0 | — | npm 3.9.0 published 2026-12-05; dist-tag latest=3.9.0; gitHead a5ec3a9a = tag v3.9.0; integrity sha512-6k/dGKvv…eTarMg== matches dry-run; `verify-release --post-publish` PASS; GitHub Release v3.9.0 | VERIFIED | — |
 
 ## Final Review (F)
@@ -144,7 +144,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Released 3.9.0 (npm latest, tag v3.9.
 | ID | Requirement | Canonical implementation | Activation | Evidence | Status | Gap / remediation |
 |---|---|---|---|---|---|---|
 | F-§2 | Recover all previous requirements | This matrix | — | This doc | V | — |
-| F-§3 | One canonical architecture, no duplicates | See Architecture check | — | grep + manifest | PART | `frontend` skill overlap, stale dogfood copy, leftover names |
+| F-§3 | One canonical architecture, no duplicates | See Architecture check | — | grep + manifest | VERIFIED | 3.9.1: frontend pointers, stale copy removed |
 | F-§4 | Real command behaviour | `uiux.mjs` CLI | CLI | cli.test.js (all) | V | Slash-command markdown flow not driven end-to-end |
 | F-§5.1 | Automatic activation on real hosts (Claude, omp, Codex) | Router/hook/route-task | Prompt | Host runs gathered earlier (Claude `-p`, omp transcript, Codex route-task) | V (routing) | omp run timed out at 240 s (task incomplete) |
 | F-§5.2 | Activation → skill + helpers actually used | `firstSteps` injection | Prompt | EVAL round 2: helpers 4/4, verify 3/4 | PART | n=1; verify advisory |
@@ -154,9 +154,9 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Released 3.9.0 (npm latest, tag v3.9.
 | F-§8 | Multidisciplinary thinking | `PERSPECTIVE_KEYS` | review | review-perspectives tests | PART | Outcome quality unproven |
 | F-§9 | Actual visual craftsmanship | — | — | EVAL n=1 (density/contrast regressions) | PART | Re-evaluate at n≥3 |
 | F-§10 | Functional completeness | `product-ui.md:21,24` | — | EVAL new-F tampering (pre-fix) | PART | Rule added [N2]; no re-run |
-| F-§11 | CSS architecture audit | debt rules | — | debt tests | PART | Dead-CSS missing (P2-§7.3) |
+| F-§11 | CSS architecture audit | debt rules | — | debt tests | VERIFIED | Dead CSS added in 3.9.1 (P2-§7.3) |
 | F-§12 | Component/layout reuse audit | inventory | — | inventory tests | V | Adoption unproven |
-| F-§13 | JS, data loading, perf | perf observers; `engineering-reuse.md` | verify | perf-palette test | PART | INP missing; request-dedupe rule-only |
+| F-§13 | JS, data loading, perf | perf observers; `engineering-reuse.md` | verify | perf-palette test | VERIFIED | INP lab proxy added in 3.9.1; request-dedupe is still rule-only |
 | F-§14 | Accessibility + responsive | audit rules; viewports; reduced-motion/dark | verify | verify "poor.html…", "baseline comparison after a fix, dark theme + reduced motion accepted", "keyboard + steps on a form…" | V | `focus-style-missing` heuristic |
 | F-§15 | Design memory verification | memory.mjs | — | context-memory + research-route tests | V | Cross-session not shown (P1-§8.4) |
 | F-§16 | Before/after evaluation scenarios A–G | `UIUX_EVAL.md` | — | n=1, 5W/2T/0L; F/G unrouted; new-D only `node --check` | PART | Rerun n≥3 with external judge; round 2 = process only |
@@ -227,9 +227,9 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Released 3.9.0 (npm latest, tag v3.9.
 12. P1-§11: loading/empty/error state coverage is instruction-only. **PART**
 
 **P2 — engineering gaps**
-13. P2-§7.3 / F-§11: dead/unused CSS detection is missing. **MISS**
-14. P2-§17.2 / F-§13: INP / interaction latency is missing. **MISS**
-15. P1-§17.1 / A5: no prune test for old frontend-design. **IbNV**
+13. P2-§7.3 / F-§11: dead/unused CSS detection — `unused-class` rule in 3.9.1. **VERIFIED**
+14. P2-§17.2 / F-§13: INP lab proxy `perf.inpMs` in 3.9.1. **VERIFIED**
+15. P1-§17.1 / A5: real registry upgrade 3.8.3 → 3.9.0 (`ukit update`): frontend-design pruned, backup under `.claude/ukit/.ukit/backups/`, user skill kept. **VERIFIED**
 16. P2-§4: framework selection decision is instruction-only. **PART**
 17. F-§18.2: tokens/turns were not re-measured. **PART**
 18. P1-§8.4: cross-session memory consistency not shown. **PART**

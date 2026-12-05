@@ -42,6 +42,11 @@ Tabular numerals, right-aligned, consistent decimals per column, units in the he
 ## Density
 Modes, row heights and minimums: `typography-density.md` § Density modes. Row striping and selection: `product-ui.md` § Tables.
 
+Keep business tables dense when you redesign them:
+- **One line per row by default.** Do not add a secondary line (for example an ID, email or timestamp under the name) unless that information must be visible in place and no column can hold it. If you add one, say why. A taller row costs every row on the page. Information you move off the row must stay reachable (its own column, tooltip, or detail view). Never drop it.
+- **Row actions:** keep the actions people use often inline, usually 1-3, as compact icon or text buttons. Put secondary and rare actions in one overflow menu (`⋯`, keyboard reachable, labelled). Do not hide a frequent action behind the menu just to save width. Never wrap actions into a multi-row button grid, and never use solid colour for every action. Keep every existing action and permission check.
+- Before you call a table done, compare the row height and rows per viewport against the before baseline. A drop in density needs a stated reason.
+
 ## Large tables and lists
 - Server-side sort/filter/pagination for tens of thousands of rows; virtualise client lists above a few hundred rows.
 - Column management: resize, reorder, show/hide, pinned identity column; remember per user.

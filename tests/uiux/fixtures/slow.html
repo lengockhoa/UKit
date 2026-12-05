@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Slow</title></head>
+<body><main><h1>Slow</h1><button id="go" type="button" style="font-size:16px;padding:8px">Go</button><p id="out"></p></main>
+<script>document.getElementById('go').addEventListener('click',function(){var t=performance.now();while(performance.now()-t<100){}document.getElementById('out').textContent='done';});</script>
+</body></html>

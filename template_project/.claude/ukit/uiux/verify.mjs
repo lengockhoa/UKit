@@ -50,16 +50,25 @@ const TYPE_MAP = { Document: 'document', Script: 'script', Stylesheet: 'styleshe
 /** Lab perf facts for the current navigation; anything not measurable is null + listed in `unmeasured`. */
 async function collectPerf(page) {
   const unmeasured = []; const n = page.net;
-  const inPage = await page.eval('(() => { const P = window.__ukitPerf || {}; const nav = performance.getEntriesByType("navigation")[0]; return { lcp: P.lcp ?? null, cls: P.cls ?? null, longTasks: P.longTasks ?? null, supported: P.supported || {}, observers: !!window.__ukitPerf, dcl: nav && nav.domContentLoadedEventEnd > 0 ? nav.domContentLoadedEventEnd : null }; })()').catch(() => null);
+  const inPage = await page.eval('(() => { const P = window.__ukitPerf || {}; const nav = performance.getEntriesByType("navigation")[0]; return { lcp: P.lcp ?? null, cls: P.cls ?? null, longTasks: P.longTasks ?? null, inp: P.inp ?? null, supported: P.supported || {}, observers: !!window.__ukitPerf, dcl: nav && nav.domContentLoadedEventEnd > 0 ? nav.domContentLoadedEventEnd : null }; })()').catch(() => null);
   let heap = null; try { const m = await page.send('Performance.getMetrics'); heap = (m.metrics ?? []).find((x) => x.name === 'JSHeapUsedSize')?.value ?? null; } catch { /* reported below */ }
   const miss = (name, reason) => { unmeasured.push({ name, reason }); return null; };
+  const inpOf = (ip) => ip?.inp != null ? Math.round(ip.inp) : null; // null is expected without a driven interaction (not an 'unmeasured' failure)
   const perf = { lab: true, requests: n.requests, transferBytes: n.transferBytes, bytesByType: { ...n.bytesByType },
     lcpMs: inPage?.lcp != null ? Math.round(inPage.lcp) : miss('lcpMs', inPage ? 'no largest-contentful-paint entry observed (unsupported or nothing painted)' : 'page evaluation failed'),
     cls: inPage?.cls != null ? Math.round(inPage.cls * 10000) / 10000 : miss('cls', inPage?.observers ? 'layout-shift observer unsupported' : 'observer not installed'),
     domContentLoadedMs: inPage?.dcl != null ? Math.round(inPage.dcl) : miss('domContentLoadedMs', 'navigation timing entry unavailable'),
     longTasks: inPage?.longTasks != null ? inPage.longTasks : miss('longTasks', 'longtask observer unsupported'),
+    inpMs: inpOf(inPage),
+    inpNote: 'lab interaction latency (max event duration, INP proxy) — not field INP; null = no qualifying event entry (duration >= 16ms with an interaction) was captured, e.g. no interaction driven or all handlers were fast',
     jsHeapUsedBytes: heap != null ? Math.round(heap) : miss('jsHeapUsedBytes', 'Performance.getMetrics returned no JSHeapUsedSize') };
   return { perf, unmeasured };
+}
+
+/** Re-read the INP proxy after interactions (steps/keyboard) have run. */
+async function refreshInp(page, perf) {
+  const v = await page.eval('new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { const P = window.__ukitPerf; res(P && P.inp != null ? P.inp : null); }, 200))))').catch(() => null);
+  perf.inpMs = v != null ? Math.round(v) : null;
 }
 
 class Page {
@@ -221,6 +230,7 @@ export async function runVerify(root, opts = {}, env = process.env) {
           for (const f of r.findings) ev.findings.push({ id: nextId(f.rule), kind: 'objective', viewport: vp.name, ...f });
           for (const s of r.shots) ev.screenshots.push({ path: path.relative(root, path.join(dir, s.file)).split(path.sep).join('/'), viewport: vp.name, sha256: crypto.createHash('sha256').update(s.buf).digest('hex'), bytes: s.buf.length });
         }
+        if (opts.keyboard || opts.steps?.length) await refreshInp(page, pf.perf); // perf object is shared with perViewport
       }
       if (vi !== 0) await addPalette();
       ev.console.push(...page.console.map((c) => ({ viewport: vp.name, ...c })));

@@ -3652,6 +3652,23 @@ function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
     return -6;
   }
 
+  // An explicit opt-out of UI work ("no UI changes", "backend only", "khong doi giao dien") wins unless the
+  // rest of the prompt still carries its own design intent.
+  if (skillId === 'uiux') {
+    const uiOptOut = /\b(?:(?:no|without|zero)\s+(?:ui|ux|frontend|front-end|user interface|visual|styling|design)(?:\s+(?:changes?|work|edits?))?|(?:do not|don'?t|not)\s+(?:touch|change|modify|edit)\s+(?:the\s+)?(?:ui|ux|frontend|front-end|user interface|styling|design)|(?:backend|server|api)[- ]only|khong (?:doi|sua|dong vao|thay doi|cham vao) (?:ui|giao dien))\b/gi;
+    const optOuts = combinedPromptSignals.match(uiOptOut) || [];
+    if (optOuts.length) {
+      // The normalizer's alias line drops the negation ("khong doi giao dien" -> "doi giao dien ui"), so the
+      // opted-out object words are stripped everywhere before looking for remaining design intent.
+      const objects = optOuts.map((m) => (m.match(/(visual|styling|design)(?:\s+(?:changes?|work|edits?))?$/i) || [])[1]).filter(Boolean);
+      const objectRe = new RegExp(`\\b(?:giao dien|user interface|interface|front-?end|ui|ux${objects.map((o) => `|${o}`).join('')})\\b`, 'gi');
+      const rest = combinedPromptSignals.replace(uiOptOut, ' ').replace(objectRe, ' ');
+      if (!/\b(design|redesign|restyle|polish|visual|look and feel|looks?|layout|responsive|dashboard|screen|accessibility|a11y|wcag|theme|dark mode|styling|giao dien|man hinh|dep hon|lam dep)\b/i.test(rest)) {
+        return -50; // explicit opt-out: the prompt's own UI words are the opted-out object, never activation
+      }
+    }
+  }
+
   if (
     skillId === 'code-review'
     && /\b(implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|update|change|modify|inject|apply)\b/.test(rawPromptSignals)

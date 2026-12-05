@@ -5132,7 +5132,7 @@ syncBuiltinESMExports();
     expect(researchStdout).toContain('research');
   });
 
-  it('auto-routes installed sql optimization, premium frontend design, and static canvas design skills from explicit prompts', async () => {
+  it('auto-routes installed sql optimization, uiux design, and static canvas design skills from explicit prompts', async () => {
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),
       JSON.stringify({

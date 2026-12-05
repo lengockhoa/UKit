@@ -2,6 +2,27 @@
 
 All notable changes to UKit are documented here.
 
+## 3.9.1 - 2026-12-05
+
+Follow-up to 3.9.0: this release closes the remaining uiux gaps.
+
+- **Dead CSS.**
+  - `uiux.mjs debt` has a new `unused-class` rule. It flags class selectors defined in project stylesheets or `<style>` blocks that are never referenced in any scanned markup or script file.
+  - Names built at runtime are skipped (for example `btn-${kind}` or `'is-' + x`), as are token, vendor and utility files, `@extend`/`composes` targets and keyframes.
+  - Each finding says "no reference found in scanned files" and names the scan limits.
+  - Files over 64 KiB are marked INCOMPLETE, and the rule is skipped when the file cap is hit.
+  - Output is capped at 30 findings. The rule is advisory: confirm before deleting.
+- **Interaction latency.**
+  - `verify` reports `perf.inpMs` after steps and keyboard runs. The value is the largest event-timing duration among interactions of 16 ms or more.
+  - It is labelled as a lab INP proxy, not field INP. `null` means no qualifying event entry was captured.
+- **Node 20.** `verify` and `capabilities` now restart themselves once with `--experimental-websocket` when the global WebSocket is missing (Node 20.10 and later). An environment marker prevents loops; without the flag, the limitation is stated as before.
+- **Guidance.**
+  - Dense tables stay one line per row. Frequent row actions stay inline and secondary actions go into one overflow menu, never a multi-row button grid.
+  - Browser verification after UI edits is now explicitly required unless the final reply names a concrete reason. A `node --check` does not count.
+  - The `frontend` and `frontend-vue` skills now point visual and UX work to `uiux`.
+  - The uiux first-steps block injected on routing now carries the density and row-action rule, so it applies even when the agent does not open SKILL.md.
+- **Routing.** A prompt that explicitly opts out of UI work ("no UI changes", "backend only", "do not touch the UI", "không đổi giao diện") no longer routes `uiux`, unless the rest of the prompt still asks for design work. Found in a real `claude -p` run.
+
 ## 3.9.0 - 2026-12-05
 
 UI/UX design intelligence: one `uiux` capability replaces `frontend-design`. It works from ordinary prompts, so users never need to name it. Details are in `docs/UIUX_DESIGN_INTELLIGENCE.md`.

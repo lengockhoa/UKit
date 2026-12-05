@@ -1,7 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { tmpProject, run } from './_uiux.js';
+import { tmpProject, run, chromiumPath } from './_uiux.js';
 import { parseArgs, findRoot, stopped } from '../../template_project/.claude/ukit/uiux/uiux.mjs';
 
 let p; afterEach(() => p?.cleanup());
@@ -111,3 +113,21 @@ describe('helpers', () => {
     proj(); fs.mkdirSync(path.join(p.root, 'a/b'), { recursive: true }); expect(findRoot(path.join(p.root, 'a/b'))).toBe(p.root);
   });
 });
+
+const NODE20 = path.join(os.userInfo().homedir, '.nvm/versions/node/v20.18.3/bin/node');
+const UIUX = path.resolve('template_project/.claude/ukit/uiux/uiux.mjs');
+describe.skipIf(!fs.existsSync(NODE20))('Node 20 WebSocket re-exec', () => {
+  const caps = (env = {}) => { p = tmpProject({ 'package.json': '{}' }); const r = spawnSync(NODE20, [UIUX, 'capabilities', '--json', '--root', p.root], { encoding: 'utf8', env: { ...process.env, ...env } }); return JSON.parse(r.stdout); };
+  it('capabilities re-execs with --experimental-websocket: websocket true, no WebSocket limitation', () => {
+    const j = caps(); expect(j.websocket).toBe(true); expect(j.limitations.join(' ')).not.toMatch(/WebSocket/);
+  }, 30000);
+  it('loop guard: UKIT_UIUX_WS_REEXEC preset skips re-exec and reports the limitation', () => {
+    const j = caps({ UKIT_UIUX_WS_REEXEC: '1' }); expect(j.websocket).toBe(false); expect(j.limitations.join(' ')).toMatch(/WebSocket.*--experimental-websocket/);
+  }, 30000);
+  it.skipIf(!chromiumPath())('verify works on Node 20 after exactly one re-exec', () => {
+    p = tmpProject({ 'package.json': '{}', 'page.html': '<!doctype html><html lang="en"><head><title>t</title></head><body><main><h1>Hi</h1></main></body></html>' });
+    const r = spawnSync(NODE20, [UIUX, 'verify', '--url', `file://${path.join(p.root, 'page.html')}`, '--viewports', 'desktop:800x600', '--json', '--root', p.root], { encoding: 'utf8', env: { ...process.env, UKIT_UIUX_WS_REEXEC: '' }, timeout: 60000 });
+    expect(r.status).toBe(0); const j = JSON.parse(r.stdout); expect(j.evidence.perViewport).toHaveLength(1); expect(j.evidence.limitations.join(' ')).not.toMatch(/WebSocket/);
+  }, 90000);
+});
+

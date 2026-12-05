@@ -3,6 +3,7 @@
 // `memory init|decide`). Zero deps. It never starts/stops dev servers: the agent starts the project's own dev server.
 // Exit codes: 0 ok | 2 partial/limited (e.g. no browser; code-level results still printed) | 3 owner STOP | 4 usage/refused | 1 internal.
 import fs from 'node:fs';
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ownerStopGovernsStart } from '../runtime/execution-ledger.mjs';
@@ -221,5 +222,12 @@ export async function main(argv, { cwd = process.cwd(), env = process.env, stdou
 }
 
 if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
-  main(process.argv.slice(2)).then((c) => { process.exitCode = c; });
+  const sub = process.argv.slice(2).find((a) => !a.startsWith('--'));
+  // Node 20 lacks a global WebSocket by default; browser commands re-exec once with --experimental-websocket (Node >=20.10).
+  if (typeof globalThis.WebSocket !== 'function' && !process.env.UKIT_UIUX_WS_REEXEC && ['verify', 'capabilities'].includes(sub) && process.allowedNodeEnvironmentFlags.has('--experimental-websocket')) {
+    const child = spawn(process.execPath, ['--experimental-websocket', ...process.execArgv, process.argv[1], ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, UKIT_UIUX_WS_REEXEC: '1' } });
+    for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
+    child.on('error', () => { process.exitCode = 1; });
+    child.on('exit', (code, signal) => { process.exitCode = code ?? (signal ? 130 : 1); });
+  } else main(process.argv.slice(2)).then((c) => { process.exitCode = c; });
 }

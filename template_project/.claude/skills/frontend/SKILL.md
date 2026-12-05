@@ -10,6 +10,8 @@ Enabled: false
 
 Use for UI components, state management, rendering, accessibility, and frontend performance.
 
+Visual design, layout, UX and browser verification go through the `uiux` skill (`.claude/skills/uiux/SKILL.md`). This pack covers engineering standards only.
+
 ## Component Standards
 - One component per file. Keep under 200 lines.
 - PascalCase names. `handle{Event}` for handlers. `is`/`has` for booleans.

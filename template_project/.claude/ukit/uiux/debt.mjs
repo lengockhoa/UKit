@@ -22,6 +22,7 @@ const INTERPRET = {
   'z-index-drift': `Exceptions: third-party overlays that require specific layers. Prefer a named layer scale. ${NOTE}.`,
   'control-height-drift': `Exceptions: intentionally dense/compact variants. ${NOTE}.`,
   'duplicate-component': `Exceptions: intentionally forked variants (admin vs public). Compare behaviour before merging. ${NOTE}.`,
+  'unused-class': `Exceptions: classes toggled by third-party libraries, classes built from data/CMS content, classes referenced only from other repos or server templates. Static name match only. ${NOTE}.`,
   'competing-css': `Exceptions: staged migration with a documented end date or scoped isolation. ${NOTE}.`,
 };
 const isTokenFile = (f, ctx) => (ctx?.tokenFiles ?? []).includes(f) || /(^|\/)(tailwind\.config\.[a-z]+|uno\.config\.[a-z]+|(design-)?tokens?\.[a-z]+|[^/]*\.tokens\.[a-z]+|theme\.[a-z]+|variables\.[a-z]+|_variables\.[a-z]+)$/i.test(f);
@@ -72,15 +73,66 @@ export function scanFile(rel, src, ctx = {}, rules = null) {
   return f;
 }
 
+const USAGE_RE = /\.(html|vue|svelte|astro|jsx|tsx|js|ts|mjs|cjs)$/;
+const MAX_UNUSED = 30; const USAGE_FILE_LIMIT = MAX_DEBT_FILES;
+const stripStyles = (src) => src.replace(/<style[\s\S]*?<\/style>/g, (m) => m.replace(/[^\n]/g, ' '));
+/** Class selectors defined in a stylesheet (or <style> blocks): [{name, line}]. Pseudo parts, attributes, strings ignored. */
+function definedClasses(rel, src) {
+  const style = STYLE_RE.test(rel); const out = [];
+  const blocks = style ? [{ css: src, off: 0 }] : [...src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => ({ css: m[1], off: m.index + m[0].indexOf(m[1]) }));
+  for (const { css: raw, off } of blocks) {
+    const css = maskComments(raw);
+    for (const m of css.matchAll(/(^|[}{;])\s*([^{}@;][^{};]*)\{/g)) {
+      const start = m.index + m[0].length - m[2].length - 1;
+      const sel = m[2].replace(/\[[^\]]*\]|"[^"]*"|'[^']*'/g, (x) => ' '.repeat(x.length)).replace(/:{1,2}[\w-]+\([^)]*\)/g, (x) => x.replace(/\.[\w-]+/g, (y) => ' '.repeat(y.length)));
+      for (const c of sel.matchAll(/\.(-?[_a-zA-Z][\w-]*)(?![\w\\-])/g)) { if (/\\/.test(sel[c.index - 1] ?? '')) continue; out.push({ name: c[1], line: lineOf(src, off + start + c.index) }); }
+    }
+  }
+  return out;
+}
+/** Names used anywhere in the project: exact tokens in markup/script, @extend/composes targets, dynamic prefixes. */
+function collectUsage(root) {
+  const r = listUi(root, USAGE_FILE_LIMIT, USAGE_RE); const tokens = new Set(); const prefixes = new Set(); let partial = 0;
+  const addPrefix = (x) => { if (x && x.length >= 2) prefixes.add(x); };
+  for (const rel of r.files) {
+    const src = readBounded(path.join(root, rel)); if (src == null) continue;
+    try { if (fs.statSync(path.join(root, rel)).size > MAX_READ) partial++; } catch { /* ignore */ }
+    for (const t of stripStyles(src).match(/[\w-]+/g) ?? []) tokens.add(t);
+    for (const m of src.matchAll(/([\w-]+)(?:\$\{|\{\{|<%)/g)) addPrefix(m[1]);
+    for (const m of src.matchAll(/['"`]([\w-]*)['"`]\s*\+/g)) addPrefix(m[1]);
+  }
+  const sheets = listUi(root, USAGE_FILE_LIMIT, /\.(css|scss|sass|less|vue|svelte|astro|html)$/);
+  for (const rel of sheets.files) {
+    const src = readBounded(path.join(root, rel)); if (src == null || !/@extend|composes/.test(src)) continue;
+    for (const m of maskComments(src).matchAll(/(?:@extend\s+([^;}\n]+)|composes\s*:\s*([^;}\n]+))/g)) for (const t of (m[1] ?? m[2]).match(/[\w-]+/g) ?? []) tokens.add(t);
+  }
+  return { tokens, prefixes, truncated: r.truncated || sheets.truncated, partial, files: r.files.length };
+}
+function unusedClassFindings(root, defs, ctx) {
+  const wanted = defs.filter((d) => !isTokenFile(d.file, ctx) && !isVendorOrUtility(d.file));
+  if (!wanted.length) return { findings: [], skipped: false };
+  const u = collectUsage(root);
+  if (u.truncated) return { findings: [], skipped: true }; // incomplete usage view would give false positives
+  const seen = new Set(); const hits = [];
+  for (const d of wanted) {
+    const key = `${d.file}\0${d.name}`; if (seen.has(key)) continue; seen.add(key);
+    if (u.tokens.has(d.name) || [...u.prefixes].some((p) => d.name.startsWith(p) && d.name.length > p.length)) continue;
+    hits.push({ rule: 'unused-class', file: d.file, line: d.line, detail: `.${d.name}: no reference found in scanned files (${u.files} files, limits: ${MAX_DEBT_FILES} files / 64 KiB each)${u.partial ? `; INCOMPLETE: ${u.partial} scanned file(s) exceed 64 KiB and were read only partially — a reference may exist past the limit` : ''}`, ...(u.partial ? { limited: true } : {}) });
+  }
+  const findings = hits.slice(0, MAX_UNUSED);
+  if (hits.length > MAX_UNUSED) findings.push({ rule: 'unused-class', file: hits[MAX_UNUSED].file, line: hits[MAX_UNUSED].line, detail: `+${hits.length - MAX_UNUSED} more unused classes not listed (${hits.length} total)` });
+  return { findings, skipped: false };
+}
+
 const distinct = (src, prop, valRe = /([^;}{]+)/) => [...src.matchAll(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*${valRe.source}`, 'gi'))].map((m) => ({ v: m[1].trim().toLowerCase().replace(/\s*!important/, ''), i: m.index }));
 
-function listUi(root, limit) {
+function listUi(root, limit, re = UI_RE) {
   const out = []; let truncated = false;
   const rec = (d) => {
     if (truncated) return; let ents; try { ents = fs.readdirSync(path.join(root, d), { withFileTypes: true }); } catch { return; }
     for (const e of ents.sort((a, b) => a.name.localeCompare(b.name))) {
       if (e.isDirectory()) { if (!SKIP.has(e.name)) rec(d ? `${d}/${e.name}` : e.name); continue; }
-      if (!UI_RE.test(e.name)) continue;
+      if (!re.test(e.name)) continue;
       if (out.length >= limit) { truncated = true; return; }
       out.push(d ? `${d}/${e.name}` : e.name);
     }
@@ -100,11 +152,12 @@ export function scanDebt(root, ctx = {}, { files = null, baseline = null } = {})
   if (files?.length) list = files.map((f) => f.split(path.sep).join('/')).filter((f) => UI_RE.test(f));
   else { const r = listUi(root, MAX_DEBT_FILES); list = r.files; truncated = r.truncated; }
   const findings = []; const styleSrc = []; let cssBytes = 0;
-  const radius = []; const shadow = []; const zi = []; const fs_ = []; const heights = []; const px = new Map();
+  const defs = []; const radius = []; const shadow = []; const zi = []; const fs_ = []; const heights = []; const px = new Map();
   for (const rel of list) {
     const src = readBounded(path.join(root, rel)); if (src == null) continue;
     findings.push(...scanFile(rel, src, ctx));
     const style = STYLE_RE.test(rel);
+    if (style || /<style/.test(src)) for (const d of definedClasses(rel, src)) defs.push({ ...d, file: rel });
     if (style) { try { cssBytes += fs.statSync(path.join(root, rel)).size; } catch { /* ignore */ } }
     if (style || /<style/.test(src)) {
       const css = maskComments(style ? src : (src.match(/<style[\s\S]*?<\/style>/g) ?? []).join('\n'));
@@ -129,11 +182,12 @@ export function scanDebt(root, ctx = {}, { files = null, baseline = null } = {})
   if (!files?.length && ctx.componentDirs?.length) {
     try { const inv = buildInventory(root, ctx, {}); for (const d of findDuplicates(inv.components)) findings.push({ rule: 'duplicate-component', file: d.paths[0], line: 1, detail: `${d.names.join(' ~ ')} (${d.reason}): ${d.paths.join(', ')}` }); } catch { /* inventory is optional */ }
   }
+  const unused = unusedClassFindings(root, defs, ctx); findings.push(...unused.findings);
   for (const x of findings) x.interpret = INTERPRET[x.rule];
   const summary = {}; for (const x of findings) summary[x.rule] = (summary[x.rule] ?? 0) + 1;
   let bundle = null;
   for (const d of ['dist', 'build', '.output/public', '.next/static']) if (fs.existsSync(path.join(root, d))) { bundle ??= { css: 0, js: 0, dirs: [] }; bundle.css += dirBytes(root, d, /\.css$/); bundle.js += dirBytes(root, d, /\.m?js$/); bundle.dirs.push(d); }
-  const res = { scanned: list.length, truncated, summary, total: findings.length, cssBytes, bundle, findings };
+  const res = { scanned: list.length, truncated, ...(unused.skipped ? { unusedClassSkipped: 'usage scan exceeded file limit; unused-class not evaluated' } : {}), summary, total: findings.length, cssBytes, bundle, findings };
   if (baseline) {
     const bp = debtBaselinePath(root, baseline); let prev = null; try { prev = JSON.parse(fs.readFileSync(bp, 'utf8')); } catch { /* none */ }
     const cur = { summary, cssBytes, bundle: bundle ? { css: bundle.css, js: bundle.js } : null };

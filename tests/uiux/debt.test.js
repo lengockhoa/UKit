@@ -55,3 +55,45 @@ describe('debt rules', () => {
     expect(second.delta.rules['raw-color']).toBe(1); expect(second.delta.bundle.css).toBe(50); expect(second.delta.cssBytes).toBeGreaterThan(0);
   });
 });
+
+describe('unused-class rule', () => {
+  const unused = (files, opts) => scan(files, opts).findings.filter((f) => f.rule === 'unused-class').map((f) => f.detail.split(/[: ]/)[0]);
+  const base = { 'package.json': '{}', 'src/app.css': '.dead{margin:1px}\n.live{margin:2px}\n.viaJs{margin:3px}\n.btn-primary{margin:4px}\n.card .inner:hover{margin:5px}\n@keyframes spin{from{opacity:0}to{opacity:1}}' };
+  it('flags defined-never-used; markup, classList.add, compound selectors and dynamic prefix suppress', () => {
+    p = tmpProject({ ...base, 'index.html': '<div class="live card inner">x</div>', 'src/a.js': "el.classList.add('viaJs'.toLowerCase()); el.classList.add('viaJs'); const k = `btn-${kind}`;" });
+    expect(unused(['src/app.css'])).toEqual(['.dead']);
+  });
+  it('class used via className / string concatenation prefix', () => {
+    p = tmpProject({ ...base, 'src/B.jsx': "export const B = () => <i className=\"live card inner\" />; const c = 'btn-' + kind; const v = 'viaJs';" });
+    expect(unused(['src/app.css'])).toEqual(['.dead']);
+  });
+  it('plain -prefix word boundary: btn-primary is not satisfied by btn', () => {
+    p = tmpProject({ ...base, 'index.html': '<div class="btn live card inner viaJs">x</div>' });
+    expect(unused(['src/app.css'])).toEqual(['.dead', '.btn-primary']);
+  });
+  it('ignores token/vendor files and keyframe names; <style> blocks are scanned; --files limits definitions only', () => {
+    p = tmpProject({ 'package.json': '{}', 'src/tokens.css': '.t-dead{color:red}', 'src/vendor/lib.css': '.v-dead{color:red}', 'src/anim.css': '@keyframes spin{from{opacity:0}}\n.spin-user{animation:spin 1s}', 'src/C.vue': '<template><p class="x"></p></template><style>.x{a:b}.sfc-dead{a:b}</style>', 'src/other.css': '.other-dead{a:b}', 'index.html': '<i class="spin-user"></i>' });
+    expect(unused(['src/tokens.css', 'src/vendor/lib.css', 'src/anim.css'])).toEqual([]);
+    expect(unused(['src/C.vue'])).toEqual(['.sfc-dead']);
+    expect(unused(null)).toEqual(expect.arrayContaining(['.sfc-dead', '.other-dead']));
+    expect(unused(null)).not.toContain('.spin');
+  });
+  it('caps at 30 findings plus a summary row; @extend counts as use', () => {
+    const css = Array.from({ length: 35 }, (_, i) => `.u${i}{a:b}`).join('\n') + '\n.ext{a:b}\n.%base{a:b}\n.z{@extend .ext;}';
+    p = tmpProject({ 'package.json': '{}', 'src/s.scss': css });
+    const r = scan(null); const f = r.findings.filter((x) => x.rule === 'unused-class');
+    expect(f).toHaveLength(31); expect(f[30].detail).toMatch(/\+\d+ more/); expect(f[0].interpret).toMatch(/confirm before deleting/);
+    expect(f.map((x) => x.detail).join()).not.toMatch(/\.ext:/);
+  });
+  it('reference beyond the 64 KiB read limit: not reported as plain unused (flagged incomplete)', () => {
+    p = tmpProject({ 'package.json': '{}', 'src/a.css': '.far-away{a:b}', 'src/big.js': `${'/* pad */\n'.repeat(8000)}el.classList.add('far-away');` });
+    const f = scan(null).findings.filter((x) => x.rule === 'unused-class');
+    expect(f).toHaveLength(1); expect(f[0].limited).toBe(true); expect(f[0].detail).toMatch(/INCOMPLETE/); expect(f[0].detail).toMatch(/no reference found in scanned files \(\d+ files, limits: 400 files \/ 64 KiB each\)/);
+  });
+  it('detail states scope of the evidence when fully scanned', () => {
+    p = tmpProject({ 'package.json': '{}', 'src/a.css': '.gone{a:b}', 'index.html': '<p></p>' });
+    const f = scan(null).findings.find((x) => x.rule === 'unused-class');
+    expect(f.detail).toMatch(/no reference found in scanned files \(1 files/); expect(f.detail).not.toMatch(/INCOMPLETE/); expect(f.limited).toBeUndefined();
+  });
+});
+

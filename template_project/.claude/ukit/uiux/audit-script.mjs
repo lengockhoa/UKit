@@ -103,10 +103,12 @@ export function auditInPage(opts) {
 
 /** In-page perf observers; installed with Page.addScriptToEvaluateOnNewDocument so every navigation starts fresh. */
 export function perfObserverSource() {
-  return `(() => { const P = window.__ukitPerf = { lcp: null, cls: null, longTasks: null, supported: {} };
-    const obs = (type, fn) => { try { if (!(PerformanceObserver.supportedEntryTypes || []).includes(type)) return false; new PerformanceObserver((l) => l.getEntries().forEach(fn)).observe({ type, buffered: true }); return true; } catch (e) { return false; } };
+  return `(() => { const P = window.__ukitPerf = { lcp: null, cls: null, longTasks: null, inp: null, supported: {} };
+    const obs = (type, fn, extra) => { try { if (!(PerformanceObserver.supportedEntryTypes || []).includes(type)) return false; new PerformanceObserver((l) => l.getEntries().forEach(fn)).observe(Object.assign({ type, buffered: true }, extra || {})); return true; } catch (e) { return false; } };
+    const inp = (e) => { if (e.interactionId > 0) P.inp = Math.max(P.inp || 0, e.duration); };
     if (obs('largest-contentful-paint', (e) => { P.lcp = e.startTime; })) P.supported.lcp = true;
     if (obs('layout-shift', (e) => { if (!e.hadRecentInput) P.cls = (P.cls || 0) + e.value; })) { P.supported.cls = true; P.cls = P.cls || 0; }
+    const evOk = obs('event', inp, { durationThreshold: 16 }); const fiOk = obs('first-input', inp); if (evOk || fiOk) P.supported.inp = true;
     if (obs('longtask', () => { P.longTasks = (P.longTasks || 0) + 1; })) { P.supported.longtask = true; P.longTasks = P.longTasks || 0; }
   })();`;
 }

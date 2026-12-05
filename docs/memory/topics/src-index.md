@@ -1,5 +1,5 @@
 # Topic: src/index
-<!-- ukit-topic dir=src/index fingerprint=2a78231ac83dea5621d14a9cf01b0f495af9a35a files=24 -->
+<!-- ukit-topic dir=src/index fingerprint=59d8f48daa6e559524cf93104d0355f2f30c07fd files=24 -->
 
 Generated skeleton for `src/index` (24 files, built 2026-12-05). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -32,7 +32,7 @@ Generated skeleton for `src/index` (24 files, built 2026-12-05). Facts below com
 - `src/index/buildIndex.js` used by `scripts/bench/outline-savings.mjs`, `scripts/bench/v3-ceremony.mjs`, `scripts/index/build-index.mjs` (+2)
 - `src/index/verificationMap.js` used by `src/cli/commands/doctor.js`, `tests/consistency/receiptSatisfactionParity.test.js`, `tests/consistency/verificationMapParity.test.js` (+2)
 - `src/index/queryIndex.js` used by `scripts/bench/embed-retrieval-eval.mjs`, `scripts/bench/outline-savings.mjs`, `scripts/index/query-index.mjs` (+2)
-- `src/index/fixLoopEscalation.js` used by `scripts/bench/decision-prompt-eval.mjs`, `tests/core/runtimeConfig.test.js`, `tests/decision/integrationP1.test.js` (+1)
+- `src/index/fixLoopEscalation.js` used by `tests/core/runtimeConfig.test.js`, `tests/decision/integrationP1.test.js`, `tests/index/playbookRuntimeForensics.test.js` (+1)
 - `src/index/languageTools.js` used by `tests/hooks/progressQuestionRouting.test.js`, `tests/index/queryVocabularyExpansion.test.js`
 
 ## Mirrors and tests

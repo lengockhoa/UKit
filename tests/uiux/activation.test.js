@@ -86,6 +86,26 @@ describe('uiux route-catalog entry', () => {
     expect(r.activeSkills.map((s) => s.id)).not.toContain('uiux');
   });
 
+  // 3.9.1 host-run regression: an explicit opt-out of UI work must not route uiux (real claude -p NEG run).
+  it.each([
+    'Add a small Node script scripts/check-env.mjs that reads .env.example and prints which keys are missing from process.env; no UI changes.',
+    'Fix the export job, backend only, do not touch the UI',
+    'sua loi gui email, khong doi giao dien',
+  ])('explicit UI opt-out does not route uiux: %s', async (p) => {
+    await skill('uiux'); await skill('backend-api'); await skill('debugging-toolkit');
+    const r = await deriveTaskRoute({ rootDir: tmp, promptText: p, commandNamespace: '.codex' });
+    expect(r.activeSkills.map((s) => s.id)).not.toContain('uiux');
+  });
+
+  it.each([
+    'Redesign the settings page layout; no backend changes',
+    'Polish the dashboard visuals, no UI library additions — keep the responsive layout',
+  ])('opt-out of something else keeps uiux: %s', async (p) => {
+    await skill('uiux'); await skill('backend-api'); await skill('debugging-toolkit');
+    const r = await deriveTaskRoute({ rootDir: tmp, promptText: p, commandNamespace: '.codex' });
+    expect(r.activeSkills.map((s) => s.id)).toContain('uiux');
+  });
+
   it.each(['src/components/Table.vue', 'app/routes/settings.tsx', 'styles/main.scss', 'tailwind.config.ts', 'src/ui/Button.stories.tsx', 'DESIGN.md'])(
     'UI file fires: %s', (f) => expect(fires('file', f)).toBe(true));
 
