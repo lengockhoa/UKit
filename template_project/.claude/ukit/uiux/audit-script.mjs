@@ -51,10 +51,11 @@ export function auditInPage(opts) {
     for (const t of [...document.querySelectorAll('table')].filter(visible).slice(0, 20)) {
       let box = t.parentElement; while (box && box !== document.body && box !== de) { const c = getComputedStyle(box); if (/(auto|scroll|hidden|clip)/.test(c.overflowX)) break; box = box.parentElement; }
       if (!box || box === document.body || box === de) continue; // page-level case is reported by horizontal-overflow
+      const scrolls = /(auto|scroll)/.test(getComputedStyle(box).overflowX);
       const tw = Math.max(t.scrollWidth, Math.round(t.getBoundingClientRect().width)), cw = box.clientWidth;
       if (tw <= cw + 4) continue;
       const cells = t.querySelectorAll('th'); const last = ((cells[cells.length - 1] || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 30);
-      add('table-overflow', 'warn', t, `table is ${tw}px wide in a ${cw}px container at ${window.innerWidth}px: ${tw - cw}px of columns${last ? ` (last: '${last}')` : ''} are off-screen; reduce column widths, move row actions into an overflow menu, or truncate long text`);
+      add('table-overflow', 'warn', t, `table is ${tw}px wide in a ${cw}px container at ${window.innerWidth}px: ${tw - cw}px of columns${last ? ` (last: '${last}')` : ''} ${scrolls ? 'are off-screen until the user scrolls horizontally' : 'are clipped and unreachable'}; reduce column widths, move row actions into an overflow menu, or truncate long text`);
     }
   }
 

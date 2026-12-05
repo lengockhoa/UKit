@@ -32,6 +32,14 @@ describe('uiux stop reminder', () => {
     expect(await uiuxStopReminder({ projectRoot: root, payload })).toBe('');
     route('task-b'); expect(await uiuxStopReminder({ projectRoot: root, payload })).not.toBe('');
   });
+  it('route state without ts: UI files dirty before the task started do not count', async () => {
+    const { root, put } = repo(); put('index.html');
+    const old = new Date(Date.now() - 60000); fs.utimesSync(path.join(root, 'index.html'), old, old);
+    put('.ukit/storage/cache/route-state/s1.json', JSON.stringify({ sessionId: 's1', taskInstanceId: 'task-nots' }));
+    expect(await uiuxStopReminder({ projectRoot: root, payload })).toBe('');
+    put('styles/app.css'); // changed during the task
+    expect(await uiuxStopReminder({ projectRoot: root, payload })).toMatch(/app\.css/);
+  });
   it('silent when verify evidence is newer than the UI change', async () => {
     const { root, put } = repo(); put('index.html');
     const old = new Date(Date.now() - 60000); fs.utimesSync(path.join(root, 'index.html'), old, old);

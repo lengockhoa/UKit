@@ -11,9 +11,12 @@ const safe = (s) => String(s).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 120);
 function taskKey(root, sessionId) {
   if (!sessionId) return { key: null, ts: 0 };
   try {
-    const st = JSON.parse(fs.readFileSync(path.join(root, '.ukit', 'storage', 'cache', 'route-state', `${safe(sessionId)}.json`), 'utf8'));
+    const file = path.join(root, '.ukit', 'storage', 'cache', 'route-state', `${safe(sessionId)}.json`);
+    const st = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (String(st.session_id ?? st.sessionId ?? '') === String(sessionId) && typeof st.taskInstanceId === 'string' && st.taskInstanceId) {
-      return { key: st.taskInstanceId.slice(0, 120), ts: Number(st.ts) || 0 };
+      let ts = Number(st.ts) || 0;
+      if (!ts) { try { ts = fs.statSync(file).mtimeMs; } catch { /* keep 0 */ } } // no ts: route-state write time bounds the task start
+      return { key: st.taskInstanceId.slice(0, 120), ts };
     }
   } catch { /* fall back to session id */ }
   return { key: `session:${safe(sessionId)}`, ts: 0 };

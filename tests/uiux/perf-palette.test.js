@@ -46,15 +46,17 @@ describe.skipIf(!chromium)('perf + palette evidence (real chromium)', () => {
 });
 
 describe.skipIf(!chromium)('table-overflow rule (real chromium)', () => {
-  const page = (w) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>t</title></head><body><main><div style="width:1000px;overflow-x:auto"><table style="width:${w}px"><thead><tr><th style="width:${w - 100}px">Name</th><th style="width:100px">Row actions column</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table></div></main></body></html>`;
+  const page = (w, ov = 'auto') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>t</title></head><body><main><div style="width:1000px;overflow-x:${ov}"><table style="width:${w}px"><thead><tr><th style="width:${w - 100}px">Name</th><th style="width:100px">Row actions column</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table></div></main></body></html>`;
   let srv;
-  beforeAll(async () => { srv = await serveFixtures({ 'wide.html': page(1600), 'fit.html': page(900) }); });
+  beforeAll(async () => { srv = await serveFixtures({ 'wide.html': page(1600), 'fit.html': page(900), 'clip.html': page(1600, 'hidden') }); });
   afterAll(async () => { await srv.close(); });
   it('flags a table wider than its scroll container at desktop width, not a fitting one', async () => {
     p = tmpProject({ 'package.json': '{}' });
     const a = await run(p.root, ['verify', '--url', `${srv.url}/wide.html`, '--viewports', 'desktop:1440x900', '--json']);
     const f = a.json.evidence.findings.filter((x) => x.rule === 'table-overflow');
-    expect(f).toHaveLength(1); expect(f[0].detail).toMatch(/1600px wide in a 1000px container at 1440px/); expect(f[0].detail).toContain('Row actions column');
+    expect(f).toHaveLength(1); expect(f[0].detail).toMatch(/1600px wide in a 1000px container at 1440px/); expect(f[0].detail).toContain('Row actions column'); expect(f[0].detail).toMatch(/until the user scrolls horizontally/);
+    const c = await run(p.root, ['verify', '--url', `${srv.url}/clip.html`, '--viewports', 'desktop:1440x900', '--json']);
+    expect(c.json.evidence.findings.filter((x) => x.rule === 'table-overflow')[0].detail).toMatch(/clipped and unreachable/);
     const b = await run(p.root, ['verify', '--url', `${srv.url}/fit.html`, '--viewports', 'desktop:1440x900', '--json']);
     expect(b.json.evidence.findings.filter((x) => x.rule === 'table-overflow')).toHaveLength(0);
   }, 60000);
