@@ -5,8 +5,10 @@
 //! Protocol v1 operations:
 //! - `discover`: enumerate project files (git ls-files, falling back to a
 //!   bounded contained walk), stat them, and content-hash them in parallel.
+//! - `hash`: content-hash an explicit list of files under a root (one batch).
 
 pub mod discover;
+pub mod hash;
 pub mod protocol;
 
 pub use protocol::{handle_request, PROTOCOL_VERSION};

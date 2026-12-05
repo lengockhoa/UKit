@@ -4,6 +4,7 @@ All notable changes to UKit are documented here.
 
 ## Unreleased
 
+- **Native `hash` capability (protocol v1 unchanged).** `ukit-native` can content-hash an explicit file list under a root in one request (`size`, `mtimeMs`, `sha256|null`, per-file `reason`; traversal and root-escaping symlinks refused). Index builds use one batch in full discovery, incremental updates and style files when the binary reports `hash`; any failure or older binary falls back to the streamed JS `hashFileContent`, which remains the reference. New `scripts/native/bench-hash.mjs`, darwin-arm64 prebuild rebuilt.
 - **Native prebuilds (not stable v4).** `prebuilds/<key>/ukit-native[.exe]` + `manifest.json` + `SHA256SUMS` ship in the npm package for 8 targets (darwin arm64/x64, linux x64/arm64 gnu and musl, win32 x64/arm64); `ukit install`/`update` copy only the host binary and a generated manifest into `.claude/ukit/native/`, skipping with a diagnostic (JS fallback) when absent or failing its checksum. Manual-only `native-prebuilds` workflow, `scripts/native/collect-prebuilds.mjs`, `scripts/native/bench-discover.mjs`. Only darwin-arm64 is built so far; see `docs/release/v4-native-prebuilds.md`.
 
 ## 4.0.0-rc.1 - 2026-12-06

@@ -41,6 +41,15 @@ The release binary (opt-level 3, fat LTO, strip, panic=abort) is about 0.6 MB on
 ## Verification
 - `tests/native/*` (install mapping, checksum, fallback reasons, collect script, pack contents, workflow trigger, pipeline, native/JS discovery parity when the local binary exists).
 - Benchmark: `node scripts/native/bench-discover.mjs` (this repo, 2750 files, darwin-arm64, 5 runs median after warm-up: JS 95.2 ms, native 59.5 ms, 1.6x).
+- Benchmark: `node scripts/native/bench-hash.mjs` (this repo, 2980 files, darwin-arm64, 5 runs median after warm-up: JS 56.4 ms, native 39.4 ms, 1.43x, 0 digest mismatches). Gains are modest because the JS reference is already I/O bound; the value is one process instead of per-file streams.
+
+## Capabilities
+
+The handshake lists `capabilities`; protocol stays v1 and a capability is only used when the binary reports it (an older binary without it silently takes the JS path).
+
+- `discover` - enumerate, stat, contain and hash a project root in one request.
+- `hash` - `{op:'hash', root, files:[relpath], maxBytes}` returns per file `{path, size, mtimeMs, sha256|null, reason?}` in request order. Reasons: `too-large`, `missing`, `not-file`, `symlink-escape`, `unreadable`, `invalid-path` (absolute, `..`, empty, NUL or backslash paths are rejected, never read). Limits: 50,000 files per request, `maxBytes` capped at 64 MiB. Digests are streamed SHA-256 hex, identical to JS `hashFileContent`.
+  Index builds (`index-core.mjs` and its twin `src/index/buildIndex.js`) send one `hash` batch for full discovery fallback, incremental hint upserts and style files. Only digests and `too-large` are trusted from native; every other reason (and any failure, timeout, malformed answer) is re-decided by the JS `hashFileContent`, which stays the single reference for edge cases.
 
 ## Not verified
 The workflow has never run. Non-darwin-arm64 binaries, musl detection on a real Alpine host, Windows behavior and the glibc floor are untested. Windows `chmod` is a no-op.

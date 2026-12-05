@@ -232,7 +232,7 @@ fn run_git(root: &Path, args: &[&str], budget: &Budget) -> Option<Vec<u8>> {
     }
 }
 
-fn is_contained(root_real: &Path, real: &Path) -> bool {
+pub(crate) fn is_contained(root_real: &Path, real: &Path) -> bool {
     real != root_real && real.starts_with(root_real)
 }
 
@@ -351,7 +351,7 @@ fn stat_one(root: &Path, root_real: &Path, rel: &str, hash: bool, max_hash_bytes
     Some(Entry { rel: rel.to_string(), mtime_ms, size, sha256 })
 }
 
-fn hash_file(path: &Path) -> Option<String> {
+pub(crate) fn hash_file(path: &Path) -> Option<String> {
     let mut file = fs::File::open(path).ok()?;
     let mut hasher = Sha256::new();
     let mut buf = [0u8; 64 * 1024];

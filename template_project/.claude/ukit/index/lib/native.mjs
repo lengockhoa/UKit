@@ -36,8 +36,10 @@ let resolvedCacheKey = null;
 // of the process so a broken artifact costs one failed spawn, not one per call.
 let processDisabledReason = null;
 let lastStatus = null;
+let capabilitiesCache = null;
 
 export function resetNativeBackendCache() {
+  capabilitiesCache = null;
   resolvedCache = null;
   resolvedCacheKey = null;
   processDisabledReason = null;
@@ -129,7 +131,7 @@ export function runNativeOp(op, payload, { timeoutMs = 30_000, signal = null, en
       clearTimeout(timer);
       signal?.removeEventListener?.('abort', onAbort);
       const ms = Date.now() - startedAt;
-      if (!result.ok && !['timeout', 'aborted'].includes(result.reason) && !['bad-request', 'root-unavailable'].includes(result.reason)) {
+      if (!result.ok && !['timeout', 'aborted'].includes(result.reason) && !['bad-request', 'root-unavailable', 'unknown-op'].includes(result.reason)) {
         processDisabledReason = result.reason;
       }
       lastStatus = result.ok
@@ -193,4 +195,50 @@ export function runNativeOp(op, payload, { timeoutMs = 30_000, signal = null, en
     child.stdin.on('error', () => { /* surfaced through close/error */ });
     child.stdin.end(JSON.stringify({ op, protocol: NATIVE_PROTOCOL_VERSION, ...payload }));
   });
+}
+
+/**
+ * Capabilities the resolved backend reports in its handshake (cached per
+ * resolved backend; one spawn). Empty list when unusable, so an older binary
+ * that predates an op is never sent it.
+ */
+export async function getNativeCapabilities(options = {}) {
+  const backend = resolveNativeBackend(options);
+  if (!backend.ok) return [];
+  if (capabilitiesCache?.bin === backend.bin) return capabilitiesCache.list;
+  const previous = lastStatus;
+  const result = await runNativeOp('handshake', {}, { timeoutMs: 5_000, ...options });
+  lastStatus = previous ?? lastStatus;
+  const list = result.ok && Array.isArray(result.value?.capabilities) ? result.value.capabilities.map(String) : [];
+  if (result.ok) capabilitiesCache = { bin: backend.bin, list };
+  return list;
+}
+
+/**
+ * Hash many files in ONE native request. Resolves a Map of root-relative
+ * posix path -> sha256 hex | null for every file whose native answer is
+ * authoritative (a digest, or 'too-large' which the JS reference also maps to
+ * null). Files with any other reason (missing, not-file, symlink-escape,
+ * unreadable, invalid-path) are left out so the caller's JS reference
+ * (`hashFileContent`) decides them — one definition of the edge cases.
+ * Resolves null when the backend/capability is unavailable or the call fails.
+ */
+export async function nativeHashFiles(root, relPaths, { maxBytes, timeoutMs = 30_000, signal = null, env = process.env, nativeDir = DEFAULT_NATIVE_DIR } = {}) {
+  if (!Array.isArray(relPaths) || relPaths.length === 0) return null;
+  const options = { env, nativeDir };
+  try {
+    if (!(await getNativeCapabilities(options)).includes('hash')) return null;
+    const result = await runNativeOp('hash', { root, files: relPaths, maxBytes }, { timeoutMs, signal, ...options });
+    const files = result.ok ? result.value?.files : null;
+    if (!Array.isArray(files) || files.length !== relPaths.length) return null;
+    const out = new Map();
+    files.forEach((file, i) => {
+      if (file?.path !== relPaths[i]) return;
+      if (typeof file.sha256 === 'string' && /^[0-9a-f]{64}$/.test(file.sha256)) out.set(file.path, file.sha256);
+      else if (file.reason === 'too-large') out.set(file.path, null);
+    });
+    return out;
+  } catch {
+    return null;
+  }
 }

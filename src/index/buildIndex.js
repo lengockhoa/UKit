@@ -15,7 +15,7 @@ import { importsNeedAliasContext, loadImportAliasContextState, resolveImportSpec
 import { ensureEditGraph } from '../../template_project/.claude/ukit/index/edit-graph.mjs';
 import { MIRROR_PAIRS } from './impactCatalog.js';
 import { clearIndexArtifactCache } from './queryIndex.js';
-import { runNativeOp } from '../../template_project/.claude/ukit/index/lib/native.mjs';
+import { nativeHashFiles, runNativeOp } from '../../template_project/.claude/ukit/index/lib/native.mjs';
 import { clearRelatedTestArtifactCache } from './relatedTests.js';
 
 // One wall-clock ceiling for the WHOLE discovery phase: both `git ls-files`
@@ -767,6 +767,7 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
   const removals = new Set();
   const styleUpserts = new Set();
   const styleRemovals = new Set();
+  const pendingHash = [];
 
   let rootRealPath = null;
   try {
@@ -833,13 +834,23 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
         ext,
         mtimeMs: Math.floor(stat.mtimeMs),
         size: stat.size,
-        sha256: await hashFileContent(absolutePath, stat.size),
+        sha256: null, // filled by the batch hash below
       });
+      pendingHash.push(relativePath);
     } else if (STYLE_EXTENSIONS.has(ext)) {
       styleUpserts.add(relativePath);
     }
     // Any other extension is never discovered, so a full rebuild would ignore
     // it too — the hint is a safe no-op.
+  }
+
+  // One native batch when available; any miss falls to the JS reference.
+  const nativeHashes = await nativeHashFiles(rootDir, pendingHash, { maxBytes: MAX_CONTENT_HASH_BYTES });
+  for (const relativePath of pendingHash) {
+    const record = upserts.get(relativePath);
+    record.sha256 = nativeHashes?.has(relativePath)
+      ? nativeHashes.get(relativePath)
+      : await hashFileContent(path.join(rootDir, relativePath), record.size);
   }
 
   return { upserts, removals, styleUpserts, styleRemovals };
@@ -971,14 +982,18 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
       styleListChanged = true;
     }
   }
-  const styleEntries = (await mapLimit([...styleSet].sort((a, b) => a.localeCompare(b)), INDEX_IO_CONCURRENCY, async (stylePath) => {
+  const sortedStylePaths = [...styleSet].sort((a, b) => a.localeCompare(b));
+  const nativeStyleHashes = await nativeHashFiles(absoluteRoot, sortedStylePaths, { maxBytes: MAX_CONTENT_HASH_BYTES });
+  const styleEntries = (await mapLimit(sortedStylePaths, INDEX_IO_CONCURRENCY, async (stylePath) => {
     try {
       const stat = await fs.stat(path.join(absoluteRoot, stylePath));
       return {
         absolutePath: path.join(absoluteRoot, stylePath),
         mtimeMs: Math.floor(stat.mtimeMs),
         size: stat.size,
-        sha256: await hashFileContent(path.join(absoluteRoot, stylePath), stat.size),
+        sha256: nativeStyleHashes?.has(stylePath)
+          ? nativeStyleHashes.get(stylePath)
+          : await hashFileContent(path.join(absoluteRoot, stylePath), stat.size),
       };
     } catch (error) {
       if (error?.code === 'ENOENT') {
@@ -2609,10 +2624,21 @@ export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs 
     return nativeFiles;
   }
   const files = (await collectGitTrackedFiles(rootDir, budget)) ?? (await collectFiles([rootDir], budget));
-  return mapLimit(files, INDEX_IO_CONCURRENCY, async (entry) => ({
-    ...entry,
-    sha256: await hashFileContent(entry.absolutePath, entry.size, budget),
-  }), budget.signal, 'hash');
+  // Hash in one native batch when the backend reports `hash`; any file it does
+  // not answer authoritatively (or any failure) uses the streamed JS reference.
+  const relOf = (entry) => path.relative(rootDir, entry.absolutePath).split(path.sep).join('/');
+  const nativeHashes = await nativeHashFiles(path.resolve(rootDir), files.map(relOf), {
+    maxBytes: MAX_CONTENT_HASH_BYTES,
+    timeoutMs: Math.max(1, Math.ceil(remainingDiscoveryMs(budget))),
+    signal: budget.signal,
+  });
+  return mapLimit(files, INDEX_IO_CONCURRENCY, async (entry) => {
+    const rel = relOf(entry);
+    return {
+      ...entry,
+      sha256: nativeHashes?.has(rel) ? nativeHashes.get(rel) : await hashFileContent(entry.absolutePath, entry.size, budget),
+    };
+  }, budget.signal, 'hash');
 }
 
 async function discoverWithNativeBackend(rootDir, budget) {
