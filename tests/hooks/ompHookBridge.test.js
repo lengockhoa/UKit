@@ -385,7 +385,7 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
     expect(result.block).toBe(false);
     expect(result.context.join('\n')).toContain('unmapped mutation-capable tool "nonesuch" was normalized to Edit');
     // The guard chain must actually run for the normalized mutation.
-    expect(result.invoked).toContain('protect-files.sh');
+    expect(result.invoked).toContain('protect-files.mjs');
   });
 
   it('an unmapped read-only-looking tool remains fail-open', async () => {
@@ -404,9 +404,9 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
 // --- Case 5: failure propagation, both directions ---------------------------
 
 describe('case 5: gate class fails closed, advisory class fails open', () => {
-  it('a gate script (protect-files.sh) exiting 1 blocks with a "failing closed" reason', async () => {
+  it('a gate script (protect-files.mjs) exiting 1 blocks with a "failing closed" reason', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    const stub = { 'protect-files.sh': { code: 1 } };
+    const stub = { 'protect-files.mjs': { code: 1 } };
     const { pi } = makeFakePi(stub);
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(true);
@@ -424,7 +424,7 @@ describe('case 5: gate class fails closed, advisory class fails open', () => {
 
   it('a pi.exec that throws for a gate script blocks', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    const stub = { 'protect-files.sh': { throws: new Error('boom') } };
+    const stub = { 'protect-files.mjs': { throws: new Error('boom') } };
     const { pi } = makeFakePi(stub);
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(true);
@@ -614,7 +614,7 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
 
   it('treats a killed gate process as a timeout (fail-open with warning), not a verdict', async () => {
     const { pi, warnings } = makeFakePi({
-      'protect-files.sh': { code: 0, killed: true },
+      'protect-files.mjs': { code: 0, killed: true },
     });
     const result = await runToolCall(
       pi,
@@ -624,7 +624,7 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
     // A budget kill is an infrastructure event; blocking the edit froze runs while the
     // machine was slow. protect-files is not block-dangerous, so it fails open with a warning.
     expect(result.block).toBe(false);
-    expect(warnings.join('\n')).toContain('protect-files.sh exceeded its hook budget');
+    expect(warnings.join('\n')).toContain('protect-files.mjs exceeded its hook budget');
   });
 
   it('keeps a killed block-dangerous verdict closed — destructive-command protection never fails open', async () => {
@@ -1065,6 +1065,7 @@ describe('classification tables', () => {
       'context-hardcap-gate.mjs',
       'handoff-model-guard.mjs',
       'stale-spec-guard.mjs',
+      'protect-files.mjs',
     ];
     const expectedAdvisory = [
       'skill-router.sh',
@@ -2170,7 +2171,7 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
     const marker = 'PROTECT-MARKER-OVERFLOW-DUMP-should-never-surface';
     const { pi, calls, warnings } = makeFakePi({
-      'protect-files.sh': {
+      'protect-files.mjs': {
         code: 0,
         killed: true,
         failureKind: 'output-overflow',
@@ -2180,14 +2181,14 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     // Overflow of a fail-closed gate means no verdict was produced: fail closed.
     expect(result.block).toBe(true);
-    expect(result.reason).toContain('protect-files.sh');
+    expect(result.reason).toContain('protect-files.mjs');
     expect(result.reason).toContain('overflow');
     const surfaced = [result.reason, ...(result.context || []), ...warnings].join('\n');
     // Redacted: the overflowed child's output content must not surface anywhere.
     expect(surfaced).not.toContain(marker);
     expect(surfaced).not.toContain('xxxxx');
     // The chain short-circuits at the overflowed gate (the fail-open sol-review gate runs first).
-    expect(calls).toEqual(['sol-review-gate.mjs', 'security-batch-guard.mjs', 'protect-files.sh']);
+    expect(calls).toEqual(['sol-review-gate.mjs', 'security-batch-guard.mjs', 'protect-files.mjs']);
   });
 
   it('happy: a normal six-hook chain preserves order and decisions under the taxonomy', async () => {

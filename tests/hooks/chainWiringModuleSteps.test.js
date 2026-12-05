@@ -57,7 +57,7 @@ const EXPECTED = {
   'PreToolUse/Edit|Write': [
     ['sol-review-gate.mjs', 8],
     ['security-batch-guard.mjs', 8],
-    ['protect-files.sh', 8],
+    ['protect-files.mjs', 8],
     ['stale-spec-guard.mjs', 11],
     ['pre-edit-backup.mjs', 8],
     ['skill-router.sh', 20],

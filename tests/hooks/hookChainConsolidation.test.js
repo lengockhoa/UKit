@@ -225,7 +225,7 @@ describe('settings.json consolidation', () => {
     const preEdit = settings.hooks.PreToolUse.find((g) => g.matcher === 'Edit|Write');
     const cmd = preEdit.hooks[0].command;
     expect(cmd).toContain('skill-router.sh":20');
-    expect(cmd).toContain('protect-files.sh":8');
+    expect(cmd).toContain('protect-files.mjs":8');
   });
 
   it('installed .claude/settings.json hooks match the rendered template', () => {

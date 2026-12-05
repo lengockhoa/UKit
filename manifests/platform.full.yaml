@@ -1334,6 +1334,7 @@ items:
       - hook-protect-files
       - hook-stale-spec-guard
       - hook-pre-edit-backup
+      - hook-protect-files-module
       - hook-stale-spec-guard-module
       - hook-pre-edit-backup-module
       - hook-post-edit-verify
@@ -1396,6 +1397,18 @@ items:
     targetPath: .claude/hooks/pre-edit-backup.sh
     requires:
       - ukit-index-pre-edit-backup-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-protect-files-module
+    type: hook
+    sourceTemplate: .claude/hooks/protect-files.mjs
+    targetPath: .claude/hooks/protect-files.mjs
+    requires:
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

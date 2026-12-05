@@ -45,6 +45,7 @@ const FAIL_CLOSED_SCRIPTS = new Set([
   'context-hardcap-gate.mjs',
   'handoff-model-guard.mjs',
   'stale-spec-guard.mjs',
+  'protect-files.mjs',
 ]);
 
 const MAX_BUFFER_BYTES = 2 * 1024 * 1024;

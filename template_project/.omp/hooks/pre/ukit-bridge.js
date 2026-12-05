@@ -52,7 +52,7 @@ export const HOOK_EVENT_MAP = {
     'Edit|Write': [
       'sol-review-gate.mjs',
       'security-batch-guard.mjs',
-      'protect-files.sh',
+      'protect-files.mjs',
       'stale-spec-guard.mjs',
       'pre-edit-backup.mjs',
       'skill-router.sh',
@@ -172,6 +172,7 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
   'sensitive-data-guard.mjs',
   'security-batch-guard.mjs',
   'stale-spec-guard.mjs',
+  'protect-files.mjs',
 ]);
 
 export const ADVISORY_SCRIPTS = new Set([

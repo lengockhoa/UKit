@@ -24,6 +24,7 @@ const SCRIPT_TIMEOUTS = {
   'handoff-model-guard.mjs': 8,
   'context-hardcap-gate.mjs': 8,
   'stale-spec-guard.mjs': 11,
+  'protect-files.mjs': 8,
   'pre-edit-backup.mjs': 8,
   'compress-output.sh': 12,
   'compress-output.mjs': 12, // in-proc PostToolUse Bash step (v4 M6 consolidated JS path)
