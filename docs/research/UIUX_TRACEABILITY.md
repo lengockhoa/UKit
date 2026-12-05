@@ -76,7 +76,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0
 | P1-§16 | Tests + acceptance | `tests/uiux/*` (11 files) | CI | 232/232 pass | V | The full suite was not run in this review |
 | P1-§17.1 | Remove obsolete frontend-design on update | `pruneObsoleteManagedPaths`, `AUTO_PRUNE_OBSOLETE_PREFIXES` (`src/core/runInstallPipeline.js:25`) | `ukit update` | None specific | IbNV | Add an install-pipeline test: old `frontend-design` dir pruned on update |
 | P1-§17.2 | Clean stale references | — | — | grep | PART | Leftovers: `docs/_baseline/skill-wordcounts.txt:14`, `docs/pstack/c82/GAP_ANALYSIS.md:147`, test names "premium frontend design" (3 files), stale dogfood `.claude/skills/uiux/SKILL.md` |
-| P1-§17.3 | Document the canonical architecture | `R/PROVENANCE.md`; research docs | — | Doc | PART | No uiux entry in `CHANGELOG.md`, `docs/CODE_MAP.md`, `docs/STATUS.md`, `docs/WORKLOG.md` |
+| P1-§17.3 | Document the canonical architecture | `R/PROVENANCE.md`; research docs; `docs/UIUX_DESIGN_INTELLIGENCE.md` | — | Doc | VERIFIED | Added in 3.9.0: CHANGELOG, CODE_MAP, STATUS, WORKLOG entries |
 | P1-§18 | Release: version bump + npm publish same cycle | — | — | `npm view` = 3.8.3; candidate 3.9.0 not published | MISS | Owner release cycle pending (another session owns 3.8.3) |
 | P1-§19 | Final deliverable report | — | — | — | MISS | Due after release |
 
@@ -238,7 +238,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0
 21. P1-§14.2: no test asserts "no network". **IbNV**
 
 **P3 — docs and hygiene**
-22. P1-§17.3: no uiux entry in CHANGELOG, CODE_MAP, STATUS, WORKLOG. **PART**
+22. P1-§17.3: CHANGELOG, CODE_MAP, STATUS, WORKLOG entries added for 3.9.0. **VERIFIED**
 23. P1-§17.2 / A3 / A4: stale dogfood copy and leftover names. **PART**
 24. P1-§3: Medium article unverified (403). **IbNV**
 25. P1-§6.1–2: command markdown not driven end-to-end. **IbNV**
