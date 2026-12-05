@@ -1,6 +1,6 @@
 # UI/UX Capability — Requirement Traceability Matrix
 
-Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0) built on 3.8.3.
+Date 2026-12-05 · Worktree `UKit-uiux` · Released 3.9.0 (npm latest, tag v3.9.0) built on 3.8.3.
 
 **Sources:** P1 = Phase 1 brief (Permanent UI/UX Design Intelligence Upgrade) · P2 = Phase 2 (Design Engineering, CSS, Reference Intelligence, Reuse) · P3 = Phase 3 (Craftsmanship, Taste, Adaptive Research) · F = Final Review/Consolidation/Release brief. `§n` = section number in that brief.
 
@@ -77,7 +77,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0
 | P1-§17.1 | Remove obsolete frontend-design on update | `pruneObsoleteManagedPaths`, `AUTO_PRUNE_OBSOLETE_PREFIXES` (`src/core/runInstallPipeline.js:25`) | `ukit update` | None specific | IbNV | Add an install-pipeline test: old `frontend-design` dir pruned on update |
 | P1-§17.2 | Clean stale references | — | — | grep | PART | Leftovers: `docs/_baseline/skill-wordcounts.txt:14`, `docs/pstack/c82/GAP_ANALYSIS.md:147`, test names "premium frontend design" (3 files), stale dogfood `.claude/skills/uiux/SKILL.md` |
 | P1-§17.3 | Document the canonical architecture | `R/PROVENANCE.md`; research docs; `docs/UIUX_DESIGN_INTELLIGENCE.md` | — | Doc | VERIFIED | Added in 3.9.0: CHANGELOG, CODE_MAP, STATUS, WORKLOG entries |
-| P1-§18 | Release: version bump + npm publish same cycle | — | — | `npm view` = 3.8.3; candidate 3.9.0 not published | MISS | Owner release cycle pending (another session owns 3.8.3) |
+| P1-§18 | Release: version bump + npm publish same cycle | `package.json` 3.9.0 | — | npm 3.9.0 published 2026-12-05; dist-tag latest=3.9.0; gitHead a5ec3a9a = tag v3.9.0; integrity sha512-6k/dGKvv…eTarMg== matches dry-run; `verify-release --post-publish` PASS | VERIFIED | — |
 | P1-§19 | Final deliverable report | — | — | — | MISS | Due after release |
 
 ## Phase 2 — Design Engineering, CSS, Reference Intelligence, Reuse
@@ -108,7 +108,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0
 | P2-§18.1 | Permanent integration: manifest, mirrors, instructions | `manifests/platform.full.yaml`; trigger line in `T/../CLAUDE.md`, `AGENTS.md`, `instructions/core.md` | Install | activation "replaces frontend-design and is mirrored" | V | — |
 | P2-§18.2 | Packaged artifact stays lean | uiux ~305,620 B / 835 files (3.9.0 measurement) | pack | `tests/integration/packageArtifact.test.js:336` comment | IbNV | Not run in this review; no uiux-specific assertion |
 | P2-§19 | Practical evaluation | `docs/research/UIUX_EVAL.md` | — | A/B n=1, 5 wins / 2 ties / 0 losses | PART | n=1, self-built judge; rerun with n≥3 |
-| P2-§20 | Completion + npm release | — | — | Not published | MISS | Release cycle pending |
+| P2-§20 | Completion + npm release | 3.9.0 | — | npm 3.9.0 published 2026-12-05; dist-tag latest=3.9.0; gitHead a5ec3a9a = tag v3.9.0; integrity sha512-6k/dGKvv…eTarMg== matches dry-run; `verify-release --post-publish` PASS | VERIFIED | — |
 
 ## Phase 3 — Craftsmanship, Taste, Adaptive Research
 
@@ -137,7 +137,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0
 | P3-§16 | Continuous learning without context bloat | Research log + DESIGN.md decisions; load-by-phase | Routed | research-route + context-memory tests | V | — |
 | P3-§17 | Automatic development behaviour | Router + `firstSteps` + edit-hint | Prompt/edit | activation tests; host runs | PART | Skill-following PART (P1-§7.7) |
 | P3-§18 | Prevent process/architecture regressions | Single skill + helper; mirror test | — | activation "replaces frontend-design and is mirrored" | PART | `frontend` pack skill overlap; triplicated yield logic |
-| P3-§19 | Acceptance & release | — | — | Not released | MISS | Release pending |
+| P3-§19 | Acceptance & release | 3.9.0 | — | npm 3.9.0 published 2026-12-05; dist-tag latest=3.9.0; gitHead a5ec3a9a = tag v3.9.0; integrity sha512-6k/dGKvv…eTarMg== matches dry-run; `verify-release --post-publish` PASS; GitHub Release v3.9.0 | VERIFIED | — |
 
 ## Final Review (F)
 
@@ -168,8 +168,8 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0
 | F-§20 | Lean code, final consolidation | — | — | grep | PART | See Architecture check |
 | F-§21 | Remediate findings | [N1], [N2] | — | clipped-text fixed (verify test); rule added | PART | RIP items closed except advisory verification |
 | F-§22 | Testing strategy (batched full suite) | `test-batches.mjs`; `scripts/release/verify-release.mjs` | — | `yarn release:verify` on main @19c3810a: consistency 95 files/1263 pass, artifact smoke, doc contracts, handoff lane, core suite 4/4 batches, pack dry-run — "All release checks passed" (exit 0, 878 s) | VERIFIED | First two gate runs failed on stale gitignored live mirrors (root CLAUDE/AGENTS render, `.claude/` copies) — synced, not weakened |
-| F-§23.1 | npm publish candidate | — | — | `npm view` = 3.8.3 (brief says 3.8.2) | MISS | Publish after full gate |
-| F-§23.2 | Consumer registry install verification (`ukit update`) | — | — | None | EXT | Requires a published package |
+| F-§23.1 | npm publish candidate | publish guard (verify PASS + independent APPROVED receipt, reviewer claude-sonnet-5-5) | — | npm 3.9.0 published 2026-12-05; dist-tag latest=3.9.0; gitHead a5ec3a9a = tag v3.9.0; integrity sha512-6k/dGKvv…eTarMg== matches dry-run; `verify-release --post-publish` PASS | VERIFIED | — |
+| F-§23.2 | Consumer registry install verification | `npm install @ngockhoale/ukit@3.9.0` from registry (no tarball/link) + `ukit install` in a fresh temp git project | UserPromptSubmit hook | `/ukit:uiux` command, uiux skill (24 refs) + helper present, `frontend-design` absent; hook routes uiux + first-steps for employee page / AI chat / Vietnamese settings screen; migration, CLI, API pagination, README prompts route no uiux | VERIFIED | `ukit update` upgrade path from 3.8.3 covered by install-pipeline tests, not re-run on a consumer |
 | F-§24 | Final acceptance criteria | — | — | — | PART | Depends on release |
 | F-§25 | Final owner report (Vietnamese) | — | — | — | MISS | After release |
 
@@ -215,8 +215,8 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0
 2. P1-§7.5 / F-§5.3: F and G now route (tests + round 2). **VERIFIED**
 3. P1-§7.6: hook injection under `claude -p` confirmed in round 2 (4/4). **VERIFIED**
 4. F-§22: `yarn release:verify` PASS on the merged main (core suite in 4 batches). **VERIFIED**
-5. P1-§18 / P2-§20 / P3-§19 / F-§23.1: version bump and npm publish not done. **MISS**
-6. F-§23.2: consumer registry install verification. **EXT** (needs a publish)
+5. P1-§18 / P2-§20 / P3-§19 / F-§23.1: 3.9.0 published, registry parity checked. **VERIFIED**
+6. F-§23.2: clean registry consumer install + hook routing probe. **VERIFIED**
 
 **P1 — quality claims not proven**
 7. F-§16 / P2-§19 / F-§9: evaluation is n=1 with a self-built judge; density regressions (A, E) and contrast 3.82:1 (C). **PART** Rerun with n≥3.
