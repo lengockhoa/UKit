@@ -85,17 +85,19 @@ async function hint(ctx, signal, commit) {
   const prev = await readJson(stateFile);
   const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   const st = prev && prev.task === task && Array.isArray(prev.seen)
-    ? { task, seen: strs(prev.seen), shownMem: strs(prev.shownMem), advised: strs(prev.advised) }
-    : { task, seen: [], shownMem: [], advised: [] };
+    ? { task, seen: strs(prev.seen), shownMem: strs(prev.shownMem), advised: strs(prev.advised), debtSeen: strs(prev.debtSeen), uiux: prev.uiux === true }
+    : { task, seen: [], shownMem: [], advised: [], debtSeen: [], uiux: false };
   const persist = async () => {
     st.seen = st.seen.slice(-MAX_SEEN);
     st.shownMem = st.shownMem.slice(-MAX_SEEN);
     st.advised = st.advised.slice(-MAX_SEEN);
+    st.debtSeen = st.debtSeen.slice(-MAX_SEEN);
     let body = JSON.stringify(st);
     while (body.length > MAX_BYTES && st.seen.length > 1) {
       st.seen.shift();
       st.shownMem.shift();
       st.advised.shift();
+      st.debtSeen.shift();
       body = JSON.stringify(st);
     }
     try {
@@ -119,16 +121,31 @@ async function hint(ctx, signal, commit) {
       return emit(advisory, p, env);
     }
   }
-  if (st.seen.includes(rel)) return NONE;
+  // 3.9.0: safety net for UI work the prompt did not announce — the first edit of a UI file in a task
+  // whose route did not load `uiux` gets one advisory line (plan/file evidence, not keywords).
+  const uiuxLine = st.uiux ? '' : await uiuxAdvisory(projectRoot, rel, route);
+  if (uiuxLine && !signal.aborted) {
+    commit.on = true;
+    st.uiux = true;
+  }
+  // Per-file debt line (fires whether or not uiux was routed), once per file per task.
+  const debtLine = st.debtSeen.includes(rel) || signal.aborted ? '' : await debtAdvisory(projectRoot, rel, signal);
+  if (debtLine && !signal.aborted) { commit.on = true; st.debtSeen.push(rel); }
+  const pre = [uiuxLine, debtLine].filter(Boolean).join('\n');
+  if (st.seen.includes(rel)) { if (pre) { await persist(); return emit(pre, p, env); } return NONE; }
 
   const lanes = await import('../ukit/runtime/memory-lanes.mjs');
   const out = await lanes.editHintFor({
     projectRoot, target: rel, config: config ?? {}, signal, memoryBudgetMs: MEMORY_MS,
     exclude: { paths: st.seen, memoryIds: st.shownMem },
   });
-  if (signal.aborted) return NONE;
+  if (signal.aborted && !commit.on) return NONE;
   // Memory missed its budget and there is no graph text: not "nothing to say", retry next edit.
-  if (out?.memoryMissed && !out.text) return NONE;
+  if (out?.memoryMissed && !out.text) {
+    if (!pre) return NONE;
+    await persist();
+    return emit(pre, p, env);
+  }
 
   // Commit point: once state is being marked, finish and emit (a few ms of fs) so a
   // deadline firing mid-write can never mark the file seen without delivering the hint.
@@ -137,13 +154,55 @@ async function hint(ctx, signal, commit) {
   st.shownMem.push(...(out?.memoryIds || []));
   await persist();
 
-  const text = typeof out?.text === 'string' ? out.text.trim() : '';
-  if (!text) return NONE;
-  const omp = p.ukit_harness === 'omp' || env.UKIT_HARNESS === 'omp';
-  const stdout = omp
-    ? `${text}\n`
-    : `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } })}\n`;
-  return { code: 0, stdout, stderr: '' };
+  const text = [pre, typeof out?.text === 'string' ? out.text.trim() : ''].filter(Boolean).join('\n');
+  return emit(text, p, env);
+}
+
+// One advisory line when `rel` is a UI file (route-catalog `uiux` file signal — single source of truth),
+// the uiux skill is installed, and the active route did not already load it. '' otherwise.
+async function uiuxAdvisory(projectRoot, rel, route) {
+  try {
+    const active = Array.isArray(route?.activeSkills) ? route.activeSkills : [];
+    if (active.some((s) => (s?.id ?? s) === 'uiux')) return '';
+    const { ROUTE_CATALOG } = await import('../ukit/index/route-catalog.mjs');
+    const sig = ROUTE_CATALOG.find((e) => e.id === 'uiux')?.signals.find((g) => g.type === 'file');
+    if (!sig) return '';
+    sig.regex.lastIndex = 0;
+    if (!sig.regex.test(rel)) return '';
+    await fsp.access(path.join(projectRoot, '.claude/skills/uiux/SKILL.md'));
+    return `[ukit uiux] ${rel} is user-facing UI: apply .claude/skills/uiux/SKILL.md — run \`node .claude/ukit/uiux/uiux.mjs route "<goal>" --files ${rel}\`, reuse existing components/tokens, verify in a browser before claiming done.`;
+  } catch {
+    return '';
+  }
+}
+
+// File-local UI debt line for an edited UI file (uiux skill installed). '' when clean/backend/any failure.
+async function debtAdvisory(projectRoot, rel, signal) {
+  try {
+    const { ROUTE_CATALOG } = await import('../ukit/index/route-catalog.mjs');
+    const sig = ROUTE_CATALOG.find((e) => e.id === 'uiux')?.signals.find((g) => g.type === 'file');
+    if (!sig) return '';
+    sig.regex.lastIndex = 0;
+    if (!sig.regex.test(rel)) return '';
+    await fsp.access(path.join(projectRoot, '.claude/skills/uiux/SKILL.md'));
+    const fh = await fsp.open(path.join(projectRoot, rel), 'r');
+    let src;
+    try { const b = Buffer.alloc(64 * 1024); const { bytesRead } = await fh.read(b, 0, b.length, 0); src = b.toString('utf8', 0, bytesRead); } finally { await fh.close(); }
+    if (signal.aborted) return '';
+    const debt = await import('../ukit/uiux/debt.mjs');
+    let tokens = [];
+    try { tokens = (await import('../ukit/uiux/context.mjs')).cachedTokenFiles?.(projectRoot) ?? []; } catch { /* optional */ }
+    const found = debt.scanFile(rel, src, { tokenFiles: tokens }, debt.FILE_RULES);
+    if (!found.length || signal.aborted) return '';
+    const by = {};
+    for (const f of found) (by[f.rule] ??= []).push(f.line);
+    const L = (a) => [...new Set(a)].slice(0, 4).map((n) => `L${n}`).join(',');
+    const label = { 'raw-color': 'raw colour(s)', 'arbitrary-tailwind': 'arbitrary tailwind value(s)', important: '!important', 'deep-selector': 'deep selector(s)', 'inline-static-style': 'inline static style(s)' };
+    const parts = Object.entries(by).map(([r, ls]) => `${ls.length} ${label[r]} ${L(ls)}`);
+    return `[ukit uiux] ${rel}: ${parts.join(' · ')} — prefer semantic tokens from ${tokens[0] ?? 'project tokens'}`;
+  } catch {
+    return '';
+  }
 }
 
 export async function runHook(ctx = {}) {

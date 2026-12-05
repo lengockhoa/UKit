@@ -1836,6 +1836,17 @@ function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
     return 1;
   }
 
+  // uiux is a design layer: when the prompt's primary domain is non-visual (tests, containers, documents,
+  // root-cause tracing, library research) and carries no design intent, it must not take a route slot from
+  // the domain skill. Explicit design words always keep it.
+  if (
+    skillId === 'uiux'
+    && /\b(docker|dockerfile|compose|containeri[sz]e|pdf|docx|xlsx|pptx|spreadsheet|stack trace|root cause|compare .{1,40} vs|test|tests|coverage|spec)\b/.test(rawPromptSignals)
+    && !/\b(design|redesign|restyle|polish|visual|look and feel|looks?|layout|responsive|dashboard|screen|accessibility|a11y|wcag|theme|dark mode|styling|giao dien|man hinh|dep hon|lam dep)\b/.test(combinedPromptSignals)
+  ) {
+    return -6;
+  }
+
   if (
     skillId === 'code-review'
     && /\b(implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|update|change|modify|inject|apply)\b/.test(rawPromptSignals)
@@ -2849,7 +2860,7 @@ export async function checkWorklogBudget(rootDir) {
 const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
   'delivery',
   'frontend',
-  'frontend-design',
+  'uiux',
   'frontend-vue',
   'backend-api',
   'postgres',

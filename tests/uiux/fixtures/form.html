@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Form</title>
+<style>input,button{font-size:16px;padding:8px}input:focus-visible,button:focus-visible{outline:3px solid #06c}</style></head>
+<body><main><h1>Contact</h1>
+<form id="f"><label for="name">Name</label><input id="name" type="text">
+<button id="go" type="submit">Send</button></form>
+<p id="ok" hidden role="status">Thanks, sent</p></main>
+<script>document.getElementById('f').addEventListener('submit',function(e){e.preventDefault();document.getElementById('ok').hidden=false;document.getElementById('name').focus();});</script>
+</body></html>

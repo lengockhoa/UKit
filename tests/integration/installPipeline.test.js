@@ -5193,7 +5193,7 @@ syncBuiltinESMExports();
       ],
       { cwd: tmpDir },
     );
-    expect(frontendStdout).toContain('frontend-design');
+    expect(frontendStdout).toContain('uiux');
     expect(frontendStdout).toContain('frontend');
 
     const { stdout: canvasStdout } = await execFileAsync(

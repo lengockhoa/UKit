@@ -43,14 +43,15 @@ export const ROUTE_CATALOG = [
     ],
   },
   {
-    id: 'frontend-design',
-    path: '.claude/skills/frontend-design/SKILL.md',
-    order: 15,
+    id: 'uiux',
+    path: '.claude/skills/uiux/SKILL.md',
+    order: 2.5,
     signals: [
-      { type: 'prompt', regex: /\b(pixel-perfect|design system|design-forward|strong visual direction|high design quality|premium ui|production-grade interface|visually striking|memorable interface|distinctive interface)\b/i, score: 6 },
-      { type: 'prompt', regex: /\b(landing page|hero section|marketing page|marketing site|homepage redesign)\b/i, score: 5 },
-      { type: 'command', regex: /\b(figma|design system|storybook|tailwind)\b/i, score: 4 },
-      { type: 'file', regex: /(?:^|\/)(?:src\/)?(?:components|pages|screens|layouts)\/|\.jsx$|\.tsx$|\.vue$/i, score: 2 },
+      { type: 'prompt', regex: /\b(ui|ux|ui\/ux|user interface|web interface|frontend|front-end|screen|page|(?:list|detail|table|grid|kanban|board|run|activity) view|component|layout|responsive|mobile layout|dashboard|data table|table view|form|settings page|modal|dialog|drawer|popover|dropdown|menu|toast|notification (?:ui|center|panel|bell|badge)|sidebar|navbar|navigation|app shell|onboarding|empty state|loading state|skeleton|chat ui|chat interface|streaming ui|landing page|hero section|redesign|restyle|polish|look and feel|visual|styling|theme|dark mode|design system|design tokens?|typography|spacing|accessibility|a11y|wcag|keyboard navigation|focus state)\b/i, score: 5 },
+      { type: 'prompt', regex: /\b(giao dien|man hinh|bo cuc|nut bam|bieu mau|bang du lieu|trang chu|trang quan tri|trang cai dat|thanh dieu huong|hop thoai|dep hon|lam dep|thiet ke lai|trai nghiem nguoi dung|kha nang truy cap)\b/i, score: 5 },
+      { type: 'prompt', regex: /\b(look(?:s)? (?:professional|better|modern|polished)|make it (?:look|feel)|can'?t find the|hard to (?:find|read|use)|pixel-perfect|premium ui|enterprise (?:ui|look))\b/i, score: 3 },
+      { type: 'command', regex: /\b(uiux|ukit:uiux|storybook|figma|tailwind|uiux\.mjs)\b/i, score: 5 },
+      { type: 'file', regex: /\.(?:vue|svelte|jsx|tsx|astro|html?|css|scss|sass|less|hbs|ejs|njk|erb|cshtml|razor)$|\.blade\.php$|\.stories\.[cm]?[jt]sx?$|(?:^|\/)(?:src\/)?(?:components|pages|screens|layouts|views|widgets|ui)\/|(?:^|\/)tailwind\.config\.[cm]?[jt]s$|(?:^|\/)(?:design-)?tokens?\.(?:json|css|[cm]?[jt]s)$|(?:^|\/)DESIGN\.md$/i, score: 5 },
     ],
   },
   {

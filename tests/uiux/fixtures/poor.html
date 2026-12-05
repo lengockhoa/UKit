@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head><title>Poor</title><style>
+body{font-family:sans-serif;margin:0;background:#fff}
+.wide{width:2000px;height:20px;background:#eee}
+.faint{color:#bbbbbb;background:#ffffff;font-size:14px}
+.tiny{width:10px;height:10px;display:inline-block;padding:0;border:1px solid #333}
+.clip{width:80px;overflow:hidden;white-space:nowrap}
+</style></head>
+<body>
+<h1>Poor page</h1>
+<h3>Skipped heading</h3>
+<div class="wide">wide</div>
+<p class="faint">Barely readable text</p>
+<button id="icon"><svg width="16" height="16"><circle cx="8" cy="8" r="6"/></svg></button>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="20" height="20">
+<button class="tiny" id="tiny" aria-label="tiny"></button>
+<div class="clip">This text is far too long for its box</div>
+<input type="text" id="nolabel">
+<script>console.error('deliberate console error')</script>
+</body></html>

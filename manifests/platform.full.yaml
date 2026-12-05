@@ -729,12 +729,24 @@ items:
     packs:
       - core
 
-  - id: frontend-design-skill
+  - id: uiux-skill
     type: skill
-    sourceTemplate: .claude/skills/frontend-design/SKILL.md
-    targetPath: .claude/skills/frontend-design/SKILL.md
+    sourceTemplate: .claude/skills/uiux/SKILL.md
+    targetPath: .claude/skills/uiux/SKILL.md
     requires:
       - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: uiux-references
+    type: skill
+    sourceTemplate: .claude/skills/uiux/references
+    targetPath: .claude/skills/uiux/references
+    requires:
+      - uiux-skill
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1287,6 +1299,19 @@ items:
     packs:
       - core
 
+  - id: command-uiux
+    type: command
+    sourceTemplate: .claude/commands/ukit/uiux.md
+    targetPath: .claude/commands/ukit/uiux.md
+    requires:
+      - ukit-uiux-scripts
+      - uiux-references
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: command-sol-review
     type: command
     sourceTemplate: .claude/commands/ukit/sol-review.md
@@ -1717,6 +1742,18 @@ items:
     type: config
     sourceTemplate: .claude/ukit/security
     targetPath: .claude/ukit/security
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-uiux-scripts
+    type: config
+    sourceTemplate: .claude/ukit/uiux
+    targetPath: .claude/ukit/uiux
     requires:
       - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup

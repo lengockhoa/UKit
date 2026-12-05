@@ -1,0 +1,156 @@
+// audit-script.mjs — in-page DOM audit. Serialized and evaluated inside the page (no imports, no closures).
+// Returns { findings:[{rule,severity,selector,rect,detail}], unknownContrast:n }. Objective checks only.
+export function auditInPage(opts) {
+  const findings = []; let unknownContrast = 0; const MAXPER = 12; const counts = {};
+  const add = (rule, severity, el, detail) => {
+    counts[rule] = (counts[rule] || 0) + 1; if (counts[rule] > MAXPER) return;
+    let rect = null, selector = null;
+    if (el && el.getBoundingClientRect) { const r = el.getBoundingClientRect(); rect = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; selector = sel(el); }
+    findings.push({ rule, severity, selector, rect, detail });
+  };
+  const sel = (el) => {
+    if (el === document.documentElement) return 'html'; if (el.id) return `${el.tagName.toLowerCase()}#${CSS.escape(el.id)}`;
+    const parts = []; let e = el;
+    while (e && e.nodeType === 1 && parts.length < 4 && e !== document.body) {
+      let s = e.tagName.toLowerCase(); const c = (typeof e.className === 'string' ? e.className : '').trim().split(/\s+/).filter(Boolean).slice(0, 2);
+      if (c.length) s += `.${c.map((x) => CSS.escape(x)).join('.')}`;
+      if (e.parentElement) { const same = [...e.parentElement.children].filter((x) => x.tagName === e.tagName); if (same.length > 1) s += `:nth-of-type(${same.indexOf(e) + 1})`; }
+      parts.unshift(s); if (e.id) break; e = e.parentElement;
+    }
+    return parts.join(' > ');
+  };
+  const visible = (el) => { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const all = [...document.body.querySelectorAll('*')].slice(0, 3000);
+  const vis = all.filter((e) => !['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'META', 'LINK'].includes(e.tagName) && visible(e));
+
+  const accName = (el) => {
+    const t = (v) => (v || '').replace(/\s+/g, ' ').trim();
+    if (t(el.getAttribute('aria-label'))) return 'aria-label';
+    const lb = el.getAttribute('aria-labelledby');
+    if (lb && lb.split(/\s+/).some((id) => { const n = document.getElementById(id); return n && t(n.textContent); })) return 'aria-labelledby';
+    if (el.labels && [...el.labels].some((l) => t(l.textContent))) return 'label';
+    if (t(el.getAttribute('title'))) return 'title';
+    if (el.tagName === 'INPUT' && ['submit', 'button', 'reset'].includes(el.type) && t(el.value)) return 'value';
+    if (el.tagName === 'INPUT' && el.type === 'image' && t(el.alt)) return 'alt';
+    if (t(el.textContent)) return 'text';
+    if ([...el.querySelectorAll('img[alt]')].some((i) => t(i.alt)) || [...el.querySelectorAll('svg title')].some((x) => t(x.textContent))) return 'content';
+    return null;
+  };
+
+  // 1. page-level
+  const de = document.documentElement;
+  if (de.scrollWidth > window.innerWidth + 1) {
+    const culprit = vis.find((e) => e.getBoundingClientRect().right > window.innerWidth + 1) || de;
+    add('horizontal-overflow', 'error', culprit, `scrollWidth ${de.scrollWidth} > viewport ${window.innerWidth}`);
+  }
+  if (!de.getAttribute('lang')) add('missing-lang', 'warn', de, '<html> has no lang attribute');
+  if (!document.querySelector('meta[name="viewport"]')) add('missing-viewport-meta', 'warn', de, 'no <meta name="viewport">');
+
+  // 2. clipped text
+  for (const e of vis) {
+    const cs = getComputedStyle(e);
+    if ((cs.overflowX === 'hidden' || cs.overflow === 'hidden') && e.scrollWidth > e.clientWidth + 1 && cs.textOverflow !== 'ellipsis' && !e.getAttribute('title') && (e.textContent || '').trim()) add('clipped-text', 'warn', e, `scrollWidth ${e.scrollWidth} > clientWidth ${e.clientWidth}, overflow hidden, no ellipsis/title`);
+  }
+
+  // 3. interactive checks
+  const interactive = vis.filter((e) => e.matches('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[tabindex]:not([tabindex="-1"])'));
+  const ir = interactive.slice(0, 250).map((e) => [e, e.getBoundingClientRect()]);
+  for (let i = 0; i < ir.length; i++) for (let j = i + 1; j < ir.length; j++) {
+    const [a, ra] = ir[i], [b, rb] = ir[j]; if (a.contains(b) || b.contains(a)) continue;
+    const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+    if (w > 0 && h > 0 && (w * h) / Math.min(ra.width * ra.height, rb.width * rb.height) > 0.3) add('overlapping-controls', 'error', a, `overlaps ${sel(b)} by ${Math.round((w * h) / Math.min(ra.width * ra.height, rb.width * rb.height) * 100)}%`);
+  }
+  if (opts.mobile) for (const [e, r] of ir) { if (getComputedStyle(e).display === 'inline' && e.tagName === 'A') continue; if (r.width < 24 || r.height < 24) add('touch-target-size', 'error', e, `${Math.round(r.width)}x${Math.round(r.height)} CSS px < 24x24 (WCAG 2.2 SC 2.5.8)`); }
+  for (const e of interactive) {
+    const isField = ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName) && !['submit', 'button', 'reset', 'image'].includes(e.type);
+    if (accName(e)) continue;
+    if (isField) add('form-label', 'error', e, `${e.tagName.toLowerCase()}${e.type ? `[type=${e.type}]` : ''} has no label, aria-label or title`);
+    else if (['A', 'BUTTON', 'INPUT'].includes(e.tagName) || e.getAttribute('role') === 'button') add('control-name', 'error', e, 'interactive control has no accessible name');
+  }
+  for (const img of document.querySelectorAll('img')) if (!img.hasAttribute('alt') && img.getAttribute('role') !== 'presentation' && visible(img)) add('image-alt', 'error', img, 'img without alt attribute');
+
+  // 4. headings
+  let prev = 0; for (const h of vis.filter((e) => /^H[1-6]$/.test(e.tagName))) { const l = +h.tagName[1]; if (prev && l > prev + 1) add('heading-order', 'warn', h, `h${prev} followed by h${l}`); prev = l; }
+
+  // 5. contrast
+  const parse = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p[3] === undefined ? 1 : p[3] }; };
+  const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const blend = (top, bot) => ({ r: top.r * top.a + bot.r * (1 - top.a), g: top.g * top.a + bot.g * (1 - top.a), b: top.b * top.a + bot.b * (1 - top.a), a: 1 });
+  const bgOf = (el) => {
+    const stack = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none') return null; const c = parse(cs.backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a === 1) break; } }
+    let base = { r: 255, g: 255, b: 255, a: 1 }; for (let i = stack.length - 1; i >= 0; i--) base = blend(stack[i], base); return base;
+  };
+  let checked = 0;
+  for (const e of vis) {
+    if (checked >= 400) break;
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue; checked++;
+    const cs = getComputedStyle(e); const fg = parse(cs.color); const bg = bgOf(e); if (!fg) continue;
+    if (!bg) { unknownContrast++; continue; }
+    const f = fg.a < 1 ? blend(fg, bg) : fg; const l1 = lum(f), l2 = lum(bg); const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const px = parseFloat(cs.fontSize); const large = px >= 24 || (px >= 18.66 && parseInt(cs.fontWeight, 10) >= 700); const need = large ? 3 : 4.5;
+    if (ratio < need) add('low-contrast', 'error', e, `contrast ${ratio.toFixed(2)}:1 < ${need}:1 (${cs.color} on rgb(${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)}))`);
+  }
+
+  // 6. focus styles (heuristic) + reduced motion
+  let focusRule = false; for (const ss of document.styleSheets) { try { for (const r of ss.cssRules) if (/:focus/.test(r.cssText)) { focusRule = true; break; } } catch (_) { focusRule = focusRule || false; } if (focusRule) break; }
+  if (!focusRule && interactive.length) add('focus-style-missing', 'warn', de, 'heuristic: no stylesheet rule uses :focus/:focus-visible (browser default may still apply)');
+  if (opts.reducedMotion) for (const e of vis) { const cs = getComputedStyle(e); if (cs.animationName !== 'none' && cs.animationName && parseFloat(cs.animationDuration) > 0.01) add('reduced-motion', 'error', e, `animation ${cs.animationName} runs ${cs.animationDuration} despite prefers-reduced-motion`); }
+  return { findings, unknownContrast, suppressed: Object.fromEntries(Object.entries(counts).filter(([, n]) => n > MAXPER).map(([k, n]) => [k, n - MAXPER])) };
+}
+
+/** In-page perf observers; installed with Page.addScriptToEvaluateOnNewDocument so every navigation starts fresh. */
+export function perfObserverSource() {
+  return `(() => { const P = window.__ukitPerf = { lcp: null, cls: null, longTasks: null, supported: {} };
+    const obs = (type, fn) => { try { if (!(PerformanceObserver.supportedEntryTypes || []).includes(type)) return false; new PerformanceObserver((l) => l.getEntries().forEach(fn)).observe({ type, buffered: true }); return true; } catch (e) { return false; } };
+    if (obs('largest-contentful-paint', (e) => { P.lcp = e.startTime; })) P.supported.lcp = true;
+    if (obs('layout-shift', (e) => { if (!e.hadRecentInput) P.cls = (P.cls || 0) + e.value; })) { P.supported.cls = true; P.cls = P.cls || 0; }
+    if (obs('longtask', () => { P.longTasks = (P.longTasks || 0) + 1; })) { P.supported.longtask = true; P.longTasks = P.longTasks || 0; }
+  })();`;
+}
+
+/** In-page palette facts (not a score). Serialized and evaluated in the page: no imports, no closures. */
+export function paletteInPage(opts) {
+  const parse = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p[3] === undefined ? 1 : p[3] }; };
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const lum = ({ r, g, b }) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const chroma = ({ r, g, b }) => { // OKLab chroma from sRGB
+    const R = lin(r), G = lin(g), B = lin(b);
+    const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+    const a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    return Math.sqrt(a * a + bb * bb);
+  };
+  const hex = (c) => `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+  const blend = (t, b) => ({ r: t.r * t.a + b.r * (1 - t.a), g: t.g * t.a + b.g * (1 - t.a), b: t.b * t.a + b.b * (1 - t.a), a: 1 });
+  const bgOf = (el) => { const st = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); const c = parse(cs.backgroundColor); if (c && c.a > 0) { st.push(c); if (c.a === 1) break; } } let base = { r: 255, g: 255, b: 255, a: 1 }; for (let i = st.length - 1; i >= 0; i--) base = blend(st[i], base); return base; };
+  const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+  const visible = (el) => { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const text = new Map(), bgs = new Map(), all = new Map();
+  const bump = (m, c) => { if (!c || c.a === 0) return; const k = hex(c); m.set(k, (m.get(k) || 0) + 1); all.set(k, c); };
+  let n = 0;
+  for (const e of document.body.querySelectorAll('*')) {
+    if (++n > 3000) break; if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'META', 'LINK'].includes(e.tagName) || !visible(e)) continue;
+    const cs = getComputedStyle(e);
+    if ([...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim())) { const f = parse(cs.color); if (f) bump(text, f.a < 1 ? blend(f, bgOf(e)) : f); }
+    const b = parse(cs.backgroundColor); if (b && b.a > 0) bump(bgs, b.a < 1 ? blend(b, bgOf(e.parentElement || e)) : b);
+  }
+  const top = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([color, count]) => ({ color, count }));
+  const chromatic = [...all.entries()].map(([k, c]) => [k, chroma(c)]);
+  const focusables = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"]),summary')].filter(visible).slice(0, 20);
+  const sig = (e) => { const c = getComputedStyle(e); return [c.outlineStyle, c.outlineWidth, c.outlineColor, c.boxShadow].join('|'); };
+  const selOf = (e) => (e.id ? `${e.tagName.toLowerCase()}#${e.id}` : e.tagName.toLowerCase());
+  const focusIndicator = [];
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  for (const e of focusables) {
+    e.blur(); const before = sig(e); const bg = bgOf(e);
+    try { e.focus({ focusVisible: true }); } catch (_) { e.focus(); }
+    const cs = getComputedStyle(e); const after = sig(e); const changed = before !== after;
+    let color = null; const hasOutline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
+    if (hasOutline) color = parse(cs.outlineColor); else { const m = /rgba?\([^)]+\)/.exec(cs.boxShadow); if (m && cs.boxShadow !== 'none') color = parse(m[0]); }
+    const fc = color && color.a < 1 ? blend(color, bg) : color;
+    focusIndicator.push({ selector: selOf(e), changed, outline: hasOutline ? `${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor}` : 'none', boxShadow: cs.boxShadow === 'none' ? null : cs.boxShadow, contrast: fc ? Math.round(ratio(fc, bg) * 100) / 100 : null });
+    e.blur();
+  }
+  // restore the sequential-focus starting point so a later Tab pass begins at the document start
+  try { const rg = document.createRange(); rg.setStart(document.body, 0); rg.collapse(true); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(rg); sl.removeAllRanges(); window.scrollTo(0, 0); } catch (_) { /* best effort */ }
+  return { textColors: top(text), backgroundColors: top(bgs), accentCount: chromatic.filter(([, c]) => c > 0.04).length, highChroma: chromatic.filter(([, c]) => c > 0.15).length, focusIndicator };
+}

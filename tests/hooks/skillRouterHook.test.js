@@ -545,7 +545,7 @@ describe('skill-router hook', () => {
   it('auto-routes sql optimization, premium frontend design, and static canvas design skills from explicit prompts', async () => {
     await createSkill('sql-optimization-patterns');
     await createSkill('postgres');
-    await createSkill('frontend-design');
+    await createSkill('uiux');
     await createSkill('frontend');
     await createSkill('canvas-design');
 
@@ -570,7 +570,7 @@ describe('skill-router hook', () => {
         },
       },
     });
-    expect(frontendOutput).toContain('.claude/skills/frontend-design/SKILL.md');
+    expect(frontendOutput).toContain('.claude/skills/uiux/SKILL.md');
     expect(frontendOutput).toContain('.claude/skills/frontend/SKILL.md');
 
     const canvasOutput = runHookSync({

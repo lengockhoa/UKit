@@ -571,7 +571,7 @@ describe('deriveTaskRoute', () => {
   it('auto-routes sql optimization, premium frontend design, and static canvas design skills from explicit prompts', async () => {
     await createSkill('sql-optimization-patterns');
     await createSkill('postgres');
-    await createSkill('frontend-design');
+    await createSkill('uiux');
     await createSkill('frontend');
     await createSkill('canvas-design');
 
@@ -608,7 +608,7 @@ describe('deriveTaskRoute', () => {
       commandNamespace: '.codex',
     });
     expect(frontendDesignRoute.activeSkills.map((item) => item.id)).toEqual([
-      'frontend-design',
+      'uiux',
       'frontend',
     ]);
 
@@ -1665,8 +1665,8 @@ describe('deriveTaskRoute', () => {
     expect(route.activeSkills.map((item) => item.id)).toContain('frontend-vue');
   });
 
-  it('delegates frontend-design implementation lanes', async () => {
-    await createSkill('frontend-design');
+  it('delegates uiux implementation lanes', async () => {
+    await createSkill('uiux');
     await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, 'src/pages/Home.jsx'),
@@ -1684,7 +1684,7 @@ describe('deriveTaskRoute', () => {
       taskType: 'non-trivial',
     });
 
-    expect(route.activeSkills.map((item) => item.id)).toContain('frontend-design');
+    expect(route.activeSkills.map((item) => item.id)).toContain('uiux');
     expect(route.routeSummary.delegateHint).toBe('feature-implementer');
   });
 
