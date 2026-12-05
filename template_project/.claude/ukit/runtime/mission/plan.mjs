@@ -1,0 +1,343 @@
+// Mission plan state (durable multi-step continuation). Contract:
+//   One canonical representation: typed events appended to <mid>/events.jsonl through store.appendEvent; readPlan() folds
+//   them into the plan state. Every human-readable view (restore PLAN section, `ukit mission plan`) is derived from it.
+//   A plan exists only when someone calls setPlan — small/read-only tasks never pay for it. Milestone ids/titles are DATA.
+//
+//   setPlan({projectRoot, missionId, objective, scope?, revision?, milestones:[{id,title,acceptance?,status?}], maxJobAttempts?})
+//   updateMilestone({..., id, status, note?, evidenceRefs?})       status: pending|in_progress|partial|done|unknown|blocked
+//   setCandidate({..., id, version?, ref?})                          changing it marks candidate-bound evidence/jobs stale
+//   addEvidence({..., kind, ref, ok=true, summary?, candidate?})     candidate defaults to the current candidate ('' = unbound)
+//   startJob({..., jobId, kind, candidate?, key?, hostId?, blocks?, deadlineMs?, owner?, now?}) -> {ok, reason?, attempt}
+//        jobs are identified by kind+candidate+key (key separates independent jobs of one kind). Refuses while owner
+//        STOP is active, a job with that identity is running, or one timed out without an endJob (the deadline is
+//        not proof the worker stopped: reconcile it first). hostId = the host-issued task/agent id; blocks = the
+//        next action that depends on this job.
+//   endJob({..., jobId, outcome, ref?})   outcome: success|failure|timeout|cancelled — applied once; a late result after
+//        a derived timeout is still applied (the stored job is running until endJob), a second endJob is ignored.
+//   intendMutation({..., id, action, target?}) / confirmMutation({..., id, outcome, ref?})
+//        side effects (commit/tag/publish/upload) are recorded as intent BEFORE execution and receipt AFTER. An intent
+//        without a receipt is UNKNOWN: nextStep demands reconciliation against the real target, never a replay.
+//        intendMutation refuses on owner STOP, an unreconciled intent, or an already-succeeded id (no replay).
+//   recordDecision({..., id, decision, scope?, rejected?})           scoped decisions incl. rejected experiments
+//   recordRelease({..., version, tag?, gitHead?, integrity?, candidate?, verifiedRef?})   idempotent per version+tag;
+//        verifiedRef = post-publish verification evidence (artifact matches the qualified candidate)
+//   suspend({..., reason})   honest suspended state when the host stops with work left; cleared by the next plan event
+//   setNext({..., action, verified?})                                last verified action + next eligible action
+//   setPlanBlocker({..., id, cause, prerequisite, milestone?}) / clearPlanBlocker({..., id})
+//        a milestone-scoped blocker parks only that milestone; independent milestones keep running
+//   readPlan(projectRoot, missionId, {now?}) -> state | null
+//   nextStep(state) -> {kind:'stopped'|'blocked'|'await-job'|'recover-job'|'action'|'milestone'|'complete', ...}
+//   publishDecision(state, {version, registryVersion?, requiredEvidence?}) ->
+//        {decision:'already-published'|'published-unverified'|'stopped'|'eligible'|'not-eligible', missing[]}
+//        Evidence kinds come from the plan's releaseGates (default release-verify + review). The review evidence must be
+//        the receipt the project's real publish guard accepts (observed model, independence, candidate binding) — an
+//        advisor opinion is not a receipt.
+//   reconcile(state, {candidate?, registryVersion?, version?, liveJobIds?}) -> {mismatches[], actions[]}
+//   renderPlan(state, maxChars=900) -> string
+// No LLM call, no daemon: deadlines are evaluated when the state is read. A job whose deadline passed is reported as
+// timed out, never as still running.
+import crypto from 'node:crypto';
+import { appendEvent, readEvents } from './store.mjs';
+import { listPrompts } from './journal.mjs';
+import { redactText } from './redact.mjs';
+
+export const PLAN_VERSION = 1;
+export const DEFAULT_MAX_JOB_ATTEMPTS = 2;
+export const DEFAULT_JOB_DEADLINE_MS = 30 * 60 * 1000;
+const MILESTONE_STATUS = new Set(['pending', 'in_progress', 'partial', 'done', 'unknown', 'blocked']);
+const JOB_OUTCOMES = new Set(['success', 'failure', 'timeout', 'cancelled']);
+const MUTATION_OUTCOMES = new Set(['success', 'failure', 'absent']);
+const DEFAULT_RELEASE_GATES = ['release-verify', 'review'];
+const PLAN_KINDS = /^(plan\.set|milestone\.update|candidate\.set|evidence\.add|job\.(start|end)|release\.record|next\.set|planblocker\.(set|clear)|mutation\.(intent|receipt)|decision\.record|plan\.suspend)$/;
+const clean = (s, n = 300) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
+const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
+
+async function emit(projectRoot, missionId, kind, data) {
+  if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
+  const r = await appendEvent(projectRoot, missionId, { kind, dedupeKey: `${kind}:${nonce()}`, data });
+  return { ok: Boolean(r?.ok), reason: r?.reason };
+}
+
+export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates } = {}) {
+  if (!objective || !Array.isArray(milestones)) return { ok: false, reason: 'invalid' };
+  const ms = milestones.filter((m) => m && m.id).slice(0, 40).map((m) => ({
+    id: clean(m.id, 40), title: clean(m.title || m.id, 160), acceptance: clean(m.acceptance || '', 400),
+    status: MILESTONE_STATUS.has(m.status) ? m.status : 'pending', note: clean(m.note || '', 300),
+  }));
+  return emit(projectRoot, missionId, 'plan.set', {
+    v: PLAN_VERSION, objective: clean(objective, 600), scope: clean(scope, 600),
+    revision: Number.isFinite(revision) ? revision : null, milestones: ms,
+    maxJobAttempts: Number.isInteger(maxJobAttempts) && maxJobAttempts > 0 ? maxJobAttempts : DEFAULT_MAX_JOB_ATTEMPTS,
+    releaseGates: Array.isArray(releaseGates) && releaseGates.length ? releaseGates.slice(0, 8).map((g) => clean(g, 40)) : null,
+  });
+}
+export async function updateMilestone({ projectRoot, missionId, id, status, note, evidenceRefs } = {}) {
+  if (!id || !MILESTONE_STATUS.has(status)) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'milestone.update', { id: clean(id, 40), status, note: clean(note || '', 300), evidenceRefs: (evidenceRefs || []).slice(0, 8).map((r) => clean(r, 200)) });
+}
+export async function setCandidate({ projectRoot, missionId, id, version = '', ref = '' } = {}) {
+  if (!id) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200) });
+}
+export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', candidate } = {}) {
+  if (!kind || !ref) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: candidate === undefined ? null : clean(candidate, 80) });
+}
+const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
+export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', now = Date.now() } = {}) {
+  if (!jobId || !kind) return { ok: false, reason: 'invalid' };
+  const st = readPlan(projectRoot, missionId, { now });
+  if (st?.ownerStop) return { ok: false, reason: 'owner-stop' };
+  const cand = candidate === undefined ? (st?.candidate?.id || '') : String(candidate || '');
+  const k = clean(key, 60);
+  if (st?.jobs.some((j) => j.jobId === jobId)) return { ok: false, reason: 'duplicate-job-id' };
+  const prior = st?.jobs.filter((j) => sameJob(j, kind, cand, k)) || [];
+  if (prior.some((j) => j.status === 'running')) return { ok: false, reason: 'already-running' };
+  if (prior.some((j) => j.derived === 'deadline-passed')) return { ok: false, reason: 'unreconciled-timeout' };
+  const attempt = prior.filter((j) => j.status !== 'success').length + 1;
+  const r = await emit(projectRoot, missionId, 'job.start', { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt });
+  return { ...r, attempt };
+}
+export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '' } = {}) {
+  if (!jobId || !JOB_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'job.end', { jobId: clean(jobId, 80), outcome, ref: clean(ref, 200) });
+}
+export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '' } = {}) {
+  if (!version) return { ok: false, reason: 'invalid' };
+  const st = readPlan(projectRoot, missionId);
+  const prev = st?.releases.find((r) => r.version === version && r.tag === tag);
+  if (prev && (prev.verifiedRef || !verifiedRef)) return { ok: true, duplicate: true };
+  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef, 200) });
+}
+export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '' } = {}) {
+  if (!id || !action) return { ok: false, reason: 'invalid' };
+  const st = readPlan(projectRoot, missionId);
+  if (st?.ownerStop) return { ok: false, reason: 'owner-stop' };
+  const prev = st?.mutations.find((m) => m.id === id);
+  if (prev?.status === 'success') return { ok: false, reason: 'already-done' };
+  if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };
+  return emit(projectRoot, missionId, 'mutation.intent', { id: clean(id, 80), action: clean(action, 200), target: clean(target, 200), head: clean(head, 64) });
+}
+export async function confirmMutation({ projectRoot, missionId, id, outcome, ref = '' } = {}) {
+  if (!id || !MUTATION_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'mutation.receipt', { id: clean(id, 80), outcome, ref: clean(ref, 200) });
+}
+export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false } = {}) {
+  if (!id || !decision) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true });
+}
+export async function suspend({ projectRoot, missionId, reason } = {}) {
+  if (!reason) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'plan.suspend', { reason: clean(reason, 240) });
+}
+export async function setNext({ projectRoot, missionId, action, verified } = {}) {
+  if (!action && !verified) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'next.set', { action: clean(action || '', 300), verified: verified === undefined ? null : clean(verified, 300) });
+}
+export async function setPlanBlocker({ projectRoot, missionId, id, cause, prerequisite, milestone = '' } = {}) {
+  if (!id || !cause) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'planblocker.set', { id: clean(id, 40), cause: clean(cause, 240), prerequisite: clean(prerequisite || '', 240), milestone: clean(milestone, 40) });
+}
+export async function clearPlanBlocker({ projectRoot, missionId, id } = {}) {
+  if (!id) return { ok: false, reason: 'invalid' };
+  return emit(projectRoot, missionId, 'planblocker.clear', { id: clean(id, 40) });
+}
+
+function lastOwnerStop(projectRoot, missionId) {
+  try {
+    const last = listPrompts(projectRoot, missionId).filter((p) => p.origin === 'user').pop();
+    return last?.ownerStop ? { promptId: last.promptId } : null;
+  } catch { return null; }
+}
+
+export function foldPlan(events, { now = Date.now() } = {}) {
+  let st = null;
+  for (const e of events) {
+    const d = e?.data || {};
+    if (e.kind === 'plan.set') {
+      const prev = st;
+      st = {
+        v: PLAN_VERSION, objective: d.objective, scope: d.scope, revision: d.revision ?? ((prev?.revision || 0) + 1),
+        milestones: (d.milestones || []).map((m) => ({ ...m, evidenceRefs: [] })), maxJobAttempts: d.maxJobAttempts || DEFAULT_MAX_JOB_ATTEMPTS,
+        releaseGates: d.releaseGates || prev?.releaseGates || DEFAULT_RELEASE_GATES, mutations: prev?.mutations || [], decisions: prev?.decisions || {}, suspended: null,
+        candidate: prev?.candidate || null, candidates: prev?.candidates || [], evidence: prev?.evidence || [], jobs: prev?.jobs || [],
+        releases: prev?.releases || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, blockers: prev?.blockers || {}, updatedAt: e.ts,
+      };
+      continue;
+    }
+    if (!st) continue;
+    st.updatedAt = e.ts;
+    st.suspended = e.kind === 'plan.suspend' ? { reason: d.reason, ts: e.ts } : null;
+    switch (e.kind) {
+      case 'milestone.update': {
+        const m = st.milestones.find((x) => x.id === d.id);
+        if (m) { m.status = d.status; if (d.note) m.note = d.note; m.evidenceRefs = [...m.evidenceRefs, ...(d.evidenceRefs || [])].slice(-8); m.updatedAt = e.ts; }
+        break;
+      }
+      case 'candidate.set':
+        if (st.candidate?.id !== d.id) { if (st.candidate) st.candidates = [...st.candidates, st.candidate].slice(-8); st.candidate = { id: d.id, version: d.version, ref: d.ref, ts: e.ts }; }
+        break;
+      case 'evidence.add':
+        st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ts: e.ts }].slice(-60);
+        break;
+      case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
+      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; } break; }
+      case 'release.record': {
+        const i = st.releases.findIndex((r) => r.version === d.version && r.tag === d.tag);
+        if (i < 0) st.releases = [...st.releases, { ...d, ts: e.ts }].slice(-20);
+        else if (d.verifiedRef && !st.releases[i].verifiedRef) st.releases[i] = { ...st.releases[i], ...d, ts: st.releases[i].ts, verifiedAt: e.ts };
+        break;
+      }
+      case 'mutation.intent': {
+        const rest = st.mutations.filter((m) => m.id !== d.id);
+        st.mutations = [...rest, { id: d.id, action: d.action, target: d.target, head: d.head || '', status: 'unknown', ts: e.ts }].slice(-40);
+        break;
+      }
+      case 'mutation.receipt': {
+        const m = st.mutations.find((x) => x.id === d.id);
+        if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; }
+        break;
+      }
+      case 'decision.record': st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope, rejected: d.rejected, ts: e.ts } }; break;
+      case 'next.set':
+        if (d.action) st.next = { action: d.action, ts: e.ts };
+        if (d.verified) st.lastVerified = { action: d.verified, ts: e.ts };
+        break;
+      case 'planblocker.set': st.blockers = { ...st.blockers, [d.id]: { id: d.id, cause: d.cause, prerequisite: d.prerequisite, milestone: d.milestone || '', ts: e.ts } }; break;
+      case 'planblocker.clear': { const b = { ...st.blockers }; delete b[d.id]; st.blockers = b; break; }
+      default: break;
+    }
+  }
+  if (!st) return null;
+  const cur = st.candidate?.id || '';
+  // Derived, never stored: candidate binding and deadlines are evaluated at read time.
+  st.evidence = st.evidence.map((x) => ({ ...x, stale: Boolean(x.candidate) && x.candidate !== cur }));
+  st.jobs = st.jobs.map((j) => {
+    const stale = Boolean(j.candidate) && j.candidate !== cur;
+    if (j.status === 'running' && Number.isFinite(j.deadlineAt) && now > j.deadlineAt) return { ...j, status: 'timeout', derived: 'deadline-passed', stale };
+    return { ...j, stale };
+  });
+  st.blockers = Object.values(st.blockers);
+  st.decisions = Object.values(st.decisions);
+  st.complete = st.milestones.length > 0 && st.milestones.every((m) => m.status === 'done');
+  return st;
+}
+
+export function readPlan(projectRoot, missionId, { now = Date.now() } = {}) {
+  try {
+    const st = foldPlan(readEvents(projectRoot, missionId).filter((e) => PLAN_KINDS.test(e.kind)), { now });
+    if (!st) return null;
+    st.ownerStop = lastOwnerStop(projectRoot, missionId);
+    return st;
+  } catch { return null; }
+}
+
+// Bounded recovery for a failed/timed-out job: retry the same kind while attempts < maxJobAttempts, then reassign once
+// to another eligible worker, then stop retrying and surface a blocker. Silence never counts as success.
+export function jobRecovery(st, job) {
+  const failed = st.jobs.filter((j) => sameJob(j, job.kind, job.candidate, job.key || '') && ['failure', 'timeout'].includes(j.status)).length;
+  const max = st.maxJobAttempts || DEFAULT_MAX_JOB_ATTEMPTS;
+  if (failed < max) return 'retry';
+  if (failed === max) return 'reassign';
+  return 'escalate';
+}
+
+export function nextStep(st) {
+  if (!st) return { kind: 'none' };
+  if (st.ownerStop) return { kind: 'stopped', reason: `owner STOP in ${st.ownerStop.promptId}; wait for a new owner prompt` };
+  // A side effect with an intent but no receipt may have happened: reconcile with the real target before anything else.
+  const unknown = st.mutations.filter((m) => m.status === 'unknown');
+  if (unknown.length) return { kind: 'reconcile-mutation', mutations: unknown.map((m) => ({ id: m.id, action: m.action, target: m.target })) };
+  const global = st.blockers.filter((b) => !b.milestone);
+  if (global.length) return { kind: 'blocked', blockers: global };
+  const parked = new Set(st.blockers.map((b) => b.milestone).filter(Boolean));
+  const live = st.jobs.filter((j) => !j.stale);
+  const running = live.filter((j) => j.status === 'running');
+  if (running.length) return { kind: 'await-job', jobs: running.map((j) => ({ jobId: j.jobId, kind: j.kind, hostId: j.hostId || '', blocks: j.blocks || '', deadlineAt: j.deadlineAt })) };
+  for (const ident of [...new Set(live.map((j) => `${j.kind}\u0000${j.key || ''}`))]) {
+    const ofKind = live.filter((j) => `${j.kind}\u0000${j.key || ''}` === ident);
+    const last = ofKind[ofKind.length - 1];
+    if (last && ['failure', 'timeout'].includes(last.status)) {
+      const job = { jobId: last.jobId, kind: last.kind, key: last.key || '', status: last.status };
+      // Deadline passed without endJob: the worker may still be alive — reconcile its host id before any retry.
+      if (last.derived === 'deadline-passed') return { kind: 'reconcile-job', job: { ...job, hostId: last.hostId || '' } };
+      return { kind: 'recover-job', job, strategy: jobRecovery(st, last) };
+    }
+  }
+  if (st.next?.action) return { kind: 'action', action: st.next.action };
+  const open = st.milestones.filter((x) => !parked.has(x.id) && x.status !== 'blocked');
+  const m = open.find((x) => x.status === 'in_progress') || open.find((x) => x.status !== 'done');
+  if (!m && st.milestones.some((x) => x.status !== 'done')) return { kind: 'blocked', blockers: st.blockers };
+  if (m) return { kind: 'milestone', milestone: m.id, action: `${m.status === 'in_progress' ? 'Continue' : 'Start'} ${m.id}: ${m.title}` };
+  return { kind: 'complete' };
+}
+
+export function publishDecision(st, { version, registryVersion, requiredEvidence } = {}) {
+  if (!st || !version) return { decision: 'not-eligible', missing: ['plan'] };
+  const rel = st.releases.find((r) => r.version === version);
+  // Never republish. "Served by the registry" is not "the served artifact is the qualified candidate": that needs a
+  // post-publish verification ref on the release record.
+  if (rel?.verifiedRef) return { decision: 'already-published', missing: [] };
+  if (rel || registryVersion === version) return { decision: 'published-unverified', missing: ['post-publish-verify'] };
+  if (st.ownerStop) return { decision: 'stopped', missing: [] };
+  requiredEvidence = requiredEvidence || st.releaseGates || DEFAULT_RELEASE_GATES;
+  const cur = st.candidate?.id || '';
+  const missing = requiredEvidence.filter((k) => !st.evidence.some((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur));
+  if (!cur) missing.unshift('candidate');
+  return { decision: missing.length ? 'not-eligible' : 'eligible', missing };
+}
+
+export function reconcile(st, { candidate, registryVersion, version, liveJobIds, head } = {}) {
+  const mismatches = [];
+  const actions = [];
+  if (!st) return { mismatches, actions };
+  if (candidate && st.candidate?.id && candidate !== st.candidate.id) {
+    mismatches.push(`candidate changed (${st.candidate.id.slice(0, 12)} -> ${String(candidate).slice(0, 12)})`);
+    actions.push('setCandidate: evidence and jobs bound to the old candidate become stale; rerun required verification/review');
+  }
+  if (version && registryVersion === version && !st.releases.some((r) => r.version === version)) {
+    mismatches.push(`registry already serves ${version} but the plan has no release record`);
+    actions.push(`recordRelease ${version} after post-publish verification; never republish`);
+  }
+  if (Array.isArray(liveJobIds)) {
+    for (const j of st.jobs.filter((x) => (x.status === 'running' || x.derived === 'deadline-passed') && !liveJobIds.includes(x.hostId || x.jobId) && !liveJobIds.includes(x.jobId))) {
+      mismatches.push(`job ${j.jobId} (${j.kind}) recorded running but not live in this host`);
+      actions.push(`endJob ${j.jobId} failure (suspended) or read its output, then follow bounded recovery`);
+    }
+  }
+  for (const m of st.mutations.filter((x) => x.status === 'unknown')) {
+    const moved = head && m.head && head !== m.head;
+    mismatches.push(`mutation ${m.id} (${m.action}) has an intent but no receipt${moved ? `; HEAD moved since the intent (${m.head.slice(0, 8)} -> ${String(head).slice(0, 8)}): it probably happened` : ''}`);
+    actions.push(`check ${m.target || 'the target'} for ${m.action}; confirmMutation ${m.id} success|absent — never replay blindly`);
+  }
+  return { mismatches, actions };
+}
+
+export function renderPlan(st, maxChars = 900) {
+  if (!st) return '';
+  const L = [];
+  const done = st.milestones.filter((m) => m.status === 'done').length;
+  L.push(`PLAN r${st.revision ?? '?'}: ${st.objective.slice(0, 160)} — milestones ${done}/${st.milestones.length} done${st.complete ? ' (complete)' : ' (parent active)'}`);
+  L.push(`- ${st.milestones.map((m) => `${m.id}:${m.status}`).join(' ')}`.slice(0, 260));
+  if (st.candidate) L.push(`- candidate ${st.candidate.id.slice(0, 16)}${st.candidate.version ? ` (${st.candidate.version})` : ''}`);
+  const rel = st.releases[st.releases.length - 1];
+  if (rel) L.push(`- last release ${rel.version}@${rel.tag}${rel.gitHead ? ` ${rel.gitHead.slice(0, 8)}` : ''}${rel.verifiedRef ? ' (post-publish verified)' : ' (post-publish UNVERIFIED)'} — intermediate unless all milestones are done`);
+  for (const d of st.decisions.slice(-3)) L.push(`- decision ${d.id}${d.rejected ? ' (rejected)' : ''}: ${d.decision.slice(0, 100)}${d.scope ? ` [scope: ${d.scope.slice(0, 60)}]` : ''}`);
+  if (st.suspended) {
+    const unsure = st.jobs.some((j) => j.status === 'running' || j.derived === 'deadline-passed');
+    L.push(`- SUSPENDED: ${st.suspended.reason.slice(0, 140)} — ${unsure ? 'a recorded job may still be alive (reconcile its host id)' : 'nothing is running'}; resumes at the next host invocation`);
+  }
+  for (const j of st.jobs.filter((x) => x.status === 'running' || (!x.stale && ['failure', 'timeout'].includes(x.status))).slice(-3)) L.push(`- job ${j.jobId} ${j.kind} ${j.status}${j.derived ? ` (${j.derived})` : ''}${j.blocks ? ` blocks: ${j.blocks.slice(0, 60)}` : ''}`);
+  if (st.lastVerified) L.push(`- last verified: ${st.lastVerified.action.slice(0, 140)}`);
+  const n = nextStep(st);
+  const nx = n.kind === 'action' || n.kind === 'milestone' ? n.action
+    : n.kind === 'await-job' ? `await ${n.jobs.map((j) => j.jobId).join(', ')} (host notification), then validate result`
+      : n.kind === 'recover-job' ? `${n.strategy} ${n.job.kind} (${n.job.jobId} ${n.job.status})`
+        : n.kind === 'reconcile-job' ? `check host task ${n.job.hostId || n.job.jobId} (${n.job.kind}) before any retry; endJob with its real outcome`
+        : n.kind === 'reconcile-mutation' ? `reconcile ${n.mutations.map((m) => `${m.id} (${m.action})`).join(', ')} against the real target; never replay`
+        : n.kind === 'blocked' ? `blocked: ${n.blockers.map((b) => `${b.id} needs ${b.prerequisite || b.cause}`).join('; ')}`
+          : n.kind === 'stopped' ? n.reason : n.kind;
+  L.push(`- next (${n.kind}): ${String(nx).slice(0, 200)}`);
+  const text = redactText(L.join('\n')).text;
+  return text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text;
+}

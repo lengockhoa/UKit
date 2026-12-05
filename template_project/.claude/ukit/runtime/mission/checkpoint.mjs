@@ -13,6 +13,7 @@ import { loadGraph } from './graph.mjs';
 import { listPrompts } from './journal.mjs';
 import { missionDir, readJsonFile, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
+import { readPlan, nextStep } from './plan.mjs';
 
 export const KEEP_CHECKPOINTS = 5;
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
@@ -76,6 +77,17 @@ export async function writeCheckpoint({ projectRoot, missionId, trigger = 'manua
       activeTaskId: activeTaskOf(g)?.id || null, nextAction: working?.nextAction || '',
       git: { head: git.head || null, branch: git.branch || null, dirty: Boolean(git.dirty) },
     };
+    const plan = readPlan(projectRoot, missionId, { now });
+    if (plan) {
+      const n = nextStep(plan);
+      cp.plan = {
+        revision: plan.revision, complete: plan.complete, candidate: plan.candidate?.id || null,
+        milestones: plan.milestones.map((m) => ({ id: m.id, status: m.status })),
+        runningJobs: plan.jobs.filter((j) => j.status === 'running').map((j) => j.jobId),
+        lastRelease: plan.releases[plan.releases.length - 1]?.version || null, next: n.kind,
+      };
+      if (n.action) cp.nextAction = n.action;
+    }
     writeJsonAtomicFile(path.join(dirOf(projectRoot, missionId), `${seq}.json`), cp);
     for (const old of seqs(projectRoot, missionId).slice(0, -KEEP_CHECKPOINTS)) {
       try { fs.unlinkSync(path.join(dirOf(projectRoot, missionId), `${old}.json`)); } catch { /* */ }

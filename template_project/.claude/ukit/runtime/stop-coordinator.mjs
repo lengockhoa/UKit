@@ -3192,6 +3192,49 @@ async function missionGateEmit(projectRoot, type, payload) {
 }
 
 /**
+ * Plan lane of the mission gate. Returns null when the mission has no plan or the plan is complete (the requirement
+ * lane decides), otherwise the merged decision. Bounded by the same gate.json counters as the requirement lane.
+ */
+export async function evaluatePlanGate({ merged, projectRoot, missionId, store, now = Date.now() } = {}) {
+  let planMod = null;
+  try { planMod = await import('./mission/plan.mjs'); } catch { return null; }
+  const st = planMod.readPlan(projectRoot, missionId, { now });
+  if (!st || st.complete) return null;
+  const n = planMod.nextStep(st);
+  const advise = (text) => ({ ...merged, systemMessage: [merged.systemMessage, text].filter(Boolean).join('\n') });
+  const summary = planMod.renderPlan(st, 600);
+  if (n.kind === 'stopped') return advise(`[ukit-mission] plan held by owner STOP; nothing runs until a new owner prompt.`);
+  if (n.kind === 'await-job') {
+    return { ...merged, waitingOn: merged.waitingOn || n.jobs.map((j) => j.hostId || j.jobId).join(','), systemMessage: [merged.systemMessage, `[ukit-mission] plan waits on ${n.jobs.map((j) => `${j.jobId} (${j.kind})`).join(', ')}; it continues on the host task-notification (not completion; parent active).`].filter(Boolean).join('\n') };
+  }
+  if (n.kind === 'blocked') {
+    return advise(`[ukit-mission] plan BLOCKED: ${n.blockers.map((b) => `${b.id}: ${b.cause}${b.prerequisite ? ` (needs ${b.prerequisite})` : ''}`).join('; ')}. Stop released; parent mission stays active.`);
+  }
+  const gateFile = path.join(store.missionDir(projectRoot, missionId), 'gate.json');
+  const gs = store.readJsonFile(gateFile, null) || { blocks: 0, sig: '', same: 0 };
+  const sig = crypto.createHash('sha1').update(`plan|${st.updatedAt}|${n.kind}|${JSON.stringify(n).slice(0, 400)}`).digest('hex').slice(0, 12);
+  const same = sig === gs.sig ? (gs.same || 0) + 1 : 0;
+  if (same >= MISSION_GATE_MAX_SAME || (gs.blocks || 0) >= MISSION_GATE_MAX_BLOCKS) {
+    // Honest suspension: the host is stopping with plan work left and no job running. Persist it once per state.
+    let saved = Boolean(st.suspended);
+    if (!saved) { try { saved = Boolean((await planMod.suspend({ projectRoot, missionId, reason: `host stopped with no plan progress; next: ${n.kind}` }))?.ok); } catch { saved = false; } }
+    await missionGateEmit(projectRoot, 'RECOVERY_BLOCKED', { missionId, reason: 'plan-no-progress' });
+    // A job past its deadline may still be alive: never claim nothing is running for it.
+    const alive = n.kind === 'reconcile-job' ? `job ${n.job.jobId} passed its deadline and its worker state is UNKNOWN (host id ${n.job.hostId || 'none'}); reconcile it before any retry` : 'nothing is running';
+    return advise(`[ukit-mission] plan ${saved ? 'SUSPENDED (persisted)' : 'stop released; the SUSPENDED state could NOT be persisted'} after no progress since the last continuation; ${alive}. It resumes from the checkpoint at the next host invocation. Not completion.`);
+  }
+  try { store.writeJsonAtomicFile(gateFile, { blocks: (gs.blocks || 0) + 1, sig, same, ts: now }); } catch { /* best-effort */ }
+  await missionGateEmit(projectRoot, 'MISSION_CONTINUED', { missionId, plan: n.kind });
+  return {
+    ...merged,
+    decision: 'block',
+    reason: `UKit mission plan continuity (parent objective not complete; an intermediate release is not completion):\n${summary}\nContinue with the next step, persisting transitions via \`ukit mission plan\`; or record a blocker with its exact prerequisite.`,
+    policyOwner: 'mission-gate',
+    policies: [...(merged.policies || []), 'mission-gate'],
+  };
+}
+
+/**
  * @param {object} merged coordinated decision (after pretool reconciliation)
  * @returns {Promise<object>} merged, possibly converted to a bounded mission-continuation block; never throws
  */
@@ -3214,7 +3257,9 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     try { g.reclassifyLive?.(); } catch { /* best-effort */ }
     const live = typeof gm.isLiveReq === 'function' ? gm.isLiveReq
       : (r) => (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question';
-    if (!Object.values(g.state.reqs).some(live)) return merged;
+    let hasPlan = false;
+    try { hasPlan = fsSync.existsSync(path.join(store.missionDir(projectRoot, mid), 'events.jsonl')) && Boolean((await import('./mission/plan.mjs')).readPlan(projectRoot, mid, { now })); } catch { /* no plan */ }
+    if (!hasPlan && !Object.values(g.state.reqs).some(live)) return merged;
     // R6-1: the completion gate released this Stop as a WAIT on a pending host background job/agent.
     // Blocking cannot produce that result, so the mission gate releases too (advisory, no block budget).
     if (typeof merged.waitingOn === 'string' && merged.waitingOn) {
@@ -3235,6 +3280,13 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     if (readOnlyRelease || questionTurn) {
       return { ...merged, systemMessage: [merged.systemMessage, '[ukit-mission] read-only turn: no change was requested, so open mission items are not enforced on this stop (not completion).'].filter(Boolean).join('\n') };
     }
+
+    // Durable plan (substantial multi-step work only; absent for small tasks): its next eligible step drives a bounded
+    // continuation, an awaited job releases as a wait, and an exhausted continuation persists an honest SUSPENDED state.
+    const planOut = hasPlan ? await evaluatePlanGate({ merged, projectRoot, missionId: mid, store, now }) : null;
+    if (planOut) return planOut;
+    if (!Object.values(g.state.reqs).some(live)) return merged;
+
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
     const receipt = await newestPassingVerification(projectRoot);

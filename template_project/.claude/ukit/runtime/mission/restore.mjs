@@ -17,6 +17,7 @@ import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
 import { missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
+import { readPlan, renderPlan } from './plan.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const short = (h) => String(h || '').slice(0, 7);
@@ -58,6 +59,10 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       for (const bl of b.stop.blockers.slice(0, 8)) L.push(`- ${bl.taskId} blocked [${bl.code}]: ${clip(bl.reason, 120)}`);
     }
 
+    // Durable plan (only when one was set): derived from plan events; precedes task detail so it survives the cap.
+    const plan = readPlan(projectRoot, missionId);
+    if (plan) L.push(renderPlan(plan, 900));
+
     const task = activeTaskOf(g);
     if (task) {
       L.push(`ACTIVE TASK ${task.id} [${task.status}]: ${clip(task.title, 160)}${task.paths?.length ? ` (paths: ${task.paths.slice(0, 5).join(', ')})` : ''}`);
@@ -85,7 +90,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     }
     for (const h of b.hypotheses.slice(-5)) L.push(`HYPOTHESIS (unverified) ${h.id}: ${clip(h.text, 140)}`);
     for (const a of b.assumptions.slice(-5)) L.push(`ASSUMPTION (needs validation) ${a.id}: ${clip(a.text, 140)}`);
-    L.push(`NEXT: ${clip(working?.nextAction, 200)}`);
+    if (!plan) L.push(`NEXT: ${clip(working?.nextAction, 200)}`);
     L.push(`Recall: ukit mission recall "<query>" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt ${prompts[0]?.promptId || 'P-1'} stays recoverable)`);
 
     let text = redactText(L.join('\n')).text;

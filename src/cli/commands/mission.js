@@ -1,8 +1,9 @@
 import fsp from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
-// `ukit mission [status|recall <q>|detail <id>|restore|checkpoint|capture "<prompt>"]` - also the Codex path (no hooks).
+// `ukit mission [status|recall <q>|detail <id>|restore|checkpoint|capture "<prompt>"|plan ...]` - also the Codex path (no hooks).
 // Read-only except capture/checkpoint. Output goes through the mission redactor; secrets are never printed.
 const PKG_MISSION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../template_project/.claude/ukit/runtime/mission');
 const SESSION_KEY = 'codex';
@@ -18,13 +19,110 @@ async function load(projectRoot, name) {
 }
 
 export function printMissionHelp(log = console.log) {
-  log('Usage: ukit mission [status|recall <query>|detail <id>|restore|checkpoint|capture "<prompt>"]');
+  log('Usage: ukit mission [status|recall <query>|detail <id>|restore|checkpoint|capture "<prompt>"|plan ...]');
   log('  status      active mission, requirement/task/AC counts, completion');
   log('  recall <q>  search mission memory (progressive disclosure index)');
   log('  detail <id> show one requirement/task/AC/prompt/decision');
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>"  journal a prompt (Codex has no hooks)');
+  log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
+  log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
+  log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref]');
+  log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"]');
+  log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected]');
+  log('  plan blocker set <id> "<cause>" "<prerequisite>" [--milestone M] | blocker clear <id> | suspend "<reason>"');
+  log('  plan reconcile [--candidate c] [--version v] [--registry-version v] [--live-jobs id1,id2]');
+}
+
+function flag(args, name) {
+  const i = args.indexOf(name);
+  if (i < 0) return undefined;
+  const v = args[i + 1];
+  args.splice(i, v === undefined || v.startsWith('--') ? 1 : 2);
+  return v === undefined || v.startsWith('--') ? true : v;
+}
+
+function gitHead(cwd) {
+  try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+}
+
+async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe }) {
+  const sub = (args.shift() || 'show').toLowerCase();
+  const ctx = { projectRoot, missionId };
+  const done = (r, what) => { if (r?.ok) log(`[UKit] mission plan: ${what}.`); else fail(`plan ${what} failed (${r?.reason || 'error'}).`); };
+  if (sub === 'show' || sub === 'json') {
+    const st = plan.readPlan(projectRoot, missionId);
+    if (!st) { log('[UKit] mission plan: none (set one for substantial multi-step work).'); return; }
+    log(sub === 'json' ? safe(JSON.stringify({ ...st, nextStep: plan.nextStep(st) }, null, 2)) : safe(plan.renderPlan(st, 4000)));
+    return;
+  }
+  if (sub === 'set') {
+    const file = args[0];
+    if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?}]}'); return; }
+    let body;
+    try { body = JSON.parse(await fsp.readFile(path.resolve(projectRoot, file), 'utf8')); } catch (e) { fail(`plan set: cannot read ${file} (${String(e?.message || e).slice(0, 80)})`); return; }
+    done(await plan.setPlan({ ...ctx, ...body }), 'set');
+    return;
+  }
+  if (sub === 'milestone') { done(await plan.updateMilestone({ ...ctx, id: args[0], status: args[1], note: args.slice(2).join(' ') }), `milestone ${args[0]} -> ${args[1]}`); return; }
+  if (sub === 'candidate') { done(await plan.setCandidate({ ...ctx, id: args[0], version: args[1] || '' }), `candidate ${String(args[0] || '').slice(0, 12)}`); return; }
+  if (sub === 'evidence') {
+    const failed = flag(args, '--fail') === true;
+    done(await plan.addEvidence({ ...ctx, kind: args[0], ref: args[1], ok: !failed, summary: args.slice(2).join(' ') }), `evidence ${args[0]}`);
+    return;
+  }
+  if (sub === 'job') {
+    const op = args.shift();
+    if (op === 'start') {
+      const min = Number(flag(args, '--deadline-min'));
+      const str = (v) => (typeof v === 'string' ? v : '');
+      const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks'));
+      const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
+      done(r, `job ${args[0]} started (attempt ${r.attempt ?? '?'})`);
+      return;
+    }
+    if (op === 'end') { done(await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' ') }), `job ${args[0]} ${args[1]}`); return; }
+    fail('plan job start|end');
+    return;
+  }
+  if (sub === 'release') {
+    const vr = flag(args, '--verified-ref');
+    const r = await plan.recordRelease({ ...ctx, version: args[0], tag: args[1] || 'latest', gitHead: args[2] || '', verifiedRef: typeof vr === 'string' ? vr : '' });
+    done(r, r?.duplicate ? `release ${args[0]} already recorded` : `release ${args[0]} recorded`);
+    return;
+  }
+  if (sub === 'next') {
+    const verified = flag(args, '--verified');
+    done(await plan.setNext({ ...ctx, action: args.join(' '), verified: typeof verified === 'string' ? verified : undefined }), 'next action set');
+    return;
+  }
+  if (sub === 'blocker') {
+    const op = args.shift();
+    if (op === 'set') { const ms = flag(args, '--milestone'); done(await plan.setPlanBlocker({ ...ctx, id: args[0], cause: args[1], prerequisite: args[2], milestone: typeof ms === 'string' ? ms : '' }), `blocker ${args[0]} set`); return; }
+    if (op === 'clear') { done(await plan.clearPlanBlocker({ ...ctx, id: args[0] }), `blocker ${args[0]} cleared`); return; }
+    fail('plan blocker set|clear');
+    return;
+  }
+  if (sub === 'intent') { done(await plan.intendMutation({ ...ctx, id: args[0], action: args[1], target: args[2] || '', head: gitHead(projectRoot) }), `intent ${args[0]} recorded`); return; }
+  if (sub === 'receipt') { done(await plan.confirmMutation({ ...ctx, id: args[0], outcome: args[1], ref: args.slice(2).join(' ') }), `receipt ${args[0]} ${args[1]}`); return; }
+  if (sub === 'decision') {
+    const rejected = flag(args, '--rejected') === true; const scope = flag(args, '--scope');
+    done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: typeof scope === 'string' ? scope : '', rejected }), `decision ${args[0]} recorded`);
+    return;
+  }
+  if (sub === 'suspend') { done(await plan.suspend({ ...ctx, reason: args.join(' ') }), 'suspended'); return; }
+  if (sub === 'reconcile') {
+    const st = plan.readPlan(projectRoot, missionId);
+    const live = flag(args, '--live-jobs');
+    const opts = { candidate: flag(args, '--candidate'), version: flag(args, '--version'), registryVersion: flag(args, '--registry-version'), liveJobIds: typeof live === 'string' ? live.split(',').filter(Boolean) : undefined, head: gitHead(projectRoot) };
+    const r = plan.reconcile(st, opts);
+    if (!r.mismatches.length) log('[UKit] mission plan: reconciled, no mismatch.');
+    for (let i = 0; i < r.mismatches.length; i += 1) log(safe(`[UKit] mission plan mismatch: ${r.mismatches[i]} -> ${r.actions[i] || ''}`));
+    if (opts.version) log(`[UKit] mission plan publish: ${plan.publishDecision(st, opts).decision}`);
+    return;
+  }
+  fail(`unknown plan subcommand: ${sub}`);
 }
 
 export async function runMission({ projectRoot = process.cwd(), argv = [], log = console.log, sessionKey = SESSION_KEY } = {}) {
@@ -33,7 +131,7 @@ export async function runMission({ projectRoot = process.cwd(), argv = [], log =
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -91,6 +189,12 @@ export async function runMission({ projectRoot = process.cwd(), argv = [], log =
       if (!rs) { fail('restore runtime unavailable.'); return; }
       const out = await store.withMissionLock(projectRoot, missionId, async () => rs.renderRestore({ projectRoot, missionId, sessionKey, git: await git(), maxChars: hooks?.COMBINED_RESTORE_CAP ?? 6000 }), { deadlineMs: 800 }).catch(() => null);
       log(out?.ok && out.value?.text ? safe(out.value.text) : '[UKit] mission: nothing to restore.');
+      return;
+    }
+    if (sub === 'plan') {
+      const plan = await load(projectRoot, 'plan.mjs');
+      if (!plan) { fail('plan runtime unavailable (run `ukit install`).'); return; }
+      await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe });
       return;
     }
     if (sub === 'checkpoint') {

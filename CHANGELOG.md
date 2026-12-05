@@ -2,6 +2,27 @@
 
 All notable changes to UKit are documented here.
 
+## 3.10.1 - 2026-12-05
+
+Durable plans for long, multi-step work, so it can resume and keep going without the owner watching.
+
+- **Mission plan (`ukit mission plan`).** Substantial goals with milestones, background jobs or releases keep one canonical plan, stored as typed events in the existing mission store (`.ukit/storage/mission/<id>/events.jsonl`). It sits outside release-candidate inputs, so writing it never changes a frozen candidate fingerprint. Small and read-only tasks never create a plan. It records:
+  - objective, scope, revision, and milestones with acceptance and status;
+  - the current candidate and the evidence bound to it (a candidate change marks that evidence stale);
+  - jobs with their host task id, an independence key and the next action they block;
+  - side-effect intent and receipt for commit, tag and publish;
+  - releases with their post-publish verification reference;
+  - scoped decisions, including rejected experiments;
+  - blockers with their cause, the exact prerequisite and an optional milestone scope;
+  - the last verified action and the next eligible action.
+- **Resume safety.** `plan reconcile` compares the stored plan with the real candidate, registry and live host jobs before any side effect.
+  - A side effect with an intent but no receipt is UNKNOWN, so it is reconciled, never replayed. The intent records git HEAD, and reconcile flags a HEAD that moved since the intent (the mutation probably happened).
+  - A job past its deadline is reconciled by host id before any retry, and a late result is applied once.
+  - A version the registry already serves is never republished. It counts as delivered only once post-publish verification is recorded.
+  - Owner STOP survives resume.
+- **Automatic continuation.** On Claude Code, the Stop gate turns the plan's next step into a bounded continuation. It releases while a recorded job is still running, and releases with an advisory on a global blocker. When there is no progress, it records an honest SUSPENDED state instead of claiming that work is running. It says whether the suspend was actually persisted, and a worker past its deadline is reported as UNKNOWN, never as stopped. SessionStart/compact restore and the Codex `ukit mission restore` path show the plan. An intermediate release never completes the parent goal.
+- Instructions (`CLAUDE.md`, `AGENTS.md`) gain the durable-plan rule in Long-Run Continuity. The omp `RULES.md` overlay has no Long-Run Continuity section and is unchanged.
+
 ## 3.10.0 - 2026-12-05
 
 New Project Intelligence capability, plus cost-aware model orchestration and a leaner set of skills and playbooks.
