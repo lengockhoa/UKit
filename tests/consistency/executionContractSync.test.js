@@ -102,20 +102,14 @@ describe('canonical execution contract tables', () => {
   });
 });
 
-describe('route-resolver.mjs contract copy stays locked to the canonical tables', () => {
-  const shipped = extractObjectLiteral(routeResolverSource, 'const contracts = {');
-
-  it('finds the literal contracts table in route-resolver.mjs', () => {
-    expect(shipped).toBeTruthy();
-  });
-
-  it('defines exactly the canonical modes', () => {
-    expect(Object.keys(shipped).sort()).toEqual([...EXECUTION_MODE_ORDER].sort());
+describe('route-resolver.mjs contracts come from the single runtime source', () => {
+  it('has no literal contracts table', () => {
+    expect(routeResolverSource.includes('const contracts = {')).toBe(false);
   });
 
   for (const mode of EXECUTION_MODE_ORDER) {
     it(`${mode} equals the canonical contract plus its model tier`, () => {
-      expect(shipped[mode]).toEqual({
+      expect(buildExecutionContract(mode)).toEqual({
         modelTier: MODEL_TIER_BY_CONTRACT[mode],
         ...EXECUTION_CONTRACTS[mode],
       });

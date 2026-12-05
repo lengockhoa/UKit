@@ -2308,12 +2308,23 @@ items:
     packs:
       - core
 
+  - id: ukit-index-execution-contracts-script
+    type: config
+    sourceTemplate: .claude/ukit/index/execution-contracts.mjs
+    targetPath: .claude/ukit/index/execution-contracts.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-route-resolver-script
     type: config
     sourceTemplate: .claude/ukit/index/route-resolver.mjs
     targetPath: .claude/ukit/index/route-resolver.mjs
     requires:
       - ukit-index-publication-intent-script
+      - ukit-index-execution-contracts-script
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
       - ukit-index-route-catalog-script

@@ -114,13 +114,15 @@ describe('route-resolver.mjs export surface stays locked to the canonical resolv
   });
 });
 
-describe('route-resolver.mjs literal contract tables stay locked to the canonical owner', () => {
-  it('the contracts literal equals EXECUTION_CONTRACTS + MODEL_TIER_BY_CONTRACT', () => {
-    const shipped = extractObjectLiteral(mirrorSource, 'const contracts = {');
-    expect(shipped).toBeTruthy();
-    expect(Object.keys(shipped).sort()).toEqual([...EXECUTION_MODE_ORDER].sort());
+describe('route-resolver.mjs contract tables come from the single runtime source', () => {
+  it('has no literal contracts table (see executionContractSingleSource.test.js)', () => {
+    expect(mirrorSource).not.toContain('const contracts = {');
+  });
+
+  it('exposes contracts equal to the canonical table plus modelTier', async () => {
+    const mirror = await loadMirror();
     for (const mode of EXECUTION_MODE_ORDER) {
-      expect(shipped[mode], mode).toEqual({
+      expect(mirror.buildExecutionContract(mode), mode).toEqual({
         modelTier: MODEL_TIER_BY_CONTRACT[mode],
         ...EXECUTION_CONTRACTS[mode],
       });
