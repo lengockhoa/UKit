@@ -1,0 +1,11 @@
+{
+  "protocol": 1,
+  "version": "4.0.0-rc.1",
+  "targets": {
+    "darwin-arm64": {
+      "sha256": "8c922eaa938d00d187858293a4dd08760a3b90bac469da0a38d24c3592fe8459",
+      "size": 624184,
+      "triple": "aarch64-apple-darwin"
+    }
+  }
+}

@@ -22,6 +22,7 @@ import { loadRuntimeConfig } from './runtimeConfig.js';
 import { installCodexPlugin } from './codexPlugin.js';
 import { buildUserPaths } from './userPaths.js';
 import { installCodexAdvisor } from './codexAdvisor.js';
+import { installNativePrebuild } from '../native/prebuilds.js';
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
@@ -505,6 +506,21 @@ export async function runInstallPipeline({
       packageVersion,
     });
 
+    // Native prebuild: copy only the host's binary + generated manifest (never compiles).
+    // A miss is a diagnostic, not a failure — the JS backend keeps working.
+    const nativePrebuild = await installNativePrebuild({
+      packageRoot: pathConfig.packageRoot,
+      projectRoot: pathConfig.projectRoot,
+    });
+    if (nativePrebuild.status === 'skipped') {
+      console.log(`[UKit] native backend: skipped (${nativePrebuild.reason}${nativePrebuild.key ? `, ${nativePrebuild.key}` : ''}); JavaScript fallback in use.`);
+    } else {
+      for (const file of nativePrebuild.files) {
+        trackedManagedRelativePaths.add(normalizeRelativePath(path.relative(pathConfig.projectRoot, file)));
+        writes.push({ targetPath: file, type: 'native' });
+      }
+    }
+
     for (const entry of diffResults) {
       const parseError = entry?.migrationReport?.parseError;
       if (!parseError || !/\.omp\/config\.yml$/.test(String(entry.targetPath).replace(/\\/g, '/'))) continue;
@@ -690,6 +706,7 @@ export async function runInstallPipeline({
       rows: [...toDiffRows(diffResults), ...userRows],
       writes,
       hookRepair,
+      nativePrebuild,
       stopRetirement,
       gatewayResilience,
       codexPlugin,

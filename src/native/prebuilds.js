@@ -1,0 +1,121 @@
+// Native prebuild layout + install helper (maintainer + `ukit install/update`).
+//
+// npm ships `prebuilds/<key>/ukit-native[.exe]` plus `prebuilds/manifest.json`
+// (protocol, per-key sha256/size) and `prebuilds/SHA256SUMS`. Install copies ONLY
+// the binary matching the host, plus a generated `.claude/ukit/native/manifest.json`
+// that the runtime loader (template_project/.claude/ukit/index/lib/native.mjs)
+// verifies. Nothing here compiles anything; any miss is a skip with a reason and
+// the JS implementation keeps working.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { hasSymlinkedParent } from '../core/fileOps.js';
+
+export const NATIVE_PROTOCOL = 1;
+export const PREBUILDS_DIR = 'prebuilds';
+export const PREBUILDS_MANIFEST = 'manifest.json';
+export const PREBUILDS_SUMS = 'SHA256SUMS';
+
+// The 8 shipped targets. `key` is the prebuilds directory; `loaderPlatform` is what the
+// installed loader compares against (`${process.platform}-${process.arch}`), so the
+// libc split exists only on the packaging side.
+export const NATIVE_TARGETS = Object.freeze([
+  { key: 'darwin-arm64', platform: 'darwin', arch: 'arm64', libc: null, triple: 'aarch64-apple-darwin' },
+  { key: 'darwin-x64', platform: 'darwin', arch: 'x64', libc: null, triple: 'x86_64-apple-darwin' },
+  { key: 'linux-x64-gnu', platform: 'linux', arch: 'x64', libc: 'gnu', triple: 'x86_64-unknown-linux-gnu' },
+  { key: 'linux-arm64-gnu', platform: 'linux', arch: 'arm64', libc: 'gnu', triple: 'aarch64-unknown-linux-gnu' },
+  { key: 'linux-x64-musl', platform: 'linux', arch: 'x64', libc: 'musl', triple: 'x86_64-unknown-linux-musl' },
+  { key: 'linux-arm64-musl', platform: 'linux', arch: 'arm64', libc: 'musl', triple: 'aarch64-unknown-linux-musl' },
+  { key: 'win32-x64', platform: 'win32', arch: 'x64', libc: null, triple: 'x86_64-pc-windows-msvc' },
+  { key: 'win32-arm64', platform: 'win32', arch: 'arm64', libc: null, triple: 'aarch64-pc-windows-msvc' },
+]);
+
+export const binaryNameFor = (platform) => (platform === 'win32' ? 'ukit-native.exe' : 'ukit-native');
+
+/** 'gnu' | 'musl' on linux (glibc runtime version absent from the node report => musl), else null. */
+export function detectLibc(platform = process.platform, report = undefined) {
+  if (platform !== 'linux') return null;
+  try {
+    const header = (report ?? process.report?.getReport?.())?.header;
+    return header?.glibcVersionRuntime ? 'gnu' : 'musl';
+  } catch {
+    return 'gnu';
+  }
+}
+
+export function findTarget(key) {
+  return NATIVE_TARGETS.find((t) => t.key === key) ?? null;
+}
+
+/** Prebuild key for a host, or null when the host is not one of the 8 targets. */
+export function prebuildKeyFor({ platform = process.platform, arch = process.arch, libc } = {}) {
+  const effectiveLibc = platform === 'linux' ? (libc ?? detectLibc(platform)) : null;
+  return NATIVE_TARGETS.find((t) => t.platform === platform && t.arch === arch && t.libc === effectiveLibc)?.key ?? null;
+}
+
+export async function sha256File(filePath) {
+  return crypto.createHash('sha256').update(await fs.readFile(filePath)).digest('hex');
+}
+
+async function readJson(file) {
+  try {
+    return JSON.parse((await fs.readFile(file, 'utf8')).replace(/^﻿/, ''));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Copy the host's prebuilt binary + generated manifest into `<projectRoot>/.claude/ukit/native/`.
+ * Never throws. Result: `{status: 'installed'|'unchanged'|'skipped', reason?, key, files: string[]}`.
+ */
+export async function installNativePrebuild({ packageRoot, projectRoot, platform = process.platform, arch = process.arch, libc, env = process.env, dryRun = false } = {}) {
+  const skip = (reason, key = null, detail) => ({ status: 'skipped', reason, key, files: [], ...(detail ? { detail } : {}) });
+  try {
+    const toggle = String(env?.UKIT_NATIVE ?? '').trim().toLowerCase();
+    if (['0', 'off', 'false'].includes(toggle)) return skip('disabled');
+    const key = prebuildKeyFor({ platform, arch, libc });
+    if (!key) return skip('unsupported-platform');
+    const root = path.join(packageRoot, PREBUILDS_DIR);
+    const index = await readJson(path.join(root, PREBUILDS_MANIFEST));
+    const record = index?.targets?.[key];
+    const name = binaryNameFor(platform);
+    const source = path.join(root, key, name);
+    if (!index || !record) return skip('prebuild-missing', key);
+    if (Number(index.protocol) !== NATIVE_PROTOCOL) return skip('protocol-mismatch', key, `prebuilds ${index.protocol}`);
+    let actual;
+    try { actual = await sha256File(source); } catch { return skip('prebuild-missing', key); }
+    if (actual !== record.sha256) return skip('checksum-mismatch', key);
+
+    const destDir = path.join(projectRoot, '.claude', 'ukit', 'native');
+    const dest = path.join(destDir, name);
+    const manifestPath = path.join(destDir, 'manifest.json');
+    if (await hasSymlinkedParent(projectRoot, dest)) return skip('symlinked-parent', key);
+
+    const manifest = {
+      protocol: NATIVE_PROTOCOL,
+      platform: `${platform}-${arch}`,
+      target: key,
+      sha256: actual,
+      size: record.size ?? null,
+      version: index.version ?? null,
+      source: 'ukit-prebuilds',
+    };
+    const files = [dest, manifestPath];
+    const current = await readJson(manifestPath);
+    let unchanged = false;
+    try { unchanged = (await sha256File(dest)) === actual && JSON.stringify(current) === JSON.stringify(manifest); } catch { /* absent */ }
+    if (unchanged) return { status: 'unchanged', key, files };
+    if (dryRun) return { status: 'installed', key, files };
+
+    await fs.mkdir(destDir, { recursive: true });
+    const tmp = `${dest}.ukit-tmp`;
+    await fs.copyFile(source, tmp);
+    await fs.chmod(tmp, 0o755);
+    await fs.rename(tmp, dest);
+    await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    return { status: 'installed', key, files };
+  } catch (error) {
+    return skip('error', null, String(error?.message ?? error).slice(0, 200));
+  }
+}

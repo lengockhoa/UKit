@@ -1,0 +1,46 @@
+# v4 native prebuilds (rc track, not stable v4)
+
+Status: packaging, install and CI workflow are in place; only the `darwin-arm64` binary was built locally. The other seven come from the manual `native-prebuilds` workflow and have not been built or run yet. Until `prebuilds/` holds a target, hosts on that target use the JavaScript backend.
+
+## Constraints
+End users never install Rust or compile. No daemon. The algorithm lives only in `native/crates/ukit-core`; the CLI binary is a thin stdin/stdout transport. `native/target` and project data are never shipped. Install never deletes `.claude/.omp/.codex/.ukit` trees.
+
+## Targets (8)
+| key | triple | notes |
+|---|---|---|
+| darwin-arm64 | aarch64-apple-darwin | built locally |
+| darwin-x64 | x86_64-apple-darwin | CI, cross-built on macos-14 |
+| linux-x64-gnu | x86_64-unknown-linux-gnu | CI, zigbuild, glibc 2.17 floor |
+| linux-arm64-gnu | aarch64-unknown-linux-gnu | CI, zigbuild, glibc 2.17 floor |
+| linux-x64-musl | x86_64-unknown-linux-musl | CI, zigbuild |
+| linux-arm64-musl | aarch64-unknown-linux-musl | CI, zigbuild |
+| win32-x64 | x86_64-pc-windows-msvc | CI |
+| win32-arm64 | aarch64-pc-windows-msvc | CI, cross-compiled on windows-latest |
+
+Platform key: `${process.platform}-${process.arch}`, plus `-gnu`/`-musl` on linux. libc comes from `process.report.getReport().header.glibcVersionRuntime` (present = gnu, absent = musl). The libc suffix is a packaging key only: the installed `manifest.json` records the loader's `platform` (`linux-x64`), and the runtime loader is unchanged. Source: `src/native/prebuilds.js`.
+
+## Layout
+```
+prebuilds/manifest.json        {protocol, version, targets:{<key>:{sha256,size,triple}}}
+prebuilds/SHA256SUMS           <sha256>  <key>/ukit-native[.exe]
+prebuilds/<key>/ukit-native[.exe]
+```
+`package.json` `files` lists `prebuilds/`. Installed per project: `.claude/ukit/native/ukit-native[.exe]` + generated `manifest.json` (protocol, platform, target, sha256, size, version) for the host only; both are tracked in `install.json` so update overwrites and uninstall removes them like other managed files.
+
+## Size
+The release binary (opt-level 3, fat LTO, strip, panic=abort) is about 0.6 MB on darwin-arm64. Eight targets are expected at roughly 0.6-1.0 MB each, about 5-7 MB unpacked and 2-3 MB compressed in the tarball (estimate; measure after the first full collect). Each project receives one binary.
+
+## Maintainer flow
+1. Run the `native-prebuilds` workflow manually (workflow_dispatch only; read-only token, no secrets). It runs three jobs (macos-14, ubuntu-22.04, windows-latest; plain `key` matrices because the repo's workflow parser rejects `matrix.include`) and builds each target with `cargo --locked`, or `cargo-zigbuild` on linux, and uploads `native-prebuilds-<key>` artifacts with a `SHA256SUMS`.
+2. Download the artifacts into a fresh empty directory, then `node scripts/native/collect-prebuilds.mjs --from <dir>`. It places binaries, refuses any that fail the artifact `SHA256SUMS`, and regenerates `prebuilds/manifest.json` and `SHA256SUMS`. `--local` copies the host build from `native/target/release`.
+3. Check `npm pack --dry-run --json` (prebuilds present, no `native/`) before a release. Do not publish a release that claims native support for a target whose binary is missing.
+
+## Install / update behavior
+`runInstallPipeline` calls `installNativePrebuild` after the apply step. It verifies the package binary against `prebuilds/manifest.json`, copies via temp file + rename (chmod 755), writes `manifest.json`, and is idempotent (`unchanged`). It never throws. A skip (`unsupported-platform`, `prebuild-missing`, `checksum-mismatch`, `protocol-mismatch`, `symlinked-parent`, `disabled` for `UKIT_NATIVE=0`) prints one diagnostic line and the JS fallback continues. Note: a stale binary left from an older host (for example a project copied between platforms) is rejected at run time by the loader's `platform-mismatch` check.
+
+## Verification
+- `tests/native/*` (install mapping, checksum, fallback reasons, collect script, pack contents, workflow trigger, pipeline, native/JS discovery parity when the local binary exists).
+- Benchmark: `node scripts/native/bench-discover.mjs` (this repo, 2750 files, darwin-arm64, 5 runs median after warm-up: JS 95.2 ms, native 59.5 ms, 1.6x).
+
+## Not verified
+The workflow has never run. Non-darwin-arm64 binaries, musl detection on a real Alpine host, Windows behavior and the glibc floor are untested. Windows `chmod` is a no-op.

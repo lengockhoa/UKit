@@ -30,6 +30,7 @@
     "bin/",
     "src/",
     "scripts/",
+    "prebuilds/",
     "!scripts/dev/benchmark-verification-currency.mjs",
     "!scripts/dev/capture-omp-stall.mjs",
     "!scripts/dev/worktree-preflight.mjs",

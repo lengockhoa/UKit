@@ -1,0 +1,173 @@
+# Native prebuilds for the UKit discovery backend (see docs/release/v4-native-prebuilds.md).
+# MANUAL ONLY: workflow_dispatch is the sole trigger (no push, pull_request, schedule, workflow_run).
+# Read-only token, no secrets. Output: one artifact per target `native-prebuilds-<key>` holding
+# <key>/ukit-native[.exe] + SHA256SUMS. A maintainer downloads them and runs
+#   node scripts/native/collect-prebuilds.mjs --from <dir>
+name: native-prebuilds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-prebuilds-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: build ${{ matrix.key }} (macos)
+    runs-on: macos-14
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        key: [darwin-arm64, darwin-x64]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve target triple
+        run: |
+          case "${{ matrix.key }}" in
+            darwin-arm64) T=aarch64-apple-darwin;; darwin-x64) T=x86_64-apple-darwin;;
+            linux-x64-gnu) T=x86_64-unknown-linux-gnu;; linux-arm64-gnu) T=aarch64-unknown-linux-gnu;;
+            linux-x64-musl) T=x86_64-unknown-linux-musl;; linux-arm64-musl) T=aarch64-unknown-linux-musl;;
+            win32-x64) T=x86_64-pc-windows-msvc;; win32-arm64) T=aarch64-pc-windows-msvc;;
+          esac
+          echo "TRIPLE=$T" >> "$GITHUB_ENV"
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --target "$TRIPLE" && rustup default stable
+      - name: Build (release, locked)
+        working-directory: native
+        run: |
+          cargo build --release --locked -p ukit-native --target "$TRIPLE"
+      - name: Stage binary + checksum
+        run: |
+          mkdir -p out/${{ matrix.key }}
+          EXT=""; case "${{ matrix.key }}" in win32-*) EXT=".exe";; esac
+          cp "native/target/$TRIPLE/release/ukit-native$EXT" "out/${{ matrix.key }}/ukit-native$EXT"
+          (cd out && if command -v sha256sum >/dev/null; then sha256sum "${{ matrix.key }}/ukit-native$EXT"; else shasum -a 256 "${{ matrix.key }}/ukit-native$EXT"; fi) > out/SHA256SUMS
+      - name: Handshake (host-runnable targets only)
+        run: |
+          EXT=""; case "${{ matrix.key }}" in win32-*) EXT=".exe";; esac
+          case "${{ matrix.key }}" in
+            darwin-arm64|darwin-x64|linux-x64-gnu|linux-x64-musl|win32-x64) "out/${{ matrix.key }}/ukit-native$EXT" --handshake ;;
+            *) echo "cross target: handshake not run on this runner" ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-prebuilds-${{ matrix.key }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+
+  linux:
+    name: build ${{ matrix.key }} (linux)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        key: [linux-x64-gnu, linux-arm64-gnu, linux-x64-musl, linux-arm64-musl]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve target triple
+        run: |
+          case "${{ matrix.key }}" in
+            darwin-arm64) T=aarch64-apple-darwin;; darwin-x64) T=x86_64-apple-darwin;;
+            linux-x64-gnu) T=x86_64-unknown-linux-gnu;; linux-arm64-gnu) T=aarch64-unknown-linux-gnu;;
+            linux-x64-musl) T=x86_64-unknown-linux-musl;; linux-arm64-musl) T=aarch64-unknown-linux-musl;;
+            win32-x64) T=x86_64-pc-windows-msvc;; win32-arm64) T=aarch64-pc-windows-msvc;;
+          esac
+          echo "TRIPLE=$T" >> "$GITHUB_ENV"
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --target "$TRIPLE" && rustup default stable
+      - name: Install zig + cargo-zigbuild
+        run: |
+          pip3 install ziglang
+          cargo install cargo-zigbuild --locked
+      - name: Build (release, locked)
+        working-directory: native
+        run: |
+          # glibc 2.17 floor keeps gnu binaries portable across distros
+          T="$TRIPLE"; case "$T" in *-gnu) T="$T.2.17";; esac
+          cargo zigbuild --release --locked -p ukit-native --target "$T"
+      - name: Stage binary + checksum
+        run: |
+          mkdir -p out/${{ matrix.key }}
+          EXT=""; case "${{ matrix.key }}" in win32-*) EXT=".exe";; esac
+          cp "native/target/$TRIPLE/release/ukit-native$EXT" "out/${{ matrix.key }}/ukit-native$EXT"
+          (cd out && if command -v sha256sum >/dev/null; then sha256sum "${{ matrix.key }}/ukit-native$EXT"; else shasum -a 256 "${{ matrix.key }}/ukit-native$EXT"; fi) > out/SHA256SUMS
+      - name: Handshake (host-runnable targets only)
+        run: |
+          EXT=""; case "${{ matrix.key }}" in win32-*) EXT=".exe";; esac
+          case "${{ matrix.key }}" in
+            darwin-arm64|darwin-x64|linux-x64-gnu|linux-x64-musl|win32-x64) "out/${{ matrix.key }}/ukit-native$EXT" --handshake ;;
+            *) echo "cross target: handshake not run on this runner" ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-prebuilds-${{ matrix.key }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: build ${{ matrix.key }} (windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        key: [win32-x64, win32-arm64]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve target triple
+        run: |
+          case "${{ matrix.key }}" in
+            darwin-arm64) T=aarch64-apple-darwin;; darwin-x64) T=x86_64-apple-darwin;;
+            linux-x64-gnu) T=x86_64-unknown-linux-gnu;; linux-arm64-gnu) T=aarch64-unknown-linux-gnu;;
+            linux-x64-musl) T=x86_64-unknown-linux-musl;; linux-arm64-musl) T=aarch64-unknown-linux-musl;;
+            win32-x64) T=x86_64-pc-windows-msvc;; win32-arm64) T=aarch64-pc-windows-msvc;;
+          esac
+          echo "TRIPLE=$T" >> "$GITHUB_ENV"
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --target "$TRIPLE" && rustup default stable
+      - name: Build (release, locked)
+        working-directory: native
+        run: |
+          cargo build --release --locked -p ukit-native --target "$TRIPLE"
+      - name: Stage binary + checksum
+        run: |
+          mkdir -p out/${{ matrix.key }}
+          EXT=""; case "${{ matrix.key }}" in win32-*) EXT=".exe";; esac
+          cp "native/target/$TRIPLE/release/ukit-native$EXT" "out/${{ matrix.key }}/ukit-native$EXT"
+          (cd out && if command -v sha256sum >/dev/null; then sha256sum "${{ matrix.key }}/ukit-native$EXT"; else shasum -a 256 "${{ matrix.key }}/ukit-native$EXT"; fi) > out/SHA256SUMS
+      - name: Handshake (host-runnable targets only)
+        run: |
+          EXT=""; case "${{ matrix.key }}" in win32-*) EXT=".exe";; esac
+          case "${{ matrix.key }}" in
+            darwin-arm64|darwin-x64|linux-x64-gnu|linux-x64-musl|win32-x64) "out/${{ matrix.key }}/ukit-native$EXT" --handshake ;;
+            *) echo "cross target: handshake not run on this runner" ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-prebuilds-${{ matrix.key }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14

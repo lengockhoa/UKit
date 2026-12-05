@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## Unreleased
+
+- **Native prebuilds (not stable v4).** `prebuilds/<key>/ukit-native[.exe]` + `manifest.json` + `SHA256SUMS` ship in the npm package for 8 targets (darwin arm64/x64, linux x64/arm64 gnu and musl, win32 x64/arm64); `ukit install`/`update` copy only the host binary and a generated manifest into `.claude/ukit/native/`, skipping with a diagnostic (JS fallback) when absent or failing its checksum. Manual-only `native-prebuilds` workflow, `scripts/native/collect-prebuilds.mjs`, `scripts/native/bench-discover.mjs`. Only darwin-arm64 is built so far; see `docs/release/v4-native-prebuilds.md`.
+
 ## 4.0.0-rc.1 - 2026-12-06
 
 UKit v4 rollout prerelease: the Stop subsystem is replaced. Ending a turn never blocks and never requests another model turn. This is a prerelease, not stable v4: the native backend still falls back to JavaScript because the prebuilt binaries are not shipped yet.
