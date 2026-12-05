@@ -4,6 +4,8 @@
 // Usage: node scripts/bench/tier-routing-eval.mjs [--main opus|sonnet|haiku] [--json]
 // "Executor" = the tier of whoever does the edit/answer: the main session when the lane stays inline
 // (or no lane applies), the worker's tier when the lane instructs a hand-off.
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { V3_ROUTE_CORPUS } from '../../tests/fixtures/v3RouteCorpus.js';
 import { buildTierLane, classifyModelTier } from '../../template_project/.claude/ukit/index/tier-lane.mjs';
 import { EXECUTION_CONTRACTS, resolveModelTier } from '../../src/core/executionContracts.js';
@@ -42,7 +44,7 @@ export function evaluate(mainModel) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const i = process.argv.indexOf('--main');
   const res = evaluate(i > 0 ? process.argv[i + 1] : 'opus');
   if (process.argv.includes('--json')) console.log(JSON.stringify(res, null, 2));

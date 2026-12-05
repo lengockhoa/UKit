@@ -5,6 +5,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
 import { deriveTaskRoute } from '../../src/index/taskRouting.js';
 import { HELD_OUT_ROUTE_CORPUS } from '../../tests/fixtures/heldOutRouteCorpus.js';
@@ -67,7 +68,7 @@ export async function evaluateLanes(corpus = HELD_OUT_ROUTE_CORPUS) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const corpus = process.argv.includes('v3') ? V3_ROUTE_CORPUS : HELD_OUT_ROUTE_CORPUS;
   const res = await evaluateLanes(corpus);
   const { rows, ...summary } = res;
