@@ -94,8 +94,9 @@ export function auditInPage(opts) {
   }
 
   // 6. focus styles (heuristic) + reduced motion
-  let focusRule = false; for (const ss of document.styleSheets) { try { for (const r of ss.cssRules) if (/:focus/.test(r.cssText)) { focusRule = true; break; } } catch (_) { focusRule = focusRule || false; } if (focusRule) break; }
-  if (!focusRule && interactive.length) add('focus-style-missing', 'warn', de, 'heuristic: no stylesheet rule uses :focus/:focus-visible (browser default may still apply)');
+  // Unreadable sheets (file:// or cross-origin) cannot prove absence, so they suppress the heuristic instead of a false warning.
+  let focusRule = false, unreadable = 0; for (const ss of document.styleSheets) { try { for (const r of ss.cssRules) if (/:focus/.test(r.cssText)) { focusRule = true; break; } } catch (_) { unreadable++; } if (focusRule) break; }
+  if (!focusRule && !unreadable && interactive.length) add('focus-style-missing', 'warn', de, 'heuristic: no stylesheet rule uses :focus/:focus-visible (browser default may still apply)');
   if (opts.reducedMotion) for (const e of vis) { const cs = getComputedStyle(e); if (cs.animationName !== 'none' && cs.animationName && parseFloat(cs.animationDuration) > 0.01) add('reduced-motion', 'error', e, `animation ${cs.animationName} runs ${cs.animationDuration} despite prefers-reduced-motion`); }
   return { findings, unknownContrast, suppressed: Object.fromEntries(Object.entries(counts).filter(([, n]) => n > MAXPER).map(([k, n]) => [k, n - MAXPER])) };
 }

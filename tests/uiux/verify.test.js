@@ -62,6 +62,7 @@ describe.skipIf(!chromium)('real browser run', () => {
     expect(r.code).toBe(0); expect(ev.screenshots).toHaveLength(3);
     for (const rule of ['horizontal-overflow', 'control-name', 'low-contrast', 'image-alt', 'form-label', 'clipped-text', 'missing-lang', 'heading-order']) expect(rules('desktop')).toContain(rule);
     expect(rules('desktop')).not.toContain('touch-target-size'); expect(rules('mobile')).toContain('touch-target-size');
+    expect(ev.findings.some((f) => f.rule === 'clipped-text' && /srcap/.test(f.selector || ''))).toBe(false); // sr-only is not a defect
     expect(ev.findings.every((f) => f.kind === 'objective' && f.id)).toBe(true);
     expect(ev.console.some((c) => /deliberate console error/.test(c.text))).toBe(true);
     for (const s of ev.screenshots) { const b = fs.readFileSync(path.join(p.root, s.path)); expect([...b.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); expect(s.sha256).toMatch(/^[0-9a-f]{64}$/); expect(s.bytes).toBe(b.length); }
@@ -92,6 +93,12 @@ describe.skipIf(!chromium)('real browser run', () => {
     expect(ev.steps[1].active).toBe('#name');
     expect(ev.screenshots.some((s) => /success/.test(s.path))).toBe(true);
     expect(ev.findings.filter((f) => f.rule === 'step-failed')).toHaveLength(1);
+  }, 60000);
+
+  it('file:// page with a linked :focus-visible sheet: no focus-style-missing false positive', async () => {
+    p = tmpProject({ 'package.json': '{}', 'f.css': ':focus-visible{outline:2px solid #000}', 'f.html': '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="f.css"><title>f</title></head><body><button>Go</button></body></html>' });
+    const r = await run(p.root, ['verify', '--url', `file://${p.root}/f.html`, '--viewports', '800x600', '--json']);
+    expect(r.code).toBe(0); expect(r.json.evidence.findings.map((f) => f.rule)).not.toContain('focus-style-missing');
   }, 60000);
 
   it('redirect to a non-allowed origin aborts the run (exit 4)', async () => {
