@@ -53,6 +53,21 @@ describe('uiux route-catalog entry', () => {
     'Add a retry with backoff to the orders worker',
   ])('backend prompt stays silent: %s', (p) => expect(fires('prompt', p)).toBe(false));
 
+  // Release-review regression: a UI element next to a backend word is still UI work.
+  it.each([
+    'add a toast notification when the export endpoint finishes',
+    'add a loading skeleton while the api request is pending',
+    'add a dark theme toggle that persists via the api',
+    'show API errors in the form inline under each field',
+    'add a dropdown to filter the query results table',
+    'build an admin panel to manage database users',
+    'add pagination controls to the orders table component, 50 per page',
+  ])('mixed UI + API prompt keeps uiux: %s', async (p) => {
+    await skill('uiux'); await skill('backend-api'); await skill('debugging-toolkit');
+    const r = await deriveTaskRoute({ rootDir: tmp, promptText: p, commandNamespace: '.codex' });
+    expect(r.activeSkills.map((s) => s.id)).toContain('uiux');
+  });
+
   // Release-review regression: generic UI words inside backend/CLI/build/docs prompts must not route uiux.
   it.each([
     'add a menu subcommand to the CLI',
