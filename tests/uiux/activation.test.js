@@ -30,6 +30,10 @@ describe('uiux route-catalog entry', () => {
     'Improve the current design without changing business functionality',
     'Consolidate duplicated CSS and components',
     'Add a reusable avatar component',
+    'Improve the AI assistant workspace: streaming responses, stop/retry, citations to the document, and clear tool-activity states.',
+    'Add a stop button to the chat panel',
+    'Show tool-activity states in the conversation view',
+    'Add stop/retry to the assistant workspace',
   ])('prompt fires: %s', (p) => expect(fires('prompt', p)).toBe(true));
 
   it.each([
@@ -42,6 +46,11 @@ describe('uiux route-catalog entry', () => {
     'design the database schema for invoices',
     'Add a --json flag to the export CLI command',
     'Add a database migration for the invoices table',
+    'add streaming to the OpenAI API client',
+    'retry the webhook delivery',
+    'add citations field to the API response',
+    'add streaming responses to the assistant service',
+    'Add a retry with backoff to the orders worker',
   ])('backend prompt stays silent: %s', (p) => expect(fires('prompt', p)).toBe(false));
 
   it.each(['src/components/Table.vue', 'app/routes/settings.tsx', 'styles/main.scss', 'tailwind.config.ts', 'src/ui/Button.stories.tsx', 'DESIGN.md'])(
@@ -173,5 +182,14 @@ describe('edit-hint per-file debt line', () => {
     expect(ctx(await edit('src/components/O.vue'))).toContain('O.vue: 2 raw');
     expect((await edit('src/components/O.vue')).stdout).not.toContain('raw colour');
     expect(ctx(await edit('src/components/P.vue'))).toContain('P.vue: 2 raw');
+  });
+});
+
+describe('uiux first-steps block', () => {
+  it('lives on the catalog entry, compact, and only on uiux', () => {
+    expect(entry.firstSteps.length).toBeLessThanOrEqual(700);
+    expect(entry.firstSteps).toMatch(/uiux\.mjs route/);
+    expect(entry.firstSteps).toMatch(/visual checks/);
+    expect(ROUTE_CATALOG.filter((e) => e.firstSteps).map((e) => e.id)).toEqual(['uiux']);
   });
 });

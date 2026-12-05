@@ -46,9 +46,11 @@ export function auditInPage(opts) {
   if (!de.getAttribute('lang')) add('missing-lang', 'warn', de, '<html> has no lang attribute');
   if (!document.querySelector('meta[name="viewport"]')) add('missing-viewport-meta', 'warn', de, 'no <meta name="viewport">');
 
-  // 2. clipped text
+  // 2. clipped text (visually-hidden / sr-only text is intentionally clipped: 1-2px box or clip/clip-path set)
+  const srOnly = (e, cs) => { const r = e.getBoundingClientRect(); return r.width <= 2 || r.height <= 2 || (cs.clip && cs.clip !== 'auto') || /inset\(\s*50%/.test(cs.clipPath || ''); };
   for (const e of vis) {
     const cs = getComputedStyle(e);
+    if (srOnly(e, cs)) continue;
     if ((cs.overflowX === 'hidden' || cs.overflow === 'hidden') && e.scrollWidth > e.clientWidth + 1 && cs.textOverflow !== 'ellipsis' && !e.getAttribute('title') && (e.textContent || '').trim()) add('clipped-text', 'warn', e, `scrollWidth ${e.scrollWidth} > clientWidth ${e.clientWidth}, overflow hidden, no ellipsis/title`);
   }
 

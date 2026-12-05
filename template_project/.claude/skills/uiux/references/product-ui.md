@@ -21,6 +21,7 @@ Improvement is never measured in more cards, gradients, bigger headings, larger 
 Before changing an existing screen, list what it offers: fields, columns, filters, sorts, bulk actions, row actions, permissions/role differences, states, keyboard shortcuts, URL state, exports. After the change, check every item is still present and reachable in the same number of steps or fewer for frequent actions.
 - Progressive disclosure only for infrequent items: a labelled control ("More filters", "Advanced"), two levels at most, never hiding required fields, destructive consequences or current state.
 - Verify with `verify --steps` behaviour scripts (filter → find → act → confirm) run as a permitted role and as a restricted role; record the inventory diff in the report.
+- A UI task never edits backend, API, mock-server or fixture behaviour to make a state disappear (e.g. forcing retry to always succeed). Error, empty, loading and denied paths are features: design them and keep them reachable for verification.
 
 ## Density
 Pick one density per surface and hold it; values, rows and toggles live in `typography-density.md` § Density modes. Operational screens keep headings near body size and no large empty bands (`visual-craft.md` § Spatial intelligence). Depth strategy: `visual-craft.md` § Colour and depth.

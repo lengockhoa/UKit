@@ -1444,6 +1444,20 @@ function applyTaskSemantics(contract, semantic) {
     }
     return tierLaneModule;
   }
+  // Per-skill "first steps" live on the catalog entry (route-catalog.mjs firstSteps); one line per active skill.
+  async function writeSkillFirstSteps(activeList) {
+    try {
+      const ids = new Set((activeList || []).map((item) => item.id));
+      const catalog = await loadRouteCatalog(projectRoot);
+      for (const entry of catalog) {
+        if (ids.has(entry.id) && typeof entry.firstSteps === 'string' && entry.firstSteps) {
+          process.stdout.write(`[ukit-skill-router] ${entry.firstSteps}\n`);
+        }
+      }
+    } catch {
+      // advisory only
+    }
+  }
   // Playbook delivery (pstack port): the selected playbook body rides the
   // prompt turn verbatim — telemetry showed agents never Read a playbook file
   // from a "read playbooks/<id>.md" cue (relative path absent in projects).
@@ -3164,6 +3178,9 @@ function applyTaskSemantics(contract, semantic) {
     // chạy/tạo/cài are judged by the shared position rule (ambiguousVerbOrder), not by bare presence.
     const implementWords = /(?<![A-Za-z0-9_])(implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|xóa|đổi|thay thế|cập nhật|viết|build)(?![A-Za-z0-9_])/.test(softenEnglishNouns(raw))
       || ambiguousVerbOrder(raw);
+    // A leading creative/refinement imperative ("Design a landing page ...", "Improve the workspace ...") is an order even when
+    // a modal elsewhere in the prompt ("it should feel premium") looks like a question. Three copies - keep identical.
+    if (!strongQuestion && !consultShape && /^(?:please\s+)?(?:design|redesign|improve|restyle|polish|revamp|rework|enhance)\b/.test(raw)) return false;
     if (implementWords && !consultShape) return false;
     const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
     if (investigationWords && !consultShape) return false;
@@ -6420,6 +6437,7 @@ function applyTaskSemantics(contract, semantic) {
 
     process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(reusedState.activeSkills || []).join(', ')}\n`);
     process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(reusedState.routeSummary, reusedState.routingContext)}\n`);
+    await writeSkillFirstSteps(reusedState.activeSkills);
     const reusedNextDisplay = formatDisplayNextAction(reusedState.routeSummary);
     if (reusedNextDisplay) {
       process.stdout.write(`[ukit-skill-router] Next: ${reusedNextDisplay}\n`);
@@ -6569,6 +6587,7 @@ function applyTaskSemantics(contract, semantic) {
 
   process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(selected).join(', ')}\n`);
   process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(routeSummary, routingContext)}\n`);
+  await writeSkillFirstSteps(selected);
   await emitSourceResolutionAdvisory({ promptText, commandText, skip: false });
   const nextDisplay = formatDisplayNextAction(routeSummary);
   if (nextDisplay) {

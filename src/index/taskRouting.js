@@ -1030,6 +1030,9 @@ function isInformationalPrompt({
   // chạy/tạo/cài are judged by the shared position rule (ambiguousVerbOrder), not by bare presence.
   const implementWords = /(?<![A-Za-z0-9_])(implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|xóa|đổi|thay thế|cập nhật|viết|build)(?![A-Za-z0-9_])/.test(softenEnglishNouns(raw))
     || ambiguousVerbOrder(raw);
+  // A leading creative/refinement imperative ("Design a landing page ...", "Improve the workspace ...") is an order even when
+  // a modal elsewhere in the prompt ("it should feel premium") looks like a question. Three copies - keep identical.
+  if (!strongQuestion && !consultShape && /^(?:please\s+)?(?:design|redesign|improve|restyle|polish|revamp|rework|enhance)\b/.test(raw)) return false;
   if (implementWords && !consultShape) return false;
   const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
   if (investigationWords && !consultShape) return false;
