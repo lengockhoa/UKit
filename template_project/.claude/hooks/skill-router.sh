@@ -3881,9 +3881,9 @@ function applyTaskSemantics(contract, semantic) {
         maxReadPasses: 2,
         maxContextPulls: 1,
         verificationPolicy: 'targeted-if-covered',
-        completionRule: 'require-write',
+        completionRule: 'require-write-and-verification',
         delegationPolicy: 'disallow-by-default',
-        completionEvidence: ['write-evidence'],
+        completionEvidence: ['write-evidence', 'verification-evidence'],
       },
       'find-cause': {
         maxReadPassesBeforeReassess: 3,

@@ -74,14 +74,11 @@ describe('execution contract table has a single hand-written source', () => {
     expect(modes).toEqual(EXECUTION_MODE_ORDER);
   });
 
-  // KNOWN DRIFT (found by this test, hook left untouched in this slice): the live hook's
-  // local-build lacks verification evidence. Pinned exactly so any change to either side fails here;
-  // fixing the hook (a behaviour change) means deleting this entry.
-  const HOOK_KNOWN_DRIFT = {
-    'local-build': { completionRule: 'require-write', completionEvidence: ['write-evidence'] },
-  };
+  // The hook's local-build drift (require-write only) was aligned to the canonical table in M1 slice 2.
+  // Any future divergence must be added here explicitly with a reason; the default is zero drift.
+  const HOOK_KNOWN_DRIFT = {};
 
-  it('hook contracts literal equals the canonical table, except the pinned known drift', () => {
+  it('hook contracts literal equals the canonical table, with zero drift', () => {
     const literal = extractLiteral(hookFn, 'const contracts = {', '{', '}');
     expect(literal).toBeTruthy();
     expect(Object.keys(literal)).toEqual([...EXECUTION_MODE_ORDER]);
