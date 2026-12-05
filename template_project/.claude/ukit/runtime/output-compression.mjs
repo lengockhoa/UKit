@@ -25,8 +25,7 @@ import { updateCompactPressureFromOutput } from './compact-threshold.mjs';
 // SPEC §8 degrade channel: stdout is the only surface the hook consumer reliably
 // shows the user; stderr is model-facing. writeSync(1) because a same-tick
 // process.exit() can discard a buffered async write on a pipe.
-// In-proc chain steps must never write fd 1 (the runner's verdict channel): the step installs a sink
-// that collects messages into its returned stdout instead.
+// In-proc steps never write fd 1 (runner verdict channel); they install a sink instead.
 let messageSink = null;
 export function setCompressionMessageEmitter(fn) { messageSink = typeof fn === 'function' ? fn : null; }
 function emitSystemMessage(text) {
@@ -1567,9 +1566,7 @@ async function main() {
   if (out) process.stdout.write(out);
 }
 
-// One body for both entry points: the CLI (`node output-compression.mjs`, stdin) and the in-proc
-// chain step (`hooks/compress-output.mjs` runHook). Returns the hook stdout, or '' when the output
-// passes through untouched (disabled, no command, empty, small, verbatim). Never exits the process.
+// Shared by the CLI and hooks/compress-output.mjs; returns hook stdout or '' (pass-through).
 export async function compressHookPayload(payload, { projectRoot } = {}) {
   payload = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
   projectRoot = projectRoot || process.cwd();

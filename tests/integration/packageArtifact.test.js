@@ -781,7 +781,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   unpacked / 3,397,693 packed, 839 files. New shipped project-intel.mjs helper (40,837) + skill and
     //   4 lazy references (19,997) + ukit-deep-reasoner agents; 3 skills and 4 playbooks merged away.
     //   No tests/fixtures/eval/snapshots packed. Raised once 11,700,000 -> 11,830,000; packed unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_830_000);
+    // 2026-12-05 3.10.2 v4 M6 (owner mission): new shipped in-proc hooks/compress-output.mjs (~2.4 KB) +
+    //   3.10.x CHANGELOG entries; measured 11,829,968 before the 3.10.2 entry. Raised once -> 11,845,000.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_845_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

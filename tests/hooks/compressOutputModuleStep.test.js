@@ -1,5 +1,5 @@
 // v4 M6 consolidated JS path: compress-output.mjs runs in-proc inside hook-chain-runner and must
-// produce byte-identical hook output to the legacy compress-output.sh wrapper (5 cases, unit).
+// produce byte-identical hook output to the legacy compress-output.sh wrapper (6 cases, unit).
 import { describe, it, expect, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -47,5 +47,30 @@ describe('compress-output in-proc module step', () => {
       mod.setCompressionMessageEmitter(null);
     } finally { fs.writeSync = orig; }
     expect(writes.every((w) => String(w).startsWith('sink:'))).toBe(true);
+  });
+
+  it('a deadline-late return announces itself and the abandoned compression never reaches fd 1', async () => {
+    const LATE_PROJ = path.join(TMP, 'late');
+    fs.mkdirSync(path.join(LATE_PROJ, '.claude/hooks'), { recursive: true });
+    fs.mkdirSync(path.join(LATE_PROJ, '.claude/ukit/runtime'), { recursive: true });
+    fs.copyFileSync(path.join(PROJ, '.claude/hooks/compress-output.mjs'), path.join(LATE_PROJ, '.claude/hooks/compress-output.mjs'));
+    fs.writeFileSync(path.join(LATE_PROJ, '.claude/ukit/runtime/output-compression.mjs'), [
+      "import fs from 'node:fs';",
+      'let sink = null;',
+      'export function setCompressionMessageEmitter(fn) { sink = typeof fn === "function" ? fn : null; }',
+      'export function compressHookPayload() { return new Promise((r) => setTimeout(() => {',
+      '  if (sink) sink("late-msg\\n"); else fs.writeSync(1, "LEAK\\n"); r(""); }, 60)); }',
+    ].join('\n'));
+    const { runHook } = await import(path.join(LATE_PROJ, '.claude/hooks/compress-output.mjs'));
+    const writes = [];
+    const orig = fs.writeSync;
+    fs.writeSync = (fd, ...rest) => { if (fd === 1) { writes.push(rest[0]); return 0; } return orig(fd, ...rest); };
+    try {
+      const out = await runHook({ payload: JSON.parse(mk('ls', 'x\n')), projectRoot: LATE_PROJ, env: {}, deadlineMs: 10 });
+      expect(out.code).toBe(0);
+      expect(out.stdout).toMatch(/exceeded its 10ms deadline/);
+      await new Promise((r) => setTimeout(r, 120));
+    } finally { fs.writeSync = orig; }
+    expect(writes).toEqual([]);
   });
 });

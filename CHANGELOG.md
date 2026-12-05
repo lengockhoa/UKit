@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 3.10.2 - 2026-12-05
+
+Faster PostToolUse hooks, and a mission-plan fix.
+
+- **Bash output compression runs in-process.** The PostToolUse Bash chain now runs `hooks/compress-output.mjs` as an in-proc step of the hook-chain runner. It replaces the bash wrapper and its second node process. It produces the same output as `compress-output.sh` (parity tests), always exits 0 (advisory), honours the chain deadline, and announces a failed or late runtime instead of passing silently. Measured on darwin-arm64: one small call drops from 69 to 29 ms p50; the full PostToolUse Bash chain drops from 124 to 77 ms. A native implementation was evaluated for this path and not justified (the runner floor is ~26 ms). omp bridge mapping updated; `compress-output.sh` stays for hosts that spawn hooks directly.
+- **Mission plan.** A failed or timed-out job that ended before a later post-publish-verified release no longer drives recovery as the next step.
+
 ## 3.10.1 - 2026-12-05
 
 Durable plans for long, multi-step work, so it can resume and keep going without the owner watching.
