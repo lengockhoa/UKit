@@ -57,19 +57,19 @@ export const HOOK_EVENT_MAP = {
       'pre-edit-backup.sh',
       'skill-router.sh',
       'delegation-gate.mjs',
-      'handoff-model-guard.sh',
+      'handoff-model-guard.mjs',
       'context-hardcap-gate.mjs',
     ],
     // Delegation + multi-file mutation tools. The create-scope guard applies (the delegation gate is
     // Claude Code-only and no-ops here: omp has no verifiable worker identity): it denies
     // implementation-capable subagents / source writes while a handoff-create session is live.
-    'MultiEdit|NotebookEdit|Agent|Task': ['sol-review-gate.mjs', 'security-batch-guard.mjs', 'delegation-gate.mjs', 'handoff-model-guard.sh'],
+    'MultiEdit|NotebookEdit|Agent|Task': ['sol-review-gate.mjs', 'security-batch-guard.mjs', 'delegation-gate.mjs', 'handoff-model-guard.mjs'],
     Bash: [
       'auto-allow-bash.mjs',
       'block-dangerous.mjs',
       'sensitive-data-guard.mjs',
       'delegation-gate.mjs',
-      'handoff-model-guard.sh',
+      'handoff-model-guard.mjs',
       'context-hardcap-gate.mjs',
       'verification-guard.mjs',
     ],
@@ -165,6 +165,7 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
   'block-dangerous.sh',
   'sensitive-data-guard.sh',
   'context-hardcap-gate.mjs',
+  'handoff-model-guard.mjs',
   // TASK-005 (SPEC §FR-008): the three ported hooks now run as in-proc .mjs
   // module steps; the .sh names stay registered for the thin-wrapper fallback.
   'block-dangerous.mjs',

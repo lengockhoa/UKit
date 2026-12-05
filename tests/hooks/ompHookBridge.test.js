@@ -170,10 +170,10 @@ describe('case 2: a passing Edit gate chain allows the tool', () => {
 describe('case 3: exit 2 blocks and surfaces stderr as reason', () => {
   it('short-circuits at a fail-closed script and never invokes the script after it', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    const guardIndex = scripts.indexOf('handoff-model-guard.sh');
+    const guardIndex = scripts.indexOf('handoff-model-guard.mjs');
     expect(guardIndex).toBeGreaterThan(-1);
     expect(guardIndex).toBeLessThan(scripts.length - 1);
-    const stub = { 'handoff-model-guard.sh': { code: 2, stderr: 'BLOCKED: wrong model tier' } };
+    const stub = { 'handoff-model-guard.mjs': { code: 2, stderr: 'BLOCKED: wrong model tier' } };
     const { pi, calls } = makeFakePi(stub);
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(true);
@@ -293,7 +293,7 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
   });
 
   it('running the ast_edit chain with the same stub set as case 3 is byte-identical to the edit chain', async () => {
-    const stub = { 'handoff-model-guard.sh': { code: 2, stderr: 'BLOCKED: wrong model tier' } };
+    const stub = { 'handoff-model-guard.mjs': { code: 2, stderr: 'BLOCKED: wrong model tier' } };
 
     const { pi: piEdit } = makeFakePi(stub);
     const resultEdit = await runToolCall(
@@ -1063,6 +1063,7 @@ describe('classification tables', () => {
       'sensitive-data-guard.mjs',
       'security-batch-guard.mjs',
       'context-hardcap-gate.mjs',
+      'handoff-model-guard.mjs',
     ];
     const expectedAdvisory = [
       'skill-router.sh',
@@ -2287,10 +2288,10 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     // block-dangerous.sh stays closed for them — every other guard fails open
     // WITH a warning that names the guard and the trade-off, never a silent skip.
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    const prefix = scripts.slice(0, scripts.indexOf('handoff-model-guard.sh'));
+    const prefix = scripts.slice(0, scripts.indexOf('handoff-model-guard.mjs'));
     expect(prefix.length).toBeGreaterThan(0);
     const stub = Object.fromEntries(prefix.map((name) => [name, { code: 0, failureKind: 'ok' }]));
-    stub['handoff-model-guard.sh'] = {
+    stub['handoff-model-guard.mjs'] = {
       code: 1,
       killed: true,
       failureKind: 'budget-exhausted',
@@ -2303,7 +2304,7 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     });
     expect(result.block).toBe(false);
     const warned = warnings.join('\n');
-    expect(warned).toContain('handoff-model-guard.sh');
+    expect(warned).toContain('handoff-model-guard.mjs');
     expect(warned).toContain('anti-freeze');
   });
 

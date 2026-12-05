@@ -21,6 +21,7 @@ const SCRIPT_TIMEOUTS = {
   'auto-allow-bash.mjs': 15,
   'stale-spec-guard.sh': 11,
   'verification-guard.mjs': 8,
+  'handoff-model-guard.mjs': 8,
   'context-hardcap-gate.mjs': 8,
   'compress-output.sh': 12,
   'compress-output.mjs': 12, // in-proc PostToolUse Bash step (v4 M6 consolidated JS path)

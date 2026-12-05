@@ -157,6 +157,6 @@ describe('omp bridge tool mapping', () => {
     expect(mapToolName('notebook_edit')).toBe('NotebookEdit');
   });
   it('guard script is registered on the delegation matcher', () => {
-    expect(HOOK_EVENT_MAP.tool_call['MultiEdit|NotebookEdit|Agent|Task']).toContain('handoff-model-guard.sh');
+    expect(HOOK_EVENT_MAP.tool_call['MultiEdit|NotebookEdit|Agent|Task']).toContain('handoff-model-guard.mjs');
   });
 });

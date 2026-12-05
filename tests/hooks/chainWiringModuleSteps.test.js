@@ -62,7 +62,7 @@ const EXPECTED = {
     ['pre-edit-backup.sh', 8],
     ['skill-router.sh', 20],
     ['delegation-gate.mjs', 10],
-    ['handoff-model-guard.sh', 8],
+    ['handoff-model-guard.mjs', 8],
     ['context-hardcap-gate.mjs', 8],
   ],
   'PreToolUse/Bash': [
@@ -70,7 +70,7 @@ const EXPECTED = {
     ['block-dangerous.mjs', 8],
     ['sensitive-data-guard.mjs', 8],
     ['delegation-gate.mjs', 10],
-    ['handoff-model-guard.sh', 8],
+    ['handoff-model-guard.mjs', 8],
     ['context-hardcap-gate.mjs', 8],
     ['verification-guard.mjs', 8],
   ],
