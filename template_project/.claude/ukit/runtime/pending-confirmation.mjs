@@ -198,6 +198,15 @@ async function main(argv) {
   return out({ status: r.status, ...(r.proposal ? { id: r.proposal.id, summary: r.proposal.summary } : {}) }, 0);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// A symlinked entry path keeps its link spelling in argv[1] while import.meta.url is the real path: compare both.
+const isDirectRunMain = () => {
+  if (!process.argv[1]) return false;
+  try {
+    const a = path.resolve(process.argv[1]);
+    if (a === fileURLToPath(import.meta.url)) return true;
+    return fs.realpathSync(a) === fileURLToPath(import.meta.url);
+  } catch { return false; }
+};
+if (isDirectRunMain()) {
   main(process.argv.slice(2)).catch((e) => { process.stdout.write(`${JSON.stringify({ status: 'failed', reason: String(e?.message || e).slice(0, 200) })}\n`); process.exitCode = 3; });
 }

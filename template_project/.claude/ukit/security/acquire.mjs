@@ -73,14 +73,15 @@ const memberOk = (m) => m && !path.isAbsolute(m) && !/^[A-Za-z]:/.test(m) && !m.
 
 /** acquireTool(id, {toolsDir, platform, arch, fetchImpl, allowNetwork, signal, maxBytes, timeoutMs}) -> {ok, path?, version?, code?, message?} */
 export async function acquireTool(id, { toolsDir = defaultToolsDir(), platform = process.platform, arch = process.arch, fetchImpl = globalThis.fetch, allowNetwork = true, signal, maxBytes = 200 * MIB, timeoutMs = 120000, pins = PINS } = {}) {
-  if (NOT_ACQUIRABLE[id]) return fail('not-acquirable', `install manually: ${NOT_ACQUIRABLE[id]}`);
+  if (Object.hasOwn(NOT_ACQUIRABLE, id)) return fail('not-acquirable', `install manually: ${NOT_ACQUIRABLE[id]}`);
   const testBase = process.env.UKIT_SECURITY_TEST_BASEURL;
   const loopback = Boolean(testBase) && isLoopbackUrl(testBase);
   const pinTable = loopback ? pins : PINS; // pin override exists for loopback tests only
-  const pin = pinTable[id];
+  const pin = Object.hasOwn(pinTable, id) ? pinTable[id] : undefined;
   if (!pin) return fail('unknown-tool', `no pinned release for ${id}`);
   if (!allowNetwork) return fail('network-disabled', 'acquisition needs network (--allow-network / not --no-acquire)');
   if (typeof fetchImpl !== 'function') return fail('download-failed', 'fetch unavailable');
+  if (signal?.aborted) return fail('cancelled', 'aborted before download');
   const asset = pin.assets[`${platform}-${arch}`];
   if (!asset) return fail('unsupported-platform', `${id} has no pinned build for ${platform}-${arch}`);
   const [name, sha] = asset;

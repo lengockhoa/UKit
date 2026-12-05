@@ -70,11 +70,14 @@ export function normalizeBlockReason(reason) {
 function readState(file) {
   try {
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return s && typeof s === 'object' && s.sessions && typeof s.sessions === 'object' ? s : { sessions: {} };
+    return s && typeof s === 'object' && s.sessions && typeof s.sessions === 'object' ? { ...s, sessions: Object.assign(Object.create(null), s.sessions) } : { sessions: Object.create(null) };
   } catch {
-    return { sessions: {} };
+    return { sessions: Object.create(null) };
   }
 }
+
+// Session ids are stored raw; readState() returns a null-prototype session map, so reserved names are plain own keys.
+const mapKeySafe = (id) => id;
 
 // Same sidecar filename normalization as execution-ledger.mjs safeSegment().
 function safeSegment(value) {
@@ -123,7 +126,7 @@ export function adviseOnBlock({ projectRoot, payload = {}, reason, now = Date.no
     if (!fs.existsSync(path.join(projectRoot, '.ukit/storage'))) return '';
     const cfg = readConfig(projectRoot);
     if (!cfg.enabled) return '';
-    const sid = String(payload.session_id).slice(0, 80);
+    const sid = mapKeySafe(String(payload.session_id).slice(0, 80));
     const tool = String(payload.tool_name || payload.hook_event_name || 'unknown');
     const normalized = normalizeBlockReason(reason);
     if (!normalized) return '';
@@ -276,7 +279,7 @@ function isAuthoritativeSuccess(payload) {
 export function recordAllowedSuccess({ projectRoot, payload = {} } = {}) {
   try {
     if (process.env.UKIT_BLOCK_BREAKER === '0' || !projectRoot) return 0;
-    const sid = payload && payload.session_id ? String(payload.session_id).slice(0, 80) : '';
+    const sid = payload && payload.session_id ? mapKeySafe(String(payload.session_id).slice(0, 80)) : '';
     const tool = String(payload?.tool_name || '');
     if (!sid || !tool) return 0;
     if (!isAuthoritativeSuccess(payload)) return 0;
@@ -322,7 +325,7 @@ export function recordAllowedSuccess({ projectRoot, payload = {} } = {}) {
 export function readActiveExhaustedBreaker({ projectRoot, payload = {}, now = Date.now(), stopReason = '' } = {}) {
   try {
     if (process.env.UKIT_BLOCK_BREAKER === '0' || !projectRoot) return null;
-    const sid = payload && payload.session_id ? String(payload.session_id).slice(0, 80) : '';
+    const sid = payload && payload.session_id ? mapKeySafe(String(payload.session_id).slice(0, 80)) : '';
     if (!sid) return null;
     if (!fs.existsSync(path.join(projectRoot, '.ukit/storage'))) return null;
     const cfg = readConfig(projectRoot);

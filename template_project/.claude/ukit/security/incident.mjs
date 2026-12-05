@@ -12,6 +12,7 @@ export const INCIDENT_STATEMENT = 'A clean scan does not prove the incident is r
 const cl = (s, n = 200) => redactText(String(s ?? '')).text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').slice(0, n);
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const LOG_CAP = 8 * 1024 * 1024;
+const SEVRANK = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 
 const WEBSHELL = /eval\s*\(\s*base64_decode|<\?php\s*@eval|\$_(?:GET|POST|REQUEST)\s*\[[^\]]+\]\s*\)\s*;?\s*(?:\/\/)?.*(?:system|passthru|shell_exec)|cmd\.exe\s*\/c|assert\s*\(\s*\$_(?:POST|GET|REQUEST)/i;
 const OBFUSCATED = /(?:_0x[0-9a-f]{4,}\s*[=(,]){4,}|\\x[0-9a-f]{2}(?:\\x[0-9a-f]{2}){20,}/i;
@@ -19,11 +20,18 @@ const PROBE_PATH = /(?:\/wp-admin|\/wp-login\.php|\/\.env|\/\.git\/|\/phpmyadmin
 const SCANNER_UA = /sqlmap|nikto|masscan|nmap|acunetix|nessus|wpscan|dirbuster|gobuster/i;
 const SUCCESS_PATH = /(?:\/\.env|\.git\/config|\/shell\.php|\/c99\.php|\/wso\.php|\/cmd\.php|\/(?:uploads?|images?)\/[^\s"]*\.php)\b/i;
 const LOGIN_OK = /(?:admin|login)[^\n]*(?:success|logged in|authenticated)/i;
+const LOGIN_NEG = /unsuccess|fail|denied|invalid|incorrect|not (?:logged|authenticated|success)|\bno success|error|reject/i;
 const EXPLOIT = /\.\.\/\.\.\/|%2e%2e%2f|\$\{jndi:|<\?php|union(?:\s|\+|%20)+select|;\s*wget\b|;\s*curl\b|\/etc\/passwd/i;
 const UID0 = /\buid=0\(root\)|\buid=0\b/;
 const EXEC_EXT = /\.(?:sh|exe|bat|ps1|elf|so|dll|php|jsp|aspx?)$/i;
 const SENSITIVE_HIST = /(?:package-lock\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|\.npmrc|\.github\/workflows\/|\.husky\/|\.git\/hooks\/|Dockerfile|\.gitlab-ci\.yml)/;
 
+/** Newlines in the first `end` bytes of a file, counted in 1 MiB chunks (never holds the head in memory). */
+function countNewlinesBefore(file, end) {
+  const fd = fs.openSync(file, 'r'); const chunk = Buffer.alloc(1 << 20); let n = 0; let pos = 0;
+  try { while (pos < end) { const got = fs.readSync(fd, chunk, 0, Math.min(chunk.length, end - pos), pos); if (got <= 0) break; for (let j = 0; j < got; j++) if (chunk[j] === 10) n++; pos += got; } } finally { fs.closeSync(fd); }
+  return n;
+}
 const git = (root, args) => spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 8 * 1024 * 1024, shell: false });
 function inside(root, p) { const r = path.resolve(root, p); const rel = path.relative(root, r); if (rel.startsWith('..') || path.isAbsolute(rel)) return null; try { const rr = fs.realpathSync(root); const ra = fs.realpathSync(r); const rl = path.relative(rr, ra); return !rl.startsWith('..') && !path.isAbsolute(rl) && fs.statSync(ra).isFile() ? r : null; } catch { return null; } }
 
@@ -47,10 +55,13 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
       let head = '';
       for (const l of lg.stdout.split('\n')) { if (l.startsWith('\u0001')) { head = l.slice(1); continue; } if (l && SENSITIVE_HIST.test(l)) { ev('history-sensitive-file', 'low', l, 1, `commit ${head} touched ${l}`); } }
     }
-    const st = git(root, ['status', '--porcelain']);
-    for (const l of (st.stdout || '').split('\n').filter(Boolean)) {
-      const f = l.slice(3).replace(/^"|"$/g, '');
-      if (EXEC_EXT.test(f) || SENSITIVE_HIST.test(f) || /\.(?:service|timer)$|(?:^|\/)crontab$/.test(f)) ev('uncommitted-sensitive-change', l.startsWith('??') ? 'medium' : 'low', f, 1, `${l.slice(0, 2).trim()} ${f}`);
+    const st = git(root, ['status', '--porcelain', '-z']);
+    const ents = (st.stdout || '').split('\0'); // rename/copy entries are followed by a second NUL-separated path (the origin)
+    for (let k = 0; k < ents.length; k++) {
+      const l = ents[k]; if (!l) continue;
+      const xy = l.slice(0, 2); const f = l.slice(3);
+      if (/[RC]/.test(xy)) k++; // skip the origin path; f is the new path
+      if (EXEC_EXT.test(f) || SENSITIVE_HIST.test(f) || /\.(?:service|timer)$|(?:^|\/)crontab$/.test(f)) ev('uncommitted-sensitive-change', xy === '??' ? 'medium' : 'low', f, 1, `${xy.trim()} ${f}`);
     }
     limitations.push('force-push and remote history changes are not visible from a local clone');
   } else limitations.push('not a git work tree: history checks skipped');
@@ -89,16 +100,17 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
     const abs = path.resolve(root, String(lp));
     let real; try { real = fs.realpathSync(abs); } catch { limitations.push(`log not readable: ${cl(lp, 80)}`); continue; }
     if (!roots.some((r) => { let rr = r; try { rr = fs.realpathSync(r); } catch { /* keep */ } const rel = path.relative(rr, real); return !rel.startsWith('..') && !path.isAbsolute(rel); })) { limitations.push(`log outside allowed roots skipped: ${cl(lp, 80)}`); continue; }
-    let buf; try { if (!fs.statSync(real).isFile()) { limitations.push(`log not a regular file: ${cl(lp, 80)}`); continue; } const fd = fs.openSync(real, 'r'); const sz = Math.min(fs.fstatSync(fd).size, LOG_CAP); buf = Buffer.alloc(sz); fs.readSync(fd, buf, 0, sz, 0); fs.closeSync(fd); } catch { continue; }
+    let buf; let lineBase = 0; try { if (!fs.statSync(real).isFile()) { limitations.push(`log not a regular file: ${cl(lp, 80)}`); continue; } const fd = fs.openSync(real, 'r'); const full = fs.fstatSync(fd).size; const sz = Math.min(full, LOG_CAP); buf = Buffer.alloc(sz); fs.readSync(fd, buf, 0, sz, full - sz); fs.closeSync(fd); if (full > sz) { limitations.push(`log over cap: only the last ${sz} bytes analysed: ${cl(lp, 80)}`); lineBase = countNewlinesBefore(real, full - sz); const nl = buf.indexOf(10); if (nl >= 0) { buf = buf.subarray(nl + 1); lineBase++; } } } catch { continue; }
     logsRead++;
     const relName = path.relative(root, real).startsWith('..') ? `external:${sha(real).slice(0, 12)}` : path.relative(root, real).split(path.sep).join('/');
     if (!relName.startsWith('external:')) ref(relName, real); else referenced.set(relName, sha(buf));
-    buf.toString('utf8').split('\n').forEach((l, i) => {
+    buf.toString('utf8').split('\n').forEach((l, i0) => {
+      const i = i0 + lineBase;
       if (l.length > 4000) return;
-      const status = / (\d{3}) /.exec(l)?.[1];
+      const status = /"\s+(\d{3})(?:\s|$)/.exec(l)?.[1] ?? / (\d{3}) /.exec(l)?.[1];
       if (UID0.test(l)) { success++; strong++; ev('log-indicator', 'critical', relName, i + 1, `uid=0 in output: ${l.trim()}`, real); evidence[evidence.length - 1].strong = true; }
       else if (SUCCESS_PATH.test(l) && status === '200') { success++; strong++; ev('log-indicator', 'high', relName, i + 1, l.trim(), real); evidence[evidence.length - 1].strong = true; }
-      else if (LOGIN_OK.test(l) && /admin/i.test(l)) { success++; ev('log-indicator', 'medium', relName, i + 1, `admin login success: ${l.trim()}`, real); }
+      else if (LOGIN_OK.test(l) && !LOGIN_NEG.test(l) && /admin/i.test(l)) { success++; ev('log-indicator', 'medium', relName, i + 1, `admin login success: ${l.trim()}`, real); }
       else if (EXPLOIT.test(l) && !/"\s+(?:2\d\d)\s/.test(l)) { attempts++; if (attempts <= 20) ev('log-exploit-attempt', 'low', relName, i + 1, l.trim(), real); }
       else if ((PROBE_PATH.test(l) && /^[^"]*"(?:GET|POST|HEAD)[^"]*"\s+(?:404|403|401|400)/.test(l)) || SCANNER_UA.test(l)) { probing++; if (probing <= 20) ev('log-probing', 'info', relName, i + 1, l.trim(), real); }
     });
@@ -128,10 +140,10 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
     recovery: iocs ? ['rebuild from a known-good commit/image rather than cleaning in place', 'review commits, CI and deploy keys for unauthorized changes'] : [],
     verification: ['re-scan after remediation', 'compare against the evidence manifest hashes', INCIDENT_STATEMENT],
   };
-  const incidentId = id || `inc-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-${crypto.randomBytes(3).toString('hex')}`;
+  const incidentId = (typeof id === 'string' && /^[A-Za-z0-9][\w.-]{0,80}$/.test(id) && !id.includes('..') ? id : null) || `inc-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-${crypto.randomBytes(3).toString('hex')}`;
   const report = {
     kind: 'incident', id: incidentId, startedAt, finishedAt: new Date().toISOString(), classification, confidence,
-    evidence: evidence.slice(0, 300), exposedCredentials: [...exposed].slice(0, 100), counts: { probing, attempts, success, evidence: evidence.length },
+    evidence: [...evidence].sort((a, b) => (SEVRANK[a.severity] ?? 9) - (SEVRANK[b.severity] ?? 9)).slice(0, 300), exposedCredentials: [...exposed].slice(0, 100), counts: { probing, attempts, success, evidence: evidence.length },
     recommendations, statement: INCIDENT_STATEMENT, limitations, manifestPath: null,
   };
   if (write) {

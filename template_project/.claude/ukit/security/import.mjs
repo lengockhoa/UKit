@@ -7,12 +7,14 @@ import { normalize, clean } from './findings.mjs';
 
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 export const FORMATS = Object.freeze(['sarif', 'nessus', 'qualys', 'burp', 'zap', 'zap-xml', 'trivy', 'osv', 'gitleaks', 'snyk', 'sonarqube', 'csv', 'text', 'rapid7', 'tenable', 'fortify', 'checkmarx', 'pdf-text']);
-const CVE_RE = /CVE-\d{4}-\d{4,7}/gi;
+const CVE_RE = /(?<![A-Za-z0-9])CVE-\d{4}-\d{4,7}(?!\d)/gi;
 const GHSA_RE = /GHSA(?:-[2-9cfghjmpqrvwx]{4}){3}/gi;
 const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
 const uniq = (a) => [...new Set(a)];
 const ids = (re, s) => uniq((String(s ?? '').match(re) ?? []).map((x) => x.toUpperCase()));
 const str = (x) => (x == null ? '' : String(x));
+// objs: iterate only object entries so one null/scalar element cannot discard the whole report
+const objs = (x) => arr(x).filter((o) => o && typeof o === 'object');
 
 function sev(v, scale) {
   if (typeof v === 'number' || /^\d+(\.\d+)?$/.test(str(v).trim())) {
@@ -21,18 +23,29 @@ function sev(v, scale) {
     const m = scale === 'qualys' ? [null, 'info', 'low', 'medium', 'high', 'critical'] : ['info', 'low', 'medium', 'high', 'critical'];
     return m[n] ?? 'unknown';
   }
-  const s = str(v).toLowerCase();
+  // 'Low (High)' = risk (confidence): only the leading risk word counts, never the parenthesised confidence
+  const s = str(v).toLowerCase().replace(/\([^)]*\)/g, ' ');
   if (/crit|urgent|blocker/.test(s)) return 'critical';
-  if (/high|error|major/.test(s)) return 'high';
+  if (/high|error|major|severe|important/.test(s)) return 'high';
   if (/med|moder|warn/.test(s)) return 'medium';
   if (/low|minor|note/.test(s)) return 'low';
   if (/info|none|negligible/.test(s)) return 'info';
   return 'unknown';
 }
-const safeFile = (f) => {
-  const s = str(f).replace(/^file:\/\//, '').replace(/\\/g, '/');
-  if (!s || s.startsWith('/') || /^[A-Za-z]:/.test(s) || s.split('/').includes('..') || /^[a-z]+:\/\//i.test(s)) return null;
-  return s;
+const safeFile = (f, isUri = false) => {
+  if (typeof f !== 'string') return null;
+  let s = f.replace(/^file:\/\//i, '');
+  if (/^file:/i.test(s)) return null;
+  // decode percent-escapes BEFORE the trust checks: %2e%2e/ and %2f must not smuggle traversal/absolute paths
+  if (isUri) { try { s = decodeURIComponent(s); } catch { /* literal '%' in a name: keep as written */ } }
+  s = s.replace(/\\/g, '/');
+  // eslint-disable-next-line no-control-regex
+  if (/[\x00-\x1f\x7f]/.test(s)) return null;
+  s = s.replace(/\/{2,}/g, '/');
+  while (s.startsWith('./')) s = s.slice(2);
+  s = s.replace(/\/\.(?=\/|$)/g, '');
+  if (!s || s.startsWith('/') || /^[A-Za-z]:/.test(s) || s.split('/').includes('..') || /^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return null;
+  return clean(s, 500) === s ? s : null;
 };
 
 // ---- minimal safe XML tokenizer: no DTD/entities/PI execution, predefined entities only ----
@@ -70,7 +83,7 @@ export function parseCsv(text) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
-    else if (c === '"') q = true;
+    else if (c === '"' && cell === '') q = true;
     else if (c === ',') { row.push(cell); cell = ''; }
     else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some((x) => x !== '')) rows.push(row); row = []; }
     else cell += c;
@@ -98,17 +111,20 @@ function fromCsv(text, fmt, w) {
 }
 
 // mk: build a raw finding carrying import metadata (`imp`) that importReport attaches after normalize.
+const posInt = (n) => (Number.isInteger(n) && n > 0 ? n : Number.isInteger(Number(n)) && Number(n) > 0 && /^\d+$/.test(str(n)) ? Number(n) : undefined);
 function mk(o) {
-  const asset = str(o.asset); const file = safeFile(o.file ?? '');
-  const cves = uniq([...(o.cves ?? []), ...ids(CVE_RE, `${o.title ?? ''} ${o.detail ?? ''}`)]);
+  const asset = str(o.asset); const file = safeFile(o.file ?? '', o.fileIsUri === true);
+  const given = uniq(arr(o.cves).map((c) => str(c).trim().toUpperCase()).filter(Boolean));
+  // prose in a title/description may cite OTHER CVEs; when the scanner gave explicit ids those alone identify the finding
+  const cves = o.package && given.length ? given : uniq([...given, ...ids(CVE_RE, `${o.title ?? ''} ${o.detail ?? ''}`)]);
   const ghsa = uniq([...(o.ghsa ?? []), ...ids(GHSA_RE, o.title)]);
   const secret = o.secret === true;
   return {
     ruleId: str(o.id || o.title).slice(0, 120), title: str(o.title || o.id || 'imported finding'), severity: o.severity ?? 'unknown', confidence: o.confidence ?? 'low',
     category: o.category ?? (o.package ? 'SUP-VULN-DEPS' : secret ? 'DAT-HARDCODED-SECRET' : null), kind: secret ? 'secret' : undefined,
-    file: file ?? undefined, line: o.line ?? undefined, endLine: o.endLine ?? undefined, package: o.package, cve: cves, ghsa, cwe: o.cwe ?? [],
-    snippet: secret ? '[REDACTED]' : o.snippet || `${o.title ?? o.id}|${asset}|${o.port ?? ''}|${o.line ?? ''}`, snippetHash: secret && o.snippet ? createHash('sha256').update(String(o.snippet)).digest('hex') : undefined, message: o.detail || o.title, remediation: o.fix,
-    imp: { originalId: str(o.id), originalSeverity: str(o.osev ?? o.severity), asset: clean(asset, 200), remediation: clean(o.fix, 300), cves, version: str(o.package?.version ?? o.version), auth: o.auth, evidence: secret ? '[REDACTED]' : clean(o.detail ?? o.snippet, 500), raw: clean(JSON.stringify({ id: o.id, title: o.title, sev: o.osev ?? o.severity, asset, port: o.port, file: o.file, detail: secret ? undefined : o.detail }), 2048) },
+    file: file ?? undefined, line: posInt(o.line), endLine: posInt(o.endLine), package: o.package && { ...o.package, manifest: undefined }, manifest: file ?? (o.package ? clean(asset || o.file, 300) : undefined), cve: cves, ghsa, cwe: o.cwe ?? [],
+    snippet: secret ? '[REDACTED]' : o.snippet || `${o.title ?? o.id}|${asset}|${o.port ?? ''}|${o.line ?? ''}`, snippetHash: secret && o.snippet ? createHash('sha256').update(file || !asset ? String(o.snippet) : `${asset}\u0000${o.snippet}`).digest('hex') : undefined, message: o.detail || o.title, remediation: o.fix,
+    imp: { originalId: clean(str(o.id), 200), originalSeverity: clean(str(o.osev ?? o.severity), 100), asset: clean(asset, 200), remediation: clean(o.fix, 300), cves, version: clean(str(o.package?.version ?? o.version), 80), auth: typeof o.auth === 'boolean' ? o.auth : clean(str(o.auth), 80) || undefined, evidence: secret ? '[REDACTED]' : clean(o.detail ?? o.snippet, 500), raw: clean(JSON.stringify({ id: o.id, title: o.title, sev: o.osev ?? o.severity, asset, port: o.port, file: o.file, detail: secret ? undefined : o.detail }), 2048) },
   };
 }
 
@@ -116,14 +132,19 @@ function mk(o) {
 const P = {
   sarif(d) {
     const out = [];
-    for (const run of arr(d.runs)) {
+    for (const run of objs(d.runs)) {
       const scanner = run.tool?.driver?.name ?? 'sarif';
-      const rules = new Map(arr(run.tool?.driver?.rules).map((r) => [r.id, r]));
-      for (const r of arr(run.results)) {
-        const rule = rules.get(r.ruleId) ?? {};
+      const ruleList = arr(run.tool?.driver?.rules); // original array: SARIF ruleIndex addresses it, so never filter/compact it
+      const ruleAt = (i) => { const r = Number.isInteger(i) ? ruleList[i] : undefined; return r && typeof r === 'object' && !Array.isArray(r) ? r : undefined; };
+      const rules = new Map(ruleList.filter((r) => r && typeof r === 'object').map((r) => [r.id, r]));
+      for (const r of objs(run.results)) {
+        if (r.kind && r.kind !== 'fail') continue; // pass/open/review/informational are not defects
+        if (r.baselineState === 'absent') continue; // scanner says it is already fixed
+        const rid = r.ruleId ?? r.rule?.id ?? ruleAt(r.ruleIndex ?? r.rule?.index)?.id;
+        const rule = rules.get(rid) ?? ruleAt(r.ruleIndex ?? r.rule?.index) ?? {};
         const loc = r.locations?.[0]?.physicalLocation;
-        const ss = rule.properties?.['security-severity'] ?? r.properties?.['security-severity'];
-        out.push({ ...mk({ id: r.ruleId, title: rule.shortDescription?.text ?? r.message?.text ?? r.ruleId, severity: ss !== undefined ? sev(ss, 'cvss') : sev(r.level ?? rule.defaultConfiguration?.level ?? 'warning'), osev: r.level, file: loc?.artifactLocation?.uri, line: loc?.region?.startLine, endLine: loc?.region?.endLine, detail: r.message?.text, snippet: loc?.region?.snippet?.text, cwe: arr(rule.properties?.tags).filter((t) => /^external\/cwe\/cwe-/i.test(t)).map((t) => t.split('/').pop().toUpperCase()) }), scanner });
+        const ss = r.properties?.['security-severity'] ?? rule.properties?.['security-severity'];
+        out.push({ ...mk({ id: rid, title: rule.shortDescription?.text ?? r.message?.text ?? rid, asset: loc?.artifactLocation?.uri, severity: ss !== undefined ? sev(ss, 'cvss') : sev(r.level ?? rule.defaultConfiguration?.level ?? 'warning'), osev: r.level, file: loc?.artifactLocation?.uri, fileIsUri: true, line: loc?.region?.startLine, endLine: loc?.region?.endLine, detail: r.message?.text, snippet: loc?.region?.snippet?.text, cwe: arr(rule.properties?.tags).filter((t) => typeof t === 'string' && /^external\/cwe\/cwe-/i.test(t)).map((t) => t.split('/').pop().toUpperCase()) }), scanner });
       }
     }
     return out;
@@ -141,35 +162,35 @@ const P = {
   'zap-xml'(x) { return walk(x, 'alertitem').map((a) => ({ ...mk({ id: txt(a, 'pluginid'), title: txt(a, 'alert') || txt(a, 'name'), severity: sev(txt(a, 'riskcode')), osev: txt(a, 'riskdesc') || txt(a, 'riskcode'), asset: txt(walk(a, 'instance')[0] ?? a, 'uri'), detail: txt(a, 'desc'), fix: txt(a, 'solution'), cwe: txt(a, 'cweid') ? [`CWE-${txt(a, 'cweid')}`] : [] }), scanner: 'zap' })); },
   zap(d) {
     const out = [];
-    for (const s of arr(d.site)) for (const a of arr(s.alerts)) out.push({ ...mk({ id: a.pluginid ?? a.alertRef, title: a.alert ?? a.name, severity: sev(a.riskcode ?? a.riskdesc), osev: a.riskdesc ?? a.riskcode, asset: a.instances?.[0]?.uri ?? s['@name'], detail: a.desc, fix: a.solution, cwe: a.cweid ? [`CWE-${a.cweid}`] : [] }), scanner: 'zap' });
+    for (const s of objs(d.site)) for (const a of objs(s.alerts)) out.push({ ...mk({ id: a.pluginid ?? a.alertRef, title: a.alert ?? a.name, severity: sev(a.riskcode ?? a.riskdesc), osev: a.riskdesc ?? a.riskcode, asset: a.instances?.[0]?.uri ?? s['@name'], detail: a.desc, fix: a.solution, cwe: a.cweid ? [`CWE-${a.cweid}`] : [] }), scanner: 'zap' });
     return out;
   },
   trivy(d) {
     const out = [];
-    for (const r of arr(d.Results)) {
-      for (const v of arr(r.Vulnerabilities)) out.push({ ...mk({ id: v.VulnerabilityID, title: v.Title ?? v.VulnerabilityID, severity: sev(v.Severity), osev: v.Severity, file: r.Target, asset: r.Target, cves: ids(CVE_RE, v.VulnerabilityID), ghsa: ids(GHSA_RE, v.VulnerabilityID), detail: v.Description, fix: v.FixedVersion ? `Upgrade to ${v.FixedVersion}` : '', package: { ecosystem: r.Type ?? 'unknown', name: v.PkgName, version: v.InstalledVersion, fixedIn: v.FixedVersion ? str(v.FixedVersion).split(/,\s*/) : [] } }), scanner: 'trivy' });
-      for (const m of arr(r.Misconfigurations)) out.push({ ...mk({ id: m.ID ?? m.AVDID, title: m.Title, severity: sev(m.Severity), osev: m.Severity, file: r.Target, line: m.CauseMetadata?.StartLine, detail: m.Message, fix: m.Resolution, category: null }), scanner: 'trivy' });
-      for (const s of arr(r.Secrets)) out.push({ ...mk({ id: s.RuleID, title: s.Title, severity: sev(s.Severity), osev: s.Severity, file: r.Target, line: s.StartLine, snippet: s.Match, secret: true }), scanner: 'trivy' });
+    for (const r of objs(d.Results)) {
+      for (const v of objs(r.Vulnerabilities)) out.push({ ...mk({ id: v.VulnerabilityID, title: v.Title ?? v.VulnerabilityID, severity: sev(v.Severity), osev: v.Severity, file: r.Target, asset: r.Target, cves: ids(CVE_RE, v.VulnerabilityID), ghsa: ids(GHSA_RE, v.VulnerabilityID), detail: v.Description, fix: v.FixedVersion ? `Upgrade to ${v.FixedVersion}` : '', package: { ecosystem: r.Type ?? 'unknown', name: v.PkgName, version: v.InstalledVersion, fixedIn: v.FixedVersion ? str(v.FixedVersion).split(/,\s*/) : [] } }), scanner: 'trivy' });
+      for (const m of objs(r.Misconfigurations)) out.push({ ...mk({ id: m.ID ?? m.AVDID, title: m.Title, severity: sev(m.Severity), osev: m.Severity, file: r.Target, line: m.CauseMetadata?.StartLine, detail: m.Message, fix: m.Resolution, category: null }), scanner: 'trivy' });
+      for (const s of objs(r.Secrets)) out.push({ ...mk({ id: s.RuleID, title: s.Title, severity: sev(s.Severity), osev: s.Severity, file: r.Target, line: s.StartLine, snippet: s.Match, secret: true }), scanner: 'trivy' });
     }
     return out;
   },
   osv(d) {
     const out = [];
-    for (const r of arr(d.results)) for (const p of arr(r.packages)) for (const v of arr(p.vulnerabilities)) {
+    for (const r of objs(d.results)) for (const p of objs(r.packages)) for (const v of objs(p.vulnerabilities)) {
       const al = [v.id, ...arr(v.aliases)];
       out.push({ ...mk({ id: v.id, title: v.summary ?? v.id, severity: sev(v.database_specific?.severity ?? 'unknown'), osev: v.database_specific?.severity, file: r.source?.path, asset: r.source?.path, cves: ids(CVE_RE, al.join(' ')), ghsa: ids(GHSA_RE, al.join(' ')), detail: v.details, package: { ecosystem: p.package?.ecosystem ?? 'unknown', name: p.package?.name, version: p.package?.version, fixedIn: [] } }), scanner: 'osv-scanner' });
     }
     return out;
   },
-  gitleaks(d) { return arr(d).map((g) => ({ ...mk({ id: g.RuleID, title: g.Description || g.RuleID, severity: 'high', osev: 'n/a', file: g.File, line: g.StartLine, endLine: g.EndLine, snippet: g.Match || g.Secret, secret: true, detail: g.Description, confidence: 'medium' }), scanner: 'gitleaks' })); },
+  gitleaks(d) { return objs(d).map((g) => ({ ...mk({ id: g.RuleID, title: g.Description || g.RuleID, severity: 'high', osev: 'n/a', file: g.File, asset: g.File, line: g.StartLine, endLine: g.EndLine, snippet: g.Match || g.Secret, secret: true, detail: g.Description, confidence: 'medium' }), scanner: 'gitleaks' })); },
   snyk(d) {
     const out = [];
-    for (const proj of Array.isArray(d) ? d : [d]) for (const v of arr(proj?.vulnerabilities)) {
+    for (const proj of objs(d)) for (const v of objs(proj.vulnerabilities)) {
       out.push({ ...mk({ id: v.id, title: v.title, severity: sev(v.severity), osev: v.severity, asset: proj.displayTargetFile ?? proj.path, file: proj.displayTargetFile, cves: arr(v.identifiers?.CVE), cwe: arr(v.identifiers?.CWE), detail: v.description, fix: arr(v.fixedIn).length ? `Upgrade to ${arr(v.fixedIn).join(', ')}` : '', package: { ecosystem: v.packageManager ?? proj.packageManager ?? 'unknown', name: v.packageName ?? v.name, version: v.version, fixedIn: arr(v.fixedIn) } }), scanner: 'snyk' });
     }
     return out;
   },
-  sonarqube(d) { return arr(d.issues).map((i) => ({ ...mk({ id: i.rule, title: i.message, severity: sev(i.severity), osev: i.severity, file: str(i.component).split(':').slice(1).join(':') || i.component, line: i.line ?? i.textRange?.startLine, detail: i.message }), scanner: 'sonarqube' })); },
+  sonarqube(d) { return objs(d.issues).map((i) => ({ ...mk({ id: i.rule, title: i.message, severity: sev(i.severity), osev: i.severity, file: str(i.component).split(':').slice(1).join(':') || i.component, line: i.line ?? i.textRange?.startLine, detail: i.message }), scanner: 'sonarqube' })); },
   rapid7(x) {
     const defs = new Map(walk(x, 'vulnerability').map((v) => [v.attrs.id, v])); const out = [];
     for (const n of walk(x, 'node')) for (const t of walk(n, 'test')) {
@@ -180,7 +201,7 @@ const P = {
     return out;
   },
   tenable(d) {
-    return arr(Array.isArray(d) ? d : d?.vulnerabilities ?? d?.response?.results ?? d?.findings).map((v) => { const p = v.plugin ?? v; return { ...mk({ id: p.id ?? v.pluginID ?? v.plugin_id, title: p.name ?? v.pluginName ?? v.plugin_name, severity: sev(v.severity ?? p.risk_factor), osev: v.severity ?? p.risk_factor, asset: v.asset?.ipv4 ?? v.asset?.hostname ?? v.ip ?? v.host, port: v.port?.port ?? v.port, cves: arr(p.cve ?? v.cve).map((c) => str(c).toUpperCase()), fix: p.solution ?? v.solution, detail: v.output ?? p.description ?? v.description }), scanner: 'tenable' }; });
+    return objs(Array.isArray(d) ? d : d?.vulnerabilities ?? d?.response?.results ?? d?.findings).map((v) => { const p = v.plugin ?? v; return { ...mk({ id: p.id ?? v.pluginID ?? v.plugin_id, title: p.name ?? v.pluginName ?? v.plugin_name, severity: sev(v.severity ?? p.risk_factor), osev: v.severity ?? p.risk_factor, asset: v.asset?.ipv4 ?? v.asset?.hostname ?? v.ip ?? v.host, port: v.port?.port ?? v.port, cves: arr(p.cve ?? v.cve).map((c) => str(c).toUpperCase()), fix: p.solution ?? v.solution, detail: v.output ?? p.description ?? v.description }), scanner: 'tenable' }; });
   },
   fortify(x) { return walk(x, 'Vulnerability').map((v) => { const c = kid(v, 'ClassInfo'); const fp = kid(kid(v, 'AnalysisInfo'), 'Unified')?.children?.find((n) => n.name === 'Context')?.children?.find((n) => n.name === 'FunctionDeclarationSourceLocation')?.attrs; const sev0 = txt(c, 'DefaultSeverity'); return { ...mk({ id: txt(c, 'ClassID') || txt(c, 'Type'), title: [txt(c, 'Type'), txt(c, 'Subtype')].filter(Boolean).join(': '), severity: sev(+sev0 >= 4 ? 'high' : +sev0 >= 3 ? 'medium' : +sev0 > 0 ? 'low' : sev0), osev: sev0, file: fp?.path, line: Number(fp?.line) || undefined, asset: fp?.path, detail: txt(c, 'Kingdom') }), scanner: 'fortify' }; }); },
   checkmarx(d) {
@@ -254,6 +275,7 @@ export function importReport(text, { format = 'auto', now } = {}) {
     else if (fmt === 'text') raws = P.text(text);
     else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) raws = P[fmt](parseXml(text));
     else raws = P[fmt](JSON.parse(text));
+    if (raws.length > 50000) warnings.push(`report has ${raws.length} findings; only the first 50000 were imported (compare results are incomplete)`);
     raws = raws.slice(0, 50000).filter((r) => r && (r.title || r.ruleId));
     const providerId = `import:${fmt}`;
     const fs = normalize(raws.map((r) => ({ ...r, providerId, ruleset: r.scanner })), { imported: true, now });

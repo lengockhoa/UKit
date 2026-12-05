@@ -96,9 +96,12 @@ export async function recordBlock({ projectRoot, sessionId, hookEvent = 'Stop', 
   const stateFile = cache(projectRoot, 'loop-state.json');
   const run = async () => {
     const state = await readJson(stateFile, {});
-    const sessions = state.sessions && typeof state.sessions === 'object' ? state.sessions : {};
-    const sid = String(sessionId).slice(0, 80);
-    const causes = sessions[sid] || (sessions[sid] = {});
+    const sessions = Object.assign(Object.create(null), state.sessions && typeof state.sessions === 'object' && !Array.isArray(state.sessions) ? state.sessions : {});
+    // Session ids are host-supplied: '__proto__' must be an own key, never the prototype accessor.
+    // Host-supplied ids that name Object.prototype members must not index the plain-object map.
+    const rawSid = String(sessionId).slice(0, 80);
+    const sid = rawSid; // raw key: sessions is a null-prototype map, so reserved names are plain own keys
+    const causes = Object.hasOwn(sessions, sid) && sessions[sid] && typeof sessions[sid] === 'object' ? (sessions[sid] = Object.assign(Object.create(null), sessions[sid])) : (sessions[sid] = Object.create(null));
     const key = `${hookEvent}|${cause}`;
     const prev = causes[key];
     const repeated = Boolean(prev);

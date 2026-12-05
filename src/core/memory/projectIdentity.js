@@ -263,8 +263,9 @@ export async function lookupRegisteredProjectId(legacyId, { homeDir } = {}) {
   if (typeof legacyId !== 'string' || !legacyId) return null;
   const registry = await readRegistry(registryPathFor(homeDir));
   if (registry === null) return null; // corrupt registry → unknown, never guess
-  if (registry.projects[legacyId]) return legacyId;
-  const aliasEntry = registry.aliasIndex?.[legacyId];
+  const own = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
+  if (own(registry.projects, legacyId) && registry.projects[legacyId]) return legacyId;
+  const aliasEntry = own(registry.aliasIndex, legacyId) ? registry.aliasIndex[legacyId] : undefined;
   if (aliasEntry === 'ambiguous') return 'ambiguous';
   if (Array.isArray(aliasEntry) && aliasEntry.length === 1) return aliasEntry[0];
   if (Array.isArray(aliasEntry) && aliasEntry.length > 1) return 'ambiguous';

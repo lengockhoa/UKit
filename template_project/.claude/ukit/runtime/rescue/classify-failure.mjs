@@ -3,6 +3,7 @@
 // a fingerprint never contains prompt text.
 import crypto from 'node:crypto';
 import { TOKEN_PATTERNS } from '../sensitive-value-scanner.mjs';
+import { ASSIGN_RE, URL_CRED_RE, redactBearer } from '../mission/redact.mjs';
 
 // The 15 advisor failure classes (docs/plans/2026-11-21-context-rescue-advisor.md Phase 1).
 export const CLASS_TABLE = Object.freeze({
@@ -47,6 +48,10 @@ export function nonPrintableRatio(value) {
 export function redact(value) {
   let s = String(value ?? '').slice(0, 4000);
   for (const { re } of TOKEN_PATTERNS) { re.lastIndex = 0; s = s.replace(re, '[REDACTED]'); }
+  // Credential shapes with no vendor prefix: Bearer/Basic, URL userinfo, key=value assignments.
+  s = redactBearer(s, '[REDACTED]')
+    .replace(URL_CRED_RE, '$1[REDACTED]')
+    .replace(ASSIGN_RE, '$1[REDACTED]');
   // eslint-disable-next-line no-control-regex
   s = s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f�]+/g, '?');
   return s.slice(0, MAX_TEXT);

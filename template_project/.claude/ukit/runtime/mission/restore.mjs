@@ -15,7 +15,7 @@ import { loadGraph } from './graph.mjs';
 import { listPrompts } from './journal.mjs';
 import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
-import { missionRoot, readActive, writeJsonAtomicFile } from './store.mjs';
+import { missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -24,7 +24,7 @@ const short = (h) => String(h || '').slice(0, 7);
 function identityMismatches({ active, missionId, sessionKey, git, cp, projectRoot }) {
   const out = [];
   if (active.activeMissionId && active.activeMissionId !== missionId) out.push(`mission differs (active ${active.activeMissionId}, restoring ${missionId})`);
-  const sess = active.sessions?.[sessionKey];
+  const sess = active.sessions?.[reservedSafe(sessionKey)];
   if (sess?.missionId && sess.missionId !== missionId) out.push(`session ${sessionKey} is bound to ${sess.missionId}`);
   const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(String(p)); } };
   const repo = git.repoRoot || null;
@@ -91,13 +91,13 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     let text = redactText(L.join('\n')).text;
     if (text.length > maxChars) text = `${text.slice(0, Math.max(0, maxChars - 1))}…`;
     const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
-    const sess = active.sessions?.[sessionKey];
+    const sess = active.sessions?.[reservedSafe(sessionKey)];
     if (sess?.lastInjectHash === hash) {
       return { text: `[mission ${missionId}] context unchanged since last restore (${hash}); recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
     }
     try {
       active.sessions = active.sessions || {};
-      active.sessions[sessionKey] = { ...(sess || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now() };
+      active.sessions[reservedSafe(sessionKey)] = { ...(sess || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now() };
       writeJsonAtomicFile(path.join(missionRoot(projectRoot), 'active.json'), active);
     } catch { /* dedupe is best effort */ }
     return { text, hash, deduped: false, mismatches: mism };

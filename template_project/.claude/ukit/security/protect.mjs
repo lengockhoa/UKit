@@ -6,11 +6,12 @@
 // methods of nested/indented classes in Python, constructors in Java are not tracked). Treat it as a tripwire.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const REGISTRY_REL = '.ukit/security/protected-core.json';
 export const CLASSES = Object.freeze(['protected', 'business-logic', 'unprotected', 'uncertain']);
 
-const arr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()) : []);
+const arr = (v) => (typeof v === 'string' ? arr([v]) : Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()) : []);
 
 /** Load the owner-confirmed registry; missing/corrupt/unknown version -> null (everything 'uncertain'). */
 export function loadRegistry(root) {
@@ -25,10 +26,12 @@ export function loadRegistry(root) {
 }
 
 // ── glob: ** (any depth) * (within a segment) ? (one char). Slash-less pattern matches a basename anywhere.
-export function globToRegExp(glob) {
+export function globToRegExp(glob, caseSensitive = false) {
   let g = String(glob).replace(/\\/g, '/').replace(/^\.\//, '');
+  const rooted = g.startsWith('/'); // gitignore-style "/src/core" is anchored at the repo root
+  g = g.replace(/^\/+/, '');
   if (g.endsWith('/')) g += '**';
-  const anywhere = !g.includes('/');
+  const anywhere = !rooted && !g.includes('/');
   let re = '';
   for (let i = 0; i < g.length; i++) {
     const c = g[i];
@@ -37,16 +40,16 @@ export function globToRegExp(glob) {
     } else if (c === '?') re += '[^/]';
     else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
   }
-  return new RegExp(`${anywhere ? '(?:^|/)' : '^'}${re}$`);
+  return new RegExp(`${anywhere ? '(?:^|/)' : '^'}${re}$`, caseSensitive ? '' : 'i'); // restrictive rules match case-insensitively (macOS/Windows filesystems); unprotected never widens
 }
 /** True when rel (or any ancestor directory of it) matches the glob — so `src/core` covers its whole tree. */
-export function matchGlob(glob, rel) {
-  const re = globToRegExp(glob);
+export function matchGlob(glob, rel, caseSensitive = false) {
+  const re = globToRegExp(glob, caseSensitive);
   const parts = rel.split('/');
   for (let i = 1; i <= parts.length; i++) if (re.test(parts.slice(0, i).join('/'))) return true;
   return false;
 }
-const anyMatch = (globs, rel) => (globs || []).some((g) => matchGlob(g, rel));
+const anyMatch = (globs, rel, cs = false) => (globs || []).some((g) => matchGlob(g, rel, cs));
 
 export function normalizeRel(rel) {
   let n = String(rel ?? '').replace(/\\/g, '/');
@@ -57,19 +60,22 @@ export function normalizeRel(rel) {
 }
 
 // ── always-protected rules (independent of the registry)
-const LOCK = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|composer\.lock|poetry\.lock|Pipfile\.lock|uv\.lock|go\.sum|Cargo\.lock|Gemfile\.lock|packages\.lock\.json|gradle\.lockfile)$/;
-const MANIFEST = /(^|\/)(package\.json|composer\.json|pyproject\.toml|requirements[\w.-]*\.txt|Pipfile|go\.mod|Cargo\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?|[\w.-]+\.csproj)$/;
-const TESTLIKE = /(^|\/)(tests?|__tests__|specs?|e2e)\/|\.(test|spec)\.[\w]+$|(^|\/)test_[^/]+\.py$|_test\.(go|py)$|Tests?\.(php|java)$/;
+const LOCK = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|composer\.lock|poetry\.lock|Pipfile\.lock|uv\.lock|go\.sum|Cargo\.lock|Gemfile\.lock|packages\.lock\.json|gradle\.lockfile)$/i;
+const MANIFEST = /(^|\/)(package\.json|composer\.json|pyproject\.toml|requirements[\w.-]*\.txt|requirements[^/]*\/[^/]+\.txt|Pipfile|go\.mod|Cargo\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?|[\w.-]+\.csproj)$/i;
+const TESTLIKE = /(^|\/)(tests?|__tests__|specs?|e2e)\/|\.(test|spec)\.[\w]+$|(^|\/)test_[^/]+\.py$|_test\.(go|py)$/i;
+// PascalCase test classes are case-sensitive: /i would also match latest.php, Contest.java, Attest.java
+const TESTLIKE_CLASS = /Tests?\.(php|java)$/;
 const RULES = [
-  ['tool-or-vcs-state', /(^|\/)(\.git|\.ukit|\.claude|\.omp|\.codex)(\/|$)/],
-  ['schema-migration', /(^|\/)(migrations?|alembic|db\/migrate)\/|\.sql$|(^|\/)(schema\.prisma|schema\.rb)$/],
-  ['ci-config', /(^|\/)(\.github\/workflows|\.circleci)\/|(^|\/)(\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml|\.travis\.yml|bitbucket-pipelines\.yml|\.drone\.yml)$/],
-  ['security-ignore-file', /(^|\/)(\.gitleaksignore|\.trivyignore|\.semgrepignore|osv-scanner\.toml|\.snyk|\.betterleaksignore)$/],
-  ['vendor-or-generated', /(^|\/)(vendor|node_modules|dist|build|generated|__generated__|\.next|coverage)\/|\.min\.(js|css)$|\.generated\.|\.pb\.go$|_pb2\.py$/],
+  ['tool-or-vcs-state', /(^|\/)(\.git|\.ukit|\.claude|\.omp|\.codex)(\/|$)/i],
+  ['schema-migration', /(^|\/)(migrations?|alembic|db\/migrate)\/|\.sql$|(^|\/)(schema\.prisma|schema\.rb)$/i],
+  ['ci-config', /(^|\/)(\.github\/workflows|\.circleci)\/|(^|\/)(\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml|\.travis\.yml|bitbucket-pipelines\.yml|\.drone\.yml)$/i],
+  ['security-ignore-file', /(^|\/)(\.gitleaksignore|\.trivyignore|\.semgrepignore|osv-scanner\.toml|\.snyk|\.betterleaksignore)$/i],
+  ['vendor-or-generated', /(^|\/)(vendor|node_modules|dist|build|generated|__generated__|\.next|coverage)\/|\.min\.(js|css)$|\.generated\.|\.pb\.go$|_pb2\.py$/i],
 ];
 export const isLockfile = (rel) => LOCK.test(rel);
 export const isManifest = (rel) => MANIFEST.test(rel);
-export const isTestLike = (rel) => TESTLIKE.test(rel);
+const testLike = (p) => TESTLIKE.test(p) || TESTLIKE_CLASS.test(p);
+export const isTestLike = (rel) => testLike(rel);
 
 function realState(root, rel) {
   try {
@@ -87,6 +93,102 @@ function realState(root, rel) {
   } catch { return { inside: false, linked: true }; }
 }
 
+// Files pulled in by -r/-c/--requirement/--constraint from root requirements files are manifests too.
+// The scan follows only the simple, unambiguous form of an include. Anything pip might read as an include that we
+// cannot resolve exactly marks the scan truncated, and a truncated scan fails closed (see classifyDetail).
+const INC_RE = /^(?:-r|-c|--requirement|--constraint)(?:\s+|=)?(?:"([^"]+)"|'([^']+)'|([^\s"']+))$/;
+// any token pip could parse as -r/-c: attached (-rx), abbreviated long options (--req, --con), anywhere on the line
+const prefixes = (w, min) => Array.from({ length: w.length - min + 1 }, (_, i) => w.slice(0, min + i)).join('|');
+const INC_TOKEN = new RegExp(`(?:^|\\s)(?:-[a-zA-Z]*[rc]|--(?:${prefixes('requirement', 3)}|${prefixes('constraint', 3)})(?=[\\s=]|$))`);
+const MAX_INCLUDES = 50;
+const REQ_SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'coverage', 'vendor', '.next', '.nuxt', 'target', '__pycache__', '.venv', 'venv', '.ukit', '.cache', '.turbo', 'bower_components']);
+const REQ_ROOT_FILE = /^requirements[\w.-]*\.txt$/i;
+const REQ_ROOT_DIR = /^requirements[^/]*$/i;
+/** pip's join_lines: a trailing backslash continues the line unless the line is a full-line comment. */
+function pipLogicalLines(text) {
+  const out = []; let cur = null;
+  // Python str.splitlines() boundaries (pip): \r\n, \r, \n, \v, \f, \x1c-\x1e, \x85, \u2028, \u2029
+  for (const line of text.split(/\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/)) {
+    const comment = /^\s*#/.test(line);
+    if (!line.endsWith('\\') || comment) { if (cur !== null) { out.push(cur + (comment ? '' : line)); cur = null; } else out.push(comment ? '' : line); }
+    else cur = (cur ?? '') + line.slice(0, -1);
+  }
+  if (cur !== null) out.push(cur);
+  return out;
+}
+/** Files pulled in via -r/-c/--requirement/--constraint from any requirements*.txt or requirements*\/*.txt
+ *  in the repo, resolved relative to the includer, inside root only. `.truncated` = the result is not provable. */
+export function requirementIncludeTargets(root) {
+  let rr; try { rr = fs.realpathSync(root); } catch { return new Set(); }
+  const out = new Set();
+  const roots = [];
+  const ls = (d) => { try { return fs.readdirSync(path.join(rr, d), { withFileTypes: true }); } catch (e) { if (e?.code !== 'ENOENT') out.truncated = true; return []; } };
+  const stack = [['', 0]]; let visited = 0;
+  while (stack.length) {
+    if (visited++ >= 20000) { out.truncated = true; break; }
+    const [d, depth] = stack.pop();
+    for (const e of ls(d)) {
+      const rel = d ? `${d}/${e.name}` : e.name;
+      // a symlinked requirements file/dir is read by pip but not followed here: fail closed
+      if (e.isSymbolicLink() && (REQ_ROOT_FILE.test(e.name) || REQ_ROOT_DIR.test(e.name))) { out.truncated = true; continue; }
+      if (e.isFile() && REQ_ROOT_FILE.test(e.name)) roots.push(rel);
+      else if (e.isDirectory() && REQ_ROOT_DIR.test(e.name)) {
+        for (const f of ls(rel)) {
+          if (!/\.txt$/i.test(f.name)) continue;
+          if (f.isSymbolicLink()) out.truncated = true; else if (f.isFile()) roots.push(`${rel}/${f.name}`);
+        }
+      }
+      // no depth cap: the visited bound above is the only limit, and hitting it marks the scan truncated
+      if (e.isDirectory() && !REQ_SKIP.has(e.name)) stack.push([rel, depth + 1]);
+    }
+  }
+  const seen = new Set(roots); const queue = [...roots]; let n = 0;
+  while (queue.length) {
+    if (n++ >= MAX_INCLUDES * 4) { out.truncated = true; break; }
+    const f = queue.shift(); let buf;
+    try { buf = fs.readFileSync(path.join(rr, f)); } catch (e) { if (e?.code !== 'ENOENT') out.truncated = true; continue; }
+    // pip honours BOMs and coding declarations; anything but clean UTF-8 cannot be parsed reliably here
+    if ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff)) { out.truncated = true; continue; }
+    const text = buf.toString('utf8').replace(/^\uFEFF/, '');
+    if (text.includes('\uFFFD') || /^#.*coding[:=]\s*(?!utf-?8\b)[\w.-]+/im.test(text.split(/\r\n|[\n\r]/, 2).join('\n'))) { out.truncated = true; continue; }
+    const dir = path.posix.dirname(f);
+    for (const raw of pipLogicalLines(text)) {
+      const line = raw.replace(/(^|\s)#.*$/, '').trim();
+      if (!line) continue;
+      // pip expands ${VAR} before parsing: a variable in any non-URL token could become an include
+      if (line.split(/\s+/).some((tok) => tok.includes('${') && !tok.includes('://'))) { out.truncated = true; continue; }
+      const m = INC_RE.exec(line);
+      if (!m) { if (line.startsWith('-') && INC_TOKEN.test(line)) out.truncated = true; continue; }
+      let target = m[1] ?? m[2] ?? m[3];
+      if (target.includes('${')) { out.truncated = true; continue; }
+      if (/^file:/i.test(target)) { try { target = fileURLToPath(target); } catch { out.truncated = true; continue; } }
+      else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target)) continue; // remote URL: not a repo file
+      let t;
+      if (path.isAbsolute(target)) {
+        const abs = path.resolve(target);
+        if (abs !== rr && !abs.startsWith(rr + path.sep)) continue; // outside the repo
+        t = path.relative(rr, abs).split(path.sep).join('/');
+      } else t = path.posix.normalize(dir === '.' ? target : `${dir}/${target}`);
+      if (!t || t === '.' || t.startsWith('../') || seen.has(t)) continue;
+      seen.add(t); out.add(t); queue.push(t);
+      if (out.size > MAX_INCLUDES * 4) { out.truncated = true; return out; }
+    }
+  }
+  return out;
+}
+
+// a cut-short include scan cannot prove ANY file is not an include target (pip reads -r/-c targets of any name,
+// even constraints.py): fail closed for every path. Only pathological repos (>20000 dirs or >200 includes) truncate.
+const includedRequirement = (set, n) => set.has(n) || set.truncated === true;
+
+/** True for a pip requirements file: requirements*.txt, requirements*\/*.txt, or a -r/-c include target. */
+export function isRequirementsFile(rel, root) {
+  const n = normalizeRel(rel);
+  if (!n) return false;
+  if (/(^|\/)requirements[\w.-]*\.txt$/i.test(n) || /(^|\/)requirements[^/]*\/[^/]+\.txt$/i.test(n)) return true;
+  return !!root && includedRequirement(requirementIncludeTargets(root), n);
+}
+
 /** {class, reason}. opts: {root, depOps[], createTests[]} — depOps unlock manifests/lockfiles, createTests unlock NEW test files. */
 export function classifyDetail(rel, registry, opts = {}) {
   const n = normalizeRel(rel);
@@ -98,14 +200,23 @@ export function classifyDetail(rel, registry, opts = {}) {
   }
   for (const [reason, re] of RULES) if (re.test(n)) return { class: 'protected', reason };
   let explicit = null;
-  if ((LOCK.test(n) || MANIFEST.test(n))) {
+  let included = false;
+  if (opts.root && !LOCK.test(n) && !MANIFEST.test(n)) {
+    const inc = requirementIncludeTargets(opts.root);
+    // truncated scan: the path MIGHT be an include target but nothing proves it is one, so a declared dep op
+    // must not unlock it (it would turn any file editable) — stay protected
+    if (!inc.has(n) && inc.truncated === true) return { class: 'protected', reason: 'include-scan-truncated' };
+    included = inc.has(n);
+  }
+  if (LOCK.test(n) || MANIFEST.test(n) || included) {
     // an owner-protected manifest stays protected even under a declared dep op
     if (registry && anyMatch(registry.protected, n)) return { class: 'protected', reason: 'registry-protected' };
     if (opts.depOps && opts.depOps.length) explicit = 'dependency-operation';
     else return { class: 'protected', reason: LOCK.test(n) ? 'lockfile' : 'manifest' };
   }
-  if (TESTLIKE.test(n)) {
+  if (testLike(n)) {
     const isNew = (opts.createTests || []).includes(n) && !(opts.root && fs.existsSync(path.join(opts.root, n)));
+    if (isNew && registry && anyMatch(registry.protected, n)) return { class: 'protected', reason: 'registry-protected' };
     if (isNew) explicit = 'new-test-file';
     else return { class: 'protected', reason: 'existing-test-file' };
   }
@@ -113,7 +224,7 @@ export function classifyDetail(rel, registry, opts = {}) {
   if (!registry) return { class: 'uncertain', reason: 'no-registry' };
   if (anyMatch(registry.protected, n)) return { class: 'protected', reason: 'registry-protected' };
   if (anyMatch(registry.businessLogic, n)) return { class: 'business-logic', reason: 'registry-business-logic' };
-  if (anyMatch(registry.unprotected, n)) return { class: 'unprotected', reason: 'registry-unprotected' };
+  if (anyMatch(registry.unprotected, n, true)) return { class: 'unprotected', reason: 'registry-unprotected' };
   return { class: 'uncertain', reason: 'not-classified' };
 }
 export const classifyPath = (rel, registry, opts) => classifyDetail(rel, registry, opts).class;

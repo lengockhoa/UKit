@@ -71,7 +71,7 @@ export function normalize(raws, ctx = {}) {
     seen.set(key, occ + 1);
     const fp = fingerprint(raw, occ);
     const sev = SEVERITIES.includes(raw.severity) ? raw.severity : 'unknown';
-    const conf = CONF_W[raw.confidence] ? raw.confidence : 'low';
+    const conf = Object.hasOwn(CONF_W, raw.confidence) ? raw.confidence : 'low';
     const k = kindOf(raw);
     const origin = ctx.imported ? 'import' : ctx.aiOrigin || ['ai-review', 'semantic-review'].includes(raw.providerId) ? 'ai' : 'scanner';
     const exact = k === 'dependency' && raw.package?.version && conf === 'high';
@@ -80,7 +80,7 @@ export function normalize(raws, ctx = {}) {
     const chk = raw.category ? checkById(raw.category) : null;
     out.push({
       schema: SCHEMA, id: `SEC-${fp.slice(0, 12)}`, fingerprint: fp, kind: raw.nonSecurity ? 'non-security' : 'security', origin,
-      category: chk?.domain ?? raw.category ?? null, checkId: raw.category ?? null, title: clean(raw.title || chk?.title || raw.ruleId || 'finding', 200),
+      category: chk?.domain ?? raw.category ?? null, checkId: raw.category ?? null, title: norm(clean(raw.title || chk?.title || raw.ruleId || 'finding', 200)),
       severity: sev, confidence: conf, status, refs: refsOf(raw), component: raw.component ?? ctx.component ? clean(raw.component ?? ctx.component, 200) : null,
       location: raw.file ? { file: String(raw.file), line: raw.line ?? null, endLine: raw.endLine ?? null } : null,
       package: raw.package ? { ecosystem: clean(raw.package.ecosystem, 40), name: clean(raw.package.name, 200), version: clean(raw.package.version, 80), fixedIn: arr(raw.package.fixedIn).map((x) => clean(x, 80)) } : null,
@@ -222,6 +222,8 @@ export function verify(findings, id, { rescanFingerprints = [], providerCovers =
   const list = arr(findings);
   const f = list.find((x) => x.id === id || x.fingerprint === id);
   if (!f) return fail('not-found');
+  // never overwrite an owner/triage decision; open findings (confirmed/suspected) remain verifiable after a batch fix
+  if (['false-positive', 'accepted-risk', 'not-applicable', 'mitigated'].includes(f.status)) return fail('not-fixed');
   const present = new Set(rescanFingerprints).has(f.fingerprint);
   let status; let reason;
   if (present) { status = 'confirmed'; reason = 'still present after fix'; }
@@ -263,10 +265,11 @@ export function toSarif(findings, { tool = 'ukit-security', version } = {}) {
   };
 }
 
+const codeSpan = (v) => `\`${String(v ?? '').replace(/`/g, "'").replace(/[\r\n]+/g, ' ')}\``;
 const row = (f) => {
-  const loc = f.location ? ` \`${f.location.file}${f.location.line ? `:${f.location.line}` : ''}\`` : f.package ? ` \`${f.package.name}@${f.package.version}\`` : '';
+  const loc = f.location ? ` ${codeSpan(`${norm(f.location.file)}${f.location.line ? `:${f.location.line}` : ''}`)}` : f.package ? ` ${codeSpan(`${norm(f.package.name)}@${norm(f.package.version)}`)}` : '';
   const rot = f.status === 'fixed' && /secret|DAT-/.test(f.checkId ?? '') ? ' — rotation required (not verifiable by UKit)' : '';
-  return `- **${f.severity}** [${f.status}] ${clean(f.title, 160)}${loc} (${f.id}, priority ${priority(f)})${f.evidence?.message ? `\n  - ${clean(f.evidence.message, 200)}` : ''}${f.remediation ? `\n  - Fix: ${clean(f.remediation, 200)}` : ''}${rot}`;
+  return `- **${f.severity}** [${f.status}] ${norm(clean(f.title, 160))}${loc} (${f.id}, priority ${priority(f)})${f.evidence?.message ? `\n  - ${norm(clean(f.evidence.message, 200))}` : ''}${f.remediation ? `\n  - Fix: ${norm(clean(f.remediation, 200))}` : ''}${rot}`;
 };
 
 /** toMarkdown({findings, coverage?, title?, limitations?}|Finding[]) — owner-language report. */

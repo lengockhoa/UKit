@@ -15,7 +15,7 @@ import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
-import { cleanupEmptyParents, copyFileSafe, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
+import { cleanupEmptyParents, copyFileSafe, hasSymlinkedParent, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig } from './runtimeConfig.js';
 import { installCodexPlugin } from './codexPlugin.js';
@@ -132,7 +132,7 @@ function normalizeTrackedMetadataPath(entry) {
   return normalizeRelativePath(typeof entry === 'string' ? entry : entry?.p);
 }
 
-async function removeManagedDirectoriesForLinkTargets({
+export async function removeManagedDirectoriesForLinkTargets({
   installMetaData,
   projectRoot,
   plan,
@@ -154,6 +154,10 @@ async function removeManagedDirectoriesForLinkTargets({
   let removedCount = 0;
   for (const entry of plan?.entries ?? []) {
     if (entry?.type !== 'link') {
+      continue;
+    }
+
+    if (await hasSymlinkedParent(projectRoot, entry.targetPath)) {
       continue;
     }
 
@@ -185,7 +189,7 @@ async function removeManagedDirectoriesForLinkTargets({
   return removedCount;
 }
 
-async function pruneObsoleteManagedPaths({
+export async function pruneObsoleteManagedPaths({
   installMetaData,
   projectRoot,
   managedRelativePaths,
@@ -225,6 +229,11 @@ async function pruneObsoleteManagedPaths({
 
     const absolutePath = resolveProjectRelativePath(projectRoot, relativePath);
     if (!absolutePath) {
+      continue;
+    }
+
+    if (await hasSymlinkedParent(projectRoot, absolutePath)) {
+      console.warn(`[UKit] Warning: skipping obsolete path ${relativePath} — a parent directory is a symlink.`);
       continue;
     }
 

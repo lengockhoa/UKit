@@ -14,7 +14,7 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** Closure class of a finding, or null when it is still open for the profile. */
 export function closureOf(f, profile = 'strict') {
   if (f.status === 'verified') return 'FIXED_AND_VERIFIED';
-  if (f.status === 'not-applicable' && has(f.notAffected?.evidence ?? f.notAffected) && f.notAffected?.justification) return 'NOT_AFFECTED_WITH_EVIDENCE';
+  if (f.status === 'not-applicable' && has(f.notAffected?.evidence) && f.notAffected?.justification) return 'NOT_AFFECTED_WITH_EVIDENCE';
   if (f.status === 'false-positive' && f.triage?.evidence?.kind === 'repro-test' && f.triage.evidence.path && f.triage.evidence.ref === f.id && f.triage?.note) return 'FALSE_POSITIVE_WITH_EVIDENCE';
   if (profile === 'standard' && (f.status === 'false-positive' || f.status === 'accepted-risk') && f.triage?.note) return f.status === 'accepted-risk' ? 'ACCEPTED_RISK' : 'FALSE_POSITIVE_WITH_EVIDENCE';
   return null;

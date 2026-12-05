@@ -11,7 +11,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { execFile } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { TOKEN_PATTERNS } from '../sensitive-value-scanner.mjs';
+import { redactText } from '../mission/redact.mjs';
 
 export const CLASSES = Object.freeze(['VERIFIED', 'RECOVERED_FROM_SOURCE', 'INFERRED_UNVERIFIED', 'UNKNOWN', 'BLOCKED']);
 export const PROMPT_KEEP_TAIL = 60;
@@ -21,18 +21,11 @@ const GIT_TIMEOUT_MS = 1500;
 const LEDGER_MAX_BYTES = 8 * 1024 * 1024;
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 
-// Keyword may follow a _/- prefix (DB_PASSWORD) and may be a quoted JSON key; lookbehind avoids lazy-prefix backtracking.
-const ASSIGN_RE = /(?<![A-Za-z0-9])((?:pass(?:word|wd)?|secret|api[_-]?key|access[_-]?token|auth[_-]?token|token)["']?\s*[:=]\s*)(["']?)([^\s"']{6,})\2/gi;
-
+// One redaction rule set for every mission/rescue surface (token patterns, Bearer, URL userinfo, credential assignments).
 export function redact(text) {
   try {
     if (typeof text !== 'string' || !text) return '';
-    let out = text;
-    for (const { label, re } of TOKEN_PATTERNS) {
-      const rx = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
-      out = out.replace(rx, `[REDACTED:${label}]`);
-    }
-    return out.replace(ASSIGN_RE, (_m, pre) => `${pre}[REDACTED:credential assignment]`);
+    return redactText(text).text;
   } catch { return '[REDACTION-FAILED]'; }
 }
 

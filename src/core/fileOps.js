@@ -160,6 +160,29 @@ export async function resolveProjectPathReal(projectRoot, relPath) {
   return real;
 }
 
+/**
+ * True when any ANCESTOR directory of absolutePath (below projectRoot) is a symlink,
+ * or the path is outside the root. The leaf itself may be a link. Callers use it to
+ * refuse destructive operations that would follow a symlinked parent out of the project.
+ */
+export async function hasSymlinkedParent(projectRoot, absolutePath) {
+  const root = path.resolve(projectRoot);
+  const relative = path.relative(root, path.resolve(absolutePath));
+  if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return true;
+  const segments = relative.split(path.sep);
+  segments.pop();
+  let current = root;
+  for (const segment of segments) {
+    current = path.join(current, segment);
+    try {
+      if ((await fs.lstat(current)).isSymbolicLink()) return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export async function ensureDir(dirPath) {
   await fs.mkdir(dirPath, { recursive: true });
 }

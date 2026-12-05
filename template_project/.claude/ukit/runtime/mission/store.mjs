@@ -44,8 +44,15 @@ function writeJsonAtomic(file, obj) {
   fs.renameSync(tmp, file);
 }
 
+// Session keys are host-derived and stored RAW. Per-session maps are null-prototype objects so
+// 'constructor' / '__proto__' are ordinary own keys (legacy files with raw keys read back unchanged).
+export const reservedSafe = (k) => k;
+export const nullMap = (o) => Object.assign(Object.create(null), o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+
 export function readActive(projectRoot) {
-  return readJson(path.join(missionRoot(projectRoot), 'active.json'), { v: 1, activeMissionId: null, sessions: {} });
+  const a = readJson(path.join(missionRoot(projectRoot), 'active.json'), { v: 1, activeMissionId: null, sessions: {} });
+  if (a && typeof a === 'object') a.sessions = nullMap(a.sessions);
+  return a;
 }
 
 export function ensureMission({ projectRoot, sessionKey } = {}) {
@@ -53,14 +60,14 @@ export function ensureMission({ projectRoot, sessionKey } = {}) {
     const file = path.join(missionRoot(projectRoot), 'active.json');
     const active = readActive(projectRoot);
     active.v = 1;
-    active.sessions = active.sessions || {};
+    active.sessions = nullMap(active.sessions);
     let created = false;
     if (!active.activeMissionId) {
       active.activeMissionId = `M-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
       created = true;
     }
     const mid = active.activeMissionId;
-    const key = sessionKey || 'default';
+    const key = reservedSafe(sessionKey || 'default');
     if (!active.sessions[key] || active.sessions[key].missionId !== mid) {
       active.sessions[key] = { ...(active.sessions[key] || {}), missionId: mid, lastSeq: active.sessions[key]?.lastSeq || 0 };
       created = created || false;

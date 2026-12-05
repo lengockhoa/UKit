@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { loadRegistry, classifyDetail, extractSignatures, addedSuppressions, normalizeRel, isTestLike } from './protect.mjs';
+import { loadRegistry, classifyDetail, extractSignatures, addedSuppressions, normalizeRel, isTestLike, isRequirementsFile } from './protect.mjs';
 
 export const MAX_FILES = 50000;
 const snapBytes = () => Number(process.env.UKIT_SECURITY_SNAPSHOT_BYTES) || 2 * 1024 * 1024 * 1024; // total bytes hashed per snapshot
@@ -176,6 +176,10 @@ export function startBatch(root, id) {
   if (!rec) return { ok: false, reason: 'unknown-batch' };
   if (!isApproved(root, id)) return { ok: false, reason: 'not-approved' };
   const cur = readJson(dirs(root).marker);
+  if (!cur && fs.existsSync(dirs(root).marker)) return { ok: false, reason: 'active-marker-unreadable' }; // never overwrite an unreadable marker
+  const bf = rec.batch?.files;
+  if (!bf || !Array.isArray(bf.modify) || !Array.isArray(bf.create)) return { ok: false, reason: 'invalid-batch-files' };
+  if ([...bf.modify, ...bf.create].some((r) => typeof r !== 'string' || normalizeRel(r) !== r)) return { ok: false, reason: 'invalid-batch-path' };
   if (cur && cur.id !== id) return { ok: false, reason: 'another-batch-active', active: cur.id };
   if (cur) return { ok: false, reason: 'already-active' }; // re-start would overwrite the original baseline
   const snap = snapshot(root);
@@ -214,12 +218,14 @@ export function checkWrite(root, target) {
   if (!fs.existsSync(m)) return { allowed: true, reason: 'no-active-batch' };
   const marker = readJson(m);
   const rec = marker && ID_RE.test(String(marker.id)) ? loadRecord(root, marker.id) : null;
-  if (!rec) return { allowed: false, reason: 'active-batch-unreadable' };
+  if (!rec || !rec.batch || typeof rec.batch !== 'object') return { allowed: false, reason: 'active-batch-unreadable' };
+  // an active batch whose stored content no longer matches its approval (re-saved/edited) authorizes nothing
+  if (!rec.approval || rec.approval.hash !== batchHash(rec.batch)) return { allowed: false, reason: 'active-batch-not-approved' };
   const rel = normalizeRel(path.relative(fs.realpathSync(root), realTarget(path.resolve(root, String(target)))).split(path.sep).join('/'));
   if (!rel) return { allowed: false, reason: 'outside-root' };
   const b = rec.batch;
   if (!allow(b).includes(rel)) return { allowed: false, reason: 'not-in-batch-allowlist' };
-  const c = classifyDetail(rel, loadRegistry(root), { root, depOps: b.depOps, createTests: b.files.create });
+  const c = classifyDetail(rel, loadRegistry(root), { root, depOps: b.depOps, createTests: b.files?.create });
   if (c.class !== 'unprotected') return { allowed: false, reason: `${c.class}:${c.reason}` };
   return { allowed: true, reason: 'in-batch-allowlist' };
 }
@@ -313,7 +319,7 @@ export function validateBatch(root, id) {
     }
     const sup = addedSuppressions(before, after);
     if (sup.length) v.push({ type: 'suppression-added', file: rel, markers: sup });
-    if (path.basename(rel) === 'package.json' && kind === 'modified') {
+    if (path.basename(rel).toLowerCase() === 'package.json' && kind === 'modified') {
       const a = depNames(before); const z = depNames(after);
       if (a && !z) v.push({ type: 'undeclared-dep-change', file: rel, detail: 'package.json no longer parses' });
       if (a && z) {
@@ -329,8 +335,8 @@ export function validateBatch(root, id) {
         if (JSON.stringify(nonDeps(before)) !== JSON.stringify(nonDeps(after))) v.push({ type: 'undeclared-dep-change', file: rel, detail: 'non-dependency fields changed (scripts/exports/...)' });
       }
     }
-    if (/(^|\/)(package-lock\.json|npm-shrinkwrap\.json)$/.test(rel) && kind === 'modified') v.push(...lockChecks(rel, before, after, b.depOps || []));
-    if (/(^|\/)requirements[\w.-]*\.txt$/.test(rel) && kind === 'modified') {
+    if (/(^|\/)(package-lock\.json|npm-shrinkwrap\.json)$/i.test(rel) && kind === 'modified') v.push(...lockChecks(rel, before, after, b.depOps || []));
+    if (kind === 'modified' && isRequirementsFile(rel, root)) {
       const a = reqNames(before); const z = reqNames(after);
       for (const k of Object.keys(a)) if (!(k in z)) v.push({ type: 'integration-removed', file: rel, detail: k });
     }
@@ -362,19 +368,24 @@ export function rollbackBatch(root, id) {
   // no seal => batch edits cannot be told apart from user edits: refuse until `validate` records them
   if (!rec.sealed && todo.length) return { ok: false, reason: 'needs-validate', restored: [], conflicts: todo.map((t) => ({ file: t.rel, reason: 'unsealed-change' })) };
   if (conflicts.length) return { ok: false, reason: 'conflict', restored: [], conflicts, untouchedOutside: outside };
-  const restored = []; const saved = path.join(dirs(root).batches, id, 'rollback-saved');
+  const restored = []; const errors = []; const saved = path.join(dirs(root).batches, id, 'rollback-saved');
   for (const t of todo) {
     // path-level seals cannot prove who wrote a sealed change: keep the pre-rollback content recoverable, never destroy it
+    let ls = null; try { ls = fs.lstatSync(t.abs); } catch (e) { if (e?.code !== 'ENOENT') { errors.push({ file: t.rel, reason: `lstat-failed:${e?.code || 'error'}` }); continue; } }
+    if (ls?.isSymbolicLink()) { try { fs.rmSync(t.abs, { force: true }); } catch (e) { errors.push({ file: t.rel, reason: `symlink-remove-failed:${e?.code || 'error'}` }); continue; } } // never write through a link planted at an owned path
     if (fs.existsSync(t.abs)) { const dst = path.join(saved, t.rel); fs.mkdirSync(path.dirname(dst), { recursive: true, mode: 0o700 }); fs.copyFileSync(t.abs, dst); fs.chmodSync(dst, 0o600); }
     if (t.had) { fs.mkdirSync(path.dirname(t.abs), { recursive: true }); fs.copyFileSync(path.join(baseDir(root, id), 'files', t.rel), t.abs); } else fs.rmSync(t.abs, { force: true });
     restored.push(t.rel);
   }
+  if (errors.length) return { ok: false, reason: 'rollback-error', restored, conflicts: [], errors, untouchedOutside: outside, ...(restored.length ? { savedCopies: path.relative(root, saved).split(path.sep).join('/') } : {}) };
   rec.state = 'rolled-back'; saveRecord(root, id, rec); clearMarker(root, id);
   return { ok: true, restored, conflicts: [], untouchedOutside: outside, ...(restored.length ? { savedCopies: path.relative(root, saved).split(path.sep).join('/') } : {}) };
 }
 
 /** verify: {ok, functionalOk}. Both security and functional evidence are required. A failed batch stays active for rollback (never auto-rolled back). */
 export function completeBatch(root, id, { verify } = {}) {
+  const st = loadRecord(root, id)?.state;
+  if (st === 'rolled-back' || st === 'complete') return { outcome: 'REMEDIATION_BATCH_INVALID', violations: [{ type: 'batch-not-active', file: null, detail: st }] };
   const val = validateBatch(root, id);
   const vf = verify && typeof verify === 'object' ? verify : { ok: verify === true };
   const rec = loadRecord(root, id); if (rec) { rec.verify = { ok: vf.ok === true, functionalOk: vf.functionalOk ?? null }; saveRecord(root, id, rec); }

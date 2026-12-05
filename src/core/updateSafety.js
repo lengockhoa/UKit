@@ -40,6 +40,30 @@ function insideProject(projectRoot, rel) {
   return relBack !== '' && relBack !== '..' && !relBack.startsWith(`..${path.sep}`) && !path.isAbsolute(relBack) ? abs : null;
 }
 
+// Lexical containment is not enough: a tracked rel path under a symlinked directory
+// would read/write/delete outside the project. Resolve the PARENT through realpath
+// (the leaf itself may be a link — it is only ever replaced/unlinked, never followed).
+async function parentInsideProject(projectRoot, abs) {
+  try {
+    const realRoot = await fs.realpath(path.resolve(projectRoot));
+    let cursor = path.dirname(abs);
+    for (;;) {
+      try {
+        const real = await fs.realpath(cursor);
+        const rel = path.relative(realRoot, real);
+        return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+      } catch (error) {
+        if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') return false;
+        const up = path.dirname(cursor);
+        if (up === cursor) return false;
+        cursor = up;
+      }
+    }
+  } catch {
+    return false;
+  }
+}
+
 export async function preflightUpdate({ projectRoot, spawnSync = defaultSpawnSync, checkNpm = true } = {}) {
   const problems = [];
   if (checkNpm) {
@@ -82,7 +106,7 @@ export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion 
   const files = [];
   for (const rel of await listManagedFiles(projectRoot)) {
     const abs = insideProject(projectRoot, rel);
-    if (!abs) continue;
+    if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
     let stat;
     try {
       stat = await fs.lstat(abs);
@@ -128,7 +152,7 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
 
   for (const file of manifest.files) {
     const abs = insideProject(projectRoot, file.rel);
-    if (!abs) continue;
+    if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
     try {
       if (file.existed) {
         const content = await fs.readFile(path.join(snapshotDir, 'files', file.rel));
@@ -150,7 +174,7 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
       const rel = toPosix(typeof entry === 'string' ? entry : entry?.p ?? '');
       if (!rel || known.has(rel)) continue;
       const abs = insideProject(projectRoot, rel);
-      if (!abs) continue;
+      if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
       const stat = await fs.lstat(abs).catch(() => null);
       if (stat?.isFile()) await fs.rm(abs, { force: true });
     }
@@ -161,7 +185,7 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
   const mismatches = [];
   for (const file of manifest.files) {
     const abs = insideProject(projectRoot, file.rel);
-    if (!abs) continue;
+    if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
     if (file.existed) {
       const now = await fs.readFile(abs).catch(() => null);
       if (!now || sha256(now) !== file.sha256) mismatches.push(file.rel);

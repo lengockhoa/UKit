@@ -38,6 +38,7 @@ const USAGE = `Usage: security.mjs [mode|subcommand] [flags]
   exit: 0 completed | 2 partial/incomplete | 3 owner STOP | 4 usage | 5 batch write denied | 1 internal
 `;
 const BOOL = new Set(['help', 'h', 'json','offline', 'allow-network', 'no-acquire', 'active', 'refresh', 'sbom', 'changed']);
+const VALUED = new Set(['target', 'profile', 'deadline-ms', 'mem-mb', 'logs', 'test', 'session', 'task', 'named', 'note', 'evidence', 'format', 'kind', 'hash', 'by']);
 
 /** Infer the mode from natural language (English + Vietnamese). */
 export function inferMode(text) {
@@ -55,9 +56,10 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') { pos.push(...argv.slice(i + 1)); break; }
+    if (a === '-h') { f.h = true; continue; }
     if (!a.startsWith('--')) { pos.push(a); continue; }
     const eq = a.indexOf('='); const k = (eq > 0 ? a.slice(2, eq) : a.slice(2));
-    if (eq > 0) f[k] = a.slice(eq + 1);
+    if (eq > 0) { const v = a.slice(eq + 1); f[k] = BOOL.has(k) && k !== 'changed' && /^(false|0|no|off)$/i.test(v) ? false : BOOL.has(k) && k !== 'changed' && /^(true|1|yes|on)$/i.test(v) ? true : v; }
     else if (BOOL.has(k) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) f[k] = true;
     else f[k] = argv[++i];
   }
@@ -347,6 +349,12 @@ export async function main(argv, { cwd = process.cwd(), env = process.env, homeD
   const root = path.resolve(cwd);
   const ctx = { root, cwd: root, env, homeDir, fetchImpl, flags, out: w, warn: [], stopFlag: false, sessions: [flags.session, env.CLAUDE_SESSION_ID, env.CODEX_SESSION_ID, env.UKIT_SESSION_ID].filter(Boolean) };
   const first = pos[0] ?? 'auto';
+  if (!(flags.help || flags.h || first === 'help')) {
+    const bad = Object.keys(flags).filter((k) => !BOOL.has(k) && !VALUED.has(k));
+    if (bad.length) { w(`unknown flag${bad.length > 1 ? 's' : ''}: ${bad.map((k) => `--${k}`).join(', ')}\n${USAGE}`); return 4; }
+    const miss = [...VALUED].filter((k) => flags[k] === true || flags[k] === '');
+    if (miss.length) { w(`missing value for ${miss.map((k) => `--${k}`).join(', ')}\n`); return 4; }
+  }
   if (flags.help || flags.h || first === 'help') { w(USAGE); return 0; }
   if (!MODES.includes(first) && !SUBS.includes(first)) { w(`unknown command "${first}". modes: ${MODES.join('|')}; subcommands: ${SUBS.join('|')}\n`); return 4; }
   try {

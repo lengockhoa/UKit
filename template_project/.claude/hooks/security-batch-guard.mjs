@@ -20,6 +20,35 @@ function deny(reason, env) {
   };
 }
 
+// apply_patch (omp/codex) carries its targets in the patch body, not in a path field.
+// Returns every target; null means the body is patch-like but a target could not be parsed (fail closed).
+function patchTargets(i) {
+  const bodies = ['input', 'patch'].map((k) => i[k]).filter((v) => typeof v === 'string' && v);
+  const out = [];
+  for (const body of bodies) {
+    const lines = body.split(/\r?\n/);
+    const found = [];
+    for (const line of lines) {
+      const m = /^\*\*\* (?:Update File|Add File|Delete File|Move to):\s*(.+?)\s*$/.exec(line);
+      if (m) { found.push(m[1]); continue; }
+      // a header-looking line we do not recognise exactly (indented, odd spacing) could be honoured by a lenient applier: fail closed
+      if (/^\s*\*\*\*\s*(?:Update|Add|Delete|Move)\b/i.test(line)) return null;
+    }
+    if (!found.length) { // unified-diff style only when there is no `***` header (a removed `-- x` line would look like `--- x`)
+      for (const line of lines) {
+        const m = /^(?:---|\+\+\+) (?:[ab]\/)?([^\t]+?)\s*$/.exec(line);
+        if (m && m[1] !== '/dev/null') found.push(m[1]);
+        const d = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
+        if (d) found.push(d[1], d[2]);
+      }
+    }
+    const patchLike = /^\*\*\* (?:Begin Patch|Update File|Add File|Delete File)|^(?:diff --git |--- |\+\+\+ )/m.test(body);
+    if (patchLike && !found.length) return null;
+    out.push(...found);
+  }
+  return out;
+}
+
 export async function runHook(ctx) {
   const env = ctx?.env || process.env;
   const root = env.CLAUDE_PROJECT_DIR || ctx?.projectRoot || process.cwd();
@@ -28,7 +57,9 @@ export async function runHook(ctx) {
     const p = ctx?.payload || {};
     if (!TOOLS.has(p.tool_name)) return PASS;
     const i = p.tool_input || {};
-    const targets = [i.file_path || i.notebook_path || i.path, ...(Array.isArray(i.paths) ? i.paths : [])].filter(Boolean); // omp multi-path edits: every path is checked
+    const fromPatch = patchTargets(i);
+    if (fromPatch === null) return deny('unparseable-patch', env);
+    const targets = [i.file_path || i.notebook_path || i.path, ...(Array.isArray(i.paths) ? i.paths : []), ...fromPatch].filter(Boolean); // omp multi-path edits + patch-body targets: every path is checked
     if (!targets.length) return deny('no-target-path', env);
     const deadlineMs = Number(ctx?.deadlineMs) > 0 ? Number(ctx.deadlineMs) : 8000; // deadline contract: bound the import
     const timer = new Promise((resolve) => setTimeout(() => resolve(null), Math.max(500, deadlineMs - 1000)).unref());

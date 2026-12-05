@@ -90,6 +90,7 @@ export function discoverProject(root, { maxFiles = 20000, maxDepth = 12, deadlin
     if (LANG[ext]) languages[LANG[ext]] = (languages[LANG[ext]] || 0) + 1;
     if (LOCKS[base]) locks.push([rel, LOCKS[base]]);
     for (const [re, kind] of MANIFEST) if (re.test(base)) { const d = dirOf(rel); const k = `${d}|${kind}`; if (!comps.has(k)) comps.set(k, { path: d, kind, manifests: [], lockfiles: [], frameworks: [] }); comps.get(k).manifests.push(rel); }
+    if (/\.txt$/i.test(base) && /(^|\/)requirements[^/]*\/[^/]+$/i.test(rel)) { const d = dirOf(rel); const k = `${d}|python`; if (!comps.has(k)) comps.set(k, { path: d, kind: 'python', manifests: [], lockfiles: [], frameworks: [] }); comps.get(k).manifests.push(rel); }
     if (/^Dockerfile/i.test(base) || /\.dockerfile$/i.test(base)) infra.dockerfiles.push(rel);
     else if (/^(docker-)?compose[\w.-]*\.ya?ml$/i.test(base)) infra.compose.push(rel);
     else if (ext === 'tf') infra.terraform.push(rel);
@@ -209,15 +210,15 @@ export function discoverProject(root, { maxFiles = 20000, maxDepth = 12, deadlin
 export function changedFiles(root, base = 'HEAD') {
   if (typeof base !== 'string' || !/^[\w./~^@-]+$/.test(base) || base.startsWith('-')) return { files: [], ok: false, reason: 'invalid-base' };
   const git = (args) => spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 8 * 1024 * 1024, shell: false });
-  const a = git(['diff', '--name-only', base, '--']);
+  const a = git(['diff', '--name-only', '-z', '--relative', base, '--']);
   if (a.error || a.status !== 0) return { files: [], ok: false, reason: a.error ? 'git-unavailable' : 'git-diff-failed' };
-  const b = git(['ls-files', '-o', '--exclude-standard']);
+  const b = git(['ls-files', '-o', '-z', '--exclude-standard']);
   const set = new Set();
-  for (const out of [a.stdout, b.status === 0 ? b.stdout : '']) for (const l of out.split('\n')) { const t = l.trim(); if (t && !path.isAbsolute(t) && !t.split('/').includes('..')) set.add(toPosix(t)); }
+  for (const out of [a.stdout, b.status === 0 ? b.stdout : '']) for (const l of out.split('\0')) { const t = l; if (t && !path.isAbsolute(t) && !t.split('/').includes('..')) set.add(toPosix(t)); }
   return { files: [...set].sort(), ok: true, reason: '' };
 }
 
-const SHARED = /^(package\.json|tsconfig[\w.-]*\.json|[\w.-]*lock[\w.-]*|yarn\.lock|pnpm-lock\.yaml|go\.sum|Cargo\.lock|Dockerfile[\w.-]*|(docker-)?compose[\w.-]*\.ya?ml|\.semgrep\.ya?ml|\.semgrepignore|\.gitleaks\.toml|\.betterleaks\.toml|\.trivyignore|osv-scanner\.toml|\.snyk)$/;
+const SHARED = /^(package\.json|tsconfig[\w.-]*\.json|(?:[\w.-]*[.-])?lock(?:file|b)?(?:\.[\w.]+)?|yarn\.lock|pnpm-lock\.yaml|go\.sum|Cargo\.lock|Dockerfile[\w.-]*|(docker-)?compose[\w.-]*\.ya?ml|\.semgrep\.ya?ml|\.semgrepignore|\.gitleaks\.toml|\.betterleaks\.toml|\.trivyignore|osv-scanner\.toml|\.snyk)$/;
 export function affectedComponents(discovery, files) {
   const comps = discovery.components || [];
   const fl = (files || []).map(toPosix);

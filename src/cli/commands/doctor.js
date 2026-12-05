@@ -331,7 +331,9 @@ export async function inspectEpisodeCli({ projectRoot, runtimeVersion = null }) 
     const x = vnum(a); const y = vnum(b);
     if (x.length !== 3 || y.length !== 3) return false;
     for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] < y[i];
-    return false;
+    // Same core: a prerelease (x.y.z-beta) sorts BEFORE the release (semver).
+    const pre = (v) => /^\s*v?\d+\.\d+\.\d+-/.test(String(v ?? ''));
+    return pre(a) && !pre(b);
   };
   if (!loc || typeof loc.node !== 'string' || typeof loc.bin !== 'string') {
     lines.push('WARN episode CLI locator (.ukit/storage/cli.json) missing or invalid - rerun ukit install');

@@ -14,10 +14,10 @@ const MAX_TEXT = 1024 * 1024;
 export const clean = (s, cap = 300) => redactText(String(s ?? '').replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b\][^\u0007]*\u0007?/g, '')).text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').slice(0, cap);
 const sev = (s) => { const v = String(s ?? '').toLowerCase(); if (v === 'moderate') return 'medium'; if (v === 'error') return 'high'; if (v === 'warning') return 'medium'; if (v === 'note') return 'low'; return SEVS.includes(v) ? v : 'medium'; };
 const arr = (x) => (Array.isArray(x) ? x : []);
-const safeRel = (root, f) => { if (typeof f !== 'string' || !f) return undefined; let r = f.replace(/\\/g, '/').replace(/^file:\/\//, ''); if (path.isAbsolute(r)) { const rr = path.relative(root, r).replace(/\\/g, '/'); if (rr.startsWith('..') || path.isAbsolute(rr)) return undefined; r = rr; } r = r.replace(/^\.\//, ''); return r.split('/').includes('..') ? undefined : clean(r, 300); };
+const safeRel = (root, f) => { if (typeof f !== 'string' || !f) return undefined; let r = f.replace(/\\/g, '/').replace(/^file:\/\//, ''); if (path.isAbsolute(r)) { const rr = path.relative(root, r).replace(/\\/g, '/'); if (rr === '..' || rr.startsWith('../') || path.isAbsolute(rr)) return undefined; r = rr; } r = r.replace(/^\.\//, ''); return r.split('/').includes('..') ? undefined : clean(r, 300); };
 const raw = (id, o) => ({ providerId: id, ruleId: clean(o.ruleId || 'unknown', 120), category: o.category ?? null, title: clean(o.title || o.ruleId || 'finding', 200), severity: o.severity || 'medium', confidence: o.confidence || 'medium', file: o.file, line: o.line, endLine: o.endLine, snippet: o.snippet ? clean(o.snippet, 300) : undefined, snippetHash: o.snippetHash, cwe: o.cwe || [], cve: o.cve || [], ghsa: o.ghsa || [], package: o.package, kev: o.kev ?? null, message: clean(o.message || o.title || '', 400), ruleset: o.ruleset });
 const json = (text, ctx) => { try { return JSON.parse(text); } catch { ctx?.warn?.('malformed-output'); return null; } };
-const cweList = (x) => arr(x).map((c) => String(c).match(/CWE-\d+/i)?.[0]?.toUpperCase()).filter(Boolean);
+const cweList = (x) => [...new Set(arr(x).map((c) => { const m = /CWE-(\d+)/i.exec(String(c)); return m ? `CWE-${Number(m[1])}` : null; }).filter(Boolean))];
 
 // ---------- builtin text walking ----------
 function textFiles(ctx) {
@@ -185,7 +185,7 @@ function parseGitleaks(id) {
   return (text, ctx) => {
     const j = json(text, ctx); if (j === null) return [];
     if (!Array.isArray(j)) { ctx?.warn?.('unexpected-shape'); return []; }
-    return j.filter((r) => r && typeof r === 'object').map((r) => raw(id, { ruleId: r.RuleID, category: 'DAT-HARDCODED-SECRET', title: r.Description || r.RuleID, severity: 'high', confidence: 'high', file: safeRel(ctx.root, r.File), line: Number.isInteger(r.StartLine) ? r.StartLine : undefined, endLine: Number.isInteger(r.EndLine) ? r.EndLine : undefined, snippet: r.Match || r.Secret ? '[REDACTED]' : undefined, snippetHash: r.Secret || r.Match ? createHash('sha256').update(String(r.Secret || r.Match)).digest('hex') : undefined, cwe: ['CWE-798'], message: `${clean(r.RuleID, 80)} secret detected (value not retained)${r.Commit ? ` in commit ${clean(r.Commit, 12)}` : ''}` }));
+    return j.filter((r) => r && typeof r === 'object').map((r) => raw(id, { ruleId: r.RuleID, category: 'DAT-HARDCODED-SECRET', title: r.Description || r.RuleID, severity: 'high', confidence: 'high', file: safeRel(ctx.root, r.File), line: Number.isInteger(r.StartLine) ? r.StartLine : undefined, endLine: Number.isInteger(r.EndLine) ? r.EndLine : undefined, snippet: r.Match || r.Secret ? '[REDACTED]' : undefined, snippetHash: r.Secret || r.Match ? createHash('sha256').update(/^REDACTED$/i.test(String(r.Secret || r.Match)) ? `${r.Fingerprint || `${r.RuleID}|${r.File}|${r.StartLine}|${r.Commit ?? ''}`}` : String(r.Secret || r.Match)).digest('hex') : undefined, cwe: ['CWE-798'], message: `${clean(r.RuleID, 80)} secret detected (value not retained)${r.Commit ? ` in commit ${clean(r.Commit, 12)}` : ''}` }));
   };
 }
 const secretArgs = (id, name, extra) => (ctx) => {
@@ -297,7 +297,7 @@ export function parseSarif(id, text, ctx) {
     const rules = new Map(arr(run.tool?.driver?.rules).map((r) => [r.id, r]));
     for (const r of arr(run.results)) {
       const loc = r.locations?.[0]?.physicalLocation; const rule = rules.get(r.ruleId);
-      out.push(raw(id, { ruleId: r.ruleId, category: null, title: rule?.shortDescription?.text || r.message?.text || r.ruleId, severity: sev(r.level), confidence: 'medium', file: safeRel(ctx.root, loc?.artifactLocation?.uri), line: loc?.region?.startLine, endLine: loc?.region?.endLine, cwe: cweList(arr(rule?.properties?.tags)), message: r.message?.text }));
+      out.push(raw(id, { ruleId: r.ruleId, category: null, title: rule?.shortDescription?.text || r.message?.text || r.ruleId, severity: sev(r.level), confidence: 'medium', file: safeRel(ctx.root, (() => { const u = loc?.artifactLocation?.uri; if (typeof u !== 'string') return u; try { return decodeURIComponent(u); } catch { return u; } })()), line: loc?.region?.startLine, endLine: loc?.region?.endLine, cwe: cweList(arr(rule?.properties?.tags)), message: r.message?.text }));
     }
   }
   return out;

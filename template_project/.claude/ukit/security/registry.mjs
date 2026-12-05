@@ -146,6 +146,7 @@ export function checkById(id) { return REGISTRY.find((c) => c.id === id) ?? null
  * runtimeAuthorized: bool. -> [{id, title, domain, status:'planned'|'not-applicable'|'not-tested'|'blocked', by[], reason}]
  */
 export function planCoverage({ signals = [], availableCaps = new Set(), runtimeAuthorized = false, aiReview = true, asvsLevel = ASVS_LEVEL_DEFAULT } = {}) {
+  if (!Number.isFinite(asvsLevel)) asvsLevel = ASVS_LEVEL_DEFAULT;
   const sig = new Set(signals);
   sig.add('always');
   const caps = new Set(availableCaps);

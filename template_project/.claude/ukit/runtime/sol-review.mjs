@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
+import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
 import { userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
@@ -160,9 +161,12 @@ export function redactReason(text) {
   if (!line) line = lines.length ? lines[lines.length - 1] : '';
   return line
     .replace(/(Authorization\s*[:=]\s*).*$/i, '$1[redacted]')
-    .replace(/\b(Bearer|Basic)\s+\S+/gi, '$1 [redacted]')
+    .replace(/\b(Bearer)\s+(\S+)/gi, (m, s, t) => (/[0-9=.]/.test(t) || t.length >= 20 ? `${s} [redacted]` : m))
+    .replace(/\bBasic\s+(\S+)/g, (m, t) => redactBearer(m, '[redacted]'))
     .replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]')
-    .replace(/(["']?(?:[\w-]*(?:api[_-]?key|token|password|passwd|secret|key))["']?\s*[=:]\s*)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\S*)/gi, '$1[redacted]')
+    .replace(/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16})/g, '[redacted]')
+    .replace(URL_CRED_RE, '$1[redacted]')
+    .replace(/((?<![\w-])["']?(?:[\w-]*(?:api[_-]?key|token|password|passwd|secret|key))["']?\s*[=:]\s*)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\S*)/gi, '$1[redacted]')
     .trim().slice(0, 200);
 }
 
@@ -1398,6 +1402,15 @@ async function main(argv) {
   out(r, r.status === 'done' ? 0 : r.status === 'cancelled' ? 4 : r.status === 'usage' ? 2 : 3);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// A symlinked entry path keeps its link spelling in argv[1] while import.meta.url is the real path: compare both.
+const isDirectRunMain = () => {
+  if (!process.argv[1]) return false;
+  try {
+    const a = path.resolve(process.argv[1]);
+    if (a === fileURLToPath(import.meta.url)) return true;
+    return fs.realpathSync(a) === fileURLToPath(import.meta.url);
+  } catch { return false; }
+};
+if (isDirectRunMain()) {
   main(process.argv.slice(2)).catch((e) => { process.stdout.write(`${JSON.stringify({ status: 'failed', reason: redactReason(e?.message) })}\n`); process.exitCode = 3; });
 }

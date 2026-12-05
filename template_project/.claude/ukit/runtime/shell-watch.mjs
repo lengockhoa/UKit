@@ -21,6 +21,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { ASSIGN_RE, URL_CRED_RE, redactBearer } from './mission/redact.mjs';
 
 export const DEFAULTS = Object.freeze({
   enabled: true,
@@ -46,9 +47,13 @@ export function redact(text) {
   return String(text)
     .replace(/\b(sk|pk|rk)-[A-Za-z0-9_-]{8,}/g, '[redacted]')
     .replace(/\bgh[pousr]_[A-Za-z0-9]{10,}/g, '[redacted]')
-    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
-    .replace(/(--?[A-Za-z0-9_.-]*(?:key|token|secret|password|passwd|pwd)[A-Za-z0-9_.-]*)(\s+)(?!-)("[^"]*"|'[^']*'|\S+)/gi, '$1$2[redacted]')
-    .replace(/\b([A-Za-z0-9_.-]*(?:key|token|secret|password|passwd|pwd|auth)[A-Za-z0-9_.-]*)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1$2[redacted]')
+    .replace(/\b(Bearer)\s+(\S+)/gi, (m, s, t) => (/[0-9=.]/.test(t) || t.length >= 20 ? `${s} [redacted]` : m))
+    .replace(/\bBasic\s+\S+/g, (m) => redactBearer(m, '[redacted]'))
+    .replace(URL_CRED_RE, '$1[redacted]')
+    .replace(/(?<![A-Za-z0-9_.-])(--?[A-Za-z0-9_.-]+)(\s+)(?!-)("[^"]*"|'[^']*'|\S+)/g, (m, k, sp) => (/key|token|secret|password|passwd|pwd/i.test(k) ? `${k}${sp}[redacted]` : m))
+    // Linear: one candidate per identifier run, keyword test in the callback (a `[\w.-]*keyword` prefix backtracks quadratically).
+    .replace(/(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+["']?)(\s*[=:]\s*)("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g, (m, k, sep) => (/key|token|secret|password|passwd|pwd|auth/i.test(k) ? `${k}${sep}[redacted]` : m))
+    .replace(ASSIGN_RE, '$1[redacted]')
     .replace(/\b[0-9a-fA-F]{32,}\b/g, '[redacted]')
     .replace(/[A-Za-z0-9+/_-]{40,}={0,2}/g, '[redacted]');
 }

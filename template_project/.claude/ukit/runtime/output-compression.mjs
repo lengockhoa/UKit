@@ -280,9 +280,9 @@ async function readStdin() {
 
   const chunks = [];
   for await (const chunk of process.stdin) {
-    chunks.push(typeof chunk === 'string' ? chunk : chunk.toString('utf8'));
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk);
   }
-  return chunks.join('');
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 function stripAnsi(value) {
@@ -1802,8 +1802,14 @@ async function main() {
 // BUG-C23-13: only run main() on direct CLI invocation — an unguarded bottom
 // call executes on ANY import(), reading the importer's stdin and exiting its
 // process. Guard shape matches compact-threshold.mjs.
-const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : null;
-if (invokedPath && pathToFileURL(invokedPath).href === import.meta.url) {
+const isDirectRunMain = () => {
+  if (!process.argv[1]) return false;
+  try {
+    const a = path.resolve(process.argv[1]);
+    return pathToFileURL(a).href === import.meta.url || pathToFileURL(fsSync.realpathSync(a)).href === import.meta.url;
+  } catch { return false; }
+};
+if (isDirectRunMain()) {
   main().catch((error) => {
     console.error('[UKit] Failed to compress tool output:', error?.message || String(error));
     // BUG-C23-01: stderr alone is invisible to the hook consumer — the §8

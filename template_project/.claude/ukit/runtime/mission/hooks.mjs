@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { recordPrompt } from './journal.mjs';
 import { loadGraph, persistGraph } from './graph.mjs';
-import { readActive, ensureMission, missionDir, withMissionLock } from './store.mjs';
+import { readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
@@ -27,7 +27,9 @@ const MISSION_RESTORE_CAP = 3500;
 const NOTE_CAP = 600;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-const sessionKeyOf = (payload) => String(payload?.session_id || payload?.sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'default';
+const rawSessionKeyOf = (payload) => String(payload?.session_id || payload?.sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'default';
+// raw key here; active.sessions access escapes exactly once (store.ensureMission, existingMissionId, restore)
+const sessionKeyOf = (payload) => rawSessionKeyOf(payload);
 async function emitEvent(projectRoot, type, payload) {
   try { await (await import('../rescue/rollover.mjs')).emitRescueEvent(projectRoot, type, payload); } catch { /* observability is best-effort */ }
 }
@@ -43,7 +45,7 @@ function readConfig(projectRoot) {
 
 function existingMissionId(projectRoot, sessionKey) {
   const active = readActive(projectRoot);
-  return active?.sessions?.[sessionKey]?.missionId || active?.activeMissionId || null;
+  return active?.sessions?.[reservedSafe(sessionKey)]?.missionId || active?.activeMissionId || null;
 }
 
 function gitInfo(projectRoot) {

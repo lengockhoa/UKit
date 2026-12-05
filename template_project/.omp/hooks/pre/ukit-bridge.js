@@ -932,6 +932,15 @@ function normalizeToolInput(toolName, input) {
     const paths = Array.isArray(normalized.paths) ? normalized.paths.filter(Boolean) : [];
     normalized.file_path = normalized.path || paths[0] || undefined;
   }
+  // omp apply_patch: targets live in the patch body (`*** Update File:` / `Add File:` / `Delete File:` / `Move to:`).
+  if (toolName === 'Edit' && !normalized.file_path) {
+    const body = [normalized.input, normalized.patch].find((v) => typeof v === 'string' && v) || '';
+    const found = [...body.matchAll(/^\*\*\* (?:Update File|Add File|Delete File|Move to):[ \t]*(.+?)[ \t]*$/gm)].map((m) => m[1]);
+    if (found.length) {
+      normalized.paths = [...(Array.isArray(normalized.paths) ? normalized.paths : []), ...found];
+      normalized.file_path = found[0];
+    }
+  }
   // omp's eval tool carries `{language, code}` (no `command`), but block-dangerous and the
   // secret guard only read tool_input.command. Surface the code as the command so the same
   // Bash chain scans it; otherwise an eval payload would reach the gate as an empty command.

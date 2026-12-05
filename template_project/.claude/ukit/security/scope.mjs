@@ -51,7 +51,7 @@ export async function authorizeTarget(urlStr, { projectRoot, discovery = {}, hom
   if (active && !(entry && entry.active)) return deny('unauthorized-target', 'active testing needs a user-level allowlist entry with active:true');
   if (!allowListed) {
     if (!isLoopbackAddr(host)) return deny('unauthorized-target', 'target is not loopback and not in the user-level allowlist');
-    const declared = Array.isArray(discovery.ports) ? discovery.ports.map(Number) : [];
+    const declared = Array.isArray(discovery?.ports) ? discovery.ports.map(Number) : [];
     if (!declared.includes(port)) return deny('unauthorized-target', `loopback port ${port} is not declared by the project`);
   }
   if (isMetadata(host) && !allowListed) return deny('unauthorized-target', 'cloud metadata address');

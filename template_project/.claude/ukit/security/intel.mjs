@@ -89,7 +89,7 @@ export function compareRpm(a, b) {
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
     const p = x[i]; const q = y[i];
     if (p === '~' || q === '~') { if (p !== q) return p === '~' ? -1 : 1; continue; }
-    if (p === undefined) return q === '^' ? -1 : -1; if (q === undefined) return p === '^' ? -1 : 1;
+    if (p === undefined) return -1; if (q === undefined) return 1;
     if (p === '^' || q === '^') { if (p !== q) return p === '^' ? 1 : -1; continue; }
     const pn = /^\d/.test(p); const qn = /^\d/.test(q);
     if (pn !== qn) return pn ? 1 : -1;
@@ -134,6 +134,21 @@ const str = (x) => (typeof x === 'string' ? x : '');
 const uniq = (a) => [...new Set(a)];
 const CVE_RE = /^CVE-\d{4}-\d+$/i; const GHSA_RE = /^GHSA-[a-z0-9-]+$/i;
 
+/** CVSS v3.x base score from a vector string -> severity bucket (null if unparsable). */
+export function cvss3Severity(vec) {
+  const m = /^CVSS:3\.[01]\/(.+)$/.exec(String(vec ?? '')); if (!m) return null;
+  const k = Object.fromEntries(m[1].split('/').map((p) => p.split(':')));
+  const AV = { N: 0.85, A: 0.62, L: 0.55, P: 0.2 }[k.AV]; const AC = { L: 0.77, H: 0.44 }[k.AC]; const UI = { N: 0.85, R: 0.62 }[k.UI];
+  const ch = k.S === 'C'; const PR = ({ N: 0.85, L: ch ? 0.68 : 0.62, H: ch ? 0.5 : 0.27 })[k.PR];
+  const cia = (x) => ({ H: 0.56, L: 0.22, N: 0 })[x];
+  if ([AV, AC, UI, PR, cia(k.C), cia(k.I), cia(k.A), k.S].some((x) => x === undefined) || !['U', 'C'].includes(k.S)) return null;
+  const iss = 1 - (1 - cia(k.C)) * (1 - cia(k.I)) * (1 - cia(k.A));
+  const imp = ch ? 7.52 * (iss - 0.029) - 3.25 * (iss - 0.02) ** 15 : 6.42 * iss;
+  const ru = (x) => Math.ceil(x * 10 - 1e-9) / 10;
+  const score = imp <= 0 ? 0 : ch ? ru(Math.min(1.08 * (imp + 8.22 * AV * AC * PR * UI), 10)) : ru(Math.min(imp + 8.22 * AV * AC * PR * UI, 10));
+  return score >= 9 ? 'critical' : score >= 7 ? 'high' : score >= 4 ? 'medium' : score > 0 ? 'low' : null;
+}
+
 export function normalizeVuln(v, kind = 'vuln') {
   if (!v || typeof v !== 'object' || !str(v.id)) return null;
   const ids = uniq([v.id, ...arr(v.aliases)].filter((x) => typeof x === 'string'));
@@ -144,7 +159,7 @@ export function normalizeVuln(v, kind = 'vuln') {
     id: v.id, ids, aliases: ids.filter((x) => x !== v.id), cve: ids.filter((x) => CVE_RE.test(x)), ghsa: ids.filter((x) => GHSA_RE.test(x)),
     summary: str(v.summary).slice(0, 500), details: str(v.details).slice(0, 2000), modified: str(v.modified), published: str(v.published),
     withdrawn: !!v.withdrawn, disputed: ds.disputed === true || /\*\*\s*DISPUTED\s*\*\*|\bDISPUTED\b/.test(text) || arr(ds.tags).includes('disputed'),
-    severity: ({ critical: 'critical', high: 'high', moderate: 'medium', medium: 'medium', low: 'low' })[sev] ?? null, kind,
+    severity: ({ critical: 'critical', high: 'high', moderate: 'medium', medium: 'medium', low: 'low' })[sev] ?? arr(v.severity).map((s) => (/CVSS_V3|CVSS_V4/.test(str(s?.type)) ? cvss3Severity(s.score) : null)).find(Boolean) ?? null, kind,
     affected: arr(v.affected).filter((a) => a && typeof a === 'object'),
   };
 }
@@ -160,7 +175,7 @@ export function mergeAdvisories(list) {
   return [...groups.values()].map((g) => {
     const ids = uniq(g.flatMap((a) => a.ids));
     const primary = ids.find((i) => GHSA_RE.test(i)) ?? ids.find((i) => CVE_RE.test(i)) ?? g[0].id;
-    const latest = g.reduce((m, a) => (a.modified > m.modified ? a : m), g[0]);
+    const ts = (x) => { const t = Date.parse(x); return Number.isFinite(t) ? t : -Infinity; }; const latest = g.reduce((m, a) => (ts(a.modified) > ts(m.modified) ? a : m), g[0]);
     return {
       ...latest, id: primary, ids, aliases: ids.filter((i) => i !== primary), cve: ids.filter((i) => CVE_RE.test(i)), ghsa: ids.filter((i) => GHSA_RE.test(i)),
       modified: latest.modified, published: g.map((a) => a.published).filter(Boolean).sort()[0] ?? '', withdrawn: g.every((a) => a.withdrawn), disputed: g.some((a) => a.disputed),
@@ -177,6 +192,7 @@ const ecoOf = (e) => (distroBase(e) === 'GIT' ? 'GIT' : distroBase(e));
 export function evalAffected(version, aff, ecosystem) {
   const eco = ecosystem ?? aff?.package?.ecosystem;
   if (arr(aff?.versions).some((x) => x === version || compareVersions(eco, x, version) === 0)) return { affected: true, fixed: fixedOf(aff) };
+  if (!/\d/.test(String(version))) return null; // non-numeric ('latest', branch) cannot be range-evaluated
   let evaluable = false;
   for (const r of arr(aff?.ranges)) {
     if (r?.type === 'GIT') continue; evaluable = true;
@@ -215,7 +231,7 @@ function affectedMatchesComponent(c, aff) {
 }
 function distroOk(c, advEco) {
   const rel = String(advEco ?? '').split(':')[1]; if (!rel || !c.distro) return true;
-  const cr = String(c.distro).replace(/^[a-z]+-/i, '').replace(/^v/, ''); return cr.startsWith(rel.replace(/^v/, '')) || rel.replace(/^v/, '').startsWith(cr);
+  const cr = String(c.distro).replace(/^[a-z]+-/i, '').replace(/^v/, ''); const A = cr.split('.'); const B = rel.replace(/^v/, '').split('.'); const n = Math.min(A.length, B.length); return A.slice(0, n).every((s, i) => s === B[i]);
 }
 
 /** Match inventory components against advisories -> RawFinding-like objects. */
@@ -272,7 +288,11 @@ function endpoints() {
   if (b) { try { const u = new URL(b); if (['127.0.0.1', 'localhost', '[::1]', '::1'].includes(u.hostname) && u.protocol === 'http:') { const o = b.replace(/\/$/, ''); return { osv: `${o}/osv`, kev: `${o}/kev.json`, epss: `${o}/epss`, nvd: `${o}/nvd`, eol: `${o}/eol` }; } } catch { /* ignore */ } }
   return { osv: 'https://api.osv.dev', kev: 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json', epss: 'https://api.first.org/data/v1/epss', nvd: 'https://services.nvd.nist.gov/rest/json/cves/2.0', eol: 'https://endoflife.date/api' };
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms, signal) => new Promise((resolve) => {
+  if (signal?.aborted) return resolve();
+  const done = () => { clearTimeout(t); signal?.removeEventListener?.('abort', done); resolve(); };
+  const t = setTimeout(done, ms); signal?.addEventListener?.('abort', done, { once: true });
+});
 
 async function readCapped(res) {
   const len = +(res.headers?.get?.('content-length') ?? 0); if (len > MAX_BYTES) throw new Error('response-too-large');
@@ -292,7 +312,16 @@ async function httpJson(url, init, o) {
     const onAbort = () => ac.abort(); o.signal?.addEventListener?.('abort', onAbort, { once: true });
     let wait = 250 * (a + 1) * (o.backoffMs ?? 1);
     try {
-      const res = await o.fetchImpl(url, { ...init, signal: ac.signal });
+      let res; let cur = url;
+      for (let hop = 0; ; hop++) {
+        res = await o.fetchImpl(cur, { ...init, redirect: 'manual', signal: ac.signal });
+        if (!(res.status >= 300 && res.status < 400)) break;
+        const loc = res.headers?.get?.('location'); try { await res.body?.cancel?.(); } catch { /* */ }
+        let nx = null; try { nx = loc ? new URL(loc, cur) : null; } catch { /* */ }
+        // credentials/headers must never follow a redirect to another origin (or downgrade scheme)
+        if (!nx || hop >= 3 || nx.origin !== new URL(cur).origin) return { error: 'redirect-refused' };
+        cur = nx.toString();
+      }
       if (res.status === 429 || res.status >= 500) {
         err = `http-${res.status}`; const ra = Number(res.headers?.get?.('retry-after')); if (res.status === 429 && Number.isFinite(ra)) wait = Math.min(ra * 1000, RETRY_AFTER_CAP_MS);
         try { await res.text?.(); } catch { /* */ }
@@ -303,7 +332,7 @@ async function httpJson(url, init, o) {
       }
     } catch (e) { err = ac.signal.aborted ? (o.signal?.aborted ? 'aborted' : 'timeout') : String(e?.message ?? e).slice(0, 120); if (err === 'response-too-large') return { error: err }; }
     finally { clearTimeout(timer); o.signal?.removeEventListener?.('abort', onAbort); }
-    if (a < 2) await sleep(wait);
+    if (a < 2) await sleep(wait, o.signal);
   }
   return { error: err };
 }
@@ -356,7 +385,7 @@ function nvdCpe(d, prods) {
     }
     return { id: c.id.toUpperCase(), status: str(c.vulnStatus), published: str(c.published), modified: str(c.lastModified), summary: str(arr(c.descriptions).find((x) => x?.lang === 'en')?.value).slice(0, 400), severity, ranges, platforms: uniq(platforms), disputed: arr(c.cveTags).some((t) => arr(t?.tags).includes('disputed')) };
   });
-  return { total: Number(d.totalResults) || items.length, items };
+  return { total: Number(d.totalResults) || items.length, count: d.vulnerabilities.length, items };
 }
 
 /** Refresh intelligence for an inventory -> snapshot. */
@@ -422,12 +451,13 @@ export async function refreshIntel(inventory, opts = {}) {
         const cpe = `cpe:2.3:a:${p}:${v}`;
         for (let start = 0, page = 0; page < 5; page++) {
           const key = `${cpe}|${start}`;
-          if (pace && ctx.network !== 'off' && !fresh('nvd-cpe', key)) await sleep(nvdDelay);
+          if (ctx.signal?.aborted) break;
+          if (pace && ctx.network !== 'off' && !fresh('nvd-cpe', key)) { await sleep(nvdDelay, ctx.signal); if (ctx.signal?.aborted) break; }
           const r = await load(ctx, 'nvd-cpe', key, `${ep.nvd}?virtualMatchString=${encodeURIComponent(cpe)}&resultsPerPage=2000&startIndex=${start}`, nvdInit, { reduce: (d) => nvdCpe(d, prods) });
-          track(ctx, 'nvd', r); if (!r.cached) pace = true;
+          track(ctx, 'nvd', r); if (!r.cached && r.error !== 'aborted') pace = true;
           const items = arr(r.data?.items);
           for (const it of items) raw.push({ id: it.id, ids: [it.id], aliases: [], cve: [it.id], ghsa: [], summary: `${it.summary}${it.platforms.length ? ` (only with: ${it.platforms.join(', ')})` : ''}`.slice(0, 500), details: '', modified: it.modified, published: it.published, withdrawn: /rejected/i.test(it.status), disputed: it.disputed, severity: ({ critical: 'critical', high: 'high', medium: 'medium', low: 'low' })[it.severity] ?? null, kind: 'vuln', affected: [{ package: { ecosystem: c.ecosystem, name: c.name }, versions: [c.version], ranges: it.ranges }] });
-          start += items.length; if (!items.length || start >= (r.data?.total ?? 0)) break;
+          const pageSize = Number(r.data?.count) || items.length; start += pageSize; if (!pageSize || start >= (r.data?.total ?? 0)) break;
         }
       }
     }
@@ -451,7 +481,8 @@ export async function refreshIntel(inventory, opts = {}) {
         for (const cv of cves.slice(0, opts.nvdMax ?? 25)) {
           const rr = await load(ctx, 'nvd', cv, `${ep.nvd}?cveId=${encodeURIComponent(cv)}`, key ? { headers: { apiKey: key } } : {}, { reduce: (d) => { const c = d?.vulnerabilities?.[0]?.cve; return c ? { status: str(c.vulnStatus), disputed: /disputed/i.test(str(c.vulnStatus)) || arr(c.cveTags).some((t) => arr(t?.tags).includes('disputed')) } : null; } });
           track(ctx, 'nvd', rr); if (rr.data?.disputed) for (const a of merged) if (a.cve.some((x) => x.toUpperCase() === cv)) a.disputed = true;
-          if (!rr.cached && ctx.network !== 'off') await sleep(opts.nvdDelayMs ?? (key ? 700 : 6500));
+          if (ctx.signal?.aborted) break;
+          if (!rr.cached && ctx.network !== 'off') { await sleep(opts.nvdDelayMs ?? (key ? 700 : 6500), ctx.signal); if (ctx.signal?.aborted) break; }
         }
       }
     }

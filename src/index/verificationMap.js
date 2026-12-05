@@ -246,13 +246,13 @@ export async function recipeForArtifact({
   if (!cls) return null;
   const map = mapOption !== undefined ? mapOption : await loadVerificationMap(projectRoot);
   if (!isPlainObject(map)) return null;
-  const classRow = map.artifactClasses?.[cls];
+  const classRow = isPlainObject(map.artifactClasses) && Object.hasOwn(map.artifactClasses, cls) ? map.artifactClasses[cls] : null;
   if (!isPlainObject(classRow)) return null;
 
   const playbookRow = (() => {
     const id = String(playbookId || '').trim();
     if (!id) return null;
-    const row = map.playbooks?.[id];
+    const row = isPlainObject(map.playbooks) && Object.hasOwn(map.playbooks, id) ? map.playbooks[id] : null;
     if (!isPlainObject(row)) return null;
     const shaped = {};
     for (const key of PLAYBOOK_ROW_KEYS) {

@@ -882,12 +882,13 @@ const SESSIONLESS_PRESSURE_BUCKET = '_sessionless';
 
 function normalizeSessionId(value) {
   const id = typeof value === 'string' ? value.trim() : '';
+  // Raw ids: the pressure map is a null-prototype object, so reserved names are plain own keys.
   return id || null;
 }
 
 function readPressureDocument(raw) {
   if (raw && typeof raw === 'object' && raw.sessions && typeof raw.sessions === 'object') {
-    const sessions = {};
+    const sessions = Object.create(null);
     for (const [id, record] of Object.entries(raw.sessions)) {
       if (id && record && typeof record === 'object') {
         sessions[id] = record;
@@ -896,14 +897,14 @@ function readPressureDocument(raw) {
     return sessions;
   }
   // Legacy single-record file: preserve the in-flight session under a shared bucket.
-  return raw && typeof raw === 'object' ? { default: raw } : {};
+  return Object.assign(Object.create(null), raw && typeof raw === 'object' ? { default: raw } : {});
 }
 
 function pickPressureSession(sessions, sessionId, { forWrite = false } = {}) {
   if (sessionId) {
     // A session id that has no record yet starts clean — it must not inherit another
     // session's totals, and the other way round nothing here touches that session.
-    return { id: sessionId, record: sessions[sessionId] ?? null };
+    return { id: sessionId, record: (Object.hasOwn(sessions, sessionId) ? sessions[sessionId] : null) ?? null };
   }
   if (forWrite) {
     // C90-16: a writer without a session id must never accumulate onto the
@@ -911,7 +912,7 @@ function pickPressureSession(sessions, sessionId, { forWrite = false } = {}) {
     // SessionStart reset and wedges that session's hard-cap gate. Sessionless
     // mutations accumulate on a dedicated bucket instead, even when the
     // document holds no records yet.
-    return { id: SESSIONLESS_PRESSURE_BUCKET, record: sessions[SESSIONLESS_PRESSURE_BUCKET] ?? null };
+    return { id: SESSIONLESS_PRESSURE_BUCKET, record: (Object.hasOwn(sessions, SESSIONLESS_PRESSURE_BUCKET) ? sessions[SESSIONLESS_PRESSURE_BUCKET] : null) ?? null };
   }
   const entries = Object.entries(sessions);
   if (!entries.length) {
@@ -939,7 +940,7 @@ function projectPressureDocument(sessions) {
     ...(newestRecord && typeof newestRecord === 'object' ? newestRecord : {}),
     updatedAt: finiteNumber(newestRecord?.updatedAt, Date.now()),
     v: 2,
-    sessions: Object.fromEntries(newestFirst),
+    sessions: Object.assign(Object.create(null), Object.fromEntries(newestFirst)),
   };
 }
 
@@ -1423,9 +1424,9 @@ async function readStdin() {
 
   const chunks = [];
   for await (const chunk of process.stdin) {
-    chunks.push(typeof chunk === 'string' ? chunk : chunk.toString('utf8'));
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk);
   }
-  return chunks.join('');
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 function extractPrompt(payload = {}) {
@@ -1549,8 +1550,14 @@ async function runCli() {
   }
 }
 
-const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : null;
-if (invokedPath && pathToFileURL(invokedPath).href === import.meta.url) {
+const isDirectRunMain = () => {
+  if (!process.argv[1]) return false;
+  try {
+    const a = path.resolve(process.argv[1]);
+    return pathToFileURL(a).href === import.meta.url || pathToFileURL(fsSync.realpathSync(a)).href === import.meta.url;
+  } catch { return false; }
+};
+if (isDirectRunMain()) {
   runCli().catch(() => {
     process.exit(0);
   });

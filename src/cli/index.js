@@ -107,7 +107,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'update') {
-    await runUpdate({ packageVersion, argv: commandArgv });
+    await runUpdate({ packageVersion, argv: commandArgv, cwd: projectRoot });
     return;
   }
 

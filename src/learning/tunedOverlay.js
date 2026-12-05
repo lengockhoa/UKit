@@ -34,7 +34,7 @@ function isPlainObject(value) {
 }
 
 export function clampTunable(key, value) {
-  const spec = TUNABLE_KEYS[key];
+  const spec = Object.hasOwn(TUNABLE_KEYS, key) ? TUNABLE_KEYS[key] : null;
   if (!spec || typeof value !== 'number' || !Number.isFinite(value)) return null;
   const clamped = Math.min(spec.max, Math.max(spec.min, value));
   return spec.integer ? Math.round(clamped) : Math.round(clamped * 100) / 100;
@@ -105,6 +105,9 @@ export function applyOverrides(config, overrides) {
   const next = structuredClone(isPlainObject(config) ? config : {});
   for (const [key, value] of Object.entries(overrides)) {
     const parts = key.split('.');
+    // A tuned document is plain disk JSON: a dotted key such as "__proto__.x" would
+    // otherwise write onto Object.prototype and poison every object in the process.
+    if (parts.some((part) => part === '__proto__' || part === 'constructor' || part === 'prototype')) continue;
     let node = next;
     for (const part of parts.slice(0, -1)) {
       if (!isPlainObject(node[part])) node[part] = {};

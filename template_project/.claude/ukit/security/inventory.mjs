@@ -17,6 +17,7 @@ let ROOT_REAL = null; // set per buildInventory: reads never follow a symlink ou
 const rd = (p) => { try { const real = fs.realpathSync(p); if (ROOT_REAL && real !== ROOT_REAL && !real.startsWith(ROOT_REAL + path.sep)) return ''; const st = fs.statSync(real); return !st.isFile() || st.size > MAX_FILE ? '' : fs.readFileSync(real, 'utf8'); } catch { return ''; } };
 const jp = (t) => { try { const v = JSON.parse(t.replace(/^﻿/, '')); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 const rel = (root, p) => path.relative(root, p).split(path.sep).join('/') || '.';
+const isReq = (r) => /^requirements[^/]*\.txt$/.test(r.slice(r.lastIndexOf('/') + 1)) || (/\.txt$/i.test(r) && /(^|\/)requirements[^/]*\/[^/]+$/i.test(r));
 const dirOf = (r) => (r.includes('/') ? r.slice(0, r.lastIndexOf('/')) : '.');
 const base = (r) => r.slice(r.lastIndexOf('/') + 1);
 const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 300);
@@ -76,11 +77,11 @@ const PARSERS = {
       for (const [k, v] of Object.entries(j.packages)) {
         if (!k || v?.link || !v?.version) continue;
         const i = k.lastIndexOf('node_modules/'); if (i < 0) continue;
-        const name = v.name ?? k.slice(i + 13);
-        out.push({ name, version: v.version, scope: v.dev ? 'dev' : 'prod', direct: k === 'node_modules/' + name && dset.has(name) });
+        const key = k.slice(i + 13); const name = v.name ?? key; // alias: node_modules/<alias> holds package `name`
+        out.push({ name, key, version: v.version, scope: v.dev ? 'dev' : 'prod', direct: k === 'node_modules/' + key && dset.has(key) });
       }
     } else {
-      const walk = (deps, top) => { for (const [n, v] of Object.entries(deps ?? {})) { if (v?.version) out.push({ name: n, version: v.version, scope: v.dev ? 'dev' : 'prod', direct: top && ctx.direct.has(n) }); walk(v?.dependencies, false); } };
+      const walk = (deps, top) => { for (const [n, v] of Object.entries(deps ?? {})) { if (v?.version) { const al = /^npm:((?:@[^/@]+\/)?[^@/]+)@(.+)$/.exec(v.version); out.push({ name: al ? al[1] : n, key: n, version: al ? al[2] : v.version, scope: v.dev ? 'dev' : 'prod', direct: top && ctx.direct.has(n) }); } walk(v?.dependencies, false); } };
       walk(j.dependencies, true);
     }
     return out;
@@ -92,10 +93,11 @@ const PARSERS = {
       if (line[0] !== ' ') {
         name = null; if (!line.endsWith(':') || line.startsWith('__metadata')) continue;
         const first = line.slice(0, -1).split(',')[0].trim().replace(/^"|"$/g, '');
-        const at = first.lastIndexOf('@'); if (at <= 0) continue;
+        const at = first.indexOf('@', 1); if (at <= 0) continue; // first '@' after a scope: ssh/git urls carry later '@'
         if (/@workspace:|@patch:/.test(first)) continue;
-        name = first.slice(0, at).replace(/@npm$/, '');
-        if (/^(.+)@npm:/.test(first)) name = /^(.+?)@npm:/.exec(first)[1];
+        name = first.slice(0, at);
+        const rest = first.slice(at + 1);
+        if (rest.startsWith('npm:')) { const r = rest.slice(4); const ai = r.indexOf('@', 1); if (ai > 0) name = r.slice(0, ai); } // alias@npm:real@range -> real
         continue;
       }
       const m = name && /^\s+version:?\s+"?([^"\s]+)"?/.exec(line);
@@ -109,9 +111,10 @@ const PARSERS = {
       if (/^\S/.test(line)) { inPk = /^packages:\s*$/.test(line); continue; }
       if (!inPk) continue;
       const m = /^ {2}['"]?([^\s'"][^'"]*?)['"]?:\s*$/.exec(line); if (!m) continue;
+      const leg = /^\/((?:@[^/]+\/)?[^/@]+)\/(\d[^/_(]*)/.exec(m[1]); // pnpm v5: /name/1.0.0_peer@1
       let k = m[1].replace(/^\//, '').replace(/\(.*$/, '');
       let name; let version; const at = k.lastIndexOf('@');
-      if (at > 0) { name = k.slice(0, at); version = k.slice(at + 1); } else { const s = k.lastIndexOf('/'); if (s <= 0) continue; name = k.slice(0, s); version = k.slice(s + 1).replace(/_.*$/, ''); }
+      if (leg) { name = leg[1]; version = leg[2]; } else if (at > 0) { name = k.slice(0, at); version = k.slice(at + 1); } else { const s = k.lastIndexOf('/'); if (s <= 0) continue; name = k.slice(0, s); version = k.slice(s + 1).replace(/_.*$/, ''); }
       if (/^[0-9]/.test(version)) out.push({ name, version, scope: ctx.dev.has(name) ? 'dev' : 'prod', direct: ctx.direct.has(name) });
     }
     return out;
@@ -180,6 +183,8 @@ const PARSERS = {
       const gid = g('groupId'); const aid = g('artifactId'); let ver = g('version');
       if (!gid || !aid) continue;
       ver = ver?.replace(/\$\{([^}]+)\}/g, (_, k) => props[k] ?? '${' + k + '}');
+      if (ver === '${project.version}' || ver === '${pom.version}') ver = (/<project[^>]*>(?:(?!<dependenc|<parent|<build)[\s\S])*?<version>\s*([^<$]+?)\s*<\/version>/.exec(t.replace(/<parent>[\s\S]*?<\/parent>/, '')) ?? [])[1] ?? ver;
+      if (ver && /^[[(].*[\],)]$/.test(ver)) { ctx.gaps.push({ kind: 'unresolved-declared', detail: `${gid}:${aid} version is a range (${clean(ver)}) in pom.xml`, path: `${ctx.source === '.' ? '' : ctx.source + '/'}pom.xml` }); continue; }
       if (!ver || ver.includes('${')) { ctx.gaps.push({ kind: 'unresolved-declared', detail: `${gid}:${aid} version not literal in pom.xml` }); continue; }
       out.push({ name: `${gid}:${aid}`, version: ver, scope: ['test', 'provided'].includes(g('scope')) ? 'dev' : 'prod', direct: true });
     }
@@ -195,7 +200,7 @@ const ECO = {
 
 function runtime(name, version, o) {
   const v = clean(version).replace(/^v/, '');
-  const exact = /^\d+(\.\d+){0,2}([-+.\w]*)?$/.test(v);
+  const exact = /^\d+(\.\d+){0,2}(?:[-+][0-9A-Za-z.+-]*)?$/.test(v);
   if (!exact) o.gaps.push({ kind: 'unresolved-declared', detail: `${name} runtime declared as range/alias "${v}"`, path: o.source });
   return { purl: purlOf('runtime', name, v), name, version: v, versionKind: 'declared', ecosystem: 'runtime', scope: 'build', direct: true, component: o.component, source: o.source, ...(exact ? {} : { range: true }) };
 }
@@ -243,7 +248,7 @@ function walk(root, { maxFiles, maxDepth, deadline }) {
     for (const e of ents) {
       seen++;
       if (e.isSymbolicLink()) { if (WANT.test(e.name)) links.push(rel(root, path.join(dir, e.name))); continue; }
-      if (e.isDirectory()) { if (!SKIP.has(e.name) && depth < maxDepth) stack.push([path.join(dir, e.name), depth + 1]); } else if (e.isFile() && WANT.test(e.name)) files.push(path.join(dir, e.name));
+      if (e.isDirectory()) { if (!SKIP.has(e.name) && depth < maxDepth) stack.push([path.join(dir, e.name), depth + 1]); } else if (e.isFile() && (WANT.test(e.name) || (/\.txt$/i.test(e.name) && /^requirements/i.test(path.basename(dir))))) files.push(path.join(dir, e.name));
     }
   }
   return { files: files.map((f) => rel(root, f)).sort(), links: links.sort(), truncated };
@@ -265,7 +270,7 @@ export function buildInventory(root, opts = {}) {
     const pkgCache = {};
     const dirCtx = (d) => {
       if (pkgCache[d]) return pkgCache[d];
-      const ctx = { direct: new Set(), dev: new Set(), gaps };
+      const ctx = { direct: new Set(), dev: new Set(), gaps, source: d };
       const pj = jp(rd(path.join(root, d, 'package.json'))); const cj = jp(rd(path.join(root, d, 'composer.json')));
       if (pj) { for (const k of ['dependencies', 'devDependencies', 'optionalDependencies']) for (const n of Object.keys(pj[k] ?? {})) ctx.direct.add(n); const dd = new Set(Object.keys(pj.dependencies ?? {})); for (const n of Object.keys(pj.devDependencies ?? {})) if (!dd.has(n)) ctx.dev.add(n); }
       if (cj) for (const k of ['require', 'require-dev']) for (const n of Object.keys(cj[k] ?? {})) ctx.direct.add(n);
@@ -275,7 +280,7 @@ export function buildInventory(root, opts = {}) {
       const d = dirOf(f); let b = base(f); if (!ok(d)) continue;
       const text = rd(path.join(root, f)); const o = { component: d, source: f };
       // an unreadable manifest/lockfile (over cap, symlink out of root, not a file) is a coverage gap, never silent
-      if (!text && (PARSERS[b] || b === 'npm-shrinkwrap.json' || b === 'package.json' || /^requirements[^/]*\.txt$/.test(b))) { try { if (fs.lstatSync(path.join(root, f)).size > 0 || fs.lstatSync(path.join(root, f)).isSymbolicLink()) gaps.push({ kind: 'unreadable', detail: `${b} not read (over ${MAX_FILE >> 20} MiB, symlink outside root, or not a regular file)`, path: f }); } catch { /* vanished */ } }
+      if (!text && (PARSERS[b] || b === 'npm-shrinkwrap.json' || b === 'package.json' || isReq(f))) { try { if (fs.lstatSync(path.join(root, f)).size > 0 || fs.lstatSync(path.join(root, f)).isSymbolicLink()) gaps.push({ kind: 'unreadable', detail: `${b} not read (over ${MAX_FILE >> 20} MiB, symlink outside root, or not a regular file)`, path: f }); } catch { /* vanished */ } }
       try {
         if (PARSERS[b] || (b === 'npm-shrinkwrap.json' && (b = 'package-lock.json'))) {
           if (b === 'go.sum' && set.has(d === '.' ? 'go.mod' : `${d}/go.mod`)) { sources.push(f); for (const p of PARSERS[b](text)) comps.push(mk('Go', p.name, p.version, { ...o, direct: false })); continue; }
@@ -283,16 +288,29 @@ export function buildInventory(root, opts = {}) {
           sources.push(f);
           const parsed = PARSERS[b](text, dirCtx(d));
           for (const p of parsed) comps.push(mk(ECO[b], p.name, p.version, { ...o, scope: p.scope, direct: p.direct }));
-          if (b === 'package-lock.json' && text) { const have = new Set(parsed.map((p) => p.name)); const miss = [...dirCtx(d).direct].filter((n) => !have.has(n)); if (miss.length) gaps.push({ kind: 'unresolved-declared', detail: clean(`${miss.length} declared dependency(ies) missing from ${base(f)}: ${miss.slice(0, 5).join(', ')}`), path: f }); }
+          if (b === 'package-lock.json' && text) { const have = new Set(parsed.flatMap((p) => [p.name, p.key ?? p.name])); const miss = [...dirCtx(d).direct].filter((n) => !have.has(n)); if (miss.length) gaps.push({ kind: 'unresolved-declared', detail: clean(`${miss.length} declared dependency(ies) missing from ${base(f)}: ${miss.slice(0, 5).join(', ')}`), path: f }); }
           if (b === 'go.mod') { const g = /^go\s+(\d+(?:\.\d+)*)/m.exec(text); if (g) comps.push(runtime('go', g[1], { ...o, gaps })); }
-        } else if (/^requirements[^/]*\.txt$/.test(b)) {
-          sources.push(f); let loose = 0;
-          for (const raw of text.split(/\r?\n/)) {
-            const line = raw.replace(/\s+#.*$/, '').replace(/\s--hash\S*/g, '').replace(/\\$/, '').trim();
-            if (!line || line[0] === '#' || line[0] === '-') continue;
-            const m = /^([A-Za-z0-9._-]+)(?:\[[^\]]*\])?\s*==\s*([A-Za-z0-9.!+_*-]+)\s*(?:;.*)?$/.exec(line);
-            if (m && !m[2].includes('*')) comps.push(mk('PyPI', m[1], m[2], { ...o, direct: true, scope: /dev|test/.test(b) ? 'dev' : 'prod' })); else loose++;
-          }
+        } else if (isReq(f)) {
+          sources.push(f); let loose = 0; const seenReq = new Set([f]);
+          const parseReq = (txt, src, depth) => {
+            for (const raw of txt.split(/\r?\n/)) {
+              const line = raw.replace(/\s+#.*$/, '').replace(/\s--hash\S*/g, '').replace(/\\$/, '').trim();
+              if (!line || line[0] === '#') continue;
+              const inc = /^(?:-r|--requirement)(?:\s+|=)(\S+)$/.exec(line);
+              if (inc) { // -r other.txt: follow it (included files need not match the requirements*.txt name)
+                const t = /^[a-z]+:\/\//i.test(inc[1]) ? null : path.posix.normalize(dirOf(src) === '.' ? inc[1] : `${dirOf(src)}/${inc[1]}`);
+                if (!t || t.startsWith('../') || path.posix.isAbsolute(t) || depth > 5) { gaps.push({ kind: 'unreadable', detail: `requirements include not followed: ${clean(inc[1])}`, path: src }); continue; }
+                if (seenReq.has(t) || set.has(t)) continue; // set.has: scanned as its own file
+                seenReq.add(t); const it = rd(path.join(root, t));
+                if (!it) { gaps.push({ kind: 'unreadable', detail: `requirements include not read: ${clean(t)}`, path: src }); continue; }
+                sources.push(t); parseReq(it, t, depth + 1); continue;
+              }
+              if (line[0] === '-') continue;
+              const m = /^([A-Za-z0-9._-]+)(?:\[[^\]]*\])?\s*==\s*([A-Za-z0-9.!+_*-]+)\s*(?:;.*)?$/.exec(line);
+              if (m && !m[2].includes('*')) comps.push(mk('PyPI', m[1], m[2], { ...o, source: src, direct: true, scope: /dev|test/.test(base(src)) || /dev|test/.test(b) ? 'dev' : 'prod' })); else loose++;
+            }
+          };
+          parseReq(text, f, 0);
           if (loose) gaps.push({ kind: 'unresolved-declared', detail: `${loose} requirement(s) not pinned with == (versions unresolved)`, path: f });
         } else if (b === 'package.json') {
           const pj = jp(text); if (!pj) { gaps.push({ kind: 'parse-error', detail: 'invalid package.json', path: f }); continue; }
@@ -306,7 +324,7 @@ export function buildInventory(root, opts = {}) {
           const cj = jp(text); const php = cj?.require?.php; if (php) comps.push(runtime('php', php, { ...o, gaps }));
         } else if (b === 'pyproject.toml') {
           const rp = /^requires-python\s*=\s*"([^"]+)"/m.exec(text); if (rp) comps.push(runtime('python', rp[1], { ...o, gaps }));
-          if (!hasLockUp(d, ['poetry.lock', 'uv.lock', 'Pipfile.lock']) && !files.some((x) => dirOf(x) === d && /^requirements/.test(base(x)))) gaps.push({ kind: 'unresolved-declared', detail: 'pyproject.toml without lockfile or pinned requirements', path: f });
+          if (!hasLockUp(d, ['poetry.lock', 'uv.lock', 'Pipfile.lock']) && !files.some((x) => dirOf(x) === d && isReq(x))) gaps.push({ kind: 'unresolved-declared', detail: 'pyproject.toml without lockfile or pinned requirements', path: f });
         } else if (b === '.nvmrc' || b === '.node-version') { const v = text.trim().split(/\s+/)[0]; if (v) comps.push(runtime('node', v, { ...o, gaps })); }
         else if (b === '.python-version') { const v = text.trim().split(/\s+/)[0]; if (v) comps.push(runtime('python', v, { ...o, gaps })); }
         else if (b === '.tool-versions') {
