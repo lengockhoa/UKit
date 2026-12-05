@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=d7e4639e748a9e38081d408754f2d625c8edd9e5 files=72 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=0e3ddec92ee35182763742a63d94d4128b0f8124 files=73 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (72 files, built 2026-11-29). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (73 files, built 2026-12-05). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/stop-coordinator.mjs`: One Stop coordinator (TASK-025, PLAN §2 H17): evaluate the ledger child, watchdog and RUN cursor once; emit at most one decision. A lock-scoped dedupe window prevents legacy double hook r...
@@ -21,14 +21,14 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (72 files, built 
 - `template_project/.claude/ukit/runtime/token-utils.mjs` exports buildCompactMachineKey, buildRuntimePaths, compactContextBlock, compressLine, compressMarkdownLines, estimateTokenCount; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/observability-emit.mjs` exports buildOutcomeObservedRecord, deriveEnforcement, emitOutcomeObserved, emitSessionBoot, loadEmitConfig, outcomePlaybook; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/memory-validity.mjs` exports STALE_MARKER, anchorKey, captureAnchors, extractAnchors, isFilePath, loadAnchors; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/handoff-intent.mjs` exports classifyHandoffEntry, classifyHandoffLine, isRunAllRequest, resolveHandoffRunRoot, resolveStopPhase, runCursorPaused; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/classify.mjs` exports classifyKind, classifyPrompt, extractRequirements, foldIntent, foldText, isRestrictionReq; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/hook-telemetry.mjs` exports appendTelemetryRow, buildTimingRow, maybeSweepTelemetryDir, noteSweepFailure, recordHookTiming, safeName; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/operation-evidence.mjs` exports compactOperation, conditionalAbsenceGoal, contractOperationGoals, foldOperationEvidence, githubRepository, operationAttempted; imported by 5+ file(s)
-- ... 58 more file(s) under `template_project/.claude/ukit/runtime`.
+- `template_project/.claude/ukit/runtime/hook-payload-store.mjs` exports createPayloadReference, createPayloadReferenceAsync, maybeSweepStalePayloads, maybeSweepStalePayloadsAsync, probePayloadIntegrity, probePayloadIntegrityAsync; imported by 5+ file(s)
+- ... 59 more file(s) under `template_project/.claude/ukit/runtime`.
 
 ## Entry points (imported from outside the module)
-- `template_project/.claude/ukit/runtime/execution-ledger.mjs` used by `scripts/dev/benchmark-verification-currency.mjs`, `template_project/.claude/hooks/owner-stop-gate.mjs`, `template_project/.claude/ukit/index/route-task.mjs`
-- `template_project/.claude/ukit/runtime/stop-coordinator.mjs` used by `template_project/.omp/hooks/pre/ukit-bridge.js`, `tests/handoff/archiveCanonicalRoot.test.mjs`, `tests/hooks/blockedStopOutcome.test.js` (+2)
+- `template_project/.claude/ukit/runtime/execution-ledger.mjs` used by `scripts/dev/benchmark-verification-currency.mjs`, `src/core/techIntel/lifecycle.js`, `src/core/techIntel/run.js` (+2)
+- `template_project/.claude/ukit/runtime/stop-coordinator.mjs` used by `template_project/.omp/hooks/pre/ukit-bridge.js`, `tests/core/stopCursorRound3Bugs.test.js`, `tests/handoff/archiveCanonicalRoot.test.mjs` (+2)
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` used by `template_project/.claude/ukit/index/route-task.mjs`, `tests/core/resumableRun.test.js`
 - `template_project/.claude/ukit/runtime/compact-threshold.mjs` used by `src/core/compact/threshold.js`, `tests/core/compactRuntimeParity.test.js`, `tests/core/stateFileLocks.test.js`
 - `template_project/.claude/ukit/runtime/memory-recall.mjs` used by `template_project/.claude/hooks/edit-hint.mjs`, `template_project/.claude/ukit/index/route-task.mjs`
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (72 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (167): `tests/audit/decisionPlane.test.js`, `tests/audit/fieldTelemetry.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/editHintHistory.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/cli/codeCommand.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, ...
+- tests (182): `tests/audit/decisionPlane.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/editHintHistory.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/cli/codeCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
@@ -52,7 +52,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (72 files, built 
 - [docs/MEMORY.md:23] [2026-10-25] Async-lock cancellation after owner stamping returns inside the release try/finally (template_project/.claude/ukit/runtime/async-lock.mjs). Detail: docs/memory/runtime-hooks.md.
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 72 file(s) under `template_project/.claude/ukit/runtime`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 73 file(s) under `template_project/.claude/ukit/runtime`
 - notes: docs/MEMORY.md:17, docs/MEMORY.md:20, docs/MEMORY.md:22, docs/MEMORY.md:23
 
 ## Agent notes (fill in; kept across rebuilds)

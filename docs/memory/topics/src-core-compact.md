@@ -1,7 +1,7 @@
 # Topic: src/core/compact
-<!-- ukit-topic dir=src/core/compact fingerprint=6bc147759c9731107a4dc05c1c17bc72d6c2af92 files=3 -->
+<!-- ukit-topic dir=src/core/compact fingerprint=c449c9f60329b9d2dd7b6e3858809da6c7fcda23 files=3 -->
 
-Generated skeleton for `src/core/compact` (3 files, built 2026-11-21). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/compact`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/compact` (3 files, built 2026-12-05). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/compact`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - No header comments found in the key files.
@@ -18,7 +18,7 @@ Generated skeleton for `src/core/compact` (3 files, built 2026-11-21). Facts bel
 
 ## Mirrors and tests
 - mirror: `src/core/compact/threshold.js` -> `template_project/.claude/ukit/runtime/compact-threshold.mjs`
-- tests (11): `tests/audit/handoffContracts.test.js`, `tests/consistency/ompContextLayer.test.js`, `tests/core/autoCompactWindow.test.js`, `tests/core/compactRuntimeParity.test.js`, `tests/core/compactThreshold.test.js`, `tests/core/gatewayResilienceEnv.test.js`, `tests/core/stateFileLocks.test.js`, `tests/core/tokenPipeline.test.js`, ...
+- tests (12): `tests/audit/handoffContracts.test.js`, `tests/consistency/ompContextLayer.test.js`, `tests/core/autoCompactWindow.test.js`, `tests/core/cliRound2Bugs.test.js`, `tests/core/compactRuntimeParity.test.js`, `tests/core/compactThreshold.test.js`, `tests/core/gatewayResilienceEnv.test.js`, `tests/core/stateFileLocks.test.js`, ...
 
 ## Notes naming this module
 - No memory note names a path in this module.

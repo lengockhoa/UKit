@@ -2,6 +2,42 @@
 
 All notable changes to UKit are documented here.
 
+## 3.9.0 - 2026-12-05
+
+UI/UX design intelligence: one `uiux` capability replaces `frontend-design`. It works from ordinary prompts, so users never need to name it. Details are in `docs/UIUX_DESIGN_INTELLIGENCE.md`.
+
+- **Automatic activation.**
+  - The new `uiux` route entry routes from UI prompts in English and Vietnamese and from UI file evidence.
+  - It stays silent for backend, migration, API, CLI and docs prompts.
+  - It gives up its route slot to a non-visual domain skill (tests, Docker, PDF) unless the prompt also asks for design work.
+  - It now also covers prompts about filter toolbars, CSS and component consolidation, the current design, AI chat and assistant workspaces, and an imperative "Design …" with "should" later in the prompt, which was previously misclassified as a question.
+  - When `uiux` is routed, the router injects a short 6-step first-steps block: route, inventory, preserve features, verify in a browser, debt check, and report which visual checks ran.
+- **Skill.** `.claude/skills/uiux/SKILL.md` loads 24 references only as needed. Topics:
+  - four design lenses with one owner;
+  - layers, tokens, CSS architecture, typography and density;
+  - colour, including Radix scales, OKLCH and WCAG ratios by state;
+  - spatial intelligence;
+  - a 7-step reuse order and screen patterns;
+  - stack modules for Vue/Nuxt, React and Bootstrap;
+  - adaptive research policy, image craft, lab performance and a 10-perspective review.
+
+  Provenance and licences are in `references/PROVENANCE.md`. Nothing is fetched or executed from upstream.
+- **Zero-dependency helper `.claude/ukit/uiux/uiux.mjs`.**
+  - Commands: `route`, `context`, `inventory`, `debt`, `memory` (design brief and dated research log), `capabilities`, `verify`, `review` and `critique`.
+  - `verify` drives a local Chromium over CDP. It produces screenshots per viewport and theme, objective DOM findings, keyboard and behaviour steps, and lab performance for each viewport.
+  - It allows only localhost and the project's own `file://` pages by default.
+  - Without a browser it exits 2 with a stated limitation and never reports a pass.
+  - Screenshots stay `pending-model` until a reviewer that can see images records a review.
+- **`/ukit:uiux`** (Claude Code). The mode is inferred from the words used: improve, audit (read-only), polish, system or redesign.
+- **Upgrade.** Installing or updating prunes `frontend-design`; a locally edited copy is backed up first. Skills the user owns are untouched.
+- **A/B evaluation against npm 3.8.2** (n=1, `docs/research/UIUX_EVAL.md`).
+  - New was better in 5 of 7 scenarios, tied 2 and worse in none.
+  - After remediation, the re-run of A, D, F and G used the helper in 4/4 runs (0/7 before) and verified in a browser in 3/4.
+- **Verifier fixes.**
+  - Visually hidden (sr-only) text no longer counts as clipped.
+  - The focus-style heuristic stays silent when a stylesheet cannot be read under `file://` or cross-origin.
+- Unpacked package ceiling raised once, from 11,380,000 to 11,700,000 bytes.
+
 ## 3.8.3 - 2026-12-05
 
 Bug-hunt rounds 10–12 fixed 95 defects: 85 from the hunt and 10 more found in independent review by Sol and a reviewer. Every fix has a regression test that passes in this release. Most of these tests fail on 3.8.2; a few only guard behaviour that was already correct, or check a fix made during this round. The focus was `/ukit:security`, followed by an overall review.

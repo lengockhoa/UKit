@@ -1,7 +1,7 @@
 # Topic: src/core/memory
-<!-- ukit-topic dir=src/core/memory fingerprint=a35879545dd9e0ed7b35efe63878ea24efbead7d files=32 -->
+<!-- ukit-topic dir=src/core/memory fingerprint=dc5d5a9442d10813e3322911c0c915712b436b14 files=32 -->
 
-Generated skeleton for `src/core/memory` (32 files, built 2026-11-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/memory` (32 files, built 2026-12-05). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/core/memory/recallEngine.js`: Memory recall engine (release 3.5.1) - the ONE ranking implementation used by the CLI (src/core/memory/retrieval.js, memoryHit.js) and, through the byte-identical shipped mirror template_...
@@ -19,18 +19,18 @@ Generated skeleton for `src/core/memory` (32 files, built 2026-11-15). Facts bel
 - `src/core/memory/storeV2.js` exports addRecord, getRecord, loadRecords, loadRecordsDetailed, queryRecords, saveRecords; imported by 5+ file(s)
 - `src/core/memory/recordStore.js` exports StoreCorruptError, applyRecordPatch, isRawRecord, isTombstoned, mutateRecordStore, readRecordStore; imported by 5+ file(s)
 - `src/core/memory/records.js` exports createRecord, isRecordUsable, normalizeRecord, observationEvidenceErrors, validateRecord; imported by 5+ file(s)
+- `src/core/memory/episodeArchive.js` exports archiveLegacyEpisodes, isLegacyEpisodeStub, purgeArchivedEpisode, restoreArchivedEpisodes; imported by 5+ file(s)
 - `src/core/memory/memoryFlags.js` exports appendRolloutReceipt, isMemoryPlaneLive, latencyBandForMs, resolveMemoryStage; imported by 5+ file(s)
 - `src/core/memory/retrieval.js` exports expand, getContextInjection, resetRecordIndexForTests, search; imported by 5+ file(s)
+- `src/core/memory/storeBackup.js` exports createBackup, diagnoseStore, restoreBackup; imported by 5+ file(s)
 - `src/core/memory/memoryFreshness.js` exports fileFingerprint, resolveRecordFreshness; imported by 5+ file(s)
 - `src/core/memory/migrate.js` exports needsMigration, runMigration; imported by 5+ file(s)
-- `src/core/memory/policy.js` exports eligible, resolveEffectiveScope; imported by 5+ file(s)
-- `src/core/memory/projectIdentity.js` exports lookupRegisteredProjectId, resolveProjectIdentity; imported by 5+ file(s)
 - ... 18 more file(s) under `src/core/memory`.
 
 ## Entry points (imported from outside the module)
 - `src/core/memory/recallEngine.js` used by `src/cli/commands/memory.js`
-- `src/core/memory/topicPages.js` used by `tests/core/topicCommand.test.js`, `tests/core/topicPages.test.js`
-- `src/core/memory/episodes.js` used by `src/cli/commands/memory.js`, `src/learning/selfImprove.js`, `tests/core/episodeSpool.test.js`
+- `src/core/memory/topicPages.js` used by `tests/core/memoryRound9Bugs.test.js`, `tests/core/topicCommand.test.js`
+- `src/core/memory/episodes.js` used by `src/cli/commands/memory.js`, `src/learning/selfImprove.js`, `tests/core/coreRound7Bugs.test.js`
 - `src/core/memory/userMemory.js` used by `src/cli/commands/doctor.js`, `src/cli/commands/memory.js`, `tests/audit/memory.test.js` (+2)
 - `src/core/memory/store.js` used by `src/cli/commands/memory.js`, `src/core/status.js`, `src/learning/patternProposals.js` (+1)
 - `src/core/memory/storeV2.js` used by `src/cli/commands/memory.js`
@@ -41,7 +41,7 @@ Generated skeleton for `src/core/memory` (32 files, built 2026-11-15). Facts bel
 - mirror: `src/core/memory/memoryCheck.js` -> `template_project/.claude/ukit/runtime/memory-check.mjs`
 - mirror: `src/core/memory/recallEngine.js` -> `template_project/.claude/ukit/runtime/memory-recall.mjs`
 - mirror: `src/core/memory/topicPages.js` -> `template_project/.claude/ukit/runtime/memory-topics.mjs`
-- tests (59): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryScopeBinding.test.js`, ...
+- tests (65): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryScopeBinding.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...

@@ -25,6 +25,7 @@
 - `scripts/bug/`          — executable entrypoint: bug triage
 - `scripts/skill/`        — maintainer-only: `audit-skill.mjs` scaffolds skill-quality pressure-test scenarios (`yarn skill:audit`), not a `ukit` command
 - `template_project/.claude/ukit/index/` — index/triage scripts shipped into target projects by UKit
+- UI/UX (`uiux`): skill `template_project/.claude/skills/uiux/` (SKILL.md + references), helper `template_project/.claude/ukit/uiux/` (`uiux.mjs` CLI: capabilities/inventory/debt/route/verify/review; `audit-script.mjs` in-page checks), command `template_project/.claude/commands/ukit/uiux.md`, route entry `src/index/routeCatalog.js` ≡ `index/route-catalog.mjs` (`firstSteps`), tests `tests/uiux/`; overview `docs/UIUX_DESIGN_INTELLIGENCE.md`
 - `template_project/.claude/ukit/index/anchor-search.mjs`, `safe-patch.mjs`, `stale-spec-check.mjs`, `pre-edit-backup.mjs`, `post-edit-verify.mjs` — internal Safe Patch Protocol helpers for risky agent edits
 - `template_project/.claude/ukit/runtime/text-profile.mjs`, `safe-patch-core.mjs` — byte-first text profile and shared Safe Patch utilities
 - `template_project/docs/AI_HANDOFF/` — cross-AI handoff folder template: ACTIVE.md (snapshot), RULES.md (flow), PLAN.md (brainstorm), INDEX.md (task index), tasks/ (per-task files), ARCHIVE/ (completed cycles; legacy archive/ remains readable); installed with skip merge strategy
