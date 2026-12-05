@@ -97,6 +97,19 @@ describe('route-task activation', () => {
     expect(r.activeSkills.map((s) => s.id)).toContain('uiux');
   });
 
+  it('imperative "Design …" prompt with "should" and no target file is an order, not informational (A/B scenario G)', async () => {
+    await skill('uiux'); await skill('delivery');
+    const r = await deriveTaskRoute({ rootDir: tmp, promptText: 'Design a modern public landing page for our invoicing product for Vietnamese SMEs. It should feel trustworthy and premium, and load fast.', commandNamespace: '.codex' });
+    expect(r.activeSkills.map((s) => s.id)).toContain('uiux');
+    expect(r.routingContext.executionMode).not.toBe('informational'); // 3.8.x: informational -> hook persisted activeSkills []
+  });
+
+  it.each(['Should I redesign the settings page?', 'Why does the dashboard design feel cluttered?'])('question about design stays informational: %s', async (p) => {
+    await skill('uiux');
+    const r = await deriveTaskRoute({ rootDir: tmp, promptText: p, commandNamespace: '.codex' });
+    expect(r.routingContext.executionMode).toBe('informational');
+  });
+
   it('mixed UI + backend prompt loads uiux', async () => {
     await skill('uiux'); await skill('backend-api');
     const r = await deriveTaskRoute({ rootDir: tmp, promptText: 'add an export endpoint and an export button on the orders page', commandNamespace: '.codex' });
