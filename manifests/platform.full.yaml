@@ -1334,6 +1334,8 @@ items:
       - hook-protect-files
       - hook-stale-spec-guard
       - hook-pre-edit-backup
+      - hook-stale-spec-guard-module
+      - hook-pre-edit-backup-module
       - hook-post-edit-verify
       - hook-auto-allow-bash
       - hook-block-dangerous
@@ -1392,6 +1394,30 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/pre-edit-backup.sh
     targetPath: .claude/hooks/pre-edit-backup.sh
+    requires:
+      - ukit-index-pre-edit-backup-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-stale-spec-guard-module
+    type: hook
+    sourceTemplate: .claude/hooks/stale-spec-guard.mjs
+    targetPath: .claude/hooks/stale-spec-guard.mjs
+    requires:
+      - ukit-index-stale-spec-check-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-pre-edit-backup-module
+    type: hook
+    sourceTemplate: .claude/hooks/pre-edit-backup.mjs
+    targetPath: .claude/hooks/pre-edit-backup.mjs
     requires:
       - ukit-index-pre-edit-backup-script
     mergeStrategy: overwrite_with_backup

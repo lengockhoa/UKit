@@ -4,11 +4,14 @@ import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs'
 import { classifySafePatchRisk, parseJsonInput, pathExists, readRuntimeSafePatchConfig, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
 import { fileURLToPath } from 'node:url';
 
+const isCli = Boolean(process.argv[1]) && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1]);
+
 // Hook-context self-deadline (2.4.1 orphan-leak class): the pre-edit-backup hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
-// budget. Non-hook usage never sets it and is never self-killed.
+// budget. Non-hook usage never sets it and is never self-killed. CLI only: the in-proc
+// chain step (hooks/pre-edit-backup.mjs) imports this module and owns its own deadline.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
-if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
+if (isCli && Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 }
 
@@ -43,7 +46,7 @@ async function pruneOldBackups(projectRoot, config) {
   }));
 }
 
-async function backupIfNeeded({ projectRoot, payload }) {
+export async function backupIfNeeded({ projectRoot, payload }) {
   const config = await readRuntimeSafePatchConfig(projectRoot);
   if (config.enabled === false || config.backupEnabled === false) return { status: 'disabled' };
   await pruneOldBackups(projectRoot, config);
@@ -80,17 +83,27 @@ async function backupIfNeeded({ projectRoot, payload }) {
   return { status: 'backed-up', ...entry };
 }
 
-async function main() {
-  const payload = parseJsonInput(await readStdin(), {});
-  const result = await backupIfNeeded({ projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(), payload });
-  if (result.status === 'backed-up') {
-    process.stdout.write(`[ukit-safe-patch] backup=${result.rollbackPath} file=${result.file}\n`);
+// Hook outcome shared by the CLI and the in-proc chain step: { code, stdout, stderr }.
+export async function runBackupHook({ projectRoot, payloadText }) {
+  try {
+    const result = await backupIfNeeded({ projectRoot, payload: parseJsonInput(payloadText, {}) });
+    const stdout = result.status === 'backed-up' ? `[ukit-safe-patch] backup=${result.rollbackPath} file=${result.file}\n` : '';
+    return { code: 0, stdout, stderr: '' };
+  } catch (error) {
+    if (error?.osTemp) return { code: 0, stdout: '', stderr: '' }; // OS temp scratch target: silent skip
+    return { code: 1, stdout: '', stderr: `[ukit-safe-patch] backup ERROR: ${error?.message || error}\n` };
   }
 }
 
-if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
+async function main() {
+  const out = await runBackupHook({ projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(), payloadText: await readStdin() });
+  if (out.stdout) process.stdout.write(out.stdout);
+  if (out.stderr) process.stderr.write(out.stderr);
+  if (out.code !== 0) process.exit(out.code);
+}
+
+if (isCli) {
   main().catch((error) => {
-    if (error?.osTemp) process.exit(0); // OS temp scratch target: silent skip
     process.stderr.write(`[ukit-safe-patch] backup ERROR: ${error?.message || error}\n`);
     process.exit(1);
   });

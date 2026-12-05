@@ -18,7 +18,9 @@ const WORST_CASE_MS = {
   //   + compact-threshold prompt child (UKIT_COMPACT_CLI_DEADLINE_MS 4000) = 18000
   'skill-router.sh': 2000 + 3000 + 3000 + 3000 + 3000 + 4000,
   // :35 stage 2000 + :84 worktree pre-check 3000 + main 3000 = 8000
-  'stale-spec-guard.sh': 2000 + 3000 + 3000,
+  // v4 M6: in-proc step — no stdin stage, worktree predicate in-proc; single 3000 ms deadline
+  // (the :11 slot keeps the .sh-era headroom).
+  'stale-spec-guard.mjs': 3000,
 };
 
 const MARGIN_MS = 1000; // minimum headroom over internal worst case

@@ -53,8 +53,8 @@ export const HOOK_EVENT_MAP = {
       'sol-review-gate.mjs',
       'security-batch-guard.mjs',
       'protect-files.sh',
-      'stale-spec-guard.sh',
-      'pre-edit-backup.sh',
+      'stale-spec-guard.mjs',
+      'pre-edit-backup.mjs',
       'skill-router.sh',
       'delegation-gate.mjs',
       'handoff-model-guard.mjs',
@@ -171,6 +171,7 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
   'block-dangerous.mjs',
   'sensitive-data-guard.mjs',
   'security-batch-guard.mjs',
+  'stale-spec-guard.mjs',
 ]);
 
 export const ADVISORY_SCRIPTS = new Set([
@@ -186,6 +187,7 @@ export const ADVISORY_SCRIPTS = new Set([
   'auto-allow-bash.sh',
   'auto-allow-bash.mjs',
   'pre-edit-backup.sh',
+  'pre-edit-backup.mjs',
   'vision-router.sh',
   'context-window-guard.sh',
   'post-edit-verify.sh',

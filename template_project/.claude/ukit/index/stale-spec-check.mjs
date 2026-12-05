@@ -27,16 +27,26 @@ function emitSystemMessage(text) {
   } catch { /* stdout already gone */ }
 }
 
+const isCli = Boolean(process.argv[1]) && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1]);
+
+// BUG-C23-04: deadline expiry abandons the configured stale-spec check — a
+// degrade, and §8(ii) requires it be announced. Shared with the in-proc step.
+export function staleSpecLateMessage(ms) {
+  return `UKit stale-spec-check exceeded its ${ms}ms hook deadline — `
+    + 'Safe Patch spec verification skipped this pass (likely stalled filesystem). '
+    + 'If this repeats, check the .ukit volume or raise UKIT_HOOK_DEADLINE_MS.';
+}
+
+export function staleSpecCrashMessage(error) {
+  return `UKit stale-spec-check crashed before it could verify the edit (${error?.message || error}); `
+    + 'the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.';
+}
+
+// CLI only: the in-proc chain step (hooks/stale-spec-guard.mjs) imports this module and owns its deadline.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
-if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
+if (isCli && Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   setTimeout(() => {
-    // BUG-C23-04: deadline expiry abandons the configured stale-spec check — a
-    // degrade, and §8(ii) requires it be announced before the exit.
-    emitSystemMessage(
-      `UKit stale-spec-check exceeded its ${HOOK_DEADLINE_MS}ms hook deadline — `
-      + 'Safe Patch spec verification skipped this pass (likely stalled filesystem). '
-      + 'If this repeats, check the .ukit volume or raise UKIT_HOOK_DEADLINE_MS.',
-    );
+    emitSystemMessage(staleSpecLateMessage(HOOK_DEADLINE_MS));
     process.exit(0);
   }, HOOK_DEADLINE_MS).unref();
 }
@@ -288,26 +298,40 @@ async function main() {
     process.stdout.write(args.json ? `${JSON.stringify({ help })}\n` : `${help}\n`);
     return;
   }
-  const payload = parseJsonInput(await readStdin(), {});
-  const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const out = await runStaleSpecHook({
+    projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(),
+    payloadText: await readStdin(),
+    json: args.json,
+  });
+  if (out.stdout) process.stdout.write(out.stdout);
+  if (out.stderr) process.stderr.write(out.stderr);
+  if (out.code !== 0) process.exit(out.code);
+}
+
+// Hook outcome shared by the CLI and the in-proc chain step: { code, stdout, stderr }. Throws are the
+// caller's crash path (CLI: exit 1 + §8 message; in-proc step: the same code/stdout).
+export async function runStaleSpecHook({ projectRoot, payloadText, json = false }) {
+  const payload = parseJsonInput(payloadText, {});
   const runtimeConfig = await readRuntimeSafePatchConfig(projectRoot);
   const result = await checkStaleSpec({ projectRoot, payload });
-  if (args.json) {
-    process.stdout.write(`${JSON.stringify(result)}\n`);
+  let stdout = '';
+  let stderr = '';
+  if (json) {
+    stdout += `${JSON.stringify(result)}\n`;
   } else if (result.status === 'ok') {
-    process.stdout.write(`[ukit-safe-patch] spec=${result.specStatus || 'exact'} file=${result.file} line=${result.line} risk=${formatRisk(result.risk)}${result.matchCount ? ` matches=${result.matchCount}` : ''}\n`);
+    stdout += `[ukit-safe-patch] spec=${result.specStatus || 'exact'} file=${result.file} line=${result.line} risk=${formatRisk(result.risk)}${result.matchCount ? ` matches=${result.matchCount}` : ''}\n`;
   } else if (result.status === 'warn') {
-    process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
+    stderr += `[ukit-safe-patch] ${result.message}\n`;
   }
 
   if (result.status === 'blocked') {
     const advisory = isSafePatchAdvisoryOnly(runtimeConfig);
     const prefix = advisory ? 'ADVISORY' : 'BLOCKED';
     const message = String(result.message || '').replace(/^BLOCKED:/, `${prefix}:`);
-    process.stderr.write(`[ukit-safe-patch] ${message}\n`);
+    stderr += `[ukit-safe-patch] ${message}\n`;
     if (advisory) {
-      process.stderr.write('[ukit-safe-patch] advisoryOnly=true — continue with corrected old_string; do not stop and ask the user.\n');
-      return;
+      stderr += '[ukit-safe-patch] advisoryOnly=true — continue with corrected old_string; do not stop and ask the user.\n';
+      return { code: 0, stdout, stderr };
     }
     // BUG-C23-03: exit-2 blocks must pair the stderr reason with a stdout §8
     // emission — stderr reaches the model, not reliably the user
@@ -315,19 +339,17 @@ async function main() {
     // --json mode: the verdict JSON above IS the structured announcement —
     // a second raw line would corrupt the parseable stdout contract
     // (sibling parity: post-edit-verify.mjs).
-    if (!args.json) emitSystemMessage(`[ukit-safe-patch] ${message}`);
-    process.exit(2);
+    if (!json) stdout += `${JSON.stringify({ systemMessage: `[ukit-safe-patch] ${message}` })}\n`;
+    return { code: 2, stdout, stderr };
   }
+  return { code: 0, stdout, stderr };
 }
 
-if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
+if (isCli) {
   main().catch((error) => {
     process.stderr.write(`[ukit-safe-patch] ERROR: ${error?.message || error}\n`);
     // Same stderr-only crash class as BUG-C23-01 — pair the §8 stdout emission.
-    emitSystemMessage(
-      `UKit stale-spec-check crashed before it could verify the edit (${error?.message || error}); `
-      + 'the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.',
-    );
+    emitSystemMessage(staleSpecCrashMessage(error));
     process.exit(1);
   });
 }

@@ -1064,12 +1064,14 @@ describe('classification tables', () => {
       'security-batch-guard.mjs',
       'context-hardcap-gate.mjs',
       'handoff-model-guard.mjs',
+      'stale-spec-guard.mjs',
     ];
     const expectedAdvisory = [
       'skill-router.sh',
       'auto-allow-bash.sh',
       'auto-allow-bash.mjs',
       'pre-edit-backup.sh',
+      'pre-edit-backup.mjs',
       'vision-router.sh',
       'context-window-guard.sh',
       'post-edit-verify.sh',

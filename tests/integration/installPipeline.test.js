@@ -910,6 +910,8 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     for (const rel of [
       '.claude/hooks/stale-spec-guard.sh',
       '.claude/hooks/pre-edit-backup.sh',
+      '.claude/hooks/stale-spec-guard.mjs',
+      '.claude/hooks/pre-edit-backup.mjs',
       '.claude/hooks/post-edit-verify.sh',
       '.claude/ukit/runtime/text-profile.mjs',
       '.claude/ukit/runtime/safe-patch-core.mjs',
@@ -931,8 +933,8 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     // order — assert script ordering inside the joined command sequence.
     const editWriteChain = editWriteHookCommands.join(' ');
     const protectIndex = editWriteChain.indexOf('protect-files.sh');
-    const staleIndex = editWriteChain.indexOf('stale-spec-guard.sh');
-    const backupIndex = editWriteChain.indexOf('pre-edit-backup.sh');
+    const staleIndex = editWriteChain.indexOf('stale-spec-guard.mjs');
+    const backupIndex = editWriteChain.indexOf('pre-edit-backup.mjs');
     const routerIndex = editWriteChain.indexOf('skill-router.sh');
 
     expect(protectIndex).toBeGreaterThanOrEqual(0);

@@ -783,7 +783,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   No tests/fixtures/eval/snapshots packed. Raised once 11,700,000 -> 11,830,000; packed unchanged.
     // 2026-12-05 3.10.2 v4 M6 (owner mission): new shipped in-proc hooks/compress-output.mjs (~2.4 KB) +
     //   3.10.x CHANGELOG entries; measured 11,829,968 before the 3.10.2 entry. Raised once -> 11,845,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_845_000);
+    // 2026-12-05 v4 M6 Edit|Write in-proc port: new shipped hooks/stale-spec-guard.mjs + pre-edit-backup.mjs
+    //   (~4.4 KB) + runHook exports in the index scripts; measured 11,848,078. Raised once -> 11,860,000.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_860_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
