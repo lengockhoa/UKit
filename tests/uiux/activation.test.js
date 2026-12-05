@@ -26,6 +26,10 @@ describe('uiux route-catalog entry', () => {
     'make it look professional',
     'improve keyboard navigation in the data table',
     'lam dep giao dien trang cai dat',
+    'Add a filter toolbar to the existing customers table',
+    'Improve the current design without changing business functionality',
+    'Consolidate duplicated CSS and components',
+    'Add a reusable avatar component',
   ])('prompt fires: %s', (p) => expect(fires('prompt', p)).toBe(true));
 
   it.each([
@@ -35,6 +39,9 @@ describe('uiux route-catalog entry', () => {
     'add ts interface for the api response',
     'send push notification from backend',
     'add rate limit to endpoint',
+    'design the database schema for invoices',
+    'Add a --json flag to the export CLI command',
+    'Add a database migration for the invoices table',
   ])('backend prompt stays silent: %s', (p) => expect(fires('prompt', p)).toBe(false));
 
   it.each(['src/components/Table.vue', 'app/routes/settings.tsx', 'styles/main.scss', 'tailwind.config.ts', 'src/ui/Button.stories.tsx', 'DESIGN.md'])(

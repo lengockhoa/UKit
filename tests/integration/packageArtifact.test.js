@@ -773,7 +773,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   unpacked / 3,235,610 packed, 798 files. The new shipped security runtime (15 zero-dep modules,
     //   command, skill + 5 lazy references, batch guard hook) is 352,340 bytes; no tests, fixtures, bench
     //   or state packed. Raised once 11,300,000 -> 11,380,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_380_000);
+    // 2026-12-05 3.9.0 /ukit:uiux (owner missions: UI/UX design intelligence phases 1-3): measured 11,659,454
+    //   unpacked / 3,363,277 packed, 835 files. New shipped uiux skill + 24 lazy references, zero-dep helper
+    //   runtime and command = 305,620 bytes; frontend-design removed (-4,275). No tests/fixtures/eval packed.
+    //   Raised once 11,380,000 -> 11,700,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_700_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
