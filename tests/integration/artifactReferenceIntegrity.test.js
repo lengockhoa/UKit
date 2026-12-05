@@ -36,6 +36,7 @@ const ALLOWLIST = {
   '.ukit/security/protected-core.json': 'owner-authored /ukit:security protected-core manifest in the consumer project, never shipped',
   '.ukit/storage/security/incidents/': 'runtime-generated /ukit:security incident hash manifests, created by `security incident`',
   '.ukit/storage/security/reports/': 'runtime-generated /ukit:security owner/corporate reports, created by `security report`',
+  '.ukit/storage/uiux/evidence/': 'runtime-generated /ukit:uiux verify evidence dir (screenshots + evidence.json), created by `uiux.mjs verify`',
   '.ukit/storage/sol-review/': 'runtime-generated /ukit:sol-review state dir (per session), created on activation',
   '.ukit/storage/sol-review/plan-': 'runtime plan file prefix the main session writes during /ukit:sol-review',
   'docs/AI_HANDOFF/RUN.md': 'runtime handoff run cursor created per cycle in the consumer project and deleted at close, never shipped',

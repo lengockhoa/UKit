@@ -31,7 +31,7 @@ Facts and conventions only, rewritten in UKit's words; **no file, token value se
 
 | Source | Read | Licence / pin | Learned |
 |---|---|---|---|
-| Primer + primer/primitives | primer.style color + ui-patterns; repo `src/tokens/functional/size/size.json5` | MIT; primitives 639ba5520be8, react d30788340f93 | functional colour tokens; control sizes 24-48; coarse target 44; pattern list |
+| Primer + primer/primitives | primer.style color + ui-patterns; primitives repo size tokens (`size.json5` under functional/size) | MIT; primitives 639ba5520be8, react d30788340f93 | functional colour tokens; control sizes 24-48; coarse target 44; pattern list |
 | Vercel Geist | vercel.com/geist/introduction, /colors | site terms; Geist font OFL-1.1 (geist-font ef2597cfc42f) | numbered scale steps by role; materials |
 | Atlassian DS | atlassian.design design-tokens | site terms | `foundation.property.modifier` naming; tokens by purpose |
 | IBM Carbon | carbondesignsystem.com 2x grid, type sets, patterns | Apache-2.0 (a8bedf3ce585) | 8px mini unit, spacing, breakpoints, productive/expressive type |

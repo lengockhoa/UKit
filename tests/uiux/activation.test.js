@@ -76,6 +76,8 @@ describe('uiux route-catalog entry', () => {
     'write docs for the onboarding flow API',
     'fix the page cache eviction in the redis layer',
     'add a CSS minification step to the webpack build',
+    'add a page field to the pagination API response',
+    'add a component field to the database schema',
     'refactor the plugin component loader in the DI container',
     'fix the theme config loader crash in node',
   ])('non-UI prompt with a generic UI word does not route uiux: %s', async (p) => {
