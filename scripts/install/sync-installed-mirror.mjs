@@ -140,7 +140,7 @@ async function collectMirrorOnlyPaths({ plan, projectRoot, templatesRoot }) {
   return [...new Set(mirrorOnly)].sort();
 }
 
-// Hooks write their own state under `<managed dir>/.ukit/storage/` (stop-coordinator, task-watchdog,
+// Hooks write their own state under `<managed dir>/.ukit/storage/` (task-watchdog, ledger,
 // observability). That is protected runtime state, not template drift: it is reported for transparency but never
 // fails the check, is never rewritten, and is never offered for deletion. Any other unshipped file stays mirror-only.
 const RUNTIME_STATE_SEGMENT = '/.ukit/storage/';

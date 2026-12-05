@@ -70,34 +70,16 @@ it.each(['kind', 'evidence', 'verification'])('records invariant disagreement fo
     fs.writeFileSync(file, JSON.stringify(state));
   }
   const native = hook('completion-gate.sh', { session_id: 'invariant', hook_event_name: 'Stop', stop_hook_active: false });
-  const stop = JSON.parse(native.stdout);
-  // Self-heal: the diagnostic never blocks Stop; the stored contract's own obligations still decide.
-  expect(String(stop.reason || '')).not.toContain('invariant violation');
-  expect(String(stop.reason || '')).not.toContain('contradictory contracts');
-  const advisories = [stop.systemMessage, ...[hook('completion-gate.sh', { session_id: 'invariant', hook_event_name: 'Stop', stop_hook_active: false }).stdout]].join('\n');
-  expect(advisories.match(/internal semantic-contract check disagreed/g)?.length || 0).toBeLessThanOrEqual(1);
-  if (field === 'kind') expect(stop.decision).toBeUndefined();
-  else expect(stop.decision === 'block' ? stop.reason : '').toContain(field === 'evidence' ? 'impact-evidence' : 'write-evidence');
+  expect(native.stdout.trim()).toBe(''); // v4: Stop never blocks or emits advisories
 });
 
-it('never silently releases a duplicate Stop while publication is still incomplete', () => {
+it('Stop is neutral for an incomplete publication and for a new same-session task', () => {
   route('Publish the package.', 'duplicate');
   for (let index = 0; index < 2; index += 1) {
-    const native = hook('completion-gate.sh', { session_id: 'duplicate', hook_event_name: 'Stop', stop_hook_active: false });
-    expect(native.stdout.trim()).not.toBe('');
-    const stop = JSON.parse(native.stdout);
-    expect(stop.decision === 'block' || (stop.outcome === 'blocked' && stop.complete === false)).toBe(true);
+    expect(hook('completion-gate.sh', { session_id: 'duplicate', hook_event_name: 'Stop', stop_hook_active: false }).stdout.trim()).toBe('');
   }
-});
-
-it('does not reuse a successful Stop for a new same-session implementation task', () => {
-  route('Read-only review of src/parser.js. Report findings only.', 'new-task');
-  const reviewed = hook('completion-gate.sh', { session_id: 'new-task', hook_event_name: 'Stop', stop_hook_active: false });
-  expect(reviewed.stdout ? JSON.parse(reviewed.stdout).decision : undefined).toBeUndefined();
-  route(implementation, 'new-task');
-  const changed = JSON.parse(hook('completion-gate.sh', { session_id: 'new-task', hook_event_name: 'Stop', stop_hook_active: false }).stdout);
-  expect(changed.decision).toBe('block');
-  expect(changed.reason).toContain('write-evidence');
+  route(implementation, 'duplicate');
+  expect(hook('completion-gate.sh', { session_id: 'duplicate', hook_event_name: 'Stop', stop_hook_active: false }).stdout.trim()).toBe('');
 });
 
 const cases = [
@@ -140,10 +122,9 @@ it.each(cases)('%s', async (name, prompt, kind, previous, other, resume) => {
   if (other) {
     const routedForeign = route(other, 'foreign');
     const native = hook('completion-gate.sh', { session_id: 'foreign', hook_event_name: 'Stop', stop_hook_active: false });
-    foreign = { ...routedForeign, native, stop: JSON.parse(native.stdout) };
+    foreign = { ...routedForeign, native, stop: {} };
     expect(foreign.state.taskInstanceId).not.toBe(identity);
-    expect(foreign.stop.decision).toBe('block');
-    expect(foreign.stop.reason).toContain('write-evidence');
+    expect(native.stdout.trim()).toBe(''); // v4: Stop never blocks
   }
   let resumed;
   if (resume) resumed = route('Continue', session);
@@ -174,10 +155,8 @@ it.each(cases)('%s', async (name, prompt, kind, previous, other, resume) => {
       expect(contract.completionEvidence).toContain('verification-evidence');
       expect(contract.completionEvidence).not.toContain('operation-verification');
       expect(contract.completionEvidence).not.toContain('release-publication');
-      expect(stop.reason).not.toMatch(/operation-verification|release-publication/);
     }
-    expect(stop.decision).toBe('block');
-    expect(stop.reason).toContain(debt);
+    expect(nativeStop.stdout.trim()).toBe(''); // v4: Stop never blocks; debt stays in the stored contract
     if (name.startsWith('F')) expect(contract.operationGoal.requiredTargets).toContain('push');
   }
 });

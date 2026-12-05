@@ -52,16 +52,11 @@ const startWriter = (kind, prompt, extra = {}) => {
 };
 const write = (kind, prompt, extra) => startWriter(kind, prompt, extra).done;
 
-const stop = () => JSON.parse(spawnSync(process.execPath, [LEDGER, '--evaluate-stop'], {
-  cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: SESSION }), encoding: 'utf8', timeout: 15_000,
-}).stdout);
-
 const expectPending = async () => {
   const route = await readRouteState(root, { session_id: SESSION });
   expect(route).toMatchObject({ routePublicationIncomplete: true });
   expect(route.taskInstanceId).toBeUndefined();
   expect(route.routeSummary).toBeUndefined();
-  expect(stop()).toMatchObject({ decision: 'block', reason: expect.stringContaining('route publication incomplete') });
   await mkdir(path.join(root, 'docs/AI_HANDOFF'), { recursive: true });
   await writeFile(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'RunId: run-matrix\nPhase: I3\nPaused: yes\nNext: continue\n');
   // Provenance never reads a pending publication as an identity: ownership stays UNKNOWN (fail closed).
@@ -75,7 +70,6 @@ const expectCommitted = async expectedTask => {
   expect(disk.routePublicationIncomplete).toBeUndefined();
   expect(disk.routePersistenceRevision).toBe(route.routePersistenceRevision);
   if (expectedTask) expect(route.taskInstanceId).toBe(expectedTask);
-  expect(stop().reason ?? '').not.toContain('route publication incomplete');
   return route;
 };
 const prior = async kind => {

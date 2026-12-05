@@ -71,13 +71,6 @@ describe('round11 sol-review/sol-advisor reason redaction', () => {
 });
 
 describe('round11 prototype-pollution via session id', () => {
-  it('loop-state.recordBlock with session "__proto__" does not touch Object.prototype', async () => {
-    const { recordBlock } = await imp('loop-state.mjs');
-    const d = tmp();
-    await recordBlock({ projectRoot: d, sessionId: '__proto__', reasonCode: 'x', fingerprint: 'f' });
-    expect({}['Stop|x']).toBeUndefined();
-    delete Object.prototype['Stop|x'];
-  });
   it('block-breaker.adviseOnBlock with session "__proto__" does not touch Object.prototype', async () => {
     const { adviseOnBlock } = await imp('block-breaker.mjs');
     const d = tmp();

@@ -247,9 +247,9 @@ check('8c: absent tool_input and a Grep pattern mentioning .worktrees both reach
 // ---------------------------------------------------------------------------
 // Case 9: protect-files.sh stays active inside worktrees (PLAN §3 D1)
 // ---------------------------------------------------------------------------
-check('9: protect-files.sh still blocks node_modules inside a worktree', () => {
+check('9: protect-files.sh still blocks protected targets (.git internals) inside a worktree (node_modules is no longer protected in v4)', () => {
   const cwd = makeSandbox();
-  const res = runHookJson(PROTECT_HOOK, { tool_name: 'Write', tool_input: { file_path: '.worktrees/task-001/node_modules/x.js' } }, cwd);
+  const res = runHookJson(PROTECT_HOOK, { tool_name: 'Write', tool_input: { file_path: '.worktrees/task-001/.git/config' } }, cwd);
   // TASK-223 exit matrix: direct host exits 0 with a `deny` permissionDecision
   // on stdout (non-zero would discard it); the omp chain-runner lane exits 2
   // with `ask`. Both lanes must still print BLOCKED on stderr.
@@ -263,7 +263,7 @@ check('9: protect-files.sh still blocks node_modules inside a worktree', () => {
   const chained = spawnSync('bash', [PROTECT_HOOK], {
     cwd,
     env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, UKIT_HOOK_CHAIN_RUNNER: '1' },
-    input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: '.worktrees/task-001/node_modules/x.js' } }),
+    input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: '.worktrees/task-001/.git/config' } }),
     encoding: 'utf8',
     timeout: 30000,
   });

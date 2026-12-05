@@ -175,7 +175,7 @@ async function emitOrdinaryResume(payload, source) {
 const TASK_SCOPE_FULL_BUDGET = 12;
 const TASK_SCOPE_MAX_SHOWN = 24;
 
-// Cycle identity — the same shape stop-coordinator's parseRunCycle defines.
+// Cycle identity — the same shape handoff-queue.mjs parseRunCursor reads.
 function normalizeScopeCycle(value) {
   const m = String(value ?? '').trim().match(/^(?:cycle-)?(\d+)$/i);
   return m ? `cycle-${m[1].padStart(2, '0')}` : null;
@@ -281,8 +281,7 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
   const field = (name) => (text.match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1] || '').trim();
 
   const phase = field('Phase');
-  // `done` and `blocked` are both terminal (blocked = closed with instructions, the
-  // same posture stop-coordinator.mjs uses). Anything else means a step was in flight.
+  // `done` and `blocked` are both terminal (blocked = closed with instructions). Anything else means a step was in flight.
   const terminalPhase = /^(done|blocked)\b/i.exec(phase)?.[1]?.toLowerCase() || '';
   if (!phase || terminalPhase === 'done') {
     await emitOrdinaryResume(payload, source);

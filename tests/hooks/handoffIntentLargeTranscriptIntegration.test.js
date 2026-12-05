@@ -1,4 +1,4 @@
-// P1-C integration: the REAL call sites (omp bridge Stop path, Stop coordinator, Claude
+// P1-C integration: the REAL call sites (omp bridge Stop path, handoff-intent, Claude
 // guard hook) must reach the incremental intent cache for a transcript above 32 MiB.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
@@ -46,8 +46,8 @@ describe('P1-C real call sites use the incremental scan above 32 MiB', () => {
     expect(await converge(() => bridge.resolveStopPhase(f))).toBeNull();
   });
 
-  it('Stop coordinator (transcriptShowsHandoffRun) — fullstack at start converges to true; no intent converges to false', async () => {
-    const sc = await import(path.join(ROOT, 'template_project/.claude/ukit/runtime/stop-coordinator.mjs'));
+  it('handoff-intent (transcriptShowsHandoffRun) — fullstack at start converges to true; no intent converges to false', async () => {
+    const sc = await import(path.join(ROOT, 'template_project/.claude/ukit/runtime/handoff-intent.mjs'));
     const a = big('sc-full.jsonl', { head: cmd('handoff-fullstack') });
     expect(await sc.transcriptShowsHandoffRun(a)).toBeNull(); // first call: inconclusive => keeps blocking
     expect(await converge(() => sc.transcriptShowsHandoffRun(a))).toBe(true);
@@ -55,8 +55,8 @@ describe('P1-C real call sites use the incremental scan above 32 MiB', () => {
     expect(await converge(() => sc.transcriptShowsHandoffRun(b))).toBe(false);
   });
 
-  it('Stop coordinator — a later create supersedes an older fullstack after append', async () => {
-    const sc = await import(path.join(ROOT, 'template_project/.claude/ukit/runtime/stop-coordinator.mjs'));
+  it('handoff-intent — a later create supersedes an older fullstack after append', async () => {
+    const sc = await import(path.join(ROOT, 'template_project/.claude/ukit/runtime/handoff-intent.mjs'));
     const f = big('sc-append.jsonl', { head: cmd('handoff-fullstack') });
     expect(await converge(() => sc.transcriptShowsHandoffRun(f))).toBe(true);
     fs.appendFileSync(f, cmd('handoff-create'));

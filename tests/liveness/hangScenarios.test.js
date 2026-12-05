@@ -32,8 +32,6 @@ import {
   probePayloadIntegrity,
   sweepStalePayloads,
 } from '../../template_project/.claude/ukit/runtime/hook-payload-store.mjs';
-import { coordinateStopDecisions } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
-import { evaluateStopWatchdog } from '../../template_project/.claude/ukit/runtime/task-watchdog.mjs';
 import { discoverProjectFiles, IndexDiscoveryTimeoutError } from '../../src/index/buildIndex.js';
 import { classifyHang } from '../../src/diagnostics/classifyHang.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from '../../src/core/gatewayResilienceEnv.js';
@@ -235,22 +233,7 @@ exit 0
 // ─── happy: normal lifecycle has no false hang ───────────────────────────────
 
 describe('liveness scenarios: happy (normal prompt/tool/Stop)', () => {
-  it('a normal Stop with no watchdog pressure and a complete completion policy emits no decision', async () => {
-    const root = makeRoot();
-    fs.mkdirSync(path.join(root, '.ukit', 'storage', 'cache'), { recursive: true });
-
-    // Real watchdog evaluation against an empty project: no in-progress tasks → 'none'.
-    const watchdog = await evaluateStopWatchdog({ projectRoot: root, now: Date.now() });
-    expect(['none', 'advisory']).toContain(watchdog.kind);
-
-    const merged = coordinateStopDecisions({
-      completion: { kind: 'complete' },
-      watchdog: { kind: 'none' },
-    });
-    expect(merged.decision).toBeNull();
-    expect(merged.systemMessage).toBeUndefined();
-    expect(merged.policyOwner).toBe('none');
-
+  it('a healthy hook path is not upgraded into a hang by the classifier', async () => {
     // The happy path must not be upgraded into a hang by the classifier either.
     const classified = classifyHang({
       hookTelemetry: [],
@@ -545,19 +528,6 @@ describe('liveness scenarios: state (concurrent Stop/lock contention)', () => {
     await holder;
     expect(LOCK_MAX_SLICE_MS).toBeGreaterThan(0);
   }, 30_000);
-
-  it('a duplicate Stop inside the dedupe window emits no second decision', () => {
-    // The coordinator merges evaluators; the dedupe guard means a legacy double
-    // registration cannot produce two decisions. Both invocations of the merge see
-    // the same evaluator results and must agree on exactly one outcome.
-    const completion = { kind: 'block', reason: 'completion gate: missing verification' };
-    const watchdog = { kind: 'none' };
-    const first = coordinateStopDecisions({ completion, watchdog });
-    const second = coordinateStopDecisions({ completion, watchdog });
-    expect(first.decision).toBe('block');
-    expect(second).toEqual(first);
-    expect(first.policies).toEqual(['completion-gate']);
-  });
 });
 
 // ─── context: large transcript / cap mismatch ────────────────────────────────

@@ -111,9 +111,9 @@ describe('skill-router hook on omp (real execution)', () => {
     expect(state.routeSummary.playbookId).toBe('feature-implementation');
     expect(state.routeSummary.tierLane).toMatchObject({ mainTier: 'smart', mainTierSource: 'omp-session', delegationRequired: true, executorTier: 'code' });
     expect(out).toMatch(/Tier lane: Feature-implementation playbook: hand the implementation to a code-tier worker/);
-    // omp gives hooks no worker identity: the message must not promise a refusal that cannot happen.
-    expect(out).toMatch(/Delegation required: dispatch the worker/);
-    expect(out).toMatch(/UNVERIFIED/);
+    // UKit v4: delegation is guidance only — it never promises or performs a source-edit refusal.
+    expect(out).toMatch(/Delegation preferred: dispatch the Tier 2 worker/);
+    expect(out).toMatch(/inline writes are not refused/);
     expect(out).not.toMatch(/Delegation gate: source\/test writes/);
   });
 

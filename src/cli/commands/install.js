@@ -1,6 +1,7 @@
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { formatRepairReport } from '../../core/repairBrokenHooks.js';
+import { formatStopRetirementReport } from '../../core/retireLegacyStopHooks.js';
 import { formatGatewayResilienceReport } from '../../core/gatewayResilienceEnv.js';
 import { formatCodexPluginReport } from '../../core/codexPlugin.js';
 import { resolveDecisionApiKey, resolveDecisionBaseUrl } from '../../core/gatewayProbe.js';
@@ -375,6 +376,9 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.warn(`[UKit] Support folder: deferred (${supportProvision?.reason ?? 'unknown'})`);
   }
   for (const line of formatRepairReport(result.hookRepair ?? { removals: [], files: [] })) {
+    console.log(`[UKit] ${line}`);
+  }
+  for (const line of formatStopRetirementReport(result.stopRetirement ?? { removals: [], files: [] })) {
     console.log(`[UKit] ${line}`);
   }
 

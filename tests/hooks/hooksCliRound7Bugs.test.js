@@ -23,9 +23,9 @@ describe('protect-files.sh: directory components match case-insensitively', () =
     });
     return r.stdout;
   };
-  it.each(['sub/.GIT/config', 'x/Node_Modules/pkg/index.js', '.CLAUDE/settings.local.json', '.Ukit/Storage/Security/allowlist.json'])(
+  it.each(['sub/.GIT/config', 'x/.SSH/id_ed25519', '.CLAUDE/settings.local.json', '.Ukit/Storage/Security/allowlist.json'])(
     'blocks %s', (p) => { expect(run(p)).toContain('"permissionDecision":"deny"'); });
-  it('still allows ordinary files', () => { expect(run('src/app.js')).toBe(''); });
+  it('still allows ordinary files', () => { expect(run('src/app.js')).toBe(''); expect(run('x/Node_Modules/pkg/index.js')).toBe(''); });
 });
 
 describe('block-dangerous.mjs: blank runs between words', () => {

@@ -148,7 +148,7 @@ same edit again.
 `ExitPredicate` grammar: `all(<term>[,<term>...])` or a single term; terms are
 `index:all-done`, `git:clean`, `file-exists:<relpath>`; goal-level runs add
 `agents:none-running` and `verify:pass` (an unprovable term reads as unmet, never
-as an error). The stop gate evaluates it mechanically when the cursor claims
+as an error). The executor evaluates it mechanically before the cursor claims
 `Phase: done` — a `done` claim with failing terms is bounced back with the
 per-term state. A `done` claim with NO `ExitPredicate` line evaluates the default
 `all(index:all-done)` over the current backlog (a project with no `INDEX.md` at
@@ -235,7 +235,7 @@ session may re-invoke the same command to finish it.
 An explicit resume may lift a liveness pause only after the current route's ownership is verified. The rewrite must keep `Phase:`, scope, and the queue untouched and be read back. Ordinary prompts, startup, and clear never lift it.
 
 `/ukit:handoff-create` is planning-only and makes a session's handoff intent *planning* — so
-while the human is planning, neither the Stop gate nor the SessionStart compact/resume hook
+while the human is planning, the SessionStart compact/resume hook never
 forces a paused run back into implementation. This command is the explicit counter-action:
 
 - An authorized invocation makes the session's handoff intent *implementation* again.
@@ -260,7 +260,7 @@ This run has exactly **two** legal ways to end:
   blocker such as a missing credential, dead service, or permission wall, or a genuine requirement
   conflict that needs the owner's decision) AND no safe local work exists. Internal failures
   never qualify. Write
-  `Phase: blocked` to RUN.md before emitting it so the Stop gate releases the session.
+  `Phase: blocked` to RUN.md before emitting it so the cursor records the blocker.
 
 Nothing else ends the run. A recap is a progress notification, not a stopping point. If you
 emit a checkpoint it MUST use this shape and be followed by immediate work:
@@ -275,13 +275,13 @@ Verification status:
 Run cursor updated: YES
 ```
 
-Never stop at `recap: ... Next: ...` while unfinished work remains — the Stop gate now
-bounces that stop straight back into the pipeline, so stopping is not even restful; it
-just costs a round-trip.
+Never stop at `recap: ... Next: ...` while unfinished work remains — continue the `Next:` step
+in this turn. UKit v4 registers no blocking Stop hook: ending a turn is always allowed and never
+certifies completion; the open cursor is what lets the run resume.
 
-### Pre-stop reconciliation — decide the stop, never rely on the bounce
+### Pre-stop reconciliation — decide the stop yourself
 
-The Stop gate is the **backstop, never the plan**. Before ANY turn ends — mid-wave or at
+Nothing outside this executor holds the run open. Before ANY turn ends — mid-wave or at
 the end of the pipeline — reconcile the run once, explicitly, against this checklist and
 then choose the ending yourself:
 
@@ -412,19 +412,16 @@ gone, contradicting reports):
 
 The run must keep itself alive without the human watching.
 
-- **Stop gate (Claude Code, automatic):** while `RUN.md` `Phase:` is not `done`/`blocked`,
-  `completion-gate.sh` refuses the stop with the cursor's `Next:` step. Recaps and
-  premature stops cannot park the run. When RUN.md carries `ExitPredicate:`, a
-  `Phase: done` whose predicate fails is refused too — `done` means the predicate
-  evaluates true. A stalled-cursor breaker
-  (`handoff.fullstack.stopGateMaxStalledBlocks`, default 12) releases the session if the
-  cursor has genuinely stopped advancing — the escape hatch, not the norm — and its
-  release advisory reports the predicate state, so a plateau is visible, not silent.
+- **No Stop gate (UKit v4):** Stop never refuses or re-prompts. The executor itself carries the
+  run forward: after each completed step it updates `RUN.md` and runs the next eligible step.
+  When RUN.md carries `ExitPredicate:`, only write `Phase: done` once the predicate evaluates true.
+  An idle host keeps the cursor open; the SessionStart compact/resume hook or an explicit
+  `/ukit:handoff-fullstack` resumes it.
 - **Scheduled wakeup (when the harness offers one):** use the supported host event wait, not
   a polling job. Do not create a duplicate job: arm at most one resume wakeup while a real
   host event is pending, and cancel it on pause, cancel, blocker, or completion
   (`Phase: done` / `blocked` / `Paused: yes`). Claude Code's supported mechanics are the
-  Stop gate and SessionStart resume hook; `CronCreate` is used only when the harness offers no
+  background-task notification and SessionStart resume hook; `CronCreate` is used only when the harness offers no
   event wait.
 - **Harnesses with neither:** treat EVERY activation as a watchdog recovery turn — read
   RUN.md first, rescan the inventory, continue `Next:`.

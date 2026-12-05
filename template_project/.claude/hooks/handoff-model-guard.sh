@@ -8,8 +8,8 @@
 # /ukit:handoff-implement, /ukit:handoff-review, or the combined /ukit:handoff-fullstack —
 # the gate is keyed on file content, not on which command was run.
 #
-# Always hard-blocks (exit 2). No advisory/soft mode — the user explicitly asked for
-# strict enforcement of this contract.
+# UKit v4: dispatch/claim/ownership violations hard-block (exit 2); model-tier mismatches
+# (PLANNER/EXECUTOR/REVIEWER_MODEL, git push) are advisory only — retired tier veto.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
@@ -1337,6 +1337,14 @@ async function mainAgentOwnershipGate() {
   } catch {}
   block(`${rel}: the main session may not implement handoff tasks itself while the run is in ${phase}. Dispatch a feature-implementer agent (claim-bearing), or — only when no subagent is available — take a claim first: node .claude/ukit/runtime/resumable-run.mjs claim . TASK-xxx --owner main:${sid || '<session>'}`);
 }
+function advise(message) {
+  // UKit v4: model-tier mismatches are advisory. A tier/self-report difference never vetoes an edit
+  // or a push (retired completion-derived veto); the note reaches the owner and the tool proceeds.
+  process.stderr.write(`NOTE (handoff model-tier guard, advisory): ${message}\n`);
+  const firstLine = String(message).split('\n').find((l) => l.trim()) || 'model-tier note';
+  process.stdout.write(`${JSON.stringify({ systemMessage: `UKit handoff model-tier note (advisory): ${firstLine.trim()}` })}\n`);
+  process.exit(0);
+}
 await mainAgentOwnershipGate();
 
 if (toolName === 'Write' || toolName === 'Edit') {
@@ -1370,13 +1378,13 @@ if (toolName === 'Write' || toolName === 'Edit') {
     const plannerModel = extractField(newVisible, 'PLANNER_MODEL');
     if (!(await planHasHumanOverride(newVisible))) {
       if (!plannerModel || /^unknown$/i.test(plannerModel)) {
-        block('PLANNER_MODEL missing/unknown in PLAN.md. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) and self-report its model.');
+        advise('PLANNER_MODEL missing/unknown in PLAN.md. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) and self-report its model.');
       }
       if (tierOf(plannerModel) === 'vision') {
-        block(`PLANNER_MODEL "${plannerModel}" ${VISION_LANE_MESSAGE}`);
+        advise(`PLANNER_MODEL "${plannerModel}" ${VISION_LANE_MESSAGE}`);
       }
       if (tierOf(plannerModel) !== 'smart') {
-        block(`PLANNER_MODEL "${plannerModel}" is not strong/opus tier. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart).`);
+        advise(`PLANNER_MODEL "${plannerModel}" is not strong/opus tier. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart).`);
       }
     }
   }
@@ -1393,7 +1401,7 @@ if (toolName === 'Write' || toolName === 'Edit') {
       const planVisible = stripHtmlComments(planContent);
       const plannerModel = extractField(planVisible, 'PLANNER_MODEL');
       if (!(await planHasHumanOverride(planVisible)) && (!plannerModel || tierOf(plannerModel) !== 'smart')) {
-        block(`Cannot create ${taskId}.md — PLAN.md has no valid smart-tier PLANNER_MODEL yet. Run planning via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) first.`);
+        advise(`Cannot create ${taskId}.md — PLAN.md has no valid smart-tier PLANNER_MODEL yet. Run planning via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) first.`);
       }
 
       // Spec gate (handoff-fullstack v2): tasks are decomposed FROM a detailed spec, so a
@@ -1416,7 +1424,7 @@ if (toolName === 'Write' || toolName === 'Edit') {
           specOk = specText.length > 500 && specText !== templateText;
         } catch {}
         if (!specOk) {
-          block(`Cannot create ${taskId}.md — docs/AI_HANDOFF/SPEC.md is missing or still the untouched template. handoff-create must write a detailed spec (15 sections) before tasks are created.`);
+          advise(`Cannot create ${taskId}.md — docs/AI_HANDOFF/SPEC.md is missing or still the untouched template. handoff-create must write a detailed spec (15 sections) before tasks are created.`);
         }
       }
     }
@@ -1430,16 +1438,16 @@ if (toolName === 'Write' || toolName === 'Edit') {
       const executorModel = extractField(newVisible, 'EXECUTOR_MODEL');
       if (isPlaceholderValue(executorModel) || /^unknown$/i.test(executorModel)) {
         if (!isFreshTaskFile && !phaseSectionUntouched(currentVisible, newVisible, 'Executor Report')) {
-          block(`${taskId}: EXECUTOR_MODEL missing/placeholder. Implementation must run via Agent tool subagent_type: "feature-implementer" (sonnet/unic-code) and self-report its model.`);
+          advise(`${taskId}: EXECUTOR_MODEL missing/placeholder. Implementation must run via Agent tool subagent_type: "feature-implementer" (sonnet/unic-code) and self-report its model.`);
         }
         // Else: skeleton sections copied from a task template at creation time — the
         // real Executor Report is appended in Phase 3 and validated there.
       } else {
         if (tierOf(executorModel) === 'vision') {
-          block(`${taskId}: EXECUTOR_MODEL "${executorModel}" ${VISION_LANE_MESSAGE}`);
+          advise(`${taskId}: EXECUTOR_MODEL "${executorModel}" ${VISION_LANE_MESSAGE}`);
         }
         if (tierOf(executorModel) === 'lite') {
-          block(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier. Implementation must run on at least sonnet/unic-code, never haiku/unic-lite.`);
+          advise(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier. Implementation must run on at least sonnet/unic-code, never haiku/unic-lite.`);
         }
       }
     } else if (hasExecutorReport && currentExecutorReal) {
@@ -1450,14 +1458,14 @@ if (toolName === 'Write' || toolName === 'Edit') {
       const executorModel = extractField(newVisible, 'EXECUTOR_MODEL');
       if (executorModel && previousExecutorModel && executorModel !== previousExecutorModel) {
         if (tierOf(executorModel) === 'vision') {
-          block(`${taskId}: EXECUTOR_MODEL "${executorModel}" ${VISION_LANE_MESSAGE}`);
+          advise(`${taskId}: EXECUTOR_MODEL "${executorModel}" ${VISION_LANE_MESSAGE}`);
         }
         if (tierOf(executorModel) === 'lite') {
-          block(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier. Implementation must run on at least sonnet/unic-code, never haiku/unic-lite.`);
+          advise(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier. Implementation must run on at least sonnet/unic-code, never haiku/unic-lite.`);
         }
         const verdictModel = extractField(newVisible, 'REVIEWER_MODEL');
         if (!isPlaceholderValue(verdictModel) && verdictModel.toLowerCase() === executorModel.toLowerCase()) {
-          block(`${taskId}: EXECUTOR_MODEL ("${executorModel}") matches REVIEWER_MODEL ("${verdictModel}") — reviewer must differ from executor.`);
+          advise(`${taskId}: EXECUTOR_MODEL ("${executorModel}") matches REVIEWER_MODEL ("${verdictModel}") — reviewer must differ from executor.`);
         }
       }
     }
@@ -1472,19 +1480,19 @@ if (toolName === 'Write' || toolName === 'Edit') {
         || await planHasHumanOverride(stripHtmlComments(planContentForReview));
       if (isPlaceholderValue(reviewerModel) || /^unknown$/i.test(reviewerModel)) {
         if (!isFreshTaskFile && !phaseSectionUntouched(currentVisible, newVisible, 'Reviewer Verdict')) {
-          block(`${taskId}: REVIEWER_MODEL missing/placeholder. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart) and self-report its model.`);
+          advise(`${taskId}: REVIEWER_MODEL missing/placeholder. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart) and self-report its model.`);
         }
         // Else: skeleton Reviewer Verdict on a freshly created task file — Phase 4
         // appends the real verdict and it is validated there.
       } else if (!reviewOverride) {
         if (tierOf(reviewerModel) === 'vision') {
-          block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" ${VISION_LANE_MESSAGE}`);
+          advise(`${taskId}: REVIEWER_MODEL "${reviewerModel}" ${VISION_LANE_MESSAGE}`);
         }
         if (tierOf(reviewerModel) !== 'smart') {
-          block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not strong/opus tier. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart).`);
+          advise(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not strong/opus tier. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart).`);
         }
         if (executorModel && reviewerModel && executorModel.toLowerCase() === reviewerModel.toLowerCase()) {
-          block(`${taskId}: REVIEWER_MODEL ("${reviewerModel}") matches EXECUTOR_MODEL — reviewer must differ from executor. Re-run review through a different subagent/model.`);
+          advise(`${taskId}: REVIEWER_MODEL ("${reviewerModel}") matches EXECUTOR_MODEL — reviewer must differ from executor. Re-run review through a different subagent/model.`);
         }
       }
     } else if (hasReviewerVerdict && currentReviewerReal) {
@@ -1494,14 +1502,14 @@ if (toolName === 'Write' || toolName === 'Edit') {
       const reviewerModel = extractField(newVisible, 'REVIEWER_MODEL');
       if (reviewerModel && previousReviewerModel && reviewerModel !== previousReviewerModel) {
         if (tierOf(reviewerModel) === 'vision') {
-          block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" ${VISION_LANE_MESSAGE}`);
+          advise(`${taskId}: REVIEWER_MODEL "${reviewerModel}" ${VISION_LANE_MESSAGE}`);
         }
         if (tierOf(reviewerModel) !== 'smart') {
-          block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not strong/opus tier. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart).`);
+          advise(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not strong/opus tier. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart).`);
         }
         const executorModel = extractField(newVisible, 'EXECUTOR_MODEL');
         if (!isPlaceholderValue(executorModel) && executorModel.toLowerCase() === reviewerModel.toLowerCase()) {
-          block(`${taskId}: REVIEWER_MODEL ("${reviewerModel}") matches EXECUTOR_MODEL — reviewer must differ from executor. Re-run review through a different subagent/model.`);
+          advise(`${taskId}: REVIEWER_MODEL ("${reviewerModel}") matches EXECUTOR_MODEL — reviewer must differ from executor. Re-run review through a different subagent/model.`);
         }
       }
     }
@@ -1548,7 +1556,7 @@ if (toolName === 'Bash') {
   }
 
   if (problems.length > 0) {
-    block(`git push refused — handoff model-tier contract violated:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+    advise(`git push refused — handoff model-tier contract violated:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   }
   process.exit(0);
 }

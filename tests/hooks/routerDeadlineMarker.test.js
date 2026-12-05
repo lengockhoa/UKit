@@ -89,7 +89,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 describe('skill-router deadline kill inside the pre-publication window', () => {
-  it('leaves a pending marker: Stop blocks as publication-incomplete and the next prompt mints a new task', () => {
+  it('leaves a pending marker: Stop does not block and the next prompt mints a new task', () => {
     const committed = arm();
     parkAfterGate();
     killRun({ prompt: SECOND });
@@ -98,9 +98,7 @@ describe('skill-router deadline kill inside the pre-publication window', () => {
     expect(marker.taskInstanceId).toBe(committed.taskInstanceId);
     expect(marker.routeGeneration).toBe(committed.routeGeneration);
     expect(marker.routePersistenceRevision).not.toBe(committed.routePersistenceRevision);
-    const gate = stop();
-    expect(gate.decision).toBe('block');
-    expect(String(gate.reason)).toMatch(/route publication incomplete/i);
+    expect(stop().decision).not.toBe('block'); // v4: Stop never blocks
     // Recovery: the next prompt (hook healthy again) must not inherit the stale contract or its id.
     fs.cpSync(path.join(TEMPLATE, 'ukit/index/lib/index-core.mjs'), INDEX_CORE());
     expect(run('skill-router.sh', { session_id: SID, prompt: SECOND }).status).toBe(0);

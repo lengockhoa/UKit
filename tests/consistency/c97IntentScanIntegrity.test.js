@@ -33,13 +33,9 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TEMPLATE_RUNTIME = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 const INTENT_MODULE = path.join(TEMPLATE_RUNTIME, 'handoff-intent.mjs');
-const COORDINATOR_MODULE = path.join(TEMPLATE_RUNTIME, 'stop-coordinator.mjs');
 
 async function importIntent() {
   return import(pathToFileURL(INTENT_MODULE).href);
-}
-async function importCoordinator() {
-  return import(pathToFileURL(COORDINATOR_MODULE).href);
 }
 
 // A COMPLETE Claude Code user-turn record for an exact handoff command.
@@ -90,31 +86,6 @@ describe('C97-005 scanner — incomplete newest evidence returns unknown, never 
     const { transcriptHandoffIntent } = await importIntent();
     const file = writeRaw('no-newline.jsonl', `${completeTurn('handoff-create')}\n${completeTurn('handoff-implement')}`);
     expect(await transcriptHandoffIntent(file)).toEqual({ intent: 'fullstack', known: true });
-  });
-
-  it('2 safety regression: older create + incomplete newest implement → unknown, and the real fullstack Stop still blocks', async () => {
-    const { transcriptHandoffIntent, transcriptShowsHandoffRun } = await importIntent();
-    const file = writeRaw('truncated-implement.jsonl', `${completeTurn('handoff-create')}\n${truncatedTurn('handoff-implement')}`);
-
-    // The incomplete newest record must not yield the older create.
-    expect(await transcriptHandoffIntent(file)).toEqual({ intent: null, known: false });
-    // Boolean ownership view stays unknown (null), never a false "not an owner".
-    expect(await transcriptShowsHandoffRun(file)).toBe(null);
-
-    // Consumer level: a REAL in-flight fullstack run keeps its fail-closed block.
-    const { evaluateHandoffCursor } = await importCoordinator();
-    await writeRunMd({ RunId: 'owned-run', Phase: 'I3', Cursor: 'c', Next: 'wave 2 batch 1' });
-    const provenance = await import(pathToFileURL(path.join(TEMPLATE_RUNTIME, 'handoff-provenance.mjs')).href);
-    const identity = { sessionId: 's1', taskInstanceId: 't1', routeGeneration: 'g1', runId: 'owned-run' };
-    await provenance.bindHandoffRun({ projectRoot: sandbox, ...identity });
-    const routeDir = path.join(sandbox, '.ukit/storage/cache/route-state');
-    await fsp.mkdir(routeDir, { recursive: true });
-    await fsp.writeFile(path.join(routeDir, 's1.json'), JSON.stringify({ ...identity, handoffRunId: identity.runId }));
-    const ownership = await provenance.resolveCursorApplicability({ projectRoot: sandbox, sessionId: 's1' });
-    expect(ownership.status).toBe('OWNED');
-    const result = await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath: file, ownership });
-    expect(result.kind).toBe('block');
-    expect(result.reason).toContain('wave 2 batch 1');
   });
 
   it('3 ordering regression: older fullstack + incomplete newest create → unknown, no stale known fullstack', async () => {

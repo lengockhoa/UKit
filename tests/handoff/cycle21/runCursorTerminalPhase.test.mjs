@@ -241,12 +241,11 @@ for (const hookName of ['context-window-guard.sh', '../ukit/runtime/context-hard
   });
 }
 
-// ── stop-coordinator parity: all four consumers share the terminal predicate ──
+// ── consumer parity: remaining consumers share the terminal predicate ──
 check('all RUN.md consumers treat done|blocked as terminal', () => {
   for (const rel of [
     'template_project/.claude/hooks/handoff-resume.sh',
     'template_project/.claude/hooks/context-window-guard.sh',
-    'template_project/.claude/ukit/runtime/stop-coordinator.mjs',
   ]) {
     const src = fs.readFileSync(path.join(worktreeRoot, rel), 'utf8');
     assert.match(src, /\^\(done\|blocked\)|done\\b.*blocked\\b/, `${rel} has no done|blocked terminal predicate`);

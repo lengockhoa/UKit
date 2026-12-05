@@ -59,7 +59,7 @@ describe('shell LF attributes', () => {
       expect(section).toContain(needle);
     }
     // The newest entry is the current release (3.4.22 itself is long past).
-    expect(changelog.match(/^## \d+\.\d+\.\d+ - .*$/m)[0].startsWith(`## ${JSON.parse(read('package.json')).version} - `)).toBe(true);
+    expect(changelog.match(/^## \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)? - .*$/m)[0].startsWith(`## ${JSON.parse(read('package.json')).version} - `)).toBe(true);
 
     const internals = read('docs/UKIT_INTERNALS.md');
     expect(internals).toBe(read('template_project/docs/UKIT_INTERNALS.md'));

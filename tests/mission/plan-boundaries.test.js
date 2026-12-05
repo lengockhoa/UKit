@@ -1,15 +1,12 @@
-// Mission plan: execution-boundary contracts (host job ids, mutation receipts, release verification, Stop gate lane).
+// Mission plan: execution-boundary contracts (host job ids, mutation receipts, release verification).
 import { describe, it, expect, afterEach } from 'vitest';
 import { cleanRoots, setup, feed } from './_wp3-helpers.js';
 import {
   setPlan, setCandidate, addEvidence, startJob, endJob, recordRelease, intendMutation, confirmMutation,
   recordDecision, readPlan, nextStep, publishDecision, reconcile, renderPlan,
 } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
-import { evaluateMissionGate } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
 
 afterEach(cleanRoots);
-const RELEASE = { decision: null, terminalOutcome: 'COMPLETE_AND_STOP', policies: [] };
-const gate = (c) => evaluateMissionGate({ merged: RELEASE, projectRoot: c.projectRoot, payload: { session_id: c.sessionKey } });
 async function planned(ctx, extra = {}) {
   await setPlan({ ...ctx, objective: 'parent objective', milestones: [{ id: 'A', title: 'first' }, { id: 'B', title: 'second' }], ...extra });
   await setCandidate({ ...ctx, id: 'cand-1', version: '1.0.0' });
@@ -56,6 +53,18 @@ describe('mission plan: execution boundaries', () => {
     expect(nextStep(st).kind).toBe('stopped');
   });
 
+  it('D4: a receipt for an unknown mutation id fails without writing an event; identical repeats stay idempotent', async () => {
+    const ctx = await setup();
+    await planned(ctx);
+    const before = readPlan(ctx.projectRoot, ctx.missionId).mutations.length;
+    expect(await confirmMutation({ ...ctx, id: 'never-intended', outcome: 'success' })).toMatchObject({ ok: false, reason: 'unknown-mutation' });
+    expect(readPlan(ctx.projectRoot, ctx.missionId).mutations.length).toBe(before);
+    await intendMutation({ ...ctx, id: 'tag-1', action: 'git tag' });
+    expect((await confirmMutation({ ...ctx, id: 'tag-1', outcome: 'success' })).ok).toBe(true);
+    expect(await confirmMutation({ ...ctx, id: 'tag-1', outcome: 'success' })).toMatchObject({ ok: true, duplicate: true });
+    expect(await confirmMutation({ ...ctx, id: 'tag-1', outcome: 'failure' })).toMatchObject({ ok: false, reason: 'already-success' });
+  });
+
   it('registry presence is not artifact verification; a verified release record never republishes', async () => {
     const ctx = await setup();
     await planned(ctx, { releaseGates: ['release-verify', 'review-receipt'] });
@@ -78,58 +87,5 @@ describe('mission plan: execution boundaries', () => {
     await planned(ctx);
     await recordDecision({ ...ctx, id: 'rust-skip-gate', decision: 'not shipped: ~3.5 ms (~5%) margin', scope: 'skip-gate op, darwin-arm64 only', rejected: true });
     expect(renderPlan(readPlan(ctx.projectRoot, ctx.missionId))).toMatch(/rust-skip-gate \(rejected\).*scope: skip-gate op/);
-  });
-
-  it('Stop gate: a plan continues automatically, waits on a running job, then suspends honestly when stuck', async () => {
-    const ctx = await setup();
-    await planned(ctx);
-    let out = await gate(ctx);
-    expect(out.decision).toBe('block');
-    expect(out.reason).toMatch(/next \(milestone\): Start A/);
-    await startJob({ ...ctx, jobId: 'rev', kind: 'review', hostId: 'h-1' });
-    out = await gate(ctx);
-    expect(out.decision).toBeNull();
-    expect(out.waitingOn).toBe('h-1');
-    await endJob({ ...ctx, jobId: 'rev', outcome: 'success' });
-    await gate(ctx); await gate(ctx); // same unresolved state twice
-    out = await gate(ctx);
-    expect(out.decision).toBeNull();
-    expect(out.systemMessage).toMatch(/SUSPENDED/);
-    expect(renderPlan(readPlan(ctx.projectRoot, ctx.missionId))).toMatch(/SUSPENDED: .*nothing is running/);
-  });
-
-  it('Stop gate: a job past its deadline is never reported as stopped; reconcile sees HEAD moved after an unreceipted commit', async () => {
-    const ctx = await setup();
-    await planned(ctx);
-    await startJob({ ...ctx, jobId: 'rev', kind: 'review', hostId: 'h-9', deadlineMs: 1000, now: Date.now() - 10_000 });
-    await gate(ctx); await gate(ctx);
-    const out = await gate(ctx);
-    expect(out.decision).toBeNull();
-    expect(out.systemMessage).toMatch(/SUSPENDED \(persisted\).*worker state is UNKNOWN \(host id h-9\)/);
-    expect(out.systemMessage).not.toMatch(/nothing is running/);
-    expect(renderPlan(readPlan(ctx.projectRoot, ctx.missionId))).toMatch(/may still be alive/);
-    await intendMutation({ ...ctx, id: 'commit', action: 'git commit', head: 'aaaa1111' });
-    const r = reconcile(readPlan(ctx.projectRoot, ctx.missionId), { head: 'bbbb2222' });
-    expect(r.mismatches.join(' ')).toMatch(/HEAD moved .* it probably happened/);
-  });
-
-  it('Stop gate: a failed suspend write is reported, never claimed as saved', async () => {
-    const ctx = await setup();
-    await planned(ctx);
-    await gate(ctx); await gate(ctx);
-    const fs = await import('node:fs');
-    const path = await import('node:path');
-    const ev = path.join(ctx.projectRoot, '.ukit', 'storage', 'mission', ctx.missionId, 'events.jsonl');
-    fs.chmodSync(path.dirname(ev), 0o500); fs.chmodSync(ev, 0o400);
-    try {
-      const out = await gate(ctx);
-      expect(out.systemMessage).toMatch(/could NOT be persisted|SUSPENDED \(persisted\)/);
-      if (/persisted\)/.test(out.systemMessage)) expect(readPlan(ctx.projectRoot, ctx.missionId).suspended).toBeTruthy();
-    } finally { fs.chmodSync(path.dirname(ev), 0o700); fs.chmodSync(ev, 0o600); }
-  });
-
-  it('Stop gate: no plan and no requirement stays silent (small tasks pay nothing)', async () => {
-    const ctx = await setup();
-    expect((await gate(ctx)).decision).toBeNull();
   });
 });

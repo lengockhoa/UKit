@@ -2162,6 +2162,18 @@ items:
     targetPath: .claude/ukit/index/lib/index-core.mjs
     requires:
       - ukit-index-semantic-lane-lib
+      - ukit-index-native-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-native-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/native.mjs
+    targetPath: .claude/ukit/index/lib/native.mjs
+    requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2368,7 +2380,7 @@ items:
       - core
 
   # C85 TASK-015 (BL-015): deterministic review decision policy evaluator —
-  # consumed by stop-coordinator.mjs at the pre-Stop gate (advisory verdicts).
+  # consumed at playbook step boundaries (advisory verdicts; never a Stop gate).
   - id: ukit-index-review-policy-script
     type: config
     sourceTemplate: .claude/ukit/index/review-policy.mjs

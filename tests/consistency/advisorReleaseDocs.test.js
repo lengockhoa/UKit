@@ -17,11 +17,11 @@ const QUEUE_TOKENS = ['QueueIntent', 'QueueOrder', 'QueueDrain', 'QueueSource'];
 
 describe('3.4.14 release docs', () => {
   it('bumps package.json to 3.4.14 and the CHANGELOG heading mentions advisor-plan', () => {
-    expect(JSON.parse(read('package.json')).version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(JSON.parse(read('package.json')).version).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
     const changelog = read('CHANGELOG.md');
     const match = changelog.match(/^## 3\.4\.14 - .*$/m);
     expect(match).not.toBeNull();
-    const section = changelog.slice(match.index + match[0].length).split(/^## \d+\.\d+\.\d+ - /m)[0];
+    const section = changelog.slice(match.index + match[0].length).split(/^## \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)? - /m)[0];
     expect(section).toContain('advisor-plan');
   });
 

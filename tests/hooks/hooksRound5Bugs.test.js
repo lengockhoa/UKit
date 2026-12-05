@@ -37,14 +37,14 @@ describe('protect-files — .env family', () => {
       expect(r.stdout).toContain('"permissionDecision":"deny"');
     });
   }
-  for (const name of ['.ENV', '.Env.Local', 'Yarn.lock', 'PACKAGE-LOCK.JSON']) {
+  for (const name of ['.ENV', '.Env.Local', 'ID_RSA', 'Server.PEM']) {
     it(`denies case variant ${name} (case-insensitive filesystems)`, () => {
       const r = protect(`/project/${name}`);
       expect(r.stdout).toContain('"permissionDecision":"deny"');
     });
   }
   it('still allows templates and source files', () => {
-    for (const name of ['.env.example', '.env.sample', '.env.template', '.env.d.ts']) {
+    for (const name of ['.env.example', '.env.sample', '.env.template', '.env.d.ts', 'yarn.lock', 'package-lock.json']) {
       expect(protect(`/project/${name}`).stdout).toBe('');
     }
   });
@@ -60,7 +60,7 @@ describe('handoff-model-guard — extractField', () => {
   }
   it('empty EXECUTOR_MODEL line must not borrow the next line as its value', () => {
     const r = pushWith('## Executor Report\nEXECUTOR_MODEL:\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-opus-4\n');
-    expect(r.status).toBe(2);
+    expect(r.status).toBe(0); // v4 advisory
     expect(r.stderr).toMatch(/EXECUTOR_MODEL missing\/placeholder/);
   });
 });

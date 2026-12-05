@@ -1497,11 +1497,9 @@ function applyTaskSemantics(contract, semantic) {
     process.stdout.write(`[ukit-skill-router] Tier lane: ${lane.instruction}\n`);
     if (lane.delegationRequired === true && taskId) {
       process.stdout.write(`[ukit-skill-router] Handback: start each worker prompt with "[ukit-task ${taskId}]" so its result binds to this task\n`);
-      const hostHarness = process.env.UKIT_HARNESS || 'claude-code';
-      if (summary.playbookId === 'feature-implementation' && hostHarness !== 'claude-code') {
-        process.stdout.write('[ukit-skill-router] Delegation required: dispatch the worker; do not implement inline. This host gives hooks no worker identity, so orchestrator writes are NOT refused and worker attribution is reported UNVERIFIED (never a full PASS). Verify with a bare runner command (no pipe/tail/grep) and read its exit status.\n');
-      } else if (summary.playbookId === 'feature-implementation') {
-        process.stdout.write('[ukit-skill-router] Delegation gate: source/test writes from this orchestrator (Edit/Write/Bash heredoc) are refused until a native Tier 2 worker has handed back; repeated attempts end the run BLOCKED. Verify with a bare runner command (no pipe/tail/grep) and read its exit status.\n');
+      if (summary.playbookId === 'feature-implementation') {
+        // UKit v4: delegation is guidance, never a source-edit refusal or a run-ending blocker.
+        process.stdout.write('[ukit-skill-router] Delegation preferred: dispatch the Tier 2 worker for the coding; inline writes are not refused, but only a worker handback counts as delegated. Verify with a bare runner command (no pipe/tail/grep) and read its exit status.\n');
       }
     }
   }
@@ -5442,31 +5440,10 @@ function applyTaskSemantics(contract, semantic) {
   // verification-only turn can never satisfy). Only transcript metadata set by the harness or the
   // fixed compaction preamble counts - never the prompt's claims about itself.
   let coordinationTurn = false;
-  // Provenance: our OWN gate block re-injected as a prompt. Trust only the exact pending marker
-  // the gate recorded for this session + task + EXACT reason text (hash) within TTL (consumed on
-  // match), and only when the host did not declare the prompt user-originated: a user quoting the
-  // gate text is a genuine fresh request even while a marker is still fresh. Ledger module loads
-  // only for gate-shaped prompts, so ordinary turns pay nothing.
+  // UKit v4: the Stop completion gate no longer injects continuation prompts, so no prompt is ever
+  // bound as the gate's own voice. A legacy gate-shaped prompt is handled below as an inert hook echo.
   const promptOrigin = String(payload.ukit_prompt_origin ?? '').trim().toLowerCase();
-  let boundGateContinuation = false;
-  {
-    const gatePrompt = extractPrompt(payload).trim();
-    if (gatePrompt && sessionId && promptOrigin === 'system' && /^UKit completion gate:/.test(gatePrompt)) {
-      try {
-        const ledgerRuntime = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs')).href);
-        const gateTaskId = ledgerRuntime.completionContinuationTaskId(gatePrompt);
-        if (gateTaskId && previous.taskInstanceId === gateTaskId) {
-          const taken = await ledgerRuntime.takePendingCompletionContinuation(projectRoot, {
-            sessionId,
-            taskInstanceId: gateTaskId,
-            reasonHash: ledgerRuntime.completionContinuationReasonHash(gatePrompt),
-          });
-          boundGateContinuation = Boolean(taken);
-        }
-      } catch { boundGateContinuation = false; }
-    }
-  }
-  const ownerControlTurn = Boolean(sessionId && promptOrigin !== 'system' && !boundGateContinuation && !payload.tool_name
+  const ownerControlTurn = Boolean(sessionId && promptOrigin !== 'system' && !payload.tool_name
     && (classifyOwnerControl(extractPrompt(payload)).kind === 'stop'
       || (payload.ukit_harness === 'omp' && payload.ukit_owner_input === 'contains-stop')));
   const systemOriginTurn = (() => {
@@ -5477,7 +5454,6 @@ function applyTaskSemantics(contract, semantic) {
     // Bridge-owned metadata only (ukit-bridge.js maps the host's session-stop-continuation
     // attribution); an arbitrary prompt prefix proves nothing and is never trusted here.
     if (payload.ukit_harness === 'omp' && promptOrigin === 'system') return true;
-    if (boundGateContinuation) return true;
     const tp = payload.transcript_path ?? payload.transcriptPath;
     if (!tp || typeof tp !== 'string') return false;
     try {
@@ -5947,9 +5923,9 @@ function applyTaskSemantics(contract, semantic) {
     const hookText = extractPrompt(payload);
     let inertHook = /^\s*\[ukit-[\w-]+\]/.test(hookText);
     if (!inertHook && /^UKit completion gate:/.test(hookText.trim())) {
-      try {
-        inertHook = (await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs')).href)).isCompletionGateContinuationText(hookText);
-      } catch { inertHook = true; }
+      // Shape-only echo of a pre-v4 gate message (no runtime import): never a new owner task.
+      const gateText = hookText.trim();
+      inertHook = gateText.length <= 2000 && /\s\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]*(?:\sobserved=[^\]\s]*)?(?:\sunmet=[^\]\s]*)?(?:\scover=\d+\/\d+)?\]\s*$/.test(gateText);
     }
     if (inertHook) process.exit(0);
   }

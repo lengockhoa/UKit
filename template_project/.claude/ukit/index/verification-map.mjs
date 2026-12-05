@@ -7,8 +7,7 @@
 // (verbatim from ARCH §Verification Map) plus a per-artifact-class recipe table
 // (ui|cli|docs|config). This module is the single query surface for both shell
 // consumers (verification-guard.sh imports this file and resolves recipes
-// without parsing prose) and node consumers (stop-coordinator.mjs completion
-// policy, ukit doctor's recipe-vs-package.json check).
+// without parsing prose) and node consumers (route summaries, ukit doctor's recipe-vs-package.json check).
 //
 // Resolution order mirrors the playbook registry:
 //   <projectRoot>/.ukit/playbooks/verification-map.json

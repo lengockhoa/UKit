@@ -68,6 +68,7 @@ const EXPECTED = {
   'PreToolUse/Bash': [
     ['auto-allow-bash.mjs', 15],
     ['block-dangerous.mjs', 8],
+    ['protect-files.mjs', 8],
     ['sensitive-data-guard.mjs', 8],
     ['delegation-gate.mjs', 10],
     ['handoff-model-guard.mjs', 8],

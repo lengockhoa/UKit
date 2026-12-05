@@ -112,11 +112,11 @@ function validateBaseline(text) {
     const pkgVersion = JSON.parse(fs.readFileSync(abs('package.json'), 'utf8')).version;
     // The record is frozen in the archive (docs/AI_HANDOFF/archive is immutable history)
     // while package.json keeps moving - 3.5.1 opened a new minor line - so the honest pin
-    // is: same major, and the recorded baseline is not newer than the package.
-    const parts = (v) => v.split('.').map(Number);
+    // is: the recorded baseline is not newer than the package (4.0 opened a new major line).
+    const parts = (v) => v.split('-')[0].split('.').map(Number);
     const [docMajor, docMinor] = parts(fields.version);
     const [pkgMajor, pkgMinor] = parts(pkgVersion);
-    if (docMajor !== pkgMajor || !(docMinor <= pkgMinor)) {
+    if (docMajor > pkgMajor || (docMajor === pkgMajor && docMinor > pkgMinor)) {
       problems.push(`version drift: doc=${fields.version} package.json=${pkgVersion}`);
     }
   }
@@ -184,7 +184,7 @@ describe('owners inventory + baseline reconciliation (C56 DR-00a / FR-001, FR-00
 
   it('edge: baseline version drift vs package.json is rejected', () => {
     const real = fs.readFileSync(abs(BASELINE_PATH), 'utf8');
-    const broken = real.replace(/- version: `[^`]+`/, '- version: `0.0.0`');
+    const broken = real.replace(/- version: `[^`]+`/, '- version: `999.0.0`'); // a baseline newer than the package
     const problems = validateBaseline(broken);
     expect(problems.some((p) => p.includes('version drift'))).toBe(true);
   });

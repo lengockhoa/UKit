@@ -201,24 +201,7 @@ describe('conditional release native receipt lifecycle', () => {
       expect(result.complete).toBe(false);
       expect(result.missingEvidence).toEqual(['conditional-predicate']);
       expect(result.reason).not.toContain('npm view');
-      // Execute the shipped coordinator/ledger boundary, not only the pure evaluator.
-      fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
-      fs.copyFileSync(path.resolve('template_project/.claude/ukit/index/publication-intent.mjs'), path.join(root, '.claude/ukit/index/publication-intent.mjs'));
-      const stopped = spawnSync(process.execPath, [path.join(root, '.claude/ukit/runtime/stop-coordinator.mjs'), '--evaluate-stop'], {
-        cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, encoding: 'utf8',
-        input: JSON.stringify({ session_id: 'predicate', hook_event_name: 'Stop' }), timeout: 20000,
-      });
-      expect(stopped.status).toBe(0);
-      const terminal = JSON.parse(stopped.stdout);
-      // The evaluator's continue flag is internal lifecycle state; at the Claude
-      // hook boundary continue:false stops the host and can suppress an independent
-      // actionable Stop blocker. Preserve the incomplete outcome without that control.
       expect(result.continue).toBe(false);
-      expect(terminal).toMatchObject({ outcome: 'blocked', complete: false });
-      expect(terminal.continue).not.toBe(false);
-      expect(terminal.decision).not.toBe('block');
-      expect(terminal.systemMessage).toContain('conditional obligation unresolved');
-      expect(terminal.systemMessage).not.toContain('npm view');
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
   it('a new task does not inherit deferred consequences from the prior task', () => {

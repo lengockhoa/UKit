@@ -24,7 +24,7 @@ Mọi giao tiếp giữa các AI trong handoff CHỈ qua file dưới `docs/AI_H
 - `INDEX.md` — bảng task + status (mọi phase đọc/ghi).
 - `tasks/TASK-xxx.md` — nơi sống của từng task: Goal + Test Cases + Verification + Executor Report + Reviewer Verdict + **Discussion thread**.
 - `ACTIVE.md` — snapshot cycle hiện tại.
-- `RUN.md` — run cursor của `/ukit:handoff-fullstack`; `Phase:` ≠ `done`/`blocked` với `Paused: no` và session thuộc ownership khiến Stop gate từ chối stop → run tự chạy tiếp. `Paused: yes` giải phóng continuation (stop được phép) nhưng không mint completion.
+- `RUN.md` — run cursor của `/ukit:handoff-fullstack`; `Phase:` ≠ `done`/`blocked` với `Paused: no` và session thuộc ownership = run còn sống; executor chạy tiếp bước `Next:`. UKit v4 không chặn Stop — kết thúc lượt không phải completion, cursor giữ nguyên để resume. `Paused: yes` dừng dispatch mới nhưng không mint completion.
 - `ARCHIVE/` — completed-only history; new cycles archive to `ARCHIVE/cycle-NN/`; legacy history is read from lowercase `archive/` (read-only provenance). Active scans exclude both.
 - `SOURCE.md` / `NOTES.md` / `LEDGER.md` — durable owner source, classified decisions/rationale and requirement coverage; `queued/` holds preserved plans, not permission to execute them.
 
@@ -140,12 +140,9 @@ chạy **đến khi không còn gì để làm**:
 - Phase 0 chỉ nhận unfinished work trong scope owner giao, ghi ScopePlans/ScopeQueue và Authorization vào RUN. Không tự nhập HISTORY/ARCHIVE, `docs/TASKS.md`, plan ngoài scope hay unrelated WIP. Late independent creates nằm ngoài frozen scope; repair/replan cần để hoàn tất scope vẫn tiếp tục.
 - Quiet-period: chỉ đóng run khi **frozen scope** (ScopePlans/ScopeQueue trong RUN) rỗng + `handoff.fullstack.quietScansRequired`
   (mặc định 2) scan liên tiếp trong scope đó không thấy việc mới. Lịch sử HISTORY/ARCHIVE và backlog ngoài scope không nằm trong quiet scan.
-- Stop gate (Claude Code): `RUN.md` `Phase:` ≠ `done`/`blocked` với `Paused: no` và session thuộc ownership → Stop hook từ chối
-  stop kèm `Next:` step. `Paused: yes` cho phép stop (ghi lý do + recovery action), không phải completion. Breaker `stopGateMaxStalledBlocks` (mặc định 12) thả ra nếu
-  cursor không nhích — lối thoát, không phải đường thường.
-- Gate theo session (`stopGateScope: session`, mặc định): chỉ ép session đã chạy `/ukit:handoff-fullstack`
-  hoặc nhận resume marker (compact/resume). Session mới (startup/clear) chỉ nhận ghi chú, không bị ép;
-  muốn nối run cũ thì chạy `/ukit:handoff-fullstack`. Không đọc được transcript → giữ hành vi chặn cũ.
+- Không còn Stop gate (UKit v4): Stop không bao giờ chặn hay yêu cầu thêm lượt. `RUN.md` `Phase:` ≠ `done`/`blocked`
+  với `Paused: no` chỉ nghĩa là run còn mở; executor của session sở hữu chạy tiếp `Next:`. Session mới
+  (startup/clear) chỉ nhận ghi chú; muốn nối run cũ thì chạy `/ukit:handoff-fullstack`.
 - **Tách ý định — create CHỈ plan**: `/ukit:handoff-create` chỉ viết SPEC.md/PLAN.md/tasks, không sửa
   code sản phẩm, không gọi executor, không tự escalate sang implement; plan dài cứ queue ở `ready`
   chờ lệnh tường minh. Ý định handoff tính theo **lệnh gần nhất** trong transcript, chỉ từ structured
@@ -153,10 +150,10 @@ chạy **đến khi không còn gì để làm**:
   heading mở rộng `# /ukit:handoff-*`, và `custom_message` `ukit-hook-context`), Codex (`response_item`
   message `input_text`). Format transcript lạ → trả `null` (không đoán), nên caller giữ nguyên thế
   fail-closed. Kết quả: session vừa chạy create — kể cả khi trước đó từng chạy fullstack — có ý định hiện
-  tại là *planning*, nên Stop gate lẫn hook compact/resume đều không ép nó chạy lại `RUN.md` cũ.
+  tại là *planning*, nên hook compact/resume không ép nó chạy lại `RUN.md` cũ.
   `/ukit:handoff-fullstack` gọi tường minh sẽ giành lại quyền sở hữu và resume việc đã queue; run đang
-  implement vẫn bị ép hoàn tất. Không đọc được transcript → giữ hành vi cũ (nghiêng về block/resume),
-  không release nhầm run thật.
+  implement được resume bởi hook compact/resume. Không đọc được transcript → nghiêng về resume (chỉ là
+  ghi chú ngữ cảnh, không bao giờ chặn Stop), không release nhầm run thật.
 - **Create không bao giờ ghi đè run sống**: `RUN.md` có `Phase:` ≠ `done`/`blocked` = run fullstack đang
   sống. `/ukit:handoff-create` lúc đó KHÔNG được chạm `RUN.md`/`INDEX.md`/`PLAN.md`/`SPEC.md`/`ACTIVE.md`/
   `tasks/TASK-*.md` — kể cả khi mọi task canonical đang `ready` (luật "re-run allowed" không áp dụng).

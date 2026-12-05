@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 // Cross-process build serialization (C92-B-01): the same withAsyncLock
@@ -9,11 +10,12 @@ import { spawnSync } from 'node:child_process';
 // its own call-site lock.
 import { withAsyncLock } from '../../template_project/.claude/ukit/runtime/async-lock.mjs';
 
-import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, isLikelyTestFilePath, normalizeRelative } from './paths.js';
+import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, MAX_CONTENT_HASH_BYTES, isLikelyTestFilePath, normalizeRelative } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContextState, resolveImportSpecifier } from './importResolution.js';
 import { ensureEditGraph } from '../../template_project/.claude/ukit/index/edit-graph.mjs';
 import { MIRROR_PAIRS } from './impactCatalog.js';
 import { clearIndexArtifactCache } from './queryIndex.js';
+import { runNativeOp } from '../../template_project/.claude/ukit/index/lib/native.mjs';
 import { clearRelatedTestArtifactCache } from './relatedTests.js';
 
 // One wall-clock ceiling for the WHOLE discovery phase: both `git ls-files`
@@ -254,7 +256,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     : [];
 
   const previousCodeMetaByPath = new Map(
-    previousCodeFileRecords.map((item) => [item.filePath, { mtimeMs: Number(item.mtimeMs ?? -1), size: Number(item.size ?? -1) }]),
+    previousCodeFileRecords.map((item) => [item.filePath, item]),
   );
 
   // Reuse the caller's discovery snapshot when it describes exactly this root
@@ -295,6 +297,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
         ext,
         mtimeMs: entry.mtimeMs,
         size: entry.size,
+        sha256: entry.sha256 ?? null,
       };
     })
     .filter(Boolean)
@@ -314,9 +317,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 
   for (const file of codeFiles) {
     const previousMeta = previousCodeMetaByPath.get(file.filePath);
-    const isUnchanged = previousMeta
-      && previousMeta.mtimeMs === file.mtimeMs
-      && previousMeta.size === file.size;
+    const isUnchanged = isSameFileContent(previousMeta, file);
 
     if (isUnchanged) {
       reusableCodeFiles.push(file.filePath);
@@ -832,6 +833,7 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
         ext,
         mtimeMs: Math.floor(stat.mtimeMs),
         size: stat.size,
+        sha256: await hashFileContent(absolutePath, stat.size),
       });
     } else if (STYLE_EXTENSIONS.has(ext)) {
       styleUpserts.add(relativePath);
@@ -945,9 +947,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
       continue;
     }
     const previous = previousRecordsByPath.get(filePath);
-    const unchanged = previous
-      && Number(previous.mtimeMs ?? -1) === Number(record.mtimeMs)
-      && Number(previous.size ?? -1) === Number(record.size);
+    const unchanged = isSameFileContent(previous, record);
     if (!unchanged) {
       parsedFiles.push(filePath);
     }
@@ -978,6 +978,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
         absolutePath: path.join(absoluteRoot, stylePath),
         mtimeMs: Math.floor(stat.mtimeMs),
         size: stat.size,
+        sha256: await hashFileContent(path.join(absoluteRoot, stylePath), stat.size),
       };
     } catch (error) {
       if (error?.code === 'ENOENT') {
@@ -1124,6 +1125,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
       absolutePath: path.join(absoluteRoot, record.filePath),
       mtimeMs: record.mtimeMs,
       size: record.size,
+      sha256: record.sha256 ?? null,
     })),
     ...styleEntries.filter(Boolean),
   ];
@@ -2596,18 +2598,75 @@ function areBugIndexSnapshotsEqual(previousSnapshot, nextSnapshot) {
  *   the non-git fallback walk — not a per-call timeout. `signal` cancels early
  *   and surfaces through the same typed error. A non-positive or non-finite
  *   `deadlineMs` means "no budget": discovery throws immediately.
- * @returns {Promise<Array<{absolutePath: string, mtimeMs: number, size: number}>>}
+ * @returns {Promise<Array<{absolutePath: string, mtimeMs: number, size: number, sha256: string|null}>>}
  * @throws {IndexDiscoveryTimeoutError} when the deadline expires or `signal` aborts.
  */
 export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
   const budget = createDiscoveryBudget({ signal, deadlineMs });
   assertDiscoveryAlive(budget, 'start');
-  const gitFiles = await collectGitTrackedFiles(rootDir, budget);
-  if (gitFiles) {
-    return gitFiles;
+  const nativeFiles = await discoverWithNativeBackend(rootDir, budget);
+  if (nativeFiles) {
+    return nativeFiles;
   }
+  const files = (await collectGitTrackedFiles(rootDir, budget)) ?? (await collectFiles([rootDir], budget));
+  return mapLimit(files, INDEX_IO_CONCURRENCY, async (entry) => ({
+    ...entry,
+    sha256: await hashFileContent(entry.absolutePath, entry.size, budget),
+  }), budget.signal, 'hash');
+}
 
-  return collectFiles([rootDir], budget);
+async function discoverWithNativeBackend(rootDir, budget) {
+  const remainingMs = Math.max(1, Math.ceil(remainingDiscoveryMs(budget)));
+  const result = await runNativeOp('discover', {
+    root: path.resolve(rootDir),
+    extensions: [...DISCOVERED_EXTENSIONS],
+    excludedDirs: [...EXCLUDED_DIR_NAMES],
+    deadlineMs: remainingMs,
+    maxHashBytes: MAX_CONTENT_HASH_BYTES,
+  }, { timeoutMs: remainingMs, signal: budget.signal });
+  if (!result.ok) {
+    if (result.reason === 'timeout' || result.reason === 'aborted') {
+      throw new IndexDiscoveryTimeoutError({
+        deadlineMs: budget.deadlineMs,
+        phase: 'native-discover',
+        elapsedMs: Date.now() - budget.startedAt,
+        aborted: result.reason === 'aborted',
+      });
+    }
+    return null; // backend unusable: same records from the JS path
+  }
+  const files = Array.isArray(result.value?.files) ? result.value.files : null;
+  if (!files) return null;
+  return files.map((file) => ({
+    absolutePath: path.join(rootDir, file.path),
+    mtimeMs: Number(file.mtimeMs),
+    size: Number(file.size),
+    sha256: typeof file.sha256 === 'string' ? file.sha256 : null,
+  }));
+}
+
+/** sha256 hex of a file's bytes, or null when it is over the cap or unreadable. */
+export async function hashFileContent(absolutePath, size = null, budget = null) {
+  if (Number.isFinite(size) && size > MAX_CONTENT_HASH_BYTES) return null;
+  try {
+    // Streamed (not fs.readFile): bounded memory, and hashing is not a parse read.
+    const read = () => new Promise((resolve, reject) => {
+      const hash = crypto.createHash('sha256');
+      let total = 0;
+      const stream = createReadStream(absolutePath);
+      stream.on('data', (chunk) => {
+        total += chunk.length;
+        if (total > MAX_CONTENT_HASH_BYTES) { stream.destroy(); resolve(null); return; }
+        hash.update(chunk);
+      });
+      stream.on('error', reject);
+      stream.on('end', () => resolve(hash.digest('hex')));
+    });
+    return budget ? await resolveDiscoveryOperation(read, budget, 'hash') : await read();
+  } catch (error) {
+    if (error instanceof IndexDiscoveryTimeoutError) throw error;
+    return null;
+  }
 }
 
 function createDiscoveryBudget({ signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
@@ -2688,6 +2747,7 @@ function createDiscoverySnapshot(rootDir, files, fingerprint) {
       absolutePath: entry?.absolutePath,
       mtimeMs: entry?.mtimeMs,
       size: entry?.size,
+      sha256: entry?.sha256 ?? null,
     }))),
   });
 }
@@ -2843,7 +2903,7 @@ function shouldSkipDirectory(name) {
   return name.startsWith('.');
 }
 
-function createSourceFingerprint(rootDir, discoveredFiles) {
+export function createSourceFingerprint(rootDir, discoveredFiles) {
   const hash = crypto.createHash('sha256');
   const normalizedEntries = discoveredFiles
     .map((entry) => {
@@ -2855,6 +2915,7 @@ function createSourceFingerprint(rootDir, discoveredFiles) {
         filePath,
         mtimeMs: Number(entry.mtimeMs ?? -1),
         size: Number(entry.size ?? -1),
+        sha256: typeof entry.sha256 === 'string' ? entry.sha256 : '-',
       };
     })
     .filter(Boolean)
@@ -2868,6 +2929,8 @@ function createSourceFingerprint(rootDir, discoveredFiles) {
     hash.update(String(entry.mtimeMs));
     hash.update('\0');
     hash.update(String(entry.size));
+    hash.update('\0');
+    hash.update(entry.sha256);
     hash.update('\n');
   }
 
@@ -2878,7 +2941,7 @@ function createSourceFingerprint(rootDir, discoveredFiles) {
   };
 }
 
-function areSourceFingerprintsEqual(previousFingerprint, nextFingerprint) {
+export function areSourceFingerprintsEqual(previousFingerprint, nextFingerprint) {
   return previousFingerprint?.fileCount === nextFingerprint?.fileCount
     && previousFingerprint?.newestMtimeMs === nextFingerprint?.newestMtimeMs
     && previousFingerprint?.digest === nextFingerprint?.digest;
@@ -3014,8 +3077,22 @@ function areFileRecordSnapshotsEqual(previousRecords, nextRecords) {
       && record?.domain === nextRecord.domain
       && record?.ext === nextRecord.ext
       && Number(record?.mtimeMs ?? -1) === Number(nextRecord.mtimeMs ?? -1)
-      && Number(record?.size ?? -1) === Number(nextRecord.size ?? -1);
+      && Number(record?.size ?? -1) === Number(nextRecord.size ?? -1)
+      && (record?.sha256 ?? null) === (nextRecord.sha256 ?? null);
   });
+}
+
+// Content identity for parse reuse. With a content hash on both sides the
+// bytes decide (a touch or checkout that keeps content keeps the parse; an
+// edit that keeps size+mtime is re-parsed). Files over MAX_CONTENT_HASH_BYTES
+// carry no hash and fall back to size+mtime.
+function isSameFileContent(previous, next) {
+  if (!previous || !next) return false;
+  if (Number(previous.size ?? -1) !== Number(next.size ?? -1)) return false;
+  if (typeof next.sha256 === 'string' && next.sha256) {
+    return previous.sha256 === next.sha256;
+  }
+  return !previous.sha256 && Number(previous.mtimeMs ?? -1) === Number(next.mtimeMs ?? -1);
 }
 
 // ── Index V2: Archetype Classification ──

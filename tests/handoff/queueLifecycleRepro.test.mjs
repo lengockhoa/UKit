@@ -1,7 +1,7 @@
 // P0 queue lifecycle: stale / superseded detection for docs/AI_HANDOFF/queued/ packages.
 // Reproduction (BAGuide 2026-11-06 incident, synthetic): a queued blueprint whose work was
 // already delivered in an archived cycle and that the owner marked superseded kept a run-all
-// goal open forever. Drives the REAL classifier + evaluateHandoffCursor on isolated fixtures.
+// goal open forever. Drives the REAL classifier on isolated fixtures.
 // No fixture uses a real consumer slug/cycle; BG cases rename everything (no hardcoding).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RUNTIME = path.join(ROOT, 'template_project/.claude/ukit/runtime');
-const coord = await import(pathToFileURL(path.join(RUNTIME, 'stop-coordinator.mjs')).href);
+const coord = await import(pathToFileURL(path.join(RUNTIME, 'handoff-queue.mjs')).href);
 const execFileAsync = promisify(execFile);
 
 const HEAD = '| ID | Title | Priority | Size | Status | Owner | Reviewer | File |\n|----|-------|----------|------|--------|-------|----------|------|\n';
@@ -54,7 +54,6 @@ async function runAll(d, extra = '') {
   await fs.writeFile(path.join(AI(d), 'RUN.md'), `Command: handoff-fullstack\nGoal: all\nGoalScope: run-all\nPhase: done\n${extra}`);
 }
 const classify = (d, scope = null) => coord.classifyQueuedBlueprints(d, { scope });
-const cursor = (d) => coord.evaluateHandoffCursor({ ownership: OWNED, projectRoot: d });
 const state = (r, slug) => r.allKnownHandoffs.find((x) => x.slug === slug)?.state;
 const diags = (r, slug) => (r.invalidOrBlockedHandoffs.find((x) => x.slug === slug)?.diagnostics || []).join(' | ');
 const done = (list) => list.map((id) => [id, 'done']);
@@ -83,8 +82,6 @@ test('BG-001 repro: verified-complete superseded slice must not stay pending bac
   await archive(d, 'cycle-01', done(list));
   await runAll(d);
   assert.deepEqual(await coord.pendingQueuedBlueprints(d), [], 'superseded+verified slice is not pending');
-  const r = await cursor(d);
-  assert.equal(r.kind, 'none', `run-all goal must release, got ${JSON.stringify(r).slice(0, 300)}`);
 });
 
 // ─── QMET: queue metadata parsing + validation ────────────────────────────
@@ -181,10 +178,6 @@ test('QDISC-002 unreadable queued/ (a file) → ok:false; legacy API null (unkno
   await fs.writeFile(path.join(AI(d), 'queued'), 'x');
   assert.equal((await classify(d)).ok, false);
   assert.equal(await coord.pendingQueuedBlueprints(d), null);
-  await runAll(d);
-  const r = await cursor(d);
-  assert.equal(r.kind, 'block');
-  assert.match(r.reason, /could not be read/);
 });
 
 test('QDISC-003/004 HANDOFF.md missing → legacy pending; HANDOFF.md as directory → invalid', async (t) => {
@@ -246,7 +239,6 @@ test('QDISC-008 discovery is read-only: tree digest unchanged, no archive/move/w
   const before = await treeDigest(AI(d));
   await classify(d);
   await coord.pendingQueuedBlueprints(d);
-  await cursor(d);
   assert.equal(await treeDigest(AI(d)), before);
 });
 
@@ -370,9 +362,6 @@ test('QSCP-005 a package queued after the scope froze is not absorbed', async (t
   await pkg(d, 'late', { tasks: ids(2) });
   const r = await classify(d, coord.parseScopeQueue('a'));
   assert.deepEqual(r.eligiblePendingHandoffs, ['a']);
-  const c = await cursor(d);
-  assert.equal(c.kind, 'block');
-  assert.doesNotMatch(c.reason, /late/);
 });
 
 test('QSCP-006 explicitly selecting a superseded package → warning + advisory, never a silent run', async (t) => {
@@ -380,10 +369,6 @@ test('QSCP-006 explicitly selecting a superseded package → warning + advisory,
   const r = await classify(d, coord.parseScopeQueue('sup'));
   assert.deepEqual(r.eligiblePendingHandoffs, []);
   assert.match(r.warnings.join(' '), /ScopeQueue selects sup, but it is superseded/);
-  await runAll(d, 'ScopeQueue: sup\n');
-  const c = await cursor(d);
-  assert.equal(c.kind, 'advisory');
-  assert.match(c.systemMessage, /selects sup, but it is superseded/);
 });
 
 test('QSCP-007 scoped superseded package whose replacement is outside the scope → invalid', async (t) => {
@@ -396,50 +381,12 @@ test('QSCP-007 scoped superseded package whose replacement is outside the scope 
   assert.deepEqual((await classify(d, coord.parseScopeQueue('v1,v2'))).eligiblePendingHandoffs, ['v2']);
 });
 
-test('QSCP-008 scoped package with invalid metadata blocks with RECONCILE guidance', async (t) => {
-  const d = await sandbox(t);
-  await pkg(d, 'x', { header: 'QueueIntent: stale', tasks: ids(1) });
-  await runAll(d, 'ScopeQueue: x\n');
-  const c = await cursor(d);
-  assert.equal(c.kind, 'block');
-  assert.match(c.reason, /invalid stale\/superseded metadata and still count \(fail closed\): x \[/);
-  assert.match(c.reason, /RECONCILE/);
-  assert.doesNotMatch(c.reason, /CONTINUE IMMEDIATELY/);
-});
-
-test('QSCP-009 invalid package OUTSIDE the frozen scope does not extend the run', async (t) => {
-  const d = await sandbox(t);
-  await pkg(d, 'x', { header: 'QueueIntent: stale', tasks: ids(1) });
-  await runAll(d, 'ScopeQueue: none\n');
-  assert.equal((await cursor(d)).kind, 'none');
-});
-
 test('QSCP-010 deliberate-future selected in scope stays excluded (existing contract)', async (t) => {
   const d = await sandbox(t);
   await pkg(d, 'df', { header: 'QueueIntent: deliberate-future', tasks: ids(1) });
   const r = await classify(d, coord.parseScopeQueue('df'));
   assert.deepEqual(r.eligiblePendingHandoffs, []);
   assert.equal(r.excludedWithReasons[0].state, 'deliberate-future');
-});
-
-test('QSCP-011 non-run-all goal ignores the queue entirely (unchanged)', async (t) => {
-  const d = await scopeFixture(t);
-  await fs.writeFile(path.join(AI(d), 'INDEX.md'), `# Handoff Task Index\n\n${HEAD}`);
-  await fs.writeFile(path.join(AI(d), 'RUN.md'), 'Command: handoff-fullstack\nGoal: cycle\nPhase: done\n');
-  assert.equal((await cursor(d)).kind, 'none');
-});
-
-test('QSCP-012 ExitPredicate index:all-done over a finalized cycle applies the same exclusion', async (t) => {
-  const d = await sandbox(t);
-  await pkg(d, 'sup', { header: 'QueueIntent: superseded\nQueueSupersededBy: archive:cycle-01', tasks: ids(2) });
-  await archive(d, 'cycle-01', done(ids(2)));
-  await runAll(d, 'ExitPredicate: all(index:all-done)\n');
-  const ok = await cursor(d);
-  assert.equal(ok.kind, 'none', JSON.stringify(ok).slice(0, 300));
-  await pkg(d, 'bad', { header: 'QueueIntent: superseded\nQueueSupersededBy: archive:cycle-09', tasks: ids(1) });
-  const bad = await cursor(d);
-  assert.equal(bad.kind, 'block');
-  assert.match(JSON.stringify(bad), /bad \[archive cycle-9 not found\]/);
 });
 
 // ─── QARC: archive evidence ───────────────────────────────────────────────
@@ -557,9 +504,6 @@ test('BG-002 a stale NOTE alone never auto-stales a package (no metadata → sti
   const { d, slice } = await consumerShape(t, { sliceHeader: null });
   const r = await classify(d);
   assert.deepEqual(r.eligiblePendingHandoffs, [slice]);
-  const c = await cursor(d);
-  assert.equal(c.kind, 'block');
-  assert.match(c.reason, new RegExp(`1 queued blueprint\\(s\\) remain: ${slice}`));
 });
 
 test('BG-003 deliberate-future packages (72 + 5 tasks) never block run-all completion', async (t) => {
@@ -567,40 +511,12 @@ test('BG-003 deliberate-future packages (72 + 5 tasks) never block run-all compl
   const r = await classify(d);
   assert.deepEqual(r.eligiblePendingHandoffs, []);
   assert.deepEqual(r.excludedWithReasons.map((x) => [x.slug, x.state]).sort(), [['future-a', 'deliberate-future'], ['future-b', 'deliberate-future'], [slice, 'superseded']].sort());
-  assert.equal((await cursor(d)).kind, 'none');
-});
-
-test('BG-004 real pending work next to excluded packages still blocks, naming only the real work', async (t) => {
-  const { d, slice } = await consumerShape(t, { sliceHeader: 'QueueIntent: superseded\nQueueSupersededBy: archive:{CYCLE}' });
-  await pkg(d, 'replan', { tasks: ids(10) });
-  const c = await cursor(d);
-  assert.equal(c.kind, 'block');
-  assert.match(c.reason, /1 queued blueprint\(s\) remain: replan\./);
-  assert.match(c.reason, new RegExp(`Excluded \\(verified superseded\\): ${slice}`));
-  assert.match(c.reason, /CONTINUE IMMEDIATELY/);
-});
-
-test('BG-005 superseded claim over a consumer-specific 9-column snapshot → invalid, RECONCILE (no reinterpretation)', async (t) => {
-  const { d, slice } = await consumerShape(t, { sliceHeader: 'QueueIntent: superseded\nQueueSupersededBy: archive:{CYCLE}', sliceArchive: 'nine-col' });
-  const c = await cursor(d);
-  assert.equal(c.kind, 'block');
-  assert.match(c.reason, new RegExp(`${slice} \\[archive cycle-\\d+ INDEX snapshot malformed`));
-  assert.match(c.reason, /RECONCILE/);
 });
 
 test('BG-006 superseded claim with no archive at all → invalid, never "done"', async (t) => {
   const { d, slice } = await consumerShape(t, { sliceHeader: 'QueueIntent: superseded\nQueueSupersededBy: archive:{CYCLE}', sliceArchive: 'none' });
   const r = await classify(d);
   assert.equal(state(r, slice), 'invalid');
-  assert.equal((await cursor(d)).kind, 'block');
-});
-
-test('BG-007 ownership is still required: NOT_OWNED → none, UNKNOWN → blocked-outcome advisory', async (t) => {
-  const { d } = await consumerShape(t, { sliceHeader: null });
-  assert.equal((await coord.evaluateHandoffCursor({ ownership: { status: 'NOT_OWNED' }, projectRoot: d })).kind, 'none');
-  const unknown = await coord.evaluateHandoffCursor({ projectRoot: d });
-  assert.equal(unknown.kind, 'advisory');
-  assert.equal(unknown.blockedOutcome, true);
 });
 
 test('BG-008 queue-status CLI reports the same inventory read-only', async (t) => {

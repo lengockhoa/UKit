@@ -18,7 +18,7 @@ describe('package.json version', () => {
   });
 
   it('version is valid semver major.minor.patch', () => {
-    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/); // semver incl. prerelease (4.0.0-rc.1)
   });
 
   // config.json is stamped at install time and legitimately lags package.json
@@ -35,7 +35,7 @@ describe('package.json version', () => {
 
     // happy + regression: config == pkg (install-fresh) OR config < pkg
     // (legitimate lag between install and the next release bump) both pass.
-    expect(runtimeConfig.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(runtimeConfig.version).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
     expect(compareSemver(runtimeConfig.version, pkg.version)).toBeLessThanOrEqual(0);
   });
 
@@ -49,8 +49,8 @@ describe('package.json version', () => {
 });
 
 function compareSemver(a, b) {
-  const pa = a.split('.').map(Number);
-  const pb = b.split('.').map(Number);
+  const pa = a.split('-')[0].split('.').map(Number);
+  const pb = b.split('-')[0].split('.').map(Number);
   for (let i = 0; i < 3; i += 1) {
     if (pa[i] !== pb[i]) return Math.sign(pa[i] - pb[i]);
   }

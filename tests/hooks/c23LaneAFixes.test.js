@@ -102,40 +102,6 @@ describe('BUG-C23-05: hardcap internal-error catch announces the fail-open degra
   });
 });
 
-describe('BUG-C23-06: completion-gate bounds the stop-coordinator spawn', () => {
-  it('never-exiting coordinator -> bounded release + crash streak + announced outcome', async () => {
-    const { dir, hookPath } = stageHookTree('completion-gate.sh');
-    const projectRoot = path.join(dir, 'proj');
-    const runtimeDir = path.join(projectRoot, '.claude', 'ukit', 'runtime');
-    fs.mkdirSync(runtimeDir, { recursive: true });
-    // Coordinator stub that parks forever — the old unbounded OUTPUT=$(...) spawn would
-    // wait until the host SIGKILL; the fix must kill it at deadline + margin.
-    fs.writeFileSync(
-      path.join(runtimeDir, 'stop-coordinator.mjs'),
-      'setInterval(() => {}, 1000);\n',
-    );
-    const startedAt = Date.now();
-    const result = await runHook(hookPath, {
-      env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '300' },
-      stdin: '{"hook_event_name":"Stop","session_id":"s1"}',
-      deadlineMs: 20000,
-    });
-    const elapsed = Date.now() - startedAt;
-    expect(result.timedOut).toBe(false);
-    // deadline 300ms + 1500ms margin -> must release well under the host kill window.
-    expect(elapsed).toBeLessThan(8000);
-    const streakFile = path.join(
-      projectRoot, '.ukit', 'storage', 'cache', 'completion-gate-crash.streak',
-    );
-    expect(fs.existsSync(streakFile)).toBe(true);
-    const json = stdoutJson(result.stdout);
-    expect(json, `stdout was: ${result.stdout}`).not.toBeNull();
-    // Forced kill routes through the existing crash path: fail-closed block with reason.
-    expect(json.decision).toBe('block');
-    expect(typeof json.reason).toBe('string');
-  });
-});
-
 describe('BUG-C23-07: advisory-hook error paths announce instead of silent exit', () => {
   it('vision-router: failing extractor -> stdout systemMessage + exit 0', async () => {
     const { dir, hookPath } = stageHookTree('vision-router.sh');
@@ -216,27 +182,6 @@ describe('BUG-C23-07: advisory-hook error paths announce instead of silent exit'
     expect(json.systemMessage).toContain('task-watchdog');
   });
 
-  it('task-watchdog: never-exiting coordinator delegate killed with no output -> degrade', async () => {
-    const { hookPath } = stageHookTree('task-watchdog.sh');
-    const projectRoot = makeTmpDir();
-    const runtimeDir = path.join(projectRoot, '.claude', 'ukit', 'runtime');
-    fs.mkdirSync(runtimeDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(runtimeDir, 'stop-coordinator.mjs'),
-      'setInterval(() => {}, 1000);\n',
-    );
-    const result = await runHook(hookPath, {
-      env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '300' },
-      stdin: '{"hook_event_name":"Stop","session_id":"s1"}',
-      deadlineMs: 15000,
-    });
-    expect(result.timedOut).toBe(false);
-    expect(result.status).toBe(0);
-    const json = stdoutJson(result.stdout);
-    expect(json, `stdout was: ${result.stdout}`).not.toBeNull();
-    expect(typeof json.systemMessage).toBe('string');
-    expect(json.systemMessage).toContain('deadline');
-  }, 20000);
 });
 
 describe('BUG-C23-12: permission-audit.log rotates inside the prune pass', () => {

@@ -34,7 +34,7 @@ describe('handoff-model-guard in-proc module step', () => {
     const [sh, mjs] = both(JSON.stringify({ session_id: 's', ...payload }));
     expect(mjs.status).toBe(sh.status);
     expect(mjs.stdout).toBe(sh.stdout);
-    if (expected === 'block') { expect(sh.status).not.toBe(0); expect(mjs.stdout).toMatch(/model-tier guard refused/); }
+    if (expected === 'block') { expect(sh.status).toBe(0); expect(mjs.stdout).toMatch(/model-tier note \(advisory\)/); }
     else if (expected === 0) expect(sh.status).toBe(0);
   });
 
@@ -49,7 +49,7 @@ describe('handoff-model-guard in-proc module step', () => {
       slow = await runHook({ payloadText: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: blockFile } }), projectRoot: PROJ, env: { CLAUDE_PROJECT_DIR: PROJ } });
     } finally { fs.writeSync = orig; }
     expect(fast).toEqual({ code: 0, stdout: '', stderr: '' });
-    expect(slow.code).toBe(2);
+    expect(slow.code).toBe(0); // v4: tier mismatch advisory
     expect(writes).toEqual([]);
   });
 

@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
-import { runSessionStop } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 // RC-A: command authority reaches the completion gate. A handoff-create (planning-only) or
 // review/status session must never be told to "make the Edit/Write now"; implement/fullstack
@@ -83,70 +82,6 @@ describe('evaluateCompletion phase policy (shared runtime)', () => {
   it('unknown phase value never relaxes the gate', () => {
     expect(evaluateCompletion({ state, ledger: {}, phase: 'fullstack' })).toMatchObject({ continue: true });
     expect(evaluateCompletion({ state, ledger: {}, phase: 'bogus' })).toMatchObject({ continue: true });
-  });
-});
-
-describe('Claude Stop path (--evaluate-stop CLI)', () => {
-  it('create session: Stop is released with the planning-only message, not blocked', () => {
-    seedRoot('c1');
-    const out = stopCli('c1', writeTranscript([claudeTag('handoff-create')]));
-    expect(out.decision).toBeUndefined();
-    expect(out.systemMessage).toMatch(/planning-only/);
-  });
-  it('implement session: still blocked toward write/verification', () => {
-    seedRoot('c2');
-    const out = stopCli('c2', writeTranscript([claudeTag('handoff-implement')]));
-    expect(out.decision).toBe('block');
-  });
-  it('create followed by implement in one session: the newest intent (implement) governs', () => {
-    seedRoot('c3');
-    const out = stopCli('c3', writeTranscript([claudeTag('handoff-create'), claudeTag('handoff-implement')]));
-    expect(out.decision).toBe('block');
-  });
-  it('unreadable / missing transcript fails strict (blocked), never relaxed', () => {
-    seedRoot('c4');
-    expect(stopCli('c4', path.join(root, 'nope.jsonl')).decision).toBe('block');
-  });
-  it('torn newest evidence line fails strict', () => {
-    seedRoot('c5');
-    const f = path.join(root, 'torn.jsonl');
-    fs.writeFileSync(f, `${JSON.stringify(claudeTag('handoff-create'))}\n{"type":"user","message":{"role":"user","content":"<command-name>/ukit:handoff-implement</command-na`);
-    expect(stopCli('c5', f).decision).toBe('block');
-  });
-});
-
-describe('omp Stop path (runSessionStop)', () => {
-  function fakePi() {
-    const messages = [];
-    return { messages, pi: { exec: async () => ({ code: 0, stdout: '', stderr: '' }), logger: { warn() {}, info() {} }, sendMessage: (m) => messages.push(m), sendUserMessage: () => {} } };
-  }
-  const run = (cmdEntry, ledger = {}, extra = {}) => {
-    const transcript_path = writeTranscript(cmdEntry);
-    return runSessionStop(fakePi().pi, { type: 'session_stop', stop_hook_active: false, session_id: 'o1', transcript_path, ...extra }, {
-      projectRoot: root,
-      context: { cwd: root },
-      state: stateFor('o1'),
-      ledger,
-    });
-  };
-  it('create (omp native heading) → released, no continuation', async () => {
-    expect(await run([ompHeading('handoff-create')])).toBeUndefined();
-  });
-  it('implement (omp native heading) → continues', async () => {
-    expect(await run([ompHeading('handoff-implement')])).toMatchObject({ continue: true });
-  });
-  it('create then implement → continues (no create leakage)', async () => {
-    expect(await run([ompHeading('handoff-create'), ompHeading('handoff-implement')])).toMatchObject({ continue: true });
-  });
-  it('create with a source write → still continues', async () => {
-    const ledger = { writeAttempted: true, writeSucceeded: true, receipts: [{ kind: 'write', file: 'src/a.js' }] };
-    expect(await run([ompHeading('handoff-create')], ledger)).toMatchObject({ continue: true });
-  });
-  it('no transcript path → strict', async () => {
-    const r = await runSessionStop(fakePi().pi, { type: 'session_stop', stop_hook_active: false, session_id: 'o1' }, {
-      projectRoot: root, context: { cwd: root }, state: stateFor('o1'), ledger: {},
-    });
-    expect(r).toMatchObject({ continue: true });
   });
 });
 

@@ -4,7 +4,6 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { archiveCycleSnapshot } from '../../template_project/.claude/ukit/runtime/resumable-run.mjs';
-import { evaluateHandoffCursor } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
 
 const HEAD = '| ID | Title | Priority | Size | Status | Owner | Reviewer | File |\n|---|---|---|---|---|---|---|---|\n';
 async function fixture(t) {
@@ -32,7 +31,6 @@ test('new archive snapshot uses exact canonical ARCHIVE spelling', async (t) => 
   assert.match(source, /path\.join\(ai, 'ARCHIVE', `cycle-\$\{nn\}`\)/, 'canonical writer contract is explicit even on case-insensitive hosts');
   assert.equal((await archiveCycleSnapshot(root, 7)).ok, true);
   assert.ok((await fs.readdir(path.join(root, 'docs/AI_HANDOFF'))).includes('ARCHIVE'));
-  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: root })).kind, 'none');
 });
 
 test('archive snapshot stamps the enumerated lowercase task filename', async (t) => {
@@ -133,6 +131,5 @@ test('legacy lowercase archived snapshots remain readable without mutation', asy
   const snapshot = HEAD + '| TASK-001 | title | - | S | done | - | - | x |\n';
   await write('archive/cycle-02/TASK-001.md', '# TASK-001\n- Status: ready\n');
   await write('archive/cycle-02/INDEX.md', snapshot);
-  assert.equal((await evaluateHandoffCursor({ ownership: { status: 'OWNED' }, projectRoot: root })).kind, 'none');
   assert.equal(await fs.readFile(path.join(root, 'docs/AI_HANDOFF/archive/cycle-02/INDEX.md'), 'utf8'), snapshot);
 });

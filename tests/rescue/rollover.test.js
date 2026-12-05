@@ -9,7 +9,6 @@ const imp = (n) => import(pathToFileURL(path.join(RESCUE, n)).href);
 const { planRollover, executeRollover, BOOTSTRAP_PROMPT } = await imp('rollover.mjs');
 const rs = await imp('recovery-state.mjs');
 const lease = await imp('lease.mjs');
-const { rescueStopGate } = await import(pathToFileURL(path.resolve('template_project/.claude/ukit/runtime/stop-coordinator.mjs')).href);
 const { runRescue } = await import('../../src/cli/commands/rescue.js');
 
 const roots = [];
@@ -117,22 +116,6 @@ describe('rollover executor (Phase 13 case 24 multiple rollovers; Scenario B)', 
     const types = fs.readFileSync(path.join(root, '.ukit/storage/rescue/events.jsonl'), 'utf8').trim().split('\n').map((x) => JSON.parse(x).type);
     expect(types).toEqual(['SESSION_ROLLOVER_STARTED', 'SESSION_ROLLOVER_SUCCEEDED']);
     expect((await rs.readState({ root })).state).toBe('ROLLED_OVER');
-  });
-});
-
-describe('Scenario E: owner STOP stays blocked after rollover; no Stop loop (Phase 13 case 14 resumes correct task)', () => {
-  it('rescueStopGate releases in RECOVERING/ROLLOVER_PENDING and owner STOP wins -> PAUSED_OWNER_STOP', async () => {
-    const root = mk();
-    await rs.transition({ root, from: 'HEALTHY', to: 'COMPACT_FAILED', eventId: 'a' });
-    await rs.transition({ root, from: 'COMPACT_FAILED', to: 'RECOVERING', eventId: 'b' });
-    expect(await rescueStopGate({ projectRoot: root })).toBe('RECOVERING');
-    expect(await rescueStopGate({ projectRoot: root, ownerStop: true })).toBeNull();
-    expect((await rs.readState({ root })).state).toBe('PAUSED_OWNER_STOP');
-    expect(await rescueStopGate({ projectRoot: root })).toBeNull();
-    expect((await planRollover(base(root, { state: await rs.readState({ root }) }))).action).toBe('none');
-  });
-  it('fails open on missing state', async () => {
-    expect(await rescueStopGate({ projectRoot: '/nonexistent/zzz' })).toBeNull();
   });
 });
 

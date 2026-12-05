@@ -21,7 +21,12 @@ export const INDEX_ARTIFACTS = {
 // files or the new extractions silently vanish.
 // v10: symbols.json gains unexported function/class ('local-function', 'local-class'),
 // function-expression consts, class 'method' rows and TS interface/enum/type ('type') rows.
-export const INDEX_SCHEMA_VERSION = 11;
+// v12: file records and the source fingerprint carry a content sha256, so an
+// edit that keeps size and mtime is no longer served from a stale index.
+export const INDEX_SCHEMA_VERSION = 12;
+// Files above this size are fingerprinted by size+mtime only (sha256 null) —
+// the same cap the native backend applies, so both backends agree.
+export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
 
 export function getIndexDir(rootDir) {
   return path.join(rootDir, '.cache', 'index');

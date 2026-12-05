@@ -8,7 +8,6 @@ import { spawnSync } from 'node:child_process';
 const RT = path.resolve('template_project/.claude/ukit/runtime');
 const { compressLine } = await import(path.join(RT, 'token-utils.mjs'));
 const { isVerbatimOutputCommand } = await import(path.join(RT, 'output-compression.mjs'));
-const { captureUsageShadow } = await import(path.join(RT, 'usage-capture.mjs'));
 const { selfImproveDue } = await import(path.join(RT, 'self-improve-trigger.mjs'));
 const { bashOperationReceipt } = await import(path.join(RT, 'cron-operation-adapter.mjs'));
 const { allocationPolicy } = await import(path.join(RT, 'worktree-allocation.mjs'));
@@ -73,30 +72,6 @@ describe('allocationPolicy policy token is exact', () => {
   });
   it('rejects existing-only-never', () => {
     expect(() => allocationPolicy(base('existing-only-never'), 'TASK-001')).toThrow('existing-only policy required');
-  });
-});
-
-describe('usage-capture cursor after a window that starts inside a multibyte char', () => {
-  it('cursor lands exactly at EOF', async () => {
-    const root = tmp();
-    fs.mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true });
-    fs.writeFileSync(path.join(root, '.ukit', 'storage', 'config.json'), JSON.stringify({ usageCapture: { stage: 'shadow' } }));
-    const lineB = `${JSON.stringify({ type: 'assistant', message: { id: 'msg_1', usage: { input_tokens: 5, output_tokens: 2, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } })}\n`;
-    const prefix = '{"type":"x","pad":"';
-    const n = 400000;
-    let k = 0;
-    for (; k < 3; k += 1) {
-      const size = prefix.length + 3 * n + k + 3 + Buffer.byteLength(lineB);
-      if ((size - 1024 * 1024 - prefix.length) % 3 === 1) break;
-    }
-    const file = path.join(root, 't.jsonl');
-    fs.writeFileSync(file, `${prefix}${'€'.repeat(n)}${'a'.repeat(k)}"}\n${lineB}`);
-    const size = fs.statSync(file).size;
-    const res = await captureUsageShadow({ projectRoot: root, payload: { transcript_path: file, session_id: 's1' }, deadlineMs: 20000 });
-    expect(res.rows).toBe(1);
-    const key = crypto.createHash('sha256').update('s1').digest('hex').slice(0, 16);
-    const cursor = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/cache/usage-capture', `${key}.cursor.json`), 'utf8'));
-    expect(cursor.offset).toBe(size);
   });
 });
 

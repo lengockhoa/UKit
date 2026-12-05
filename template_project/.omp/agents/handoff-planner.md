@@ -314,8 +314,8 @@ ExitPredicate: all(index:all-done, git:clean)
 Grammar: `all(<term>[,<term>...])` or a single term; terms are `index:all-done`,
 `git:clean`, `file-exists:<relpath>` (repo-relative, no `..` segments). Default to
 `all(index:all-done, git:clean)`; add `file-exists:` terms only for artifacts the plan
-itself must produce. The stop gate evaluates this mechanically when the cursor claims
-`Phase: done` — a `done` claim with failing terms is bounced back with the per-term
+itself must produce. The executor evaluates this mechanically before the cursor claims
+`Phase: done` — failing terms keep the run open with the per-term
 state. **Never relax the predicate mid-run**: if the run cannot satisfy it, the plan is
 wrong — fix the plan, not the gate.
 

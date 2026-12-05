@@ -1,0 +1,12 @@
+//! UKit native core: bounded, deterministic batch operations shared by every
+//! transport (today: the `ukit-native` CLI). One implementation per operation —
+//! transports only decode a request and encode the response.
+//!
+//! Protocol v1 operations:
+//! - `discover`: enumerate project files (git ls-files, falling back to a
+//!   bounded contained walk), stat them, and content-hash them in parallel.
+
+pub mod discover;
+pub mod protocol;
+
+pub use protocol::{handle_request, PROTOCOL_VERSION};

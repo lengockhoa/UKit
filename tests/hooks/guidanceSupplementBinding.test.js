@@ -501,15 +501,6 @@ describe('scratch receipt eligibility is separate from notification task binding
 });
 
 describe('gate diagnostic exposes observed evidence and unmet obligations', () => {
-  it('the block tail carries observed= and unmet= instead of a bare receipt count', () => {
-    route({ session_id: 'S1', prompt: CODING });
-    const block = gateBlock('S1');
-    expect(block.decision).toBe('block');
-    expect(block.reason).toMatch(/\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]* observed=[^\]\s]* unmet=[^\]\s]*\]$/);
-    expect(block.reason).toContain('observed=none');
-    expect(block.reason).toContain('unmet=write-evidence,verification-evidence');
-  });
-
   it('native source reads are observed=source-read while Bash workspace work is not source evidence', async () => {
     route({ session_id: 'S1', prompt: CODING });
     const state = shared();
@@ -551,16 +542,6 @@ describe('gate diagnostic exposes observed evidence and unmet obligations', () =
     expect(covered.reason).toBeFalsy();
   });
 
-  it('the gate envelope detector accepts both diagnostic tails (backward compatible, mirrored)', () => {
-    const OLD = 'UKit completion gate: missing write-evidence. [task=task-a contract=CODE_IMPLEMENTATION accepted-count=0 rejected=none]';
-    const NEW = 'UKit completion gate: missing write-evidence. [task=task-a contract=CODE_IMPLEMENTATION accepted-count=0 rejected=none observed=none unmet=write-evidence cover=0/2]';
-    for (const detector of [isCompletionGateContinuationText, mirrorDetector]) {
-      expect(detector(OLD)).toBe(true);
-      expect(detector(NEW)).toBe(true);
-      expect(detector(NEW.replace('observed=none', 'observed=source-read'))).toBe(true);
-      expect(detector('UKit completion gate: missing write-evidence.')).toBe(false);
-    }
-  });
 });
 
 // Short conditional version-policy supplements bind as guidance WITHOUT the linkage

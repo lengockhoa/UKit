@@ -5,9 +5,6 @@ import path from 'node:path';
 import {
   recordExecutionReceipt,
   recordLedgerEvent,
-  noteWaitReleased,
-  noteStopProgress,
-  incrementContinuation,
 } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
 let root;
@@ -61,29 +58,10 @@ describe('same-prompt re-key keeps request-scoped ledger state', () => {
     expect(after.startedAt).toBe(before.startedAt);
   });
 
-  it('keeps waitReleasedFor so WAIT is released only once per job', async () => {
-    const { after } = await seedThenRekey(() => noteWaitReleased(root, payload, 'job1'));
-    expect(after.waitReleasedFor).toEqual(['job1']);
-  });
-
   it('keeps the resumableRun pointer', async () => {
     const { after } = await seedThenRekey(() => recordLedgerEvent(
       { type: 'resumable-run', run: { taskId: 'T1', updatedAt: 5 } }, { projectRoot: root, payload },
     ));
     expect(after.resumableRun?.taskId).toBe('T1');
-  });
-
-  it('keeps the reentrant-stop fingerprint', async () => {
-    const { before, after } = await seedThenRekey(() => noteStopProgress(root, payload));
-    expect(typeof before.stopProgressFingerprint).toBe('string');
-    expect(after.stopProgressFingerprint).toBe(before.stopProgressFingerprint);
-  });
-
-  it('keeps lastContinuationAt (sidecar overlay compares against it)', async () => {
-    const { before, after } = await seedThenRekey(async () => {
-      await incrementContinuation(root, payload, readLedger(), 'r1', null, {});
-    });
-    expect(before.lastContinuationAt).toBeGreaterThan(0);
-    expect(after.lastContinuationAt).toBe(before.lastContinuationAt);
   });
 });

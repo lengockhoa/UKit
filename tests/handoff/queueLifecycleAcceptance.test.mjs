@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RUNTIME = path.join(ROOT, 'template_project/.claude/ukit/runtime');
-const coord = await import(pathToFileURL(path.join(RUNTIME, 'stop-coordinator.mjs')).href);
+const coord = await import(pathToFileURL(path.join(RUNTIME, 'handoff-queue.mjs')).href);
 const { archiveCycleSnapshot } = await import(pathToFileURL(path.join(RUNTIME, 'resumable-run.mjs')).href);
 
 const HEAD8 = '| ID | Title | Priority | Size | Status | Owner | Reviewer | File |\n|----|-------|----------|------|--------|-------|----------|------|\n';
@@ -20,7 +20,6 @@ const HEAD6 = '| ID | Title | Priority | Status | Owner | File |\n|----|-------|
 const HEAD9 = '| Task | Name | Dependencies | Wave | Status | Reviewer | Milestone | Spec | Notes |\n|--|--|--|--|--|--|--|--|--|\n';
 const AI = (d) => path.join(d, 'docs', 'AI_HANDOFF');
 const ids = (n) => Array.from({ length: n }, (_, i) => `TASK-${String(i + 1).padStart(3, '0')}`);
-const OWNED = { status: 'OWNED' };
 const row8 = (id, st) => `| ${id} | t | P1 | S | ${st} | - | r | tasks/${id}.md |`;
 
 async function sandbox(t) {
@@ -55,27 +54,10 @@ async function digest(dir) {
   await walk(dir);
   return h.digest('hex');
 }
-const cursor = (d) => coord.evaluateHandoffCursor({ ownership: OWNED, projectRoot: d });
 const classify = (d) => coord.classifyQueuedBlueprints(d);
 const stateOf = (r, slug) => r.allKnownHandoffs.find((x) => x.slug === slug)?.state;
 
 // ─── ACC-HDR: 6-column vs 8-column compatibility (fail closed, never rewritten) ─────
-
-test('ACC-HDR-01 8-column live INDEX is the supported layout: a done row releases', async (t) => {
-  const d = await sandbox(t);
-  await runAll(d, HEAD8 + row8('TASK-001', 'done') + '\n');
-  assert.equal((await cursor(d)).kind, 'none');
-});
-
-test('ACC-HDR-02 6-column live INDEX is not reinterpreted: blocks as malformed and the file is byte-identical', async (t) => {
-  const d = await sandbox(t);
-  await runAll(d, HEAD6 + '| TASK-001 | t | P1 | done | - | tasks/TASK-001.md |\n');
-  const before = await digest(AI(d));
-  const r = await cursor(d);
-  assert.equal(r.kind, 'block');
-  assert.match(r.reason, /malformed task row \(expected 8 columns\)/);
-  assert.equal(await digest(AI(d)), before, 'legacy data is never silently rewritten');
-});
 
 test('ACC-HDR-03 6- and 9-column archive snapshots are refused by the snapshot writer without overwrite', async (t) => {
   for (const [label, raw] of [
@@ -102,7 +84,6 @@ test('ACC-HDR-04 superseded claim over a 6-column snapshot fails closed (still c
   const r = await classify(d);
   assert.equal(stateOf(r, 'old'), 'invalid');
   assert.deepEqual(await coord.pendingQueuedBlueprints(d), ['old']);
-  assert.equal((await cursor(d)).kind, 'block');
 });
 
 // ─── ACC-STATE: the state model the runtime really supports ───────────────
@@ -136,19 +117,6 @@ test('ACC-STATE-02 live task statuses map onto the supported classes (no invente
   for (const s of ['ready', 'in_progress', 'queued']) assert.ok(!['delivered', 'cancelled-grounded', 'history'].includes(map[s]), `${s} is open work`);
 });
 
-test('ACC-STATE-03 active / in-progress / blocked live work keeps the run open next to excluded packages', async (t) => {
-  for (const st of ['ready', 'in_progress', 'blocked']) {
-    const d = await sandbox(t);
-    await blueprint(d, 'gone', 'QueueIntent: stale\nQueueSupersededBy: archive:cycle-01', ['TASK-001']);
-    await put(d, 'ARCHIVE/cycle-01/TASK-001.md', '# TASK-001\n');
-    await put(d, 'ARCHIVE/cycle-01/INDEX.md', `# Archived INDEX snapshot (cycle-01)\n\n${HEAD8}${row8('TASK-001', 'done')}\n`);
-    await runAll(d, HEAD8 + row8('TASK-009', st) + '\n');
-    assert.notEqual((await cursor(d)).kind, 'none', `${st} live task must not be released by queue exclusion`);
-  }
-});
-
-// ─── ACC-SAFE: detection never cancels, archives or completes valid work ───
-
 test('ACC-SAFE-01 stale/superseded detection never mutates task state, archives, or moves packages', async (t) => {
   const d = await sandbox(t);
   await blueprint(d, 'live', '', ids(2));
@@ -158,7 +126,6 @@ test('ACC-SAFE-01 stale/superseded detection never mutates task state, archives,
   await runAll(d);
   const before = await digest(AI(d));
   const r = await classify(d);
-  await cursor(d);
   await coord.pendingQueuedBlueprints(d);
   assert.equal(await digest(AI(d)), before);
   assert.equal(stateOf(r, 'claimed'), 'invalid', 'partial evidence (1 of 3) never retires the package');
@@ -195,12 +162,10 @@ test('ACC-MIG-01 backup → dry-run (read-only) → apply 8-column re-snapshot �
   await put(d, 'archive/cycle-098/INDEX.md', MIGRATED);
   const applied = await classify(d);
   assert.equal(stateOf(applied, 'slice-x'), 'superseded');
-  assert.equal((await cursor(d)).kind, 'none');
   // idempotent: re-applying the same snapshot and re-evaluating changes nothing
   const afterApply = await digest(AI(d));
   await put(d, 'archive/cycle-098/INDEX.md', MIGRATED);
   await classify(d);
-  await cursor(d);
   assert.equal(await digest(AI(d)), afterApply);
   // rollback: restore the backup → original bytes and original (fail-closed) verdict
   await fs.rm(AI(d), { recursive: true, force: true });

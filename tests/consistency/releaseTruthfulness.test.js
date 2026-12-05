@@ -61,7 +61,7 @@ describe('release truthfulness', () => {
     expect(section.trim().length).toBeGreaterThan(0);
 
     // The package.json version must be the newest (first) release entry.
-    const firstHeading = /^## \d+\.\d+\.\d+ - /m.exec(changelog);
+    const firstHeading = /^## \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)? - /m.exec(changelog);
     expect(firstHeading && firstHeading[0]).toContain(pkg.version);
   });
 

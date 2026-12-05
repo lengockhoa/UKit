@@ -12,7 +12,7 @@ Read and display current handoff state. Do NOT modify any files.
 
 1. `docs/AI_HANDOFF/ACTIVE.md` → cycle ID, goal, base branch
 2. `docs/AI_HANDOFF/INDEX.md` → all tasks + statuses
-3. `docs/AI_HANDOFF/RUN.md` → fullstack run cursor: `Phase:` ≠ `done`/`blocked` means a run is live and the Stop gate is holding the session to it
+3. `docs/AI_HANDOFF/RUN.md` → fullstack run cursor: `Phase:` ≠ `done`/`blocked` means a run is open (UKit never blocks Stop; the cursor's `Next:` is where it resumes)
 4. `docs/AI_HANDOFF/SPEC.md` → spec exists/fresh (one line)
 5. `git worktree list` → open worktrees
 6. `git branch | grep handoff/` → open handoff branches

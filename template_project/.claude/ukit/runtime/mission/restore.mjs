@@ -17,7 +17,7 @@ import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
 import { missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
-import { readPlan, renderPlan } from './plan.mjs';
+import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const short = (h) => String(h || '').slice(0, 7);
@@ -52,10 +52,10 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     L.push(`[mission ${missionId}] objective ${b.objective.promptId || '?'}: ${clip(b.objective.text, 240)}`);
     L.push(`repo ${git.branch || cp?.git?.branch || '?'}@${short(git.head || cp?.git?.head) || '?'}${git.dirty ? ' dirty' : ''} | checkpoint ${cp ? `#${cp.seq} (${cp.trigger})` : 'none'} | graph rev ${g.state.rev}`);
 
-    const lastUser = [...prompts].reverse().find((p) => p.origin === 'user');
-    if (lastUser?.ownerStop || b.stop.blockers.length) {
+    const standingStop = standingOwnerStop(prompts);
+    if (standingStop || b.stop.blockers.length) {
       L.push('OWNER STOP / BLOCKERS (context refresh does not re-authorize):');
-      if (lastUser?.ownerStop) L.push(`- owner STOP in ${lastUser.promptId}: wait for a new owner prompt`);
+      if (standingStop) L.push(`- owner STOP in ${standingStop.promptId}: wait for a new owner prompt`);
       for (const bl of b.stop.blockers.slice(0, 8)) L.push(`- ${bl.taskId} blocked [${bl.code}]: ${clip(bl.reason, 120)}`);
     }
 

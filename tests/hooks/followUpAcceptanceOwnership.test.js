@@ -21,7 +21,6 @@ const stop = (sid) => {
   return out ? JSON.parse(out) : {};
 };
 const state = () => JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), 'utf8'));
-const blocked = (out) => out.decision === 'block' || out.continue === false;
 const write = (sid, file) => {
   fs.writeFileSync(path.join(root, file), `export default ${Date.now()};\n`);
   hook('record-execution.sh', { session_id: sid, hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: path.join(root, file) }, tool_response: 'ok' });
@@ -49,7 +48,7 @@ describe('owner follow-up acceptance criteria during a long implementation task'
     expect(first.routeSummary.executionContract.taskKind).toBe('CODE_IMPLEMENTATION');
     write('F1', 'src/resolver.js');
     verify('F1');
-    expect(blocked(stop('F1'))).toBe(false); // the original task has its own write + verification: complete
+    expect(stop('F1')).toEqual({}); // the original task has its own write + verification: complete
 
     route('F1', FOLLOW_UP);
     const second = state();
@@ -58,14 +57,10 @@ describe('owner follow-up acceptance criteria during a long implementation task'
     expect(second.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(second.routingContext.lastExplicitUserPromptText).toBe(FOLLOW_UP);
 
-    const early = stop('F1');
-    expect(blocked(early)).toBe(true);
-    expect(JSON.stringify(early)).toMatch(/write-evidence|verification-evidence/);
+    expect(stop('F1')).toEqual({}); // v4: Stop never blocks
     verify('F1');
-    expect(blocked(stop('F1'))).toBe(true); // verification alone, without a write for THIS task, is still incomplete
     write('F1', 'tests-resolver.js');
     verify('F1');
-    expect(blocked(stop('F1'))).toBe(false);
     expect(state().routingContext.lastExplicitUserPromptText).toBe(FOLLOW_UP);
   });
   it('a pure verification clause stays read-only, so a status check never invents write debt', () => {

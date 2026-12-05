@@ -25,10 +25,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RT = path.join(ROOT, 'template_project/.claude/ukit/runtime/resumable-run.mjs');
-const WD = path.join(ROOT, 'template_project/.claude/ukit/runtime/task-watchdog.mjs');
 const GUARD = path.join(ROOT, 'template_project/.claude/hooks/handoff-model-guard.sh');
 const mod = await import(RT);
-const wd = await import(WD);
 
 const TTL = 30 * 60 * 1000;
 const T0 = 1_000_000_000_000;
@@ -176,27 +174,4 @@ test('guard: same-cycle duplicate dispatch is still denied (live worker protecte
   delegate(dir, 'TASK-001', 'first');
   const dupe = delegate(dir, 'TASK-001', 'second');
   assert.match(out(dupe), /already being executed/);
-});
-
-// ── watchdog: per-task anchors reset when the cycle advances ───────────────
-test('watchdog: a new cycle starts TASK-001 with a fresh clock; the same cycle still enforces', async () => {
-  const dir = await fixture({ cycle: 'cycle-01', inProgressTask: true });
-  const statePath = path.join(dir, '.ukit/storage/cache/task-watchdog/state.json');
-  await fs.mkdir(path.dirname(statePath), { recursive: true });
-  // Cycle-01 leftovers: TASK-001 anchored 20 minutes ago and already tripped.
-  await fs.writeFile(statePath, JSON.stringify({
-    cycle: 'cycle-01',
-    firstSeen: { 'TASK-001': T0 - 20 * 60_000 },
-    hardBlocks: { 'TASK-001': 0 },
-  }));
-  await advanceCycle(dir, 'cycle-02');
-  const fresh = await wd.evaluateStopWatchdog({ projectRoot: dir, now: T0, cycle: 'cycle-02' });
-  assert.equal(fresh.kind, 'none', `fresh cycle-02 task must not inherit the cycle-01 hard trip: ${JSON.stringify(fresh)}`);
-  const state = JSON.parse(await fs.readFile(statePath, 'utf8'));
-  assert.equal(state.cycle, 'cycle-02');
-  assert.equal(state.firstSeen['TASK-001'], T0, 'anchors re-anchor at the cycle-02 evaluation');
-  // Positive control: within cycle-02 the budget still trips after hardMin (M = 15/30).
-  const later = await wd.evaluateStopWatchdog({ projectRoot: dir, now: T0 + 31 * 60_000, cycle: 'cycle-02' });
-  assert.equal(later.kind, 'block');
-  assert.match(later.reason, /TASK-001/);
 });

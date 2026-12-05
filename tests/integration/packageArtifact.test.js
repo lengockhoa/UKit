@@ -296,7 +296,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     }
   });
 
-  it('preserves exact Round4 contracts through packed install, native Stop and refresh', async () => {
+  it('preserves exact Round4 contracts through packed install, neutral legacy Stop shim and refresh', async () => {
     const projectDir = path.join(tmpDir, 'semantic-consumer');
     await fs.mkdir(projectDir);
     await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify({ name: 'semantic-consumer' }));
@@ -319,12 +319,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
         expect(state.semanticIdentity.promptFingerprint).toBeTruthy();
         const { stdout, stderr: stopStderr } = await execFileAsync(process.execPath, ['--input-type=module', '-e', invoke, '.claude/hooks/completion-gate.sh', JSON.stringify({ session_id, hook_event_name: 'Stop', stop_hook_active: false })], options);
         const stopDiag = `Stop stdout=${stdout.slice(0, 600)} stderr=${String(stopStderr).slice(0, 600)}`;
-        const stop = stdout.trim() ? JSON.parse(stdout) : {};
-        expect(stop.reason || '').not.toMatch(/operation-verification|release-publication|invariant violation/);
-        if (kind === 'CODE_IMPLEMENTATION') {
-          expect(stop.decision, stopDiag).toBe('block');
-          expect(stop.reason, stopDiag).toContain('write-evidence');
-        }
+        // UKit v4: the packed legacy completion-gate.sh is a neutral shim — empty stdout/stderr for every
+        // task kind, never a block or a continuation request, even with write evidence missing.
+        expect(stdout, stopDiag).toBe('');
+        expect(String(stopStderr), stopDiag).toBe('');
       }
     };
     await replay();

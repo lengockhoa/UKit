@@ -70,21 +70,21 @@ describe('planning amendment of a skeleton task', () => {
     expect(r.status).toBe(0);
   });
 
-  it('still blocks writing real executor content without EXECUTOR_MODEL', () => {
+  it('still notes writing real executor content without EXECUTOR_MODEL', () => {
     const r = run({ file_path: taskPath, old_string: 'Not started.', new_string: 'STATUS: DONE\nFILES: src/x.js' });
-    expect(r.status).toBe(2);
+    expect(r.status).toBe(0); // v4: tier advisory, note still emitted
     expect(r.stderr).toMatch(/TASK-001: EXECUTOR_MODEL missing\/placeholder/);
   });
 
-  it('still blocks writing a reviewer verdict without REVIEWER_MODEL', () => {
+  it('still notes writing a reviewer verdict without REVIEWER_MODEL', () => {
     const r = run({ file_path: taskPath, old_string: 'REVIEWER_MODEL: -', new_string: 'VERDICT: APPROVED\nREVIEWER_MODEL: -' });
-    expect(r.status).toBe(2);
+    expect(r.status).toBe(0); // v4: tier advisory, note still emitted
     expect(r.stderr).toMatch(/REVIEWER_MODEL missing\/placeholder/);
   });
 
-  it('still blocks a lite-tier executor model on a skeleton task', () => {
+  it('still notes a lite-tier executor model on a skeleton task', () => {
     const r = run({ file_path: taskPath, old_string: 'Not started.', new_string: 'EXECUTOR_MODEL: claude-haiku\nSTATUS: DONE' });
-    expect(r.status).toBe(2);
+    expect(r.status).toBe(0); // v4: tier advisory, note still emitted
     expect(r.stderr).toMatch(/lite tier/);
   });
 });

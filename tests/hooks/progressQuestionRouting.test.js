@@ -356,15 +356,6 @@ describe('Stop gate: the owner progress question after an in-flight fix', () => 
     expect(JSON.stringify(verdict)).not.toContain('ledger-task-ownership-mismatch');
   });
 
-  it('(b) twin: fix with NO evidence, then the owner question: Stop still blocks for the unfinished work', () => {
-    routeGate(FIX_CODING);
-    const first = gateState().taskInstanceId;
-    routeGate(OWNER);
-    expect(gateState().taskInstanceId).toBe(first);
-    const verdict = stop();
-    expect(verdict.decision).toBe('block');
-    expect(verdict.reason).toContain('write-evidence');
-  });
 });
 
 // Reviewer I3: the verb rule lives in three copies (hook, route-task.mjs, taskRouting.js). Extract each copy's

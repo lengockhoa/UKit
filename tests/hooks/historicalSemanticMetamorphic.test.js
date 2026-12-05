@@ -48,8 +48,5 @@ it.each(fixtures.flatMap(file => transformations.map(([name, transform]) => [fil
   expect(reconciled.routeSummary.executionContract).toEqual(contract);
   expect(contract.completionEvidence).not.toContain('operation-verification');
   expect(contract.completionEvidence).not.toContain('release-publication');
-  if (kind === 'CODE_IMPLEMENTATION') {
-    expect(stop.decision).toBe('block');
-    expect(stop.reason).toContain('write-evidence');
-  } else expect(stop.reason || '').not.toMatch(/write-evidence|operation-verification|release-publication/);
+  expect(stop).toEqual({}); // v4: Stop never blocks
 });

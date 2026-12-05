@@ -1,0 +1,15 @@
+[package]
+name = "ukit-native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "ukit-native"
+path = "src/main.rs"
+
+[dependencies]
+ukit-core = { path = "../ukit-core" }
+serde_json = "1"

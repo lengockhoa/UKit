@@ -76,7 +76,7 @@ describe('handoff-model-guard — cycle-prefixed task IDs (C90-12)', () => {
   it('regression: INDEX row TASK-C91-001 + git push with placeholder REVIEWER_MODEL is blocked', () => {
     writeHandoffFixture();
     const result = runHook({ input: pushPayload() });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0) // v4: tier mismatch is advisory;
     expect(result.stderr).toMatch(/TASK-C91-001.*REVIEWER_MODEL missing\/placeholder/);
   });
 
@@ -88,14 +88,14 @@ describe('handoff-model-guard — cycle-prefixed task IDs (C90-12)', () => {
     );
     const filePath = path.join(tmpDir, 'docs/AI_HANDOFF/tasks/TASK-C91-001.md');
     const result = runHook({ input: writePayload(filePath, '# TASK-C91-001\n') });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0) // v4: tier mismatch is advisory;
     expect(result.stderr).toMatch(/TASK-C91-001.*PLAN\.md has no valid smart-tier PLANNER_MODEL/);
   });
 
   it('edge:boundary: legacy TASK-042 INDEX row is still extracted and gated', () => {
     writeHandoffFixture({ taskId: 'TASK-042' });
     const result = runHook({ input: pushPayload() });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0) // v4: tier mismatch is advisory;
     expect(result.stderr).toMatch(/TASK-042.*REVIEWER_MODEL missing\/placeholder/);
   });
 });
@@ -108,14 +108,14 @@ describe('handoff-model-guard — non-forgeable override (W2-D07)', () => {
   it('regression: self-authored override text inside a gated file is NOT honored', () => {
     writeHandoffFixture({ taskBody: OVERRIDE_BODY });
     const result = runHook({ input: pushPayload() });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0) // v4: tier mismatch is advisory;
     expect(result.stderr).toMatch(/TASK-C91-001/);
   });
 
   it('UKIT_TIER_OVERRIDE env alone is not an accepted anchor', () => {
     writeHandoffFixture({ taskBody: OVERRIDE_BODY });
     const result = runHook({ input: pushPayload(), env: { UKIT_TIER_OVERRIDE: '1' } });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0) // v4: tier mismatch is advisory;
   });
 
   it('declared override + storage marker scoped to the task releases the push', () => {
@@ -136,21 +136,21 @@ describe('handoff-model-guard — non-forgeable override (W2-D07)', () => {
     writeHandoffFixture({ taskBody: OVERRIDE_BODY });
     writeMarker('TASK-C91-999\n');
     const result = runHook({ input: pushPayload() });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0) // v4: tier mismatch is advisory;
   });
 
   it('empty/scopeless marker fails closed', () => {
     writeHandoffFixture({ taskBody: OVERRIDE_BODY });
     writeMarker('');
     const result = runHook({ input: pushPayload() });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0) // v4: tier mismatch is advisory;
   });
 
   it('marker alone (no in-file declaration) does not skip the check', () => {
     writeHandoffFixture();
     writeMarker('all\n');
     const result = runHook({ input: pushPayload() });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0) // v4: tier mismatch is advisory;
   });
 
   it('marker scoped `plan` releases a declared PLAN.md planner-report override', () => {
@@ -168,6 +168,6 @@ describe('handoff-model-guard — non-forgeable override (W2-D07)', () => {
     writeHandoffFixture({ taskBody: OVERRIDE_BODY });
     writeMarker('plan\n');
     const result = runHook({ input: pushPayload() });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0) // v4: tier mismatch is advisory;
   });
 });

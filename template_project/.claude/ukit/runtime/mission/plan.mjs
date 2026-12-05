@@ -39,6 +39,7 @@
 import crypto from 'node:crypto';
 import { appendEvent, readEvents } from './store.mjs';
 import { listPrompts } from './journal.mjs';
+import { classifyKind } from './classify.mjs';
 import { redactText } from './redact.mjs';
 
 export const PLAN_VERSION = 1;
@@ -120,6 +121,14 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
 }
 export async function confirmMutation({ projectRoot, missionId, id, outcome, ref = '' } = {}) {
   if (!id || !MUTATION_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
+  // A receipt confirms a recorded intent. No intent → explicit error (never a fabricated success event); an
+  // identical repeat is idempotent; a conflicting receipt for an already-settled mutation is refused.
+  const st = readPlan(projectRoot, missionId);
+  const prev = st?.mutations.find((m) => m.id === clean(id, 80));
+  if (!prev) return { ok: false, reason: 'unknown-mutation' };
+  if (prev.status !== 'unknown') {
+    return prev.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${prev.status}` };
+  }
   return emit(projectRoot, missionId, 'mutation.receipt', { id: clean(id, 80), outcome, ref: clean(ref, 200) });
 }
 export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false } = {}) {
@@ -143,11 +152,20 @@ export async function clearPlanBlocker({ projectRoot, missionId, id } = {}) {
   return emit(projectRoot, missionId, 'planblocker.clear', { id: clean(id, 40) });
 }
 
+// A standing owner STOP is lifted only by a later owner work order. A status question or a pure prohibition
+// ("don't publish") after the STOP is not permission to resume (UKit v4 Stop replacement §5).
+export function standingOwnerStop(prompts) {
+  const users = (prompts || []).filter((p) => p.origin === 'user');
+  for (let i = users.length - 1; i >= 0; i -= 1) {
+    const p = users[i];
+    if (p.ownerStop) return { promptId: p.promptId };
+    const kind = classifyKind(p.text);
+    if (kind !== 'question' && kind !== 'prohibition') return null;
+  }
+  return null;
+}
 function lastOwnerStop(projectRoot, missionId) {
-  try {
-    const last = listPrompts(projectRoot, missionId).filter((p) => p.origin === 'user').pop();
-    return last?.ownerStop ? { promptId: last.promptId } : null;
-  } catch { return null; }
+  try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
 }
 
 export function foldPlan(events, { now = Date.now() } = {}) {

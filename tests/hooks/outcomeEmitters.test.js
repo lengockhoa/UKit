@@ -31,7 +31,6 @@ const RUNTIME_FILES = [
   'async-lock.mjs',
   'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs',
   'task-watchdog.mjs',
-  'stop-coordinator.mjs',
   'handoff-task-scope.mjs',
 ];
 
@@ -225,49 +224,5 @@ describe('outcome.observed terminal emitters (FR-005)', () => {
     expect(interrupted[0].payload.runId).toBe('run-sess-t005');
     expect(interrupted[0].payload.verdict).toBe('INTERRUPTED');
     expect(interrupted[0].payload.enforcement).toBe('enforced');
-  });
-
-  // ──────────────────────────────────────────────────────────────────────────
-  // Coordinator lane: one coordinated Stop emits exactly one outcome record
-  // carrying the evaluator's terminal verdict.
-  // ──────────────────────────────────────────────────────────────────────────
-  it.each(['session_id', 'sessionId'])('stop-coordinator emits one outcome.observed per coordinated stop with %s', async (sessionField) => {
-    const root = fixtureProject();
-    writeRouteState(root, ROUTED_STATE);
-    const coordinator = await importRuntime(root, 'stop-coordinator.mjs');
-
-    const previousHarness = process.env.UKIT_HARNESS;
-    const previousProjectDir = process.env.CLAUDE_PROJECT_DIR;
-    // The spawned --evaluate-stop child resolves its project root from
-    // CLAUDE_PROJECT_DIR — a leaked repo-level value would read the
-    // worktree's state instead of this fixture's.
-    process.env.UKIT_HARNESS = 'claude-code';
-    delete process.env.CLAUDE_PROJECT_DIR;
-    try {
-      const { skip, merged } = await coordinator.runStopCoordinator({
-        projectRoot: root,
-        payload: { hook_event_name: 'Stop', [sessionField]: 'sess-t005' },
-        rawInput: JSON.stringify({ hook_event_name: 'Stop', [sessionField]: 'sess-t005' }),
-      });
-      expect(skip).toBeNull();
-      expect(merged).toBeTruthy();
-    } finally {
-      if (previousHarness === undefined) delete process.env.UKIT_HARNESS;
-      else process.env.UKIT_HARNESS = previousHarness;
-      if (previousProjectDir === undefined) delete process.env.CLAUDE_PROJECT_DIR;
-      else process.env.CLAUDE_PROJECT_DIR = previousProjectDir;
-    }
-
-    // The --evaluate-stop child may also land its own stop-evaluate record —
-    // the assertion targets the coordinator-owned emission only.
-    const records = outcomeRecords(root);
-    const record = records.find((r) => r.payload?.source === 'stop-coordinator');
-    expect(record).toBeTruthy();
-    expect(record.payload.verdict).toBe('BLOCKED');
-    expect(record.payload.runId).toBe('run-sess-t005');
-    const emit = await importRuntime(root, 'observability-emit.mjs');
-    expect(record.payload.request_key).toBe(emit.sessionBootRequestKey({ projectRoot: root, sessionId: 'sess-t005' }));
-    expect(record.payload.enforcement).toBe('enforced');
-    expect(record.payload.outcomeId).toMatch(/^oc-/);
   });
 });

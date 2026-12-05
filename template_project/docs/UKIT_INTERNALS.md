@@ -21,8 +21,9 @@ the root contract is the only carrier — keep both in sync with
   persisted disk state, delegate broad work, keep replies short. If the first turn after a
   compact still sits at ≥60% of the cap, stop rereading immediately and recover by
   delegating or starting a fresh session from the disk state; do not burn the window again.
-- A run ends only on completion evidence, a genuine blocker, or a user-only action — and
-  every such stop names its reason in the final reply.
+- Ending a turn is always allowed (UKit registers no blocking Stop hook) and never certifies
+  completion. While work is authorized and unblocked, the executor runs the next eligible step
+  before yielding; every stop names its reason in the final reply.
 
 ## Index-First Loop — helper commands
 

@@ -47,10 +47,10 @@ const SENSITIVE_WINDOWS = [
   'C:\\repo\\.env',
   'C:\\repo\\.env.local',
   'C:\\repo\\.env.production',
-  'C:\\repo\\package-lock.json',
-  'C:\\repo\\yarn.lock',
+  'C:\\repo\\certs\\server.key',
+  'C:\\Windows\\System32\\drivers\\etc\\hosts',
   'C:\\repo\\.git\\config',
-  'C:\\repo\\node_modules\\pkg\\index.js',
+  'C:\\Users\\me\\.ssh\\id_rsa',
   'C:\\proj\\.claude\\settings.local.json',
   'C:\\proj\\.ukit\\storage\\security\\allowlist.json',
 ];
@@ -59,7 +59,7 @@ const SENSITIVE_MIXED = [
   'C:\\repo/src/.env',            // mixed separators
   '/repo\\sub\\.env.local',       // leading slash + backslash components
   'C:/repo\\.git\\config',
-  '\\\\server\\share\\node_modules\\pkg', // UNC share
+  '\\\\server\\share\\repo\\.git\\HEAD', // UNC share
   '\\\\?\\C:\\repo\\.env',         // extended-length UNC
 ];
 
@@ -108,6 +108,9 @@ describe('protect-files.sh — separator equivalents (TASK-C97-008)', () => {
       'C:\\repo\\src\\.env.d.ts',
       'C:\\repo\\src\\app.envrc',
       'C:\\repo\\not-node_modules\\file.js',
+      'C:\\repo\\node_modules\\pkg\\index.js',
+      'C:\\repo\\yarn.lock',
+      'C:\\repo\\package-lock.json',
       'C:\\repo\\.git-not\\config',
     ];
     for (const p of allowed) {

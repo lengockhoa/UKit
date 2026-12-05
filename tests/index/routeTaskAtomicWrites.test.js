@@ -160,13 +160,6 @@ describe('CX-8: route-task shared-state writes are atomic and locked', () => {
     await fs.writeFile(sidecar, JSON.stringify({ sessionId: 'sess-1', taskInstanceId: 'old', routePersistenceRevision: 'old' }));
     const route = await readRouteState(workRoot, { session_id: 'sess-1' });
     expect(route).toMatchObject({ routePublicationIncomplete: true });
-    const evaluator = path.join(repoRoot, 'template_project/.claude/ukit/runtime/execution-ledger.mjs');
-    const stopped = spawnSync(process.execPath, [evaluator, '--evaluate-stop'], {
-      cwd: workRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: workRoot },
-      input: JSON.stringify({ session_id: 'sess-1' }), encoding: 'utf8', timeout: 10_000,
-    });
-    expect(stopped.status).toBe(0);
-    expect(JSON.parse(stopped.stdout)).toMatchObject({ decision: 'block', reason: expect.stringContaining('route publication incomplete') });
   });
 
   it('does not adopt an uncommitted sidecar when the shared slot belongs to another session', async () => {

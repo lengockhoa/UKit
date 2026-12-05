@@ -1,44 +1,26 @@
-// delegation-gate.mjs — PreToolUse chain step (in-proc `runHook(ctx)`, Claude Code).
+// delegation-gate.mjs — PreToolUse chain step (in-proc `runHook(ctx)`).
 //
-// Turns the feature-implementation Playbook's "delegate the coding to Tier 2" requirement from
-// advice into a host-native refusal. It fires ONLY when ALL of these hold:
-//   * the host is Claude Code (UKIT_HARNESS unset/'claude-code') — omp/codex worker identity is
-//     UNVERIFIED, so nothing is enforced there (the acceptance verdict stays UNVERIFIED);
-//   * the live route state is this task's `feature-implementation` run with
-//     `tierLane.delegationRequired === true` (Tier 3 main, Tier 2 executor);
-//   * the call is a source/test mutation (Edit/Write/MultiEdit/NotebookEdit, or a Bash command
-//     whose file write is reliably identifiable) from the MAIN thread — the host stamps
-//     `agent_id` on every subagent tool payload, so main vs worker is read from the host, never
-//     from model text.
-// A main-thread mutation is refused until this task's ledger holds an evidenced native worker
-// handback (the "valid delegation path"). Reads, test runs, docs/bookkeeping writes and every
-// unrelated operation pass untouched.
+// UKit v4: the tier/playbook source-edit veto is RETIRED. Writing source because a Playbook
+// "requires" Tier 2 delegation, a reviewer is inconclusive or a worker receipt is absent is no
+// longer refused — delegation is guidance inside the active task (route line / playbook), never a
+// completion-derived refusal, counter or sticky blocker. The former main-thread refusal, its
+// `delegation-violation` receipts and the DELEGATION_VIOLATION_LIMIT blocker are gone from this hook.
 //
-// Bounded, never a bypass: each refused attempt is a task-owned `delegation-violation` receipt;
-// the DELEGATION_VIOLATION_LIMIT-th one mints a visible sticky `delegation-required` blocker, so
-// the Stop gate ends the run as BLOCKED. Further attempts stay refused. There is no
-// "second attempt succeeds" path.
+// What remains is a concrete, run-owned operation boundary: an explicit `Worktree-Policy:
+// existing-only` (docs/AI_HANDOFF/RUN.md or UKIT_WORKTREE_POLICY) refuses `git worktree
+// add|remove|prune|move` and Agent/Task `isolation` dispatches. Nothing else is refused.
 //
-// Worker side: a worker's Bash heredoc/redirect/tee/sed -i/script write has no trustworthy file
-// attribution (the ledger would only see an anonymous workspace delta), so it is refused with a
-// pointer to the supported Edit/Write path.
+// `isSourceTarget` / `scanBashMutations` stay exported: they classify identifiable writes for
+// ledger attribution and diagnostics.
 //
-// Boundary (documented, not hidden): Bash mutations are detected by a quote-aware scan of the
-// command text. Writes made by a script FILE (`node build.js`), by variables/command
-// substitution, or after a `cd` inside the command are not identifiable here. The Stop-time
-// acceptance backstop still counts any anonymous workspace delta as an inline write
-// (`delegation-required-not-performed`), so such work is never reported as PASS.
-//
-// Fail-open on any internal error (a broken advisory gate must not wedge the session). User
-// overrides: `UKIT_DELEGATION_GATE=off` or `.ukit/storage/config.json` orchestration.delegationGate=false.
+// Fail-open on any internal error. Deadline: the evaluation is synchronous, bounded fs/regex work with
+// no awaited I/O; the chain runner enforces the per-step `deadlineMs` budget around runHook(ctx).
 
 import fs from 'node:fs';
 import path from 'node:path';
 
 export const hookFailClosed = false;
 
-const FEATURE_PLAYBOOK_ID = 'feature-implementation';
-const MUTATING_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const PASS = { code: 0, stdout: '', stderr: '' };
 
 // First path segment under which a write is never "source/test" (tooling, build output, docs, scratch).
@@ -75,7 +57,7 @@ export function isSourceTarget(raw, { projectRoot, cwd } = {}) {
 // ─── Bash scan ──────────────────────────────────────────────────────────────
 
 // Splits `command` into heredoc-free text plus the heredoc bodies (bodies may contain `>` etc.).
-function extractHeredocs(command) {
+export function extractHeredocs(command) {
   const lines = String(command).split('\n');
   const kept = [];
   const bodies = [];
@@ -105,7 +87,7 @@ function extractHeredocs(command) {
 }
 
 // Quote-aware pass: returns segments (arrays of words) and file-redirect targets.
-function tokenize(text) {
+export function tokenize(text) {
   const segments = [[]];
   const redirects = [];
   let word = null;
@@ -178,7 +160,7 @@ function tokenize(text) {
 
 function isFlag(word) { return /^-/.test(word); }
 
-function stripLeading(words) {
+export function stripLeading(words) {
   const out = [...words];
   // Wrapper options that consume the NEXT word (`sudo -u bob tee f`, `env -u X cmd`, `nice -n 5 cmd`).
   const OPTION_ARG = { sudo: /^-[ughpCDRTU]$/, env: /^-[uCS]$/, nice: /^-n$/ };
@@ -266,125 +248,36 @@ export function scanBashMutations(command, ctx = {}, depth = 0) {
 
 // ─── Gate ───────────────────────────────────────────────────────────────────
 
-function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
-}
-
-function userDisabled(projectRoot, env) {
-  if (/^(off|0|false)$/i.test(String(env.UKIT_DELEGATION_GATE || ''))) return true;
-  const config = readJson(path.join(projectRoot, '.ukit', 'storage', 'config.json'));
-  return config?.orchestration?.delegationGate === false;
-}
-
-function deny(reason, env) {
-  const inChain = Boolean(env.UKIT_HOOK_CHAIN_RUNNER);
-  return {
-    code: inChain ? 2 : 0,
-    stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } })}\n`,
-    stderr: `BLOCKED: ${reason}\n`,
-  };
-}
-
-function describeTarget(mutation, projectRoot) {
-  if (!mutation.target) return 'a source file';
-  const text = String(mutation.target);
-  const rel = path.isAbsolute(text) && projectRoot ? path.relative(projectRoot, text) : text;
-  return `"${(rel && !rel.startsWith('..') ? rel : text).slice(0, 120)}"`;
-}
-
-function mainMessage(attempt, limit, taskId, mutation, projectRoot) {
-  if (attempt >= limit) {
-    return `UKit delegation gate — BLOCKED: this task's feature-implementation Playbook requires the coding to be delegated to the Tier 2 worker, but the orchestrator tried ${attempt} times to write ${describeTarget(mutation, projectRoot)} itself. This run is now recorded as BLOCKED (delegation-required-not-performed). Do not retry the write; report the blocker to the user.`;
-  }
-  return `UKit delegation gate (attempt ${attempt} of ${limit}): this task's feature-implementation Playbook requires Tier 2 coding delegation, and you are the Tier 3 orchestrator — writing ${describeTarget(mutation, projectRoot)} yourself is refused. Dispatch a native worker now with the Agent tool (subagent_type "feature-implementer", the Tier 2 coding model) and start its prompt with "[ukit-task ${taskId}]", naming the files and behaviour to implement; the worker must edit with Edit/Write. When it returns, verify the integrated result yourself with the bare test runner (for example \`npm test\`) — no pipe, tail, grep or compound command — so the runner's own exit status is the evidence; a full-suite run uses \`node .claude/ukit/index/test-batches.mjs run\` (its exit status is the evidence). Repeating this write will end the run as BLOCKED.`;
-}
-
-function workerMessage(mutation, projectRoot) {
-  return `UKit delegation gate: a Bash ${mutation.kind} write to ${describeTarget(mutation, projectRoot)} has no trustworthy file attribution, so it is not accepted as worker evidence. Redo this change with the Edit or Write tool (the supported worker edit path), then run the tests with the bare runner command.`;
-}
-
-function targetsOf(toolName, input) {
-  if (toolName === 'Bash') return null;
-  const file = input.file_path ?? input.notebook_path ?? input.path;
-  return typeof file === 'string' && file ? file : null;
-}
-
 async function evaluate(ctx) {
   const env = ctx.env || {};
   const payload = ctx.payload || {};
   const toolName = payload.tool_name;
-  // An explicit run-owned existing-only policy applies to ALL dispatches, including
-  // read-only investigators, before role/tier exemptions or host allocation can run.
-  if (toolName === 'Agent' || toolName === 'Task' || toolName === 'Bash') {
-    const root = env.CLAUDE_PROJECT_DIR || ctx.projectRoot || process.cwd();
-    let cursor = '';
-    try { cursor = fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8'); } catch (e) {
-      if (e.code !== 'ENOENT') return { code: 2, stdout: '', stderr: 'Worktree dispatch policy unreadable; refusing all Agent/Task dispatches.\n' };
+  if (toolName !== 'Agent' && toolName !== 'Task' && toolName !== 'Bash') return PASS;
+  // An explicit run-owned existing-only policy applies to ALL dispatches, including read-only
+  // investigators. A runner may only add this restriction, never override a run-owned one;
+  // planning-only sessions need it before a RUN cursor exists.
+  const root = env.CLAUDE_PROJECT_DIR || ctx.projectRoot || process.cwd();
+  let cursor = '';
+  try { cursor = fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8'); } catch (e) {
+    if (e.code !== 'ENOENT') return { code: 2, stdout: '', stderr: 'Worktree dispatch policy unreadable; refusing all Agent/Task dispatches.\n' };
+  }
+  if (env.UKIT_WORKTREE_POLICY === 'existing-only' || /^Worktree-Policy:[ \t]*existing-only\b/m.test(cursor)) {
+    const input = payload.tool_input || {};
+    if (toolName === 'Bash' && /\bworktree\s+(?:add|remove|prune|move)\b/i.test(String(input.command || ''))) {
+      return { code: 2, stdout: '', stderr: 'Worktree-Policy: existing-only — direct worktree mutation refused; task exceptions require allocate-task-worktree.mjs with a run-owned authorization and exclusive intent. Removal is not authorized.\n' };
     }
-    // A runner may only add this restriction, never override a run-owned one.
-    // Planning-only sessions need enforcement before a RUN cursor exists.
-    if (env.UKIT_WORKTREE_POLICY === 'existing-only' || /^Worktree-Policy:[ \t]*existing-only\b/m.test(cursor)) {
-      const input = payload.tool_input || {};
-      if (toolName === 'Bash' && /\bworktree\s+(?:add|remove|prune|move)\b/i.test(String(input.command || ''))) {
-        return { code: 2, stdout: '', stderr: 'Worktree-Policy: existing-only — direct worktree mutation refused; task exceptions require allocate-task-worktree.mjs with a run-owned authorization and exclusive intent. Removal is not authorized.\n' };
-      }
-      const branches = [input, ...(Array.isArray(input.tasks) ? input.tasks : [])];
-      if (branches.some((entry) => entry && Object.hasOwn(entry, 'isolation'))) {
-        return { code: 2, stdout: '', stderr: 'Worktree-Policy: existing-only — isolation is forbidden before dispatch; omit isolation and use retained worktrees only.\n' };
-      }
+    const branches = [input, ...(Array.isArray(input.tasks) ? input.tasks : [])];
+    if (branches.some((entry) => entry && Object.hasOwn(entry, 'isolation'))) {
+      return { code: 2, stdout: '', stderr: 'Worktree-Policy: existing-only — isolation is forbidden before dispatch; omit isolation and use retained worktrees only.\n' };
     }
   }
-  if (toolName !== 'Bash' && !MUTATING_TOOLS.has(toolName)) return PASS;
-  if (env.UKIT_HARNESS && env.UKIT_HARNESS !== 'claude-code') return PASS;
-  const projectRoot = env.CLAUDE_PROJECT_DIR || ctx.projectRoot || process.cwd();
-  if (userDisabled(projectRoot, env)) return PASS;
-
-  const ledgerMod = await import(new URL('../ukit/runtime/execution-ledger.mjs', import.meta.url).href);
-  const playbook = await import(new URL('../ukit/runtime/playbook-execution.mjs', import.meta.url).href);
-  const state = await ledgerMod.readRouteState(projectRoot, payload);
-  const summary = state?.routeSummary;
-  if (!state?.taskInstanceId || summary?.playbookId !== FEATURE_PLAYBOOK_ID || summary.tierLane?.delegationRequired !== true) return PASS;
-
-  const input = payload.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
-  const scanCtx = { projectRoot, cwd: payload.cwd || projectRoot };
-  let mutation = null;
-  if (toolName === 'Bash') {
-    mutation = scanBashMutations(input.command, scanCtx)[0] || null;
-  } else {
-    const file = targetsOf(toolName, input);
-    if (file && isSourceTarget(file, scanCtx)) mutation = { kind: 'edit', target: file };
-  }
-  if (!mutation) return PASS;
-
-  if (payload.agent_id) {
-    // A worker: Edit/Write is the supported path; only anonymous Bash writes are refused.
-    return toolName === 'Bash' ? deny(workerMessage(mutation, projectRoot), env) : PASS;
-  }
-
-  const ledger = await ledgerMod.readExecutionLedger(projectRoot, payload);
-  const owned = ledger && ledger.taskInstanceId === state.taskInstanceId ? ledger : null;
-  const workers = playbook.assessWorkers(owned?.playbookRun || null);
-  if (workers.workers.some((worker) => worker.state === 'evidenced')) return PASS; // valid delegation path exists
-
-  const limit = playbook.DELEGATION_VIOLATION_LIMIT;
-  const prior = Number(owned?.delegationViolations?.count) || 0;
-  const attempt = Math.min(prior + 1, limit);
-  if (prior < limit) {
-    await ledgerMod.recordLedgerEvent({
-      type: 'receipt',
-      receipt: {
-        ts: Date.now(), kind: 'delegation-violation', toolName, toolUseId: payload.tool_use_id || null,
-        success: false, mutation: mutation.kind, target: mutation.target ? String(mutation.target).slice(0, 160) : null,
-      },
-    }, { projectRoot, payload, harness: 'claude-code', routeState: state, deadlineMs: ctx.deadlineMs });
-  }
-  return deny(mainMessage(attempt, limit, state.taskInstanceId, mutation, projectRoot), env);
+  return PASS;
 }
 
 export async function runHook(ctx) {
   try {
     return await evaluate(ctx || {});
   } catch {
-    return PASS; // advisory gate: an internal fault never wedges the session
+    return PASS; // an internal fault never wedges the session
   }
 }

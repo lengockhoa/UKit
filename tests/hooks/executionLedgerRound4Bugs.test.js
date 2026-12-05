@@ -5,7 +5,6 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
   buildPlaybookTrace,
-  completionContinuationTaskId,
   checkpointPredecessorLink,
   recordExecutionReceipt,
 } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
@@ -73,17 +72,6 @@ describe('buildPlaybookTrace only credits receipts that actually succeeded', () 
     ]);
     expect(ids(t)).not.toContain('reproduce');
     expect(t.verification).toBe('pending');
-  });
-});
-
-describe('completionContinuationTaskId reads the real diagnostics tail', () => {
-  const tail = (task) => `[task=${task} contract=CODE accepted-count=0 rejected=none]`;
-  it('ignores an earlier [task=...] lookalike inside the reason text', () => {
-    const text = `UKit completion gate: quoted [task=evil contract=x] earlier. ${tail('real-1')}`;
-    expect(completionContinuationTaskId(text)).toBe('real-1');
-  });
-  it('control: plain text still yields its id', () => {
-    expect(completionContinuationTaskId(`UKit completion gate: missing write. ${tail('t-9')}`)).toBe('t-9');
   });
 });
 

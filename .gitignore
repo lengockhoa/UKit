@@ -80,3 +80,6 @@ pending-*.json
 # Owner-retained project-intelligence exports/snapshots (machine-local, never shipped)
 UKIT_PROJECT_DESCRIPTION.md
 docs/project-intelligence/
+
+# Rust build output (prebuilt artifacts ship via CI, never from a local target dir)
+native/target/

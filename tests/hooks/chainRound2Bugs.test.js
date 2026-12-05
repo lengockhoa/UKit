@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { adviseOnBlock, readActiveExhaustedBreaker } from '../../template_project/.claude/ukit/runtime/block-breaker.mjs';
+import { adviseOnBlock } from '../../template_project/.claude/ukit/runtime/block-breaker.mjs';
 import { createPayloadReferenceAsync, createPayloadReference } from '../../template_project/.claude/ukit/runtime/hook-payload-store.mjs';
 import { conditionalAbsenceGoal } from '../../template_project/.claude/ukit/runtime/operation-evidence.mjs';
 
@@ -68,22 +68,20 @@ describe('block-breaker: denial count is scoped to the current route task', () =
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `${sid}.json`), JSON.stringify({ session_id: sid, taskInstanceId: id }));
   };
-  it('2 blocks in task A then 1 in task B: no STOP directive and no exhausted breaker for B', () => {
+  it('2 blocks in task A then 1 in task B: no STOP directive for B', () => {
     const root = mk();
     setTask(root, 'task-A');
     expect(adviseOnBlock({ projectRoot: root, payload, reason })).toBe('');
     expect(adviseOnBlock({ projectRoot: root, payload, reason })).toBe('');
     setTask(root, 'task-B');
     expect(adviseOnBlock({ projectRoot: root, payload, reason })).toBe('');
-    expect(readActiveExhaustedBreaker({ projectRoot: root, payload })).toBeNull();
   });
-  it('3 blocks inside the same task still exhaust the breaker', () => {
+  it('3 blocks inside the same task still trip the breaker advisory', () => {
     const root = mk();
     setTask(root, 'task-A');
     adviseOnBlock({ projectRoot: root, payload, reason });
     adviseOnBlock({ projectRoot: root, payload, reason });
     expect(adviseOnBlock({ projectRoot: root, payload, reason })).toContain('CIRCUIT BREAKER');
-    expect(readActiveExhaustedBreaker({ projectRoot: root, payload })?.taskKey).toBe('task-A');
   });
 });
 

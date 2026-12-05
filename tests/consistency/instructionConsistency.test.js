@@ -90,8 +90,9 @@ describe('CONTRACT: removed contradictions stay removed (RULES + core + mirrors)
     expect(core).not.toMatch(/resume tự động mọi task chưa xong/);
   });
 
-  it('Stop gate and HAND-02 are conditional on Paused and ownership, not unconditional', () => {
-    expect(rules).toMatch(/với `Paused: no` và session thuộc ownership → Stop hook/);
+  it('run liveness is conditional on Paused and ownership; Stop never blocks (v4)', () => {
+    expect(rules).toMatch(/với `Paused: no` và session thuộc ownership/);
+    expect(rules).toMatch(/UKit v4 không chặn Stop|Không còn Stop gate \(UKit v4\)/);
     expect(rules).not.toMatch(/Stop hook từ chối\n  stop kèm `Next:` step\. Breaker/);
     expect(core).not.toMatch(/Phase: ` ≠ `done`\/`blocked` = run còn sống — Stop gate từ chối stop, trả về `Next:`\. Chỉ/);
   });

@@ -1,6 +1,6 @@
 #!/bin/bash
-# PreToolUse hook: Block edits to sensitive/protected files
-# Matched on: Edit|Write
+# PreToolUse hook: UKit file guard wrapper (stdin staging only; policy in protect-files.mjs)
+# Matched on: Edit|Write|MultiEdit|NotebookEdit|Bash
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
@@ -72,107 +72,19 @@ else
   fi
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
-if [ "${UKIT_SALVAGE_ACTIVE:-0}" = "1" ]; then
-  # TASK-003: degraded path already recovered a COMPLETE file_path — skip the
-  # normal extraction (the staged prefix would not parse anyway).
-  FILE_PATH="$UKIT_SALVAGED_FILE_PATH"
-else
-INPUT="$(cat "$UKIT_INPUT_FILE")"
-# jq is absent on stock macOS. Keep jq as the low-latency normal path, but fall back to
-# UKit's required Node runtime so a missing optional binary cannot disable this gate.
-if command -v jq >/dev/null 2>&1 && jq --version >/dev/null 2>&1; then
-  FILE_PATH=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty')
-else
-  FILE_PATH=$(printf '%s' "$INPUT" | node -e '
-const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000;
-setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-const chunks = [];
-process.stdin.on("data", (chunk) => chunks.push(chunk));
-process.stdin.on("end", () => {
-  try {
-    const payload = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-    process.stdout.write(typeof payload?.tool_input?.file_path === "string" ? payload.tool_input.file_path : "");
-  } catch {}
-});
-' 2>/dev/null)
+# UKit v4: one implementation. The verdict (narrow protected set, rule IDs, Bash
+# mutation targets) lives in protect-files.mjs; this wrapper only stages stdin and
+# hands the staged file (or the salvaged path) to it. The module emits the decision
+# with the same exit matrix (chain: ask + 2; direct host: deny + 0).
+export INPUT_FILE="$UKIT_INPUT_FILE"
+export UKIT_SALVAGE_ACTIVE="${UKIT_SALVAGE_ACTIVE:-0}"
+export UKIT_SALVAGED_FILE_PATH="${UKIT_SALVAGED_FILE_PATH:-}"
+if command -v node >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/protect-files.mjs" ]; then
+  node "$SCRIPT_DIR/protect-files.mjs"
+  exit $?
 fi
-fi
-
-if [ -z "$FILE_PATH" ]; then
-  exit 0
-fi
-
-# TASK-C97-008 (FR-M3-002): match backslash / Windows-shaped spellings the same
-# as forward-slash ones. Normalize separators for LEXICAL basename/component
-# matching ONLY — no filesystem resolution, no path writes, and no native
-# Windows claim. `${var//pat/rep}` is a bash builtin, so this holds with or
-# without jq. The original path stays in the stderr diagnostic; stdout keeps the
-# generic reason and never exposes it.
-MATCH_PATH="${FILE_PATH//\\//}"
-
-BASENAME=$(basename "$MATCH_PATH")
-
-# Allow .env.example explicitly
-# Lowercased copy for matching: macOS/Windows filesystems are case-insensitive, so
-# `.ENV` / `Yarn.lock` are the same protected files. (tr, not ${var,,}: bash 3.2.)
-BASENAME_LC=$(printf '%s' "$BASENAME" | tr '[:upper:]' '[:lower:]')
-
-if [[ "$BASENAME_LC" == ".env.example" ]]; then
-  exit 0
-fi
-
-# Match exact sensitive filenames and directory components, never arbitrary substrings:
-# `.env.d.ts` and `app.envrc` are source files, not secrets. The old `*".env"*`
-# check blocked both, which could appear as a mysterious stopped edit.
-PATH_SLASHED="/${MATCH_PATH#/}"
-# Directory components are case-folded like the basename: `.GIT/config` / `Node_Modules/x` /
-# `.CLAUDE/settings.local.json` are the same protected paths on case-insensitive filesystems.
-PATH_SLASHED_LC=$(printf '%s' "$PATH_SLASHED" | tr '[:upper:]' '[:lower:]')
-PROTECTED_MATCH=""
-# `.env.<anything>` (.env.staging, .env.development.local, ...) holds secrets just like
-# `.env.local`; only the committed templates and the `.d.ts` typing file are source.
-case "$BASENAME_LC" in
-  .env.sample|.env.template|.env.dist|.env.d.ts)
-    ;;
-  .env|.env.*|package-lock.json|yarn.lock)
-    PROTECTED_MATCH="$BASENAME"
-    ;;
-esac
-if [ -z "$PROTECTED_MATCH" ]; then
-  case "$PATH_SLASHED_LC" in
-    */.git/*) PROTECTED_MATCH=".git/" ;;
-    */node_modules/*) PROTECTED_MATCH="node_modules/" ;;
-    */.claude/settings.local.json) PROTECTED_MATCH=".claude/settings.local.json" ;;
-    */.ukit/storage/security/*) PROTECTED_MATCH=".ukit/storage/security/" ;;
-  esac
-fi
-
-if [ -n "$PROTECTED_MATCH" ]; then
-  # A stderr-only refusal can look like a silent stall when the host does not render
-  # hook stderr. Do not expose the path/pattern on stdout: the generic explanation is
-  # enough for the user and avoids leaking a potentially sensitive filename.
-  # TASK-223: emit through the centralized helper — exit 0 on the direct host so the
-  # structured decision survives (non-zero discards stdout there), exit 2 in the omp
-  # chain whose bridge parses stdout only on code 2. Probe verdict (2026-09-20):
-  # under bypassPermissions an exit-0 `ask` auto-approves — dead for a protected-file
-  # refusal — so the direct host emits `deny`; the chain keeps `ask` for the human.
-  __ukit_protect_reason='UKit protected-file guard blocked this edit. Ask the user to modify the protected file manually.'
-  if command -v ukit_emit_permission_decision >/dev/null 2>&1; then
-    if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then
-      ukit_emit_permission_decision ask "$__ukit_protect_reason"
-    else
-      ukit_emit_permission_decision deny "$__ukit_protect_reason"
-    fi
-  fi
-  # Helper unavailable (pre-install tree): same decision/exit matrix inline.
-  if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then
-    printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"$__ukit_protect_reason\"}}"
-    echo "BLOCKED: Cannot modify '$FILE_PATH' — matches protected pattern '$PROTECTED_MATCH'. Ask the user to modify this file manually." >&2
-    exit 2
-  fi
-  printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"$__ukit_protect_reason\"}}"
-  echo "BLOCKED: Cannot modify '$FILE_PATH' — matches protected pattern '$PROTECTED_MATCH'. Ask the user to modify this file manually." >&2
-  exit 0
-fi
-
+# Node/module missing: the guard cannot inspect the call — refuse fail-closed, never pass silently.
+printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"UKit file guard is unavailable (node or protect-files.mjs missing); run ukit install."}}'
+echo "BLOCKED: UKit file guard unavailable (fail-closed)." >&2
+if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then exit 2; fi
 exit 0

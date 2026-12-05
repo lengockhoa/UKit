@@ -14,6 +14,7 @@ import { writeInstallMetadata, writeCliLocator, readInstallMetadata } from './me
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
+import { retireLegacyStopHooks } from './retireLegacyStopHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
 import { cleanupEmptyParents, copyFileSafe, hasSymlinkedParent, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
@@ -33,6 +34,13 @@ const AUTO_PRUNE_OBSOLETE_PREFIXES = [
 const AUTO_PRUNE_OBSOLETE_PATHS = new Set([
   '.claude/ukit/.env.example',
   '.claude/commands/ukit/handoff-abort.md',
+  // UKit v4 retired the completion-blocking Stop subsystem. These runtime files were only
+  // reachable from the Stop chain; an update prunes them (backed up first) so a stale copy
+  // can never be re-wired. Only files UKit itself recorded in install.json are touched.
+  '.claude/ukit/runtime/stop-coordinator.mjs',
+  '.claude/ukit/runtime/loop-state.mjs',
+  '.claude/ukit/runtime/usage-capture.mjs',
+  '.claude/ukit/uiux/stop-reminder.mjs',
 ]);
 
 function normalizeRelativePath(relativePath) {
@@ -580,6 +588,16 @@ export async function runInstallPipeline({
     // install) clears it for them. Backups are written next to each settings file.
     const hookRepair = await repairBrokenHooks({ projectRoot: pathConfig.projectRoot });
 
+    // UKit v4: drop retired UKit Stop registrations (completion-gate.sh / task-watchdog.sh) from the
+    // scopes the template merge does not own (settings.local.json, user-global settings.json).
+    // Provenance-matched by path; user and third-party hooks are kept. Best effort — never fatal.
+    let stopRetirement = { removals: [], files: [] };
+    try {
+      stopRetirement = await retireLegacyStopHooks({ projectRoot: pathConfig.projectRoot, homeDir });
+    } catch (error) {
+      stopRetirement = { removals: [], files: [], error: error?.message ?? String(error) };
+    }
+
     // If the project is pointed at any custom gateway (env, project settings, or home
     // settings), write two managed env defaults that keep Claude Code from stalling on
     // non-streaming fallback and idle timeouts. Re-running install is a no-op once the
@@ -672,6 +690,7 @@ export async function runInstallPipeline({
       rows: [...toDiffRows(diffResults), ...userRows],
       writes,
       hookRepair,
+      stopRetirement,
       gatewayResilience,
       codexPlugin,
       userLayer,
@@ -698,6 +717,7 @@ export async function runInstallPipeline({
     rows: [...toDiffRows(diffResults), ...userRows],
     writes: [],
     hookRepair: { removals: [], files: [] },
+    stopRetirement: { removals: [], files: [] },
     gatewayResilience: { customGateway: false, reason: 'dry-run' },
     codexPlugin: { status: 'dry-run', reason: 'dry-run', steps: [], reloadHint: false, pluginId: 'codex@openai-codex' },
     userLayer,

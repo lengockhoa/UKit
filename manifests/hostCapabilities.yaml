@@ -12,7 +12,7 @@ hosts:
     subagents:               { state: tested,    evidence: tests/consistency/mappingFingerprint.test.js }
     hooks:                   { state: tested,    evidence: tests/hooks/skillRouterHook.test.js }
     session-start-injection: { state: tested,    evidence: tests/hooks/reinjectContextHook.test.js }
-    stop-gate:               { state: tested,    evidence: tests/hooks/stopCoordinator.test.js }
+    stop-gate:               { state: tested,    evidence: tests/contract/v4StopReplacement.test.js, note: 'v4: no blocking Stop hook; legacy entry points neutral' }
     slash-commands:          { state: tested,    evidence: tests/integration/artifactReferenceIntegrity.test.js }
     owner-file-injection:    { state: tested,    evidence: tests/consistency/instructionRender.test.js }
     settings-env:            { state: tested,    evidence: tests/core/repairBrokenHooks.test.js }

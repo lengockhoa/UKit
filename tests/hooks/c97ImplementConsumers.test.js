@@ -27,14 +27,9 @@ import { spawnSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TEMPLATE_RUNTIME = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
-const COORDINATOR_MODULE = path.join(TEMPLATE_RUNTIME, 'stop-coordinator.mjs');
 const GUARD_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'handoff-model-guard.sh');
 const RESUME_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'handoff-resume.sh');
 const SPAWN_TIMEOUT_MS = 20_000;
-
-async function importCoordinator() {
-  return import(pathToFileURL(COORDINATOR_MODULE).href);
-}
 
 let sandbox;
 
@@ -133,39 +128,6 @@ async function bindStopFixture(currentTask = 'owned-task') {
   await fsp.appendFile(runPath, 'RunId: owned-run\n');
   return provenance.resolveCursorApplicability({ projectRoot: sandbox, sessionId: 's1' });
 }
-
-describe('C97-004 create→implement through the real Stop gate (transcript boolean consumer)', () => {
-  it('implement transition: create then handoff-implement reacquires ownership — stop is refused', async () => {
-    const { evaluateHandoffCursor } = await importCoordinator();
-    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2 batch 1' });
-    const transcriptPath = await writeTranscript([createTurn, implementTurn]);
-
-    const ownership = await bindStopFixture();
-    expect(ownership.status).toBe('OWNED');
-    const result = await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath, ownership });
-    expect(result.kind).toBe('block');
-    expect(result.reason).toContain('wave 2 batch 1');
-  });
-
-  it('implement transition: implement then create is planning — stop releases (direction control)', async () => {
-    const { evaluateHandoffCursor } = await importCoordinator();
-    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
-    const transcriptPath = await writeTranscript([implementTurn, createTurn]);
-
-    const ownership = await bindStopFixture('planning-task');
-    expect(ownership.status).toBe('NOT_OWNED');
-    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath, ownership })).kind).toBe('none');
-  });
-
-  it('security: missing transcript keeps the fail-closed block', async () => {
-    const { evaluateHandoffCursor } = await importCoordinator();
-    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
-
-    const ownership = await bindStopFixture();
-    expect(ownership.status).toBe('OWNED');
-    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath: path.join(sandbox, 'missing.jsonl'), ownership })).kind).toBe('block');
-  });
-});
 
 describe('C97-004 create→implement through the real SessionStart resume hook', () => {
   beforeEach(async () => {

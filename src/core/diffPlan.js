@@ -205,6 +205,60 @@ export function settingsDefaultsMigrationKeys(existingContent, renderedContent, 
   return existing && rendered ? legacyDefaultKeys(existing, rendered, options) : [];
 }
 
+// UKit v4: hook entries UKit retired. Their registrations are dropped on update even when the
+// project still references them; listed by basename, matched only under UKit's own hook dir.
+export const RETIRED_UKIT_HOOK_SCRIPTS = Object.freeze(['completion-gate.sh', 'task-watchdog.sh']);
+const HOOK_SCRIPT_REF = /\.claude[\\/](?:hooks|ukit)[\\/][^"'\s:]+/g;
+
+function hookScriptBasenames(command) {
+  if (typeof command !== 'string') return [];
+  return (command.match(HOOK_SCRIPT_REF) || []).map((ref) => ref.split(/[\\/]/).pop());
+}
+
+function renderedHookBasenames(renderedHooks) {
+  const names = new Set();
+  for (const groups of Object.values(isPlainObject(renderedHooks) ? renderedHooks : {})) {
+    for (const group of Array.isArray(groups) ? groups : []) {
+      for (const hook of Array.isArray(group?.hooks) ? group.hooks : []) {
+        for (const name of hookScriptBasenames(hook?.command)) names.add(name);
+      }
+    }
+  }
+  return names;
+}
+
+// Provenance: a hook is UKit-managed when its command runs UKit's chain runner or references a
+// script UKit ships (current template) or retired, under `.claude/hooks|ukit/`. Everything else —
+// user hooks, third-party hooks, user scripts that happen to live in `.claude/hooks/` — is preserved.
+export function isUkitManagedHook(hook, ukitNames) {
+  const names = hookScriptBasenames(hook?.command);
+  return names.some((name) => name === 'hook-chain-runner.mjs' || ukitNames.has(name) || RETIRED_UKIT_HOOK_SCRIPTS.includes(name));
+}
+// (task-watchdog.sh is still a current template step, so in settings.json it is always managed and
+// re-supplied by the template only where the template registers it — never under Stop.)
+
+// Template hooks win; user/third-party hook entries from the existing file are carried over under
+// their original event + matcher. UKit-managed entries (current or retired) are never carried over,
+// so a legacy UKit Stop registration disappears while a user's own Stop hook survives.
+function mergeHooks(existingHooks, renderedHooks) {
+  const merged = isPlainObject(renderedHooks) ? JSON.parse(JSON.stringify(renderedHooks)) : {};
+  if (!isPlainObject(existingHooks)) return merged;
+  const ukitNames = renderedHookBasenames(renderedHooks);
+  for (const [event, groups] of Object.entries(existingHooks)) {
+    if (BLOCKED_KEYS.has(event) || !Array.isArray(groups)) continue;
+    for (const group of groups) {
+      if (!isPlainObject(group) || !Array.isArray(group.hooks)) continue;
+      const kept = group.hooks.filter((hook) => !isUkitManagedHook(hook, ukitNames));
+      if (!kept.length) continue;
+      const carried = { ...group, hooks: kept };
+      const list = Array.isArray(merged[event]) ? merged[event] : (merged[event] = []);
+      const key = JSON.stringify(carried);
+      if (!list.some((g) => JSON.stringify(g) === key)) list.push(carried);
+    }
+  }
+  return merged;
+}
+
 function mergeSettingsObjects(existing, rendered, options = {}) {
   const migrated = new Set(legacyDefaultKeys(existing, rendered, options));
   const merged = {};
@@ -212,6 +266,7 @@ function mergeSettingsObjects(existing, rendered, options = {}) {
     if (BLOCKED_KEYS.has(key)) continue;
     merged[key] = rendered[key];
   }
+  if ('hooks' in rendered || 'hooks' in existing) merged.hooks = mergeHooks(existing.hooks, rendered.hooks);
   for (const [key, userValue] of Object.entries(existing)) {
     if (BLOCKED_KEYS.has(key) || UKIT_OWNED_TOP_LEVEL_KEYS.has(key)) continue;
     if (!(key in rendered)) {

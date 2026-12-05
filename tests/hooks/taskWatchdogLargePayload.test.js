@@ -26,12 +26,12 @@ describe('task-watchdog: large complete payloads stage without a false truncatio
     "let b='';process.stdin.on('data',c=>b+=c);process.stdin.on('end',()=>{let ok=false;try{JSON.parse(b);ok=true}catch{}process.stdout.write(JSON.stringify({systemMessage:'coordinator-saw-'+(ok?'complete':'broken')})+'\\n')});\n",
   );
 
-  it('200 KiB Stop payload reaches the coordinator complete', () => {
+  it('200 KiB Stop payload settles silently (v4: Stop is not a decision point)', () => {
     const payload = JSON.stringify({ hook_event_name: 'Stop', session_id: 's1', last_assistant_message: 'x'.repeat(200 * 1024) });
     const r = run(payload, root);
     expect(r.status).toBe(0);
     expect(r.stdout).not.toContain('stdin staging');
-    expect(r.stdout).toContain('coordinator-saw-complete');
+    expect(r.stdout).toBe('');
   });
 
   it('200 KiB PostToolUse payload (event name after big output) emits no truncation notice', () => {

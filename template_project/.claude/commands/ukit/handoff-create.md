@@ -31,7 +31,7 @@ human action.
 
 This holds even when `docs/AI_HANDOFF/RUN.md` already carries an unfinished
 handoff-fullstack cursor. Running this command **makes the session's handoff intent
-planning**, so the Stop gate and the SessionStart compact/resume hook both keep quiet
+planning**, so the SessionStart compact/resume hook keeps quiet
 until the human explicitly resumes.
 
 ### Owner-authorized docs publication — the only git exception

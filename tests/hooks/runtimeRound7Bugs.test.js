@@ -9,7 +9,6 @@ const { transition, readState, stateFile } = await import(`${R}rescue/recovery-s
 const { scanTranscript } = await import(`${R}rescue/reconstruct.mjs`);
 const { extractRequirements } = await import(`${R}mission/classify.mjs`);
 const { isVerbatimOutputCommand } = await import(`${R}output-compression.mjs`);
-const { captureUsageShadow } = await import(`${R}usage-capture.mjs`);
 const { buildAdvisorContext } = await import(`${R}sol-advisor.mjs`);
 
 let root;
@@ -58,22 +57,6 @@ describe('output-compression verbatim wrappers', () => {
   it('wrapped non-read commands stay compressible', () => {
     expect(isVerbatimOutputCommand('sudo npm test')).toBe(false);
   });
-});
-
-describe('usage-capture oversized record', () => {
-  it('advances past a >1MiB record without newline window instead of sticking', async () => {
-    fs.mkdirSync(path.join(root, '.ukit/storage'), { recursive: true });
-    fs.writeFileSync(path.join(root, '.ukit/storage/config.json'), JSON.stringify({ usageCapture: { stage: 'shadow' } }));
-    const tp = path.join(root, 't.jsonl');
-    const row = (id) => `${JSON.stringify({ type: 'assistant', message: { id, model: 'm', usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 5 } } })}\n`;
-    const call = () => captureUsageShadow({ projectRoot: root, payload: { transcript_path: tp, session_id: 's' }, deadlineMs: 5000 });
-    fs.writeFileSync(tp, row('a'));
-    await call();
-    fs.appendFileSync(tp, `${JSON.stringify({ type: 'user', message: { content: 'x'.repeat(1.5 * 1024 * 1024) } })}\n${row('b')}${row('c')}`);
-    let last;
-    for (let i = 0; i < 5; i += 1) last = await call();
-    expect(last.pendingBytes ?? 0).toBe(0);
-  }, 30000);
 });
 
 describe('sol-advisor sensitive path policy', () => {

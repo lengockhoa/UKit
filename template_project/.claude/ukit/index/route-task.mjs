@@ -1140,11 +1140,10 @@ const HOOK_STATE_SOURCES = ['skill-router', 'skill-router-provisional'];
  * or any state the hook did not own, so a repeated request still mints a new id and unrelated evidence
  * stays rejected. An explicit --task-instance-id is honored when well-formed.
  */
-// Mirror of execution-ledger.mjs isCompletionGateContinuationText (kept local so the CLI stays
-// import-free). Shape only: trust is decided by the caller's bound pending marker, never by this match.
+// Shape of a pre-v4 Stop completion-gate message (the gate no longer emits one). Shape only: a
+// match is treated as an inert legacy echo, never as a new owner request or as trusted provenance.
 const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
-// Mirrors execution-ledger.mjs: observed=/unmet=/cover= are optional so gate text
-// emitted by an older runtime (bare accepted-count/rejected tail) still binds.
+// observed=/unmet=/cover= are optional so text from any older runtime still matches.
 const GATE_CONTINUATION_DIAGNOSTICS = /\s\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]*(?:\sobserved=[^\]\s]*)?(?:\sunmet=[^\]\s]*)?(?:\scover=\d+\/\d+)?\]\s*$/;
 export function isCompletionGateContinuationText(text) {
   const value = String(text ?? '').trim();

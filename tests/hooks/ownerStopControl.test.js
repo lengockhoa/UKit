@@ -161,17 +161,6 @@ describe('OMP bridge: after a confirmed owner STOP no continuation or block is s
     fs.writeFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), [`RunId: handoff-${'1'.repeat(64)}`, 'Command: handoff-fullstack', 'Goal: g', 'Base: main', 'Phase: blocked', 'Cursor: c', 'Next: TASK-082 cancelled_superseded', extra, ''].join('\n'));
   };
 
-  it('STOP with missing write+verification evidence: no continue, no block, no extra context; duplicates/late stops stay released', async () => {
-    route({ session_id: 'S1', prompt: CODING });
-    expect((await stop('S1')).out).toMatchObject({ continue: true }); // control: unfinished work IS detected without STOP
-    route({ session_id: 'S1', prompt: OWNER_STOP });
-    for (let i = 0; i < 4; i += 1) {
-      const { out, f } = await stop('S1');
-      expect(out).toBeUndefined();
-      expect(f.sent).toEqual([]);
-    }
-  });
-
   it('STOP over an UNKNOWN-ownership active cursor does not block and does not touch the cursor', async () => {
     route({ session_id: 'S1', prompt: CODING });
     route({ session_id: 'S1', prompt: OWNER_STOP });
@@ -194,86 +183,6 @@ describe('OMP bridge: after a confirmed owner STOP no continuation or block is s
     expect(cursor).not.toMatch(/HANDOFF FULLSTACK COMPLETE/);
   });
 
-  it('two-session isolation: S2 without a STOP is still gated', async () => {
-    route({ session_id: 'S1', prompt: CODING });
-    route({ session_id: 'S1', prompt: OWNER_STOP });
-    route({ session_id: 'S2', prompt: CODING });
-    expect((await stop('S1')).out).toBeUndefined();
-    expect((await stop('S2')).out).toMatchObject({ continue: true });
-  });
-
-  it('a genuine new owner task after STOP is gated again (explicit resume path)', async () => {
-    route({ session_id: 'S1', prompt: CODING });
-    route({ session_id: 'S1', prompt: OWNER_STOP });
-    route({ session_id: 'S1', prompt: 'Add a retry option to src/net/client.js and add a unit test, then verify' });
-    expect((await stop('S1')).out).toMatchObject({ continue: true });
-  });
-
-  it('ownership UNKNOWN is finite: first stop blocks once, the continuation turn runs, an identical stop releases', async () => {
-    route({ session_id: 'S9', prompt: 'Fix the typo in README.md' });
-    writeCursor();
-    writeCursor('x'); // active-phase cursor? keep Phase non-terminal below
-    fs.writeFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8').replace('Phase: blocked', 'Phase: build'));
-    const before = fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
-    const first = (await stop('S9')).out;
-    expect(first).toMatchObject({ decision: 'block' });
-    // Real turn evidence: the blocked stop's continuation turn runs (system origin),
-    // so the next stop is a genuinely later stop — logical-stop identity is turn
-    // evidence, not a wall-clock window.
-    const { runBeforeAgentStart } = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
-    const f = { exec: async () => ({ code: 0, stdout: '', stderr: '' }), sendMessage: () => {}, logger: { warn() {}, info() {} } };
-    await runBeforeAgentStart(f, { prompt: first.reason }, { projectRoot: root, context: { cwd: root, sessionManager: { getSessionId: () => 'S9', getSessionFile: () => path.join(root, 'S9.jsonl') } } });
-    // dedupeWindowMs:0 skips the coordinator's own duplicate-callback cache so the
-    // request actually reaches the UNKNOWN lane as a later stop.
-    const second = await stop('S9', { dedupeWindowMs: 0 });
-    expect(second.out === undefined || second.out.decision !== 'block').toBe(true);
-    expect(fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8')).toBe(before);
-  });
-
-  it('coordinator-up: a continue:true continuation is marked like a block, and a release clears the mark', async () => {
-    const { unknownOwnershipMarkForTest } = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
-    route({ session_id: 'S7', prompt: CODING });
-    const first = (await stop('S7')).out;
-    expect(first).toMatchObject({ continue: true });
-    // The coordinator stores this continue:true output as a replayable 'block' decision,
-    // so the turn-advance override must cover it too (not only decision:'block').
-    expect(unknownOwnershipMarkForTest(root, 'S7')).not.toBeNull();
-    route({ session_id: 'S7', prompt: OWNER_STOP });
-    expect((await stop('S7')).out).toBeUndefined();
-    // A release is not replayable authority: the mark is cleared with it.
-    expect(unknownOwnershipMarkForTest(root, 'S7')).toBeNull();
-  });
-
-  it('coordinator-up: a continuation turn inside the coordinator dedupe window still advances the finite exit', async () => {
-    route({ session_id: 'S9', prompt: 'Fix the typo in README.md' });
-    writeCursor();
-    fs.writeFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8').replace('Phase: blocked', 'Phase: build'));
-    // Default dedupe window: the coordinator caches this block for ~2s.
-    const first = (await stop('S9')).out;
-    expect(first).toMatchObject({ decision: 'block' });
-    const { runBeforeAgentStart } = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
-    const f = { exec: async () => ({ code: 0, stdout: '', stderr: '' }), sendMessage: () => {}, logger: { warn() {}, info() {} } };
-    await runBeforeAgentStart(f, { prompt: first.reason }, { projectRoot: root, context: { cwd: root, sessionManager: { getSessionId: () => 'S9', getSessionFile: () => path.join(root, 'S9.jsonl') } } });
-    // The turn is real evidence of a later stop: the cached dedupe block must NOT
-    // swallow it, even though it is well inside the window.
-    const second = (await stop('S9')).out;
-    expect(second === undefined || second.decision !== 'block').toBe(true);
-  });
-});
-
-describe('OMP bridge: callback-order replay (branch lacks the current continuation)', () => {
-  it('a continuation the bridge itself emitted is routed as system origin even if the branch has no entry for it', async () => {
-    const { runSessionStop, runBeforeAgentStart } = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
-    route({ session_id: 'S1', prompt: CODING });
-    const first = shared();
-    const sent = [];
-    const pi = { exec: async () => ({ code: 0, stdout: '', stderr: '' }), sendMessage: (m) => sent.push(m), logger: { warn() {}, info() {} } };
-    const context = { cwd: root, sessionManager: { getSessionId: () => 'S1', getSessionFile: () => path.join(root, 'S1.jsonl'), getBranch: () => [] } };
-    const out = await runSessionStop(pi, { type: 'session_stop', session_id: 'S1' }, { projectRoot: root, context });
-    expect(out.continue).toBe(true);
-    await runBeforeAgentStart(pi, { prompt: out.additionalContext }, { projectRoot: root, context });
-    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
-  });
 });
 
 // ── Durability audit follow-ups (P0): who may end / forge / replay a STOP ───────────────────────
@@ -313,10 +222,9 @@ describe('STOP marker: only a genuine owner prompt ends it', () => {
 });
 
 describe('route-task CLI is not an owner-control writer', () => {
-  it('an interrupted publication keeps a standing STOP: the pending marker carries it and the gate still denies', async () => {
+  it('an interrupted publication keeps a standing STOP: the pending marker carries it', async () => {
     const { persistSharedRouteState } = await import('../../template_project/.claude/ukit/index/route-task.mjs');
     const { ownerStopGovernsStart } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
-    const { ownerStopState } = await import('../../template_project/.claude/ukit/runtime/stop-coordinator.mjs');
     const statePath = path.join(root, '.claude/ukit/skill-router-state.json');
     const sidecarPath = path.join(root, '.ukit/storage/cache/route-state/S1.json');
     fs.mkdirSync(path.dirname(sidecarPath), { recursive: true });
@@ -337,7 +245,6 @@ describe('route-task CLI is not an owner-control writer', () => {
     expect(marker.routePublicationIncomplete).toBe(true);
     expect(marker.ownerControl?.kind).toBe('stop');
     expect(await ownerStopGovernsStart(root, ['S1'])).toBe(true);
-    expect((await ownerStopState({ projectRoot: root, payload: { session_id: 'S1' } })).active).toBe(true);
   });
 
   it('hook writer: a tool event interrupted after the shared write keeps the standing STOP on the pending marker', () => {
@@ -375,29 +282,6 @@ describe('route-task CLI is not an owner-control writer', () => {
     spawnSync('node', [path.join(root, '.claude/ukit/index/route-task.mjs'), 'STOP.', '--session-id', 'S2'], { cwd: root, encoding: 'utf8' });
     const s2 = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/cache/route-state/S2.json'), 'utf8'));
     expect(s2.ownerControl).toBeUndefined();
-  });
-});
-
-describe('OMP bridge: own-continuation provenance is exact and single-use', () => {
-  const mkPi = () => ({ exec: async () => ({ code: 0, stdout: '', stderr: '' }), sendMessage() {}, logger: { warn() {}, info() {} } });
-  const mkCtx = () => ({ cwd: root, sessionManager: { getSessionId: () => 'S1', getSessionFile: () => path.join(root, 'S1.jsonl'), getBranch: () => [] } });
-
-  it('a replay of the same text after it was consumed does not mint an owner task', async () => {
-    const { runSessionStop, runBeforeAgentStart } = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
-    route({ session_id: 'S1', prompt: CODING });
-    const first = shared();
-    const out = await runSessionStop(mkPi(), { type: 'session_stop', session_id: 'S1' }, { projectRoot: root, context: mkCtx() });
-    await runBeforeAgentStart(mkPi(), { prompt: out.additionalContext }, { projectRoot: root, context: mkCtx() });
-    await runBeforeAgentStart(mkPi(), { prompt: out.additionalContext }, { projectRoot: root, context: mkCtx() });
-    expect(shared().taskInstanceId).toBe(first.taskInstanceId);
-  });
-
-  it('a real owner request that quotes the gate text is a user task, not system origin', async () => {
-    const { runSessionStop, runBeforeAgentStart } = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
-    route({ session_id: 'S1', prompt: CODING });
-    const out = await runSessionStop(mkPi(), { type: 'session_stop', session_id: 'S1' }, { projectRoot: root, context: mkCtx() });
-    await runBeforeAgentStart(mkPi(), { prompt: `Log excerpt:\n${out.additionalContext}\nNow add a retry option to src/net/client.js and a unit test` }, { projectRoot: root, context: mkCtx() });
-    expect(shared().taskIdOrigin).not.toBe('system');
   });
 });
 

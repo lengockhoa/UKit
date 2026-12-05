@@ -20,7 +20,7 @@
 <!-- RULE: EXEC-02 -->
 - **No "done"/"applied"/"fixed" after Read/Grep/analysis alone** — needs concrete Edit/Write evidence this turn, plus verification when risky.
 <!-- RULE: EXEC-04 -->
-- **Every stop says why — no silent idle.** User-only-action stops open with `WAITING ON YOU: <command/action>` + one-shot wakeup (~20-30 min) when available; report errors verbatim. After terminal completion (verified release/task) never schedule a wakeup or `/loop` — the gate seals completed tasks.
+- **Every stop says why — no silent idle.** User-only-action stops open with `WAITING ON YOU: <command/action>` + one-shot wakeup (~20-30 min) when available; report errors verbatim. After terminal completion (verified release/task) never schedule a wakeup or `/loop`.
 
 ## Stall & Wait Reporting
 <!-- RULE: STALL-01 -->
@@ -34,7 +34,7 @@
 <!-- RULES: LONG-01 LONG-02 -->
 - Context tiers (UKit-owned, model-independent): <100k best · 100-150k OK (prefer delegating broad reads, short replies) · 150-200k mandatory: stay under 200k — **LAND one thing** (edit + verify, ≤3 tool calls), **DEFER** the rest to `docs/STATUS.md` or bounded `docs/AI_HANDOFF/` tasks, **DELEGATE** broad work to subagents, start nothing new inline · 200-250k over the line: persist now · ≥250k STOP new work, persist state to disk only. Compaction is always automatic (host auto-compacts at ~150-180k, UKit restores work after) — never end the turn just to ask the user for `/compact`.
 - After compact/handoff: continue from persisted disk state — never reread pre-compact context; delegate broadly, keep replies short.
-- A run ends only on completion evidence, a genuine blocker, or a user-only action — every stop names its reason. Substantial multi-step goals (milestones, background jobs, releases) keep a durable plan: `ukit mission plan` (canonical mission events in the runtime state, outside release inputs; small/read-only tasks never create one). Persist transitions (milestone, job start/end with host id, candidate, evidence, intent→receipt for commit/tag/publish, release + post-publish ref, blocker + prerequisite); on resume run `plan reconcile` before any side effect — never republish, replay an unreceipted mutation or start a duplicate worker. An intermediate release never completes the parent; when the host stops with work left the plan reads SUSPENDED, not running.
+- Ending a turn is always allowed and never certifies completion; while work is authorized and unblocked, the executor runs the next eligible step before yielding — every stop names its reason (done with evidence, blocker, user-only action, owner STOP, or waiting on an owned job). Substantial multi-step goals (milestones, background jobs, releases) keep a durable plan: `ukit mission plan` (canonical mission events in the runtime state, outside release inputs; small/read-only tasks never create one). Persist transitions (milestone, job start/end with host id, candidate, evidence, intent→receipt for commit/tag/publish, release + post-publish ref, blocker + prerequisite); on resume run `plan reconcile` before any side effect — never republish, replay an unreceipted mutation or start a duplicate worker. An intermediate release never completes the parent; a turn ending leaves the parent goal open with its next action preserved, never marked complete or failed for lack of proof.
 - Codex has no hooks: run `ukit mission capture "<prompt>"` on each new user request and `ukit mission restore` at session start or after a context reset.
 
 ## Index-First Loop
@@ -120,7 +120,7 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 
 ## Unattended Completion Loop
 <!-- RULE: UNATTENDED-01 -->
-- `orchestration.permissionMode: unattended` = no human in the loop — UNDERSTAND → PLAN → IMPLEMENT → VERIFY → FIX → REVERIFY → COMPLETE. A turn ends only on COMPLETE evidence, a real external blocker, or a deny.
+- `orchestration.permissionMode: unattended` = no human in the loop — UNDERSTAND → PLAN → IMPLEMENT → VERIFY → FIX → REVERIFY → COMPLETE. Progress runs through the executor (next eligible step after each completed one); UKit never blocks a turn from ending.
 - UKit workflow phases are not host permissions: host permission mode remains user-owned (including Bypass, Default/Ask and Plan). PLAN is not a request to enter host Plan Mode; planning/review/handoff must not switch modes unless the user explicitly requests that transition. Respect host approval and managed policy; never restore an older mode over a newer user choice; subagent mode must not change the parent or another session.
 <!-- RULE: UNATTENDED-02 -->
 - `maxAttemptsPerFailure: 2`, `maxRecoveryStrategies: 2` distinct fix strategies before reassessing — retry the same edit, then fix the cause differently; never loop one strategy.
@@ -159,7 +159,7 @@ DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skil
 
 ## Handoff Fullstack Rules
 <!-- RULE: HAND-02 -->
-- `docs/AI_HANDOFF/RUN.md` là run cursor có thẩm quyền; `Phase:` ≠ `done`/`blocked` = run còn sống — Stop gate từ chối stop, trả về `Next:`. Chỉ `HANDOFF FULLSTACK COMPLETE`/`BLOCKED` kết thúc run — recap/checkpoint không phải completion; resume chỉ tiếp tục frozen scope khi `Paused: no` và session thuộc ownership (resume marker hoặc `/ukit:handoff-fullstack` tường minh), không tự inject ở startup/clear mới. Kết thúc cycle: docs sync → archive completed-only `ARCHIVE/cycle-NN/` → `Phase: done`; `handoff-clear` khi còn việc mở đặt `Paused: yes` (giữ phase/scope/recovery, không mint completion, không xóa cursor). Full rules: `docs/AI_HANDOFF/RULES.md`. Trước khi stop: reconcile task/AC/findings/jobs/independent work/integration/release/consumer/pause/blocker; Stop gate chỉ là backstop. Turn wait ≠ run done; blocker chỉ release khi không còn READY independent work.
+- `docs/AI_HANDOFF/RUN.md` là run cursor có thẩm quyền; `Phase:` ≠ `done`/`blocked` = run còn sống — tiếp tục bước `Next:` trong executor (UKit không chặn Stop; kết thúc lượt không phải hoàn thành). Chỉ `HANDOFF FULLSTACK COMPLETE`/`BLOCKED` kết thúc run — recap/checkpoint không phải completion; resume chỉ tiếp tục frozen scope khi `Paused: no` và session thuộc ownership (resume marker hoặc `/ukit:handoff-fullstack` tường minh), không tự inject ở startup/clear mới. Kết thúc cycle: docs sync → archive completed-only `ARCHIVE/cycle-NN/` → `Phase: done`; `handoff-clear` khi còn việc mở đặt `Paused: yes` (giữ phase/scope/recovery, không mint completion, không xóa cursor). Full rules: `docs/AI_HANDOFF/RULES.md`. Trước khi stop: reconcile task/AC/findings/jobs/independent work/integration/release/consumer/pause/blocker. Turn wait ≠ run done; blocker chỉ release khi không còn READY independent work.
 
 ## Handoff Planning Gates
 <!-- RULE: HAND-03 -->

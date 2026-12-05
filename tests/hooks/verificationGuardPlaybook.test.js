@@ -9,7 +9,6 @@ import { copyModuleClosureSync } from '../../scripts/install/module-dependency-c
 
 // stop-coordinator is imported lazily at module top so the recipe-consult path
 // (C85 TASK-014) is exercised through the real evaluator export.
-const { evaluateCompletionPolicy } = await import('../../template_project/.claude/ukit/runtime/stop-coordinator.mjs');
 // C84 TASK-008 (BL-010):
 //  - case 3: each of the six listed escalation triggers (multi-screen, public
 //    API, persistent data, auth, complex state, hard-to-reverse) escalates OFF
@@ -338,94 +337,6 @@ function seedStagedGitRepo(root) {
   execFileSync('git', ['add', '-A'], { cwd: root, stdio: 'ignore' });
   execFileSync('git', ['commit', '-m', 'base'], { cwd: root, stdio: 'ignore' });
 }
-
-async function runGate(root, ledger) {
-  await fs.writeFile(
-    path.join(root, '.ukit', 'storage', 'cache', 'exec-ledger', 'default.json'),
-    JSON.stringify({ sessionKey: 'default', promptKey: RECIPE_PROMPT_KEY, ...ledger }),
-  );
-  return evaluateCompletionPolicy({
-    projectRoot: root,
-    rawInput: JSON.stringify({ session_id: 'default' }),
-    budgetMs: 20000,
-  });
-}
-
-describe('verification-map recipes at the stop gate (cases 2 + 3)', () => {
-  it('case 2 (falsifying bar): unverified UI change is BLOCKED naming the render/IO receipt', async () => {
-    await stageRecipeProject(tmpDir);
-    await writeRecipeState(tmpDir);
-    seedStagedGitRepo(tmpDir);
-    // Deliberately unverified: a new UI file, a green write, zero receipts.
-    await writeFile(tmpDir, 'src/components/SettingsPanel.jsx', 'export function SettingsPanel() {}\n');
-
-    const result = await runGate(tmpDir, {
-      writeAttempted: true, writeSucceeded: true,
-      verificationAttempted: true, verificationSucceeded: true, targetedVerificationSucceeded: true,
-    });
-
-    expect(result.kind).toBe('block');
-    // The ONLY missing evidence is the recipe receipt class — the generic
-    // verification contract is already satisfied, isolating the recipe.
-    expect(result.reason).toContain('render-observation|io-case');
-    expect(result.reason).not.toContain('verification-evidence');
-    // The recipe consult stamped the resolved recipe + class onto the route
-    // state the evaluator child re-read — same artifact the resume lane sees.
-    const stamped = JSON.parse(await fs.readFile(
-      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
-    expect(stamped.routeSummary.verificationRecipe.artifactClass).toBe('ui');
-    expect(stamped.routeSummary.verificationRecipe.evidenceRequired)
-      .toEqual(['render-observation|io-case']);
-
-    // Attesting the render receipt releases the gate on the next stop.
-    const released = await runGate(tmpDir, {
-      writeAttempted: true,
-      writeSucceeded: true,
-      verificationAttempted: true,
-      verificationSucceeded: true,
-      targetedVerificationSucceeded: true,
-      receipts: [{
-        ts: Date.now(), kind: 'verification', success: true,
-        command: 'node scripts/render-panel.mjs',
-        evidence: { class: 'render-observation', surface: 'node scripts/render-panel.mjs' },
-      }],
-    });
-    expect(released.kind).not.toBe('block');
-  });
-
-  it('case 3: docs-only change is NOT blocked for missing tests', async () => {
-    await stageRecipeProject(tmpDir);
-    await writeRecipeState(tmpDir);
-    seedStagedGitRepo(tmpDir);
-    await writeFile(tmpDir, 'docs/GUIDE.md', '# guide\n');
-
-    const result = await runGate(tmpDir, {
-      writeAttempted: true, writeSucceeded: true,
-      verificationAttempted: true, verificationSucceeded: true, targetedVerificationSucceeded: true,
-    });
-
-    // The docs recipe demands no verification receipt — the satisfied write
-    // contract releases the stop. Kind 'complete' is the silent-success shape.
-    expect(result.kind).toBe('complete');
-  });
-
-  it('case 5: unclassifiable diff keeps pre-map gate behavior (no recipe stamped)', async () => {
-    await stageRecipeProject(tmpDir);
-    await writeRecipeState(tmpDir);
-    seedStagedGitRepo(tmpDir);
-    await writeFile(tmpDir, 'src/index/plain.js', 'export const x = 1;\n');
-
-    const result = await runGate(tmpDir, {
-      writeAttempted: true, writeSucceeded: true,
-      verificationAttempted: true, verificationSucceeded: true, targetedVerificationSucceeded: true,
-    });
-
-    expect(result.kind).toBe('complete');
-    const stamped = JSON.parse(await fs.readFile(
-      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
-    expect(stamped.routeSummary.verificationRecipe ?? null).toBeNull();
-  });
-});
 
 describe('verification-guard recipe-evidence findings (cases 2 + 5 guard side)', () => {
   function runGuard(root) {

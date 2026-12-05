@@ -34,12 +34,6 @@ const MAX_RECEIPTS = 24;
 const MAX_LEDGER_OUTCOMES = 16;
 const MAX_SOURCE_FILES = 16;
 const MAX_CONTINUATIONS = 6;
-// A malformed stdin payload crashes `--evaluate-stop` before a route/session can be read, so
-// the only identity available is the project root. Count consecutive crashes there and, once
-// this bounded budget is exhausted, release LOUD (naming the crash + `ukit install`) instead of
-// blocking forever on a corrupt hook input. A successful evaluate resets the count. Mirrors
-// MAX_CONTINUATIONS style — a hard-coded module const, deliberately not a config knob.
-const MAX_GATE_CRASHES = 3;
 // Two adjacent identical failed verifications (no edit attempt between them) are a loop;
 // vibecode routes — which bypass the cap and every reentrant valve — additionally get a
 // cumulative escape after the same verification failed this many times across edits.
@@ -127,16 +121,6 @@ function ledgerPath(projectRoot, payload = {}) {
   );
 }
 
-function crashCounterPath(projectRoot) {
-  return path.join(
-    projectRoot,
-    '.ukit',
-    'storage',
-    'cache',
-    'exec-ledger',
-    'gate-crash-counter.json',
-  );
-}
 
 // --- exec-ledger dir bound (BUG-C21-11, FR-006) -------------------------------
 // One ledger file per session identity plus journals/quarantines used to
@@ -599,113 +583,6 @@ export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.
   };
   await writeJsonAtomic(resumeIntentPath(projectRoot, sessionId), intent);
   return intent;
-}
-
-// ─── Gate-continuation provenance ───────────────────────────────────────────
-// When the Stop gate blocks, the harness re-injects the block reason as the next
-// prompt (omp emits it as an agent-attributed `session-stop-continuation`). That
-// text is the gate's OWN voice, not a user order. Reproducible defect shape when
-// such a prompt is routed as a new task: a fresh taskInstanceId is minted, a
-// contract is re-derived from the gate's own wording, and the gate text is
-// stamped as the explicit user prompt — evidence recorded under the original
-// task then fails ownership and the gate can loop on its own feedback.
-//
-// Provenance is NOT content-based: the shape check below only recognizes our own
-// envelope. Trust comes from (a) the host declaring POSITIVE system provenance
-// (ukit_prompt_origin=system — a marker may then be consumed on an exact
-// session+task+reason-hash match within TTL) or (b) native adapter provenance
-// (ukit_harness=omp + origin=system), which resumes with or without a marker.
-// A marker is a CORRELATION binding, never proof of the speaker: without positive
-// provenance the prompt is conservatively treated as the user's own, so a real
-// user paste of the gate text stays a genuine fresh request even with a live
-// marker, and a user-declared origin never consumes a marker at all.
-export const GATE_CONTINUATION_TTL_MS = 30 * 60 * 1000;
-const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
-// The exact diagnostics tail evaluateCompletion appends to every gate reason. The
-// observed=/unmet=/cover= fields are optional in the shape so gate text emitted by an
-// older runtime (bare accepted-count/rejected tail) still binds.
-const GATE_CONTINUATION_DIAGNOSTICS = /\s\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]*(?:\sobserved=[^\]\s]*)?(?:\sunmet=[^\]\s]*)?(?:\scover=\d+\/\d+)?\]\s*$/;
-const GATE_CONTINUATION_MAX_CHARS = 2000;
-
-export function isCompletionGateContinuationText(text) {
-  const value = String(text ?? '').trim();
-  if (!value || value.length > GATE_CONTINUATION_MAX_CHARS) return false;
-  return GATE_CONTINUATION_PREFIX.test(value) && GATE_CONTINUATION_DIAGNOSTICS.test(value);
-}
-
-export function completionContinuationTaskId(text) {
-  if (!isCompletionGateContinuationText(text)) return null;
-  // Anchor on the trailing diagnostics block: an earlier `[task=x contract=y]` inside the reason text is not the gate's own tag.
-  return String(text).trim().match(/\[task=([^\]\s]+) contract=\S+ accepted-count=\d+[^\]]*\]\s*$/)?.[1] || null;
-}
-
-// Binds a marker to the EXACT reason text the gate emitted (hash only — the
-// marker record never carries prompt text). Prevents a different gate-shaped
-// message about the same task from being mistaken for our own continuation.
-export function completionContinuationReasonHash(text) {
-  return crypto.createHash('sha256').update(String(text ?? '').trim(), 'utf8').digest('hex');
-}
-
-function completionContinuationPath(projectRoot) {
-  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'completion-continuation.json');
-}
-
-// Bounded ring (newest first): session, task id, contract kind and reason hash
-// only — never prompt text. Fail-closed: no task id or no reason text, no
-// marker. Advisory: a failed write degrades to today's behavior (the envelope
-// is then just an unbound user turn), never breaks the gate. Read-modify-write
-// runs under the ledger lock so concurrent recorders/takers serialize —
-// unlocked, two takes could both "win" and parallel records could clobber the
-// ring down to a single entry. A lock failure is conservative on both sides:
-// record nothing, resume nothing.
-export async function recordPendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, contract, reason }, { now = Date.now() } = {}) {
-  if (!taskInstanceId || !String(reason ?? '').trim()) return null;
-  const file = completionContinuationPath(projectRoot);
-  try {
-    const outcome = await withLedgerLock(file, {}, async () => {
-      const store = await readJson(file, {}) || {};
-      const entries = Array.isArray(store.entries) ? store.entries : [];
-      const next = [
-        { sessionId: sessionId == null ? null : String(sessionId), taskInstanceId: String(taskInstanceId), contract: contract == null ? null : String(contract), reasonHash: completionContinuationReasonHash(reason), ts: now },
-        ...entries.filter((entry) => entry?.taskInstanceId !== taskInstanceId),
-      ].slice(0, 4);
-      await writeJsonAtomic(file, { entries: next });
-      return next[0];
-    });
-    return outcome?.ok === true ? outcome.value ?? null : null;
-  } catch {
-    return null;
-  }
-}
-
-// Exact-bound take: the envelope's own task id AND the consuming session AND
-// the reason hash must all match a fresh marker, otherwise nothing is returned
-// and nothing is consumed (an unbound or re-worded quote of the gate text stays
-// a genuine user turn). A call without the reason hash never consumes. The
-// matched entry is removed under the same lock that read it, so of N concurrent
-// takers exactly one wins.
-export async function takePendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, reasonHash }, { now = Date.now(), consume = true } = {}) {
-  if (!taskInstanceId || !reasonHash) return null;
-  const file = completionContinuationPath(projectRoot);
-  try {
-    const outcome = await withLedgerLock(file, {}, async () => {
-      const store = await readJson(file, {}) || {};
-      const entries = Array.isArray(store.entries) ? store.entries : [];
-      const index = entries.findIndex((entry) => entry?.taskInstanceId === String(taskInstanceId)
-        && (entry.sessionId ?? null) === (sessionId == null ? null : String(sessionId))
-        && typeof entry.reasonHash === 'string' && entry.reasonHash === String(reasonHash)
-        && Number.isFinite(entry.ts) && now - entry.ts <= GATE_CONTINUATION_TTL_MS);
-      if (index < 0) return null;
-      if (consume) {
-        const next = entries.filter((_, i) => i !== index);
-        await writeJsonAtomic(file, { entries: next });
-      }
-      return entries[index];
-    });
-    return outcome?.ok === true ? outcome.value ?? null : null;
-  } catch {
-    return null;
-  }
 }
 
 function explicitError(payload = {}) {
@@ -1180,7 +1057,23 @@ function printedRunnerStatus(command, toolResponse) {
   let stage;
   if (bashIdx !== undefined) stage = Number(bashIdx);
   else if (zshIdx !== undefined) stage = Number(zshIdx) - 1;
-  else if (ref === '$?' || ref === '${?}') stage = start === end ? 0 : -1;
+  else if ((ref === '$?' || ref === '${?}') && start === end) stage = 0;
+  else if (ref === '$?' || ref === '${?}') {
+    // D1: `set -o pipefail; runner | tail; echo EXIT=$?` — with pipefail ENABLED before the pipe, `$?` is
+    // non-zero whenever the runner fails, so it carries the runner's status. Accept only when the whole
+    // prefix + pipeline is itself unmasked (maskedVerificationStage honours the pipefail state).
+    const runners = [];
+    for (let i = start; i <= end; i += 1) if (isVerificationCommand(units[i].text)) runners.push(i);
+    if (runners.length !== 1) return null;
+    const pipeline = [...units.slice(0, end).map((u) => `${u.text} ${u.separator}`), units[end].text].join(' ');
+    if (maskedVerificationStage(pipeline) !== null) return null;
+    stage = runners[0] - start;
+    const lines = bashStdoutText(toolResponse).replace(/\s+$/, '').split(/\r?\n/);
+    const last = lines[lines.length - 1] ?? '';
+    if (!last.startsWith(before) || !last.endsWith(after)) return null;
+    const digits = last.slice(before.length, last.length - after.length);
+    return /^\d{1,3}$/.test(digits) ? Number(digits) : null;
+  }
   if (!(stage >= 0) || start + stage > end) return null;
   const runner = units[start + stage];
   if (!isVerificationCommand(runner.text)) return null;
@@ -1496,20 +1389,9 @@ const VERDICT_KINDS = new Set(['live-verified', 'test-verified', 'check-only', '
 const VERDICT_SATISFYING_KINDS = new Set(['test-verified', 'live-verified']);
 const MAX_VERDICT_HISTORY = 8;
 
-// One `--evaluate-stop` run asks git the same read-only questions many times (HEAD up to 8x, the content
-// fingerprint up to 4x at 4 spawns each: ~31 spawns per stop). Under load that alone exceeded the
-// coordinator's evaluator budget, and the stop was reported as an evaluator failure (telemetry: 205+ blocks,
-// rising monthly). The memo exists ONLY inside one evaluate-stop process (enabled by runEvaluateStop), which
-// never mutates the work tree: same question, same instant, same answer. Receipt capture and every other
-// entry point stay unmemoized. A null (git failure) is memoized too: it stays fail-closed.
-let gitMemo = null;
-function memoGit(key, compute) {
-  if (!gitMemo) return compute();
-  if (gitMemo.has(key)) return gitMemo.get(key);
-  const value = compute();
-  gitMemo.set(key, value);
-  return value;
-}
+// The per-process git memo existed only for the retired `--evaluate-stop` evaluator; every entry point
+// now asks git directly (the wrappers stay so call sites keep one name per question).
+function memoGit(_key, compute) { return compute(); }
 function gitOutput(args, cwd) { return memoGit(`out\0${cwd}\0${args.join('\0')}`, () => gitOutputRaw(args, cwd)); }
 function gitOutputRaw(args, cwd) {
   try {
@@ -2109,6 +1991,16 @@ function bankEvidence(ledger, field, target) {
   return { ...bank, [key]: true };
 }
 
+// Newest operation-proof sequence in the ledger (mutation/state proofs); part of the evaluation state fingerprint.
+function operationSeq(ledger) {
+  let max = 0;
+  for (const [key, entry] of Object.entries(ledger?.operationBank || {})) {
+    if (key === 'seenToolUseIds' || key === 'overflow') continue;
+    for (const proof of [entry?.mutation, entry?.state]) if (Number.isSafeInteger(proof?.sequence)) max = Math.max(max, proof.sequence);
+  }
+  return max;
+}
+
 function progressDigest(ledger = {}) {
   return crypto.createHash('sha256')
     .update(JSON.stringify({
@@ -2214,7 +2106,6 @@ function carriedEvidenceLedger(fresh, current) {
     // Round 5: the delegated-run state is request-scoped like the floor (this carry is
     // reached only for the SAME taskInstanceId / promptKey — never across tasks).
     playbookRun: current.playbookRun || fresh.playbookRun || null,
-    delegationViolations: current.delegationViolations || fresh.delegationViolations || null,
     verificationFailureCounts: current.verificationFailureCounts || {},
     blocker: current.blocker || null,
     // Journal bookkeeping belongs to the file, not the request: the dedupe memory must
@@ -2372,7 +2263,7 @@ function applyWaitReleased(ledger, event) {
   const prior = Array.isArray(ledger.waitReleasedFor) ? ledger.waitReleasedFor : [];
   return prior.includes(id) ? ledger : { ...ledger, waitReleasedFor: [...prior, id].slice(-MAX_WAIT_RELEASES), updatedAt: Date.now() };
 }
-const RECEIPT_KINDS = new Set(['source', 'state', 'write', 'verification', 'playbook-finding', 'workspace', 'operation', 'handback', 'review', 'delegation-violation']);
+const RECEIPT_KINDS = new Set(['source', 'state', 'write', 'verification', 'playbook-finding', 'workspace', 'operation', 'handback', 'review']);
 
 function journalPathFor(target) {
   return `${target}.journal`;
@@ -2498,7 +2389,7 @@ async function bumpContinuationSidecar(target, event, { signal, deadlineMs } = {
 
 // Receipts that carry task-owned semantics: they must belong to the live task or be
 // rejected (operation proof; Round 5 worker handbacks and review decisions).
-const TASK_OWNED_RECEIPT_KINDS = new Set(['operation', 'handback', 'review', 'delegation-violation']);
+const TASK_OWNED_RECEIPT_KINDS = new Set(['operation', 'handback', 'review']);
 
 // Bounded content digest of a file a worker wrote (change fingerprint input). Null on any
 // read failure or a file over the cap — a missing digest only weakens, never fabricates.
@@ -3253,25 +3144,6 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
 function applyReceiptCore(ledger, receipt, { vibecode = false, projectRoot } = {}) {
   if (!receipt || typeof receipt !== 'object' || !RECEIPT_KINDS.has(receipt.kind)) return null;
   const next = { ...ledger, receiptSequence: Number(ledger.receiptSequence || 0) + 1 };
-  if (receipt.kind === 'delegation-violation') {
-    // delegation-gate.mjs refused a main-thread source write while delegation is required and not
-    // performed. Counted per task ledger (a new task starts from a fresh ledger); the limit-th one
-    // mints the visible sticky blocker the Stop gate ends the run on. Never enters the receipt
-    // window and never clears or replaces an existing blocker.
-    const count = Number(ledger.delegationViolations?.count || 0) + 1;
-    const blocked = count >= playbookExecution.DELEGATION_VIOLATION_LIMIT;
-    next.delegationViolations = { count, blocked, lastTs: receipt.ts ?? Date.now(), lastTarget: receipt.target ?? null };
-    if (blocked && !next.blocker) {
-      next.blocker = {
-        kind: 'delegation-required',
-        visible: true,
-        detail: `the feature-implementation Playbook requires the coding to be delegated to the Tier 2 worker, but the orchestrator tried to write source ${count} times without dispatching one (delegation-required-not-performed) — dispatch the worker via the Agent tool or report this blocker.`,
-        ts: Date.now(),
-      };
-    }
-    next.updatedAt = Date.now();
-    return { ledger: next, value: null };
-  }
   if (receipt.kind === 'operation') receipt = { ...receipt, sequence: next.receiptSequence };
   if (receipt.kind === 'operation' && receipt.success === true && receipt.operation?.scope) next.stateObserved = true;
   if (receipt.kind === 'operation' && receipt.success === true && receipt.operation?.scope) next.stateProof = foldStateProof(next.stateProof, { role: receipt.toolName === 'CronDelete' ? 'stop' : 'observe', terminal: false, targets: receipt.operation?.target ? [String(receipt.operation.target).toLowerCase()] : [] }, next.receiptSequence);
@@ -4317,7 +4189,7 @@ function requiredEvidence(state = {}) {
     required.push(operationOnly ? 'operation-verification' : 'verification-evidence');
   }
   // TASK-C85-014 (BL-014): a resolved verification-map recipe rides the route
-  // summary (stamped by stop-coordinator's recipe consult). Its
+  // summary (stamped by the route's recipe consult). Its
   // evidenceRequired[] classes join the required set verbatim — a `|` token
   // is an anyOf list satisfied by ANY alternative receipt class. Absent or
   // malformed recipe data adds nothing: the gate stays exactly as before.
@@ -5487,7 +5359,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     return { continue: false, notify: false, complete: false, outcome: 'handback', gateRelease: 'handback-delivered',
       missingEvidence: [], unmetEvidence: missingEvidence, stateFingerprint, handbackKey };
   }
-  // Publication recovery keeps its own owned-receipt progress breaker (runEvaluateStop), with its own wording.
+  // Publication recovery keeps its own owned-receipt progress breaker, with its own wording.
   if (!vibecode && sameState(effectiveLedger?.lastBlockState) && !missingEvidence.includes('release-publication')) {
     return handback('no-progress-handback', 'continuation cannot progress — no new receipt, evidence, operation proof or file change since the previous block.', pendingBackgroundJob(effectiveLedger));
   }
@@ -5635,7 +5507,6 @@ export function evaluateFeatureAcceptance({ state = {}, ledger = {}, cwd, review
     verdictCurrent,
     reviewDecision: reviewDecision ?? context.run?.reviewDecision ?? null,
     delegationRequired: context.routeSummary.tierLane?.delegationRequired === true,
-    delegationBlocked: context.owned?.delegationViolations?.blocked === true,
     host: context.host,
     contractEvidence: contractEvidenceStatus(state, context.owned, cwd),
   });
@@ -5788,172 +5659,11 @@ export function evaluateCompletion(args = {}) {
   return result;
 }
 
-export async function incrementContinuation(projectRoot, payload = {}, ledger = null, requestKey = null, promptKey = null, { signal, deadlineMs, stateFp, taskKey, opOnly } = {}) {
-  // Locked (and fail-closed) via recordLedgerEvent: parallel subagents firing Stop hooks
-  // share one ledger file, and a stale-snapshot rewrite would reset each other's
-  // continuationCount. An expired lock wait journals the increment instead of running
-  // the read-modify-write unlocked.
-  return recordLedgerEvent(
-    { type: 'continuation', requestKey, promptKey, ...(stateFp && taskKey ? { stateFp, taskKey, opOnly: opOnly === true } : {}) },
-    { projectRoot, payload, fallbackLedger: ledger, signal, deadlineMs },
-  );
-}
-
-export async function markNotified(projectRoot, payload = {}, ledger = null, { signal, deadlineMs, stateFp, taskKey } = {}) {
-  return recordLedgerEvent(
-    { type: 'notified', ...(stateFp && taskKey ? { stateFp, taskKey } : {}) },
-    { projectRoot, payload, fallbackLedger: ledger, signal, deadlineMs },
-  );
-}
-
-// Persist the single finite handback for a task state (idempotent: same task + fingerprint = same marker).
-export async function markHandback(projectRoot, payload = {}, result = {}, { signal, deadlineMs } = {}) {
-  if (!result?.stateFingerprint || !result.handbackKey) return null;
-  return recordLedgerEvent(
-    { type: 'handback', stateFp: result.stateFingerprint, taskKey: result.handbackKey },
-    { projectRoot, payload, signal, deadlineMs },
-  );
-}
-
-// Records the single WAIT release for a pending background job (bounds WAIT to one Stop per job).
-export async function noteWaitReleased(projectRoot, payload = {}, jobId, { signal, deadlineMs } = {}) {
-  return recordLedgerEvent({ type: 'wait-released', jobId }, { projectRoot, payload, signal, deadlineMs });
-}
-
-// omp's session_stop carries no stop_hook_active marker, so reentrancy must be detected from
-// the ledger itself: a stop whose recovery turn produced no new receipts is the reentrant
-// shape Claude Code flags natively. The fingerprint deliberately excludes continuation
-// bookkeeping fields (count/notified/updatedAt) so this call's own writes stay invisible to
-// the next comparison — only real receipts change it. The fingerprint is computed under the
-// lock at application time (see applyStopProgressToLedger).
-export async function noteStopProgress(projectRoot, payload = {}, { signal, deadlineMs } = {}) {
-  return recordLedgerEvent(
-    { type: 'stop-progress' },
-    { projectRoot, payload, signal, deadlineMs },
-  );
-}
-
 async function readStdin() {
   if (process.stdin.isTTY) return '';
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(String(chunk));
   return chunks.join('');
-}
-
-// Malformed hook input crashes the evaluate BEFORE any route/session can be read, so the only
-// stable identity is the project root. Count consecutive crashes there; past MAX_GATE_CRASHES,
-// release LOUD naming the crash and the remedy instead of blocking a corrupt hook forever. A
-// successful evaluate resets the count.
-//
-// F-3: the counter exists to break the infinite bounce — so losing the count must
-// never BECOME the infinite bounce. When the counter write fails, fail OPEN (loud
-// release) instead of emitting an unconditional block that can never reach the cap.
-async function handleEvaluateCrash(projectRoot, error) {
-  const detail = `malformed hook input crashed the completion gate (${error?.message || error})`;
-  const blockReason = () => `${detail}. This is the UKit completion gate, not the task — re-send the task in a new message so the hook payload is regenerated.`;
-  const loudRelease = (message) => {
-    process.stderr.write(`[ukit-completion] ${message}\n`);
-    process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
-  };
-  let count = 0;
-  try {
-    const current = await readJson(crashCounterPath(projectRoot), null);
-    count = Number(current?.count) || 0;
-  } catch {
-    count = 0;
-  }
-  const next = count + 1;
-  try {
-    await writeJsonAtomic(crashCounterPath(projectRoot), { count: next, updatedAt: Date.now() });
-  } catch (writeError) {
-    // Counter unwritable: the crash loop can no longer be bounded, so blocking again
-    // would bounce this stop forever. Release loudly — never silently.
-    loudRelease(
-      `UKit completion gate: ${detail}. The crash counter could not be persisted `
-      + `(${writeError?.message || writeError}), so the gate cannot bound repeated crashes and is `
-      + 'releasing loudly instead of blocking forever. Run: ukit install to refresh the runtime, '
-      + 'then re-send the task in a new message.',
-    );
-    return;
-  }
-  if (next >= MAX_GATE_CRASHES) {
-    loudRelease(
-      `UKit completion gate: ${detail}. This recurred ${next} times and cannot be bounded, so the stop is releasing loudly instead of blocking again. The hook payload is corrupt — run: ukit install to refresh the runtime, then re-send the task in a new message.`,
-    );
-    return;
-  }
-  process.stdout.write(`${JSON.stringify({ decision: 'block', reason: blockReason() })}\n`);
-}
-
-async function resetGateCrashCounter(projectRoot) {
-  // Only touch disk when a crash was actually counted — a clean stop on a healthy project
-  // must not create/rewrite a crash-counter file.
-  try {
-    await fs.access(crashCounterPath(projectRoot));
-  } catch {
-    return;
-  }
-  try {
-    await writeJsonAtomic(crashCounterPath(projectRoot), { count: 0, updatedAt: Date.now() });
-  } catch {
-    // Best-effort: an unwritable counter only means the next crash blocks again, which is safe.
-  }
-}
-
-// Sealed completion: when a Stop evaluates COMPLETE from the ledger's trusted receipts, the task instance
-// is sealed with the verified content fingerprint. A later Stop for the SAME task instance (a
-// post-release check, a continuation, a task id re-adopted via "continue" after a status turn) is accepted
-// without re-demanding write/test/operation debt - until the verified content really changes. The seal
-// is keyed by taskInstanceId, so a different task never inherits it, and it is only ever minted from a
-// complete evaluation, never from agent prose.
-const SEAL_MAX = 8;
-function sealPath(projectRoot, payload) {
-  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'exec-ledger-seals', `${sessionIdentity(payload)}.json`);
-}
-
-async function readSeal(projectRoot, payload, taskInstanceId) {
-  if (!taskInstanceId) return null;
-  const seals = await readJson(sealPath(projectRoot, payload), {});
-  const seal = seals?.[taskInstanceId];
-  return seal && typeof seal === 'object' ? seal : null;
-}
-
-// Operation freshness of a seal: the newest operation-proof sequence at seal time. After it, any NEW mutation
-// attempt, any failed state observation, or a remote observation whose sha is no longer HEAD voids the seal
-// (successful unrelated observations do not). Content fingerprint alone cannot see remote/mutation changes.
-function operationSeq(ledger) {
-  let max = 0;
-  for (const [key, entry] of Object.entries(ledger?.operationBank || {})) {
-    if (key === 'seenToolUseIds' || key === 'overflow') continue;
-    for (const proof of [entry?.mutation, entry?.state]) if (Number.isSafeInteger(proof?.sequence)) max = Math.max(max, proof.sequence);
-  }
-  return max;
-}
-function sealOperationsFresh(seal, ledger, projectRoot) {
-  const since = Number.isSafeInteger(seal?.opSeq) ? seal.opSeq : 0;
-  const head = gitOutput(['rev-parse', 'HEAD'], projectRoot);
-  for (const [key, entry] of Object.entries(ledger?.operationBank || {})) {
-    if (key === 'seenToolUseIds' || key === 'overflow') continue;
-    if (entry?.mutation?.sequence > since) return false;
-    const st = entry?.state;
-    if (!st) continue;
-    if (st.sequence > since && st.success !== true) return false;
-    if (st.operation?.remoteSync && st.operation.remoteSync.sha !== head) return false;
-  }
-  return !ledger?.operationBank?.overflow;
-}
-
-async function writeSeal(projectRoot, payload, state, result, ledger) {
-  const taskInstanceId = state?.taskInstanceId;
-  const contentFp = contentFingerprint(projectRoot);
-  if (!taskInstanceId || !contentFp || result.complete !== true) return;
-  if (!(requiredEvidence(state).length > 0)) return;
-  const file = sealPath(projectRoot, payload);
-  const seals = await readJson(file, {}) || {};
-  seals[taskInstanceId] = { contentFp, headSha: gitOutput(['rev-parse', 'HEAD'], projectRoot), opSeq: operationSeq(ledger), ts: Date.now() };
-  const keep = Object.entries(seals).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, SEAL_MAX);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await writeJsonAtomic(file, Object.fromEntries(keep));
 }
 
 const RECONCILE_MODES = ['tiny-fix', 'local-fix', 'local-build', 'find-cause', 'shared-edit', 'map-impact', 'review-release'];
@@ -6001,248 +5711,10 @@ export async function reconcileStaleContract(projectRoot, state) {
   } catch { return state; }
 }
 
-// One advisory line per task for a semantic-contract invariant violation (marker under the seal cache dir).
-async function takeInvariantAdvisory(projectRoot, payload, state, diagnostic) {
-  const id = state?.taskInstanceId || 'unknown';
-  const file = path.join(path.dirname(sealPath(projectRoot, payload)), `invariant-advisory-${sessionIdentity(payload)}.json`);
-  const seen = await readJson(file, {}) || {};
-  try { process.stderr.write(`[ukit-completion] semantic contract invariant diagnostic (self-healed, stored contract kept): ${JSON.stringify(diagnostic)}\n`); } catch { /* advisory */ }
-  if (seen[id]) return null;
-  seen[id] = Date.now();
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await writeJsonAtomic(file, Object.fromEntries(Object.entries(seen).sort((x, y) => y[1] - x[1]).slice(0, SEAL_MAX)));
-  return 'UKit note: internal semantic-contract check disagreed; continuing with the task\'s stored contract (no obligations dropped).';
-}
-
-// The playbook note is advisory telemetry: show it at most once per task (marker beside the seal cache).
-async function takePlaybookNoteOnce(projectRoot, payload, state) {
-  const id = state?.taskInstanceId || state?.requestKey || 'unknown';
-  const file = path.join(path.dirname(sealPath(projectRoot, payload)), `playbook-note-${sessionIdentity(payload)}.json`);
-  const seen = await readJson(file, {}) || {};
-  if (seen[id]) return false;
-  seen[id] = Date.now();
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await writeJsonAtomic(file, Object.fromEntries(Object.entries(seen).sort((x, y) => y[1] - x[1]).slice(0, SEAL_MAX)));
-  return true;
-}
-
-async function runEvaluateStop() {
-  const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  gitMemo = new Map();
-  let payload;
-  try {
-    payload = JSON.parse((await readStdin()) || '{}');
-  } catch (error) {
-    await handleEvaluateCrash(projectRoot, error);
-    return;
-  }
-  // A parse that reached here is a functioning evaluate — reset the crash budget so the next
-  // malformed payload starts blocking again.
-  await resetGateCrashCounter(projectRoot);
-
-  let state = await readRouteState(projectRoot, payload);
-  const ledger = await readExecutionLedger(projectRoot, payload) || {};
-  if (state?.routePublicationIncomplete) {
-    process.stdout.write(`${JSON.stringify({ decision: 'block', reason: 'UKit route publication incomplete: shared state and session route do not match; completion is unproven.' })}\n`);
-    return;
-  }
-
-  // A session ledger with activity proves this session was routed and accumulating evidence.
-  // If the route state is now missing or unreadable (router crashed/timed out before
-  // persisting it, or the session stamp was lost), the gate cannot evaluate completion — and
-  // ending silently there is indistinguishable from a mid-run stall. Surface the loss so the
-  // user sees WHY the run released. Sessions that were never routed (no ledger activity at
-  // all) stay silent: there is nothing to report (silent-success carve-out).
-  if (!state) {
-    state = await recoverRouteStateFromLedger(projectRoot, payload, ledger);
-  }
-  if (!state) {
-    const hasActivity = ledger.sourceSucceeded || ledger.writeAttempted
-      || ledger.verificationAttempted || (ledger.receipts || []).length > 0;
-    if (!hasActivity) return;
-    process.stdout.write(`${JSON.stringify({
-      systemMessage: 'UKit completion gate: route state for this session was lost before the stop was evaluated (router did not persist it), so unfinished work could not be verified. Send the task again in a new message to re-route and finish it.',
-    })}\n`);
-    return;
-  }
-
-  const phase = await resolveStopPhase(payload?.transcript_path);
-  // The router only re-runs on prompt submit and Edit/Write, so a read-only / Bash-only task
-  // never heals a contract classified by an older classifier. Reconcile it from the task's own
-  // prompt at the gate boundary (in memory; the stored route state is left untouched).
-  const reconciled = await reconcileStaleContract(projectRoot, state);
-  // Invariant violation = internal nondeterminism (the router legitimately mutates the stored contract over a task),
-  // never a reason to trap the user: evaluate with the STORED contract (reconcile keeps it untouched, so accumulated
-  // obligations such as release-publication stay enforced), keep the diagnostic, and advise once per task.
-  let advisory = null;
-  if (reconciled.semanticDiagnostic?.status === 'invariant-violation') {
-    try { advisory = await takeInvariantAdvisory(projectRoot, payload, state, reconciled.semanticDiagnostic); } catch { advisory = null; }
-  }
-  const emit = (obj) => process.stdout.write(`${JSON.stringify(advisory && !obj.systemMessage ? { ...obj, systemMessage: advisory } : obj)}\n`);
-  let result = evaluateCompletion({ state: reconciled, ledger, cwd: projectRoot, phase });
-  if (result.playbookAdvisory) {
-    let first = true;
-    try { first = await takePlaybookNoteOnce(projectRoot, payload, state); } catch { first = true; }
-    if (!first) { const { playbookAdvisory, ...rest } = result; result = rest; }
-  }
-  if (result.continue && result.missingEvidence?.includes('release-publication')) {
-    const progress = await noteStopProgress(projectRoot, payload);
-    if (progress?.value?.reentrant === true) {
-      result = { ...result, continue: false, notify: true, complete: false, outcome: 'blocked',
-        reason: `UKit publication recovery BLOCKED: no new owned receipts since the previous Stop. Missing ${result.missingEvidence.join(', ')}${hasNpmTarget(projectRoot) ? '' : ' (this project has no npm package target: the missing layer is a native deploy receipt plus a post-deploy verification, not an npm registry proof)'}. Do not repeat evidence requests or retry publication; report the unavailable authorization/prerequisite with task provenance. [task=${state?.taskInstanceId || 'unknown'}]` };
-    }
-  }
-  if (result.wait === true && result.waitingOn) {
-    try { await noteWaitReleased(projectRoot, payload, result.waitingOn); } catch { /* an unrecorded release only repeats one WAIT */ }
-  }
-  if (result.continue === true && !result.finalNotice) {
-    try {
-      const seal = await readSeal(projectRoot, payload, state?.taskInstanceId);
-      if (seal?.contentFp && contentFingerprint(projectRoot) === seal.contentFp && sealOperationsFresh(seal, ledger, projectRoot)) {
-        result = { continue: false, notify: false, complete: true, missingEvidence: [], gateRelease: 'sealed-complete' };
-      }
-    } catch { /* a seal read failure keeps the strict gate */ }
-  } else if (result.complete === true && (!result.gateRelease || result.gateRelease === 'native-operation-verified')) {
-    try { await writeSeal(projectRoot, payload, state, result, ledger); } catch { /* advisory */ }
-  }
-
-  // TASK-C85-019 fix C: a mutating-mode route released by a no-mutation valve
-  // while evidence is missing is the anomaly signal for misrouted advisory
-  // turns — measure it. One bounded gate-release row lands in decisions.tsv
-  // (mode + missing evidence + prompt hash, never prompt text), and
-  // UKIT_GATE_DEBUG=1 mirrors the same signal on stderr.
-  if (result.gateRelease) {
-    const gateMode = state?.routeSummary?.executionMode
-      || state?.routeSummary?.approachSelector?.executionMode
-      || 'unknown';
-    try {
-      await appendDecisionReceipt(projectRoot, {
-        kind: 'gate-release',
-        boundary: 'completion-gate',
-        stage: 'no-mutation',
-        outcomeClass: gateMode,
-        checkpoint: evidencePromptKey(state) ?? 'no-prompt-hash',
-        decisionKeys: Array.isArray(result.missingEvidence) ? result.missingEvidence : [],
-        agreement: 'released',
-        fallbackCode: result.gateRelease,
-      });
-    } catch { /* advisory */ }
-    if (process.env.UKIT_GATE_DEBUG === '1') {
-      process.stderr.write(
-        `[ukit-completion] gate-release mode=${gateMode} valve=${result.gateRelease} missing=${(result.missingEvidence || []).join(',') || 'none'} prompt=${evidencePromptKey(state) || 'none'}\n`,
-      );
-    }
-  }
-
-  // TASK-005 (FR-005): the completion evaluator's terminal verdict emits one
-  // `outcome.observed` record per evaluated stop. The verdict maps the gate's
-  // own decision shape — a still-blocked stop is BLOCKED, a capped/unfinished
-  // release FAILED, a notice-only or undecidable release INCONCLUSIVE, and a
-  // satisfied route VERIFIED. Fire-and-forget: awaited inside this child's
-  // own deadline so the record is durable before exit, but a failed emit
-  // never changes the decision below.
-  {
-    // continue → still blocked; satisfied → VERIFIED; an explicit inconclusive
-    // release (the bug-fix unreproducible path) → INCONCLUSIVE; a
-    // capped/missing-evidence release → FAILED; every other release is
-    // INCONCLUSIVE (a notice-only or undecidable end is an honest non-verdict).
-    const stopVerdict = result.continue === true ? 'BLOCKED'
-      : result.complete === true ? 'VERIFIED'
-      : result.inconclusive === true ? 'INCONCLUSIVE'
-      : result.capped === true || (Array.isArray(result.missingEvidence) && result.missingEvidence.length > 0) ? 'FAILED'
-      : 'INCONCLUSIVE';
-    try {
-      await emitTerminalOutcome({
-        projectRoot,
-        outcome: {
-          verdict: stopVerdict,
-          source: 'stop-evaluate',
-          routeId: state?.requestKey ?? ledger?.requestKey ?? null,
-          routeFingerprint: ledger?.routeFingerprint ?? state?.fingerprint ?? null,
-          ledgerKey: `sess-${sessionIdentity(payload)}`,
-          evidenceIds: [],
-          cost: { latencyMs: null, rounds: Number.isFinite(ledger?.continuationCount) ? ledger.continuationCount : null },
-          reviewActions: [],
-        },
-        payload,
-        harness: process.env.UKIT_HARNESS || null,
-        deadlineMs: 200,
-      });
-    } catch { /* advisory */ }
-  }
-
-  // A reentrant Stop (Claude Code re-fires Stop after this hook already blocked once) is
-  // gated exactly like any other Stop: while evidence is still missing it blocks again with
-  // the actionable reason instead of silently releasing the recovery turn. Loop termination
-  // is guaranteed elsewhere — non-vibecode routes end at the continuation cap (final-notice
-  // block -> capped visible release), and vibecode ends on the visible verification-loop
-  // blocker.
-  if (result.gateRelease === 'handback-delivered') {
-    // The one handback for this state was already shown: no message, but never a silent success either.
-    emit({ outcome: 'blocked', complete: false, gateRelease: 'handback-delivered' });
-    return;
-  }
-  if (!result.continue && (result.outcome === 'handback' || result.capped === true)) {
-    try { await markHandback(projectRoot, payload, result); } catch { /* an unrecorded marker only repeats one handback */ }
-  }
-  if (result.continue) {
-    const marker = { stateFp: result.stateFingerprint, taskKey: result.handbackKey,
-      opOnly: result.missingEvidence?.length > 0 && result.missingEvidence.every((item) => item === 'operation-verification') };
-    if (result.finalNotice) await markNotified(projectRoot, payload, ledger, marker);
-    else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state), marker);
-    if (result.missingEvidence?.includes('release-publication')) await noteStopProgress(projectRoot, payload);
-    // Provenance: the harness will re-inject this reason as a prompt. Bind it to this
-    // session+task+exact-reason (hash) so the router can recognise our own continuation
-    // (advisory — a failed write only leaves it unbound).
-    try {
-      await recordPendingCompletionContinuation(projectRoot, {
-        sessionId: explicitSessionId(payload),
-        taskInstanceId: state?.taskInstanceId || null,
-        contract: state?.routeSummary?.executionContract?.taskKind || null,
-        reason: result.reason,
-      });
-    } catch { /* advisory */ }
-    emit({ decision: 'block', reason: result.reason });
-    return;
-  }
-  if (result.capped || result.notify) {
-    // Non-blocking endings (non-gated modes, an invisible blocker, an evidence-less route, or
-    // cap reached after the final notice) must still tell the user what is unfinished — a
-    // silent end is indistinguishable from a stall. A playbook advisory rides the SAME
-    // single line (evaluator stdout is parsed first-line-wins by the stop coordinator).
-    const message = result.playbookAdvisory ? `${result.reason} ${result.playbookAdvisory}` : result.reason;
-    process.stderr.write(`[ukit-completion] ${result.reason}\n`);
-    emit({ systemMessage: advisory ? `${message} ${advisory}` : message,
-      ...(result.outcome === 'blocked' || result.outcome === 'handback' ? { outcome: 'blocked', complete: false } : {}),
-      // R6-1: a WAIT release names the pending job/agent so later Stop lanes (mission gate) honour it.
-      ...(result.wait === true && result.waitingOn ? { outcome: 'waiting', complete: false, waitingOn: result.waitingOn } : {}),
-      // R8-3: a read-only / no-mutation release names its valve so the mission gate advises instead of blocking.
-      ...(typeof result.gateRelease === 'string' && /no-mutation|planning-only/.test(result.gateRelease) ? { gateRelease: result.gateRelease } : {}),
-    });
-    return;
-  }
-  if (result.complete) {
-    // A satisfied route stays a silent success — unless the routed playbook has
-    // steps missing, where the trace advisory IS the one-line release message.
-    if (result.playbookAdvisory) {
-      emit({ systemMessage: advisory ? `${result.playbookAdvisory} ${advisory}` : result.playbookAdvisory });
-    } else if (advisory) emit({});
-    return; // silent success: route present, all evidence satisfied
-  }
-  if (result.gateRelease === 'no-routable-contract') { if (advisory) emit({}); return; } // Advisory release, never VERIFIED.
-  // Defensive final else: no evaluation result may ever end a routed stop silently.
-  const fallback = `UKit completion gate: the stop was evaluated without a decision (missing evidence: ${(result.missingEvidence || []).join(', ') || 'none'}). If work is unfinished, re-send the task in a new message.`;
-  process.stderr.write(`[ukit-completion] ${fallback}\n`);
-  emit({ systemMessage: fallback });
-}
-
 async function main() {
-  // Dispatch the stop flag BEFORE parsing stdin: a malformed payload used to throw out of
-  // main(), hit the .catch (stderr + exit 1) with no decision, and release the stop silently.
-  if (process.argv.includes('--evaluate-stop')) {
-    await runEvaluateStop();
-    return;
-  }
+  // UKit v4: the Stop-time completion evaluator (`--evaluate-stop`) is retired. A legacy
+  // caller passing that flag gets a neutral no-op: exit 0, empty stdout, stdin unread.
+  if (process.argv.includes('--evaluate-stop')) return;
   const payload = JSON.parse((await readStdin()) || '{}');
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd();
   if (process.argv.includes('--playbook-status')) {

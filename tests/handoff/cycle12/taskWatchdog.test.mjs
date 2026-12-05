@@ -52,14 +52,6 @@ const TEMPLATE_RUNTIME_ASYNC_LOCK = path.join(
   'runtime',
   'async-lock.mjs',
 );
-const TEMPLATE_RUNTIME_COORDINATOR = path.join(
-  worktreeRoot,
-  'template_project',
-  '.claude',
-  'ukit',
-  'runtime',
-  'stop-coordinator.mjs',
-);
 const TEMPLATE_RUNTIME_LEDGER = path.join(
   worktreeRoot,
   'template_project',
@@ -170,7 +162,6 @@ function copyRuntimeTo(sandbox) {
   // in-process and spawns execution-ledger.mjs for the completion lane — stage
   // both or the merged decision is a fail-closed infrastructure block, not the
   // watchdog's split instruction.
-  fs.copyFileSync(TEMPLATE_RUNTIME_COORDINATOR, path.join(path.dirname(dest), 'stop-coordinator.mjs'));
   // stop-coordinator.mjs statically imports the frozen TaskScope selector; a missing one
   // makes the coordinator fail to load and every stop reports a fail-closed block.
   fs.copyFileSync(path.join(path.dirname(TEMPLATE_RUNTIME), 'handoff-task-scope.mjs'), path.join(path.dirname(dest), 'handoff-task-scope.mjs'));
@@ -252,36 +243,16 @@ async function main() {
     assert.equal(fs.existsSync(TEMPLATE_CONFIG), true, `missing ${TEMPLATE_CONFIG}`);
   });
 
-  await check('preflight — settings.json wires the watchdog: PostToolUse Edit|Write direct, Stop via completion-gate → stop-coordinator', () => {
+  await check('preflight — settings.json wires the watchdog: PostToolUse Edit|Write direct, no Stop-family registration (v4)', () => {
     const settings = JSON.parse(fs.readFileSync(TEMPLATE_SETTINGS, 'utf8'));
-    // TASK-025: task-watchdog.sh is NOT registered on Stop directly — the stop
-    // coordinator owns every Stop decision (completion + watchdog merged). The
-    // Stop entry must be the completion-gate delegate, and the coordinator
-    // source must reference the watchdog runtime.
-    const stopHooks = settings?.hooks?.Stop?.[0]?.hooks ?? [];
-    const stopRefs = stopHooks.map((h) => String(h?.command || ''));
-    assert.ok(
-      stopRefs.some((cmd) => cmd.includes('completion-gate.sh')),
-      `Stop hooks array must reference completion-gate.sh (the stop-coordinator delegate); got ${JSON.stringify(stopRefs)}`,
-    );
-    assert.ok(
-      !stopRefs.some((cmd) => cmd.includes('task-watchdog.sh')),
-      `Stop must not double-register task-watchdog.sh — the coordinator owns it; got ${JSON.stringify(stopRefs)}`,
-    );
-
+    // UKit v4: no Stop-family hooks are registered; the watchdog is PostToolUse-only.
+    assert.equal(settings?.hooks?.Stop, undefined, 'Stop must not be registered in v4');
     const postGroups = settings?.hooks?.PostToolUse ?? [];
     const editGroup = postGroups.find((g) => g?.matcher === 'Edit|Write');
-    const editHooks = editGroup?.hooks ?? [];
-    const editRefs = editHooks.map((h) => String(h?.command || ''));
+    const editRefs = (editGroup?.hooks ?? []).map((h) => String(h?.command || ''));
     assert.ok(
       editRefs.some((cmd) => cmd.includes('task-watchdog.sh')),
       `PostToolUse Edit|Write must reference task-watchdog.sh; got ${JSON.stringify(editRefs)}`,
-    );
-
-    const coordinatorSrc = fs.readFileSync(TEMPLATE_RUNTIME_COORDINATOR, 'utf8');
-    assert.ok(
-      coordinatorSrc.includes('task-watchdog.mjs'),
-      'stop-coordinator.mjs must evaluate the watchdog policy through task-watchdog.mjs',
     );
   });
 
@@ -316,89 +287,10 @@ async function main() {
     });
   });
 
-  // ── Case 1: hard trip on Stop → visible split instruction ──
-  {
-    const sandbox = mkSandbox('case1-');
-    try {
-      await check('case 1 — hard trip on Stop emits decision=block with split instruction + state hardBlocks=1', () => {
-        const { cacheDir } = writeSandboxConfig(sandbox);
-        const tasksDir = path.join(sandbox, 'docs', 'AI_HANDOFF', 'tasks');
-        fs.mkdirSync(tasksDir, { recursive: true });
-        const taskPath = path.join(tasksDir, 'TASK-901.md');
-        fs.writeFileSync(taskPath, makeTaskFile({ id: 'TASK-901', size: 'M' }), 'utf8');
-
-        const firstSeen = Date.now() - 31 * 60 * 1000;
-        writeState(sandbox, cacheDir, { firstSeen: { 'TASK-901': firstSeen }, hardBlocks: {} });
-
-        copyHookTo(sandbox);
-        copyRuntimeTo(sandbox);
-
-        bindOwner(sandbox, 'session-1');
-        const result = runHook({
-          sandbox,
-          payload: { hook_event_name: 'Stop', session_id: 'session-1' },
-        });
-
-        assert.equal(result.status, 0, `expected exit 0, got ${result.status}; stderr=${result.stderr}`);
-        const parsed = tryParseStdoutJson(result.stdout);
-        assert.ok(parsed, `expected JSON stdout, got: ${result.stdout}`);
-        assert.equal(parsed.decision, 'block', 'hard trip must emit decision=block');
-        assert.match(parsed.reason, /TASK-901/, 'reason must mention the task id');
-        assert.match(parsed.reason, /TASK-901-b/, 'reason must include the split follow-up id');
-        assert.match(parsed.reason, /last-?green/i, 'reason must reference the last-green milestone');
-
-        const stateAfter = JSON.parse(fs.readFileSync(path.join(cacheDir, 'state.json'), 'utf8'));
-        assert.equal(stateAfter.hardBlocks['TASK-901'], 1, 'hardBlocks must increment to 1');
-        assert.ok(stateAfter.firstSeen['TASK-901'] >= firstSeen, 'firstSeen must not reset on hard trip');
-      });
-    } finally {
-      try { fs.rmSync(sandbox, { recursive: true, force: true }); } catch {}
-    }
-  }
-
   // ── Case 2: soft zone advises, never blocks; hardMin itself trips nothing ──
   {
     const sandbox = mkSandbox('case2-');
     try {
-      await check('case 2 — soft zone: 16min elapsed emits systemMessage, no decision key', () => {
-        const { cacheDir } = writeSandboxConfig(sandbox);
-        const tasksDir = path.join(sandbox, 'docs', 'AI_HANDOFF', 'tasks');
-        fs.mkdirSync(tasksDir, { recursive: true });
-        fs.writeFileSync(
-          path.join(tasksDir, 'TASK-901.md'),
-          makeTaskFile({ id: 'TASK-901', size: 'M' }),
-          'utf8',
-        );
-
-        // 16 minutes elapsed — soft zone (M soft=15), hardMin=30 untouched
-        writeState(sandbox, cacheDir, {
-          firstSeen: { 'TASK-901': Date.now() - 16 * 60 * 1000 },
-          hardBlocks: {},
-        });
-
-        copyHookTo(sandbox);
-        copyRuntimeTo(sandbox);
-
-        bindOwner(sandbox, 'session-2');
-        const result = runHook({
-          sandbox,
-          payload: { hook_event_name: 'Stop', session_id: 'session-2' },
-        });
-        assert.equal(result.status, 0, `expected exit 0, got ${result.status}`);
-        assert.match(
-          result.stdout,
-          /checkpoint|split|soft|advisory/i,
-          `soft-zone stdout must carry an advisory; got ${result.stdout}`,
-        );
-        // Review round 1: describeSoft(result, id) was called with one arg and
-        // rendered "[ukit-watchdog] undefined …" — assert the real task id and
-        // no undefined leak.
-        assert.match(result.stdout, /TASK-901/, `advisory must name the task id; got ${result.stdout}`);
-        assert.doesNotMatch(result.stdout, /undefined/, `advisory must not leak undefined; got ${result.stdout}`);
-        const parsed = tryParseStdoutJson(result.stdout);
-        assert.equal(parsed?.decision, undefined, `soft zone must NEVER emit decision; stdout=${result.stdout}; stderr=${result.stderr}`);
-      });
-
       await check('case 2b — evaluateBudgets at exactly hardMin (30min for M) returns phase=soft (strict >)', async () => {
         const runtime = await import(pathToFileURL(TEMPLATE_RUNTIME).href);
         const config = runtime.DEFAULT_CONFIG;
@@ -426,122 +318,6 @@ async function main() {
           config,
         });
         assert.equal(out[0].phase, 'hard', 'beyond hardMin must trip hard');
-      });
-    } finally {
-      try { fs.rmSync(sandbox, { recursive: true, force: true }); } catch {}
-    }
-  }
-
-  // ── Case 3: hardPolicy='pause' never blocks ──
-  {
-    const sandbox = mkSandbox('case3-');
-    try {
-      await check('case 3 — hardPolicy=pause: 31min elapsed emits pause advisory, no decision key', () => {
-        const tasksDir = path.join(sandbox, 'docs', 'AI_HANDOFF', 'tasks');
-        fs.mkdirSync(tasksDir, { recursive: true });
-        fs.writeFileSync(
-          path.join(tasksDir, 'TASK-901.md'),
-          makeTaskFile({ id: 'TASK-901', size: 'M' }),
-          'utf8',
-        );
-        const { cacheDir } = writeSandboxConfig(sandbox, {
-          handoff: {
-            taskBudgets: {
-              S: { softMin: 8, hardMin: 15 },
-              M: { softMin: 15, hardMin: 30 },
-              L: { softMin: 25, hardMin: 45 },
-              hardPolicy: 'pause',
-            },
-            milestoneIntervalMin: 5,
-          },
-        });
-        writeState(sandbox, cacheDir, {
-          firstSeen: { 'TASK-901': Date.now() - 31 * 60 * 1000 },
-          hardBlocks: {},
-        });
-
-        copyHookTo(sandbox);
-        copyRuntimeTo(sandbox);
-
-        bindOwner(sandbox, 'session-3');
-        const result = runHook({
-          sandbox,
-          payload: { hook_event_name: 'Stop', session_id: 'session-3' },
-        });
-        assert.equal(result.status, 0, `expected exit 0, got ${result.status}; stderr=${result.stderr}`);
-        assert.match(result.stdout, /pause|advisory/i, `must show pause advisory; got ${result.stdout}`);
-        const parsed = tryParseStdoutJson(result.stdout);
-        assert.equal(parsed?.decision, undefined, `pause policy must never emit decision=block; stdout=${result.stdout}; stderr=${result.stderr}`);
-      });
-    } finally {
-      try { fs.rmSync(sandbox, { recursive: true, force: true }); } catch {}
-    }
-  }
-
-  // ── Case 4: missing config, missing state dir, garbage task md → fail-open ──
-  {
-    const sandbox = mkSandbox('case4-');
-    try {
-      await check('case 4 — missing config + missing state dir + garbage task md → exit 0, no stack trace', () => {
-        // Deliberately do NOT call writeSandboxConfig → no config.json, no state dir
-        const tasksDir = path.join(sandbox, 'docs', 'AI_HANDOFF', 'tasks');
-        fs.mkdirSync(tasksDir, { recursive: true });
-        fs.writeFileSync(path.join(tasksDir, 'junk'), 'junk', 'utf8');
-
-        copyHookTo(sandbox);
-        copyRuntimeTo(sandbox);
-
-        const result = runHook({
-          sandbox,
-          payload: { hook_event_name: 'Stop', session_id: 'session-4' },
-        });
-        assert.equal(result.status, 0, `expected exit 0, got ${result.status}; stderr=${result.stderr}`);
-        assert.doesNotMatch(
-          result.stderr,
-          /at .*task-watchdog\.mjs|TypeError|ReferenceError/,
-          `stderr must not carry a stack trace; got ${result.stderr}`,
-        );
-      });
-    } finally {
-      try { fs.rmSync(sandbox, { recursive: true, force: true }); } catch {}
-    }
-  }
-
-  // ── Case 5: third hard evaluation degrades to advisory ──
-  {
-    const sandbox = mkSandbox('case5-');
-    try {
-      await check('case 5 — third hard evaluation degrades to advisory (no infinite block loop)', () => {
-        const { cacheDir } = writeSandboxConfig(sandbox);
-        const tasksDir = path.join(sandbox, 'docs', 'AI_HANDOFF', 'tasks');
-        fs.mkdirSync(tasksDir, { recursive: true });
-        fs.writeFileSync(
-          path.join(tasksDir, 'TASK-901.md'),
-          makeTaskFile({ id: 'TASK-901', size: 'M' }),
-          'utf8',
-        );
-
-        writeState(sandbox, cacheDir, {
-          firstSeen: { 'TASK-901': Date.now() - 31 * 60 * 1000 },
-          hardBlocks: { 'TASK-901': 2 },
-        });
-
-        copyHookTo(sandbox);
-        copyRuntimeTo(sandbox);
-
-        bindOwner(sandbox, 'session-5');
-        const result = runHook({
-          sandbox,
-          payload: { hook_event_name: 'Stop', session_id: 'session-5' },
-        });
-        assert.equal(result.status, 0, `expected exit 0, got ${result.status}`);
-        const parsed = tryParseStdoutJson(result.stdout);
-        assert.equal(parsed?.decision, undefined, 'third hard evaluation must not block');
-        assert.match(
-          result.stdout,
-          /advisory|enforce|degrade|loop/i,
-          `must show degradation advisory; got ${result.stdout}`,
-        );
       });
     } finally {
       try { fs.rmSync(sandbox, { recursive: true, force: true }); } catch {}

@@ -58,9 +58,9 @@ stale spec — re-read current source and confirm before applying. Preserve exis
 While `docs/AI_HANDOFF/RUN.md` `Phase:` is not `done`/`blocked`, a handoff-fullstack run is
 still in flight: a recap or checkpoint is progress output, never a stopping point. Continue
 the cursor's `Next:` step; only `HANDOFF FULLSTACK COMPLETE` or `HANDOFF FULLSTACK BLOCKED`
-ends the run; `handoff-clear` must close the cursor or the gate keeps the next session running.
+ends the run; `handoff-clear` must close the cursor (or set `Paused: yes`) so a new session does not resume it.
 Before any stop, reconcile task/AC/findings/jobs/independent work/integration/release/consumer/
-pause/blocker; the Stop gate is the backstop; a turn wait is not run done; a blocker releases only
+pause/blocker; UKit never blocks a turn from ending; a turn wait is not run done; a blocker releases only
 with no READY independent work. Planning gates are mechanical, disk-read: `needs_breakdown`
 tasks flip `ready` only on a recorded validator `VERDICT: ok` + `PLAN_REVIEW: Approved`, with
 `node .claude/ukit/index/ready-gate.mjs docs/AI_HANDOFF` printing `READY_GATE: ok` before the

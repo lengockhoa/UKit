@@ -2,7 +2,7 @@
 // SPEC FR-003 / ARCH §Review Decision Policy).
 //
 // The evaluator answers "is one more verification round needed?" at checkpoints
-// — playbook step boundaries and the pre-Stop gate (stop-coordinator.mjs) —
+// — playbook step boundaries and explicit verification/release operations —
 // from checkable signals only. It is the TRIGGER for the existing review lane
 // (`review-verdict.mjs` + `review-panel-aggregate.mjs`, GAP M05 reuse), never a
 // new reviewer and never a second gate: consumers record the verdict as an

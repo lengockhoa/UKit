@@ -2,6 +2,20 @@
 
 All notable changes to UKit are documented here.
 
+## 4.0.0-rc.1 - 2026-12-06
+
+UKit v4 rollout prerelease: the Stop subsystem is replaced. Ending a turn never blocks and never requests another model turn. This is a prerelease, not stable v4: the native backend still falls back to JavaScript because the prebuilt binaries are not shipped yet.
+
+- **Stop never blocks.** UKit registers no hook on `Stop`, `SubagentStop`, `TaskCompleted` or `TeammateIdle`. Legacy entry points (`completion-gate.sh`, the `task-watchdog.sh` Stop branch, OMP `session_stop`) exit 0 with empty output. Ending a turn does not mark a task complete, failed or suspended.
+- **Owner STOP is enforced where work starts.** The `owner-stop-gate` PreToolUse step refuses new tools for a stopped session, and the mission plan returns `stopped` for the next step and for publication. A status question does not lift a STOP; a new work order does.
+- **Automatic progress runs through the executor.** When milestone A is done, the plan names milestone B. An intermediate release does not complete the parent goal.
+- **File guard for concrete dangerous operations only.** `protect-files` refuses writes, moves and deletes of credentials, private keys, credential stores, `.git` internals, system paths and owner-protected assets. The refusal names the action, the category and the rule ID (`FG-*`) and blocks only that one operation. Config, lockfiles, CI files, migrations, fixtures and `.env.example` are no longer protected by name.
+- **Retired vetoes.** Model-tier mismatches in `handoff-model-guard` are advisory; dispatch, claim and ownership violations still block. Completion-derived vetoes (playbook, receipt, reviewer, delegation) and the Stop counters are gone. Release checks run only in an explicit release (`yarn release:verify`, publish guard).
+- **D1–D4.** The runner exit status is preserved with `pipefail`. Stop makes no publication demands. The counters are retired. A receipt for an unknown mutation fails with exit 1.
+- **Migration.** `ukit update` replaces UKit-managed hook entries with the current template and keeps user and third-party hooks. It removes retired UKit Stop entries from `.claude/settings.local.json` and `~/.claude/settings.json`, with a `.ukit-v4-backup` copy, and prunes the retired runtime files. Tested on a fresh install, on v3.0.12, v3.5.3 and v3.10.4 layouts (one customized), and on a real npm 3.10.4 install upgraded in place. Projects that never run `ukit update` keep their old copies.
+- **Deleted:** `stop-coordinator.mjs`, `loop-state.mjs`, `usage-capture.mjs`, `uiux/stop-reminder.mjs`, the Stop-release readers in `block-breaker.mjs`, and about 45 test files that only asserted the retired blocking behaviour. New contract tests: `tests/contract/v4StopReplacement.test.js`, `tests/core/stopRetirementMigration.test.js`.
+- Details, coverage limits and host results: `docs/release/v4-stop-replacement.md`.
+
 ## 3.10.4 - 2026-12-05
 
 Faster Edit/Write hooks, with unchanged behaviour.

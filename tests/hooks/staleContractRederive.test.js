@@ -127,12 +127,6 @@ describe('stale classified contract is re-derived on continuation', () => {
     expect(String(verdict.reason || '')).not.toMatch(/operation-verification/);
   });
 
-  it('negative control at Stop: a genuine MIXED contract still demands operation-verification', () => {
-    route({ session_id: 'S1', prompt: MIXED });
-    const stop = JSON.parse(String(spawnSync('node', [path.join(root, '.claude/ukit/runtime/execution-ledger.mjs'), '--evaluate-stop'], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: 'S1' }), encoding: 'utf8' }).stdout || '{}').trim().split('\n')[0] || '{}');
-    expect(stop.decision).toBe('block');
-    expect(String(stop.reason)).toMatch(/operation-verification/);
-  });
 });
 
 describe('stale CONFIGURATION/operation evidence does not survive re-derivation to a code task', () => {

@@ -101,31 +101,31 @@ const tierOf = extractTierOf(hookSource);
   console.error('Test 4 PASS: valid code EXECUTOR_MODEL still allowed');
 }
 
-// --- Test 5: edge (critical) — unic-vision as PLANNER_MODEL is REJECTED ---
+// --- Test 5: edge (critical) — unic-vision as PLANNER_MODEL is flagged (advisory) ---
 let test5Result;
 {
   const cwd = makeTmpRoot();
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/PLAN.md');
   const payload = writePayload(filePath, '## Planner Report\nPLANNER_MODEL: unic-vision\n');
   test5Result = runHook(TEMPLATE_HOOK, payload, cwd);
-  assert.equal(test5Result.status, 2, `Test 5 FAIL: expected exit 2, got ${test5Result.status}`);
+  assert.equal(test5Result.status, 0, `Test 5 FAIL: expected exit 0 (advisory), got ${test5Result.status}`);
   assert.match(
     test5Result.stderr,
     /vision.*(capability lane|not a handoff role)|(capability lane|not a handoff role).*vision/is,
     `Test 5 FAIL: stderr should explain vision is a lane, not a handoff role.\nstderr: ${test5Result.stderr}`,
   );
-  console.error('Test 5 PASS: unic-vision as PLANNER_MODEL is REJECTED');
+  console.error('Test 5 PASS: unic-vision as PLANNER_MODEL is flagged (advisory)');
 }
 
-// --- Test 6: edge (critical) — unic-vision as EXECUTOR_MODEL is REJECTED ---
+// --- Test 6: edge (critical) — unic-vision as EXECUTOR_MODEL is flagged (advisory) ---
 let test6Result;
 {
   const cwd = makeTmpRoot();
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-902.md');
   const payload = writePayload(filePath, '## Executor Report\nEXECUTOR_MODEL: unic-vision\n');
   test6Result = runHook(TEMPLATE_HOOK, payload, cwd);
-  assert.equal(test6Result.status, 2, `Test 6 FAIL: expected exit 2, got ${test6Result.status}`);
-  console.error('Test 6 PASS: unic-vision as EXECUTOR_MODEL is REJECTED');
+  assert.equal(test6Result.status, 0, `Test 6 FAIL: expected exit 0 (advisory), got ${test6Result.status}`);
+  console.error('Test 6 PASS: unic-vision as EXECUTOR_MODEL is flagged (advisory)');
 }
 
 // --- Test 7: edge — branch ordering: vision matched before smart ---
@@ -138,45 +138,45 @@ let test6Result;
   console.error('Test 7 PASS: branch ordering — vision matched before smart');
 }
 
-// --- Test 8: edge — unknown model still blocks ---
+// --- Test 8: edge — unknown model is advisory only ---
 let test8Result;
 {
   const cwd = makeTmpRoot();
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/PLAN.md');
   const payload = writePayload(filePath, '## Planner Report\nPLANNER_MODEL: gpt-4\n');
   test8Result = runHook(TEMPLATE_HOOK, payload, cwd);
-  assert.equal(test8Result.status, 2, `Test 8 FAIL: expected exit 2, got ${test8Result.status}`);
+  assert.equal(test8Result.status, 0, `Test 8 FAIL: expected exit 0 (advisory), got ${test8Result.status}`);
   assert.match(
     test8Result.stderr,
     /missing\/unknown|not strong\/opus tier/i,
     `Test 8 FAIL: stderr should mention missing/unknown or not-smart.\nstderr: ${test8Result.stderr}`,
   );
-  console.error('Test 8 PASS: unknown model still blocks');
+  console.error('Test 8 PASS: unknown model is advisory only');
 }
 
-// --- Test 9: edge — missing model still blocks ---
+// --- Test 9: edge — missing model is advisory only ---
 let test9Result;
 {
   const cwd = makeTmpRoot();
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/PLAN.md');
   const payload = writePayload(filePath, '## Planner Report\n');
   test9Result = runHook(TEMPLATE_HOOK, payload, cwd);
-  assert.equal(test9Result.status, 2, `Test 9 FAIL: expected exit 2, got ${test9Result.status}`);
-  console.error('Test 9 PASS: missing model still blocks');
+  assert.equal(test9Result.status, 0, `Test 9 FAIL: expected exit 0 (advisory), got ${test9Result.status}`);
+  console.error('Test 9 PASS: missing model is advisory only');
 }
 
-// --- Test 10: edge — lite EXECUTOR_MODEL still blocks ---
+// --- Test 10: edge — lite EXECUTOR_MODEL is advisory only ---
 let test10Result;
 {
   const cwd = makeTmpRoot();
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-903.md');
   const payload = writePayload(filePath, '## Executor Report\nEXECUTOR_MODEL: claude-haiku-4-5\n');
   test10Result = runHook(TEMPLATE_HOOK, payload, cwd);
-  assert.equal(test10Result.status, 2, `Test 10 FAIL: expected exit 2, got ${test10Result.status}`);
-  console.error('Test 10 PASS: lite EXECUTOR_MODEL still blocks');
+  assert.equal(test10Result.status, 0, `Test 10 FAIL: expected exit 0 (advisory), got ${test10Result.status}`);
+  console.error('Test 10 PASS: lite EXECUTOR_MODEL is advisory only');
 }
 
-// --- Test 11: edge — reviewer === executor still blocks ---
+// --- Test 11: edge — reviewer === executor is advisory only ---
 let test11Result;
 {
   const cwd = makeTmpRoot();
@@ -185,8 +185,8 @@ let test11Result;
     '## Executor Report\nEXECUTOR_MODEL: claude-opus-5\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-opus-5\n';
   const payload = writePayload(filePath, content);
   test11Result = runHook(TEMPLATE_HOOK, payload, cwd);
-  assert.equal(test11Result.status, 2, `Test 11 FAIL: expected exit 2, got ${test11Result.status}`);
-  console.error('Test 11 PASS: reviewer === executor still blocks');
+  assert.equal(test11Result.status, 0, `Test 11 FAIL: expected exit 0 (advisory), got ${test11Result.status}`);
+  console.error('Test 11 PASS: reviewer === executor is advisory only');
 }
 
 // --- Test 12: edge — unrelated file path is ignored ---
@@ -199,7 +199,7 @@ let test11Result;
   console.error('Test 12 PASS: unrelated file path is ignored');
 }
 
-// --- Test 13: regression — no advisory/soft mode introduced ---
+// --- Test 13: v4 contract — tier mismatches are advisory: exit 0 + a single systemMessage note ---
 {
   for (const [name, r] of [
     ['test5', test5Result],
@@ -209,20 +209,14 @@ let test11Result;
     ['test10', test10Result],
     ['test11', test11Result],
   ]) {
-    assert.equal(r.status, 2, `Test 13 FAIL: ${name} must hard-block with exit 2, got ${r.status}`);
-    // stdout may carry ONLY the single systemMessage JSON line that pairs the refusal with
-    // a UI-visible notice — never an advisory warning stream or partial output.
+    assert.equal(r.status, 0, `Test 13 FAIL: ${name} must be advisory (exit 0), got ${r.status}`);
+    assert.match(r.stderr, /advisory/i, `Test 13 FAIL: ${name} stderr should carry the advisory note`);
     const stdoutLines = r.stdout.trim().split('\n').filter(Boolean);
-    for (const line of stdoutLines) {
-      let parsed = null;
-      try { parsed = JSON.parse(line); } catch {}
-      assert.ok(
-        parsed && typeof parsed.systemMessage === 'string' && Object.keys(parsed).length === 1,
-        `Test 13 FAIL: ${name} stdout must be empty or one systemMessage line, got: ${line.slice(0, 120)}`,
-      );
-    }
+    assert.equal(stdoutLines.length, 1, `Test 13 FAIL: ${name} stdout must be exactly one systemMessage line`);
+    const parsed = JSON.parse(stdoutLines[0]);
+    assert.ok(typeof parsed.systemMessage === 'string' && Object.keys(parsed).length === 1 && /advisory/i.test(parsed.systemMessage), `Test 13 FAIL: ${name} bad systemMessage`);
   }
-  console.error('Test 13 PASS: no advisory/soft mode introduced');
+  console.error('Test 13 PASS: tier mismatches are advisory (v4 contract)');
 }
 
 // --- Test 14: regression — mirror parity + exec bit ---
@@ -251,7 +245,7 @@ function writeHandoffFixture(cwd, { taskId = 'TASK-950', taskBody }) {
   fs.writeFileSync(path.join(cwd, `docs/AI_HANDOFF/tasks/${taskId}.md`), taskBody);
 }
 
-// --- Test 15: edge (critical) — git push blocked by a bad REVIEWER_MODEL on an unrelated task ---
+// --- Test 15: edge (critical) — git push advised on a bad REVIEWER_MODEL on an unrelated task ---
 {
   const cwd = makeTmpRoot();
   writeHandoffFixture(cwd, {
@@ -259,9 +253,9 @@ function writeHandoffFixture(cwd, { taskId = 'TASK-950', taskBody }) {
       '## Executor Report\nEXECUTOR_MODEL: claude-opus-5\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-sonnet-5\n',
   });
   const result = runHook(TEMPLATE_HOOK, bashPushPayload('git push origin main'), cwd);
-  assert.equal(result.status, 2, `Test 15 FAIL: expected exit 2, got ${result.status}`);
+  assert.equal(result.status, 0, `Test 15 FAIL: expected exit 0 (advisory), got ${result.status}`);
   assert.match(result.stderr, /REVIEWER_MODEL.*not opus\/unic-smart tier/i, 'Test 15 FAIL: stderr should name the tier problem');
-  console.error('Test 15 PASS: git push blocked by a bad REVIEWER_MODEL on a reviewed task');
+  console.error('Test 15 PASS: git push advised on a bad REVIEWER_MODEL on a reviewed task');
 }
 
 // --- Test 16: regression — declared override + external .ukit/storage/tier-override marker skips that task's check ---
@@ -307,9 +301,9 @@ function writeHandoffFixture(cwd, { taskId = 'TASK-950', taskBody }) {
   fs.writeFileSync(path.join(cwd, 'docs/AI_HANDOFF/PLAN.md'), '## Planner Report\nPLANNER_MODEL: claude-opus-5\n');
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-905.md');
   const result = runHook(TEMPLATE_HOOK, writePayload(filePath, '# TASK-905\n'), cwd);
-  assert.equal(result.status, 2, `Test 19 FAIL: expected exit 2, got ${result.status}`);
+  assert.equal(result.status, 0, `Test 19 FAIL: expected exit 0 (advisory), got ${result.status}`);
   assert.match(result.stderr, /SPEC\.md/i, 'Test 19 FAIL: stderr should name SPEC.md');
-  console.error('Test 19 PASS: fresh task without a filled SPEC.md is blocked');
+  console.error('Test 19 PASS: fresh task without a filled SPEC.md is advised');
 }
 
 // --- Test 20: edge — specRequired=false disables the spec gate ---

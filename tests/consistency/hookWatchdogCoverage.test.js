@@ -153,7 +153,9 @@ function scanHookSource(entry, source, label) {
     // (reinject-context.sh explains why it does NOT stage) — strip comment
     // lines before checking for the bounded-staging helper.
     const code = lines.filter((line) => !/^\s*#/.test(line)).join('\n');
-    const bounded = /ukit_stage_hook_input|source[^\n]*hook-input\.sh/.test(code)
+    // A pure no-op shim (code is only `exit 0`: no stdin read, no child) cannot stall.
+    const noOp = code.split('\n').map((l) => l.trim()).filter(Boolean).every((l) => /^exit 0$/.test(l));
+    const bounded = noOp || /ukit_stage_hook_input|source[^\n]*hook-input\.sh/.test(code)
       || /fail-open|fail open|bounded/i.test(header);
     if (!bounded) findings.unarmedNoSpawn.push(tag);
     return findings;
@@ -398,6 +400,7 @@ describe('hook watchdog coverage (orphan-leak class, 2.4.1 follow-up)', () => {
     expect(scanHookSource('unbounded.sh', unbounded, 'synthetic').unarmedNoSpawn).toEqual(['synthetic/unbounded.sh']);
     expect(scanHookSource('staged.sh', staged, 'synthetic').unarmedNoSpawn).toEqual([]);
     expect(scanHookSource('documented.sh', documented, 'synthetic').unarmedNoSpawn).toEqual([]);
+    expect(scanHookSource('noop.sh', '#!/bin/bash\n# retired shim\n\nexit 0\n', 'synthetic').unarmedNoSpawn).toEqual([]);
   });
 
   it('recognises env-prefixed wrapper spawns (reinject-context.sh shape)', () => {

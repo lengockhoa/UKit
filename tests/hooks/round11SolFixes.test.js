@@ -98,21 +98,6 @@ describe('R-5e2d49b7 reserved-id maps use raw keys in null-prototype storage', (
     expect(s.readActive(root).sessions.constructor.missionId).toBe(missionId);
     expect(Object.keys(s.readActive(root).sessions)).toEqual(['constructor']);
   });
-  it('loop-state: constructor/_constructor/__proto__ are independent own keys; legacy _constructor not read by constructor', async () => {
-    const { recordBlock } = await imp('loop-state.mjs');
-    const d = tmp();
-    const f = path.join(d, '.ukit/storage/cache/loop-state.json');
-    fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, JSON.stringify({ sessions: { _constructor: { 'Stop|x': { attemptCount: 9, progressFingerprint: 'f', firstBlockedAt: 1, lastBlockedAt: 1, terminal: true } } } }));
-    const r = await recordBlock({ projectRoot: d, sessionId: 'constructor', reasonCode: 'x', fingerprint: 'f' });
-    for (const id of ['_constructor', '__proto__']) await recordBlock({ projectRoot: d, sessionId: id, reasonCode: 'x', fingerprint: 'f' });
-    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
-    expect(Object.keys(j.sessions).sort()).toEqual(['__proto__', '_constructor', 'constructor']);
-    expect(j.sessions.constructor['Stop|x'].attemptCount).toBe(1);
-    expect(j.sessions._constructor['Stop|x'].attemptCount).toBe(9);
-    expect(polluted()).toEqual([]);
-    expect(r).toBeTruthy();
-  });
   it('block-breaker: reserved ids round-trip as raw own keys', async () => {
     const { adviseOnBlock } = await imp('block-breaker.mjs');
     const d = tmp();

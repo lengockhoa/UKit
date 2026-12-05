@@ -132,10 +132,10 @@ describe('chainTimeoutSuffixes — every :N suffix honors its original timeout',
 
     // A bare script arg (suffix dropped) must also trip the guard.
     const dropped = JSON.parse(JSON.stringify(settings));
-    dropped.hooks.Stop[0].hooks[0].command =
-      dropped.hooks.Stop[0].hooks[0].command.replace('completion-gate.sh":16', 'completion-gate.sh"');
+    const skillGroup = dropped.hooks.PreToolUse.find((g) => g.matcher === 'Skill');
+    skillGroup.hooks[0].command = skillGroup.hooks[0].command.replace('skill-router.sh":20', 'skill-router.sh"');
     expect(collectMismatches(dropped)).toEqual([
-      expect.stringContaining('completion-gate.sh has :null expected :16'),
+      expect.stringContaining('skill-router.sh has :null expected :20'),
     ]);
   });
 

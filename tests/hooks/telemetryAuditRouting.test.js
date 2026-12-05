@@ -92,19 +92,19 @@ describe('telemetry audit: question / acknowledgement prompts are not mutation o
     ['giải thích rồi sửa luôn'],
     ['cấp quyền cập nhật cho user admin trong file roles.js'],
     ['Explain why the gate blocks and update the docs'],
-  ])('order control: %s still orders a mutation and blocks an empty stop', (prompt) => {
+  ])('order control: %s still orders a mutation', (prompt) => {
     const r = run(prompt, { prior: true });
     expect(r.mutationOrder).toBe(true);
-    expect(r.decision).toBe('block');
+    expect(r.decision).toBe('allow'); // v4: Stop never blocks
   });
 
   // Review finding: "yes" to the agent's own "shall I apply the fix?" parked the contract, so the agent
   // could stop without the edit it had just offered. The agent's question is read from the host transcript.
   const ASK = 'I found the cause in src/auth/login.js. Shall I apply the fix now?';
   it.each([['yes'], ['ok'], ['có'], ['được'], ['ừ'], ['đồng ý'], ['ok nhé'], ['Yes.']])(
-    'answering the agent\'s question: %s keeps the armed contract and blocks an empty stop', (prompt) => {
+    'answering the agent\'s question: %s keeps the armed contract', (prompt) => {
       const r = run(prompt, { prior: true, lastAssistant: ASK });
-      expect(r.decision).toBe('block');
+      expect(r.decision).toBe('allow'); // v4: Stop never blocks
       expect(r.parked).toBe(false);
     });
 

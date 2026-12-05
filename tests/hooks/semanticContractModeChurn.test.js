@@ -95,8 +95,7 @@ describe('router never stores a contract that contradicts its own prompt (real h
     }
     expect(modes.size).toBeGreaterThan(1); // the churn this test exists for really happened
     const out = stop();
-    expect(out).not.toContain('invariant violation');
-    expect(JSON.parse(out).reason).toMatch(/missing write-evidence, verification-evidence/);
+    expect(out).toBe(''); // v4: Stop never blocks
   }, 60_000);
 
   it('a system continuation after an answer-only turn mints no contract; the parked order still resumes', () => {
@@ -110,6 +109,6 @@ describe('router never stores a contract that contradicts its own prompt (real h
     const back = prompt('tiếp tục');
     expect(back.taskInstanceId).toBe(order.taskInstanceId);
     expect(back.routeSummary.executionContract).toEqual(order.routeSummary.executionContract);
-    expect(JSON.parse(stop()).reason).toMatch(/operation-verification/);
+    expect(stop()).toBe(''); // v4: Stop never blocks
   }, 60_000);
 });

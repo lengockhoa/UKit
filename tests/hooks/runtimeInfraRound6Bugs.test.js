@@ -25,17 +25,12 @@ describe('safe-patch-core ".."-prefixed names inside the root', () => {
   });
 });
 
-describe('block-breaker / loop-state quote normalisation', () => {
+describe('block-breaker quote normalisation', () => {
   it('normalizeBlockReason keeps apostrophes inside words from swallowing text', async () => {
     const { normalizeBlockReason } = await load('block-breaker.mjs');
     const a = normalizeBlockReason("can't edit a.js because it's locked");
     const b = normalizeBlockReason("can't delete b.js because it's locked");
     expect(a).not.toBe(b);
-  });
-  it('reasonCodeFor distinguishes different reasons that contain contractions', async () => {
-    const { reasonCodeFor } = await load('loop-state.mjs');
-    expect(reasonCodeFor('o', "can't edit a.js because it's locked"))
-      .not.toBe(reasonCodeFor('o', "can't delete b.js because it's locked"));
   });
   it('real quoted strings are still collapsed', async () => {
     const { normalizeBlockReason } = await load('block-breaker.mjs');

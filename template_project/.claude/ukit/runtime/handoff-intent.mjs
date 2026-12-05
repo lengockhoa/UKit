@@ -1,8 +1,8 @@
 // handoff-intent.mjs — durable intent separation for the handoff pipeline.
 //
 // Why this exists: a single session can carry more than one handoff command over
-// its life. The Stop gate (stop-coordinator.mjs) and the SessionStart resume hook
-// (handoff-resume.sh) must react to the session's CURRENT intent, not to any
+// its life. The SessionStart resume hook (handoff-resume.sh) and the run cursor
+// readers must react to the session's CURRENT intent, not to any
 // historical one. A session that ran `/ukit:handoff-fullstack` earlier and is now
 // planning with `/ukit:handoff-create` must NOT be bounced into implementing a
 // stale RUN.md — while a session actively driving a fullstack run must still be
@@ -509,7 +509,7 @@ export async function transcriptHandoffIntent(transcriptPath, {
 /**
  * Back-compat boolean view of the same scan: did this transcript ever show the
  * session driving (or being handed) a handoff-fullstack run? Returns true, false,
- * or null (unknown) exactly as the original stop-coordinator helper did.
+ * or null (unknown) exactly as the original (pre-v4) helper did.
  */
 export async function transcriptShowsHandoffRun(transcriptPath, opts = {}) {
   const { intent, known } = await transcriptHandoffIntent(transcriptPath, opts);

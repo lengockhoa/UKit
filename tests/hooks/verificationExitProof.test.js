@@ -196,3 +196,30 @@ describe('F-4: malformed native verification payloads fail closed', () => {
     expect(bad.exitStatusUnproven).toBeUndefined();
   });
 });
+
+// UKit v4 D1: the runner's real exit status survives supported wrappers; printed text alone never proves it.
+describe('D1: runner exit status through pipefail + echo $? wrappers', () => {
+  let root;
+  beforeEach(() => { root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-d1-')); });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+  const PIPE = 'set -o pipefail; npx vitest run tests/foo.test.js 2>&1 | tail -5; echo "EXIT=$?"';
+
+  it('pipefail pipeline + echo $? = 0 is a proven pass', async () => {
+    const r = await record(root, PIPE, { output: 'ok\nEXIT=0', exitCode: 0 });
+    expect(r.success).toBe(true);
+  });
+  it('pipefail pipeline + echo $? = 1 is a failure with the runner status, even though the shell exited 0', async () => {
+    const r = await record(root, PIPE, { output: 'boom\nEXIT=1', exitCode: 0 });
+    expect(r.success).toBe(false);
+    expect(r.exitCode).toBe(1);
+  });
+  it('without pipefail, echo $? after a pipe reports tail — still unproven', async () => {
+    const r = await record(root, 'npx vitest run tests/foo.test.js | tail -5; echo "EXIT=$?"', { output: 'EXIT=0', exitCode: 0 });
+    expect(r.success).toBe(false);
+    expect(r.exitStatusUnproven).toBe(true);
+  });
+  it('a literal printed EXIT=0 (no status reference) is not proof', async () => {
+    const r = await record(root, 'npx vitest run tests/foo.test.js | tail -5; echo EXIT=0', { output: 'EXIT=0', exitCode: 0 });
+    expect(r.success).toBe(false);
+  });
+});

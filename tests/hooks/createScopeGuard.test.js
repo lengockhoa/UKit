@@ -411,7 +411,7 @@ describe('handoff-model-guard — create write-scope (C94)', () => {
       },
     };
     const planned = runHook({ input: planPayload });
-    expect(planned.status).toBe(2);
+    expect(planned.status).toBe(0); // v4: tier check advisory
     expect(planned.stderr).toMatch(/PLAN\.md has no valid smart-tier PLANNER_MODEL/);
   });
   it('15 defect (A2): /dev/null redirect glued to ||, && or a trailing command stays read-only; real writes still block', () => {

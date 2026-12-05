@@ -1038,8 +1038,8 @@ export async function emitOutcomeObserved({
 
 
 // --- TASK-005 (FR-005, BL-007): terminal OutcomeRecord construction ---------
-// The three terminal emitters (record-execution.mjs receipts,
-// stop-coordinator.mjs verdicts, execution-ledger.mjs finalizers) share ONE
+// The terminal emitters (record-execution.mjs receipts and
+// execution-ledger.mjs finalizers) share ONE
 // record builder so every `outcome.observed` record carries the ARCH
 // §Data Contracts OutcomeRecord fields plus the TASK-003 session-boot
 // `request_key` join id — the missing 1-of-3934 emitter surface (TM §2).

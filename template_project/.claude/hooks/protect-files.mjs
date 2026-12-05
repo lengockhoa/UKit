@@ -1,86 +1,291 @@
-// protect-files.mjs — in-proc chain step for the PreToolUse Edit|Write protected-file gate (no bash, no jq,
-// no second node). FAIL-CLOSED. Byte-identical verdicts to protect-files.sh: a protected path under the chain
-// marker (UKIT_HOOK_CHAIN_RUNNER) → `ask` + code 2; on the direct host → `deny` + code 0 (bypassPermissions
-// auto-approves `ask` — TASK-223 probe verdict). The stdout reason never exposes the path or the pattern.
-// A truncated `{…` payload salvages only a provably-complete tool_input.file_path; otherwise `deny`.
-// protect-files.sh stays as the wrapper for direct-spawn hosts.
+// protect-files.mjs — UKit file guard: the single PreToolUse policy for concrete dangerous file mutations.
+//
+// UKit v4 contract (one implementation; protect-files.sh is a thin staging wrapper that execs this module):
+//   * Decides from the tool call's explicit action + target path(s) only — never from prompt prose or from words
+//     such as "publish", "delete" or "STOP" in a document.
+//   * Narrow protected set (rule IDs below): credentials/private keys, Git internals, protected system paths and
+//     owner-protected assets (UKit's local permission/security state + `.ukit/storage/config.json`
+//     `fileGuard.protectedPaths`). Lockfiles, node_modules, CI files, migrations, fixtures and `.env.example`
+//     are ordinary project files and pass.
+//   * A refusal names the action, the target category and the rule ID; it never echoes the path or file content,
+//     never locks the session, never touches unrelated files and never asks for another model turn.
+//   * Chain marker (UKIT_HOOK_CHAIN_RUNNER) → `ask` + code 2 (a human can approve through the host's permission
+//     path); direct host → `deny` + code 0 (bypassPermissions auto-approves `ask`).
+//
+// Coverage (reported honestly, see docs): Edit/Write/MultiEdit/NotebookEdit targets, and Bash commands whose
+// write/delete/move targets are literal words (redirects, heredocs, tee, sed/perl -i, cp/mv/install/dd/ln
+// destinations, rm/unlink/shred/truncate/mv sources, `bash -c` nesting). Writes made inside scripts, through
+// variables/command substitution, by subprocesses or third-party MCP tools are NOT visible to this hook — host
+// permissions/sandboxing remain the boundary there. An unrecognised command is never refused merely because its
+// write set is unknown.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { salvageField } from '../ukit/runtime/hook-field-salvage.mjs';
+import { extractHeredocs, tokenize, stripLeading } from './delegation-gate.mjs';
 
 export const hookFailClosed = true;
 
-const REASON_PROTECTED = 'UKit protected-file guard blocked this edit. Ask the user to modify the protected file manually.';
-const REASON_SALVAGE_REFUSAL = 'UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound) and the file path could not be recovered, so protected-file gate cannot prove it safe.';
+const PASS = { code: 0, stdout: '', stderr: '' };
+const REASON_SALVAGE_REFUSAL = 'UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound) and the file path could not be recovered, so the file guard cannot prove it safe.';
 const CRASH_REFUSAL = {
   code: 2,
-  stdout: '{"systemMessage":"UKit protected-file gate crashed before finishing its check; blocked fail-closed rather than pass an uninspected edit. Run `ukit install` if this repeats."}\n',
-  stderr: 'BLOCKED: protected-file gate crashed; payload never inspected (fail-closed).\n',
+  stdout: '{"systemMessage":"UKit file guard crashed before finishing its check; blocked fail-closed rather than pass an uninspected edit. Run `ukit install` if this repeats."}\n',
+  stderr: 'BLOCKED: file guard crashed; payload never inspected (fail-closed).\n',
 };
+
+export const RULES = Object.freeze({
+  'FG-CRED-ENV': 'credential file',
+  'FG-CRED-KEY': 'private key',
+  'FG-CRED-STORE': 'credential store',
+  'FG-GIT-INTERNAL': 'Git internals',
+  'FG-SYSTEM-PATH': 'protected system path',
+  'FG-OWNER-ASSET': 'owner-protected asset',
+});
 
 // ukit_emit_permission_decision parity (hook-input.sh).
 function emitDecision(decision, reason, env) {
   return {
     code: env.UKIT_HOOK_CHAIN_RUNNER ? 2 : 0,
-    stdout: `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"${decision}","permissionDecisionReason":"${reason}"}}\n`,
+    stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decision, permissionDecisionReason: reason } })}\n`,
     stderr: `BLOCKED: ${reason}\n`,
   };
 }
 
-// `tr '[:upper:]' '[:lower:]'` folds ASCII only (C locale) — never unicode-fold.
-const asciiLower = (s) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
-
-// bash `basename`: strip trailing slashes, take the last component; "/" stays "/".
-function shellBasename(p) {
-  const trimmed = p.replace(/\/+$/, '');
-  if (!trimmed) return p ? '/' : '';
-  return trimmed.slice(trimmed.lastIndexOf('/') + 1);
+export function refusalReason(action, ruleId) {
+  return `UKit file guard refused ${action} on a protected ${RULES[ruleId] || 'file'} target (rule ${ruleId}). Only this operation was stopped; other work continues. If the owner explicitly wants this change, they make it themselves or approve it through the host permission prompt.`;
 }
 
-// Returns the matched protected pattern, or '' — same rules as the .sh.
-export function protectedMatch(filePath) {
-  const matchPath = filePath.replace(/\\/g, '/'); // TASK-C97-008: lexical separator normalisation only
-  const base = shellBasename(matchPath);
-  const baseLc = asciiLower(base);
-  if (baseLc === '.env.example') return '';
-  switch (baseLc) {
-    case '.env.sample': case '.env.template': case '.env.dist': case '.env.d.ts':
-      break;
-    default:
-      if (baseLc === '.env' || baseLc.startsWith('.env.') || baseLc === 'package-lock.json' || baseLc === 'yarn.lock') return base;
-  }
-  const slashedLc = asciiLower(`/${matchPath.startsWith('/') ? matchPath.slice(1) : matchPath}`);
-  if (slashedLc.includes('/.git/')) return '.git/';
-  if (slashedLc.includes('/node_modules/')) return 'node_modules/';
-  if (slashedLc.endsWith('/.claude/settings.local.json')) return '.claude/settings.local.json';
-  if (slashedLc.includes('/.ukit/storage/security/')) return '.ukit/storage/security/';
+// ASCII-only fold (case-insensitive macOS/Windows filesystems; never unicode-fold).
+const asciiLower = (s) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+
+const ENV_SOURCE_NAMES = new Set(['.env.example', '.env.sample', '.env.template', '.env.dist', '.env.d.ts']);
+const KEY_NAMES = /^(id_rsa|id_dsa|id_ecdsa|id_ed25519|id_ecdsa_sk|id_ed25519_sk)$/;
+const KEY_EXT = /\.(pem|key|p12|pfx|jks|keystore|ppk)$/;
+const STORE_NAMES = new Set(['.netrc', '_netrc', '.pgpass', '.git-credentials']);
+const STORE_DIRS = ['/.ssh/', '/.gnupg/', '/.aws/credentials', '/.docker/config.json', '/.kube/config'];
+const SYSTEM_PREFIXES = ['/etc/', '/usr/', '/bin/', '/sbin/', '/boot/', '/system/', '/library/', '/private/etc/', '/private/var/db/', '/var/db/', '/proc/', '/sys/', 'c:/windows/', 'c:/program files/', 'c:/program files (x86)/'];
+const DEV_ALLOWED = /^\/dev\/(null|stdout|stderr|tty|fd\/\d+)$/;
+
+/** Lexical classification of one normalised, lower-cased, `/`-separated path. Returns a rule ID or ''. */
+function classifyLexical(lc) {
+  const slashed = lc.startsWith('/') || /^[a-z]:\//.test(lc) ? lc : `/${lc}`;
+  const base = slashed.replace(/\/+$/, '').split('/').pop();
+  if (!ENV_SOURCE_NAMES.has(base) && (base === '.env' || base.startsWith('.env.'))) return 'FG-CRED-ENV';
+  if (KEY_NAMES.test(base) || KEY_EXT.test(base)) return 'FG-CRED-KEY';
+  if (STORE_NAMES.has(base) || STORE_DIRS.some((d) => slashed.includes(d) || `${slashed}/`.endsWith(d))) return 'FG-CRED-STORE';
+  if (slashed.includes('/.git/') || base === '.git') return 'FG-GIT-INTERNAL';
+  if (slashed.endsWith('/.claude/settings.local.json') || slashed.includes('/.ukit/storage/security/')) return 'FG-OWNER-ASSET';
+  const abs = slashed.replace(/^\/\/\?\//, '').replace(/^\/([a-z]:\/)/, '$1');
+  if (SYSTEM_PREFIXES.some((p) => abs.startsWith(p))) return 'FG-SYSTEM-PATH';
+  if (abs.startsWith('/dev/') && !DEV_ALLOWED.test(abs)) return 'FG-SYSTEM-PATH';
   return '';
 }
 
-function extractFilePath(rawInput) {
+function normalise(p) {
+  return asciiLower(String(p).replace(/\\/g, '/').replace(/\/{2,}/g, (m, i) => (i === 0 ? m : '/')));
+}
+
+function readOwnerList(projectRoot) {
+  if (!projectRoot) return [];
   try {
-    const fp = JSON.parse(rawInput || '{}')?.tool_input?.file_path;
-    return { filePath: typeof fp === 'string' ? fp : '' };
+    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    const list = cfg?.fileGuard?.protectedPaths;
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.trim()).map((x) => normalise(x.trim()).replace(/^\.\//, '').replace(/\/+$/, '')) : [];
+  } catch { return []; }
+}
+
+// Real path of the deepest existing ancestor + the not-yet-existing remainder (new files, symlinked parents).
+function physicalPath(abs) {
+  let probe = abs;
+  const rest = [];
+  for (let i = 0; i < 64; i += 1) {
+    try { return path.join(fs.realpathSync.native(probe), ...rest.reverse()); } catch { /* walk up */ }
+    const parent = path.dirname(probe);
+    if (parent === probe) return null;
+    rest.push(path.basename(probe));
+    probe = parent;
+  }
+  return null;
+}
+
+/**
+ * Classify a mutation target. Returns `{ ruleId, category }` or null.
+ * Checks the lexical spelling, the resolved absolute path and (when resolvable) the physical path, so a
+ * symlink/junction into a protected location is caught. Unresolvable shell words ($VAR, `cmd`) stay lexical.
+ */
+export function classifyTarget(raw, { projectRoot = '', cwd = '' } = {}) {
+  const text = String(raw ?? '').trim();
+  if (!text) return null;
+  const candidates = [normalise(text)];
+  const expandable = !/[$`*?[\]{}]/.test(text);
+  if (expandable) {
+    let abs = text.startsWith('~/') ? path.join(os.homedir(), text.slice(2)) : text;
+    if (!path.isAbsolute(abs) && !/^[A-Za-z]:[\\/]/.test(abs)) abs = path.resolve(cwd || projectRoot || process.cwd(), abs);
+    candidates.push(normalise(abs));
+    const phys = physicalPath(abs);
+    if (phys) candidates.push(normalise(phys));
+    const owner = readOwnerList(projectRoot);
+    if (owner.length && projectRoot) {
+      const roots = [normalise(path.resolve(projectRoot))];
+      try { roots.push(normalise(fs.realpathSync.native(projectRoot))); } catch { /* lexical root only */ }
+      for (const c of candidates.slice(1)) {
+        for (const r of roots) {
+          if (!c.startsWith(`${r}/`)) continue;
+          const rel = c.slice(r.length + 1);
+          if (owner.some((o) => rel === o || rel.startsWith(`${o}/`))) return { ruleId: 'FG-OWNER-ASSET', category: RULES['FG-OWNER-ASSET'] };
+        }
+      }
+    }
+  }
+  const rootLc = projectRoot ? normalise(path.resolve(projectRoot)) : '';
+  for (const c of candidates) {
+    const ruleId = classifyLexical(c);
+    // A project that itself lives under a system prefix (e.g. /usr/local/src/app) keeps its own files editable.
+    if (ruleId === 'FG-SYSTEM-PATH' && rootLc && (c === rootLc || c.startsWith(`${rootLc}/`))) continue;
+    if (ruleId) return { ruleId, category: RULES[ruleId] };
+  }
+  return null;
+}
+
+// Backward-compatible lexical helper (tests / other hooks): the matched rule ID or ''.
+export function protectedMatch(filePath) {
+  return classifyLexical(normalise(filePath));
+}
+
+// ─── Bash: literal mutation targets ──────────────────────────────────────────
+
+const DELETE_CMDS = new Set(['rm', 'unlink', 'shred', 'rmdir']);
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
+const isFlag = (w) => /^-/.test(w);
+
+/** Literal mutation targets of a shell command: [{ action, target }]. Unknown commands yield nothing. */
+export function shellMutationTargets(command, depth = 0) {
+  const raw = String(command ?? '');
+  if (!raw.trim()) return [];
+  const out = [];
+  const { text } = extractHeredocs(raw);
+  const { segments, redirects } = tokenize(text);
+  for (const target of redirects) out.push({ action: 'write (redirect)', target });
+  for (const rawWords of segments) {
+    const words = stripLeading(rawWords);
+    if (!words.length) continue;
+    const cmd = path.basename(words[0]);
+    const args = words.slice(1);
+    const plain = args.filter((a) => a !== '--' && !isFlag(a));
+    if (cmd === 'tee') {
+      for (const t of plain) out.push({ action: 'write (tee)', target: t });
+    } else if (cmd === 'sed' || cmd === 'perl' || cmd === 'ruby') {
+      const inPlace = args.some((a) => (cmd === 'sed' ? /^-[A-Za-z]*i|^--in-place/ : /^-[A-Za-z]*i/).test(a));
+      if (inPlace) {
+        const eIndex = args.findIndex((a) => a === '-e' || a === '-f');
+        const files = args.filter((a, idx) => a !== '' && !isFlag(a) && !(eIndex >= 0 && idx === eIndex + 1));
+        for (const t of (cmd === 'sed' && eIndex < 0 ? files.slice(1) : files)) out.push({ action: 'in-place edit', target: t });
+      }
+    } else if (cmd === 'cp' || cmd === 'mv' || cmd === 'install' || cmd === 'ln' || cmd === 'rsync') {
+      const tIdx = args.findIndex((a) => a === '-t' || a.startsWith('--target-directory'));
+      let dest = null;
+      if (tIdx >= 0) dest = args[tIdx].includes('=') ? args[tIdx].split('=').slice(1).join('=') : args[tIdx + 1];
+      else if (plain.length >= 2) dest = plain[plain.length - 1];
+      if (dest) out.push({ action: cmd === 'mv' ? 'move' : 'write (copy)', target: dest });
+      if (cmd === 'mv') {
+        const sources = tIdx >= 0 ? plain.filter((a) => a !== dest) : plain.slice(0, -1);
+        for (const s of sources) out.push({ action: 'move', target: s });
+      }
+    } else if (DELETE_CMDS.has(cmd)) {
+      for (const t of plain) out.push({ action: 'delete', target: t });
+    } else if (cmd === 'truncate') {
+      for (let i = 0; i < args.length; i += 1) {
+        if (/^-s$|^--size$|^-r$|^--reference$/.test(args[i])) { i += 1; continue; }
+        if (!isFlag(args[i])) out.push({ action: 'truncate', target: args[i] });
+      }
+    } else if (cmd === 'dd') {
+      const of = args.find((a) => a.startsWith('of='));
+      if (of) out.push({ action: 'write (dd)', target: of.slice(3) });
+    } else if (SHELLS.has(cmd) && depth < 2) {
+      const cIndex = args.indexOf('-c');
+      if (cIndex >= 0 && args[cIndex + 1] !== undefined) out.push(...shellMutationTargets(args[cIndex + 1], depth + 1));
+    } else if (cmd === 'eval' && depth < 2) {
+      out.push(...shellMutationTargets(args.join(' '), depth + 1));
+    }
+  }
+  return out;
+}
+
+// ─── Tool-call evaluation ────────────────────────────────────────────────────
+
+const EDIT_ACTIONS = { Write: 'write', Edit: 'edit', MultiEdit: 'edit', NotebookEdit: 'notebook edit' };
+
+function editTargets(input) {
+  const t = input?.file_path ?? input?.notebook_path ?? input?.path;
+  return typeof t === 'string' && t ? [t] : [];
+}
+
+/** Evaluate a parsed payload. Returns null (allow) or { action, ruleId }. */
+export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
+  const tool = String(payload?.tool_name ?? '');
+  const input = payload?.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
+  const ctx = { projectRoot, cwd: payload?.cwd || projectRoot };
+  let ops;
+  if (tool === 'Bash') ops = shellMutationTargets(input.command).slice(0, 64);
+  else ops = editTargets(input).map((target) => ({ action: EDIT_ACTIONS[tool] || 'edit', target }));
+  for (const op of ops) {
+    const hit = classifyTarget(op.target, ctx);
+    if (hit) return { action: op.action, ruleId: hit.ruleId };
+  }
+  return null;
+}
+
+function parsePayload(rawInput) {
+  try {
+    return { payload: JSON.parse(rawInput || '{}') };
   } catch {
-    // Unparseable payload IS the degradation in-proc: a `{…` prefix salvages a provably-complete
-    // file_path or refuses; non-JSON garbage has nothing to check (jq fails → empty on the .sh path).
-    if (!rawInput.trimStart().startsWith('{')) return { filePath: '' };
-    const salvaged = salvageField(rawInput, 'tool_input.file_path');
-    if (!salvaged.complete || salvaged.value === null) return { refuse: true };
-    return { filePath: String(salvaged.value) };
+    // Unparseable: a `{…` prefix salvages a provably-complete path/command or refuses; non-JSON has nothing to check.
+    if (!String(rawInput).trimStart().startsWith('{')) return { payload: {} };
+    const fp = salvageField(rawInput, 'tool_input.file_path');
+    if (fp.complete && fp.value !== null) return { payload: { tool_name: 'Edit', tool_input: { file_path: String(fp.value) } } };
+    const cmd = salvageField(rawInput, 'tool_input.command');
+    if (cmd.complete && cmd.value !== null) return { payload: { tool_name: 'Bash', tool_input: { command: String(cmd.value) } } };
+    return { refuse: true };
   }
 }
 
 export async function runHook(ctx = {}) {
   const env = ctx.env || {};
-  // Deadline contract: the check is synchronous and does no I/O, so the runner's ctx.deadlineMs race bounds it;
-  // an already-aborted step refuses fail-closed instead of evaluating.
   if (ctx.signal?.aborted) return CRASH_REFUSAL;
   try {
     const rawInput = typeof ctx.payloadText === 'string' ? ctx.payloadText : JSON.stringify(ctx.payload ?? {});
-    const extracted = extractFilePath(rawInput);
-    if (extracted.refuse) return emitDecision('deny', REASON_SALVAGE_REFUSAL, env);
-    if (!extracted.filePath || !protectedMatch(extracted.filePath)) return { code: 0, stdout: '', stderr: '' };
-    return emitDecision(env.UKIT_HOOK_CHAIN_RUNNER ? 'ask' : 'deny', REASON_PROTECTED, env);
+    const parsed = ctx.payload && typeof ctx.payload === 'object' && typeof ctx.payloadText !== 'string' ? { payload: ctx.payload } : parsePayload(rawInput);
+    if (parsed.refuse) return emitDecision('deny', REASON_SALVAGE_REFUSAL, env);
+    const projectRoot = env.CLAUDE_PROJECT_DIR || ctx.projectRoot || '';
+    const verdict = evaluateFileGuard(parsed.payload, { projectRoot });
+    if (!verdict) return PASS;
+    return emitDecision(env.UKIT_HOOK_CHAIN_RUNNER ? 'ask' : 'deny', refusalReason(verdict.action, verdict.ruleId), env);
   } catch {
     return CRASH_REFUSAL;
   }
+}
+
+// ─── Direct-run mode (protect-files.sh thin wrapper) ─────────────────────────
+// env: INPUT_FILE (staged payload), UKIT_SALVAGE_ACTIVE=1 + UKIT_SALVAGED_FILE_PATH (wrapper-recovered path).
+function isDirectRun() {
+  try {
+    return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch { return false; }
+}
+
+if (isDirectRun()) {
+  const env = process.env;
+  const deadline = setTimeout(() => {
+    process.stdout.write(CRASH_REFUSAL.stdout); process.stderr.write(CRASH_REFUSAL.stderr); process.exit(2);
+  }, Number.parseInt(env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000);
+  deadline.unref();
+  let payloadText = '';
+  try { payloadText = fs.readFileSync(env.INPUT_FILE || '', 'utf8'); } catch { /* empty payload */ }
+  if (env.UKIT_SALVAGE_ACTIVE === '1') payloadText = JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: env.UKIT_SALVAGED_FILE_PATH || '' } });
+  const out = await runHook({ payloadText, env, projectRoot: env.CLAUDE_PROJECT_DIR || env.PROJECT_ROOT || '' });
+  if (out.stdout) process.stdout.write(out.stdout);
+  if (out.stderr) process.stderr.write(out.stderr);
+  process.exit(out.code);
 }
