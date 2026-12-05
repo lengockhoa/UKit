@@ -10,8 +10,9 @@ import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, seman
 // keep the JS discovery path instead of losing the whole index core.
 let runNativeOp = () => ({ ok: false, reason: 'not-installed' });
 let nativeHashFiles = async () => null;
+let nativeGrepFiles = async () => null;
 try {
-  ({ runNativeOp, nativeHashFiles } = await import('./native.mjs'));
+  ({ runNativeOp, nativeHashFiles, nativeGrepFiles } = await import('./native.mjs'));
 } catch {
   // keep the JS fallback
 }
@@ -4107,6 +4108,7 @@ const CONTENT_LANE_MAX_FILES = 1500; // files read per query, in priority order 
 const CONTENT_LANE_MAX_BYTES = 24 * 1024 * 1024; // characters read per query (primary bound)
 const CONTENT_LANE_MAX_FILE_BYTES = 512 * 1024; // larger files are generated/data, never scanned
 const CONTENT_LANE_BATCH = 24;
+const CONTENT_LANE_NATIVE_CHUNK = 240; // files per native probe request (ten batches)
 const CONTENT_LANE_SAFETY_MS = 5000; // safety cap only: hitting it reports 'time-budget', normal runs never do
 const BOOST_ONLY_RATIO = 0.3; // files with no direct match stay below this share of the best direct score
 
@@ -4849,13 +4851,44 @@ async function scanContentLane({ absoluteRoot, ordered, tokens, limit }) {
   let scanned = 0;
   let bytes = 0;
   const deadline = Date.now() + CONTENT_LANE_SAFETY_MS;
+  // Optional native probe (one request per NATIVE_CHUNK files, fetched lazily). The loop below
+  // is the single reference: native only supplies a file's `{size, line}` where it is
+  // authoritative; every other file, and any native failure, takes the JS read.
+  const nativeProbes = new Map();
+  let nativeFetched = 0;
+  let nativeUsable = true;
+  const ensureNativeProbes = async (end) => {
+    while (nativeUsable && nativeFetched < Math.min(end, ordered.length)) {
+      const chunk = ordered.slice(nativeFetched, nativeFetched + CONTENT_LANE_NATIVE_CHUNK);
+      const probes = await nativeGrepFiles(absoluteRoot, chunk.map((row) => row.filePath), tokens, {
+        maxBytes: CONTENT_LANE_MAX_FILE_BYTES,
+        timeoutMs: Math.max(1, deadline - Date.now()),
+      });
+      if (!probes) {
+        nativeUsable = false;
+        return;
+      }
+      probes.forEach((probe, offset) => {
+        if (probe) nativeProbes.set(nativeFetched + offset, probe);
+      });
+      nativeFetched += chunk.length;
+    }
+  };
   for (let start = 0; start < ordered.length && hits.length < limit; start += CONTENT_LANE_BATCH) {
     if (scanned >= CONTENT_LANE_MAX_FILES) { truncated.add('max-files'); break; }
     if (bytes >= CONTENT_LANE_MAX_BYTES) { truncated.add('max-bytes'); break; }
     if (Date.now() > deadline) { truncated.add('time-budget'); break; }
     const batch = ordered.slice(start, start + Math.min(CONTENT_LANE_BATCH, CONTENT_LANE_MAX_FILES - scanned));
+    await ensureNativeProbes(start + batch.length);
     // Size comes from the index entry, else a stat; an oversized file is skipped before any read.
-    const texts = await Promise.all(batch.map(async (row) => {
+    const texts = await Promise.all(batch.map(async (row, offset) => {
+      if (row.size !== null && row.size > CONTENT_LANE_MAX_FILE_BYTES) {
+        return { text: '', size: 0 };
+      }
+      const probe = nativeProbes.get(start + offset);
+      if (probe) {
+        return { probe, size: probe.size };
+      }
       try {
         const absolute = path.join(absoluteRoot, row.filePath);
         const size = row.size ?? (await fs.stat(absolute)).size;
@@ -4868,20 +4901,25 @@ async function scanContentLane({ absoluteRoot, ordered, tokens, limit }) {
         return { text: '', size: 0 };
       }
     }));
-    for (const [index, { text, size }] of texts.entries()) {
+    for (const [index, { text, probe, size }] of texts.entries()) {
       scanned += 1;
       bytes += size;
-      if (text.length === 0 || size > CONTENT_LANE_MAX_FILE_BYTES) {
-        continue;
+      let line = 0;
+      if (probe) {
+        line = size > 0 && size <= CONTENT_LANE_MAX_FILE_BYTES ? (probe.lines[0] ?? 0) : 0;
+      } else {
+        if (text.length === 0 || size > CONTENT_LANE_MAX_FILE_BYTES) {
+          continue;
+        }
+        const lower = text.toLowerCase();
+        if (!tokens.every((token) => lower.includes(token))) {
+          continue;
+        }
+        const lineIndex = lower.split('\n').findIndex((candidate) => tokens.every((token) => candidate.includes(token)));
+        line = lineIndex >= 0 ? lineIndex + 1 : 0;
       }
-      const lower = text.toLowerCase();
-      if (!tokens.every((token) => lower.includes(token))) {
-        continue;
-      }
-      const lines = lower.split('\n');
-      const lineIndex = lines.findIndex((line) => tokens.every((token) => line.includes(token)));
-      if (lineIndex >= 0) {
-        hits.push({ filePath: batch[index].filePath, line: lineIndex + 1 });
+      if (line > 0) {
+        hits.push({ filePath: batch[index].filePath, line });
         if (hits.length >= limit) {
           break;
         }

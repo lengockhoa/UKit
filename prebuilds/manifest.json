@@ -3,8 +3,8 @@
   "version": "4.0.0-rc.1",
   "targets": {
     "darwin-arm64": {
-      "sha256": "b6cbaa42b707062e169d69af242ffd805cc9a2bac47471deb67e0e8b2208107e",
-      "size": 625816,
+      "sha256": "4b7194af5f50e0834326aa3f48522533462d806c5178f4fc0abc9dbf11530386",
+      "size": 665176,
       "triple": "aarch64-apple-darwin"
     }
   }

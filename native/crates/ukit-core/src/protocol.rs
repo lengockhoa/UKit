@@ -2,13 +2,14 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::discover::{discover, DiscoverRequest};
+use crate::grep::{grep, GrepRequest};
 use crate::hash::{hash, HashRequest};
 
 /// Bumped on any incompatible request/response change. The JS loader refuses
 /// an artifact whose handshake reports a different protocol.
 pub const PROTOCOL_VERSION: u32 = 1;
 
-pub const CAPABILITIES: &[&str] = &["discover", "hash"];
+pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep"];
 
 #[derive(Deserialize)]
 struct Envelope {
@@ -69,6 +70,10 @@ pub fn handle_request(raw: &[u8]) -> Value {
         "hash" => match serde_json::from_slice::<HashRequest>(raw) {
             Ok(req) => hash(&req),
             Err(e) => error("bad-request", format!("invalid hash request: {e}")),
+        },
+        "grep" => match serde_json::from_slice::<GrepRequest>(raw) {
+            Ok(req) => grep(&req),
+            Err(e) => error("bad-request", format!("invalid grep request: {e}")),
         },
         other => error("unknown-op", format!("unsupported op: {other}")),
     }

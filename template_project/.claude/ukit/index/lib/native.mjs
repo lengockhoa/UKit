@@ -242,3 +242,31 @@ export async function nativeHashFiles(root, relPaths, { maxBytes, timeoutMs = 30
     return null;
   }
 }
+
+/**
+ * Probe many files for literal needles in ONE native request (the content-lane
+ * batch probe). `needles` must already be lower-cased by the caller. Resolves an
+ * array aligned with `relPaths`; each slot is `{size, lines}` when native's
+ * answer is authoritative (file read, decoded and searched), or `null` when the
+ * caller's JS reference must decide that file (missing, unreadable, too-large,
+ * symlink-escape, invalid-path, malformed slot). Resolves null when the
+ * backend/capability is unavailable or the call fails.
+ */
+export async function nativeGrepFiles(root, relPaths, needles, { maxBytes, maxMatchesPerFile = 1, timeoutMs = 30_000, signal = null, env = process.env, nativeDir = DEFAULT_NATIVE_DIR } = {}) {
+  if (!Array.isArray(relPaths) || relPaths.length === 0 || !Array.isArray(needles) || needles.length === 0) return null;
+  const options = { env, nativeDir };
+  try {
+    if (!(await getNativeCapabilities(options)).includes('grep')) return null;
+    const result = await runNativeOp('grep', { root, files: relPaths, needles, maxBytes, maxMatchesPerFile }, { timeoutMs, signal, ...options });
+    const files = result.ok ? result.value?.files : null;
+    if (!Array.isArray(files) || files.length !== relPaths.length) return null;
+    return files.map((file, i) => {
+      if (file?.path !== relPaths[i] || file.reason !== undefined) return null;
+      if (!Number.isSafeInteger(file.size) || file.size < 0 || !Array.isArray(file.lines)) return null;
+      if (!file.lines.every((n) => Number.isSafeInteger(n) && n >= 1)) return null;
+      return { size: file.size, lines: file.lines };
+    });
+  } catch {
+    return null;
+  }
+}

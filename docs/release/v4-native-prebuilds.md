@@ -41,6 +41,7 @@ The release binary (opt-level 3, fat LTO, strip, panic=abort) is about 0.6 MB on
 ## Verification
 - `tests/native/*` (install mapping, checksum, fallback reasons, collect script, pack contents, workflow trigger, pipeline, native/JS discovery parity when the local binary exists).
 - Benchmark: `node scripts/native/bench-discover.mjs` (this repo, 2750 files, darwin-arm64, 5 runs median after warm-up: JS 95.2 ms, native 59.5 ms, 1.6x).
+- Benchmark: `node scripts/native/bench-grep.mjs` (this repo, 1717 source files, 3 needles, darwin-arm64, 5 runs median after warm-up: JS 69.8 ms, native 33.1 ms, 2.11x, 0 probe mismatches; probe only, not end-to-end query latency).
 - Benchmark: `node scripts/native/bench-hash.mjs` (this repo, 2980 files, darwin-arm64, 5 runs median after warm-up: JS 56.4 ms, native 39.4 ms, 1.43x, 0 digest mismatches). Gains are modest because the JS reference is already I/O bound; the value is one process instead of per-file streams.
 
 ## Capabilities
@@ -50,6 +51,8 @@ The handshake lists `capabilities`; protocol stays v1 and a capability is only u
 - `discover` - enumerate, stat, contain and hash a project root in one request.
 - `hash` - `{op:'hash', root, files:[relpath], maxBytes}` returns per file `{path, size, mtimeMs, sha256|null, reason?}` in request order. Reasons: `too-large`, `missing`, `not-file`, `symlink-escape`, `unreadable`, `invalid-path` (absolute, `..`, empty, NUL or backslash paths are rejected, never read). Limits: 50,000 files per request, `maxBytes` capped at 64 MiB. Digests are streamed SHA-256 hex, identical to JS `hashFileContent`.
   Index builds (`index-core.mjs` and its twin `src/index/buildIndex.js`) send one `hash` batch for full discovery fallback, incremental hint upserts and style files. Only digests and `too-large` are trusted from native; every other reason (and any failure, timeout, malformed answer) is re-decided by the JS `hashFileContent`, which stays the single reference for edge cases.
+- `grep` - `{op:'grep', root, files:[relpath], needles:[lowercase literal], maxBytes, maxMatchesPerFile}` returns per file `{path, size, line, lines, reason?}` in request order. A hit is a `\n`-split line of the lossy-UTF-8, lower-cased text holding every needle (the file must also hold every needle, as in JS); `size` is the decoded byte length the JS byte budget counts. Reasons: `too-large`, `missing`, `not-file`, `symlink-escape`, `unreadable`, `invalid-path`. Limits: 50,000 files, 64 needles of up to 4 KiB (single-line), `maxBytes` capped at 16 MiB, 100 lines per file.
+  Used by the `queryCodeIndex` content lane (`scanContentLane` in `index-core.mjs` and `src/index/queryIndex.js`), chosen because it reads the most files per request (up to 1,500) with a deterministic literal algorithm. Native answers only files it read and searched; every other slot, and any failure, is re-decided by the JS scan, which stays the reference. Byte/file caps, order and `contentLaneTruncated` are evaluated in JS exactly as before.
 
 ## Not verified
 The workflow has never run. Non-darwin-arm64 binaries, musl detection on a real Alpine host, Windows behavior and the glibc floor are untested. Windows `chmod` is a no-op.

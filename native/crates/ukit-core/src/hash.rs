@@ -36,7 +36,7 @@ fn default_max_bytes() -> u64 {
     8 * 1024 * 1024
 }
 
-fn safe_relative(rel: &str) -> bool {
+pub(crate) fn safe_relative(rel: &str) -> bool {
     if rel.is_empty() || rel.contains('\0') || rel.contains('\\') {
         return false;
     }

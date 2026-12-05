@@ -6,8 +6,10 @@
 //! - `discover`: enumerate project files (git ls-files, falling back to a
 //!   bounded contained walk), stat them, and content-hash them in parallel.
 //! - `hash`: content-hash an explicit list of files under a root (one batch).
+//! - `grep`: find the lines holding every literal needle in an explicit file list.
 
 pub mod discover;
+pub mod grep;
 pub mod hash;
 pub mod protocol;
 
