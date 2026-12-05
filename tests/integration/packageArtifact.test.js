@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import zlib from 'node:zlib';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { npmExecAsync, npmPath } from '../helpers/npmExec.mjs';
@@ -333,6 +334,21 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
 
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
+    // v4 native prebuilds (prebuilds/<target>/ukit-native[.exe]) are a separate binary payload with
+    // their own budget below; the JS/runtime ceilings exclude them so neither budget silently absorbs
+    // the other. Packed credit = gzip size of each binary (what it adds to the tarball).
+    const prebuildEntries = (packMeta.files || []).filter((e) => /^prebuilds\/[^/]+\/ukit-native(\.exe)?$/.test(e.path));
+    expect(prebuildEntries.length).toBeLessThanOrEqual(8);
+    let prebuildPacked = 0;
+    let prebuildUnpacked = 0;
+    for (const e of prebuildEntries) {
+      const bytes = await fs.readFile(path.join(PACKAGE_ROOT, e.path));
+      expect(bytes.length, e.path).toBeLessThan(4_000_000);
+      prebuildUnpacked += Number(e.size ?? bytes.length);
+      prebuildPacked += zlib.gzipSync(bytes).length;
+    }
+    packMeta.size = Number(packMeta.size ?? 0) - prebuildPacked;
+    packMeta.unpackedSize = Number(packMeta.unpackedSize ?? 0) - prebuildUnpacked;
     // Keep the release artifact tight while allowing a modest budget for runtime/router
     // + approach-selector/continuation-rescue helper surfaces + compact route audit/execute-first guidance
     // + 1.5.0 safe-patch advisory-mode hook surfaces.
