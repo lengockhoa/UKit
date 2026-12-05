@@ -2,6 +2,19 @@
 
 All notable changes to UKit are documented here.
 
+## 3.10.3 - 2026-12-05
+
+Faster PreToolUse hooks, with unchanged behaviour.
+
+- **Four PreToolUse steps run in-process** in the hook-chain runner instead of a bash wrapper plus a second node process. Each step produces the same verdict as its `.sh` (parity tests). The `.sh` files remain for hosts that spawn hooks directly. Median per-call time, measured on macOS arm64 over 30 runner runs:
+  - `verification-guard`: 63 → 27 ms;
+  - `context-hardcap-gate`: 69 → 32 ms; still fail-closed at the hard cap;
+  - `auto-allow-bash`: 62 → 26 ms; uses the same settings lock, and a timeout abandons the step only before its write starts;
+  - `handoff-model-guard`: 57 → 27 ms on ordinary calls. The full check still runs in the unchanged `.sh` whenever the fast-path markers match. If that script cannot be run, the call is blocked.
+- **Project Intelligence.** `snapshot --out-dir` must resolve inside the project root. Relative escapes and symlinks that point outside (including dangling ones) are refused.
+- **Benchmarks.** The routing benchmarks detect direct execution portably, so they also run on Windows.
+- **Tests.** New regression test: upgrading a project that has the TDD skill enabled keeps owner-added files in the skill folder and prunes nothing.
+
 ## 3.10.2 - 2026-12-05
 
 Faster PostToolUse hooks, and a mission-plan fix.

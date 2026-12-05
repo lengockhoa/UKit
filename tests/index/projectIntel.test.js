@@ -173,6 +173,9 @@ describe('snapshot', () => {
       expect(snapshot(path.join(root, 'draft.md'), { root, outDir: path.relative(root, outside) }).code).toBe(2);
       fs.symlinkSync(outside, path.join(root, 'link'));
       expect(snapshot(path.join(root, 'draft.md'), { root, outDir: 'link/sub' }).code).toBe(2);
+      fs.symlinkSync(path.join(outside, 'new'), path.join(root, 'dangling'));
+      expect(snapshot(path.join(root, 'draft.md'), { root, outDir: 'dangling' }).code).toBe(2);
+      expect(snapshot(path.join(root, 'draft.md'), { root, outDir: 'dangling/sub' }).code).toBe(2);
       expect(fs.readdirSync(outside)).toEqual([]);
       expect(snapshot(path.join(root, 'draft.md'), { root, outDir: 'docs/pi-new' }).code).toBe(0);
     } finally { fs.rmSync(outside, { recursive: true, force: true }); }

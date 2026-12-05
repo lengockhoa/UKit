@@ -365,7 +365,10 @@ function outDirContained(root, outDir) {
   let realRoot;
   try { realRoot = fs.realpathSync(root); } catch { realRoot = path.resolve(root); }
   let probe = outDir;
-  while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
+  // lstat, not exists: a dangling symlink must be the probe so realpath fails (refused) instead of
+  // being skipped as "missing" and later followed by mkdir.
+  const present = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+  while (!present(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
   let real;
   try { real = path.join(fs.realpathSync(probe), path.relative(probe, outDir)); } catch { return false; }
   const r = path.relative(realRoot, real);

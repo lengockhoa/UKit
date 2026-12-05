@@ -223,13 +223,19 @@ function writeConfig(sandbox, compact) {
 }
 
 // ── C21-04 granted files: no synchronous fs inside the deadline-guarded node blocks ──
-for (const hookName of ['context-window-guard.sh', 'context-hardcap-gate.sh']) {
+// v4 M6: the context-hardcap-gate logic moved out of the .sh heredoc into runtime/context-hardcap-core.mjs.
+for (const hookName of ['context-window-guard.sh', '../ukit/runtime/context-hardcap-core.mjs']) {
   check(`${hookName}: node block uses no synchronous fs calls (C21-04)`, () => {
     const src = fs.readFileSync(path.join(HOOKS_DIR, hookName), 'utf8');
-    const nodeStart = src.indexOf("<<'NODE'");
-    assert.ok(nodeStart > 0, 'embedded node block not found');
-    const nodeEnd = src.indexOf('\nNODE', nodeStart);
-    const block = src.slice(nodeStart, nodeEnd);
+    let block = src;
+    if (hookName.endsWith('.sh')) {
+      const nodeStart = src.indexOf("<<'NODE'");
+      assert.ok(nodeStart > 0, 'embedded node block not found');
+      block = src.slice(nodeStart, src.indexOf('\nNODE', nodeStart));
+    } else {
+      // The guarded CLI entry (realpathSync to detect direct execution) runs outside the hook deadline path.
+      block = src.slice(0, src.indexOf('const isCli'));
+    }
     const syncCalls = [...block.matchAll(/\bfs\.(\w+Sync)\s*\(/g)].map((m) => m[1]);
     assert.deepEqual([...new Set(syncCalls)].sort(), []);
   });
