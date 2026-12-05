@@ -23,6 +23,7 @@ whatever was there before, so local edits are never silently lost — they move,
 | `.omp/agents/handoff-planner.md` | Handoff planning lane. |
 | `.omp/agents/ukit-small-task-maintainer.md` | Low-risk chores lane. |
 | `.omp/agents/ukit-vision-analyst.md` | The only lane allowed to interpret images. |
+| `.omp/agents/ukit-deep-reasoner.md` | Read-only Tier 3 verdict/direction lane. |
 
 ## Model roles
 
@@ -36,7 +37,7 @@ independent key: edit it too, or it keeps resolving to the old value.
 |------|---------------|-----------------|
 | `smol` (alias `lite`) | `unic-lite` | `ukit-small-task-maintainer` |
 | `default` (alias `code`) | `unic-code` | `feature-implementer`, `bug-debugger` |
-| `slow` (alias `smart`) | `unic-smart` | `handoff-planner`, `code-reviewer` |
+| `slow` (alias `smart`) | `unic-smart` | `handoff-planner`, `code-reviewer`, `ukit-deep-reasoner` |
 | `vision` | `unic-vision` | `ukit-vision-analyst` |
 
 These are **literal model names on the UNIC gateway, not aliases**, and they ship as the installed
