@@ -463,7 +463,11 @@ export async function runInstallPipeline({
     ?? (trackedOmpConfig ? { originalText: null, installedText: 'compaction:\n  thresholdTokens: 350000\n' } : null);
   const trackedSettings = (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
     .some((e) => (typeof e === 'string' ? e : e?.p) === '.claude/settings.json');
-  const settingsMigration = { pending: trackedSettings && !installMetaData?.settingsDefaultsMigration };
+  const settingsMigration = {
+    pending: trackedSettings && installMetaData?.settingsDefaultsMigration !== SETTINGS_DEFAULTS_MIGRATION_ID,
+    marker: installMetaData?.settingsDefaultsMigration ?? null,
+    shippedDefaults: installMetaData?.settingsShippedDefaults ?? null,
+  };
   const recordedManagedHashes = new Map(
     (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
       .filter((e) => e && typeof e === 'object' && typeof e.h === 'string')
@@ -512,13 +516,23 @@ export async function runInstallPipeline({
     // One-time settings.json defaults migration: report it explicitly (never silent) and mark it
     // done once the settings entry was processed, so later user edits are never migrated again.
     let settingsDefaultsMigration = null;
+    let settingsShippedDefaults = null;
     for (const entry of diffResults) {
       if (!/(^|[\\/])\.claude[\\/]settings\.json$/.test(String(entry.targetPath))) continue;
       if (!['create', 'update', 'unchanged'].includes(entry.action)) continue;
       if (entry.action !== 'unchanged' && !writes.some((w) => w.targetPath === entry.targetPath)) continue;
       settingsDefaultsMigration = SETTINGS_DEFAULTS_MIGRATION_ID;
+      if (entry.action === 'create') {
+        // Fresh create: record what UKit wrote so later migrations can prove provenance.
+        try {
+          const shipped = JSON.parse(String(entry.renderedContent).replace(/^\uFEFF/, ''));
+          if (typeof shipped?.model === 'string' && typeof shipped?.effortLevel === 'string') {
+            settingsShippedDefaults = { model: shipped.model, effortLevel: shipped.effortLevel };
+          }
+        } catch { /* unparseable template: no provenance record */ }
+      }
       if (entry.settingsDefaultsMigrated?.length) {
-        console.log(`[UKit] .claude/settings.json: migrated old default ${entry.settingsDefaultsMigrated.join(' + ')} to model "opus" (main orchestrator) / effortLevel "medium"; previous file backed up. To pin your own, set it in .claude/settings.local.json (UKit never edits it).`);
+        console.log(`[UKit] .claude/settings.json: migrated previous UKit default(s) ${entry.settingsDefaultsMigrated.join(' + ')}: model "opus" was the previous UKit default and is now "sonnet" (Tier 2 main session; Tier 3 is reached via pinned agents), effortLevel "medium"; previous file backed up. To pin your own choice, set it in .claude/settings.local.json (UKit never edits it).`);
       }
     }
 
@@ -619,6 +633,7 @@ export async function runInstallPipeline({
       retainedManagedRelativePaths,
       ompConfigOwnership,
       settingsDefaultsMigration,
+      settingsShippedDefaults,
     });
 
     // 3.3.0: hooks spawn the CLI (episodes, self-improve) from a GUI-launched

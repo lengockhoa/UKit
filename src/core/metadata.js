@@ -72,6 +72,7 @@ export async function writeInstallMetadata({
   retainedManagedRelativePaths = [],
   ompConfigOwnership = null,
   settingsDefaultsMigration = null,
+  settingsShippedDefaults = null,
   managedHashes = null,
   managedSections = null,
   lockStaleMs,
@@ -157,6 +158,9 @@ export async function writeInstallMetadata({
     // One-time .claude/settings.json defaults migration marker (see diffPlan.js). Kept across runs.
     const migrationMarker = settingsDefaultsMigration ?? (previousData?.tool === 'ukit' ? previousData.settingsDefaultsMigration : null);
     if (migrationMarker) metadata.settingsDefaultsMigration = migrationMarker;
+    // Provenance of the settings.json defaults UKit wrote on a fresh create. Kept across runs.
+    const shippedDefaults = settingsShippedDefaults ?? (previousData?.tool === 'ukit' ? previousData.settingsShippedDefaults : null);
+    if (shippedDefaults) metadata.settingsShippedDefaults = shippedDefaults;
 
     // Per-section template hashes (section-merge baseline for managed templates). Kept across
     // runs; entries for files rewritten this run are replaced.

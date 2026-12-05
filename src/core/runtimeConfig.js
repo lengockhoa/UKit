@@ -457,7 +457,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     orchestration: {
       enabled: true,
-      orchestratorModel: 'claude-opus-5',
+      orchestratorModel: 'claude-sonnet-5',
       permissionMode: 'unattended',
       // FR-003: eval-subprocess gate for rendered omp approval (tools.approval.eval).
       // Fail-closed: only an explicit user `true` renders `eval: allow`; absent,

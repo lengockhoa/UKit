@@ -1,6 +1,6 @@
 ---
 name: advisor-plan
-description: Use when the user hands over an advisor opinion, reference material, roadmap or external plan document to turn into a plan, or asks to replan from advisor feedback (tư vấn / tài liệu tham khảo / lập kế hoạch theo tài liệu advisor / lên lại kế hoạch), or asks you to plan any task on request (lập kế hoạch cho bất kỳ task nào), not only advisor documents, especially inside /ukit:handoff-create or the create phase of /ukit:handoff-fullstack. Planning only - never implements. Do not use for concrete bug fixes or code review.
+description: Use when the user hands over an advisor opinion, reference material or external plan document to turn into a plan, asks to replan from advisor feedback (tư vấn / lập kế hoạch theo tài liệu advisor), or asks you to plan any task, e.g. inside /ukit:handoff-create. Planning only - never implements. Not for bug fixes or code review.
 ---
 
 # Advisor Plan

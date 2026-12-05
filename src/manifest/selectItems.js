@@ -16,6 +16,7 @@ export const OPTIONAL_ADAPTER_ITEM_IDS = new Set([
   'multi-omp-agent-handoff-planner',
   'multi-omp-agent-ukit-small-task-maintainer',
   'multi-omp-agent-ukit-vision-analyst',
+  'multi-omp-agent-ukit-deep-reasoner',
 ]);
 
 // Resolve installation order over the selected items, auto-including required

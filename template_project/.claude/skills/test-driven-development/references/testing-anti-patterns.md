@@ -1,8 +1,3 @@
----
-name: testing-anti-patterns
-description: Use when writing or changing tests, adding mocks, or tempted to add test-only methods to production code - prevents testing mock behavior, production pollution with test-only methods, and mocking without understanding dependencies
----
-
 # Testing Anti-Patterns
 
 ## Overview
@@ -273,7 +268,7 @@ TDD cycle:
 
 **If you're testing mock behavior, you violated TDD** - you added mocks without watching test fail against real code first.
 
-Compact anti-pattern → fix table: [`reference-tables.md`](reference-tables.md).
+Compact anti-pattern → fix table: [`testing-anti-patterns-quick-reference.md`](testing-anti-patterns-quick-reference.md).
 
 ## Red Flags
 

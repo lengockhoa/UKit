@@ -285,3 +285,33 @@ describe('case 6 (edge — malformed): autonomous-run.md without lanes: degrades
     expect(resolution.reason).toBe('playbook-missing');
   });
 });
+
+// Folded from the retired orchestrate playbook: multi-workstream coordination.
+describe('case 7 (multi-workstream, from orchestrate): coordinator paragraph', () => {
+  it('names decompose -> assign -> fold/conflicts -> acceptance, with the file-based machinery and no live agents', async () => {
+    const flat = (await fs.readFile(AUTONOMOUS_RUN_PLAYBOOK, 'utf8')).replace(/\s+/g, ' ');
+
+    const decomposeIdx = flat.indexOf('Decompose into workstreams');
+    const assignIdx = flat.indexOf('assign one executor');
+    const foldIdx = flat.indexOf('fold its worktree in');
+    const acceptIdx = flat.indexOf('program-level acceptance');
+    for (const i of [decomposeIdx, assignIdx, foldIdx, acceptIdx]) expect(i).toBeGreaterThanOrEqual(0);
+    expect(decomposeIdx).toBeLessThan(assignIdx);
+    expect(assignIdx).toBeLessThan(foldIdx);
+    expect(foldIdx).toBeLessThan(acceptIdx);
+
+    expect(flat).toMatch(/conflicts/i);
+    expect(flat).toMatch(/decision log/i);
+    expect(flat).toMatch(/docs\/AI_HANDOFF\/tasks\//);
+    expect(flat).toMatch(/INDEX\.md/);
+    expect(flat).toMatch(/RUN\.md/);
+    expect(flat).toMatch(/cross-stream\s+integration/i);
+    expect(flat).toMatch(/File-based handoff/i);
+    expect(flat).toMatch(/no background agents/i);
+    expect(flat).toMatch(/cross-agent messaging/i);
+    // A single bounded goal / one worktree wave stays a plain run.
+    expect(flat).toMatch(/single bounded goal/i);
+    expect(flat).toMatch(/one worktree wave/i);
+    expect(flat).not.toMatch(/\borchestrate\b/);
+  });
+});

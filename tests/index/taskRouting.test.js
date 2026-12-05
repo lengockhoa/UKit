@@ -514,9 +514,9 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.helperHint).toBe('resolve-context.mjs type=simple');
   });
 
-  it('auto-routes webapp-testing, root-cause-tracing, and research when the prompt clearly asks for them', async () => {
+  it('auto-routes webapp-testing, systematic-debugging, and research when the prompt clearly asks for them', async () => {
     await createSkill('webapp-testing');
-    await createSkill('root-cause-tracing');
+    await createSkill('systematic-debugging');
     await createSkill('research');
     await createSkill('testing-quality');
     await createSkill('debugging-toolkit');
@@ -557,7 +557,7 @@ describe('deriveTaskRoute', () => {
       targetFile: 'src/core/session.js',
       commandNamespace: '.codex',
     });
-    expect(rootCauseRoute.activeSkills.map((item) => item.id)).toContain('root-cause-tracing');
+    expect(rootCauseRoute.activeSkills.map((item) => item.id)).toContain('systematic-debugging');
 
     const researchRoute = await deriveTaskRoute({
       rootDir: tmpDir,

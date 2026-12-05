@@ -237,8 +237,8 @@ HTTP 404 — {"error":{"message":"No active credentials for provider: anthropic"
 
 ## 8. Decision plane (`unic-decision`)
 
-The owner's local Lava/JEV typed-decision model `unic-decision` (NOT an LLM)
-is served through the OpenAI-compatible `/v1/chat/completions` transport on the
+`unic-decision` is an LLM-based typed-decision service (observed model
+`gpt-6-luna` on 2026-12-05; older local Lava/JEV notes are historical) served through the OpenAI-compatible `/v1/chat/completions` transport on the
 UNIC provider. The decision lane resolves its own endpoint, independent of the
 engine's LLM endpoint, in this order:
 

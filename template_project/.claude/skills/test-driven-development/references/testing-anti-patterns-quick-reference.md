@@ -1,6 +1,6 @@
 # Testing Anti-Patterns — Quick Reference
 
-Compact restatement of the five anti-patterns in `SKILL.md`. Read the full anti-pattern sections first for the violation/fix code examples; this table is for quick lookup during a session.
+Compact restatement of the five anti-patterns in `testing-anti-patterns.md`. Read the full anti-pattern sections first for the violation/fix code examples; this table is for quick lookup during a session.
 
 ## Quick Reference
 

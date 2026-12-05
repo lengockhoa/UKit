@@ -39,12 +39,12 @@ describe('unicDecisionGuide — existence and identity (TASK-001)', () => {
     expect(fs.existsSync(abs(GUIDE_PATH))).toBe(true);
   });
 
-  it('states the model is NOT an LLM and names the JEV/Lava typed-decision identity', () => {
+  it('states the owner direction: LLM-based decision service (Luna via gateway); Lava/JEV is historical', () => {
     const guide = readGuide();
-    expect(guide).toMatch(/not an LLM/i);
-    expect(guide).toMatch(/JEV/);
-    expect(guide).toMatch(/Lava/);
-    expect(guide).toMatch(/typed[- ]decision/i);
+    expect(guide).toMatch(/LLM-based typed-decision service/i);
+    expect(guide).toMatch(/Luna/);
+    expect(guide).toMatch(/Historical:[^\n]*Lava\/JEV/);
+    expect(guide).not.toMatch(/It is not an LLM\./);
   });
 
   it('links the spec and the client implementation', () => {

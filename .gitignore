@@ -76,3 +76,7 @@ docs/WORKLOG_ARCHIVE.md
 # Vision-analyzer runtime receipts (extract-image.mjs markers — never repo content)
 analyzed-*.json
 pending-*.json
+
+# Owner-retained project-intelligence exports/snapshots (machine-local, never shipped)
+UKIT_PROJECT_DESCRIPTION.md
+docs/project-intelligence/

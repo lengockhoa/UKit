@@ -417,10 +417,10 @@ check('mirror parity: the two copies are byte-identical', () => {
 // lite/smart contracts get an explicit hand-off instruction; an ESCALATED tier overrides the
 // contract tier in the lane (code escalated from lite is still the default lane -> silent).
 
-check('WS-E: lite contract emits a lite hand-off tierLane', () => {
+check('WS-E: lite tiny-fix contract (disallow) stays inline — no hand-off tierLane', () => {
   const stdout = runRouteTask(TINY_FIX_LITE.prompt, { args: TINY_FIX_LITE.args });
   assert.match(stdout, /modelTier:\s*lite/, `expected modelTier: lite.\nGot:\n${stdout}`);
-  assert.match(stdout, /tierLane: Hand this task to an agent bound to the lite tier instead of doing it inline/, `expected a lite tierLane instruction.\nGot:\n${stdout}`);
+  assert.doesNotMatch(stdout, /tierLane:/, `tiny-fix must not spawn a worker.\nGot:\n${stdout}`);
 });
 
 check('WS-E: code contract (default lane) emits no tierLane line', () => {
@@ -432,14 +432,14 @@ check('WS-E: code contract (default lane) emits no tierLane line', () => {
 check('WS-E: smart contract emits a smart hand-off tierLane', () => {
   const stdout = runRouteTask(REVIEW_RELEASE_SMART.prompt, { args: REVIEW_RELEASE_SMART.args });
   assert.match(stdout, /modelTier:\s*smart/, `expected modelTier: smart.\nGot:\n${stdout}`);
-  assert.match(stdout, /tierLane: Hand this task to an agent bound to the smart tier instead of doing it inline/, `expected a smart tierLane instruction.\nGot:\n${stdout}`);
+  assert.match(stdout, /tierLane: This task needs Tier 3 judgment: give the read-only smart-tier agent \(code-reviewer\)/, `expected a smart direction tierLane instruction.\nGot:\n${stdout}`);
 });
 
 check('WS-E: escalated tier overrides the contract tier in tierLane', () => {
   const stdout = runAtRepeatCount(FIND_CAUSE_CODE, 2);
   assert.match(stdout, /modelTier:\s*code/, `expected modelTier: code.\nGot:\n${stdout}`);
   assert.match(stdout, /escalatedTier:\s*smart/, `expected escalatedTier: smart.\nGot:\n${stdout}`);
-  assert.match(stdout, /tierLane: Hand this task to an agent bound to the smart tier instead of doing it inline/, `tierLane must follow the escalated tier, not the contract tier.\nGot:\n${stdout}`);
+  assert.match(stdout, /tierLane: Repeated failure evidence escalated this task: give the read-only smart-tier agent \(ukit-deep-reasoner\)/, `tierLane must follow the escalated tier, not the contract tier.\nGot:\n${stdout}`);
 });
 
 check('WS-E: escalation into code (from lite) stays a silent default lane', () => {

@@ -84,6 +84,7 @@ describe('optional adapter parsing', () => {
       'multi-omp-agent-handoff-planner',
       'multi-omp-agent-ukit-small-task-maintainer',
       'multi-omp-agent-ukit-vision-analyst',
+      'multi-omp-agent-ukit-deep-reasoner',
     ]);
   });
 

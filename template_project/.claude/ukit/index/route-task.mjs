@@ -4748,6 +4748,63 @@ function deriveContextMode(taskType) {
   return null;
 }
 
+// <lane-signals:begin> Folded-text lane cues shared by deriveExecutionScores/deriveExecutionMode.
+// Three copies (taskRouting.js, route-task.mjs, skill-router.sh) — keep this block identical.
+function foldLaneText(text) {
+  return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
+}
+
+// A mechanical edit names its own change: a typo/punctuation fix, "from <n> to <m>" constant bump or
+// a flag flip. A bare "fix" verb on such a request is not a failure signal.
+function hasMechanicalEditCue(text) {
+  const f = foldLaneText(text);
+  return /\b(?:typos?|misspell\w*|spelling|chinh\s+ta)\b/.test(f)
+    || /\b(?:from|tu)\s+(?:\d[\w.%]*|"[^"\n]*"|'[^'\n]*')\s+(?:to|len|thanh|xuong|sang)\s+(?:\d[\w.%]*|"[^"\n]*"|'[^'\n]*')/.test(f)
+    || (/\b(?:flip|toggle|turn\s+(?:on|off)|bat|tat)\b/.test(f) && /\b(?:flag|switch|option|toggle)\b/.test(f))
+    || /\b(?:flag|option|setting)\b[^.\n]{0,30}\b(?:to|thanh)\s+(?:true|false)\b/.test(f)
+    || /\b(?:them|xoa|bo|add|remove|drop)\s+(?:a\s+|the\s+)?(?:dau\s+(?:cham|phay|hai\s+cham|ngoac)|period|comma|colon|semicolon|trailing\s+(?:comma|space|period))\b/.test(f);
+}
+
+// The cause is not known yet: a why-question, intermittent/hanging/leaking symptoms, an explicit ask to investigate.
+function hasUnknownCauseCue(text) {
+  const f = foldLaneText(text);
+  return /\b(?:why|tai\s+sao|vi\s+sao|nguyen\s+nhan|root\s+cause|investigat\w*|dieu\s+tra|tim\s+(?:ra|hieu)|figure\s+out|work\s+out|find\s+out|diagnos\w*|leak(?:s|ing|ed)?|ro\s+ri|hangs|hanging|hung|freez\w*|stall\w*|deadlock\w*|treo|intermittent\w*|sporadic\w*|flaky|thinh\s+thoang|chap\s+chon|only\s+on\s+ci|on\s+ci\s+but|tren\s+ci\s+nhung|passes?\s+(?:locally|on\s+my)|chua\s+ro)\b/.test(f);
+}
+
+function hasFailureSymptomCue(text) {
+  const f = foldLaneText(text);
+  return /\b(?:fail\w*|crash\w*|hangs?|hung|treo|leak(?:s|ing|ed)?|ro\s+ri|stall\w*|freez\w*|slow|cham|errors?|loi|exception|flaky|intermittent\w*|thinh\s+thoang|climb\w*|grow\w*|tang\s+dan|timeouts?|khong\s+(?:chay|hoat\s+dong))\b/.test(f);
+}
+
+// Analysis-first: what would a change touch / which callers break / upgrade plan / enumerate users before removal.
+function hasImpactAnalysisCue(text) {
+  const f = foldLaneText(text);
+  const hypo = /\b(?:if|when|once|before|neu|khi|truoc\s+khi)\b[^.?\n]{0,60}\b(?:renam\w*|drop\w*|remov\w*|delet\w*|deprecat\w*|upgrad\w*|migrat\w*|replac\w*|chang\w*|bump\w*|swap\w*|split|merge|move|doi|bo|xoa|nang|thay|chuyen|tach|gop)\b/.test(f);
+  const plan = /\b(?:upgrade|migration|migrate|nang\s+cap)\b/.test(f) && /\b(?:plan|map|list|check|break|affected|ke\s+hoach|kiem\s+tra|liet\s+ke|anh\s+huong)\b/.test(f);
+  const effect = /\b(?:break|breaks|affect\w*|impact\w*|ripple|downstream|touch)\b/.test(f);
+  return /\bwhat\s+(?:else\s+)?(?:would|will|could|might|may)\s+(?:that|it|this|they)\s+(?:touch|affect|break|impact|change|hit)\b/.test(f)
+    || /\bwhat\s+(?:could|would|might|may|will)\s+break\b/.test(f)
+    || (effect && /\b(?:which|what|who|list|map|enumerate|identify)\b/.test(f) && (hypo || plan))
+    || /\b(?:neu|khi)\b[^.?\n]{0,60}\banh\s+huong\b/.test(f)
+    || /\bnang\s+(?:cap\s+)?[^.?\n]{1,40}?\s+(?:len|toi|sang)\s+[^.?\n]*\b(?:kiem\s+tra|anh\s+huong|break)\b/.test(f)
+    || (/\b(?:liet\s+ke|list|enumerate|find\s+all|show\s+all)\b[^.?\n]{0,60}\b(?:cho|noi|usages?|uses|users?|callers?|call\s*sites?|references?|consumers?|dependents?)\b/.test(f)
+      && /\b(?:truoc\s+khi|before)\b[^.?\n]*\b(?:drop|remove|delete|deprecat\w*|rename|bo|xoa|doi\s+ten)\b/.test(f))
+    || /\bmap\s+out\b[^.?\n]*\b(?:tables?|services?|modules?|dependenc\w+|involved|touch\w*|depend\w*)\b/.test(f)
+    || /\b(?:renam\w*|doi\s+ten)\b[^.?\n]*\b(?:everywhere|across\s+the\s+(?:repo|codebase)|khap\s+noi)\b/.test(f);
+}
+
+// Release / ship chain: publish, cut a release, push a tag, or verify before shipping.
+function hasReleaseOrderCue(text) {
+  const f = foldLaneText(text);
+  return /\bnpm\s+publish\b|\bpublish\b[^.\n]{0,30}\b(?:npm|registry)\b|\b(?:phat\s+hanh|xuat\s+ban)\b/.test(f)
+    || /\b(?:cut|tag|prepare|make|tao|chuan\s+bi)\s+(?:the\s+|a\s+|new\s+|1\s+)?(?:release|ban\s+phat\s+hanh)\b/.test(f)
+    || /\bpush\s+(?:the\s+)?tags?\b|\bgit\s+tag\b|\bship\s+it\b/.test(f)
+    || /\b(?:then|and\s+then|roi|sau\s+do)\s+(?:ship|release|publish|deploy)\b/.test(f)
+    || (/\b(?:truoc\s+khi|before)\s+(?:we\s+|i\s+)?(?:ship|release|publish|merge|deploy|len\s+prod\w*|dua\s+len)\b/.test(f)
+      && /\b(?:verify|verification|kiem\s+tra|check|test|tests|review|audit|soat|validate|run|chay)\b/.test(f));
+}
+// <lane-signals:end>
+
 function deriveExecutionScores({
   promptText = '',
   commandText = '',
@@ -4761,16 +4818,24 @@ function deriveExecutionScores({
   // are ASCII-only), so a small Vietnamese edit like "đổi màu nút thành đỏ"
   // or "sửa cột …" scores as the small mutating task it is instead of
   // falling to the all-zero shared-edit floor.
-  const vietnameseEditVerb = /(?<![A-Za-z0-9_])(?:sửa|sua|đổi|doi|thay|chỉnh|chinh|cập\s+nhật|cap\s+nhat)(?![A-Za-z0-9_])/.test(raw);
+  const vietnameseEditVerb = /(?<![A-Za-z0-9_])(?:sửa|sua|đổi|doi|thay|chỉnh|chinh|cập\s+nhật|cap\s+nhat)(?![A-Za-z0-9_])/.test(raw.replace(/chuyển\s+đổi|chuyen\s+doi/g, ' '));
   const directTransformSignal = /\b(change|replace|set|rename|convert|swap)\b/.test(raw)
+    || hasMechanicalEditCue(raw)
     || /\bchange\s+.+\s+to\s+.+\b/.test(raw)
     // "đổi X thành Y" is the Vietnamese "change X to Y".
     || /(?<![A-Za-z0-9_])(?:đổi|doi|sửa|sua|đặt|dat)\s+[^\n,.;]{1,48}?\s+(?:thành|thanh|to)\s+/.test(raw);
   const smallFixSignal = /\b(adjust|tweak|patch|fix|modify|update|apply)\b/.test(raw) || vietnameseEditVerb;
-  const buildSignal = /\b(build|create|add|implement|feature)\b/.test(raw);
-  const debugSignal = intentMode === 'debug-specific' || /\b(root cause|debug|triage|flaky|investigate|why)\b/.test(raw);
+  const buildSignal = /\b(build|create|add|implement|feature)\b/.test(raw)
+    || /(?<![A-Za-z0-9_])(?:thêm|làm\s+thêm|tạo\s+mới|viết\s+thêm|bổ\s+sung|xây\s+dựng)(?![A-Za-z0-9_])/.test(raw);
+  const mechanicalEdit = hasMechanicalEditCue(raw);
+  const unknownCause = hasUnknownCauseCue(raw);
+  // A bare "fix"/"bug"/"lỗi"/"timeout" makes the INTENT debug-specific, but only a diagnostic word or an
+  // unknown-cause cue means the cause is unknown; "fix the sort order" names an obvious local defect.
+  const diagnosticIntent = intentMode === 'debug-specific'
+    && (unknownCause || !targetFile || (taskType === 'non-trivial' && !mechanicalEdit) || /\b(?:debug|triage|crash\w*|stack trace|exception|failing|failed|broken|flaky|investigate|root cause)\b/.test(raw));
+  const debugSignal = diagnosticIntent || unknownCause || /\b(root cause|debug|triage|flaky|investigate|why)\b/.test(raw);
   const reviewSignal = intentMode === 'review-specific' || /\b(review|audit|verify|release readiness)\b/.test(raw);
-  const failureSignal = /\b(failing|failed|broken|error|crash|timeout|undefined|exception|eacces|trace)\b/.test(raw.replace(/\b(?:throw|raise|emit|reject|return|log|show|surface)(?:s|es|ing)?\s+(?:an?\s+|the\s+)?(?:[a-z-]+\s+){0,2}[a-z]*(?:error|exception)s?\b/g, ' '));
+  const failureSignal = !(mechanicalEdit && !unknownCause) && /\b(failing|failed|broken|error|crash|timeout|undefined|exception|eacces|trace)\b/.test(raw.replace(/\b(?:throw|raise|emit|reject|return|log|show|surface)(?:s|es|ing)?\s+(?:an?\s+|the\s+)?(?:[a-z-]+\s+){0,2}[a-z]*(?:error|exception)s?\b/g, ' '));
   const impactSignal = /\b(map impact|impact|blast radius|all affected|across (?:runtime|templates|helpers|adapters|mirrors)|affected adapters|affected mirrors|inspect impact)\b/.test(raw);
   const boundedEditSignal = /\b(one[- ]line|small|tiny|single|local|guard|log line|loading message|label)\b/.test(raw);
   const implementSignal = /\b(implement|apply|update|modify|add|create|ship|deliver|fix)\b/.test(raw)
@@ -4897,11 +4962,11 @@ function isInformationalPrompt({
   if (!raw) return false;
   const questionSignal = raw.includes('?')
     || /\b(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
-    || /(là\s+(?:[^\s]+\s+){0,2}gì|thế nào|như thế nào|bao nhiêu|khi nào|bao giờ|ở đâu|nghĩa là|được không|không\b)/.test(raw);
+    || /(là\s+(?:[^\s]+\s+){0,2}gì|thế nào|như thế nào|bao nhiêu|khi nào|bao giờ|lúc nào|ở đâu|nghĩa là|được không|không\b)/.test(raw);
   // '?' or a leading/Vietnamese interrogative — required to overrule error wording.
   const strongQuestion = raw.includes('?')
     || /^(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
-    || /(là\s+(?:[^\s]+\s+){0,2}gì|thế nào|như thế nào|bao nhiêu|khi nào|bao giờ|ở đâu)/.test(raw);
+    || /(là\s+(?:[^\s]+\s+){0,2}gì|thế nào|như thế nào|bao nhiêu|khi nào|bao giờ|lúc nào|ở đâu)/.test(raw);
   // C85-019: consult-shaped questions overrule subject-matter signal scores.
   // "should I fix X?", "X chưa nhỉ?", "có nên/có cần sửa không?" mention
   // mutation vocabulary as SUBJECT — the ask is a decision/answer, not an
@@ -5313,6 +5378,24 @@ function deriveExecutionMode({
   // Delivery-only requests carry no completion contract (see isDeliveryOnlyRequest).
   const deliveryOnlySignal = isDeliveryOnlyRequest({ signalText: signalRaw, scores, targetFile });
 
+  // Analysis-first requests ("what would that touch", "which callers break if …", an upgrade plan to
+  // enumerate fallout) ask for an impact map, not an answer and not an edit. They are read-only questions
+  // by shape, so this precedes the informational gate; an order to actually edit (hasMutationOrder) wins.
+  const impactAnalysisAsk = hasImpactAnalysisCue(`${promptText ?? ''}\n${commandText ?? ''}`)
+    && !(hasMutationOrder({ promptText, commandText }) && !/\b(?:plan|list|map|which|what|liet\s+ke|ke\s+hoach|anh\s+huong|kiem\s+tra)\b/.test(foldLaneText(promptText)));
+  if (impactAnalysisAsk) {
+    return 'map-impact';
+  }
+
+  // A release/ship order (bump + publish, cut the release, push the tag, verify before shipping) is
+  // review-release unless it is phrased as a how/where question. A bare "push to git" stays delivery-only.
+  const releaseOrder = hasReleaseOrderCue(`${promptText ?? ''}\n${commandText ?? ''}`)
+    && !/^(?:what|how|which|when|where|who|lam sao|the nao|nhu the nao|vi sao|tai sao|khi nao|bao gio|o dau)\b/.test(foldLaneText(String(promptText || '').trim()))
+    && !/\?\s*$/.test(String(promptText || '').trim());
+  if (releaseOrder) {
+    return 'review-release';
+  }
+
   if (isInformationalPrompt({ promptText, commandText, scores })) {
     return 'informational';
   }
@@ -5404,9 +5487,9 @@ function deriveExecutionMode({
   }
 
   if (boundedLocalBuildCandidate && scores.investigationNeed === 0) {
-    return 'local-fix';
+    // A small NEW thing (build/add with no fix/edit verb) is a local-build; a bounded tweak stays local-fix.
+    return scores.smallFixSignal || scores.directTransformSignal || /\b(?:one[- ]line|guard|log line|loading message|label)\b/.test(raw) ? 'local-fix' : 'local-build';
   }
-
   if (
     /\b(build|create|add|implement|feature|summary card)\b/.test(raw)
     && scores.investigationNeed === 0

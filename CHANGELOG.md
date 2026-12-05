@@ -2,6 +2,31 @@
 
 All notable changes to UKit are documented here.
 
+## 3.10.0 - 2026-12-05
+
+New Project Intelligence capability, plus cost-aware model orchestration and a leaner set of skills and playbooks.
+
+- **Project Intelligence (new `project-intelligence` skill).** Ask in plain language, in English or Vietnamese, for full technical documentation of a project, a portable export for another AI, an update, a saved version, a comparison across versions, or an accuracy check. One skill composes the operations; no command or mode needs to be picked.
+  - The deterministic helper `.claude/ukit/index/project-intel.mjs` (zero-dep, Node and git) provides `collect`, `snapshot`, `validate`, `compare` and `plan-update`.
+  - **collect:** file inventory, languages, manifests and dependencies (npm, cargo, pypi, go), entry points, components (workspaces, `src` groups), tests, CI, VCS state and a source fingerprint. Credential files are never read, symlinks are never followed, and package scripts are recorded by name only.
+  - **snapshot:** immutable files created with exclusive create. Each snapshot gets its own id, separate from the `content_sha256` checksum. Provenance covers commit, branch, dirty counts, scope, generator, methodology, evidence time and previous snapshot. A source change since collect marks the snapshot `inconsistent`. Secrets fail closed unless `--redact` is passed, and redaction leaves labels only.
+  - **validate (read-only):** cited `path:line — symbol` references must exist, be in range and contain the named symbol. Bare basenames are resolved or flagged as ambiguous. It also reports uncovered components, cited files changed since the snapshot commit, integrity, the evidence-status vocabulary, secrets and absolute home paths.
+  - **compare (documents only, no repo needed):** N snapshots, section hashes, a component identity chain (id, then declared rename, then path, then similarity, with an explicit uncertain list), dependency and metric diffs with incomparable values labelled, plus schema, scope and methodology caveats.
+  - **plan-update:** maps changed files to affected sections and components through the index reverse-import closure. Manifest, lockfile, CI and config changes count as global triggers. A full analysis is required whenever the baseline cannot be trusted.
+  - Snapshots go to `docs/project-intelligence/` by default. They are never committed, pushed, published or deleted by tooling.
+- **Model orchestration.** The default main session is Tier 2 (Sonnet). On a non-smart main:
+  - `tiny-fix` stays inline.
+  - Smart lanes ask the new read-only `ukit-deep-reasoner` agent (or `code-reviewer` for review) for the verdict, and the main session implements it.
+  - A provenance-guarded settings migration (`orchestrator-sonnet-v2`) moves only UKit-written Opus defaults. Owners pin Opus in `settings.local.json`.
+  - Deterministic routing simulation (`scripts/bench/tier-routing-eval.mjs`, no LLM calls) on the 28-case route corpus: routine cases routed to Opus fell from 11/25 to 0/25, and all 3 review cases still get Tier 3 judgment. This checks the routing rules, not observed model behaviour.
+- **Leaner skills and playbooks.**
+  - `pdf-processing` was merged into `pdf-processing-pro`.
+  - `root-cause-tracing` was merged into `systematic-debugging/references/`.
+  - `testing-anti-patterns` was merged into `test-driven-development/references/`.
+  - Playbooks `autopilot-stack`, `orchestrate`, `open-pr` and `babysit` were merged into `autopilot-full`, `autonomous-run` and `shipping`. `shipping` now stops at the phase the request names.
+  - Existing user copies of retired playbooks are left untouched.
+- **Decision-service docs.** `unic-decision` is documented as an LLM-based decision service (Luna through the UNIC gateway; a gateway probe showed model `gpt-6-luna`). The older local Lava/JEV wording is kept only as history. The code, contract and fallbacks are unchanged.
+
 ## 3.9.2 - 2026-12-05
 
 Closes the two uiux gaps found in real `claude -p` runs on 3.9.1.

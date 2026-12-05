@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 // `gh` per PR is the contract: parallelism is a cost optimization, not a
 // correctness requirement (RCC-01 §Provider-API vs gh/git fallback). Every
 // land step sits behind the RCC-01 §Land-authorization boundary — per-action,
-// never carried forward; dependent/stacked units re-route to autopilot-stack.
+// never carried forward; dependent/stacked units are the stacked mode of this playbook.
 
 import { loadRegistry } from '../../src/index/playbookRegistry.js';
 import { resolvePlaybook } from '../../src/core/userPlaybooks.js';
@@ -105,15 +105,19 @@ describe('case 3 (happy): sequential-waves fallback', () => {
   });
 });
 
-describe('case 4 (edge — boundary): dependent/stacked units and single changes', () => {
-  it('re-routes dependent/stacked work to autopilot-stack and a single change to the feature path', async () => {
+describe('case 4 (edge — boundary): single changes and mode selection', () => {
+  it('sends a single change to the feature path and picks independent vs stacked mode in one step list', async () => {
     const body = await readShippedPlaybook();
 
-    // CENSUS PB-U17 when-not: dependent/stacked changes → PB-U18
-    // (autopilot-stack); a single change → the feature path.
-    expect(body).toMatch(/dependent|stacked/i);
-    expect(body).toMatch(/autopilot-stack/);
+    // CENSUS PB-U17 when-not: a single change → the feature path.
     expect(body).toMatch(/single[^\n]{0,80}feature|feature path/i);
+    // autopilot-stack is merged in: no re-route to a separate id remains.
+    expect(body).not.toMatch(/autopilot-stack/);
+    // A step picks the mode; both modes are named with their discriminator.
+    expect(body).toMatch(/Pick the mode/);
+    expect(body).toMatch(/Independent:/);
+    expect(body).toMatch(/Stacked:/);
+    expect(body).toMatch(/linear order/i);
   });
 });
 
@@ -140,5 +144,55 @@ describe('case 5 (edge — authorization): land gate', () => {
     expect(body).toMatch(/advisory/i);
     expect(body).toMatch(/instruction-mediated/i);
     expect(body).not.toMatch(/enforced/i);
+  });
+});
+
+// Folded from the retired autopilot-stack playbook (PB-U18): every stacked-mode
+// safety rule is retargeted at autopilot-full.
+describe('case 6 (stacked mode): order -> chain -> verify per layer -> operator lands', () => {
+  it('names order the stack -> git branch chaining -> gh pr create --base -> verify -> operator, in order', async () => {
+    const body = await readShippedPlaybook();
+
+    const orderIdx = body.search(/order the stack/i);
+    expect(orderIdx).not.toBe(-1);
+    const chainIdx = orderIdx + body.slice(orderIdx).search(/branch/i);
+    const prIdx = chainIdx + body.slice(chainIdx).search(/gh pr create --base <parent>/);
+    const verifyIdx = prIdx + body.slice(prIdx).search(/verif/i);
+    const operatorIdx = verifyIdx + body.slice(verifyIdx).search(/operator/i);
+    expect(chainIdx).toBeGreaterThan(orderIdx);
+    expect(prIdx).toBeGreaterThan(chainIdx);
+    expect(verifyIdx).toBeGreaterThan(prIdx);
+    expect(operatorIdx).toBeGreaterThan(verifyIdx);
+
+    expect(body).toMatch(/gh pr create --base <parent>/);
+    expect(body).toMatch(/connector-only/i);
+    expect(body).toMatch(/never off the default branch/i);
+    expect(body).toMatch(/verification receipt/i);
+    expect(body).toMatch(/ordering record/i);
+  });
+
+  it('the agent never lands the stack; a failing layer stops the chain, named verbatim, BLOCKED', async () => {
+    const body = await readShippedPlaybook();
+
+    expect(body).toMatch(/operator/i);
+    expect(body).toMatch(/never lands the stack itself/i);
+    expect(body).toMatch(/ask before each one|Ask the human/i);
+    expect(body).toMatch(/A model never\s+authorizes/i);
+    expect(body).not.toMatch(/auto-?merge/i);
+
+    expect(body).toMatch(/stops the chain/i);
+    expect(body).toMatch(/never built\s+on an\s+unverified parent/i);
+    expect(body).toMatch(/named verbatim/i);
+    expect(body).toMatch(/BLOCKED/);
+    expect(body).toMatch(/never[^\n]*fake green|never fabricate/i);
+  });
+
+  it('keeps the CLI-failure honesty rule and stays within the size bound', async () => {
+    const raw = await readShippedPlaybook();
+    expect(raw).toMatch(/report the CLI failure\s+verbatim/i);
+    expect(raw).toMatch(/never fabricate/i);
+    expect(raw).toMatch(/Claude Code/);
+    expect(raw).toMatch(/omp/);
+    expect(raw.split('\n').length).toBeLessThanOrEqual(75);
   });
 });

@@ -9,17 +9,16 @@
 
 ## 1. What the model is — and is not
 
-`unic-decision` is the UKit owner's **local model created in UNIC Provider using
-Lava/JEV technology. It is not an LLM.** The owner reports extremely fast
-inference, near-zero cost, and better results than generic LLMs for its intended
-structured decision workload; those are owner-provided assessments, not
-UKit-measured benchmarks — do not quote latency or cost figures as guarantees.
+`unic-decision` is an **LLM-based typed-decision service** — owner direction
+(2026-12-05): Luna through the UNIC gateway. A gateway probe on 2026-12-05 showed
+the alias answering with model `gpt-6-luna` (~1.3 s round trip). Re-verify the
+alias and observed model before claiming which model ran; record UNKNOWN when the
+response does not expose it. Latency and token cost are real LLM costs, so call it
+only for bounded semantic uncertainty, never for deterministic checks.
 
-Its OpenAI-compatible `/v1/chat/completions` endpoint is a **transport
-compatibility layer for ease of integration**, not evidence that the model is
-an external or generative LLM or that it is billed like one. `laya` inside
-checkpoint IDs is an API model identifier; it is not the spelling of the
-Lava/JEV technology.
+Historical: earlier docs described a local Lava/JEV model that was not an LLM.
+That description is kept only as history — it is not the current service or a
+migration target. `laya` inside checkpoint IDs is an API model identifier.
 
 The split the whole decision plane is built on:
 
@@ -49,7 +48,7 @@ is not evidence a given family is active; check the effective stage.
 
 | Checkpoint | Role | When it is used |
 |---|---|---|
-| `unic-decision` | sole checkpoint (all classes) | the only model — locked 2026-09-26: the provider swaps the backend (Lava/JEV) behind this single name, so UKit never routes per-language; Vietnamese, English, mixed, or unknown input all land here |
+| `unic-decision` | sole checkpoint (all classes) | the only model — locked 2026-09-26: the provider swaps the backend (currently Luna) behind this single name, so UKit never routes per-language; Vietnamese, English, mixed, or unknown input all land here |
 
 Legacy variant names (`unic-decision/laya`,
 `unic-decision/auto`, `unic-decision/laya-multilingual`) appear in

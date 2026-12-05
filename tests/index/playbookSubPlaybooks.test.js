@@ -5,9 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // C88 TASK-C88-008 (SPEC FR-009/FR-010/FR-011): the cycle's shared
-// consolidation — the SUB_PLAYBOOK_WORKGROUP map resolves all eight
+// consolidation — the SUB_PLAYBOOK_WORKGROUP map resolves all four
 // sub-playbook records to their host work-group in BOTH registry twins, the
-// eight platform.user.yaml seeds point at real template files, the four
+// four platform.user.yaml seeds point at real template files, the four
 // group-lead files carry `Sub-playbooks:` dispatch lines, and the routing
 // table stays byte-identical: no new rows, triggers, discriminators, or
 // route targets.
@@ -29,13 +29,9 @@ const USER_MANIFEST = path.join(REPO_ROOT, 'manifests', 'platform.user.yaml');
 
 const EXPECTED_WORKGROUP = {
   hillclimb: 'performance',
-  babysit: 'release',
   shipping: 'release',
-  orchestrate: 'autonomous-run',
   'autopilot-full': 'release',
-  'autopilot-stack': 'release',
   'worktree-cleanup': 'session-pickup',
-  'open-pr': 'release',
 };
 
 const SUB_PLAYBOOK_IDS = Object.keys(EXPECTED_WORKGROUP);
@@ -55,7 +51,7 @@ afterEach(async () => {
 });
 
 describe('case 1 (happy): registry records + SUB_PLAYBOOK_WORKGROUP map', () => {
-  it('all eight files load frontmatterValid with the mapped workGroup — identical in the parity twin', async () => {
+  it('all four files load frontmatterValid with the mapped workGroup — identical in the parity twin', async () => {
     expect(SUB_PLAYBOOK_WORKGROUP).toEqual(EXPECTED_WORKGROUP);
     expect(Object.isFrozen(SUB_PLAYBOOK_WORKGROUP)).toBe(true);
 
@@ -82,7 +78,7 @@ describe('case 1 (happy): registry records + SUB_PLAYBOOK_WORKGROUP map', () => 
 });
 
 describe('case 2 (happy): manifest seeds point at real files', () => {
-  it('eight user-playbook-* items exist with the standard config/skip/core shape and resolve on disk', async () => {
+  it('four user-playbook-* items exist with the standard config/skip/core shape and resolve on disk', async () => {
     const manifest = await loadManifest(USER_MANIFEST);
     for (const id of SUB_PLAYBOOK_IDS) {
       const item = manifest.items.find((entry) => entry.id === `user-playbook-${id}`);
@@ -105,9 +101,8 @@ describe('case 2 (happy): manifest seeds point at real files', () => {
 
 describe('case 3 (happy): group-lead dispatch lines', () => {
   const GROUP_LEADS = {
-    'release.md': ['open-pr', 'babysit', 'shipping', 'autopilot-full', 'autopilot-stack'],
+    'release.md': ['shipping', 'autopilot-full'],
     'performance.md': ['hillclimb'],
-    'autonomous-run.md': ['orchestrate'],
     'session-pickup.md': ['worktree-cleanup'],
   };
 
@@ -139,12 +134,12 @@ describe('case 4 (edge — malformed): sub-playbook missing frontmatter degrades
     const userDir = path.join(homeDir, '.ukit', 'playbooks');
     await fs.mkdir(userDir, { recursive: true });
     // Sub-playbook-shaped file with no frontmatter at all.
-    await fs.writeFile(path.join(userDir, 'babysit.md'), 'no frontmatter here\njust prose\n', 'utf8');
+    await fs.writeFile(path.join(userDir, 'shipping.md'), 'no frontmatter here\njust prose\n', 'utf8');
     await fs.writeFile(path.join(userDir, 'bug-fix.md'),
       `---\nid: bug-fix\nlanes: [find-cause]\n---\nbody\n`, 'utf8');
 
     const records = await loadRegistry({ projectRoot, homeDir, builtinDir: path.join(tmpDir, 'empty-builtin') });
-    const bad = records.find((r) => r.file.endsWith('babysit.md'));
+    const bad = records.find((r) => r.file.endsWith('shipping.md'));
     expect(bad).toBeTruthy();
     expect(bad.frontmatterValid).toBe(false);
     expect(bad.reason).toBe('malformed-frontmatter');
@@ -164,7 +159,7 @@ describe('case 4 (edge — malformed): sub-playbook missing frontmatter degrades
 });
 
 describe('case 5 (regression): routing unchanged + builtin count', () => {
-  it('15 work-group rows + escape row; fixture prompts unchanged; sub-playbooks never route; 23 builtins', async () => {
+  it('15 work-group rows + escape row; fixture prompts unchanged; sub-playbooks never route; 19 builtins', async () => {
     expect(PLAYBOOK_ROUTING_TABLE).toHaveLength(16);
 
     // Fixture prompts resolve exactly as pre-cycle.
@@ -224,7 +219,7 @@ describe('case 5 (regression): routing unchanged + builtin count', () => {
       builtins: {},
       builtinDir: REAL_BUILTIN_DIR,
     });
-    expect(rows).toHaveLength(23);
+    expect(rows).toHaveLength(19);
     for (const id of SUB_PLAYBOOK_IDS) {
       expect(rows.some((row) => row.id === id), `playbook list missing ${id}`).toBe(true);
     }

@@ -1,5 +1,5 @@
 {
-  "model": "opus",
+  "model": "sonnet",
   "fastMode": false,
   "fastModePerSessionOptIn": false,
   "alwaysThinkingEnabled": true,

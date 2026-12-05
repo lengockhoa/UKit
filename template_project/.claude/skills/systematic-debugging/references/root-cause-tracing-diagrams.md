@@ -1,6 +1,6 @@
 # Root Cause Tracing — Flow Diagrams
 
-Graphviz restatements of the decision flow in `SKILL.md`. The prose in `SKILL.md` is the source of truth; these are visual aids for the same logic.
+Graphviz restatements of the decision flow in `root-cause-tracing.md`. The prose in `root-cause-tracing.md` is the source of truth; these are visual aids for the same logic.
 
 ## When to Use
 

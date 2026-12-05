@@ -88,6 +88,7 @@ export const LOGICAL_TIER_BY_AGENT = Object.freeze({
   'code-reviewer': 'smart',
   'handoff-planner': 'smart',
   'ukit-vision-analyst': 'vision',
+  'ukit-deep-reasoner': 'smart',
 });
 
 export const ROLE_BY_AGENT = Object.freeze({
@@ -97,6 +98,7 @@ export const ROLE_BY_AGENT = Object.freeze({
   'ukit-small-task-maintainer': 'support',
   'handoff-planner': 'planner',
   'ukit-vision-analyst': 'support',
+  'ukit-deep-reasoner': 'support',
 });
 
 // Whether a per-dispatch reasoning-effort parameter can actually be bound on a

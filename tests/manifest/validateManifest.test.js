@@ -355,12 +355,12 @@ describe('validateManifest', () => {
   });
 
   describe('platform.full.yaml — omp adapter (TASK-006)', () => {
-    it('the 11 omp items are unique, relative and traversal-free, and the manifest still validates', async () => {
+    it('the 12 omp items (incl. ukit-deep-reasoner) are unique, relative and traversal-free, and the manifest still validates', async () => {
       const manifest = await loadManifest(platformManifestPath);
       const ompItems = manifest.items.filter((item) => item.id.startsWith('multi-omp-'));
 
-      expect(ompItems).toHaveLength(11);
-      expect(new Set(ompItems.map((item) => item.id)).size).toBe(11);
+      expect(ompItems).toHaveLength(12);
+      expect(new Set(ompItems.map((item) => item.id)).size).toBe(12);
 
       for (const item of ompItems) {
         expect(item.targetPath.startsWith('/')).toBe(false);

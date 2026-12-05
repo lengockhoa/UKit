@@ -57,6 +57,7 @@ const SOURCE_ROOTS = {
 const GENERATED_ENTRY_PATHS = new Set([
   'CLAUDE.md', 'AGENTS.md', 'docs/WORKLOG_ARCHIVE.md',
   '.claude/', '.codex/README.md', '.omp/', '.ukit/README.md',
+  'docs/project-intelligence/', // created by project-intel.mjs snapshot/export in the owner's project
 ]);
 
 describe('manifests parse and every referenced path resolves', () => {

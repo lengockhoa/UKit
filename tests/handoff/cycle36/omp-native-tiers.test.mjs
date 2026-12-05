@@ -62,7 +62,7 @@ test('case 3 — no plan/task/advisor keys and no modelRoleStorage top-level key
   assert.ok(!('modelRoleStorage' in config), 'config must not define top-level modelRoleStorage');
 });
 
-test('case 4 — each of the six agents binds the expected native @role', () => {
+test('case 4 — each of the seven agents binds the expected native @role', () => {
   const expected = {
     'ukit-small-task-maintainer': '@smol',
     'feature-implementer': '@default',
@@ -70,6 +70,7 @@ test('case 4 — each of the six agents binds the expected native @role', () => 
     'handoff-planner': '@slow',
     'code-reviewer': '@slow',
     'ukit-vision-analyst': '@vision',
+    'ukit-deep-reasoner': '@slow',
   };
   for (const [name, role] of Object.entries(expected)) {
     const filePath = path.join(AGENTS_DIR, `${name}.md`);

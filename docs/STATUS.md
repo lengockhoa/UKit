@@ -1,5 +1,6 @@
 # STATUS — current checkpoint · Freshness
 ## Current state (latest shipped releases)
+- 3.10.0 (2026-12-05, in release): `project-intelligence` skill + `project-intel.mjs` (collect/snapshot/validate/compare/plan-update; immutable provenance snapshots, docs-only compare, fail-closed secrets); Tier 2 default main with Tier 3 direction-only (`ukit-deep-reasoner`), Opus executor on routine corpus 11/25→0/25; 3 skill + 4 playbook merges. Native Rust core NOT shipped (audit: no CPU-bound win; reported honestly). Release status: see WORKLOG.
 - 3.9.2 (2026-12-05): uiux — one-shot Stop reminder when UI files changed but `uiux.mjs verify` did not run (Claude + omp), and `verify` rule `table-overflow` for clipped table columns at desktop width. Release status: see WORKLOG.
 - 3.9.1 (2026-12-05): uiux follow-up — `debt` unused-class rule (dead CSS, conservative and advisory), `verify` lab INP proxy (`perf.inpMs`), Node 20 WebSocket re-exec, a density/row-action rule, verification wording made required unless a reason is named, and frontend/frontend-vue pointers to uiux. Opt-out prompts ("no UI changes") no longer route uiux. Published: npm latest 3.9.1 = tag v3.9.1 (3556dd9d, gitHead + integrity match), GitHub Release, release:verify PASS + Sonnet APPROVED; registry consumer install + 3.8.3→3.9.1 upgrade verified.
 - 3.9.0 (2026-12-05): `/ukit:uiux` UI/UX design intelligence — one `uiux` capability (auto-activation, 24 lazy references, zero-dep helper with CDP browser verify, DESIGN.md memory) replaces frontend-design; A/B vs 3.8.2 in docs/research/UIUX_EVAL.md; traceability in UIUX_TRACEABILITY.md. Published: npm latest 3.9.0 = tag v3.9.0 (a5ec3a9a), GitHub Release, clean registry consumer install verified. 3.8.3 (2026-12-05): bug-hunt rounds 10–12 — 95 fixes (85 hunt + 10 independent-review follow-ups), focus on /ukit:security hardening (batch guard apply_patch parsing, requirements include discovery fail-closed, rollback errors) and linear-time runtime redaction. See CHANGELOG 3.8.3.
@@ -11,7 +12,6 @@
 - 10-bug goal (task-b0fac2ca…): superseded by the docs-sweep goal before any work started; no plan, no edit. Still open.
 - Skill-upgrade round ("improve UKit with your own skills"): separate plan/review/release after the docs sweep.
 - `handoff.fullstack.idleWatchdogMin`: dead config key (nothing reads it); `quietScansRequired`/`autoArchive` are AI-instruction-only. Removal is a behaviour change, so it waits for the skill/improvement round with a consumer migration note.
-
 ## History (historical checkpoints below; superseded, kept for provenance — do not read as current)
 
 ## 3.5.8 SHIPPED — 2026-11-16 (progress-question misroute) · `release:verify` PASS + independent review APPROVED on candidate `c06bd7071f21`; git `52ca44c0`, tag/GitHub Release `v3.5.8`, npm 3.5.8 (shasum `3465b0ea03990729b22b73a851fd1972144050a6`), post-publish parity PASS

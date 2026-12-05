@@ -47,12 +47,11 @@ quality > token savings
 - Spend tokens when they materially protect quality or safety.
 - “Cheap but wrong” is worse than “slightly more expensive but correct.”
 
-### 2.4 `unic-decision` is a local UNIC model, not an LLM
+### 2.4 `unic-decision` is an LLM-based decision service (Luna via the UNIC gateway)
 
-- The project owner created `unic-decision` in UNIC Provider using Lava/JEV technology. It runs locally, is extremely fast, has near-zero cost, and the owner considers it more effective than generic LLMs for its intended structured decision workload. Do not turn that assessment into an invented benchmark.
-- Its OpenAI-compatible API is a **transport compatibility layer for ease of use**, not evidence that the model is an LLM, hosted externally, or billed like a generative LLM. Do not infer deployment or cost from the `/v1/chat/completions` path.
-- Prefer it for bounded semantic decisions (classify, select, rank, score) when the relevant decision-plane stage is enabled. Generative planning/code work and deterministic authorization, safety, and completion gates retain their own owners. Check the configured stage and actual provider availability before claiming a decision ran.
-- Lava/JEV describes the owner's model technology; `laya` in checkpoint IDs is an API model identifier. Do not silently equate the two spellings or invent benchmark numbers.
+- Owner direction (2026-12-05): `unic-decision` is an **LLM-based decision service** reached through the UNIC gateway (`UKIT_DECISION_BASE_URL`, default `https://openai.unicjsc.com`). On 2026-12-05 the alias answered with observed model `gpt-6-luna`. Re-verify the alias and the observed model before claiming which model ran; record UNKNOWN when it is not observable.
+- Older descriptions of a local Lava/Laya/JEV model are **historical context only** — not a migration target and not a description of the current service. `laya` in checkpoint IDs is just an identifier.
+- Use it for bounded semantic decisions (classify, select, rank, score) behind the typed provider-neutral contract in `src/decision/`: deterministic rules first, constrained candidates, validated structured output, deadline/cancellation, deterministic fallback. It never overrides STOP, permissions, ownership evidence, safety checks or release gates. Its latency and cost are real LLM costs — invoke it only when the expected benefit justifies them, and never invent confidence or benchmark numbers.
 - Decision/embedding work (decision plane, semantic index lane, gateway config) follows the permanent principles in `docs/pstack/UNIC_DECISION_SPEC.md` §23: remote inference only, deterministic guards, per-repo embed opt-in, contract-versioned vectors, measured retrieval.
 
 ---

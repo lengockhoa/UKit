@@ -35,8 +35,17 @@ Machinery: `resumable-run.mjs suspend|read` for checkpoints, the milestone
 Progress-entry format for the phase ledger, `stop-coordinator.mjs` as the ONE
 Stop evaluator. On Codex (no hook surface) run the same commands manually —
 enforcement stays advisory, never a live claim.
-Sub-playbooks: `orchestrate` when the ask is a standing multi-workstream
-program needing a coordinator; a single bounded goal stays here.
+Multi-workstream programs: when more than one workstream runs at once, you
+are also the coordinator. Decompose into workstreams, each with a bounded goal,
+a checkable predicate, and declared file boundaries; assign one executor
+worktree and one `docs/AI_HANDOFF/tasks/` file per stream, registered in
+`INDEX.md` with the `RUN.md` cursor on the next step. As each predicate
+verifies, fold its worktree in, adjudicate conflicts, and log the call in a
+coordinator decision log (resume from INDEX/RUN, not memory). Finish at
+program-level acceptance — every predicate verified AND cross-stream
+integration confirmed — then reconcile INDEX and drain the cursor. File-based
+handoff is the whole contract: no background agents, no cross-agent messaging.
+A single bounded goal, or a task set fitting one worktree wave, stays plain.
 Reply: the finish predicate, per-segment verification evidence, and the
 terminal state — verified finish or Escalate with the named blocker.
 Ask the human only for: irreversible writes, a genuine preference call no

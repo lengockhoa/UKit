@@ -133,14 +133,23 @@ async function checkLinkStatus(targetPath, linkTarget) {
 // Gateway-resilience env keys are post-apply managed (applyGatewayResilienceEnv) and are
 // ignored by the drift comparison.
 //
-// One-time defaults migration (orchestrator tier + effort): UKit used to ship `model: "sonnet"`
-// and `effortLevel: "high"`; it now ships `opus` / `medium` (main orchestrator = Tier 3, effort
-// Medium unless the task is high-risk). A key is migrated ONLY when the file is UKit-tracked, the
-// user's value still equals the old shipped default, and the migration has not run before
-// (install.json `settingsDefaultsMigration`) — so a later deliberate choice is never touched
-// again, and settings.local.json / user settings (never edited by UKit) always win at runtime.
-export const SETTINGS_DEFAULTS_MIGRATION_ID = 'orchestrator-opus-medium-v1';
+// One-time defaults migrations (orchestrator tier + effort), provenance-guarded:
+//   v1 `orchestrator-opus-medium-v1`: shipped sonnet/high -> opus/medium (main = Tier 3).
+//   v2 `orchestrator-sonnet-v2`: shipped opus/medium -> sonnet/medium (main = Tier 2; Tier 3 is
+//      reached through pinned agents, not the main session).
+// A key is migrated ONLY when the file is UKit-tracked, v2 has not run (install.json
+// `settingsDefaultsMigration`), and the user's values still equal a default UKit provably shipped:
+//   - marker === v1 id: the file was managed through the opus era; migrate only when the FULL pair
+//     is still exactly model "opus" + effortLevel "medium" (a changed effort = deliberate edit);
+//   - install.json `settingsShippedDefaults` (recorded when UKit created the file) equals the full pair;
+//   - no marker (very old install): legacy sonnet/high chain straight to the template
+//     (sonnet stays sonnet, effortLevel high -> medium), key by key.
+// A bare value match without provenance never overwrites anything; settings.local.json and user
+// settings (never edited by UKit) always win at runtime.
+export const SETTINGS_DEFAULTS_MIGRATION_ID = 'orchestrator-sonnet-v2';
+export const SETTINGS_DEFAULTS_MIGRATION_V1_ID = 'orchestrator-opus-medium-v1';
 const LEGACY_SHIPPED_SETTINGS = { model: 'sonnet', effortLevel: 'high' };
+const V1_SHIPPED_SETTINGS = { model: 'opus', effortLevel: 'medium' };
 const UKIT_OWNED_TOP_LEVEL_KEYS = new Set(['hooks']);
 const PERMISSION_LIST_KEYS = new Set(['allow', 'deny', 'ask', 'additionalDirectories']);
 const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -173,22 +182,31 @@ function unionList(templateList, userList) {
   return out;
 }
 
-// Keys whose old shipped default is still in place and should take the new template value.
-function legacyDefaultKeys(existing, rendered, migrate) {
-  if (!migrate) return [];
-  return Object.keys(LEGACY_SHIPPED_SETTINGS).filter((key) => (
-    existing[key] === LEGACY_SHIPPED_SETTINGS[key] && key in rendered && rendered[key] !== existing[key]
-  ));
+function pairMatches(existing, pair) {
+  return isPlainObject(pair) && typeof pair.model === 'string' && typeof pair.effortLevel === 'string'
+    && existing.model === pair.model && existing.effortLevel === pair.effortLevel;
 }
 
-export function settingsDefaultsMigrationKeys(existingContent, renderedContent) {
+// Keys whose old shipped default is provably still in place and should take the new template value.
+function legacyDefaultKeys(existing, rendered, options) {
+  const { migrateDefaults = false, migrationMarker = null, shippedDefaults = null } = options ?? {};
+  if (!migrateDefaults || migrationMarker === SETTINGS_DEFAULTS_MIGRATION_ID) return [];
+  const differs = (key) => key in rendered && rendered[key] !== existing[key];
+  const pairProven = (migrationMarker === SETTINGS_DEFAULTS_MIGRATION_V1_ID && pairMatches(existing, V1_SHIPPED_SETTINGS))
+    || pairMatches(existing, shippedDefaults);
+  if (pairProven) return ['model', 'effortLevel'].filter(differs);
+  if (migrationMarker) return [];
+  return Object.keys(LEGACY_SHIPPED_SETTINGS).filter((key) => existing[key] === LEGACY_SHIPPED_SETTINGS[key] && differs(key));
+}
+
+export function settingsDefaultsMigrationKeys(existingContent, renderedContent, options = { migrateDefaults: true }) {
   const existing = parseSettingsJson(existingContent);
   const rendered = parseSettingsJson(renderedContent);
-  return existing && rendered ? legacyDefaultKeys(existing, rendered, true) : [];
+  return existing && rendered ? legacyDefaultKeys(existing, rendered, options) : [];
 }
 
-function mergeSettingsObjects(existing, rendered, { migrateDefaults = false } = {}) {
-  const migrated = new Set(legacyDefaultKeys(existing, rendered, migrateDefaults));
+function mergeSettingsObjects(existing, rendered, options = {}) {
+  const migrated = new Set(legacyDefaultKeys(existing, rendered, options));
   const merged = {};
   for (const key of Object.keys(rendered)) {
     if (BLOCKED_KEYS.has(key)) continue;
@@ -367,10 +385,14 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
     // User-owned permission keys (permissions.defaultMode) are excluded from the drift
     // check AND merged back into the content that gets written, so install/update can
     // never flip the user's chosen permission mode.
-    const mergeOptions = { migrateDefaults: settingsMigration?.pending === true };
+    const mergeOptions = {
+      migrateDefaults: settingsMigration?.pending === true,
+      migrationMarker: settingsMigration?.marker ?? null,
+      shippedDefaults: settingsMigration?.shippedDefaults ?? null,
+    };
     const merged = mergeSettingsJson(existingContent, entry.renderedContent, mergeOptions);
     action = settingsJsonIgnoresGatewayEnvDiff(existingContent, entry.renderedContent, mergeOptions) ? 'unchanged' : 'update';
-    const migratedKeys = mergeOptions.migrateDefaults ? settingsDefaultsMigrationKeys(existingContent, entry.renderedContent) : [];
+    const migratedKeys = mergeOptions.migrateDefaults ? settingsDefaultsMigrationKeys(existingContent, entry.renderedContent, mergeOptions) : [];
     return { ...entry, renderedContent: merged, exists, action, existingContent, ...(migratedKeys.length ? { settingsDefaultsMigrated: migratedKeys } : {}) };
   } else if (entry.id === 'runtime-config' && typeof existingContent === 'string' && typeof entry.renderedContent === 'string') {
     // U2: .ukit/storage/config.json is user-owned state seeded from the template — merge

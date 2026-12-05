@@ -10,6 +10,7 @@ export const AGENT_TIER_BINDINGS = {
   'handoff-planner': 'smart',
   'ukit-small-task-maintainer': 'lite',
   'ukit-vision-analyst': 'vision',
+  'ukit-deep-reasoner': 'smart',
 };
 
 // The provider alias each Claude Code agent frontmatter binds today, alongside its
@@ -22,6 +23,7 @@ export const CLAUDE_AGENT_PROVIDER_HINTS = {
   'handoff-planner': 'opus',
   'ukit-small-task-maintainer': 'haiku',
   'ukit-vision-analyst': 'unic-vision',
+  'ukit-deep-reasoner': 'opus',
 };
 
 // Maps each Claude Code tier label to the omp native role its `.omp/agents/*` frontmatter

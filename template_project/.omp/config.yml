@@ -155,3 +155,4 @@ task:
     handoff-planner: 60000
     ukit-small-task-maintainer: 40000
     ukit-vision-analyst: 40000
+    ukit-deep-reasoner: 80000

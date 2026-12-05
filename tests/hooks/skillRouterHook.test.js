@@ -503,9 +503,9 @@ describe('skill-router hook', () => {
     expect(output).not.toContain('.claude/skills/backend-api/SKILL.md');
   });
 
-  it('auto-routes webapp-testing, root-cause-tracing, and research when the prompt clearly asks for them', async () => {
+  it('auto-routes webapp-testing, systematic-debugging, and research when the prompt clearly asks for them', async () => {
     await createSkill('webapp-testing');
-    await createSkill('root-cause-tracing');
+    await createSkill('systematic-debugging');
     await createSkill('research');
 
     const webappOutput = runHookSync({
@@ -528,7 +528,7 @@ describe('skill-router hook', () => {
         },
       },
     });
-    expect(rootCauseOutput).toContain('.claude/skills/root-cause-tracing/SKILL.md');
+    expect(rootCauseOutput).toContain('.claude/skills/systematic-debugging/SKILL.md');
 
     const researchOutput = runHookSync({
       cwd: tmpDir,

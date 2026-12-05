@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code - write the test first, watch it fail, write minimal code to pass; ensures tests actually verify behavior by requiring failure first
+description: Use when implementing any feature or bugfix, before writing implementation code, or when writing tests, adding mocks, or tempted to add test-only methods to production - test first, watch it fail, minimal code; avoids mock/testing anti-patterns
 ---
 
 # Test-Driven Development (TDD)
@@ -298,6 +298,10 @@ Can't check all boxes? You skipped TDD. Start over.
 | Test too complicated | Design too complicated. Simplify interface. |
 | Must mock everything | Code too coupled. Use dependency injection. |
 | Test setup huge | Extract helpers. Still complex? Simplify design. |
+
+## Testing Anti-Patterns
+
+When writing or changing tests, adding mocks, or tempted to add test-only methods to production classes, read [references/testing-anti-patterns.md](references/testing-anti-patterns.md) (quick table: [references/testing-anti-patterns-quick-reference.md](references/testing-anti-patterns-quick-reference.md)). Iron laws: never test mock behavior; never add test-only methods to production classes; never mock without understanding dependencies.
 
 ## Debugging Integration
 

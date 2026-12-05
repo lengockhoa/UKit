@@ -1,6 +1,6 @@
 ---
 name: technical-intelligence
-description: Evidence-first investigation of built, minified, packaged or compiled targets (.asar, dist bundles, native binaries, wasm, sqlite, apk) when readable source, tests and docs cannot answer. Use for "how does this app/package/binary really work", reverse engineering, a dependency that behaves differently than its docs, why a new version changed behaviour, comparing two builds, or finding evidence instead of guesses. Not for ordinary source-level bugs.
+description: Evidence-first investigation of built, minified or compiled targets (.asar, dist bundles, native binaries, wasm, sqlite, apk) when source and docs cannot answer. Use for "how does this app/binary really work", reverse engineering, behaviour differing from docs, comparing builds. Not for ordinary source bugs.
 ---
 
 # Technical Intelligence

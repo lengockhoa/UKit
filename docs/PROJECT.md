@@ -31,14 +31,13 @@ installed `project-important.sh` hook + `project-important.mjs` runtime render i
 (up to 6,000 Unicode code points) into advisory session context; the inspector lives in
 `src/core/projectImportant.js` with a byte-parity mirror for the installed runtime.
 
-The owner-created `unic-decision` model in UNIC Provider is local, fast, and near-zero-cost
-for structured decisions; its Lava/JEV technology is **not an LLM**. The OpenAI-compatible
-`/v1/chat/completions` endpoint is a convenient transport interface, not proof of an
-external generative-model backend or LLM pricing. UKit currently gates use behind
+`unic-decision` is an LLM-based decision service reached through the UNIC gateway
+(observed model `gpt-6-luna` on 2026-12-05; re-verify before claiming). Older local
+Lava/Laya/JEV descriptions are historical context only. UKit currently gates use behind
 `decisionPlane.stage` (shipped default `default`; `off` is the kill switch and malformed-config fallback); when enabled, bounded typed decisions
 come from `src/decision/client.js` and `src/decision/protocol.js`, with deterministic
 safety/verification/completion policy remaining authoritative. `laya` checkpoint IDs
-are identifiers, not an alternate name for Lava/JEV technology.
+are identifiers only.
 
 ## Key Modules
 

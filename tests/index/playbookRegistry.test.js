@@ -340,25 +340,21 @@ describe('resolvePlaybookId — registered groups', () => {
 });
 
 describe('SUB_PLAYBOOK_WORKGROUP (C88 FR-009)', () => {
-  it('the frozen map names all eight sub-playbooks and their host work-groups', () => {
+  it('the frozen map names all four sub-playbooks and their host work-groups', () => {
     expect(Object.isFrozen(SUB_PLAYBOOK_WORKGROUP)).toBe(true);
     expect(SUB_PLAYBOOK_WORKGROUP).toEqual({
       hillclimb: 'performance',
-      babysit: 'release',
       shipping: 'release',
-      orchestrate: 'autonomous-run',
       'autopilot-full': 'release',
-      'autopilot-stack': 'release',
       'worktree-cleanup': 'session-pickup',
-      'open-pr': 'release',
     });
   });
 
   it('a user-dir sub-playbook record resolves its host workGroup through the map', async () => {
-    await writePlaybook(userPlaybooksDir, 'open-pr.md',
-      `${VALID_FRONTMATTER('open-pr', '[review-release]')}body\n`);
+    await writePlaybook(userPlaybooksDir, 'shipping.md',
+      `${VALID_FRONTMATTER('shipping', '[review-release]')}body\n`);
     const records = await loadRegistry({ projectRoot, homeDir, builtinDir });
-    const record = records.find((r) => r.playbookId === 'open-pr');
+    const record = records.find((r) => r.playbookId === 'shipping');
     expect(record).toBeTruthy();
     expect(record.frontmatterValid).toBe(true);
     expect(record.workGroup).toBe('release');

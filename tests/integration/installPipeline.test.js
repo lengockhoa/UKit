@@ -5050,7 +5050,7 @@ syncBuiltinESMExports();
     expect(stdout).toContain('[ukit:index:query] no matches');
   });
 
-  it('auto-routes installed webapp-testing, root-cause-tracing, and research skills from natural prompt + target signals', async () => {
+  it('auto-routes installed webapp-testing, debugging-toolkit, and research skills from natural prompt + target signals', async () => {
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),
       JSON.stringify({
@@ -5115,7 +5115,7 @@ syncBuiltinESMExports();
       ],
       { cwd: tmpDir },
     );
-    expect(rootCauseStdout).toContain('root-cause-tracing');
+    expect(rootCauseStdout).toContain('debugging-toolkit');
 
     const { stdout: researchStdout } = await execFileAsync(
       'node',
@@ -7225,6 +7225,7 @@ export async function getIndexArtifactGeneratedAt() {
     '.omp/agents/handoff-planner.md',
     '.omp/agents/ukit-small-task-maintainer.md',
     '.omp/agents/ukit-vision-analyst.md',
+    '.omp/agents/ukit-deep-reasoner.md',
   ];
 
   async function installWithTools(toolsArg) {

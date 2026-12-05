@@ -141,11 +141,11 @@ export const ROUTE_CATALOG = [
     ],
   },
   {
-    id: 'root-cause-tracing',
-    path: '.claude/skills/root-cause-tracing/SKILL.md',
+    id: 'systematic-debugging',
+    path: '.claude/skills/systematic-debugging/SKILL.md',
     order: 10,
     signals: [
-      { type: 'prompt', regex: /\b(root cause|original trigger|trace back|trace backward|call chain|deep stack|where did this come from|find polluter)\b/i, score: 6 },
+      { type: 'prompt', regex: /\b(root cause|original trigger|trace back|trace backward|call chain|deep stack|where did this come from|find polluter|find-polluter)\b/i, score: 6 },
       { type: 'command', regex: /\bfind-polluter\.sh\b/i, score: 5 },
     ],
   },
@@ -289,6 +289,14 @@ export const ROUTE_CATALOG = [
     order: 14,
     signals: [
       { type: 'prompt', regex: /\b(implement|build|create|add|ship|deliver|refactor|integrat(?:e|ion)|scaffold|feature)\b/i, score: 2 },
+    ],
+  },
+  {
+    id: 'project-intelligence',
+    path: '.claude/skills/project-intelligence/SKILL.md',
+    order: 20.4,
+    signals: [
+      { type: 'prompt', regex: /\b(?:(?:full|complete|comprehensive|whole|entire|end-to-end)\s+(?:technical\s+)?(?:documentation|description|docs|architecture(?:\s+doc(?:ument)?)?|overview)\s+(?:of|for)\s+(?:this|the|our|my)\s+(?:project|repo(?:sitory)?|codebase|system)|(?:project|technical|architecture)\s+(?:documentation|docs?|description)\s+(?:versions?|snapshots?)|(?:send|give|hand(?:\s+it)?\s+(?:over|off)?)\s+(?:it\s+)?to\s+(?:another|a\s+different|an?\s+(?:external|independent))\s+(?:ai|agent|llm|model|reviewer|advisor)|(?:explain|describe|document)\s+(?:the\s+)?(?:(?:complete|whole|entire|full|existing|current)\s+){1,2}(?:project\s+)?(?:architecture|implementation|codebase|system)|(?:update|refresh|regenerate|sync)\s+(?:the\s+)?(?:project|technical|architecture)\s+(?:documentation|docs?|description)|(?:save|create|take|preserve)\s+(?:a\s+)?(?:new\s+)?(?:version|snapshot)\s+of\s+(?:the\s+)?(?:technical\s+|project\s+|architecture\s+)?(?:documentation|docs?|description)|compare\s+(?:these|the|two|multiple|several)?\s*(?:project\s+|technical\s+|architecture\s+)?(?:documentation|doc|docs|description|snapshot)s?\s+(?:versions?|snapshots?)|how\s+(?:this|the|our)\s+(?:project|codebase|architecture|system)\s+(?:has\s+)?(?:changed|evolved)|(?:refactor(?:ing)?)\b.{0,40}\b(?:actually|really)\s+improved?\s+(?:the\s+)?(?:project|architecture|codebase)|architectur(?:e|al)\s+regressions?|(?:newly\s+introduced|new)\s+technical\s+debt|(?:technical|architecture|project)\s+(?:documentation|docs?)\s+(?:is\s+)?(?:still\s+)?(?:accurate|up[- ]to[- ]date|current|valid)|documentation\s+drift|project\s+intelligence)\b|(?:tài liệu|tai lieu)\s+(?:kỹ thuật|ky thuat|kiến trúc|kien truc|dự án|du an)|(?:mô tả|mo ta|giải thích|giai thich|phân tích|phan tich)\s+(?:toàn bộ|toan bo|đầy đủ|day du|chi tiết|chi tiet)\s+(?:kiến trúc|kien truc|dự án|du an|hệ thống|he thong|project|codebase)|(?:gửi|gui|chuyển|chuyen)\s+(?:cho\s+)?(?:một\s+|mot\s+)?(?:ai|agent|model|llm)\s+(?:khác|khac)|(?:so sánh|so sanh)\s+(?:các\s+|cac\s+|hai\s+|2\s+)?(?:phiên bản|phien ban|bản|ban|snapshot)\s+(?:tài liệu|tai lieu|mô tả|mo ta)|(?:dự án|du an|kiến trúc|kien truc)\s+(?:đã\s+|da\s+)?(?:thay đổi|thay doi|tiến hóa|tien hoa)\s+(?:thế nào|the nao|ra sao|như thế nào|nhu the nao)|refactor\b.{0,40}(?:có thực sự|co thuc su|thực sự|thuc su)\s+(?:cải thiện|cai thien|tốt hơn|tot hon)|(?:hồi quy|hoi quy)\s+(?:kiến trúc|kien truc)|(?:nợ kỹ thuật|no ky thuat)\s+(?:mới|moi)/i, score: 7 },
     ],
   },
   {

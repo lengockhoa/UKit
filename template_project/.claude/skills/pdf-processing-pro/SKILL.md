@@ -1,6 +1,6 @@
 ---
 name: pdf-processing-pro
-description: Production-ready PDF processing with forms, tables, OCR, validation, and batch operations. Use when working with complex PDF workflows in production environments, processing large volumes of PDFs, or requiring robust error handling and validation.
+description: Production-ready PDF processing: forms, tables, OCR, validation, batch, plus basic merge/split/rotate. Use when extracting text/tables from a PDF, filling PDF forms, OCR-ing scans, creating/modifying PDFs, or running large-volume or robust PDF workflows.
 ---
 
 # PDF Processing Pro
@@ -39,6 +39,21 @@ python scripts/fill_form.py input.pdf data.json output.pdf
 python scripts/extract_tables.py report.pdf --output tables.csv
 # Extracts all tables with automatic column detection
 ```
+
+### Basic manipulation (pypdf)
+
+```python
+from pypdf import PdfReader, PdfWriter
+
+writer = PdfWriter()
+for path in ["a.pdf", "b.pdf"]:
+    for page in PdfReader(path).pages:
+        writer.add_page(page)
+with open("merged.pdf", "wb") as f:
+    writer.write(f)
+```
+
+Tool choice: `pypdf`/`qpdf` manipulation, `pdfplumber` text/tables, `pytesseract` + `pdf2image` OCR, `reportlab` generation.
 
 ## Features
 

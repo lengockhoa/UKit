@@ -353,6 +353,7 @@ function buildFallbackPaths(projectRoot) {
       path.join(projectRoot, '.omp', 'agents', 'handoff-planner.md'),
       path.join(projectRoot, '.omp', 'agents', 'ukit-small-task-maintainer.md'),
       path.join(projectRoot, '.omp', 'agents', 'ukit-vision-analyst.md'),
+      path.join(projectRoot, '.omp', 'agents', 'ukit-deep-reasoner.md'),
     ],
     dirPaths: [
       // legacy MCP venv — a real directory in old installs (contained .venv/)

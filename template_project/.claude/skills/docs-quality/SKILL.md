@@ -159,6 +159,7 @@ When updating docs for **UKit itself**:
 - For stale workspace / reinstall / cleanup issues → pair with `.claude/skills/repo-maintenance/SKILL.md`
 - For correctness review of doc-backed claims → pair with `.claude/skills/code-review/SKILL.md`
 - For implementation work that changed behavior → pair with `.claude/skills/delivery/SKILL.md`
+- Whole-project technical documentation, portable export for another AI, versioned snapshots, comparison or drift validation of such a document → use `.claude/skills/project-intelligence/SKILL.md` instead
 
 ## Rules
 

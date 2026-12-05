@@ -15,6 +15,7 @@ justification for every non-obvious omp frontmatter field. Reviewed against `doc
 | `handoff-planner` | smart | Read, Edit, Write, Glob, Bash, TodoWrite (**no Grep**) | read, edit, write, ast_edit, glob, bash (no grep) | no | default (blocking) | no | `## Planner Report` footer on `PLAN.md` + a `## Planner Self-Audit` checklist; returned message capped at 25 lines |
 | `ukit-small-task-maintainer` | lite | Read, Grep, Glob, Edit, Write | read, grep, glob, edit, write, ast_edit | no | **`blocking: false`** — explicit non-blocking sidecar lane | no | `STATUS: DONE\|SKIPPED\|HAND_BACK` block |
 | `ukit-vision-analyst` | vision (capability lane, not a cost tier) | Read, Glob, Bash | read, glob, bash | **yes — by design** | default (blocking) | no | `STATUS: OK\|NO_IMAGE\|UNREADABLE\|WRONG_MODEL` block + a JSON receipt file for the vision gate |
+| `ukit-deep-reasoner` | smart | Read, Grep, Glob, Bash | read, grep, glob, bash | **yes — by design** (3.10.0: direction only; the Tier 2 caller implements) | non-blocking advisor | no | compact direction: root cause / decision + rationale, files+symbols, risks, verification |
 
 Both `bug-debugger` and `feature-implementer` carry the dual daily/handoff mode; the other four do
 not — `code-reviewer` instead branches on `REVIEW_TARGET_TYPE` (a different axis, not a

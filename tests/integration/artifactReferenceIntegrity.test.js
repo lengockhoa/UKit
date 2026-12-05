@@ -73,6 +73,7 @@ const ALLOWLIST = {
   'docs/api-reference/text-prompt-caching.md': 'upstream vendor doc path cited in PROMPT_CACHING.md, not a ukit doc',
 
   // Placeholder / worked-example paths inside shipped templates
+  'src/router/index.js': 'project-intelligence document-template worked-example keyFile for a consumer project',
   'docs/AI_HANDOFF/tasks/TASK-xxx.md': 'placeholder task filename used in handoff docs prose',
   'docs/AI_HANDOFF/tasks/TASK-001.md': 'placeholder first-task filename in handoff-create/handoff-fullstack prose — cycle-specific, never shipped',
   'docs/AI_HANDOFF/tasks/TASK-002.md': 'placeholder second-task filename in handoff-planner prose — cycle-specific, never shipped',

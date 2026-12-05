@@ -65,13 +65,9 @@ describe('user-layer install seeding (TASK-003)', { timeout: 60_000 }, () => {
       'release.md',
       'prototype.md',
       'hillclimb.md',
-      'babysit.md',
       'shipping.md',
-      'orchestrate.md',
       'autopilot-full.md',
-      'autopilot-stack.md',
       'worktree-cleanup.md',
-      'open-pr.md',
     ]) {
       expect(await fileExists(path.join(userRoot, 'playbooks', seeded)),
         `missing seeded playbook ${seeded}`).toBe(true);

@@ -83,7 +83,7 @@ describe('Playbook prose ↔ runtime step map', () => {
   it('other playbooks keep their original step maps', () => {
     const bug = buildPlaybookTrace({ startedAt: 1, playbookId: 'bug-fix', taskType: 'non-trivial', receipts: [] }, 'bug-fix');
     expect(bug.requiredSteps).toEqual(['reproduce', 'locate', 'fix', 'verify']);
-    const none = buildPlaybookTrace({ startedAt: 1, playbookId: 'open-pr', taskType: 'non-trivial', receipts: [] }, 'open-pr');
+    const none = buildPlaybookTrace({ startedAt: 1, playbookId: 'shipping', taskType: 'non-trivial', receipts: [] }, 'shipping');
     expect(none.requiredSteps).toEqual([]);
   });
 });

@@ -110,8 +110,10 @@ describe('auto-compact window vs hard cap', () => {
     const rendered = JSON.parse(renderSettings());
     const installed = readMirror();
 
-    const { env: renderedEnv = {}, ...restRendered } = rendered;
-    const { env: installedEnv = {}, ...restInstalled } = installed;
+    // `model` is the owner's session-model choice (host /model or a manual pin) — not part of
+    // this contract, so an owner pin on the dogfood mirror must not fail the auto-compact check.
+    const { env: renderedEnv = {}, model: _rm, ...restRendered } = rendered;
+    const { env: installedEnv = {}, model: _im, ...restInstalled } = installed;
     expect(restInstalled).toEqual(restRendered);
     for (const [key, value] of Object.entries(renderedEnv)) {
       expect(installedEnv[key]).toBe(value);

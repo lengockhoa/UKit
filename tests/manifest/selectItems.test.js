@@ -334,7 +334,7 @@ describe('selectManifestItems', () => {
     });
 
     // case 8: selecting only omp must not drag in another adapter's items.
-    it('selecting only omp yields the 11 omp items and no other adapter items', async () => {
+    it('selecting only omp yields the 12 omp items and no other adapter items', async () => {
       const manifest = await loadManifest(platformManifestPath);
 
       const selected = selectManifestItems({
@@ -346,7 +346,7 @@ describe('selectManifestItems', () => {
       const selectedIds = selected.map((item) => item.id);
       expect(selectedIds.filter((id) => id.startsWith('multi-codex-'))).toEqual([]);
       expect(selectedIds.filter((id) => id.startsWith('multi-opencode-'))).toEqual([]);
-      expect(selectedIds.filter((id) => id.startsWith('multi-omp-'))).toHaveLength(11);
+      expect(selectedIds.filter((id) => id.startsWith('multi-omp-'))).toHaveLength(12);
     });
   });
 });

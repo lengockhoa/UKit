@@ -461,6 +461,20 @@ items:
     packs:
       - core
 
+  # Project Intelligence: whole-repository technical documentation, versioned snapshots,
+  # comparison and drift validation. Directory item so references/ ship with SKILL.md.
+  - id: project-intelligence-skill
+    type: skill
+    sourceTemplate: .claude/skills/project-intelligence
+    targetPath: .claude/skills/project-intelligence
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: technical-intelligence-skill
     type: skill
     sourceTemplate: .claude/skills/technical-intelligence/SKILL.md
@@ -554,18 +568,6 @@ items:
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
-    packs:
-      - core
-
-  - id: pdf-processing-skill
-    type: skill
-    sourceTemplate: .claude/skills/pdf-processing/SKILL.md
-    targetPath: .claude/skills/pdf-processing/SKILL.md
-    requires:
-      - core-skill-delivery
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: false
     packs:
       - core
 
@@ -814,30 +816,6 @@ items:
     packs:
       - core
 
-  - id: root-cause-tracing-skill
-    type: skill
-    sourceTemplate: .claude/skills/root-cause-tracing/SKILL.md
-    targetPath: .claude/skills/root-cause-tracing/SKILL.md
-    requires:
-      - core-skill-delivery
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: root-cause-tracing-find-polluter
-    type: config
-    sourceTemplate: .claude/skills/root-cause-tracing/find-polluter.sh
-    targetPath: .claude/skills/root-cause-tracing/find-polluter.sh
-    requires:
-      - root-cause-tracing-skill
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
   - id: sharing-skills-skill
     type: skill
     sourceTemplate: .claude/skills/sharing-skills/SKILL.md
@@ -912,20 +890,8 @@ items:
 
   - id: test-driven-development-skill
     type: skill
-    sourceTemplate: .claude/skills/test-driven-development/SKILL.md
-    targetPath: .claude/skills/test-driven-development/SKILL.md
-    requires:
-      - core-skill-delivery
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: false
-    packs:
-      - core
-
-  - id: testing-anti-patterns-skill
-    type: skill
-    sourceTemplate: .claude/skills/testing-anti-patterns/SKILL.md
-    targetPath: .claude/skills/testing-anti-patterns/SKILL.md
+    sourceTemplate: .claude/skills/test-driven-development
+    targetPath: .claude/skills/test-driven-development
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -1207,6 +1173,17 @@ items:
     type: agent
     sourceTemplate: .claude/agents/ukit-vision-analyst.md
     targetPath: .claude/agents/ukit-vision-analyst.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: agent-ukit-deep-reasoner
+    type: agent
+    sourceTemplate: .claude/agents/ukit-deep-reasoner.md
+    targetPath: .claude/agents/ukit-deep-reasoner.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -2468,6 +2445,19 @@ items:
   # sha256. The planner docs call this snapshot helper as ONE simple command — same
   # manifest rule as the validator above, or autoDiscoverTemplates:false skips it and
   # the documented command 404s on installs.
+  # Deterministic collector/snapshot/validate/compare helper for the project-intelligence skill.
+  - id: ukit-index-project-intel-script
+    type: config
+    sourceTemplate: .claude/ukit/index/project-intel.mjs
+    targetPath: .claude/ukit/index/project-intel.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-source-snapshot-script
     type: config
     sourceTemplate: .claude/ukit/index/source-snapshot.mjs
@@ -2695,6 +2685,17 @@ items:
     type: config
     sourceTemplate: .omp/agents/ukit-vision-analyst.md
     targetPath: .omp/agents/ukit-vision-analyst.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-agent-ukit-deep-reasoner
+    type: config
+    sourceTemplate: .omp/agents/ukit-deep-reasoner.md
+    targetPath: .omp/agents/ukit-deep-reasoner.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

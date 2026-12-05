@@ -53,6 +53,7 @@ describe('agent tier/effort bindings agree across Claude Code and OMP', () => {
     expect([byName['code-reviewer'].model, byName['code-reviewer'].effort]).toEqual(['opus', 'medium']);
     expect([byName['handoff-planner'].model, byName['handoff-planner'].effort]).toEqual(['opus', 'medium']);
     expect([byName['ukit-small-task-maintainer'].model, byName['ukit-small-task-maintainer'].effort]).toEqual(['haiku', 'low']);
+    expect([byName['ukit-deep-reasoner'].model, byName['ukit-deep-reasoner'].effort]).toEqual(['opus', 'medium']);
     // No agent ships High as a static default: High needs complexity/failure evidence and is requested
     // per dispatch (Agent tool `effort` / OMP task effort), never baked into the role.
     expect(claude.filter((a) => a.effort === 'high')).toEqual([]);

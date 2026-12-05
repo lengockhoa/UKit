@@ -1,8 +1,3 @@
----
-name: root-cause-tracing
-description: Use when errors occur deep in execution and you need to trace back to find the original trigger - systematically traces bugs backward through call stack, adding instrumentation when needed, to identify source of invalid data or incorrect behavior
----
-
 # Root Cause Tracing
 
 ## Overview
@@ -13,7 +8,7 @@ Bugs often manifest deep in the call stack (git init in wrong directory, file cr
 
 ## When to Use
 
-Flow diagram: [`diagrams.md`](diagrams.md#when-to-use).
+Flow diagram: [`diagrams.md`](root-cause-tracing-diagrams.md#when-to-use).
 
 **Use when:**
 - Error happens deep in execution (not at entry point)
@@ -90,7 +85,7 @@ npm test 2>&1 | grep 'DEBUG git init'
 
 If something appears during tests but you don't know which test:
 
-Use the bisection script: @find-polluter.sh
+Use the bisection script: the bundled find-polluter.sh (same directory)
 
 ```bash
 ./find-polluter.sh '.git' 'src/**/*.test.ts'
@@ -121,7 +116,7 @@ Runs tests one-by-one, stops at first polluter. See script for usage.
 
 ## Key Principle
 
-Flow diagram: [`diagrams.md`](diagrams.md#key-principle).
+Flow diagram: [`diagrams.md`](root-cause-tracing-diagrams.md#key-principle).
 
 **NEVER fix just where the error appears.** Trace back to find the original trigger.
 

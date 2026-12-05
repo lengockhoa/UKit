@@ -73,6 +73,30 @@ entries:
     validation: [manual]
     archive_policy: owner-decides
     notes: user-authored owner file living in this repo; installed target of manifest `project-important`
+  - id: root-project-description-export
+    path: UKIT_PROJECT_DESCRIPTION.md
+    class: owner
+    audience: [owner]
+    owner: project-owner
+    source_of_truth: UKIT_PROJECT_DESCRIPTION.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: owner-decides
+    local_only: true
+    notes: owner's portable AI-to-AI export (untracked, owner-retained); never shipped, edited or deleted by tooling
+  - id: project-intelligence-snapshots
+    path: docs/project-intelligence/
+    class: owner
+    audience: [owner, agent]
+    owner: project-owner
+    source_of_truth: docs/project-intelligence/
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: owner-decides
+    local_only: true
+    notes: immutable project-intelligence snapshots/exports written by project-intel.mjs; owner keeps, moves or deletes them
   - id: root-changelog
     path: CHANGELOG.md
     class: canonical

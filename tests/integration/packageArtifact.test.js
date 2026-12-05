@@ -777,7 +777,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   unpacked / 3,363,277 packed, 835 files. New shipped uiux skill + 24 lazy references, zero-dep helper
     //   runtime and command = 305,620 bytes; frontend-design removed (-4,275). No tests/fixtures/eval packed.
     //   Raised once 11,380,000 -> 11,700,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_700_000);
+    // 2026-12-05 3.10.0 project-intelligence + tier orchestration (owner missions): measured 11,760,335
+    //   unpacked / 3,397,693 packed, 839 files. New shipped project-intel.mjs helper (40,837) + skill and
+    //   4 lazy references (19,997) + ukit-deep-reasoner agents; 3 skills and 4 playbooks merged away.
+    //   No tests/fixtures/eval/snapshots packed. Raised once 11,700,000 -> 11,830,000; packed unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_830_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

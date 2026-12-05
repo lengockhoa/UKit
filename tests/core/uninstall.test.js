@@ -592,6 +592,7 @@ describe('uninstallUkit — omp adapter (TASK-007)', () => {
     '.omp/agents/handoff-planner.md',
     '.omp/agents/ukit-small-task-maintainer.md',
     '.omp/agents/ukit-vision-analyst.md',
+    '.omp/agents/ukit-deep-reasoner.md',
   ];
 
   // config.yml is deleted only when ownership proves UKit created it unchanged.

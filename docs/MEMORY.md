@@ -22,7 +22,7 @@ Capped core (150 lines / 12 KB, enforced by `ukit memory check`): one line per i
 - [2026-11-14] Memory recall 3.5.1: markdown is source of truth, one BM25 engine `src/core/memory/recallEngine.js` with byte-identical mirror `template_project/.claude/ukit/runtime/memory-recall.mjs`; gold `scripts/bench/memory-gold.mjs`. Detail: `docs/memory/memory-system.md`.
 - [2026-10-25] Async-lock cancellation after owner stamping returns inside the release try/finally (`template_project/.claude/ukit/runtime/async-lock.mjs`). Detail: `docs/memory/runtime-hooks.md`.
 - [2026-10-21] Verification exit-proof audit: runner presence plus wrapper exit 0 is not proof the runner passed (3.4.49 false receipts). Detail: `docs/memory/workflow-docs.md`.
-- [2026-09-24] Owner: `unic-decision` is a local Lava/JEV model, not an LLM; `/v1/chat/completions` is only transport; see `src/decision/client.js`. Detail: `docs/memory/workflow-docs.md`.
+- [2026-12-05] Owner: `unic-decision` is an LLM-based decision service (Luna via UNIC gateway; observed `gpt-6-luna`); the 2026-09-24 local Lava/JEV note is historical. See `src/decision/client.js`.
 - [2026-09-26] Decision plane covers `review.*` and `workflow.*` families, all `rolloutStage: 'off'`; fallbacks stay authoritative. Detail: `docs/memory/models-routing.md`.
 - [2026-09-22] Removed the UKit-side advisor config surface and post-edit sidecar diff review (omp has a native advisor). Superseded: an advisor is back via `ukit advisor` / `solReview.advisor`. Detail: `docs/memory/workflow-docs.md`.
 - [2026-09-19] No sync fs inside an armed hook deadline, ever (cycle-C22 liveness). Detail: `docs/memory/runtime-hooks.md`.

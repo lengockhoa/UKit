@@ -14,6 +14,7 @@ const AGENT_NAMES = [
   'handoff-planner',
   'ukit-small-task-maintainer',
   'ukit-vision-analyst',
+  'ukit-deep-reasoner',
 ];
 
 // Small local frontmatter parser — reuses the repo's only runtime dependency (yaml@^2.8.2)
@@ -69,6 +70,7 @@ describe('tier mapping matches the Claude Code model', () => {
     'handoff-planner': '@slow',
     'ukit-small-task-maintainer': '@smol',
     'ukit-vision-analyst': '@vision',
+    'ukit-deep-reasoner': '@slow',
   };
 
   for (const [name, tier] of Object.entries(expectedTier)) {
@@ -86,7 +88,7 @@ describe('differential analysis covers every agent and every axis', () => {
     expect(fs.existsSync(analysisPath)).toBe(true);
   });
 
-  it('mentions all 6 agent names and every required axis label', () => {
+  it('mentions every agent name and every required axis label', () => {
     const text = fs.readFileSync(analysisPath, 'utf8');
     for (const name of AGENT_NAMES) {
       expect(text.includes(name)).toBe(true);
@@ -115,7 +117,7 @@ describe('edge: aliasing / omitted-tool — write grants include ast_edit', () =
 });
 
 describe('edge: privilege escalation — read-only agents get no write tool at all', () => {
-  const readOnlyAgents = ['code-reviewer', 'ukit-vision-analyst'];
+  const readOnlyAgents = ['code-reviewer', 'ukit-vision-analyst', 'ukit-deep-reasoner'];
   const writeTools = ['edit', 'write', 'ast_edit', 'apply_patch'];
 
   for (const name of readOnlyAgents) {

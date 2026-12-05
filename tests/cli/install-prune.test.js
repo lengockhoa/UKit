@@ -235,6 +235,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
       'handoff-planner',
       'ukit-small-task-maintainer',
       'ukit-vision-analyst',
+      'ukit-deep-reasoner',
     ];
     const agentPaths = agentNames.map((name) => `.omp/agents/${name}.md`);
 
@@ -272,7 +273,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
       );
       expect(metadata.files).toEqual([]);
 
-      expect(logSpy).toHaveBeenCalledWith('[UKit] Removed 7 Oh My Pi (omp) path(s).');
+      expect(logSpy).toHaveBeenCalledWith('[UKit] Removed 8 Oh My Pi (omp) path(s).');
     } finally {
       logSpy.mockRestore();
     }

@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=f4ebc00569b23034336c2e781d1777740006b50a files=50 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=aa2c6b8c79e7fd3fe7bac81a7f41a90e0e453ba0 files=51 -->
 
-Generated skeleton for `template_project/.claude/ukit/index` (50 files, built 2026-12-05). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/index` (51 files, built 2026-12-05). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/index/test-batches.mjs`: Memory-safe test execution + test-design audit (UKit testing standard). node .claude/ukit/index/test-batches.mjs plan [opts] discover + print the batch plan (runs nothing)
@@ -21,9 +21,9 @@ Generated skeleton for `template_project/.claude/ukit/index` (50 files, built 20
 - `template_project/.claude/ukit/index/cache-utils.mjs` exports readRecentCache, readRecentCacheEntry, writeRecentCacheEntry; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/route-catalog.mjs`; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/review-verdict.mjs` exports buildReviewVerdictBatch, buildReviewVerdictReceipt, deriveDeterministicBucket, deriveDeterministicVerdict, foldBatchResult, parseVerdictAnswer; imported by 4 file(s)
+- `template_project/.claude/ukit/index/tier-lane.mjs` exports applyTierLaneToRouteSummary, buildTierLane, classifyModelTier, resolveMainTier; imported by 4 file(s)
 - `template_project/.claude/ukit/index/task-budget-validator.mjs` exports appendValidatorOkLine, estimateVerificationMinutes, validateTaskFile; imported by 4 file(s)
-- `template_project/.claude/ukit/index/test-batches-adapters.mjs` exports parseJestLikeReport, parsePytestCollect, pythonCmd; imported by 4 file(s)
-- ... 36 more file(s) under `template_project/.claude/ukit/index`.
+- ... 37 more file(s) under `template_project/.claude/ukit/index`.
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/ukit/index/route-task.mjs` used by `tests/consistency/executionContractSync.test.js`, `tests/consistency/memoryFlagsParity.test.js`, `tests/consistency/playbookStepMapDrift.test.js` (+2)
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (50 files, built 20
 - mirror: `template_project/.claude/ukit/index/lib/semantic-lane.mjs` -> `src/index/semanticLane.js`
 - mirror: `template_project/.claude/ukit/index/route-catalog.mjs` -> `src/index/routeCatalog.js`
 - mirror: `template_project/.claude/ukit/index/route-task.mjs` -> `src/index/taskRouting.js`
-- tests (146): `tests/audit/decisionPlane.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/memoryBench.test.js`, `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js`, ...
+- tests (147): `tests/audit/decisionPlane.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/mirrorPayload.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/bench/memoryBench.test.js`, `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...
@@ -55,7 +55,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (50 files, built 20
 - [docs/memory/memory-system.md:9] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs builds .cache/index/edit-graph.json with the index; template_project/.claude/ukit/runtime/memory-lanes.mjs attaches notes to a file by the paths ...
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 50 file(s) under `template_project/.claude/ukit/index`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 51 file(s) under `template_project/.claude/ukit/index`
 - notes: docs/MEMORY.md:15, docs/MEMORY.md:20, docs/MEMORY.md:21, docs/memory/memory-system.md:5, docs/memory/memory-system.md:7, docs/memory/memory-system.md:8, docs/memory/memory-system.md:9
 
 ## Agent notes (fill in; kept across rebuilds)

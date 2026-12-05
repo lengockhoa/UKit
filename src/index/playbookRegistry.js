@@ -385,13 +385,9 @@ const PLAYBOOK_TO_WORKGROUP = Object.freeze(Object.fromEntries(
 // files; routing never resolves them as targets.
 export const SUB_PLAYBOOK_WORKGROUP = Object.freeze({
   hillclimb: 'performance',
-  babysit: 'release',
   shipping: 'release',
-  orchestrate: 'autonomous-run',
   'autopilot-full': 'release',
-  'autopilot-stack': 'release',
   'worktree-cleanup': 'session-pickup',
-  'open-pr': 'release',
 });
 
 const PERFORMANCE_ROW = PLAYBOOK_ROUTING_TABLE.find((row) => row.workGroup === 'performance');

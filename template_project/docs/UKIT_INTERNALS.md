@@ -140,10 +140,10 @@ the root contract is the only carrier — keep both in sync with
 
 ## 3-Tier Model Routing — full detail
 
-`unic-decision` is **not** another LLM tier. The owner built this local,
-near-zero-cost Lava/JEV model in UNIC Provider for fast typed semantic
-decisions; the OpenAI-compatible API is a convenience transport, not a
-generative-LLM or external-hosting claim. When `decisionPlane.stage` enables
+`unic-decision` is **not** a code/smart execution tier: it is an LLM-based
+decision service (Luna through the UNIC gateway, observed `gpt-6-luna`
+2026-12-05) used only for bounded typed semantic decisions; older local
+Lava/JEV descriptions are historical. When `decisionPlane.stage` enables
 it, use bounded candidate choices/rankings/scores through
 `.claude/ukit/index/unic-decision.mjs`; keep safety, authorization and
 completion gates deterministic. The shipped stage is `default` (`off` is the kill

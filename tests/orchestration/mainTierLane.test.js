@@ -48,7 +48,7 @@ describe('resolveMainTier', () => {
 
   it('falls back to orchestration.orchestratorModel, then unknown', async () => {
     const { resolveMainTier } = await load();
-    expect(resolveMainTier({ rootDir: root, config: TIERS, env: {} })).toEqual({ tier: 'smart', source: 'orchestration.orchestratorModel' });
+    expect(resolveMainTier({ rootDir: root, config: TIERS, env: {} })).toEqual({ tier: 'code', source: 'orchestration.orchestratorModel' });
     expect(resolveMainTier({ rootDir: root, config: null, env: {} })).toEqual({ tier: null, source: 'unknown' });
   });
 
@@ -85,13 +85,31 @@ describe('resolveMainTier', () => {
 });
 
 describe('buildTierLane', () => {
-  it('unknown / non-smart main keeps legacy behavior', async () => {
+  it('unknown / non-smart main: code lane inline, smart lane gets Tier 3 direction then implements inline', async () => {
     const { buildTierLane } = await load();
     for (const mainTier of [null, 'code', 'lite']) {
       expect(buildTierLane({ modelTier: 'code', mainTier }).instruction).toBeNull();
-      expect(buildTierLane({ modelTier: 'lite', mainTier }).instruction).toMatch(/Hand this task to an agent bound to the lite tier/);
-      expect(buildTierLane({ modelTier: 'smart', mainTier }).instruction).toMatch(/Hand this task to an agent bound to the smart tier/);
+      const smart = buildTierLane({ modelTier: 'smart', mainTier, executionMode: 'review-release' });
+      expect(smart.instruction).toMatch(/read-only smart-tier agent \(code-reviewer\)/);
+      expect(smart).toMatchObject({ directionTier: 'smart', executorTier: mainTier });
+      expect(buildTierLane({ modelTier: 'smart', mainTier, executionMode: 'map-impact' }).instruction).toMatch(/ukit-deep-reasoner/);
     }
+    expect(buildTierLane({ modelTier: 'lite', mainTier: 'code' }).instruction).toMatch(/Hand this task to an agent bound to the lite tier \(ukit-small-task-maintainer\)/);
+  });
+
+  it('Tier 2 main: tiny-fix (lite, disallow) stays inline — no worker spawn for a one-line edit', async () => {
+    const { buildTierLane } = await load();
+    const lane = buildTierLane({ modelTier: 'lite', mainTier: 'code', delegationPolicy: 'disallow', executionMode: 'tiny-fix' });
+    expect(lane.instruction).toBeNull();
+    expect(lane.executorTier).toBe('code');
+  });
+
+  it('Tier 2 main: escalated code→smart asks the deep reasoner for the diagnosis, main implements', async () => {
+    const { buildTierLane } = await load();
+    const lane = buildTierLane({ modelTier: 'code', escalatedTier: 'smart', mainTier: 'code', delegationPolicy: 'allow-specialized-debug-lane', executionMode: 'find-cause' });
+    expect(lane.instruction).toMatch(/Repeated failure evidence escalated this task/);
+    expect(lane.instruction).toMatch(/ukit-deep-reasoner/);
+    expect(lane.executorTier).toBe('code');
   });
 
   it('smart main: smart lane and tiny/local work stay inline', async () => {

@@ -10,13 +10,16 @@ import path from 'node:path';
 // or model identity. Vision never appears here — it is a capability lane, not a cost tier.
 //
 // `mainTier` is the tier the MAIN session actually runs on (resolveMainTier; null = unknown).
-//  - main is not smart (or unknown): legacy behavior — `code` is the silent default lane,
-//    lite/smart get a hand-off.
-//  - main is smart (UKit's default orchestrator): the smart lane is silent. A code lane is
+//  - main is not smart (UKit's default: Tier 2 main) or unknown: `code` is the silent default lane;
+//    tiny-fix (lite, `disallow`) stays inline; a smart lane asks a read-only Tier 3 agent for the
+//    verdict/direction and the main session implements it (Tier 3 → Tier 2 de-escalation).
+//  - main is smart (owner pinned Opus): the smart lane is silent. A code lane is
 //    dispatched to its Tier 2 worker only where delegationPolicy admits it; `disallow` lanes
 //    (tiny-fix/local-fix) stay inline because the hand-off costs more than the work, and
 //    `disallow-by-default` (local-build) delegates only for multi-file / long edit loops.
 export const TIER_WORKER_AGENT = { lite: 'ukit-small-task-maintainer', code: 'feature-implementer' };
+// Read-only Tier 3 advisor: returns root cause / architecture / tradeoff direction; never edits.
+export const SMART_DIRECTION_AGENT = 'ukit-deep-reasoner';
 
 // @decision-point orchestration.tier-lane-dispatch — deterministic choice of who performs the edit
 // (worker hand-off vs inline) from tier, main tier, delegation policy and risk; regression:
@@ -42,13 +45,28 @@ export function buildTierLane({ modelTier = null, escalatedTier = null, mainTier
     : instruction);
   const effortFields = effort ? { effort, effortBinding: 'dispatch-param-only' } : {};
   if (mainTier !== 'smart') {
+    const policy = delegationPolicy ?? null;
+    // A lite lane under a `disallow` policy (tiny-fix) stays inline: spawning a worker costs more
+    // than the edit, and a Tier 2 (or unknown) main session already does it at no extra tier.
+    if (tier === 'code' || (tier === 'lite' && (policy === 'disallow' || mainTier === 'lite'))) {
+      return { tier, mainTier, mainTierSource, defaultLane: tier === 'code', executorTier: mainTier, instruction: null, ...effortFields };
+    }
+    if (tier === 'smart') {
+      // Tier 3 gives direction, the Tier 2 main implements (de-escalation): the smart work is the
+      // judgment (review verdict, root cause, architecture tradeoff), never the routine edit.
+      const escalated = modelTier === 'code';
+      const advisor = escalated || executionMode !== 'review-release' ? SMART_DIRECTION_AGENT : 'code-reviewer';
+      const why = escalated
+        ? 'Repeated failure evidence escalated this task: give'
+        : 'This task needs Tier 3 judgment: give';
+      return {
+        tier, mainTier, mainTierSource, defaultLane: false, directionTier: 'smart', executorTier: mainTier, ...effortFields,
+        instruction: withEffort(`${why} the read-only smart-tier agent (${advisor}) your evidence and get its verdict/direction, then implement and verify it yourself on this session's tier; unless this session already runs on the smart tier.`),
+      };
+    }
     return {
-      tier,
-      defaultLane: tier === 'code',
-      instruction: tier === 'code'
-        ? null
-        : withEffort(`Hand this task to an agent bound to the ${tier} tier instead of doing it inline, unless this session already runs on the ${tier} tier.`),
-      ...effortFields,
+      tier, mainTier, mainTierSource, defaultLane: false, executorTier: tier, ...effortFields,
+      instruction: withEffort(`Hand this task to an agent bound to the ${tier} tier (${TIER_WORKER_AGENT[tier]}) instead of doing it inline, unless this session already runs on the ${tier} tier.`),
     };
   }
   const policy = delegationPolicy ?? 'allow-qualified-sidecar';

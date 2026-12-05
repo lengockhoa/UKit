@@ -14,7 +14,8 @@ import { resolveModelTier as resolveSrc, MODEL_TIER_BY_CONTRACT } from '../../sr
 
 const load = () => import('../../template_project/.claude/ukit/index/route-task.mjs');
 const CONFIG = JSON.parse(fs.readFileSync(path.resolve('template_project/ukit/storage/config.json'), 'utf8'));
-const SHADOW = { ...CONFIG, routing: { ...(CONFIG.routing ?? {}), escalation: { stage: 'shadow' } } };
+// The matrix below covers an owner-pinned Opus main session (Tier 3); UKit's shipped main is Tier 2.
+const SHADOW = { ...CONFIG, orchestration: { ...CONFIG.orchestration, orchestratorModel: 'claude-opus-5' }, routing: { ...(CONFIG.routing ?? {}), escalation: { stage: 'shadow' } } };
 
 const FLOOR = { floor: 'high-risk', codes: ['schema-change'] };
 async function laneFor(executionMode, { risk = false, stuck = false, repeatCount = 0, config = SHADOW } = {}) {
@@ -115,22 +116,23 @@ describe('smart main (Tier 3 orchestrator) across the coding matrix', () => {
     }
   });
 
-  it('small chores stay Tier 1 and available: inline under a smart main, a lite hand-off otherwise', async () => {
+  it('small chores stay inline (disallow); a non-disallow lite lane under a Tier 2 main hands off', async () => {
     const { buildTierLane } = await load();
     const chore = await laneFor('tiny-fix');
     expect(chore.tierLane.tier).toBe('lite');
     expect(chore.tierLane.instruction).toBeNull();
     for (const mainTier of [null, 'code']) {
+      expect(buildTierLane({ modelTier: 'lite', mainTier, delegationPolicy: 'disallow' }).instruction).toBeNull();
       expect(buildTierLane({ modelTier: 'lite', mainTier }).instruction)
         .toMatch(/Hand this task to an agent bound to the lite tier/);
     }
   });
 
   it('explicit capability escalation is preserved: configured threshold and cap still apply', async () => {
-    const strict = { ...SHADOW, orchestration: { ...CONFIG.orchestration, escalation: { enabled: true, debugLoopThreshold: 4, tierOrder: ['lite', 'code', 'smart'], cap: 'code' } } };
+    const strict = { ...SHADOW, orchestration: { ...SHADOW.orchestration, escalation: { enabled: true, debugLoopThreshold: 4, tierOrder: ['lite', 'code', 'smart'], cap: 'code' } } };
     expect((await laneFor('shared-edit', { repeatCount: 3, config: strict })).escalatedTier).toBeUndefined();
     expect((await laneFor('shared-edit', { repeatCount: 4, config: strict })).escalatedTier).toBe('code');
-    const off = { ...SHADOW, orchestration: { ...CONFIG.orchestration, escalation: { enabled: false } } };
+    const off = { ...SHADOW, orchestration: { ...SHADOW.orchestration, escalation: { enabled: false } } };
     expect((await laneFor('shared-edit', { stuck: true, config: off })).escalatedTier).toBeUndefined();
   });
 });

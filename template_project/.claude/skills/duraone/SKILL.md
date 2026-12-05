@@ -1,15 +1,6 @@
 ---
 name: duraone
-description: >
-  DuraOne coding style — bộ quy tắc lập trình cá nhân của LeNK. Đây là skill CHÍNH và được dùng
-  nhiều nhất trong UKit. LUÔN dùng skill này khi làm việc trên bất kỳ dự án nào theo phong cách
-  DuraOne: tạo trang Vue mới, tạo component, viết composable, tạo API endpoint, viết SQL view /
-  function / procedure, đặt tên file/folder, viết backend Python Sanic, tạo form, tạo grid/list,
-  load dropdown data, xử lý datetime, validate form, thiết kế luồng tính năng, hay bất kỳ task code
-  nào liên quan đến FE_DuraOne, BE_DuraOne, hoặc dự án cùng stack (Nuxt 3 + Sanic + PostgreSQL).
-  Skill này là nguồn sự thật duy nhất — không đoán mò, không dùng raw input, không dùng new Date().
-  Đọc reference phù hợp TRƯỚC KHI code bất kỳ thứ gì. Use when working on any DuraOne-stack
-  project (FE_DuraOne, BE_DuraOne, Nuxt 3 + Sanic + PostgreSQL).
+description: DuraOne coding style (Nuxt 3 + Sanic + PostgreSQL; FE_DuraOne, BE_DuraOne). ALWAYS use for any DuraOne-stack work: Vue pages/components/composables, API endpoints, SQL view/function/procedure, naming, Sanic backend, forms, grids, dropdowns, datetime, validation. Read the matching reference BEFORE coding.
 ---
 
 # DuraOne Skill — Phong Cách Code Cá Nhân
