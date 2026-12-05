@@ -242,8 +242,10 @@ describe('E — gate inventory: every prompt-producing surface is covered', () =
   }
 
   it('stale-spec-guard is wired on the Edit|Write gate (claude surface + omp bridge)', () => {
-    expect(hookCommands('Edit|Write').join(' ')).toContain('stale-spec-guard.sh');
-    expect(HOOK_EVENT_MAP.tool_call['Edit|Write']).toContain('stale-spec-guard.sh');
+    expect(hookCommands('Edit|Write').join(' ')).toContain('stale-spec-guard.mjs');
+    expect(HOOK_EVENT_MAP.tool_call['Edit|Write']).toContain('stale-spec-guard.mjs');
+    // v4 M6: in-proc .mjs step is the wired gate; the .sh stays registered for direct-spawn hosts.
+    expect(FAIL_CLOSED_SCRIPTS.has('stale-spec-guard.mjs')).toBe(true);
     expect(FAIL_CLOSED_SCRIPTS.has('stale-spec-guard.sh')).toBe(true);
   });
 

@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 3.10.4 - 2026-12-05
+
+Faster Edit/Write hooks, with unchanged behaviour.
+
+- **Three more PreToolUse Edit|Write steps run in-process** in the hook-chain runner. Each gives the same verdict as its `.sh` (parity tests); the `.sh` files remain for hosts that spawn hooks directly. Median per-call time on macOS arm64:
+  - `stale-spec-guard` (fail-closed): 68 → 29 ms;
+  - `pre-edit-backup` (advisory): 66 → 28 ms; same backup files and manifest rows;
+  - `protect-files` (fail-closed): 51 → 26 ms; the same protected paths; a truncated payload is judged only when the file path is provably complete, otherwise denied.
+- The Edit|Write chain now has one remaining bash step (`skill-router`). A native (Rust) path is not justified for these steps: each costs 2–5 ms above the runner's fixed cost.
+
 ## 3.10.3 - 2026-12-05
 
 Faster PreToolUse hooks, with unchanged behaviour.
