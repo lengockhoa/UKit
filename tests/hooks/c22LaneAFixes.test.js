@@ -41,7 +41,7 @@ function stageHookTree(hookName, { extraRuntime = {} } = {}) {
   fs.mkdirSync(hooksDir, { recursive: true });
   fs.mkdirSync(runtimeDir, { recursive: true });
   fs.copyFileSync(path.join(TEMPLATE_HOOKS, hookName), path.join(hooksDir, hookName));
-  for (const helper of ['hook-input.sh', 'hook-telemetry.sh', 'async-lock.mjs']) {
+  for (const helper of ['hook-input.sh', 'hook-telemetry.sh', 'async-lock.mjs', 'verification-guard-core.mjs']) {
     const src = path.join(TEMPLATE_RUNTIME, helper);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(runtimeDir, helper));
   }

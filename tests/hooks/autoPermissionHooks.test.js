@@ -95,37 +95,19 @@ async function runInlineNodeBounded(program, { cwd, env, input = '', timeoutMs =
   const inputFile = path.join(cwd, 'hook-input.json');
   await fs.writeFile(inputFile, input, 'utf8');
   return runHookBounded(process.execPath, {
-    args: ['-e', program],
+    args: [program],
     cwd,
     env: {
       ...env,
       INPUT_FILE: inputFile,
-      STATE_FILE: path.join(cwd, '.claude', 'ukit', 'skill-router-state.json'),
-      ROUTE_CACHE_FILE: path.join(cwd, '.claude', 'ukit', 'route-cache.json'),
-      PROGRESS_FILE: path.join(cwd, '.claude', 'ukit', 'verification-progress.json'),
-      UKIT_RUNTIME_DIR: path.join(PROJECT_ROOT, '.claude', 'ukit', 'runtime'),
+      PROJECT_ROOT: cwd,
     },
     timeoutMs,
   });
 }
 
-const VERIFICATION_NODE_PROGRAM = extractNodeProgram(
-  readFileSync(VERIFICATION_GUARD_HOOK, 'utf8'),
-);
-
-// Extract a hook's inline `node <<'TAG'` program so the deadline-scoped Node code
-// can be run directly with a controlled payload path — the bash wrapper derives
-// INPUT_FILE/STATE_FILE itself and would override whatever the test passes in.
-function extractNodeProgram(hookSource) {
-  const m = /\bnode\s*<<'(\w+)'/.exec(hookSource);
-  if (!m) throw new Error('inline node heredoc not found');
-  const tag = m[1];
-  const afterTag = hookSource.indexOf('\n', m.index + m[0].length);
-  const rest = hookSource.slice(afterTag + 1);
-  const end = new RegExp(`^[ \\t]*${tag}[ \\t]*$`, 'm').exec(rest);
-  if (!end) throw new Error(`node heredoc <<'${tag}' not terminated`);
-  return rest.slice(0, end.index);
-}
+// The guard logic lives in the runtime core module (CLI entry: INPUT_FILE + PROJECT_ROOT env).
+const VERIFICATION_NODE_PROGRAM = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'verification-guard-core.mjs');
 
 async function pathExists(filePath) {
   try {

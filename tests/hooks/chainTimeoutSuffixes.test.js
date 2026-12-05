@@ -20,6 +20,7 @@ const SCRIPT_TIMEOUTS = {
   'skill-router.sh': 20,
   'auto-allow-bash.sh': 15,
   'stale-spec-guard.sh': 11,
+  'verification-guard.mjs': 8,
   'compress-output.sh': 12,
   'compress-output.mjs': 12, // in-proc PostToolUse Bash step (v4 M6 consolidated JS path)
   'auto-prune-bash.sh': 12,

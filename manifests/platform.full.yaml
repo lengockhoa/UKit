@@ -1485,6 +1485,18 @@ items:
     packs:
       - core
 
+  - id: hook-verification-guard-module
+    type: hook
+    sourceTemplate: .claude/hooks/verification-guard.mjs
+    targetPath: .claude/hooks/verification-guard.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-block-dangerous
     type: hook
     sourceTemplate: .claude/hooks/block-dangerous.sh

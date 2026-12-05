@@ -71,7 +71,7 @@ export const HOOK_EVENT_MAP = {
       'delegation-gate.mjs',
       'handoff-model-guard.sh',
       'context-hardcap-gate.sh',
-      'verification-guard.sh',
+      'verification-guard.mjs',
     ],
   },
   tool_result: {
@@ -174,6 +174,7 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
 export const ADVISORY_SCRIPTS = new Set([
   'skill-router.sh',
   'verification-guard.sh',
+  'verification-guard.mjs',
   'record-execution.sh',
   // TASK-005: record-execution now runs as an .mjs module step (advisory).
   'record-execution.mjs',

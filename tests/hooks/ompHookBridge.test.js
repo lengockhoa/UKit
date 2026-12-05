@@ -1088,6 +1088,7 @@ describe('classification tables', () => {
       'mission-capture.mjs',
       // BUG-C21-16: shipped-but-unregistered dead gate; advisory PreToolUse Bash hook.
       'verification-guard.sh',
+      'verification-guard.mjs',
       // TASK-002 (cycle 45): session_stop → session-episode.sh, advisory.
       'session-episode.sh',
       // TASK-003 (FR-003): session_start → observability-emit.mjs, advisory.

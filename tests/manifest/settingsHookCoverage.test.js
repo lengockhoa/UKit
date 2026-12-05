@@ -194,13 +194,13 @@ describe('verification-guard wiring (BUG-C21-16)', () => {
       .filter((entry) => entry.matcher === 'Bash')
       .flatMap((entry) => entry.hooks ?? [])
       .map((hook) => String(hook.command ?? ''));
-    expect(bashCommands.some((command) => command.includes('verification-guard.sh'))).toBe(true);
+    expect(bashCommands.some((command) => command.includes('verification-guard.mjs'))).toBe(true);
   });
 
   it('omp bridge maps tool_call.Bash to verification-guard.sh as an advisory script', async () => {
     const bridge = await import(resolve(repoRoot, 'template_project/.omp/hooks/pre/ukit-bridge.js'));
-    expect(bridge.HOOK_EVENT_MAP.tool_call.Bash).toContain('verification-guard.sh');
-    expect(bridge.ADVISORY_SCRIPTS.has('verification-guard.sh')).toBe(true);
-    expect(bridge.FAIL_CLOSED_SCRIPTS.has('verification-guard.sh')).toBe(false);
+    expect(bridge.HOOK_EVENT_MAP.tool_call.Bash).toContain('verification-guard.mjs');
+    expect(bridge.ADVISORY_SCRIPTS.has('verification-guard.mjs')).toBe(true);
+    expect(bridge.FAIL_CLOSED_SCRIPTS.has('verification-guard.mjs')).toBe(false);
   });
 });

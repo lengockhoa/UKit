@@ -884,7 +884,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     // command that lists its scripts in execution order — assert ordering on
     // the joined command sequence (script position), not array position.
     const bashChain = bashPreToolHookCommands.join(' ');
-    const guardIndex = bashChain.indexOf('verification-guard.sh');
+    const guardIndex = bashChain.indexOf('verification-guard.mjs');
     // TASK-005: block-dangerous now runs as an .mjs module step in the chain.
     const dangerousIndex = bashChain.indexOf('block-dangerous.mjs');
 
