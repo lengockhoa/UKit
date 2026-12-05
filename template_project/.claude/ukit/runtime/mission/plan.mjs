@@ -251,7 +251,10 @@ export function nextStep(st) {
   const global = st.blockers.filter((b) => !b.milestone);
   if (global.length) return { kind: 'blocked', blockers: global };
   const parked = new Set(st.blockers.map((b) => b.milestone).filter(Boolean));
-  const live = st.jobs.filter((j) => !j.stale);
+  // A failure that ended before a later post-publish-verified release is superseded: that release met the gates
+  // the job blocked. Without this an unbound (candidate '') failure would drive recovery forever.
+  const shippedAt = Math.max(0, ...st.releases.filter((r) => r.verifiedRef).map((r) => r.verifiedAt || r.ts || 0));
+  const live = st.jobs.filter((j) => !j.stale && !(['failure', 'timeout', 'cancelled'].includes(j.status) && !j.derived && (j.endedAt || 0) < shippedAt));
   const running = live.filter((j) => j.status === 'running');
   if (running.length) return { kind: 'await-job', jobs: running.map((j) => ({ jobId: j.jobId, kind: j.kind, hostId: j.hostId || '', blocks: j.blocks || '', deadlineAt: j.deadlineAt })) };
   for (const ident of [...new Set(live.map((j) => `${j.kind}\u0000${j.key || ''}`))]) {

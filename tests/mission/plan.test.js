@@ -108,6 +108,16 @@ describe('mission plan: canonical state', () => {
     expect(readPlan(ctx.projectRoot, ctx.missionId).complete).toBe(true);
   });
 
+  it('a failure that ended before a later verified release no longer drives recovery', async () => {
+    const ctx = await setup();
+    await planned(ctx);
+    await startJob({ ...ctx, jobId: 'suite', kind: 'full-suite', candidate: '' });
+    await endJob({ ...ctx, jobId: 'suite', outcome: 'failure' });
+    expect(nextStep(readPlan(ctx.projectRoot, ctx.missionId)).kind).toBe('recover-job');
+    await recordRelease({ ...ctx, version: '1.0.0', verifiedRef: 'post-publish.json' });
+    expect(nextStep(readPlan(ctx.projectRoot, ctx.missionId))).toMatchObject({ kind: 'milestone', milestone: 'A' });
+  });
+
   it('owner STOP prevents further execution and survives resume', async () => {
     const ctx = await setup();
     await planned(ctx);
