@@ -2158,6 +2158,12 @@ export async function runSessionStop(
     if (handoffBlock) {
       return finish({ continue: true, additionalContext: handoffBlock });
     }
+    // Parity with stop-coordinator.mjs: one-shot uiux verify reminder (once per task, fail-open).
+    try {
+      const { uiuxStopReminder } = await import('../../../.claude/ukit/uiux/stop-reminder.mjs');
+      const reminder = await uiuxStopReminder({ projectRoot, payload });
+      if (reminder) return finish({ continue: true, additionalContext: reminder });
+    } catch { /* advisory: never changes the stop */ }
     await recordEpisode();
     return finish(undefined);
   }

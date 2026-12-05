@@ -650,6 +650,31 @@ describe('stop-coordinator.mjs --evaluate-stop (sandbox end-to-end)', () => {
     expect(result.stdout.trim()).toBe('');
   }, 30_000);
 
+  it('uiux verify reminder: released stop with unverified UI edits blocks ONCE per task; re-entrant stop never', async () => {
+    writeLedgerStub('');
+    const uiux = path.join(sandbox, '.claude', 'ukit', 'uiux', 'stop-reminder.mjs');
+    fs.mkdirSync(path.dirname(uiux), { recursive: true });
+    fs.copyFileSync(path.join(PROJECT_ROOT, 'template_project/.claude/ukit/uiux/stop-reminder.mjs'), uiux);
+    const idx = path.join(sandbox, '.claude', 'ukit', 'index', 'route-catalog.mjs');
+    fs.mkdirSync(path.dirname(idx), { recursive: true });
+    fs.copyFileSync(path.join(PROJECT_ROOT, 'template_project/.claude/ukit/index/route-catalog.mjs'), idx);
+    fs.mkdirSync(path.join(sandbox, '.claude/skills/uiux'), { recursive: true });
+    fs.writeFileSync(path.join(sandbox, '.claude/skills/uiux/SKILL.md'), '# uiux\n');
+    expect(spawnSync('git', ['init', '-q'], { cwd: sandbox }).status).toBe(0);
+    fs.writeFileSync(path.join(sandbox, 'index.html'), '<p>x</p>');
+
+    const reentrant = firstJsonLine(runCoordinator({ ...stopPayload('sess-UI'), stop_hook_active: true }).stdout);
+    expect(reentrant?.policyOwner).not.toBe('uiux-verify-reminder');
+
+    const first = firstJsonLine(runCoordinator(stopPayload('sess-UI')).stdout);
+    expect(first?.decision).toBe('block');
+    expect(first?.policyOwner).toBe('uiux-verify-reminder');
+    expect(first?.reason).toContain('index.html');
+    await new Promise((resolve) => setTimeout(resolve, 2100)); // past the double-Stop dedupe window
+    const second = runCoordinator(stopPayload('sess-UI'));
+    expect(firstJsonLine(second.stdout)?.policyOwner).not.toBe('uiux-verify-reminder');
+  }, 40_000);
+
   it('security: crashed completion evaluator → fail-closed block with a redacted reason', async () => {
     writeLedgerStub('process.stderr.write("LEDGER_DETAIL_SHOULD_NOT_LEAK"); process.exit(1);');
     await writeTaskFile('TASK-901');

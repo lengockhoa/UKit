@@ -3571,6 +3571,17 @@ export async function runStopCoordinator({
   // outcome. A loop-breaker release is BLOCKED_AND_STOP, never approval; a PAUSED run
   // (user interruption or quota pause) waits — it is never COMPLETE.
   // Advisory label only (nothing consumes it); a gate block approves nothing.
+  // uiux verify reminder: ONE continuation per task (marker written before emit), never over an existing block/release,
+  // never on a re-entrant Stop. The model-visible channel for a Stop is `reason`, so this is a single bounded block.
+  try {
+    if (merged.decision !== 'block' && !reentrantStop && merged.loopBreak !== true && merged.pretoolBlocked !== true
+      && merged.blockedOutcome !== true && merged.quotaPause !== true && handoff?.waitForApproval !== true && !merged.waitingOn) {
+      const { uiuxStopReminder } = await import('../uiux/stop-reminder.mjs');
+      const reminder = await uiuxStopReminder({ projectRoot, payload });
+      if (reminder) { merged.decision = 'block'; merged.reason = reminder; merged.policyOwner = 'uiux-verify-reminder'; (merged.policies ||= []).push('uiux-verify-reminder'); }
+    }
+  } catch { /* advisory: never changes the stop */ }
+
   merged.terminalOutcome = merged.decision === 'block' ? 'CONTINUE_REQUIRED'
     : merged.loopBreak === true || merged.blockedOutcome === true || merged.pretoolBlocked === true ? 'BLOCKED_AND_STOP'
     : merged.quotaPause === true || handoff?.waitForApproval === true ? 'WAIT_FOR_APPROVAL' : 'COMPLETE_AND_STOP';

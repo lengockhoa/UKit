@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 3.9.2 - 2026-12-05
+
+Closes the two uiux gaps found in real `claude -p` runs on 3.9.1.
+
+- **Verify reminder on Stop.** An agent that edited UI files and then stopped without running `uiux.mjs verify` gets one continuation, once per task: run verify against the running page, or name the concrete reason it cannot run.
+  - Fires only when the uiux skill is installed, git shows UI files (route-catalog uiux file regex) changed since the task started, and no newer `.ukit/storage/uiux/evidence/*/evidence.json` exists.
+  - Never overrides another block, a re-entrant stop, a loop-break, a quota pause or a handoff wait. Fail-open; `UKIT_UIUX_STOP_REMINDER=0` turns it off.
+  - Claude Code (stop-coordinator) and omp (bridge Stop path) behave the same. Plain `.js` edits are not a UI signal.
+- **Clipped table columns.** `verify` has a new `table-overflow` rule (warn, viewports ≥1024px): a table wider than its nearest scroll/clip container. The finding names the hidden width and the last header. Page-level overflow stays with `horizontal-overflow`.
+
 ## 3.9.1 - 2026-12-05
 
 Follow-up to 3.9.0: this release closes the remaining uiux gaps.

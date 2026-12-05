@@ -20,6 +20,7 @@ Goal: evidence from the rendered UI, kept honest about what was and was not look
    - `--reduced-motion` to confirm motion falls back.
    - `--keyboard` for the Tab-order, focus-visibility and trap checks.
    - `--steps steps.json` to drive states.
+   Rule `table-overflow` (warn, viewport >= 1024): a `<table>` wider than its scroll/clip container, so trailing columns such as row actions sit off-screen.
 6. Read the summary and `evidence.json`: objective findings (overflow, console errors, unnamed controls, small targets, contrast, focus), per-viewport screenshots, `perf` and `palette`. Fix objective findings, re-run, compare to baseline.
 
 ## Viewport guidance

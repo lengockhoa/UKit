@@ -46,6 +46,18 @@ export function auditInPage(opts) {
   if (!de.getAttribute('lang')) add('missing-lang', 'warn', de, '<html> has no lang attribute');
   if (!document.querySelector('meta[name="viewport"]')) add('missing-viewport-meta', 'warn', de, 'no <meta name="viewport">');
 
+  // 1b. table wider than its nearest scroll/clip ancestor at desktop width (page-level overflow is horizontal-overflow above)
+  if (window.innerWidth >= 1024) {
+    for (const t of [...document.querySelectorAll('table')].filter(visible).slice(0, 20)) {
+      let box = t.parentElement; while (box && box !== document.body && box !== de) { const c = getComputedStyle(box); if (/(auto|scroll|hidden|clip)/.test(c.overflowX)) break; box = box.parentElement; }
+      if (!box || box === document.body || box === de) continue; // page-level case is reported by horizontal-overflow
+      const tw = Math.max(t.scrollWidth, Math.round(t.getBoundingClientRect().width)), cw = box.clientWidth;
+      if (tw <= cw + 4) continue;
+      const cells = t.querySelectorAll('th'); const last = ((cells[cells.length - 1] || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+      add('table-overflow', 'warn', t, `table is ${tw}px wide in a ${cw}px container at ${window.innerWidth}px: ${tw - cw}px of columns${last ? ` (last: '${last}')` : ''} are off-screen; reduce column widths, move row actions into an overflow menu, or truncate long text`);
+    }
+  }
+
   // 2. clipped text (visually-hidden / sr-only text is intentionally clipped: 1-2px box or clip/clip-path set)
   const srOnly = (e, cs) => { const r = e.getBoundingClientRect(); return r.width <= 2 || r.height <= 2 || (cs.clip && cs.clip !== 'auto') || /inset\(\s*50%/.test(cs.clipPath || ''); };
   for (const e of vis) {
