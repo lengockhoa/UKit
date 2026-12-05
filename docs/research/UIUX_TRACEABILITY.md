@@ -167,7 +167,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0
 | F-§19.2 | Sol advisor / lifecycle compatibility (no approval loops) | `SKILL.md` roles | — | Doc | IbNV | — |
 | F-§20 | Lean code, final consolidation | — | — | grep | PART | See Architecture check |
 | F-§21 | Remediate findings | [N1], [N2] | — | clipped-text fixed (verify test); rule added | PART | RIP items closed except advisory verification |
-| F-§22 | Testing strategy (batched full suite) | `test-batches.mjs` | — | Only tests/uiux run | PART | Full suite + `release:verify` not run |
+| F-§22 | Testing strategy (batched full suite) | `test-batches.mjs`; `scripts/release/verify-release.mjs` | — | `yarn release:verify` on main @19c3810a: consistency 95 files/1263 pass, artifact smoke, doc contracts, handoff lane, core suite 4/4 batches, pack dry-run — "All release checks passed" (exit 0, 878 s) | VERIFIED | First two gate runs failed on stale gitignored live mirrors (root CLAUDE/AGENTS render, `.claude/` copies) — synced, not weakened |
 | F-§23.1 | npm publish candidate | — | — | `npm view` = 3.8.3 (brief says 3.8.2) | MISS | Publish after full gate |
 | F-§23.2 | Consumer registry install verification (`ukit update`) | — | — | None | EXT | Requires a published package |
 | F-§24 | Final acceptance criteria | — | — | — | PART | Depends on release |
@@ -214,7 +214,7 @@ Date 2026-12-05 · Worktree `UKit-uiux` · Candidate 3.9.0 (`package.json` 3.9.0
 1. P1-§7.7 / F-§5.2: skill-following improved to helpers 4/4, verify 3/4 in round 2 (n=1); verification stays advisory. **PART**
 2. P1-§7.5 / F-§5.3: F and G now route (tests + round 2). **VERIFIED**
 3. P1-§7.6: hook injection under `claude -p` confirmed in round 2 (4/4). **VERIFIED**
-4. F-§22: the full suite and `release:verify` were not run. **PART**
+4. F-§22: `yarn release:verify` PASS on the merged main (core suite in 4 batches). **VERIFIED**
 5. P1-§18 / P2-§20 / P3-§19 / F-§23.1: version bump and npm publish not done. **MISS**
 6. F-§23.2: consumer registry install verification. **EXT** (needs a publish)
 
