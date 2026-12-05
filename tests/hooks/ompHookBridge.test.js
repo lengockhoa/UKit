@@ -1067,6 +1067,7 @@ describe('classification tables', () => {
     const expectedAdvisory = [
       'skill-router.sh',
       'auto-allow-bash.sh',
+      'auto-allow-bash.mjs',
       'pre-edit-backup.sh',
       'vision-router.sh',
       'context-window-guard.sh',

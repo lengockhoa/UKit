@@ -66,7 +66,7 @@ const EXPECTED = {
     ['context-hardcap-gate.mjs', 8],
   ],
   'PreToolUse/Bash': [
-    ['auto-allow-bash.sh', 15],
+    ['auto-allow-bash.mjs', 15],
     ['block-dangerous.mjs', 8],
     ['sensitive-data-guard.mjs', 8],
     ['delegation-gate.mjs', 10],

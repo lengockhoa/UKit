@@ -753,12 +753,12 @@ describe('auto-allow-bash hook', () => {
       .split('\n')
       .filter(Boolean);
 
-    // Decision path: one locked node invocation (-e script + 6 hook args), never two.
+    // Decision path: one locked node invocation (the core module path, no args), never two.
     // TASK-019 adds exactly one more, advisory-only: the telemetry finish row
     // (`node hook-telemetry.mjs --finish` = 2 args) from the shared cleanup trap.
     // It never participates in the verdict — only its presence and arg count are
     // asserted here, so a second decision-path invocation still fails the test.
-    expect(invocationSizes).toEqual(['8', '2']);
+    expect(invocationSizes).toEqual(['1', '2']);
 
     const settings = await readJson(settingsPath);
     expect(settings.permissions.allow).toContain('Bash(yarn:*)');

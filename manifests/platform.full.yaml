@@ -1485,6 +1485,18 @@ items:
     packs:
       - core
 
+  - id: hook-auto-allow-bash-module
+    type: hook
+    sourceTemplate: .claude/hooks/auto-allow-bash.mjs
+    targetPath: .claude/hooks/auto-allow-bash.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-verification-guard-module
     type: hook
     sourceTemplate: .claude/hooks/verification-guard.mjs

@@ -13,7 +13,7 @@ const SETTINGS = ['.claude/settings.json', 'template_project/.claude/settings.js
 //   stage 2000 (UKIT_HOOK_STAGE_MS default) + each sequential node block's deadline.
 const WORST_CASE_MS = {
   // :35 stage 2000 + :66-68 jq-fallback 3000 + :145-147 main 8000 = 13000
-  'auto-allow-bash.sh': 2000 + 3000 + 8000,
+  'auto-allow-bash.mjs': 2000 + 3000 + 8000,
   // :36 stage 2000 + orchestration 3000 + worktree 3000 + sidechain 3000 + main 3000
   //   + compact-threshold prompt child (UKIT_COMPACT_CLI_DEADLINE_MS 4000) = 18000
   'skill-router.sh': 2000 + 3000 + 3000 + 3000 + 3000 + 4000,
@@ -33,13 +33,13 @@ function hookTimeouts(settingsPath) {
         // TASK-234: consolidated groups carry per-script timeouts as
         // `"<path>.sh":<seconds>` suffixes inside one chain-runner command;
         // legacy rows still carry a numeric `timeout` field. Parse both.
-        const suffixRe = /hooks\/([a-z0-9-]+\.sh)"?:(\d+)/g;
+        const suffixRe = /hooks\/([a-z0-9-]+\.(?:sh|mjs))"?:(\d+)/g;
         let sm;
         while ((sm = suffixRe.exec(node.command)) !== null) {
           out[sm[1]] = Number(sm[2]);
         }
         if (Number.isFinite(node.timeout)) {
-          const m = node.command.match(/hooks\/([a-z0-9-]+\.sh)/);
+          const m = node.command.match(/hooks\/([a-z0-9-]+\.(?:sh|mjs))/);
           if (m && !(m[1] in out)) out[m[1]] = node.timeout;
         }
       }

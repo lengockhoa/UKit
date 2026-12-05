@@ -35,7 +35,7 @@ function parseArgs(argv) {
 //   (a) the rule token is in the SAME denylist the auto-allow hook enforces,
 //       and (b) the rule has proven UKit provenance: present in managedRules
 //       AND (record.added === true OR an audit-log auto_add event).
-// The denylist is parsed out of auto-allow-bash.sh (the marked
+// The denylist is parsed out of runtime/auto-allow-bash-core.mjs (the marked
 // UKIT:AUTO-ALLOW:DENYLIST block) so hook and sanitizer share ONE definition.
 const DENYLIST_BEGIN_MARKER = 'UKIT:AUTO-ALLOW:DENYLIST:BEGIN';
 const DENYLIST_END_MARKER = 'UKIT:AUTO-ALLOW:DENYLIST:END';
@@ -44,9 +44,8 @@ function hookPathForScript() {
   return path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     '..',
-    '..',
-    'hooks',
-    'auto-allow-bash.sh',
+    'runtime',
+    'auto-allow-bash-core.mjs',
   );
 }
 
@@ -64,12 +63,12 @@ async function loadHookDenyTokens() {
   const end = source.indexOf(DENYLIST_END_MARKER);
   if (start === -1 || end === -1 || end < start) {
     throw new Error(
-      `${DENYLIST_BEGIN_MARKER} block not found in auto-allow-bash.sh — refusing to sanitize`,
+      `${DENYLIST_BEGIN_MARKER} block not found in auto-allow-bash-core.mjs — refusing to sanitize`,
     );
   }
   const block = source.slice(start, end);
   const tokens = new Set();
-  const assignment = /^UKIT_DENY_[A-Z_]+='([^']*)'$/gm;
+  const assignment = /^(?:export const )?UKIT_DENY_[A-Z_]+\s*=\s*'([^']*)';?$/gm;
   let match;
   while ((match = assignment.exec(block)) !== null) {
     for (const token of match[1].split(/\s+/)) {

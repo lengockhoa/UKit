@@ -65,7 +65,7 @@ export const HOOK_EVENT_MAP = {
     // implementation-capable subagents / source writes while a handoff-create session is live.
     'MultiEdit|NotebookEdit|Agent|Task': ['sol-review-gate.mjs', 'security-batch-guard.mjs', 'delegation-gate.mjs', 'handoff-model-guard.sh'],
     Bash: [
-      'auto-allow-bash.sh',
+      'auto-allow-bash.mjs',
       'block-dangerous.mjs',
       'sensitive-data-guard.mjs',
       'delegation-gate.mjs',
@@ -183,6 +183,7 @@ export const ADVISORY_SCRIPTS = new Set([
   'shell-watch.mjs',
   'mission-capture.mjs',
   'auto-allow-bash.sh',
+  'auto-allow-bash.mjs',
   'pre-edit-backup.sh',
   'vision-router.sh',
   'context-window-guard.sh',

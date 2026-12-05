@@ -41,7 +41,7 @@ function stageHookTree(hookName, { extraRuntime = {} } = {}) {
   fs.mkdirSync(hooksDir, { recursive: true });
   fs.mkdirSync(runtimeDir, { recursive: true });
   fs.copyFileSync(path.join(TEMPLATE_HOOKS, hookName), path.join(hooksDir, hookName));
-  for (const helper of ['hook-input.sh', 'hook-telemetry.sh', 'async-lock.mjs', 'verification-guard-core.mjs']) {
+  for (const helper of ['hook-input.sh', 'hook-telemetry.sh', 'async-lock.mjs', 'verification-guard-core.mjs', 'auto-allow-bash-core.mjs']) {
     const src = path.join(TEMPLATE_RUNTIME, helper);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(runtimeDir, helper));
   }
@@ -255,7 +255,7 @@ describe('BUG-C22-02: handoff-resume has no sync fs inside its deadline window',
 
 describe('BUG-C22-06: auto-allow-bash has no sync fs inside its deadline window', () => {
   it('template hook contains no sync fs calls', () => {
-    const text = hookNodeText('auto-allow-bash.sh');
+    const text = fs.readFileSync(path.join(TEMPLATE_RUNTIME, 'auto-allow-bash-core.mjs'), 'utf8');
     for (const token of SYNC_FS_TOKENS) {
       expect(text.includes(token), `found ${token}`).toBe(false);
     }

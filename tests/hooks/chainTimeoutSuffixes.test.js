@@ -18,7 +18,7 @@ const SETTINGS_INSTALLED = path.join(ROOT, '.claude/settings.json');
 // this map on purpose — silent drift is exactly what this guard exists for.
 const SCRIPT_TIMEOUTS = {
   'skill-router.sh': 20,
-  'auto-allow-bash.sh': 15,
+  'auto-allow-bash.mjs': 15,
   'stale-spec-guard.sh': 11,
   'verification-guard.mjs': 8,
   'context-hardcap-gate.mjs': 8,
