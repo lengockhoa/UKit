@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 4.0.0 - 2026-12-06
+
+UKit v4 stable. Published on `latest`, so `ukit update` from v3 or a 4.0.0 RC moves here. Open items are listed in docs/release/v4-acceptance-matrix.md.
+
+- **Windows migration verified.** On `windows-latest` and `windows-11-arm`, CI installs the real published v3, then the old v3 `ukit update` moves to the candidate. `ukit doctor` is clean after the update, and a second update is a no-op (cross-platform-ci run 47624021432, 5/5 runners). Doctor no longer reports the PROJECT_IMPORTANT hook as non-executable on Windows, which has no POSIX exec bit.
+- **win32-arm64 prebuild executed.** The shipped binary passes the native hash/grep/strip parity suites on a real arm64 Windows runner. All 8 targets have now run.
+- **Retired skills are tombstoned.** `pdf-processing`, `root-cause-tracing`, `testing-anti-patterns` and `frontend-design` are listed with their replacements. On update, an unedited copy is pruned. An edited copy is kept and reported with its replacement.
+- **Superseded `.sh` hooks retired.** Seven hook scripts that have `.mjs` steps are no longer shipped. The omp bridge runs the `.mjs` steps, and update prunes the old scripts (hash-gated, so edited copies are kept).
+- **Fewer duplicate implementations.** `routeResolver`, the decision protocol/checkpoint and 43 task-routing functions now re-export the shipped `.mjs` modules (−1.4k lines).
+- **Decision probabilities validated.** `normalizeProbabilities` rejects values outside [0, 1] again.
+- **Root CLAUDE.md/AGENTS.md keep owner sections.** Owner-added sections survive install/update in place, and the replaced file is also backed up.
+
 ## 4.0.0-rc.3 - 2026-12-06
 
 v4 rollout prerelease (not stable v4). Native prebuilds now ship for all 8 targets, and this release closes the audited v4 gaps listed below. Remaining open v4 work is listed in docs/STATUS.md.

@@ -57,10 +57,10 @@ The handshake lists `capabilities`; protocol stays v1 and a capability is only u
 ## Qualification
 Linux binaries (2026-12-06) were built with `cargo build --release --locked` in `rust:1-bullseye` (gnu, highest symbol GLIBC_2.30) and `rust:1-alpine` (musl). Each was run through `tests/native` (hash/grep/strip/adoption parity against the JS reference, 59 passed, 1 skipped) inside `node:22-bookworm-slim` (glibc 2.36) or `node:22-alpine`, on arm64 natively and x64 under emulation (OrbStack). Hosts with glibc older than 2.30 cannot load the gnu binary; the loader then falls back to the JS backend.
 
-`darwin-x64` (CI, cross-built on macos-15 arm64) was run through `tests/native` locally under Rosetta 2: 60 passed. `win32-x64` passed the protocol handshake and the `tests/native` hash/grep/strip parity suites on a real `windows-latest` runner (cross-platform-ci run 47598875928; the fake-binary negotiation cases and the POSIX adoption wrapper are skipped there). `win32-arm64` was cross-compiled and checksum-verified only. All three artifacts were verified against their workflow `SHA256SUMS` before collection.
+`darwin-x64` (CI, cross-built on macos-15 arm64) was run through `tests/native` locally under Rosetta 2: 60 passed. `win32-x64` passed the protocol handshake and the `tests/native` hash/grep/strip parity suites on a real `windows-latest` runner (cross-platform-ci run 47598875928; the fake-binary negotiation cases and the POSIX adoption wrapper are skipped there). `win32-arm64` passed the same hash/grep/strip parity suites using the shipped prebuild on a real `windows-11-arm` runner (arm64 Node, cross-platform-ci run 47624021432; `assert-native-ran.mjs` requires those suites to pass). All three artifacts were verified against their workflow `SHA256SUMS` before collection.
 
 ## Not verified
-`win32-arm64` has never been executed. On Windows the adoption-parity suite (POSIX wrapper) and fake-binary negotiation cases do not run. Windows behavior in general and real (non-container) Linux hosts are untested. Windows `chmod` is a no-op. Untested targets fall back to the JavaScript backend on any handshake failure; they are not claimed as qualified.
+On Windows the adoption-parity suite (POSIX wrapper) and fake-binary negotiation cases do not run. Windows behavior in general and real (non-container) Linux hosts are untested. Windows `chmod` is a no-op. Untested targets fall back to the JavaScript backend on any handshake failure; they are not claimed as qualified.
 
 ## Measured end-to-end
 
