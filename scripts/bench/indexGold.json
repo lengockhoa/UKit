@@ -5,7 +5,7 @@
   "categories": ["exported-symbol", "unexported-symbol", "error-string", "path", "natural-en", "natural-vi"],
   "queries": [
     { "id": "es01", "category": "exported-symbol", "query": "getContextInjection", "expect": ["src/core/memory/retrieval.js"], "range": [603, 764], "anchor": "export async function getContextInjection" },
-    { "id": "es02", "category": "exported-symbol", "query": "createLease", "expect": ["src/decision/lease.js"], "range": [41, 55], "anchor": "export function createLease" },
+    { "id": "es02", "category": "exported-symbol", "query": "createLease", "expect": ["template_project/.claude/ukit/runtime/decision-lease.mjs"], "range": [41, 56], "anchor": "export function createLease" },
     { "id": "es03", "category": "exported-symbol", "query": "boundedDamerauDistance", "expect": ["src/index/languageTools.js"], "range": [212, 249], "anchor": "export function boundedDamerauDistance", "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs", "range": [4054, 4091] }] },
     { "id": "es04", "category": "exported-symbol", "query": "classifyTask", "expect": ["src/index/resolveContext.js"], "range": [200, 219], "anchor": "export function classifyTask", "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs", "range": [1680, 1695] }] },
     { "id": "es05", "category": "exported-symbol", "query": "triageBug", "expect": ["src/bug/triageBug.js"], "range": [10, 73], "anchor": "export async function triageBug", "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs", "range": [1979, 2037] }] },
@@ -14,7 +14,7 @@
     { "id": "es08", "category": "exported-symbol", "query": "detectConflict", "expect": ["src/core/memory/hygiene.js"], "range": [78, 97], "anchor": "export function detectConflict" },
     { "id": "es09", "category": "exported-symbol", "query": "inspectRuntimeConfig", "expect": ["src/core/runtimeConfig.js"], "range": [1350, 1387], "anchor": "export async function inspectRuntimeConfig" },
     { "id": "es10", "category": "exported-symbol", "query": "isSensitivePath", "expect": ["src/index/sensitivePath.js"], "range": [4, 21], "anchor": "export function isSensitivePath" },
-    { "id": "es11", "category": "exported-symbol", "query": "rankDocs", "expect": ["src/core/memory/recallEngine.js"], "range": [173, 233], "anchor": "export function rankDocs", "alsoAccept": [{ "file": "template_project/.claude/ukit/runtime/memory-recall.mjs", "range": [173, 233] }] },
+    { "id": "es11", "category": "exported-symbol", "query": "rankDocs", "expect": ["template_project/.claude/ukit/runtime/memory-recall.mjs"], "range": [298, 384], "anchor": "export function rankDocs" },
     { "id": "es12", "category": "exported-symbol", "query": "isLikelyTestFilePath", "expect": ["src/index/paths.js"], "range": [36, 64], "anchor": "export function isLikelyTestFilePath", "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs", "range": [4306, 4334] }] },
 
     { "id": "us01", "category": "unexported-symbol", "query": "resolveRecallPressurePlan", "expect": ["src/core/memory/retrieval.js"], "range": [493, 515], "anchor": "function resolveRecallPressurePlan" },
@@ -30,8 +30,8 @@
     { "id": "us11", "category": "unexported-symbol", "query": "evictionKey", "expect": ["src/core/memory/recordIndex.js"], "range": [71, 74], "anchor": "function evictionKey" },
     { "id": "us12", "category": "unexported-symbol", "query": "buildContextRequestKey", "expect": ["src/core/memory/retrieval.js"], "range": [572, 601], "anchor": "function buildContextRequestKey" },
 
-    { "id": "er01", "category": "error-string", "query": "lease granted must be a positive integer.", "expect": ["src/decision/lease.js"], "range": [41, 55], "siteLine": 43, "anchor": "lease granted must be a positive integer" },
-    { "id": "er02", "category": "error-string", "query": "cannot consume an inactive lease (expired or invalidated).", "expect": ["src/decision/lease.js"], "range": [71, 76], "siteLine": 73, "anchor": "cannot consume an inactive lease" },
+    { "id": "er01", "category": "error-string", "query": "lease granted must be a positive integer.", "expect": ["template_project/.claude/ukit/runtime/decision-lease.mjs"], "range": [41, 56], "siteLine": 43, "anchor": "lease granted must be a positive integer" },
+    { "id": "er02", "category": "error-string", "query": "cannot consume an inactive lease (expired or invalidated).", "expect": ["template_project/.claude/ukit/runtime/decision-lease.mjs"], "range": [71, 76], "siteLine": 73, "anchor": "cannot consume an inactive lease" },
     { "id": "er03", "category": "error-string", "query": "layout.outputs must be a non-empty list", "expect": ["src/render/instructionRenderer.js"], "range": [175, 225], "siteLine": 177, "anchor": "layout.outputs must be a non-empty list" },
     { "id": "er04", "category": "error-string", "query": "comparison input missing or not an object", "expect": ["src/core/agentRuntime/evaluation.js"], "range": [90, 159], "siteLine": 92, "anchor": "comparison input missing or not an object" },
     { "id": "er05", "category": "error-string", "query": "registerDecision requires a plain object entry.", "expect": ["src/decision/registry.js"], "range": [496, 531], "siteLine": 502, "anchor": "registerDecision requires a plain object entry" },
@@ -55,7 +55,7 @@
     { "id": "pa12", "category": "path", "query": "codeintel/graph.js", "expect": ["src/core/codeintel/graph.js"] },
 
     { "id": "ne01", "category": "natural-en", "query": "where is memory context injected into the prompt", "expect": ["src/core/memory/retrieval.js"] },
-    { "id": "ne02", "category": "natural-en", "query": "how does a decision lease get consumed or invalidated", "expect": ["src/decision/lease.js"] },
+    { "id": "ne02", "category": "natural-en", "query": "how does a decision lease get consumed or invalidated", "expect": ["template_project/.claude/ukit/runtime/decision-lease.mjs"] },
     { "id": "ne03", "category": "natural-en", "query": "where do we detect which package manager a project uses", "expect": ["src/core/packageManager.js"] },
     { "id": "ne04", "category": "natural-en", "query": "how does the index recognize test files", "expect": ["src/index/paths.js"], "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs" }] },
     { "id": "ne05", "category": "natural-en", "query": "where are the CLAUDE.md instruction files rendered from templates", "expect": ["src/render/instructionRenderer.js"] },
@@ -72,7 +72,7 @@
     { "id": "nv04", "category": "natural-vi", "query": "nơi render file hướng dẫn CLAUDE.md từ template", "expect": ["src/render/instructionRenderer.js"] },
     { "id": "nv05", "category": "natural-vi", "query": "lưu trữ lại các episode cũ ở đâu", "expect": ["src/core/memory/episodeArchive.js"] },
     { "id": "nv06", "category": "natural-vi", "query": "phân loại task là trivial hay non-trivial ở đâu", "expect": ["src/index/resolveContext.js"], "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs" }] },
-    { "id": "nv07", "category": "natural-vi", "query": "xử lý lease quyết định hết hạn thế nào", "expect": ["src/decision/lease.js"] },
+    { "id": "nv07", "category": "natural-vi", "query": "xử lý lease quyết định hết hạn thế nào", "expect": ["template_project/.claude/ukit/runtime/decision-lease.mjs"] },
     { "id": "nv08", "category": "natural-vi", "query": "tìm định danh dự án và thư mục git chung", "expect": ["src/core/memory/projectIdentity.js"] },
     { "id": "nv09", "category": "natural-vi", "query": "ghi lịch sử audit của skill ở đâu", "expect": ["src/skill/auditSkill.js"] },
     { "id": "nv10", "category": "natural-vi", "query": "dọn dẹp cấu hình omp compaction khi gỡ cài đặt", "expect": ["src/core/ompProjectConfig.js"] }

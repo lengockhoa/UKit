@@ -24,8 +24,8 @@ export const DEFAULT_VERSIONS = ['3.4.79', '3.9.0', '3.10.4'];
 const V3_TABLE = JSON.parse(fs.readFileSync(path.join(REPO, 'src', 'core', 'data', 'v3-published-hashes.json'), 'utf8')).files;
 const log = (m) => process.stderr.write(`[migration-e2e] ${m}\n`);
 
-function run(cmd, args, { cwd, env, input, timeout = 300000 } = {}) {
-  const r = spawnSync(cmd, args, { cwd, env, input: input ?? '', encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 });
+function run(cmd, args, { cwd, env, input, timeout: timeoutMs = 300000 } = {}) {
+  const r = spawnSync(cmd, args, { cwd, env, input: input ?? '', encoding: 'utf8', timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
   return { status: r.status ?? (r.error ? -1 : 1), stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error?.message };
 }
 
@@ -90,7 +90,7 @@ function serveRegistry({ file, version }) {
   });
 }
 
-// The harness drives everything with spawnSync (blocks its event loop), so the registry must live in its own process.
+// The harness drives everything with synchronous child runs (they block its event loop), so the registry must live in its own process.
 async function startRegistry(packed) {
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--serve', packed.file, packed.version], { stdio: ['ignore', 'pipe', 'inherit'] });
   const port = await new Promise((resolve, reject) => {
