@@ -31,12 +31,24 @@ if (a[0] === 'exec') {
 process.exit(1);
 `;
 
+const SHIM = `#!/bin/bash
+case "$1" in
+  --version) echo 'codex 9.9'; exit 0 ;;
+  login) if [ "\${FAKE_CODEX_MODE:-ok}" = not-logged-in ]; then echo 'Not logged in' >&2; exit 1; fi; echo 'Logged in'; exit 0 ;;
+  exec) for x in "$@"; do [ "$x" = --help ] && { echo '--output-schema --sandbox'; exit 0; }; done ;;
+esac
+exec node "$(dirname "$0")/codex.js" "$@"
+`;
+
 let tmp; let saved; let SID; let n = 0;
 beforeEach(() => {
   SID = `nl-${process.pid}-${++n}`;
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-solnl-')));
   fs.mkdirSync(path.join(tmp, 'bin'));
-  fs.writeFileSync(path.join(tmp, 'bin/codex'), FAKE, { mode: 0o755 });
+  // Preflight probes (--version, exec --help, login) are answered by a bash shim so a loaded
+  // full-suite run cannot trip the 3s preflight budget on node start-up; review/probe exec goes to node.
+  fs.writeFileSync(path.join(tmp, 'bin/codex.js'), FAKE, { mode: 0o755 });
+  fs.writeFileSync(path.join(tmp, 'bin/codex'), SHIM, { mode: 0o755 });
   fs.mkdirSync(path.join(tmp, 'src'));
   fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 1;\n');
   const g = (...x) => execFileSync('git', x, { cwd: tmp, stdio: 'ignore' });
