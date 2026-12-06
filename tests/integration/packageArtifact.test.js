@@ -888,6 +888,7 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // is a benchmark harness run from tests, and codex-capability-probe is cited only by docs/manifest notes as the way the
     // c84 evidence was produced (consumers read the manifest, never run the probe).
     '!scripts/dev/worktree-preflight.mjs',
+    '!scripts/dev/dead-code-check.mjs',
     // Live Codex acceptance runner for the UKit Advisor; imports tests/helpers, never shipped.
     '!scripts/dev/advisor-live-eval.mjs',
     '!scripts/measure-decision-gateway.mjs',
@@ -912,7 +913,6 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // reachable only from tests and repo-only scripts/bench. Flag-wired modules (decisionRuntime.*,
     // experiments.*, learning.overlays/candidates) have a config key but no loader in the package.
     '!src/core/agentRuntime/context.js',
-    '!src/core/agentRuntime/completionGate.js',
     '!src/core/observability/evaluation/scorecard.js',
     '!src/core/observability/evaluation/replay.js',
     '!src/core/observability/emit/sessionBoot.js',

@@ -34,6 +34,7 @@
     "!scripts/dev/benchmark-verification-currency.mjs",
     "!scripts/dev/capture-omp-stall.mjs",
     "!scripts/dev/worktree-preflight.mjs",
+    "!scripts/dev/dead-code-check.mjs",
     "!scripts/dev/advisor-live-eval.mjs",
     "!scripts/measure-decision-gateway.mjs",
     "!scripts/probe/codex-capability-probe.mjs",
@@ -64,7 +65,6 @@
     "!src/skill/auditSkill.js",
     "!src/core/observability/evaluation/perturbation.js",
     "!src/core/agentRuntime/context.js",
-    "!src/core/agentRuntime/completionGate.js",
     "!src/core/observability/evaluation/scorecard.js",
     "!src/core/observability/evaluation/replay.js",
     "!src/core/observability/emit/sessionBoot.js",
@@ -100,6 +100,7 @@
   "scripts": {
     "start": "node ./bin/ukit",
     "doctor": "node ./bin/ukit doctor",
+    "dead-code": "node ./scripts/dev/dead-code-check.mjs",
     "diff": "node ./bin/ukit diff",
     "index:build": "node ./scripts/index/build-index.mjs",
     "index:refresh": "node ./scripts/index/refresh-index.mjs",
