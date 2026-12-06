@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 4.0.1 - 2026-12-06
+
+Patch release closing engineering gaps left open in the 4.0.0 acceptance matrix.
+
+- **ExecutionPlan v2.** The plan now carries `goal` (the task classification), `routing` (skills, lane, playbook) and `decision` (the UNIC accept result, null when the plane is off). Readers accept plan versions 1 and 2. The task classifier has a single implementation (`publication-intent.mjs`); the router hook imports it instead of embedding a generated copy.
+- **Per-worker observed model.** When a subagent returns, its own model is read from its transcript and written to the dispatch record. When it cannot be observed, the record says `UNKNOWN`; the main session's model is never copied in.
+- **Safer `ukit update`.** After installing the new global package, update checks its name, version and (where npm records it) tarball integrity against the registry before running any new code. If the project refresh fails, the global CLI is rolled back to the previous published version as well as the project files (skipped for linked/dev installs).
+- **Install fix.** The skill-tombstone router modules are now listed in the install manifest. Without this, a fresh install from the post-4.0.0 branch failed; 4.0.0 itself was not affected.
+- **Journeys.** New end-to-end journeys run each native op (discover, hash, grep, strip) through the installed runtime, and drive Project Intelligence snapshot → change → compare through the installed helper.
+
 ## 4.0.0 - 2026-12-06
 
 UKit v4 stable. Published on `latest`, so `ukit update` from v3 or a 4.0.0 RC moves here. Open items are listed in docs/release/v4-acceptance-matrix.md.
