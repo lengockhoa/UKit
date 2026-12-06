@@ -17,6 +17,11 @@ vi.mock('../../src/core/update.js', () => ({
   updateUkit: vi.fn(),
   runAdvisorRefreshAfterUpdate: vi.fn(() => ({ ran: true, reason: null })),
   runInstallAfterUpdate: vi.fn(() => ({ ran: false, reason: 'not-a-ukit-project' })),
+  readInstalledGlobalVersion: vi.fn(() => null),
+  verifyInstalledPackage: vi.fn(() => ({ ok: true, problems: [], notes: [] })),
+  isGlobalUkitLinked: vi.fn(() => false),
+  isPublishedVersion: vi.fn(() => false),
+  rollbackGlobalPackage: vi.fn(() => ({ ok: false })),
   UKIT_PACKAGE_NAME: '@ngockhoale/ukit',
 }));
 vi.mock('../../src/index/buildIndex.js', () => ({
