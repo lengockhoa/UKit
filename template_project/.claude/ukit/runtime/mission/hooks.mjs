@@ -231,14 +231,16 @@ async function assignmentLane(projectRoot, text, requestedModel, config) {
     const { resolveModelTier } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'execution-contracts.mjs')).href);
     const { classifyModelTier } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'tier-lane.mjs')).href);
     const cache = { read: () => null, write: () => false };
-    const r = await routeTask({ rootDir: projectRoot, promptText: text.slice(0, 1500) }, { deadlineMs: 1200, cache });
+    const r = await routeTask({ rootDir: projectRoot, promptText: text.slice(0, 1500), modeOnly: true }, { deadlineMs: 1200, cache });
     const mode = r?.routeSummary?.executionMode;
     if (!mode) return null;
     // The router omits riskFloor on degraded paths (no index yet) — derive it from the same rule on this text.
     let riskFloor = r?.routeSummary?.riskFloor;
     if (!riskFloor) {
-      const { deriveRiskFloor } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-resolver.mjs')).href);
-      riskFloor = deriveRiskFloor({ promptText: text.slice(0, 1500), executionMode: mode });
+      const { deriveRiskFloor, resolveRouteStage } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-resolver.mjs')).href);
+      // Same inputs the full router passes when a risk stage is on (it then supplies the active skill ids).
+      const stageOn = ['rigor', 'fastPath', 'escalation'].some((k) => resolveRouteStage(config, k) !== 'off');
+      riskFloor = deriveRiskFloor({ promptText: text.slice(0, 1500), executionMode: mode, ...(stageOn ? { activeSkillIds: r.routeSummary.activeSkillIds || [] } : {}) });
     }
     const requestedTier = classifyModelTier(requestedModel, config);
     // Assignment policy (V5-05): bounded reads/evidence → lite; high-risk floor (security, schema, shared impact)

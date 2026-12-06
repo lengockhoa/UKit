@@ -960,6 +960,24 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     { reduced: true, reason },
   );
 
+  // Mode-only entry (mission dispatch lane): the caller needs just executionMode, so skip the hot-cache
+  // fingerprint scan, vision probe (spawns a child), code-index freshness/refresh (git ls-files) and
+  // the finalize pipeline. executionMode is fixed in prepareTaskRoute, before any of those run.
+  if (input.modeOnly === true) {
+    const prepared = await prepareTaskRoute({
+      rootDir: absoluteRoot,
+      promptText: normalizedInput.promptText,
+      commandText: normalizedInput.commandText,
+      targetFile: normalizedInput.targetFile,
+      taskType: normalizedInput.taskType,
+      adapter: normalizedInput.adapter,
+      lastExplicitUserPromptText: normalizedInput.lastExplicitUserPromptText,
+      commandNamespace: normalizedInput.commandNamespace,
+      skipVision: true,
+    });
+    return finish({ routeSummary: { executionMode: prepared.routingContext?.executionMode ?? null, activeSkillIds: prepared.activeSkills.map((x) => x?.id).filter(Boolean) } });
+  }
+
   // Phase 1 — fingerprint + hot-cache lookup (the only I/O on the hit path).
   if (budget.expired()) {
     return reduce(budget.expiredReason());
@@ -1804,6 +1822,7 @@ async function prepareTaskRoute({
   adapter = 'claude',
   lastExplicitUserPromptText = '',
   visionFlag = false,
+  skipVision = false,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const normalizedPrompt = String(promptText || '').trim();
@@ -1908,7 +1927,7 @@ async function prepareTaskRoute({
     signalText: buildNormalizedRouteSignalText(normalizedPrompt, normalizedCommand),
   });
   const preservedPrompt = normalizedPrompt || String(lastExplicitUserPromptText || '').trim();
-  const visionInfo = await resolveVisionLane({
+  const visionInfo = skipVision ? null : await resolveVisionLane({
     rootDir: absoluteRoot,
     promptText: normalizedPrompt,
     commandText: normalizedCommand,
