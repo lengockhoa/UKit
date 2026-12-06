@@ -6757,7 +6757,8 @@ export function buildOrchestrationAudit(routeSummary = null, env = process.env) 
     requestedEffort: lane.effort ?? null,
     effortBinding: lane.effortBinding ?? null,
     effectiveEffort: env?.CLAUDE_EFFORT || 'UNKNOWN',
-    effectiveModel: 'UNKNOWN',
+    // v4 M2: observed from the host transcript (last served assistant model), else UNKNOWN.
+    effectiveModel: routeSummary?.historySignals?.observedModel || 'UNKNOWN',
   };
 }
 

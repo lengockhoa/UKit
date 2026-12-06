@@ -259,8 +259,13 @@ function computeHistorySignals(entries, { routeFingerprint = null, requestKey = 
   let corrections = 0;
   let lastMatchedIndex = -1;
   let userAfterLastMatch = false;
+  let observedModel = null;
 
   entries.forEach((entry, index) => {
+    // v4 M2: the model the host reports it actually served (last assistant record);
+    // synthetic records are not a served model. Never inferred from a requested alias.
+    const servedModel = entry?.type === 'assistant' ? nonEmptyString(entry?.message?.model) : null;
+    if (servedModel && servedModel !== '<synthetic>') observedModel = servedModel.slice(0, 128);
     const marker = markerKeysOf(entry);
     if (marker) {
       const matches = Boolean(
@@ -293,6 +298,7 @@ function computeHistorySignals(entries, { routeFingerprint = null, requestKey = 
   // in the tail, or a user prompt followed the last matched attempt (the
   // current prompt is appended before the hook runs).
   result.sameSymptomReask = attempts > 0 && (attempts >= 2 || userAfterLastMatch);
+  if (observedModel) result.observedModel = observedModel;
   return result;
 }
 
@@ -311,6 +317,8 @@ export function normalizeHistorySignals(value) {
   };
   const reason = nonEmptyString(value.reason);
   if (reason) normalized.reason = reason.slice(0, 120);
+  const observedModel = nonEmptyString(value.observedModel);
+  if (observedModel) normalized.observedModel = observedModel.slice(0, 128);
   return normalized;
 }
 

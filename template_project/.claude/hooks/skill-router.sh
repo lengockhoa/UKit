@@ -4505,7 +4505,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       // helper's buildRouteAuditEntry emission.
       historySignals: routeSummary.historySignals ?? null,
       // Orchestration telemetry — identical to the helper's buildOrchestrationAudit: requested
-      // lane/effort next to host evidence; effective model is never inferred (UNKNOWN).
+      // lane/effort next to host evidence; effective model = host-reported served model (transcript), never inferred from the request (else UNKNOWN).
       orchestration: routeSummary?.tierLane && typeof routeSummary.tierLane === 'object'
         ? {
             mainTier: routeSummary.tierLane.mainTier ?? null,
@@ -4517,7 +4517,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
             requestedEffort: routeSummary.tierLane.effort ?? null,
             effortBinding: routeSummary.tierLane.effortBinding ?? null,
             effectiveEffort: process.env.CLAUDE_EFFORT || 'UNKNOWN',
-            effectiveModel: 'UNKNOWN',
+            effectiveModel: routeSummary?.historySignals?.observedModel || 'UNKNOWN',
           }
         : null,
     };
