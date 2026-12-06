@@ -205,7 +205,8 @@ If the user says "new task", re-route — do not treat the message as the next s
    (Skippable only when you can name why no analog exists.)
 3. Name the data shape and its organizing structure before writing logic.
 4. Implement the smallest change satisfying the predicate.
-5. Verify against the predicate on the real artifact — not "it compiles".
+5. Verify against the predicate on the real artifact — not "it compiles";
+   record the evidence it now holds.
 6. Widen once: check the impact surface the route named, no broader.
 Reference reuse: when the ask points at an existing surface ("like the Customer
 page", "giống trang X", "same as module Y"), read that surface first and mirror
