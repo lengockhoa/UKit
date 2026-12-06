@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest, windows-11-arm, ubuntu-24.04-arm]
         node: ['22']
         python: ['3.12']
     defaults:
