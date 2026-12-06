@@ -100,7 +100,7 @@ Helper: `T/ukit/index/project-intel.mjs`. Skill: `T/skills/project-intelligence/
 
 | Capability | Impl | Tests | Evidence | STATUS | Remaining gap |
 |---|---|---|---|---|---|
-| Upgrade from real published v3 via old CLI updater | `src/core/update.js`, `runInstallPipeline.js`; v3 updater runs `npm install -g @ngockhoale/ukit`, redirected with `npm_config_@ngockhoale:registry` to a local static registry serving the `npm pack` candidate | `scripts/e2e/real-v3-upgrade.mjs`, `tests/e2e/realV3Upgrade.test.js` (opt-in `UKIT_E2E_NETWORK=1`) | 2026-12-06: real npm 3.10.4 installed in isolated HOME/prefix/cache, old `ukit install`, owner edits, old `ukit update` -> 4.0.0-rc.3: 19 checks PASS (candidate version, custom skill + config toggle preserved, no legacy Stop hook, `ukit doctor` clean, 2nd update no-op, real HOME untouched) | COMPLETE (darwin-arm64 only) | Root CLAUDE.md/AGENTS.md are now `managed_template` (section merge, `tests/integration/rootInstructionMerge.test.js`, 12): owner-added sections stay in place, UKit sections refresh, replaced file is backed up; the e2e script now hard-asserts in-place retention (re-run 2026-12-06 after the fix: 20/20 PASS incl. in-place retention, darwin-arm64). Owner edits inside a UKit-managed section are kept (not overwritten); a v3 file with no baseline gets UKit-keyed sections refreshed (backup kept). No Windows/Linux. Local-registry redirect, not the public registry |
+| Upgrade from real published v3 via old CLI updater | `src/core/update.js`, `runInstallPipeline.js`; v3 updater runs `npm install -g @ngockhoale/ukit`, redirected with `npm_config_@ngockhoale:registry` to a local static registry serving the `npm pack` candidate | `scripts/e2e/real-v3-upgrade.mjs`, `tests/e2e/realV3Upgrade.test.js` (opt-in `UKIT_E2E_NETWORK=1`) | 2026-12-06: real npm 3.10.4 installed in isolated HOME/prefix/cache, old `ukit install`, owner edits, old `ukit update` -> candidate: PASS (rc.3: 19 checks; 4.0.0 at cf3a5654: 18/18 in the independent release review) (candidate version, custom skill + config toggle preserved, no legacy Stop hook, `ukit doctor` clean, 2nd update no-op, real HOME untouched) | COMPLETE (darwin-arm64 only) | Root CLAUDE.md/AGENTS.md are now `managed_template` (section merge, `tests/integration/rootInstructionMerge.test.js`, 12): owner-added sections stay in place, UKit sections refresh, replaced file is backed up; the e2e script now hard-asserts in-place retention (re-run 2026-12-06 after the fix: PASS incl. in-place retention, darwin-arm64). Owner edits inside a UKit-managed section are kept (not overwritten); a v3 file with no baseline gets UKit-keyed sections refreshed (backup kept). No Windows/Linux. Local-registry redirect, not the public registry |
 | Provenance | `install.json` sha256 per managed file | `installManagedHashes.test.js` | rc.3 | PARTIAL | Package provenance/integrity of the updater source is not checked (`updateSafety.js:20` pins only) |
 | Staging / journal / rollback | — (only `.ukit-v4-backup` and pre-prune backups; `updateSafety.js` prints a pin command, "never claims a full rollback") | — | — | PARTIAL — in progress (agent) | M5 S3–S5: tombstones, journal, schema |
 | Interrupted update | `installJournal.js` fault seam `UKIT_TEST_FAULT_AT=<checkpoint>` | `tests/integration/interruptedUpdate.test.js` (8: kill at intent/apply/prune/pruneIntent/pruneDone/complete + triple kill; resume equals uninterrupted run, user files/hooks untouched, journal cleared) | worktree commit (not published); fixed: resumed run dropped already-written files from install.json | COMPLETE (pipeline level) | Kill is an injected throw, not a real SIGKILL of the CLI process; no Windows |
@@ -143,17 +143,17 @@ Harness: `tests/e2e/journeys/` (`_harness.js` + `journeysAtoD/EtoH/ItoK.test.js`
 | lane-signals single source | `lane-signals.mjs` used by `taskRouting.js`, `route-task.mjs`, `skill-router.sh` | COMPLETE | — |
 | Superseded `.sh` hooks | 7 hooks deleted from template + manifest, OMP bridge `.mjs`-only, `AUTO_PRUNE_OBSOLETE_PATHS` (`80251dc4`); `tests/hooks/ompBridgeMjsGates.test.js` | COMPLETE | — |
 | M0 Rust capability built + packaged + installed + invoked | rc.2/rc.3 pipeline | PARTIAL | Packaged/installed in rc.2 for darwin-arm64 only. rc.3 unpublished |
-| M7 multi-package release (platform pkgs → next → isolated updater test → latest → verify) | Decision: keep embedded single package (`v4-native-prebuilds.md` "Distribution decision"). `scripts/release/staged-release{,-core}.mjs` (`yarn release:staged`), `tests/release/stagedRelease.test.js` (10 stubbed-npm tests) | PARTIAL | Never run against the real registry (next publish, isolated install from next, promote, post-publish). Real-v3 updater e2e is a separate pre-publish step, not chained to the registry |
+| M7 multi-package release (platform pkgs → next → isolated updater test → latest → verify) | Decision: keep embedded single package (`v4-native-prebuilds.md` "Distribution decision"). `scripts/release/staged-release{,-core}.mjs` (`yarn release:staged`), `tests/release/stagedRelease.test.js` (10 stubbed-npm tests) | COMPLETE | 4.0.0 shipped through it on 2026-12-06: publish to next, isolated install from next, promote to latest, verify + `verify-release --post-publish` registry parity PASS. Real-v3 updater e2e stays a separate pre-publish step |
 
 ## Status counts (capability rows in §1–§10, journeys counted individually)
 
 | STATUS | Count |
 |---|---|
-| COMPLETE | 15 |
-| PARTIAL | 47 (5 of them "in progress (agent)") |
+| COMPLETE | 33 |
+| PARTIAL | 35 |
 | UNKNOWN | 1 |
 | BLOCKED | 1 (PI versioned status model; also the M3 receipt sub-item on owner label review) |
-| NOT_STARTED | 5 |
+| NOT_STARTED | 0 |
 
 ## Remaining work to Stable (prioritized waves)
 
