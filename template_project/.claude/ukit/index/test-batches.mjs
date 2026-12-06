@@ -116,6 +116,7 @@ export function detectFrameworks(root) {
   const hasConfig = (base) => ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].some((ext) => exists(root, `${base}.${ext}`));
   if (deps.vitest || hasConfig('vitest.config')) found.push('vitest');
   if (deps.jest || hasConfig('jest.config') || pkg.jest) found.push('jest');
+  if (exists(root, 'Cargo.toml')) found.push('cargo');
   return found;
 }
 
@@ -123,7 +124,7 @@ export function chooseFramework(root, explicit) {
   if (explicit) return { framework: explicit };
   const found = detectFrameworks(root);
   if (found.length === 1) return { framework: found[0] };
-  if (!found.length) return { error: 'no supported test framework detected (pytest, vitest, jest); pass --framework or see the adapter contract in .claude/skills/testing-quality/memory-safe-tests.md' };
+  if (!found.length) return { error: 'no supported test framework detected (pytest, vitest, jest, cargo); pass --framework or see the adapter contract in .claude/skills/testing-quality/memory-safe-tests.md' };
   return { error: `several test frameworks detected (${found.join(', ')}); pass --framework <name> and run once per framework` };
 }
 

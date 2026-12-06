@@ -3196,6 +3196,8 @@ function polyRsImplName(line) {
   return /^[ \t]*([A-Za-z_]\w*)/.exec(target)?.[1] ?? null;
 }
 const POLY_RS_MOD_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}mod\\s+([A-Za-z_]\\w*)`);
+const POLY_RS_CONST_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:const|static)\\s+(?:mut\\s+)?([A-Za-z_]\\w*)\\s*:`);
+const POLY_RS_MACRO_RE = /^[ \t]*macro_rules!\s*([A-Za-z_]\w*)/;
 
 // Same-length copy with comments (and, per mode, string bodies) blanked, so offsets/lines stay valid.
 // mode 0 = comments only, 1 = + "strings", 2 = + "strings" and 'chars'.
@@ -3346,6 +3348,8 @@ function extractBraceLanguageSymbols(filePath, content) {
       const impl = fn || trait ? null : polyRsImplName(line);
       const mod = fn || trait || impl ? null : POLY_RS_MOD_RE.exec(line);
       const typeMatch = fn || trait || impl || mod ? null : POLY_RS_TYPE_RE.exec(line);
+      const constMatch = fn || trait || impl || mod || typeMatch ? null : POLY_RS_CONST_RE.exec(line);
+      const macro = fn || trait || impl || mod || typeMatch || constMatch ? null : POLY_RS_MACRO_RE.exec(line);
       const atModuleLevel = top ? top.kind === 'mod' && atMember : depth === 0;
       if (fn) {
         const container = top && (top.kind === 'impl' || top.kind === 'trait');
@@ -3363,6 +3367,10 @@ function extractBraceLanguageSymbols(filePath, content) {
         pushContainer('mod', mod[1]);
       } else if (typeMatch && atModuleLevel) {
         rows.push({ name: typeMatch[2], type: 'type', index });
+      } else if (constMatch && atModuleLevel) {
+        rows.push({ name: constMatch[1], type: 'const', index });
+      } else if (macro && atModuleLevel) {
+        rows.push({ name: macro[1], type: 'macro', index });
       }
     }
 

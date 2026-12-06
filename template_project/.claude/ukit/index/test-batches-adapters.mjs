@@ -155,6 +155,143 @@ const pytest = {
   },
 };
 
+// ------------------------------------------------------------------ cargo (Rust)
+
+const CARGO_SKIP_DIRS = new Set(['target', '.git', 'node_modules', '.cache', '.ukit', '.claude']);
+const RUST_TEST_ATTR = /#\[\s*(?:[\w:]+::)?test\b/;
+
+// `name = "x"` under [package]; null for a virtual workspace manifest.
+export function parseCargoPackageName(toml) {
+  const m = /^\[package\][^[]*?^\s*name\s*=\s*"([^"]+)"/ms.exec(String(toml));
+  return m ? m[1] : null;
+}
+
+// Result lines of libtest. A `Running <kind> <path> (...)` header (also `Doc-tests <crate>`) names the target the
+// following `test <name> ... <status>` rows belong to; `test result: ok. N passed; M failed; ...` closes it.
+export function parseCargoTestOutput(stdout) {
+  const results = [];
+  const summaries = [];
+  const fileErrors = [];
+  let file = null;
+  const map = { ok: 'passed', FAILED: 'failed', ignored: 'skipped' };
+  for (const raw of String(stdout).split(/\r?\n/)) {
+    const line = raw.trim();
+    const run = /^Running\s+(?:unittests\s+)?(\S+\.rs)\b/.exec(line);
+    if (run) { file = toPosix(run[1]); continue; }
+    const doc = /^Doc-tests\s+(\S+)/.exec(line);
+    if (doc) { file = `doctest:${doc[1]}`; continue; }
+    const t = /^test\s+(\S+)\s+\.\.\.\s+(ok|FAILED|ignored)\b/.exec(line);
+    if (t && file) { results.push({ id: `${file}::${t[1]}`, file, outcome: map[t[2]] }); continue; }
+    const r = /^test result:\s+(ok|FAILED)\.\s+(\d+)\s+passed;\s+(\d+)\s+failed;\s+(\d+)\s+ignored/.exec(line);
+    if (r) { summaries.push({ file, ok: r[1] === 'ok', passed: Number(r[2]), failed: Number(r[3]), ignored: Number(r[4]) }); continue; }
+    const ce = /^error(?:\[E\d+\])?:\s+(.*)/.exec(line);
+    if (ce && /could not compile|test failed/.test(ce[1])) fileErrors.push({ file: file ?? '', message: ce[1] });
+  }
+  // A summary reporting failures with no matching `FAILED` row (output truncated, panic in harness) must not read as green.
+  for (const sm of summaries) {
+    const seen = results.filter((x) => x.file === sm.file && x.outcome === 'failed').length;
+    for (let i = seen; i < sm.failed; i += 1) results.push({ id: `${sm.file}::<unnamed failure ${i + 1}>`, file: sm.file, outcome: 'failed' });
+  }
+  return { results, summaries, fileErrors };
+}
+
+function walkCrates(root) {
+  const crates = [];
+  const walk = (dir, depth) => {
+    let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    if (entries.some((e) => e.isFile() && e.name === 'Cargo.toml')) {
+      const name = parseCargoPackageName(readText(path.join(dir, 'Cargo.toml')) ?? '');
+      if (name) crates.push({ dir, name });
+    }
+    if (depth >= 6) return;
+    for (const e of entries) if (e.isDirectory() && !CARGO_SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name), depth + 1);
+  };
+  walk(root, 0);
+  return crates;
+}
+
+function rustFilesUnder(dir) {
+  const out = [];
+  const walk = (d) => {
+    let entries; try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) { if (!CARGO_SKIP_DIRS.has(e.name)) walk(full); } else if (e.name.endsWith('.rs')) out.push(full);
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+// Test targets of one crate: tests/<name>.rs or tests/<name>/main.rs holding a #[test]; plus the unit-test entry
+// (src/lib.rs, else src/main.rs) when any src file holds a #[test].
+export function discoverCargoTargets(root, crate) {
+  const targets = [];
+  const testsDir = path.join(crate.dir, 'tests');
+  let entries = []; try { entries = fs.readdirSync(testsDir, { withFileTypes: true }); } catch { /* no tests/ */ }
+  for (const e of entries) {
+    const file = e.isFile() && e.name.endsWith('.rs') ? path.join(testsDir, e.name) : e.isDirectory() ? path.join(testsDir, e.name, 'main.rs') : null;
+    if (!file || !RUST_TEST_ATTR.test(readText(file) ?? '')) continue;
+    targets.push({ file: rel(root, file), crate: crate.name, kind: 'test', name: e.isFile() ? e.name.slice(0, -3) : e.name });
+  }
+  if (rustFilesUnder(path.join(crate.dir, 'src')).some((f) => RUST_TEST_ATTR.test(readText(f) ?? ''))) {
+    const lib = path.join(crate.dir, 'src', 'lib.rs');
+    const kind = fs.existsSync(lib) ? 'lib' : 'bin';
+    targets.push({ file: rel(root, kind === 'lib' ? lib : path.join(crate.dir, 'src', 'main.rs')), crate: crate.name, kind, name: crate.name });
+  }
+  return targets;
+}
+
+const cargoTargets = (ctx, files) => {
+  const wanted = new Set(files);
+  return walkCrates(ctx.root).flatMap((c) => discoverCargoTargets(ctx.root, c)).filter((t) => wanted.has(t.file));
+};
+
+// Cargo has no report file: this wrapper runs it, tees stdout into the report path and maps the libtest
+// failure exit (101) onto 1 so test failures stay "complete" while build errors / signals do not.
+const CARGO_WRAPPER = `const { spawnSync } = require('child_process');
+const fs = require('fs');
+const [report, ...argv] = process.argv.slice(1);
+const r = spawnSync('cargo', argv, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+fs.writeFileSync(report, (r.stdout || '') + (r.error ? '\\nerror: ' + r.error.message + '\\n' : ''));
+process.stdout.write(r.stdout || '');
+process.exit(r.error ? 127 : r.status === 101 ? 1 : (r.status ?? 2));
+`;
+
+const cargo = {
+  name: 'cargo',
+  discover(ctx) {
+    const ver = run('cargo', ['--version'], { cwd: ctx.root });
+    const version = (`${ver.stdout}`.match(/cargo\s+([\d.]+)/) ?? [])[1] ?? null;
+    const crates = walkCrates(ctx.root);
+    if (!crates.length) return { ok: false, version, error: 'no Cargo package found (Cargo.toml with a [package] name)' };
+    const files = [...new Set(crates.flatMap((c) => discoverCargoTargets(ctx.root, c).map((t) => t.file)))].sort();
+    // Case ids are not listable without compiling: file-level batching (tests: null).
+    return { ok: true, version, files, tests: null };
+  },
+  batchCommand(ctx, files, report) {
+    const targets = cargoTargets(ctx, files);
+    const args = ['test', '--no-fail-fast'];
+    for (const c of [...new Set(targets.map((t) => t.crate))]) args.push('-p', c);
+    for (const t of targets) {
+      if (t.kind === 'test') args.push('--test', t.name);
+      else if (t.kind === 'lib' && !args.includes('--lib')) args.push('--lib');
+      else if (t.kind === 'bin' && !args.includes('--bins')) args.push('--bins');
+    }
+    args.push(...ctx.extra);
+    return { cmd: process.execPath, args: ['-e', CARGO_WRAPPER, report, ...args], env: {} };
+  },
+  parseReport(ctx, files, report) {
+    const text = readText(report);
+    if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no result file written (cargo died before finishing?)' };
+    const parsed = parseCargoTestOutput(text);
+    if (!parsed.results.length && !parsed.summaries.length && parsed.fileErrors.length) {
+      return { ok: false, results: [], fileErrors: parsed.fileErrors, error: `cargo test did not run any test: ${parsed.fileErrors[0].message}` };
+    }
+    return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors };
+  },
+};
+
 // ------------------------------------------------------------------ vitest / jest (shared JSON report shape)
 
 // Explains the common "framework not installed locally" failure instead of a bare npx error.
@@ -265,4 +402,4 @@ if (out) {
 }
 `;
 
-export const ADAPTERS = Object.freeze({ pytest, vitest, jest });
+export const ADAPTERS = Object.freeze({ pytest, vitest, jest, cargo });

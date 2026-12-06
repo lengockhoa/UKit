@@ -1,0 +1,50 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+
+import { deriveVerificationPlan, deriveCargoCommands, parseCargoPackageName } from '../../src/index/verificationPlan.js';
+
+let root;
+beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-cargo-plan-')); });
+afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
+
+const write = async (rel, body) => {
+  await fs.mkdir(path.dirname(path.join(root, rel)), { recursive: true });
+  await fs.writeFile(path.join(root, rel), body, 'utf8');
+};
+
+describe('cargo verification plan', () => {
+  it('parses the [package] name and ignores virtual workspaces', () => {
+    expect(parseCargoPackageName('[package]\nname = "demo"\nversion = "0.1.0"\n')).toBe('demo');
+    expect(parseCargoPackageName('[workspace]\nmembers = ["a"]\n')).toBeNull();
+  });
+
+  it('routes an integration test file to cargo test --test', async () => {
+    await write('Cargo.toml', '[package]\nname = "demo"\nversion = "0.1.0"\n');
+    await write('tests/api.rs', '#[test]\nfn works() {}\n');
+    const plan = await deriveVerificationPlan({ rootDir: root, targetFile: 'tests/api.rs', taskType: 'simple' });
+    expect(plan.commands).toContain('cargo test -p demo --test api');
+    expect(plan.verdictKind['cargo test -p demo --test api']).toBe('test-verified');
+  });
+
+  it('routes a src module to a crate-scoped filter inside a workspace member', async () => {
+    await write('Cargo.toml', '[workspace]\nmembers = ["crates/core"]\n');
+    await write('crates/core/Cargo.toml', '[package]\nname = "core-lib"\n');
+    await write('crates/core/src/parser.rs', 'pub fn parse() {}\n');
+    const cmds = await deriveCargoCommands({ rootDir: root, targets: ['crates/core/src/parser.rs'] });
+    expect(cmds.commands).toEqual(['cargo test -p core-lib parser']);
+  });
+
+  it('falls back to plain cargo test when no crate owns the target', async () => {
+    await write('Cargo.toml', '[workspace]\nmembers = []\n');
+    const cmds = await deriveCargoCommands({ rootDir: root, targets: ['x/y.rs'] });
+    expect(cmds).toEqual({ commands: [], fallbackCommands: ['cargo test'] });
+  });
+
+  it('adds nothing for a non-Rust project', async () => {
+    await write('package.json', JSON.stringify({ scripts: { test: 'vitest' } }));
+    const plan = await deriveVerificationPlan({ rootDir: root, targetFile: 'src/a.js', taskType: 'simple' });
+    expect([...plan.commands, ...plan.fallbackCommands].some((c) => c.startsWith('cargo'))).toBe(false);
+  });
+});

@@ -7,7 +7,7 @@ import { resolveContext } from './resolveContext.js';
 const RISKY_SKILL_IDS = new Set(['discover-security', 'repo-maintenance']);
 // SPEC-typed-verdicts §2.5: commands matching a test runner can mint a
 // `test-verified` verdict; everything else a plan routes is `check-only`.
-const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?::[^\s]+)?(?:\s|$)/i;
+const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:^|\s)cargo\s+(?:test|nextest)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?::[^\s]+)?(?:\s|$)/i;
 const TRACKED_VERIFICATION_FILES = [
   'package.json',
   'package-lock.json',
@@ -66,6 +66,7 @@ export async function deriveVerificationPlan({
     });
     const scripts = projectEnvironment.scripts;
     const packageManager = projectEnvironment.packageManager;
+    const hasCargo = projectEnvironment.hasCargo;
     const primaryTargets = unique([
       ...(context.primaryTargets ?? []),
       ...(targetFile ? [targetFile] : []),
@@ -152,6 +153,20 @@ export async function deriveVerificationPlan({
           fallbackCommands.push(buildScriptCommand(packageManager, floorScript));
         }
       }
+    }
+
+    if (hasCargo && !docsOnly) {
+      const cargo = await deriveCargoCommands({
+        rootDir: absoluteRoot,
+        targets: unique([...primaryTargets, ...relatedTests]),
+        risky,
+      });
+      if (cargo.commands.length > 0) {
+        if (mode === 'minimal') mode = 'targeted-tests-first';
+        reasons.push('cargoProject');
+        commands.push(...cargo.commands);
+      }
+      fallbackCommands.push(...cargo.fallbackCommands);
     }
 
     if (commands.length === 0 && fallbackCommands.length === 0) {
@@ -281,6 +296,11 @@ async function readProjectVerificationFingerprint(rootDir) {
     }
   }
 
+  try {
+    const stat = await fs.stat(path.join(rootDir, 'Cargo.toml'));
+    entries.push({ filePath: 'Cargo.toml', size: stat.size, mtimeMs: stat.mtimeMs });
+  } catch { /* not a Rust project */ }
+
   return {
     pkg,
     entries,
@@ -308,6 +328,7 @@ async function loadProjectVerificationEnvironment({
       pkg: resolvedPkg,
       scripts: extractScripts(resolvedPkg),
       packageManager: detectPackageManagerFromFingerprint({ fingerprintEntries, pkg: resolvedPkg }),
+      hasCargo: fingerprintEntries.some((entry) => entry?.filePath === 'Cargo.toml' && entry.mtimeMs !== null),
     }))
     .catch((error) => {
       PROJECT_VERIFICATION_ENV_CACHE.delete(cacheKey);
@@ -325,6 +346,50 @@ async function loadProjectVerificationEnvironment({
 
 function extractScripts(pkg = null) {
   return pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
+}
+
+// Cargo verification: `.rs` targets map to their owning crate (nearest Cargo.toml with a [package] name).
+// An integration test under tests/ is run by target (`--test`); a unit-test source file by `-p <crate> <module>`;
+// anything else by `-p <crate>`. Without a resolvable crate the broad `cargo test` is the fallback only.
+export function parseCargoPackageName(toml) {
+  const match = /^\[package\][^[]*?^\s*name\s*=\s*"([^"]+)"/ms.exec(String(toml ?? ''));
+  return match ? match[1] : null;
+}
+
+async function findOwningCrate(rootDir, relativeFile) {
+  let dir = path.dirname(path.join(rootDir, relativeFile));
+  while (dir.startsWith(rootDir)) {
+    try {
+      const name = parseCargoPackageName(await fs.readFile(path.join(dir, 'Cargo.toml'), 'utf8'));
+      if (name) return { name, dir };
+    } catch { /* keep walking up */ }
+    if (dir === rootDir) break;
+    dir = path.dirname(dir);
+  }
+  return null;
+}
+
+export async function deriveCargoCommands({ rootDir, targets = [], risky = false } = {}) {
+  const commands = [];
+  for (const target of targets.filter((file) => /\.rs$/i.test(file)).slice(0, 4)) {
+    const crate = await findOwningCrate(rootDir, target);
+    if (!crate) continue;
+    const relToCrate = path.relative(crate.dir, path.join(rootDir, target)).split(path.sep).join('/');
+    const integration = /^tests\/([^/]+?)(?:\.rs|\/main\.rs)$/.exec(relToCrate);
+    const stem = path.basename(relToCrate, '.rs');
+    if (integration) {
+      commands.push(`cargo test -p ${crate.name} --test ${integration[1]}`);
+    } else if (/^src\//.test(relToCrate) && !['lib', 'main', 'mod'].includes(stem)) {
+      commands.push(`cargo test -p ${crate.name} ${stem}`);
+    } else {
+      commands.push(`cargo test -p ${crate.name}`);
+    }
+  }
+  const unique_ = [...new Set(commands)].slice(0, 2);
+  return {
+    commands: unique_,
+    fallbackCommands: unique_.length === 0 || risky ? ['cargo test'] : [],
+  };
 }
 
 function buildScriptCommand(packageManager, scriptName, args = []) {
