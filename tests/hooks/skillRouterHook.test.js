@@ -2411,9 +2411,13 @@ export async function resolveContext({ targetFile, taskType }) {
       let routeRuns = 0;
       const timeArm = (arm, prompt) => {
         const started = Date.now();
+        // The hook's own 3 s deadline exits 0 with no output; under suite load (~4-5) a single run can cross it
+        // and print no Route line. This test measures the on/off latency delta, not deadline behaviour, so both
+        // arms get the same generous deadline (symmetric, so the delta is unaffected).
+        const deadline = { UKIT_HOOK_DEADLINE_MS: '20000' };
         const output = arm === 'on'
-          ? runHookSync({ cwd: tmpDir, input: { prompt }, env: { UKIT_DECISION_CLI_PATH: fakeCli } })
-          : runHookSync({ cwd: offDir, input: { prompt } });
+          ? runHookSync({ cwd: tmpDir, input: { prompt }, env: { ...deadline, UKIT_DECISION_CLI_PATH: fakeCli } })
+          : runHookSync({ cwd: offDir, input: { prompt }, env: deadline });
         const elapsed = Date.now() - started;
         // A debounced / early-exit run prints no Route and must never be a sample.
         expect(output).toContain('[ukit-skill-router] Route:');
