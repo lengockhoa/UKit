@@ -374,11 +374,13 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
 
     expect(result.summary.skip).toBeGreaterThan(0);
 
-    // CLAUDE.md and AGENTS.md use overwrite_with_backup — content is overwritten with backup
+    // CLAUDE.md and AGENTS.md use managed_template — owner content stays, template sections are added
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
     const agentsMd = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
-    expect(claudeMd).not.toContain('# Old CLAUDE.md');
-    expect(agentsMd).not.toContain('# Old AGENTS.md');
+    expect(claudeMd).toContain('# Old CLAUDE.md');
+    expect(agentsMd).toContain('# Old AGENTS.md');
+    expect(claudeMd).toContain('## Core Rule');
+    expect(agentsMd).toContain('## Core Rule');
 
     // docs/PROJECT.md uses skip — user content is preserved
     const projectMd = await fs.readFile(path.join(tmpDir, 'docs/PROJECT.md'), 'utf8');
@@ -6985,12 +6987,12 @@ export async function getIndexArtifactGeneratedAt() {
     const memoryDoc = await fs.readFile(path.join(tmpDir, 'docs', 'MEMORY.md'), 'utf8');
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
 
-    // skip strategy: user docs (PROJECT, MEMORY) preserved; instruction files (CLAUDE.md, AGENTS.md) overwritten with backup
+    // skip strategy: user docs (PROJECT, MEMORY) preserved; instruction files (CLAUDE.md, AGENTS.md)
+    // use managed_template: owner content is kept in place and the UKit sections are refreshed.
     expect(projectDoc).toContain(existingProject);
     expect(memoryDoc).toContain(existingMemory);
-    // CLAUDE.md now uses overwrite_with_backup to keep instructions fresh across ukit upgrades
-    // User content in CLAUDE.md is backed up before overwrite
-    expect(claudeMd).not.toContain(existingClaude);
+    expect(claudeMd).toContain(existingClaude);
+    expect(claudeMd).toContain('## Core Rule');
   });
 
   it('does not install unmanaged templates when auto-discovery is disabled', async () => {
