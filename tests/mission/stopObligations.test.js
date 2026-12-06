@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, loadGraph, persistGraph } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { runHook as gate } from '../../template_project/.claude/hooks/owner-stop-gate.mjs';
-import { closureCheck } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
+import { closureCheck, wantsPublish } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { listPrompts, recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { clearPlanBlocker, confirmMutation, foldPlan, intendMutation, readPlan, reconcile, setPlan, setPlanBlocker, standingOwnerStop } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
@@ -139,5 +139,12 @@ describe('playbook checks', () => {
     expect(g.recordEvidence(ac2.id, ev)).toBe(true);
     await persistGraph(g, c);
     expect(await check(c)).toMatchObject({ verdict: 'closable', requirements: { total: 2, satisfied: 2 } });
+  });
+});
+
+describe('publish obligation wording (EN + VI)', () => {
+  it('detects a release request and ignores negated or unrelated npm mentions', () => {
+    for (const t of ['Publish to npm.', 'Run npm publish after review.', 'Phát hành bản 5.0.0 lên npm sau khi kiểm chứng.', 'Hãy đẩy lên npm.']) expect(wantsPublish(t), t).toBe(true);
+    for (const t of ['Do not publish to npm.', 'Không phát hành lên npm lần này.', 'Đừng đẩy lên npm.', 'Fix the npm script.']) expect(wantsPublish(t), t).toBe(false);
   });
 });

@@ -15,8 +15,8 @@ import { readPlan, standingOwnerStop } from './plan.mjs';
 import { readActive } from './store.mjs';
 
 // A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
-const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b[^.\n]{0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b/i;
-const NEGATED_RE = /\b(?:don'?t|do not|never|without|no|not)\b[^.\n]{0,20}\bpublish|\bkhông\b[^.\n]{0,10}\bpublish/i;
+const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b[^.\n]{0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
+const NEGATED_RE = /\b(?:don'?t|do not|never|without|no|not)\b[^.\n]{0,20}\bpublish|(?:không|đừng|chưa)\s[^.\n]{0,15}(?:publish|phát hành|xuất bản|đẩy|đăng)/iu;
 export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '');
 
 export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex' } = {}) {
