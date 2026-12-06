@@ -493,6 +493,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         laneDeepening: true,
         tierOrder: ['lite', 'code', 'smart'],
         cap: 'smart',
+        // v4 M2 S3: escalation is a bounded lease (attempt units + wall-clock expiry).
+        // Defaults mirror fix-loop-escalation.mjs DEFAULT_LEASE_ATTEMPTS / _TTL_MS.
+        leaseAttempts: 3,
+        leaseTtlMs: 30 * 60 * 1000,
       },
     },
     codeIntel: {
@@ -1078,6 +1082,16 @@ export function validateRuntimeConfig(config) {
     }
     if (!isPlainObject(config.orchestration.contracts)) {
       errors.push('orchestration.contracts must be an object.');
+    }
+    const escalationLease = config.orchestration.escalation;
+    if (isPlainObject(escalationLease)) {
+      if (escalationLease.leaseAttempts !== undefined
+        && !(Number.isInteger(escalationLease.leaseAttempts) && escalationLease.leaseAttempts > 0)) {
+        errors.push('orchestration.escalation.leaseAttempts must be a positive integer.');
+      }
+      if (escalationLease.leaseTtlMs !== undefined) {
+        pushPositiveNumberError(errors, escalationLease.leaseTtlMs, 'orchestration.escalation.leaseTtlMs');
+      }
     }
   }
 

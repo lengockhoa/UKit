@@ -214,6 +214,30 @@ export async function getNativeCapabilities(options = {}) {
   return list;
 }
 
+export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip']);
+
+/**
+ * Sync, spawn-free description of native capability for the ExecutionPlan.
+ * Built only from resolveNativeBackend (already cached per process) and the
+ * handshake list when one has been cached. `ops` are the native ops usable on
+ * this host; empty on js-fallback. `handshake` tells whether the op list was
+ * confirmed by the binary or is the manifest-resolved default.
+ */
+export function describeNativeCapability(options = {}) {
+  const backend = resolveNativeBackend(options);
+  if (!backend.ok) {
+    return { backend: 'js-fallback', reason: backend.reason, ops: [], handshake: false };
+  }
+  const confirmed = capabilitiesCache?.bin === backend.bin
+    ? NATIVE_OPS.filter((op) => capabilitiesCache.list.includes(op)) : null;
+  return {
+    backend: 'native',
+    reason: backend.source,
+    ops: confirmed ?? [...NATIVE_OPS],
+    handshake: confirmed !== null,
+  };
+}
+
 /**
  * Hash many files in ONE native request. Resolves a Map of root-relative
  * posix path -> sha256 hex | null for every file whose native answer is

@@ -5,6 +5,8 @@ import * as resolver from '../../template_project/.claude/ukit/index/route-resol
 import * as srcResolver from '../../src/index/routeResolver.js';
 import { applyTaskSemantics, classifyTaskSemantics } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 
+import { describeNativeCapability } from '../../template_project/.claude/ukit/index/lib/native.mjs';
+
 const { planRequiredEvidence, EXECUTION_PLAN_VERSION, buildExecutionContract } = runtime;
 
 describe('planRequiredEvidence', () => {
@@ -80,7 +82,7 @@ describe('buildExecutionPlan', () => {
   for (const [mode, promptText] of prompts) {
     it(`equals inline composition + planVersion: ${promptText}`, () => {
       const inline = applyTaskSemantics(buildExecutionContract(mode), classifyTaskSemantics({ promptText, targetFile: undefined }));
-      const expected = { ...inline, planVersion: 1 };
+      const expected = { ...inline, planVersion: 1, native: describeNativeCapability() };
       expect(resolver.buildExecutionPlan({ executionMode: mode, promptText })).toEqual(expected);
       expect(srcResolver.buildExecutionPlan({ executionMode: mode, promptText })).toEqual(expected);
     });

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 export { classifyTaskSemantics, applyTaskSemantics, isVerificationOnlyRequest } from './publication-intent.mjs';
 import { classifyTaskSemantics, applyTaskSemantics } from './publication-intent.mjs';
+import { describeNativeCapability } from './lib/native.mjs';
 // route-resolver.mjs — shared route resolver (C84 TASK-004, BL-006).
 //
 // Installed mirror of src/index/routeResolver.js. One resolver computes the
@@ -544,6 +545,8 @@ export function buildExecutionPlan({ executionMode = null, promptText = '', comm
   return {
     ...applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics(semanticInput)),
     planVersion: EXECUTION_PLAN_VERSION,
+    // v4: which native ops (discover/hash/grep/strip) this host can use, and why (else js-fallback).
+    native: describeNativeCapability(),
   };
 }
 
