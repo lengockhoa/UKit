@@ -52,13 +52,16 @@ function snapshotTree(root, exclude = () => false) {
  * Repo-state snapshot for case 2, excluding host instrumentation lanes that
  * change independently of the bench: storage/cache/ (tee logs, exec-ledger,
  * hook-latency, prompt-cache) and storage/backups/ (safe-patch artifacts of
- * concurrent edit sessions). The bench contract — never write repo memory
+ * concurrent edit sessions), plus release/, mission/, observability/ and sol-review/ (written by the live
+ * session and the release verifier's own log while the suite runs). The bench contract — never write repo memory
  * state — is still enforced over memory/, learning/, config.json, and every
  * other path the runner could plausibly touch.
  */
 function snapshotRepoState(repoUkit) {
   return snapshotTree(repoUkit, (rel) =>
-    ['cache', 'backups'].some((name) => {
+    // Lanes written by the live agent session / release run concurrently with the bench (its own verify log,
+    // mission journal, observability segments, Sol ledger) — never bench output.
+    ['cache', 'backups', 'release', 'mission', 'observability', 'sol-review'].some((name) => {
       const lane = path.join('storage', name);
       return rel === lane || rel.startsWith(`${lane}${path.sep}`);
     }));
