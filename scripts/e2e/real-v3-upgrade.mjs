@@ -164,7 +164,7 @@ export async function runRealV3Upgrade({ log = console.log, keep = false } = {})
     check('no legacy ukit Stop hook left in settings', !stop.includes('ukit'), stop.slice(0, 200));
 
     const doc = await runAsync(process.execPath, [ukit, 'doctor'], { cwd: proj, env: upEnv });
-    log(doc.out.split('\n').slice(-15).join('\n'));
+    log(doc.status === 0 ? doc.out.split('\n').slice(-15).join('\n') : doc.out.split('\n').filter((l) => /✗|FAIL|Some checks/.test(l)).join('\n'));
     check('ukit doctor clean (exit 0)', doc.status === 0);
 
     const snap1 = hashTree(proj);

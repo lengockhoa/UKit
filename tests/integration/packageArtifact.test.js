@@ -163,7 +163,8 @@ async function preparePackedArtifact() {
   ], {
     cwd: tmpDir,
     env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '' },
-    timeout: 45_000,
+    // Windows runners install the 8-target tarball much slower (observed 48-50 s on windows-latest).
+    timeout: process.platform === 'win32' ? 150_000 : 45_000,
     maxBuffer: 4 * 1024 * 1024,
   });
   packedPackageRoot = path.join(consumerDir, 'node_modules', '@ngockhoale', 'ukit');
@@ -205,7 +206,7 @@ async function disableDecisionPlane(projectDir) {
   await fs.writeFile(configPath, JSON.stringify(config, null, 2));
 }
 
-describe('release artifact smoke', { timeout: 60_000 }, () => {
+describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180_000 : 60_000 }, () => {
   it('resolves packed CLI dependencies without repository node_modules', async () => {
     const artifactRoot = await preparePackedArtifact();
     const { stdout } = await execFileAsync(process.execPath, ['--input-type=module', '-e', `
