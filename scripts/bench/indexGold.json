@@ -27,7 +27,7 @@
     { "id": "us08", "category": "unexported-symbol", "query": "cleanupCompaction", "expect": ["src/core/ompProjectConfig.js"], "range": [294, 395], "anchor": "function cleanupCompaction" },
     { "id": "us09", "category": "unexported-symbol", "query": "JsonGraphStore _load", "expect": ["src/core/codeintel/graph.js"], "range": [210, 226], "anchor": "async _load()" },
     { "id": "us10", "category": "unexported-symbol", "query": "NotRegularFileError", "expect": ["src/core/codexAdvisor.js"], "range": [172, 172], "anchor": "class NotRegularFileError" },
-    { "id": "us11", "category": "unexported-symbol", "query": "evictionKey", "expect": ["src/core/memory/recordIndex.js"], "range": [71, 74], "anchor": "function evictionKey" },
+    { "id": "us11", "category": "unexported-symbol", "query": "readEntries", "expect": ["src/core/memory/bm25Cache.js"], "range": [28, 34], "anchor": "async function readEntries" },
     { "id": "us12", "category": "unexported-symbol", "query": "buildContextRequestKey", "expect": ["src/core/memory/retrieval.js"], "range": [572, 601], "anchor": "function buildContextRequestKey" },
 
     { "id": "er01", "category": "error-string", "query": "lease granted must be a positive integer.", "expect": ["template_project/.claude/ukit/runtime/decision-lease.mjs"], "range": [41, 56], "siteLine": 43, "anchor": "lease granted must be a positive integer" },
@@ -50,7 +50,7 @@
     { "id": "pa07", "category": "path", "query": "episodeArchive.js", "expect": ["src/core/memory/episodeArchive.js"] },
     { "id": "pa08", "category": "path", "query": "codeintel/vectorProvider.js", "expect": ["src/core/codeintel/vectorProvider.js"] },
     { "id": "pa09", "category": "path", "query": "ompProjectConfig.js", "expect": ["src/core/ompProjectConfig.js"] },
-    { "id": "pa10", "category": "path", "query": "memory/recordIndex", "expect": ["src/core/memory/recordIndex.js"] },
+    { "id": "pa10", "category": "path", "query": "memory/bm25Cache", "expect": ["src/core/memory/bm25Cache.js"] },
     { "id": "pa11", "category": "path", "query": "src/core/taskProgressGuard.js", "expect": ["src/core/taskProgressGuard.js"] },
     { "id": "pa12", "category": "path", "query": "codeintel/graph.js", "expect": ["src/core/codeintel/graph.js"] },
 

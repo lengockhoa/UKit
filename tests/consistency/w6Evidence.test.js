@@ -11,6 +11,9 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 const DOC_PATH = path.join(repoRoot, 'docs/AI_HANDOFF/archive/cycle-91/inventory/w6-closed-loop-evidence.md');
 const EVAL_DIR = path.join(repoRoot, 'src/core/observability/evaluation');
 const TESTS_DIR = path.join(repoRoot, 'tests/core/observability');
+// Suites whose module was deleted as dead code (docs/release/v5-lean-audit.md). The archive is a frozen historical
+// record, so its citations of them stay as written and are not checked against the live tree.
+const RETIRED_SUITES = new Set(['experimentPlan.test.js']);
 
 function readDoc() {
   return fs.readFileSync(DOC_PATH, 'utf8');
@@ -52,6 +55,7 @@ describe('w6 closed-loop evidence contract (G6-FR08/09)', () => {
     const citations = citedTests(doc);
     expect(citations.length).toBeGreaterThan(0);
     for (const { file, name } of citations) {
+      if (RETIRED_SUITES.has(file)) continue;
       const filePath = path.join(TESTS_DIR, file);
       expect(fs.existsSync(filePath), `cited suite missing: ${file}`).toBe(true);
       expect(testNamesOf(file).has(name), `dangling citation: ${file}#${name}`).toBe(true);

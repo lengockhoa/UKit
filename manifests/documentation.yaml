@@ -1328,6 +1328,54 @@ entries:
     archive_policy: never
     notes: UKit v4 acceptance matrix (requirement -> implementation, consumer, tests, evidence, status COMPLETE/PARTIAL/UNKNOWN/BLOCKED/NOT_STARTED); maintainer-only, not shipped to user projects
 
+  - id: docs-release-v5-acceptance-matrix
+    path: docs/release/v5-acceptance-matrix.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-acceptance-matrix.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 acceptance matrix (V5-01..V5-20 -> evidence, gap, next task; status verified/partial/open); maintainer-only, not shipped to user projects
+
+  - id: docs-release-v5-baseline-4-0-1
+    path: docs/release/v5-baseline-4.0.1.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-baseline-4.0.1.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 performance baseline measured on the 4.0.1 predecessor (T02); maintainer-only, not shipped to user projects
+
+  - id: docs-release-v5-lean-audit
+    path: docs/release/v5-lean-audit.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-lean-audit.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 Lean Code audit - deleted dead modules with caller evidence (V5-13); maintainer-only, not shipped to user projects
+
+  - id: docs-release-v5-speed
+    path: docs/release/v5-speed.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-speed.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 measured speed vs 4.0.1 (end-to-end lifecycle, parallel agents, hooks, recorder) for V5-12; maintainer-only, not shipped to user projects
+
   - id: docs-release-3-4-79-queue-lifecycle-migration
     path: docs/release/3.4.79-QUEUE-LIFECYCLE-MIGRATION.md
     class: canonical

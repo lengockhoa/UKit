@@ -1,4 +1,5 @@
-// Pure (I/O-free) sensitive-path predicate used by the delegation candidate mapper
+// Pure (I/O-free) predicate that decides whether a file path is sensitive (.env*, key/cert files, credential files,
+// id_rsa-style SSH keys, .ssh/.aws/.gnupg dirs). Single definition used by the delegation candidate mapper
 // (src/core/agentRuntime/context.js).
 export function isSensitivePath(value) {
   const normalized = String(value ?? '').replace(/\\/g, '/');

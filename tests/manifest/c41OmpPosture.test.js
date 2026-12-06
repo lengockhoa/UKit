@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import yaml from 'yaml';
@@ -190,7 +191,10 @@ describe('C — TASK-001 boundary: generic rm -rf <dir> is hook-owned, not surfa
   });
 
   it('allowlisted cleanup `rm -rf node_modules` passes the hook in a realpath-able root', async () => {
-    const verdict = await runBlockDangerous('rm -rf node_modules');
+    // Own temp root with a real node_modules dir: a worktree may symlink node_modules outside the repo, which the hook rightly refuses.
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-c41-')));
+    fs.mkdirSync(path.join(root, 'node_modules'));
+    const verdict = await runBlockDangerous('rm -rf node_modules', { projectRoot: root });
     expect(verdict.stdout ?? '').not.toContain('permissionDecision');
     expect(verdict.code).toBe(0);
   });
