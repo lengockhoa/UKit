@@ -247,10 +247,13 @@ describe('through the real chain runner', () => {
     const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
     const abs = path.join(root, rel);
     const p = payload(rel);
-    const backup = spawnSync('node', [runner(), '--emit-verdict', '-', `${TPL}/hooks/pre-edit-backup.mjs:8`], { input: JSON.stringify({ ...p, hook_event_name: 'PreToolUse' }), env, encoding: 'utf8' });
+    // Run the step from the sandbox: the chain runner derives projectRoot from the script path, so a
+    // template-path step would write hook-latency telemetry into template_project/.ukit.
+    fs.mkdirSync(path.join(root, '.claude/hooks'), { recursive: true });
+    fs.copyFileSync(path.join(TPL, 'hooks/pre-edit-backup.mjs'), path.join(root, '.claude/hooks/pre-edit-backup.mjs'));
+    const backup = spawnSync('node', [runner(), '--emit-verdict', '-', `${root}/.claude/hooks/pre-edit-backup.mjs:8`], { input: JSON.stringify({ ...p, hook_event_name: 'PreToolUse' }), env, encoding: 'utf8' });
     expect(backup.status).toBe(0);
     fs.writeFileSync(abs, before.replace('line', 'LINE'));
-    fs.mkdirSync(path.join(root, '.claude/hooks'), { recursive: true });
     for (const f of ['post-edit-verify.sh', 'record-execution.mjs', 'task-watchdog.sh']) fs.copyFileSync(path.join(TPL, 'hooks', f), path.join(root, '.claude/hooks', f));
     for (const f of ['post-edit-verify.sh', 'task-watchdog.sh']) fs.chmodSync(path.join(root, '.claude/hooks', f), 0o755);
     const steps = ['post-edit-verify.sh', 'record-execution.mjs', 'task-watchdog.sh', 'edit-hint.mjs'].map((f) => `${root}/.claude/hooks/${f}:8`);
