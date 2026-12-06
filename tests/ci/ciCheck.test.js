@@ -160,7 +160,7 @@ describe('dispatch policy', () => {
     expect(env.dispatches()).toHaveLength(0);
   });
   it('TC10: budget guard FAIL (larger runner / no timeout / too many jobs / bad config) does not dispatch', async () => {
-    const big = WORKFLOW.replace('[windows-latest, macos-latest, ubuntu-latest]', '[windows-latest, macos-latest, ubuntu-latest-16-cores]');
+    const big = WORKFLOW.replace('ubuntu-latest, windows-11-arm', 'ubuntu-latest-16-cores, windows-11-arm');
     expect(budgetGuard(big, DEFAULTS).ok).toBe(false);
     expect(budgetGuard(WORKFLOW.replace(/\n\s+timeout-minutes: 25/, ''), DEFAULTS).ok).toBe(false);
     expect(budgetGuard(WORKFLOW.replace("node: ['22']", "node: ['20', '22']"), DEFAULTS).ok).toBe(false);
@@ -183,7 +183,16 @@ describe('dispatch policy', () => {
   it('the shipped workflow passes the default budget guard', () => {
     const g = budgetGuard(WORKFLOW, DEFAULTS);
     expect(g.failures).toEqual([]);
-    expect(g.estimate.jobs).toBe(3);
+    expect(g.estimate.jobs).toBe(5);
+    expect(g.estimate.worstCaseBilledMinutes).toBeLessThanOrEqual(400);
+  });
+  it('accepts standard hosted arm labels, rejects custom/large ones', () => {
+    const swap = (label) => WORKFLOW.replace('ubuntu-24.04-arm', label);
+    expect(budgetGuard(WORKFLOW, DEFAULTS).ok).toBe(true);
+    for (const bad of ['my-arm', 'windows-11-arm-large', 'ubuntu-24.04-arm64', 'self-hosted']) {
+      expect(budgetGuard(swap(bad), DEFAULTS).ok, bad).toBe(false);
+    }
+    expect(budgetGuard(WORKFLOW.replace('windows-11-arm', 'windows-11-arm-large'), DEFAULTS).ok).toBe(false);
   });
   it('TC11: a missing remote branch is never pushed', async () => {
     env.cfg.remoteSha = null;

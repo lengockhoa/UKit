@@ -14,6 +14,7 @@ import {
 } from '../core/executionContracts.js';
 import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage, resolveSubagentOrchestratorStage } from '../core/runtimeConfig.js';
 import { runShadowDecisions } from '../decision/shadow.js';
+import { decideAcceptance, resolveAcceptPolicy } from '../decision/accept.js';
 import { resolvePlaybook } from '../core/userPlaybooks.js';
 import { resolvePlaybookRoute, loadRegistry } from './playbookRegistry.js';
 import { extractHistorySignalsAsync } from './sessionHistoryExtractor.js';
@@ -49,6 +50,7 @@ import {
   deriveRouteFields,
   resolveDecisionPlaneStage,
   buildExecutionPlan,
+  ROUTE_SHADOW_QUESTIONS,
 } from './routeResolver.js';
 
 // TASK-004 (BL-006): the derivation primitives this file used to carry inline
@@ -567,6 +569,60 @@ export async function deriveTaskRoute({
     }
   }
 
+  // v4 M3 S3: opt-in accept path (decisionPlane.accept.enabled). Default config never
+  // enters; a validated, confident, in-candidate answer replaces the deterministic
+  // intent.kind, anything else keeps it with a typed reason. Receipt records the
+  // previous value, contract version and observed model.
+  const acceptPolicy = resolveAcceptPolicy(resolvedRuntimeConfig, decisionPlaneStage);
+  if (acceptPolicy.enabled && !routeSummary?.intent?.kind) {
+    // route schema off → no deterministic intent.kind baseline to replace; no gateway spend.
+    const { receipt } = decideAcceptance({ decisionKey: 'route.intent-kind.v1', deterministicValue: null, policy: acceptPolicy });
+    routeSummary.decisionPlane = { ...(routeSummary.decisionPlane ?? { stage: decisionPlaneStage }), accept: receipt };
+  } else if (acceptPolicy.enabled) {
+    try {
+      const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === 'route.intent-kind.v1');
+      const { family, ...wire } = question;
+      const acceptClient = createDecisionClient({
+        config: resolvedRuntimeConfig,
+        transport: decisionPlaneOptions?.transport,
+        env: decisionPlaneOptions?.env,
+        projectRoot: absoluteRoot,
+        homeDir,
+        now: decisionPlaneOptions?.now,
+      });
+      const result = await acceptClient.requestBatch({
+        batchId: `route-accept-${Date.now().toString(36)}`,
+        boundary: 'route',
+        statePacket: {
+          stateVersion: 1,
+          taskClass: inferredTaskType ?? 'unknown',
+          intentSignals: intentMode ? [intentMode] : [],
+          targetClass: normalizedTarget ? 'file-target' : 'no-target',
+          execution: executionMode ? { mode: executionMode } : {},
+          riskSignals: routeSummary?.riskFloor?.codes ?? [],
+        },
+        questions: [wire],
+      });
+      const highRisk = routeSummary?.riskFloor?.floor === 'high-risk';
+      const outcome = decideAcceptance({
+        decisionKey: wire.decisionKey,
+        deterministicValue: routeSummary.intent.kind,
+        candidates: wire.candidates,
+        result,
+        policy: acceptPolicy,
+        // a model answer may never relax a high-risk route to read-only informational
+        guard: (value) => !(highRisk && value === 'informational'),
+      });
+      if (outcome.applied) routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };
+      routeSummary.decisionPlane = { ...(routeSummary.decisionPlane ?? { stage: decisionPlaneStage }), accept: outcome.receipt };
+      if (!outcome.applied && outcome.reason !== 'accept-disabled') {
+        degradedWarnings.push(`decision-plane accept: deterministic kept (${outcome.reason})`);
+      }
+    } catch (error) {
+      degradedWarnings.push(`decision-plane accept: unavailable (${error?.message ?? String(error)})`);
+    }
+  }
+
 
   // C89 TASK-005 (SPEC §6 FR-04): typed delegation advice consult — the
   // optional unic-decision round only ever answers the owner-bounded role
@@ -866,17 +922,14 @@ export function buildRouteSummary({
   };
 }
 
-// Execution-ledger.mjs mirrors this policy for its Stop gate; the two must stay aligned.
-// MAX_CONTINUATIONS (6) below is the same constant the ledger enforces for bounded modes.
 function buildContinuousExecutionPolicy(autonomyLevel) {
   if (autonomyLevel === 'vibecode') {
     return {
       enabled: true,
       stopOn: ['completion-evidence', 'genuine-blocker', 'dangerous-command-decision'],
-      maxContinuations: null,
     };
   }
-  return { enabled: false, maxContinuations: 6 };
+  return { enabled: false };
 }
 
 function deriveContextMode(taskType) {

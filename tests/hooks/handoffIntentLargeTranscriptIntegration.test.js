@@ -30,20 +30,22 @@ const converge = async (fn, n = 8) => { let r; for (let i = 0; i < n; i += 1) r 
 
 describe('P1-C real call sites use the incremental scan above 32 MiB', () => {
   for (const [label, where] of [['intent at start', 'head'], ['intent in middle', 'middle'], ['intent at end', 'tail']]) {
-    it(`omp bridge Stop path (resolveStopPhase) — ${label}`, async () => {
-      const bridge = await import(path.join(ROOT, 'template_project/.claude/ukit/runtime/execution-ledger.mjs')); // the module the omp bridge imports resolveStopPhase from
+    it(`handoff-intent scan (transcriptHandoffIntent) — ${label}`, async () => {
+      const sc = await import(path.join(ROOT, 'template_project/.claude/ukit/runtime/handoff-intent.mjs'));
       const f = big(`omp-${where}.jsonl`, { [where]: cmd('handoff-create') });
       const before = cacheFiles().length;
-      expect(await converge(() => bridge.resolveStopPhase(f))).toBe('create');
+      expect((await converge(() => sc.transcriptHandoffIntent(f))).intent).toBe('create');
       expect(cacheFiles().length).toBeGreaterThan(before); // proves the cache was used, not just the module
     });
   }
 
-  it('omp bridge Stop path — no intent anywhere stays strict (null) then converges to a conclusive null', async () => {
-    const bridge = await import(path.join(ROOT, 'template_project/.claude/ukit/runtime/execution-ledger.mjs')); // the module the omp bridge imports resolveStopPhase from
+  it('handoff-intent scan — no intent anywhere is inconclusive first, then converges to a conclusive null intent', async () => {
+    const sc = await import(path.join(ROOT, 'template_project/.claude/ukit/runtime/handoff-intent.mjs'));
     const f = big('omp-none.jsonl', {});
-    expect(await bridge.resolveStopPhase(f)).toBeNull();
-    expect(await converge(() => bridge.resolveStopPhase(f))).toBeNull();
+    expect((await sc.transcriptHandoffIntent(f)).known).toBe(false);
+    const settled = await converge(() => sc.transcriptHandoffIntent(f));
+    expect(settled.known).toBe(true);
+    expect(settled.intent ?? null).toBeNull();
   });
 
   it('handoff-intent (transcriptShowsHandoffRun) — fullstack at start converges to true; no intent converges to false', async () => {

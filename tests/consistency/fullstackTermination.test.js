@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 // Two layers, matching the repo's established test posture:
 //  - TEXT contracts pin what the playbook tells the orchestrator to do (the
 //    new pre-stop reconciliation section). These are the TDD RED layer.
-//  - BEHAVIOUR tests run the REAL stop-coordinator.mjs (--evaluate-stop) in a
+//  - BEHAVIOUR tests run the REAL stop-coordinator.mjs (completion verdict) in a
 //    disposable project to pin the supported host mechanics the playbook text
 //    must align with. They do NOT prove model compliance — that is the
 //    parent's live-host probe list.

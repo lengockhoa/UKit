@@ -19,6 +19,8 @@ import path from 'node:path';
 // layer, support candidates), not just the env markers.
 export const TEST_HOME_ENV = 'UKIT_TEST_HOME';
 export const TEST_HOME_REAL_ENV = 'UKIT_TEST_REAL_HOME';
+// Per-run parent dir owned (and removed) by vitest globalSetup (tests/setup/test-home-root.mjs).
+export const TEST_HOME_ROOT_ENV = 'UKIT_TEST_HOME_ROOT';
 
 const XDG_VARS = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'];
 
@@ -112,7 +114,9 @@ export function ensureIsolatedTestHome({
     return { home: existing, realHome, created: false };
   }
   const mkdtemp = createDir ?? ((prefix) => fs.mkdtempSync(prefix));
-  const home = mkdtemp(path.join(os.tmpdir(), 'ukit-test-home-'));
+  const runRoot = env[TEST_HOME_ROOT_ENV];
+  const parent = runRoot && looksIsolated(runRoot) ? runRoot : os.tmpdir();
+  const home = mkdtemp(path.join(parent, 'ukit-test-home-'));
   if (!looksIsolated(home)) {
     throw new Error(
       `[ukit:test-home] created HOME (${home}) is not under ${os.tmpdir()} — refusing to run tests without isolation`,

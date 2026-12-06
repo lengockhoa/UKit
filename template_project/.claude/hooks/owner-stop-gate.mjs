@@ -23,6 +23,9 @@ export async function runHook(ctx) {
   try {
     const payload = ctx?.payload || {};
     const env = ctx?.env || {};
+    // Owner STOP governs new starts only. A Stop-family (or any other non-PreToolUse) event is never refused here.
+    const event = payload.hook_event_name;
+    if (event && event !== 'PreToolUse') return { code: 0, stdout: '', stderr: '' };
     // Bounded by the chain runner's per-step deadline (ctx.deadlineMs); a slow read fails open rather than wedge the call.
     const deadlineMs = Number(ctx?.deadlineMs) > 0 ? Number(ctx.deadlineMs) : 4000;
     const root = env.CLAUDE_PROJECT_DIR || ctx?.projectRoot || process.cwd();

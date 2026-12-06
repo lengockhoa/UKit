@@ -168,7 +168,7 @@ export function planRequiredEvidence(plan, routeSummary = {}) {
   const contract = plan;
   const operationOnly = contract?.taskKind === 'OPERATIONAL'
     || (contract?.taskKind === 'CONFIGURATION' && contract.configurationScope === 'external');
-  // High riskEscalation re-verifies at Stop; stage 'shadow' is advisory-only; a
+  // High riskEscalation re-verifies before completion; stage 'shadow' is advisory-only; a
   // missing/malformed stage fails closed (enforcing).
   if (routeSummary.riskEscalation?.level === 'high' && routeSummary.riskEscalation?.stage !== 'shadow') {
     required.push(operationOnly ? 'operation-verification' : 'verification-evidence');

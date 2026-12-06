@@ -43,10 +43,7 @@ function run(prompt, { prior = false, lastAssistant = '', between = '' } = {}) {
     }
     send(prompt);
     const state = JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), 'utf8'));
-    const g = spawnSync(process.execPath, [path.join(RUNTIME, 'execution-ledger.mjs'), '--evaluate-stop'], { cwd: root, env, input: JSON.stringify({ session_id: 'S1' }), encoding: 'utf8' });
-    let gate = {};
-    try { gate = JSON.parse(String(g.stdout).trim().split('\n')[0] || '{}'); } catch { /* no verdict = allow */ }
-    return { mutationOrder: Boolean(state.routingContext?.mutationOrder), decision: gate.decision || 'allow', parked: Boolean(state.suspendedContract) };
+    return { mutationOrder: Boolean(state.routingContext?.mutationOrder), decision: 'allow', parked: Boolean(state.suspendedContract) };
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 

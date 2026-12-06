@@ -24,7 +24,7 @@ describe('owner approval reminder is not an order to verify', () => {
     const state = { taskInstanceId: 'reminder-A', routeSummary: { executionContract: applyTaskSemantics(base, classifyTaskSemantics({ promptText: reminder })) } };
     for (let i = 0; i < 4; i++) {
       const result = evaluateCompletion({ state, ledger: {} });
-      expect(result.continue).toBe(false);
+      expect(result.complete).toBe(true);
       expect(result.missingEvidence).toEqual([]);
     }
   });
@@ -33,26 +33,23 @@ describe('owner approval reminder is not an order to verify', () => {
     const reconciled = await reconcileStaleContract('/unused', state);
     expect(reconciled.routeSummary.executionContract.completionEvidence).not.toContain('verification-evidence');
     expect(state.routeSummary.executionContract.completionEvidence).toEqual(['verification-evidence']);
-    expect(evaluateCompletion({ state: reconciled, ledger: {} }).continue).toBe(false);
+    expect(evaluateCompletion({ state: reconciled, ledger: {} }).missingEvidence).toEqual([]);
   });
   it.each(['WAITING_FOR_OWNER: full-verifier allowance = 0', 'FAILED_VERIFICATION: full-verifier allowance = 0'])('owned terminal blocker %s survives compaction and repeated Stops without claiming SUCCESS', (detail) => {
     const state = { sessionId: 's', taskInstanceId: 'A', requestKey: 'A', routeSummary: { executionContract: { taskKind: 'MIXED', completionEvidence: ['verification-evidence', 'operation-verification'] } } };
     const ledger = { sessionId: 's', taskInstanceId: 'A', requestKey: 'A', blocker: { detail, visible: true } };
     const start = performance.now();
-    let continuationCount = 0;
     for (let i = 0; i < 5; i++) {
       const result = evaluateCompletion({ state: JSON.parse(JSON.stringify(state)), ledger: JSON.parse(JSON.stringify(ledger)) });
-      continuationCount += Number(result.continue === true);
-      expect(result).toMatchObject({ continue: false, complete: false, outcome: 'blocked' });
+      expect(result).toMatchObject({ complete: false, outcome: 'blocked' });
       expect(result.reason).toContain('allowance = 0');
     }
-    expect(continuationCount).toBe(0);
     expect(performance.now() - start).toBeLessThan(1000);
   });
   it('genuine missing verification stays blocked and a foreign blocker cannot release it', () => {
     const state = { sessionId: 's', taskInstanceId: 'B', requestKey: 'B', routeSummary: { executionContract: { taskKind: 'READ_ONLY', verificationOnly: true, completionEvidence: ['verification-evidence'] } } };
     const result = evaluateCompletion({ state, ledger: { sessionId: 's', taskInstanceId: 'A', blocker: { detail: 'Waiting on owner' } } });
-    expect(result.continue).toBe(true);
+    expect(result.complete).not.toBe(true);
     expect(result.missingEvidence).toContain('verification-evidence');
   });
 });

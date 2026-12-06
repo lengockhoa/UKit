@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 export const DEFAULTS = Object.freeze({
   workflow: 'cross-platform-ci.yml',
   maxDispatchPerInvocation: 1,
-  maxJobs: 3,
+  maxJobs: 5,
   maxBilledMinutesPerRun: 400,
   monthlyFreeMinutes: 2000,
   lockStaleMs: 10 * 60 * 1000,
@@ -23,7 +23,7 @@ export const DEFAULTS = Object.freeze({
   pollErrorTolerance: 3,
 });
 
-const STANDARD_RUNNER = /^(ubuntu|windows|macos)-(latest|\d{2}(\.\d{2})?)$/;
+const STANDARD_RUNNER = /^(?:(?:ubuntu|windows|macos)-(?:latest|\d{2}(?:\.\d{2})?)|windows-11-arm|ubuntu-\d{2}\.\d{2}-arm)$/;
 const MINUTE_MULTIPLIER = { ubuntu: 1, windows: 2, macos: 10 };
 const SAFE_NAME = /^[A-Za-z0-9._/-]+$/;
 const OS_LABEL = { ubuntu: 'LINUX', windows: 'WINDOWS', macos: 'MACOS' };

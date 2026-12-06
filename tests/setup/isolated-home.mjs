@@ -2,8 +2,9 @@ import { ensureIsolatedTestHome, assertIsolatedTestHome } from '../helpers/testH
 
 // Runs before every vitest test file. Throws (fail-closed) if a throwaway
 // HOME cannot be established, so no test can silently reach the real
-// user layer. Directories are left for OS tmp cleanup on purpose — detached
-// child processes may outlive the worker that created them.
+// user layer. Homes live under the per-run root created by globalSetup
+// (tests/setup/test-home-root.mjs), which removes it after the whole run, so
+// detached children may outlive their worker without leaking dirs.
 ensureIsolatedTestHome();
 assertIsolatedTestHome();
 

@@ -160,7 +160,12 @@
       "timeoutMs": 8000,
       "rejectCooldownMs": 600000
     },
-    "families": {}
+    "families": {},
+    "heldOutEval": {
+      "minKappa": 0.6,
+      "minAccuracy": 0.85,
+      "minItems": 50
+    }
   },
   "modelRoles": {
     "code": "code",

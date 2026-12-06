@@ -179,7 +179,7 @@ THRESHOLD_SCRIPT="$HOOK_DIR/../ukit/runtime/compact-threshold.mjs"
 # Sidechain early-exit: PreToolUse/PostToolUse payloads carry agent_id/agent_type only
 # when the tool call runs INSIDE a subagent (documented marker). A subagent's Edit/Bash
 # must not re-key or re-classify the MAIN request's route — that churn swapped
-# completionEvidence mid-request and made the main Stop gate demand the wrong evidence.
+# completionEvidence mid-request and made the completion verdict demand the wrong evidence.
 # Fails OPEN: any parse problem, missing field, or node error falls through to normal
 # routing. Pure-bash pre-check first: the node guard can only match when the literal
 # "agent_id" key appears, so ordinary calls never pay the node spawn.
@@ -1247,7 +1247,7 @@ function applyTaskSemantics(contract, semantic) {
         : semantic.taskKind === 'CODE_IMPLEMENTATION' && contract ? [...new Set([...evidence, 'write-evidence', 'verification-evidence'])] : evidence };
 }
 // END GENERATED SEMANTIC ENGINE
-// BEGIN GENERATED EXECUTION CONTRACTS sha256=fa4a3fd0da43a057db4bf76468d5439ec091dcdcbf8798b86d94184bcfc25e45
+// BEGIN GENERATED EXECUTION CONTRACTS sha256=61fa19ad55d82946fdd90b84b553e86363de194e401e1831b4159da55745bddd
 // execution-contracts.mjs — the single hand-written source of the execution-contract table.
 // Standalone runtime module (node built-ins only): ships into user projects.
 // src/core/executionContracts.js and route-resolver.mjs re-export / import from here.
@@ -1418,7 +1418,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   const contract = plan;
   const operationOnly = contract?.taskKind === 'OPERATIONAL'
     || (contract?.taskKind === 'CONFIGURATION' && contract.configurationScope === 'external');
-  // High riskEscalation re-verifies at Stop; stage 'shadow' is advisory-only; a
+  // High riskEscalation re-verifies before completion; stage 'shadow' is advisory-only; a
   // missing/malformed stage fails closed (enforcing).
   if (routeSummary.riskEscalation?.level === 'high' && routeSummary.riskEscalation?.stage !== 'shadow') {
     required.push(operationOnly ? 'operation-verification' : 'verification-evidence');
@@ -1599,6 +1599,28 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return routeResolverModule;
   }
 
+  // v4 M3 S3: shared accept application (decision-accept-route.mjs). A synchronous gateway call
+  // does not fit the hook budget, so this only applies the most recent cached accepted decision
+  // (prompt hash + contractVersion) written by the detached --decision-shadow pass. Default
+  // config (accept disabled / stage off|shadow) returns before loading anything: route unchanged.
+  async function applyRouteAccept(routeSummary, routingContext) {
+    try {
+      const accept = runtimeConfig?.decisionPlane?.accept;
+      if (accept?.enabled !== true) return;
+      const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'decision-accept-route.mjs');
+      if (!(await pathExists(modulePath))) return;
+      const mod = await import(pathToFileURL(modulePath).href);
+      mod.applyRouteDecisionAccept({
+        rootDir: projectRoot,
+        config: runtimeConfig,
+        routeSummary,
+        promptText: routingContext?.lastExplicitUserPromptText || routingContext?.promptText || '',
+      });
+    } catch {
+      // advisory: deterministic route stands
+    }
+  }
+
   let playbookRegistryModule = null;
   let playbookRegistryLoadAttempted = false;
   async function loadPlaybookRegistry() {
@@ -1768,7 +1790,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
         return;
       }
       // Opt-in only: no child process at all unless routeShadow is enabled.
-      if (runtimeConfig?.decisionPlane?.routeShadow?.enabled !== true) {
+      if (runtimeConfig?.decisionPlane?.routeShadow?.enabled !== true
+        && runtimeConfig?.decisionPlane?.accept?.enabled !== true) {
         return;
       }
       const routeTaskPath = process.env.HOOK_DIR
@@ -3239,7 +3262,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       executionScores,
       executionCandidates,
     });
-    const executionContract = applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile }));
+    const executionContract = { ...applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile })), planVersion: EXECUTION_PLAN_VERSION };
     const completionState = buildCompletionState({
       executionMode,
     executionContract,
@@ -4327,7 +4350,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       taskType: routingContext.taskType || null,
       intentMode: routingContext.intentMode || null,
       executionMode: routingContext.executionMode || null,
-      // The ONLY signal the Stop gate needs: was this prompt an actual mutation
+      // The ONLY signal the completion verdict needs: was this prompt an actual mutation
       // order? A misrouted "find the function that runs on click" question
       // mints write-evidence debt the turn can never satisfy — the gate reads
       // this flag to release read-only stops loud instead of demanding an edit.
@@ -4400,6 +4423,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       riskFloor: routeSummary.riskFloor ?? null,
       resumable: routeSummary.resumable ?? null,
       decisionShadow: routeSummary.decisionShadow ?? null,
+      // v4 M3 S3: accept receipt survives compaction only when the accept path ran.
+      ...(routeSummary.decisionPlane ? { decisionPlane: routeSummary.decisionPlane } : {}),
       escalationTriggers: Array.isArray(routeSummary.escalationTriggers)
         ? routeSummary.escalationTriggers
         : [],
@@ -4447,6 +4472,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       taskInstanceId: state?.taskInstanceId || null,
       taskIdOrigin: state?.taskIdOrigin || null,
       taskKind: routeSummary?.executionContract?.taskKind || null,
+      planVersion: routeSummary?.executionContract?.planVersion ?? null,
       contractOrigin: state?.contractOrigin || null,
       adapter: routingContext.adapter || 'claude',
       promptFingerprint: stableMachineDigest({
@@ -4611,6 +4637,13 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     if (!entry || typeof entry !== 'object') {
       return;
     }
+    // v4 M2 S2: worker/handoff lane requests also land in the bounded dispatch record
+    // (async fs only; advisory — a missing runtime module never affects routing).
+    try {
+      const dispatchModule = path.join(path.dirname(filePath), '..', '..', '..', '.claude', 'ukit', 'runtime', 'dispatch-record.mjs');
+      const { recordDispatchFromAudit } = await import(pathToFileURL(path.resolve(dispatchModule)).href);
+      await recordDispatchFromAudit(filePath, entry);
+    } catch { /* advisory */ }
     // The sandbox starts without .ukit/storage/cache. Create it before the
     // sidecar append and lock acquisition; otherwise both operations fail with
     // ENOENT and withStateLock falls through to an unlocked read-modify-write.
@@ -6253,7 +6286,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // A delivery-only prompt ("push this to git", "đẩy bộ này lên git") starts a new,
   // mutation-free action and typically matches no skill. It must not inherit the
   // previous request's completion contract — carrying find-cause/map-impact debt
-  // forward here made the Stop gate demand an edit that a push can never produce.
+  // forward here made the completion verdict demand an edit that a push can never produce.
   const noRouteScores = deriveExecutionScores({
     promptText,
     commandText,
@@ -6302,7 +6335,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       taskType: '',
       ...((informationalNoTargetPrompt || deliveryOnlyNoRoute || greetingFastPath) ? { executionMode: 'informational' } : {}),
       // Read-only/carried contexts: stamp whether THIS prompt ordered a
-      // mutation so the Stop gate can release a misrouted write-debt instead
+      // mutation so the completion verdict can release a misrouted write-debt instead
       // of looping "make an Edit" on an answer-only question.
       mutationOrder: promptText.trim() ? hasMutationOrder({ promptText, commandText }) : null,
       planOnly: promptText.trim() ? isPlanOnlyRequest({ promptText, commandText }) : null,
@@ -6412,7 +6445,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     executionScores,
     executionCandidates,
     executionMode,
-    // Was this prompt a real mutation order? The Stop gate reads this to
+    // Was this prompt a real mutation order? The completion verdict reads this to
     // release read-only stops that were misrouted into a write-debt mode.
     mutationOrder: hasMutationOrder({ promptText, commandText }),
     // User-requested default-answer posture: a prompt that only wants a
@@ -6675,6 +6708,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     inheritTaskPlaybook(routeSummary, previous, taskInstanceId);
 
 
+  await applyRouteAccept(routeSummary, routingContext);
   const fingerprint = buildRouteStateFingerprint({
     activeSkills: selected,
     routingContext,

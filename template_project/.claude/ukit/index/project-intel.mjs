@@ -21,6 +21,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scanText } from '../runtime/sensitive-value-scanner.mjs';
 import { redactText } from '../runtime/mission/redact.mjs';
+import { STATUS_MODEL_VERSION, normalizeStatus, applyStaleness, statusTransition } from './pi-status-model.mjs';
+
+export { STATUS_MODEL_VERSION, normalizeStatus };
 
 export const SCHEMA_VERSION = '1.0';
 export const METHODOLOGY_VERSION = 'pi-method-1';
@@ -238,6 +241,15 @@ export function deriveComponents(files, identity) {
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
+// Components derived from the file inventory carry source evidence: VERIFIED + hash of member file digests.
+function withEvidence(components, files, perFile) {
+  return components.map((c) => {
+    const h = createHash('sha256');
+    for (const f of files) if (f === c.path || f.startsWith(`${c.path}/`)) h.update(`${f}\0${perFile[f]}\n`);
+    return { ...c, status: 'VERIFIED', evidenceHash: h.digest('hex') };
+  });
+}
+
 export function collect(root, opts = {}) {
   root = path.resolve(root);
   const outDir = opts.outDir || DEFAULT_OUT_DIR;
@@ -270,6 +282,7 @@ export function collect(root, opts = {}) {
   const indexMeta = readJson(path.join(root, '.cache', 'index', 'meta.json'));
   return {
     schemaVersion: SCHEMA_VERSION,
+    statusModelVersion: STATUS_MODEL_VERSION,
     collectedAt: new Date().toISOString(),
     root: { name: path.basename(root), scope: scopes.length ? scopes : ['.'] },
     project: identity,
@@ -281,7 +294,7 @@ export function collect(root, opts = {}) {
     scripts: pkg?.scripts ? Object.keys(pkg.scripts) : [],
     engines: pkg?.engines || null,
     entryPoints,
-    components: deriveComponents(files, identity),
+    components: withEvidence(deriveComponents(files, identity), files, fp.perFile),
     tests: { files: files.filter((f) => TEST_RE.test(f)).length, sample: files.filter((f) => TEST_RE.test(f)).slice(0, 30) },
     ci: files.filter((f) => CI_RE.test(f)),
     deployment: files.filter((f) => DEPLOY_RE.test(f)).slice(0, 100),
@@ -427,6 +440,7 @@ export function snapshot(draftPath, opts = {}) {
     excluded: now.inventory.excluded,
     generator: generatorVersion(root),
     methodology_version: METHODOLOGY_VERSION,
+    status_model_version: STATUS_MODEL_VERSION,
     previous_snapshot: previous?.snapshot_id || draftMeta.previous_snapshot || null,
     status,
     missing_sections: missing,
@@ -523,6 +537,10 @@ export function validate(docPath, opts = {}) {
     if (c.sourceFiles < 3) continue;
     if (!docText.includes(c.path.toLowerCase()) && !knownIds.has(c.id)) drift.uncitedComponents.push(c.path);
   }
+  // STALE: component evidence hash recorded in the snapshot differs from the current source.
+  const curById = new Map(cur.components.map((c) => [c.id, c]));
+  drift.staleComponents = (facts?.components || []).filter((c) => curById.has(c.id) && applyStaleness(c, curById.get(c.id).evidenceHash) === 'STALE').map((c) => c.id);
+  if (drift.staleComponents.length) add('warn', 'stale', `components with changed evidence since snapshot: ${drift.staleComponents.join(', ')}`);
   if (drift.uncitedComponents.length) add('warn', 'coverage', `components not covered: ${drift.uncitedComponents.slice(0, 20).join(', ')}`);
   const errors = findings.filter((f) => f.severity === 'error').length;
   return { code: errors ? 1 : 0, summary: { errors, warnings: findings.filter((f) => f.severity === 'warn').length, references: refs.length, validReferences: okRefs }, drift, findings };
@@ -595,7 +613,17 @@ export function compareDocs(paths) {
         added: allIds.filter((id) => !a.hashes[id]),
         removed: allIds.filter((id) => !b.hashes[id]),
       },
-      components: matchComponents(fa.components, fb.components),
+      components: (() => {
+        const m = matchComponents(fa.components, fb.components);
+        const byId = (list) => new Map((list || []).map((c) => [c.id, c]));
+        const A = byId(fa.components); const B = byId(fb.components);
+        const transitions = [
+          ...m.pairs.map((p) => ({ id: p.after, ...(p.before !== p.after ? { renamedFrom: p.before } : {}), ...statusTransition(A.get(p.before), B.get(p.after)), evidenceChanged: Boolean(A.get(p.before)?.evidenceHash && B.get(p.after)?.evidenceHash && A.get(p.before).evidenceHash !== B.get(p.after).evidenceHash) })),
+          ...m.removed.map((id) => ({ id, ...statusTransition(A.get(id), null) })),
+          ...m.added.map((id) => ({ id, ...statusTransition(null, B.get(id)) })),
+        ];
+        return { ...m, statusTransitions: transitions };
+      })(),
       dependencies: diffDeps(fa.dependencies, fb.dependencies),
       metrics,
       caveats: [

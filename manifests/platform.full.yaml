@@ -2454,6 +2454,30 @@ items:
     packs:
       - core
 
+  - id: ukit-index-decision-accept-script
+    type: config
+    sourceTemplate: .claude/ukit/index/decision-accept.mjs
+    targetPath: .claude/ukit/index/decision-accept.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-decision-accept-route-script
+    type: config
+    sourceTemplate: .claude/ukit/index/decision-accept-route.mjs
+    targetPath: .claude/ukit/index/decision-accept-route.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-unic-decision-script
     type: config
     sourceTemplate: .claude/ukit/index/unic-decision.mjs
@@ -2584,6 +2608,18 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/project-intel.mjs
     targetPath: .claude/ukit/index/project-intel.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-pi-status-model-script
+    type: config
+    sourceTemplate: .claude/ukit/index/pi-status-model.mjs
+    targetPath: .claude/ukit/index/pi-status-model.mjs
     requires:
       - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup

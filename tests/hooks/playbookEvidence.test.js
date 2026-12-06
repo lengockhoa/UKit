@@ -184,7 +184,7 @@ describe('greeting / no-playbook routes have no requirements', () => {
 
     expect(result.continue).toBe(false);
     expect(result.complete).toBe(true);
-    expect(result.playbookAdvisory).toBeUndefined();
+    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
   });
 });
 
@@ -319,9 +319,7 @@ describe('playbook trace on the real (locked) ledger', () => {
     expect(result.continue).toBe(false);
     expect(result.complete).toBe(true);
     expect(result.missingEvidence).toEqual([]);
-    expect(result.playbookAdvisory).toBe(
-      'UKit playbook note: playbook feature-implementation: 2/3 steps, missing: analog-search (advisory).',
-    );
+    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
   });
 
   it('steps already derived stay done after the 24-receipt window evicts their receipts (no false analog-search/verify note)', async () => {
@@ -347,7 +345,7 @@ describe('playbook trace on the real (locked) ledger', () => {
     const result = evaluateCompletion({ state: stateFor('sess-full'), ledger, cwd: root });
 
     expect(result.complete).toBe(true);
-    expect(result.playbookAdvisory).toBeUndefined();
+    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
   });
 
   it('the bug-fix hard gate is unchanged and gets no advisory', () => {
@@ -379,7 +377,7 @@ describe('playbook trace on the real (locked) ledger', () => {
     expect(result.continue).toBe(true);
     expect(result.outcome).toBe('blocked');
     expect(result.missingEvidence).toEqual(['repro-before', 'repro-after', 'root-cause']);
-    expect(result.playbookAdvisory).toBeUndefined();
+    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
   });
 
   it('a READ_ONLY contract never demands the bug-fix repro/root-cause floor', () => {
@@ -421,9 +419,7 @@ describe('playbook trace on the real (locked) ledger', () => {
     expect(result.continue).toBe(false);
     expect(result.notify).toBe(true);
     expect(result.missingEvidence).toEqual(['verification-evidence']);
-    expect(result.playbookAdvisory).toBe(
-      'UKit playbook note: playbook feature-implementation: 1/3 steps, missing: analog-search, verify (advisory).',
-    );
+    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
   });
 });
 

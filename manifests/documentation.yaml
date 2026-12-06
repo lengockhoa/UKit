@@ -1268,6 +1268,18 @@ entries:
     archive_policy: never
     notes: live reader/writer inventory of src/core/memory modules (pinned by tests/docs/memoryInventory.test.js); maintainer-only, not shipped to user projects
 
+  - id: docs-design-pi-status-model
+    path: docs/design/pi-status-model.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/pi-status-model.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [test:tests/index/projectIntelStatusModel.test.js]
+    archive_policy: never
+    notes: Project Intelligence status vocabulary pi-status-1; maintainer-only, not shipped to user projects
+
   - id: docs-release-3-4-28-team-upgrade-notice
     path: docs/release/3.4.28-TEAM-UPGRADE-NOTICE.md
     class: canonical

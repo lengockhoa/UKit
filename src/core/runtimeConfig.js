@@ -445,6 +445,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       // resume, learn, …) — absence = 'off'; names are declared by the
       // decision registry, not here.
       families: {},
+      // M3 held-out canary promotion gate (src/decision/heldOutEval.js): agreement of the model with the
+      // independent rule-based reference labels. Never relaxed by the evaluated model.
+      heldOutEval: { minKappa: 0.6, minAccuracy: 0.85, minItems: 50 },
     },
     // SPEC-model-roles: role→tier map injected into delegating-lane route output.
     // Values are tier names or 'inherit-parent' — never raw provider model IDs.

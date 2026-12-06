@@ -32,7 +32,7 @@ every pin — verify per runner, see "Open verification").
 - Helper `template_project/.claude/ukit/index/ci-check.mjs` (installed to `.claude/ukit/index/`); command doc `.claude/commands/ukit/ci-check.md`.
 - Modes: default run, `status [runId]` (never dispatches), `--ref <branch>`, `--dry-run` (preflight + cost estimate, never dispatches).
 - At most one `gh workflow run` per invocation, no retry; run id persisted write-ahead in `.ukit/storage/ci-check/state.json`; an interrupted run is resumed with `status`.
-- Fail-closed budget guard: standard runners only, explicit `timeout-minutes`, no `include`/`exclude` matrix, <= `ciCheck.maxJobs` (3) and <= `ciCheck.maxBilledMinutesPerRun` (400, worst case: Linux 1x / Windows 2x / macOS 10x multiplier). Billing is not verifiable from the CLI (`billingVerified:false`).
+- Fail-closed budget guard: standard runners only, explicit `timeout-minutes`, no `include`/`exclude` matrix, <= `ciCheck.maxJobs` (5) and <= `ciCheck.maxBilledMinutesPerRun` (400, worst case: Linux 1x / Windows 2x / macOS 10x multiplier). Billing is not verifiable from the CLI (`billingVerified:false`).
 - Never pushes: a branch/commit missing from origin is reported as a blocker needing separate approval.
 
 ## Default-branch bootstrap (requires separate approval; not done)

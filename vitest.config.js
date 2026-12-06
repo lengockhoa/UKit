@@ -42,6 +42,7 @@ export default defineConfig({
     // P0 test isolation: every worker gets a throwaway HOME (tests/helpers/testHomeIsolation.mjs)
     // so installer/pipeline tests can never seed the developer's real ~/.ukit.
     // The setup throws (fail-closed) if isolation cannot be established; the production CLI is untouched.
+    globalSetup: ['tests/setup/test-home-root.mjs'],
     setupFiles: ['tests/setup/isolated-home.mjs'],
     // C19 flake mitigation (2026-09-17): 100+ suites × spawn-heavy integration tests
     // saturate I/O on external volumes, starving hook spawns past their timeouts

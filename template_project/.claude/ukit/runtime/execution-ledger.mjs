@@ -34,21 +34,12 @@ const MAX_RECEIPTS = 24;
 // and resume folds are seen via this list, never re-emitted.
 const MAX_LEDGER_OUTCOMES = 16;
 const MAX_SOURCE_FILES = 16;
-const MAX_CONTINUATIONS = 6;
 // Two adjacent identical failed verifications (no edit attempt between them) are a loop;
 // vibecode routes — which bypass the cap and every reentrant valve — additionally get a
 // cumulative escape after the same verification failed this many times across edits.
 const VERIFICATION_LOOP_STREAK = 2;
 const VIBECODE_VERIFICATION_FAILURE_LIMIT = 4;
 const MAX_TRACKED_VERIFICATIONS = 8;
-// TASK-026 vibecode liveness circuit breaker (H18): vibecode bypasses MAX_CONTINUATIONS,
-// so an evidence-free Stop loop had NO absolute escape — the verification-loop blocker only
-// fires when a check actually fails. This ceiling bounds consecutive PROGRESS-FREE
-// continuations; past it, vibecode releases exactly like the ordinary cap (one final
-// notice, then a loud capped stop naming the missing evidence). It never fabricates
-// completion. Genuinely new verifiable progress (see progressDigest) resets the counter,
-// so a run that keeps producing real evidence stays autonomous indefinitely.
-const VIBECODE_NO_PROGRESS_CAP = 20;
 // hook-chain-runner.mjs gives every hook script a 4s child budget, and omp blocks Edit|Write
 // when a chain script is killed. Waiting longer than that for a contended lock got the
 // recording hook killed mid-chain (receipt lost, edit blocked). Locking is FAIL-CLOSED
@@ -418,7 +409,7 @@ export async function checkpointPredecessorLink(projectRoot, payload = {}, promp
 
 export async function readExecutionLedger(projectRoot, payload = {}) {
   const target = ledgerPath(projectRoot, payload);
-  return mergeContinuationSidecar(await readJson(target, null), target);
+  return readJson(target, null);
 }
 
 function promptKeyFromText(promptText) {
@@ -2002,15 +1993,6 @@ function operationSeq(ledger) {
   return max;
 }
 
-function progressDigest(ledger = {}) {
-  return crypto.createHash('sha256')
-    .update(JSON.stringify({
-      writes: Object.keys(evidenceBank(ledger, 'bankedWrites')).sort(),
-      verifications: Object.keys(evidenceBank(ledger, 'bankedVerifications')).sort(),
-    }))
-    .digest('hex');
-}
-
 // A re-key within the same logical request must not drop the evidence the request
 // already produced — that turned one finished task into a cap-exhausted forced stop.
 // A genuinely different prompt keeps a clean slate so old work never satisfies a new
@@ -2030,9 +2012,7 @@ function carriedEvidenceLedger(fresh, current) {
     startedAt: Number.isFinite(current.startedAt) ? current.startedAt : fresh.startedAt,
     waitReleasedFor: current.waitReleasedFor || fresh.waitReleasedFor || undefined,
     resumableRun: current.resumableRun || fresh.resumableRun || undefined,
-    stopProgressFingerprint: current.stopProgressFingerprint || fresh.stopProgressFingerprint || undefined,
     releasePreflight: current.releasePreflight || fresh.releasePreflight || undefined,
-    lastContinuationAt: Math.max(Number(fresh.lastContinuationAt || 0), Number(current.lastContinuationAt || 0)) || undefined,
     parentSessionId: current.parentSessionId || fresh.parentSessionId || null,
     taskPrompt: current.taskPrompt || fresh.taskPrompt || null,
     operationBank: current.operationBank || {},
@@ -2069,16 +2049,6 @@ function carriedEvidenceLedger(fresh, current) {
     verdictHistory: [...(current.verdictHistory || []), ...(fresh.verdictHistory || [])]
       .slice(-MAX_VERDICT_HISTORY),
     receipts: [...(current.receipts || [])].slice(-MAX_RECEIPTS),
-    // The continuation budget belongs to the same logical request (promptKey), so a re-key
-    // must keep counting toward the cap. Resetting it here made the cap unreachable and the
-    // Stop gate loop forever on harnesses without a stop_hook_active valve.
-    continuationCount: Math.max(Number(fresh.continuationCount || 0), Number(current.continuationCount || 0)),
-    // The vibecode liveness breaker (TASK-026) belongs to the same logical request: a
-    // same-prompt re-key must keep the no-progress streak, or a re-key mid-loop would
-    // grant a fresh escape budget. A genuinely different prompt returns `fresh` above,
-    // which starts the breaker at zero.
-    noProgressCount: Math.max(Number(fresh.noProgressCount || 0), Number(current.noProgressCount || 0)),
-    lastProgressDigest: current.lastProgressDigest || fresh.lastProgressDigest || null,
     // The evidence bank is monotone and request-scoped, so a same-prompt re-key must keep
     // it: dropping it would let every already-banked target count as NEW progress again.
     bankedWrites: { ...evidenceBank(current, 'bankedWrites'), ...evidenceBank(fresh, 'bankedWrites') },
@@ -2086,11 +2056,6 @@ function carriedEvidenceLedger(fresh, current) {
       ...evidenceBank(current, 'bankedVerifications'),
       ...evidenceBank(fresh, 'bankedVerifications'),
     },
-    continuationRequestKey: current.continuationRequestKey || fresh.continuationRequestKey || null,
-    notified: fresh.notified === true || current.notified === true,
-    // Finite-handback markers are task-keyed (marker.task) and survive same-task re-keys.
-    lastBlockState: current.lastBlockState || fresh.lastBlockState || null,
-    handback: current.handback || fresh.handback || null,
     // Verification-loop tracking and any minted blocker belong to the same logical request
     // too — dropping a blocker on re-key would resume the exact loop it recorded.
     failedVerificationStreak: current.failedVerificationStreak || null,
@@ -2220,14 +2185,10 @@ function freshLedger(payload, routeState, harness) {
     blocker: null,
     verdict: null,
     verdictHistory: [],
-    continuationCount: 0,
-    noProgressCount: 0,
-    lastProgressDigest: null,
     // Monotone verifiable-progress bank (TASK-026 fix round 1): request-scoped, never
     // evicted, so replaying banked evidence can never look like new progress.
     bankedWrites: {},
     bankedVerifications: {},
-    notified: false,
     // TASK-005 (FR-005): OutcomeRecord dedupe ledger ({verdict, runKey, at}).
     // Emitted-once for INTERRUPTED survives re-keys via carriedEvidenceLedger.
     outcomes: [],
@@ -2246,24 +2207,7 @@ const JOURNAL_VERSION = 1;
 const MAX_JOURNAL_SEEN = 64;
 const MAX_JOURNAL_RECORDS = 128;
 const MAX_JOURNAL_QUARANTINE_LINES = 32;
-const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run', 'wait-released', 'handback']);
-// Per-task state markers for the finite handback: `lastBlockState` = state fingerprint at the last BLOCK,
-// `handback` = state fingerprint whose single handback was delivered. Both are keyed to the task.
-function stateMarker(event) {
-  const ok = (v) => typeof v === 'string' && v.length > 0 && v.length <= 200;
-  return ok(event?.stateFp) && ok(event?.taskKey) ? { task: event.taskKey, fp: event.stateFp, ...(event.opOnly === true ? { op: true } : {}) } : null;
-}
-function applyHandbackToLedger(ledger, event) {
-  const marker = stateMarker(event);
-  return marker ? { ...ledger, handback: marker, updatedAt: Date.now() } : ledger;
-}
-const MAX_WAIT_RELEASES = 8;
-function applyWaitReleased(ledger, event) {
-  const id = typeof event?.jobId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(event.jobId) ? event.jobId : null;
-  if (!id) return ledger;
-  const prior = Array.isArray(ledger.waitReleasedFor) ? ledger.waitReleasedFor : [];
-  return prior.includes(id) ? ledger : { ...ledger, waitReleasedFor: [...prior, id].slice(-MAX_WAIT_RELEASES), updatedAt: Date.now() };
-}
+const LEDGER_EVENT_TYPES = new Set(['receipt', 'resumable-run']);
 const RECEIPT_KINDS = new Set(['source', 'state', 'write', 'verification', 'playbook-finding', 'workspace', 'operation', 'handback', 'review']);
 
 function journalPathFor(target) {
@@ -2272,120 +2216,6 @@ function journalPathFor(target) {
 
 function journalQuarantinePathFor(target) {
   return `${journalPathFor(target)}.quarantine`;
-}
-
-// F-4: the continuation counter is STATE, not a journal row. When the journal is
-// full (or its lock unavailable) a continuation/notified event used to be rejected
-// outright, so MAX_CONTINUATIONS fired several bounces late — or never while the
-// ledger lock stayed contended. Rejected counter events land in this small sidecar
-// instead; readExecutionLedger merges it into the view every evaluator sees, and
-// the next committed ledger write folds it in and removes it.
-function continuationSidecarPathFor(target) {
-  return `${target}.continuations.json`;
-}
-
-// Overlay sidecar counter state onto the ledger when the sidecar is newer than the
-// ledger's last continuation. A sidecar at or behind the ledger is already folded
-// (or written for a superseded request) and is ignored — never double-counted.
-// When the main file is absent the sidecar IS the counter state: returning null
-// hid every tick from evaluators and the next committed write deleted the sidecar
-// unread, so the cap fired late. A sidecar without counter state still yields null
-// — the no-ledger contract is preserved.
-async function mergeContinuationSidecar(ledger, target) {
-  let sidecar = null;
-  try {
-    sidecar = JSON.parse(await fs.readFile(continuationSidecarPathFor(target), 'utf8'));
-  } catch {
-    return ledger;
-  }
-  if (!sidecar || typeof sidecar !== 'object') return ledger;
-  if (ledger && (ledger.taskInstanceId || sidecar.taskInstanceId)
-    && (!ledger.taskInstanceId || ledger.taskInstanceId !== sidecar.taskInstanceId)) return ledger;
-  const sidecarAt = Number(sidecar.lastContinuationAt) || 0;
-  if (!ledger) {
-    const hasState = sidecarAt > 0
-      || Number(sidecar.continuationCount) > 0
-      || sidecar.notified === true;
-    if (!hasState) return null;
-    return {
-      requestKey: sidecar.requestKey ?? null,
-      taskInstanceId: sidecar.taskInstanceId || null,
-      promptKey: sidecar.promptKey ?? null,
-      continuationRequestKey: sidecar.requestKey ?? null,
-      continuationCount: Number(sidecar.continuationCount) || 0,
-      noProgressCount: Number(sidecar.noProgressCount) || 0,
-      lastProgressDigest: sidecar.lastProgressDigest ?? null,
-      notified: sidecar.notified === true,
-      lastBlockState: sidecar.lastBlockState ?? null,
-      lastContinuationAt: sidecarAt,
-      updatedAt: Number(sidecar.updatedAt) || sidecarAt,
-    };
-  }
-  const ledgerAt = Number(ledger.lastContinuationAt) || 0;
-  if (!(sidecarAt > ledgerAt)) return ledger;
-  return {
-    ...ledger,
-    continuationCount: Number(sidecar.continuationCount) || 0,
-    noProgressCount: Number(sidecar.noProgressCount) || 0,
-    continuationRequestKey: sidecar.requestKey ?? ledger.continuationRequestKey ?? null,
-    lastProgressDigest: sidecar.lastProgressDigest ?? ledger.lastProgressDigest ?? null,
-    notified: ledger.notified === true || sidecar.notified === true,
-    lastBlockState: sidecar.lastBlockState ?? ledger.lastBlockState ?? null,
-    lastContinuationAt: sidecarAt,
-    updatedAt: Math.max(Number(ledger.updatedAt) || 0, sidecarAt),
-  };
-}
-
-// Best-effort counter tick for a continuation/notified event the journal rejected.
-// Reads the merged ledger view (main file + existing sidecar) so consecutive ticks
-// accumulate even while the main lock stays busy. Returns { ok } — a sidecar write
-// failure means the tick is genuinely lost and the caller reports the rejection.
-// W3-LED1: the RMW runs under a sidecar-local lock — two racing continuations
-// must both tick, not clobber each other's read-merge-write. The main ledger
-// lock stays unavailable here (that is why this path runs), so the sidecar
-// lock is the ONLY lock taken: lock order sidecar-alone can never deadlock
-// with the main→journal order. A busy sidecar lock fails closed — the tick is
-// reported rejected rather than written unlocked over a holder's mid-flight
-// merge — and the caller reports the rejection.
-async function bumpContinuationSidecar(target, event, { signal, deadlineMs } = {}) {
-  const sidecarPath = continuationSidecarPathFor(target);
-  const outcome = await withAsyncLock(
-    sidecarPath,
-    { signal, deadlineMs: deadlineMs ?? LOCK_MAX_SLICE_MS },
-    async () => {
-      try {
-        const stored = (await mergeContinuationSidecar(await readJson(target, null), target)) || {};
-        const base = event.taskInstanceId && stored.taskInstanceId !== event.taskInstanceId
-          ? { taskInstanceId: event.taskInstanceId } : stored;
-        const applied = event.type === 'notified'
-          ? { ...base, notified: true, ...(stateMarker(event) ? { lastBlockState: stateMarker(event) } : {}), updatedAt: Date.now() }
-          : applyContinuationToLedger(base, event);
-        // The merge gate requires sidecarAt > ledgerAt. A notified tick inherits the
-        // base stamp unchanged, so it must be bumped past the base it was computed
-        // from — otherwise the tick is invisible to every evaluator and the cap's
-        // final notice loops forever while contention persists. The +1 floor also
-        // covers a continuation landing in the same millisecond as the base stamp.
-        const baseAt = Number(base.lastContinuationAt) || 0;
-        const stampedAt = Math.max(Number(applied.lastContinuationAt) || 0, baseAt + 1);
-        await writeJsonAtomic(sidecarPath, {
-          requestKey: event?.requestKey ?? applied.requestKey ?? applied.continuationRequestKey ?? null,
-          promptKey: event?.promptKey ?? applied.promptKey ?? null,
-          taskInstanceId: event?.taskInstanceId || applied.taskInstanceId || null,
-          continuationCount: Number(applied.continuationCount) || 0,
-          noProgressCount: Number(applied.noProgressCount) || 0,
-          lastProgressDigest: applied.lastProgressDigest ?? null,
-          notified: applied.notified === true,
-          lastBlockState: applied.lastBlockState ?? null,
-          lastContinuationAt: stampedAt,
-          updatedAt: Date.now(),
-        });
-        return { ok: true };
-      } catch {
-        return { ok: false };
-      }
-    },
-  );
-  return outcome.ok === true ? outcome.value : { ok: false };
 }
 
 // Receipts that carry task-owned semantics: they must belong to the live task or be
@@ -2592,23 +2422,8 @@ function applyJournalRecord(ledger, record, projectRoot) {
   if (record.type === 'receipt') {
     return applyReceiptToLedger(ledger, record.event?.receipt, { vibecode: record.event?.vibecode === true, projectRoot });
   }
-  if (record.type === 'continuation') {
-    return { ledger: applyContinuationToLedger(ledger, record.event), value: null };
-  }
-  if (record.type === 'notified') {
-    return { ledger: { ...ledger, notified: true, ...(stateMarker(record.event) ? { lastBlockState: stateMarker(record.event) } : {}), updatedAt: Date.now() }, value: null };
-  }
-  if (record.type === 'handback') {
-    return { ledger: applyHandbackToLedger(ledger, record.event), value: null };
-  }
-  if (record.type === 'wait-released') {
-    return { ledger: applyWaitReleased(ledger, record.event), value: null };
-  }
   if (record.type === 'resumable-run') {
     return { ledger: applyResumableRunToLedger(ledger, record.event?.run), value: null };
-  }
-  if (record.type === 'stop-progress') {
-    return applyStopProgressToLedger(ledger);
   }
   return null;
 }
@@ -3353,50 +3168,6 @@ function applyReceiptCore(ledger, receipt, { vibecode = false, projectRoot } = {
   return { ledger: next, value: null };
 }
 
-function applyContinuationToLedger(ledger, event) {
-  // Mirror evaluateCompletion's staleness rule (see incrementContinuation): a count
-  // minted by an earlier request must not carry into the new request's budget, or the
-  // cap fires early. Same-prompt re-keys are the same request and keep counting.
-  const stale = event?.requestKey
-    && ledger?.continuationRequestKey
-    && ledger.continuationRequestKey !== event.requestKey
-    && !(event?.promptKey && ledger.promptKey && event.promptKey === ledger.promptKey);
-  // TASK-026 vibecode liveness breaker: compare the verifiable-progress digest against
-  // the one banked at the previous continuation. The digest is computed over the MONOTONE
-  // evidence bank (see progressDigest), so it moves only when genuinely NEW write/test
-  // evidence landed since — replaying already-banked evidence, however much receipt-window
-  // churn surrounds it, leaves the digest unchanged and the streak growing. A moved digest
-  // resets the streak for the current route. The very first continuation has no banked
-  // digest and never counts as no-progress.
-  const digest = progressDigest(ledger);
-  const progressed = ledger?.lastProgressDigest !== digest;
-  return {
-    ...ledger,
-    continuationCount: (stale ? 0 : Number(ledger?.continuationCount || 0)) + 1,
-    noProgressCount: progressed ? 0 : Number(ledger?.noProgressCount || 0) + 1,
-    lastProgressDigest: digest,
-    ...(stateMarker(event) ? { lastBlockState: stateMarker(event) } : {}),
-    ...(event?.requestKey ? { continuationRequestKey: event.requestKey } : {}),
-    lastContinuationAt: Date.now(),
-    updatedAt: Date.now(),
-  };
-}
-
-// The reentrant-stop fingerprint is computed at APPLICATION time from the ledger's own
-// receipts (not at mint time), so a journal replay after further receipts compares
-// against the then-current shape — a stale replay errs toward "not reentrant", i.e. one
-// extra recovery attempt, which is the safe direction.
-function applyStopProgressToLedger(ledger) {
-  const receipts = Array.isArray(ledger.receipts) ? ledger.receipts : [];
-  const fingerprint = `${receipts.length}:${receipts[receipts.length - 1]?.ts || 0}`;
-  const reentrant = typeof ledger.stopProgressFingerprint === 'string'
-    && ledger.stopProgressFingerprint === fingerprint;
-  return {
-    ledger: { ...ledger, stopProgressFingerprint: fingerprint, updatedAt: Date.now() },
-    value: { reentrant },
-  };
-}
-
 // TASK-007 (FR-015): the resumable-run event lands as a bounded pointer on the
 // ledger — newest updatedAt wins so a journaled replay can never resurrect a
 // superseded record pointer.
@@ -3471,14 +3242,6 @@ function reconcilePredecessorLedger(state, ledger, cwd) {
     blocker: null,
     failedVerificationStreak: null,
     verificationFailureCounts: {},
-    // The continuation budget belongs to the successor's own request: a capped predecessor must not leave the
-    // new owner authorization with no budget (the sidecar is task-bound and is ignored for the new id).
-    continuationCount: 0,
-    continuationRequestKey: null,
-    noProgressCount: 0,
-    lastProgressDigest: null,
-    lastContinuationAt: 0,
-    notified: false,
     waitReleasedFor: [],
     verdict: verified ? verdicts[0] : null,
     verdictHistory: verdicts.slice(1, MAX_VERDICT_HISTORY),
@@ -3707,7 +3470,7 @@ export async function recordLedgerEvent(event, {
             routeFingerprint: ledger?.routeFingerprint ?? state?.fingerprint ?? null,
             ledgerKey: `sess-${sessionIdentity(payload)}`,
             evidenceIds: event.receipt.toolUseId ? [String(event.receipt.toolUseId).slice(0, 160)] : [],
-            cost: { latencyMs: null, rounds: Number.isFinite(ledger?.continuationCount) ? ledger.continuationCount : null },
+            cost: { latencyMs: null, rounds: null },
             reviewActions: [],
             // TASK-C85-016 (BL-016): per-pair tracking — nullable, additive.
             implementer: pairIdentity(event.receipt?.implementer ?? payload.implementer),
@@ -3716,14 +3479,6 @@ export async function recordLedgerEvent(event, {
           },
         };
       }
-    } else if (event.type === 'continuation') {
-      ledger = applyContinuationToLedger(ledger, event);
-    } else if (event.type === 'notified') {
-      ledger = { ...ledger, notified: true, ...(stateMarker(event) ? { lastBlockState: stateMarker(event) } : {}), updatedAt: Date.now() };
-    } else if (event.type === 'handback') {
-      ledger = applyHandbackToLedger(ledger, event);
-    } else if (event.type === 'wait-released') {
-      ledger = applyWaitReleased(ledger, event);
     } else if (event.type === 'resumable-run') {
       // TASK-005 (FR-005): a resumable-run pointer is the interrupted-run
       // terminal event — emit `outcome.observed` verdict INTERRUPTED exactly
@@ -3771,42 +3526,11 @@ export async function recordLedgerEvent(event, {
           };
         }
       }
-    } else if (event.type === 'stop-progress') {
-      if (!current && drained.applied === 0) {
-        // A stop with no ledger at all creates nothing (historic noteStopProgress shape).
-        return { committed: true, eventId, value: { reentrant: false }, drained: 0, quarantined: 0 };
-      }
-      const applied = applyStopProgressToLedger(ledger);
-      ledger = applied.ledger;
-      value = applied.value;
     }
     await writeJsonAtomic(target, ledger);
     // Consume the journal only after the ledger write landed: a crash before this line
     // leaves the journal intact and the next drain re-applies idempotently by eventId.
     if (drained.commit) await drained.commit();
-    // The continuation sidecar was already merged into `current` (and therefore into
-    // the ledger just written): its ticks are now durable state, so the sidecar is
-    // retired. W3-LED1: the retire runs under the sidecar-local lock and re-merges
-    // a tick that landed between the ledger read and the write — removing the
-    // sidecar unlocked deleted a durable tick outright. A busy sidecar lock skips
-    // the retire entirely: the file re-merges idempotently on the next read
-    // (merge gate sidecarAt > ledgerAt, notified OR-ed) and the next commit retires it.
-    try {
-      await withAsyncLock(
-        continuationSidecarPathFor(target),
-        { signal, deadlineMs: deadlineMs ?? LOCK_MAX_SLICE_MS },
-        async () => {
-          const base = await readJson(target, null);
-          const remerged = await mergeContinuationSidecar(base, target);
-          if (remerged && remerged !== base) {
-            await writeJsonAtomic(target, remerged);
-          }
-          try { await fs.rm(continuationSidecarPathFor(target), { force: true }); } catch {}
-        },
-      );
-    } catch {
-      // retire is best-effort post-commit; the sidecar re-merges idempotently
-    }
     return { committed: true, eventId, value, drained: drained.applied, quarantined: drained.quarantined };
   });
   if (outcome.ok) {
@@ -3842,14 +3566,6 @@ export async function recordLedgerEvent(event, {
   const record = buildJournalRecord({ event, eventId, payload, routeState: lockedRouteState || null });
   const journalResult = await appendJournalRecord(target, record, { signal, deadlineMs });
   if (journalResult.ok) return { journaled: true, eventId };
-  // F-4: continuation/notified are counter state, not journal rows — a journal-full
-  // (or journal-unavailable) rejection must still advance the counter or
-  // MAX_CONTINUATIONS fires late/never. Land the tick in the sidecar the evaluator
-  // merges; only a sidecar write failure is a real rejection.
-  if (event.type === 'continuation' || event.type === 'notified') {
-    const sidecar = await bumpContinuationSidecar(target, { ...event, taskInstanceId: lockedRouteState?.taskInstanceId || null });
-    if (sidecar.ok) return { counted: true, eventId, reason: journalResult.reason };
-  }
   return { rejected: true, eventId, reason: journalResult.reason };
 }
 
@@ -4624,58 +4340,6 @@ function writeEvidenceTier(ledger = {}) {
   return ledger.inferredWrite === true && ledger.directWrite !== true ? { evidenceTier: 'inferred' } : {};
 }
 
-// Lazy: a missing/unloadable intent module must degrade to the strict gate, never crash Stop.
-async function resolveStopPhase(transcriptPath) {
-  try {
-    const mod = await import(new URL('./handoff-intent.mjs', import.meta.url).href);
-    return await mod.resolveStopPhase(transcriptPath);
-  } catch {
-    return null;
-  }
-}
-export { resolveStopPhase };
-
-// Planning artifacts (docs/, tests/) are the only writes a handoff-create session may make.
-const PLANNING_WRITE_PATH = /(?:^|\/)(?:docs|tests?)\//;
-function wroteOutsidePlanningScope(ledger) {
-  return (ledger?.receipts || []).some((r) => r?.kind === 'write'
-    && typeof r.file === 'string' && r.file
-    && !r.file.startsWith('bash-workspace:')
-    && !PLANNING_WRITE_PATH.test(r.file.replace(/\\/g, '/')));
-}
-
-/**
- * Command-authority valve (RC-A). `phase` is the session's CURRENT handoff intent from
- * handoff-intent.mjs: 'create' is planning-only, 'review'/'neutral' (review, status, clear)
- * carry no implementation debt unless a write actually happened. The gate must never turn
- * a planning-only session into an "Edit/Write now" instruction. implement/fullstack keep
- * the normal gate. Returns a release decision or null.
- */
-function phaseRelease(phase, ledger, missingEvidence) {
-  if (!missingEvidence.some((item) => item === 'write-evidence' || item === 'verification-evidence')) return null;
-  if (phase === 'create' && !wroteOutsidePlanningScope(ledger)) {
-    return {
-      continue: false,
-      notify: true,
-      gateRelease: 'planning-only',
-      phase,
-      missingEvidence,
-      reason: 'UKit completion gate: handoff-create is planning-only, so write/verification evidence is not expected. Stop once the plan, spec and tasks are written; implementation needs /ukit:handoff-implement or /ukit:handoff-fullstack.',
-    };
-  }
-  if ((phase === 'review' || phase === 'neutral') && ledger?.writeAttempted !== true) {
-    return {
-      continue: false,
-      notify: true,
-      gateRelease: 'phase-no-mutation',
-      phase,
-      missingEvidence,
-      reason: `UKit completion gate: this ${phase === 'review' ? 'handoff-review' : 'handoff status/clear'} session made no change, so write/verification evidence is not expected. A review fix needs an actual edit plus a passing verification.`,
-    };
-  }
-  return null;
-}
-
 // Request identity is the prompt (see evidencePromptKey): the router re-keys requestKey on
 // every Edit/Write, so a requestKey mismatch alone must not discard the evidence — and the
 // continuation budget — the request already accumulated. A different prompt keeps a clean slate.
@@ -4982,7 +4646,7 @@ function resolveConditionalContract(state, ledger, cwd) {
     routeSummary: { ...state.routeSummary, executionContract: contract } };
 }
 
-function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null } = {}) {
+function evaluateCompletionContract({ state = {}, ledger = {}, cwd } = {}) {
   const routeSummary = state?.routeSummary || {};
   // Explicit vibecode autonomy: the user asked UKit to run one prompt to a finished result,
   // so the completion gate keeps pushing instead of releasing at the continuation cap.
@@ -5027,11 +4691,11 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const conditionalObligations = routeSummary.executionContract?.conditionalObligations;
   if (Array.isArray(conditionalObligations) && conditionalObligations.length > 0) {
     const resolved = resolveConditionalContract(state, requestLedger, cwd);
-    if (resolved) return evaluateCompletionContract({ state: resolved, ledger, cwd, phase });
+    if (resolved) return evaluateCompletionContract({ state: resolved, ledger, cwd });
     if (routeSummary.executionContract?.taskKind && routeSummary.executionContract.taskKind !== 'READ_ONLY') {
       const { conditionalObligations: _deferred, publication: _publication, ...permitted } = routeSummary.executionContract;
       permitted.completionEvidence = (permitted.completionEvidence || []).filter((item) => item !== 'release-publication');
-      return evaluateCompletionContract({ state: { ...state, routeSummary: { ...routeSummary, executionContract: permitted } }, ledger, cwd, phase });
+      return evaluateCompletionContract({ state: { ...state, routeSummary: { ...routeSummary, executionContract: permitted } }, ledger, cwd });
     }
     return { continue: false, notify: true, complete: false, outcome: 'blocked',
       missingEvidence: ['conditional-predicate'],
@@ -5170,7 +4834,6 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // produced attributed writes owes a passing verification of the INTEGRATED state after the
   // last worker change. Conflicts / missing files / claim-only workers are not fixable by
   // running a command, so they stay acceptance-level (advisory) findings, not Stop demands.
-  // Bounded by MAX_CONTINUATIONS like every other missing-evidence item.
   if (playbookId === playbookExecution.FEATURE_PLAYBOOK_ID && !operationalTask) {
     const run = effectiveLedger?.playbookRun;
     if (run && playbookExecution.assessWorkers(run).workers.some((w) => w.state === 'evidenced')) {
@@ -5184,10 +4847,6 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     // bare loud else would turn a clean stop into user-visible noise.
     return { continue: false, notify: false, complete: true, missingEvidence: [], ...(operationalTask ? { gateRelease: 'native-operation-verified', operationProof: operationStatus.operationProof } : writeEvidenceTier(effectiveLedger)) };
   }
-
-  const released = routeSummary.executionContract?.taskKind
-    ? null : phaseRelease(phase, effectiveLedger, missingEvidence);
-  if (released) return released;
 
   // `find-cause` can validly end clean: an investigation may establish that no actionable
   // defect exists. Its contract says a FIX cannot be claimed without write + verification;
@@ -5309,117 +4968,21 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
         reason: `UKit WAIT: background job ${waitingOn} is pending. Wait for the same job; do not launch a duplicate. This Stop is released without spending continuation budget and without demanding an edit. Missing ${missingEvidence.join(', ')} until the host task-notification arrives; then Read tasks/${waitingOn}.output through the exit footer and continue with the next milestone (artifact verification, authorized deploy, live verification). Do not relaunch the job.` };
     }
   }
-  // Finite handback (one per task state). The state fingerprint covers every owned signal a continuation can
-  // move: receipts, banked write/verification progress, native operation proofs, the working tree and the
-  // unmet obligations. A Stop whose state is unchanged since the previous BLOCK cannot progress by blocking
-  // again, so it releases ONCE with the unmet obligations named (complete:false — missing evidence is never
-  // a pass); a later Stop at the same state is a silent release, never another final or block. Any new
-  // receipt/file change resets this naturally. Vibecode keeps its own explicit liveness breaker.
-  const handbackKey = state?.taskInstanceId || evidencePromptKey(state) || null;
-  const stateFingerprint = handbackKey ? crypto.createHash('sha256').update(JSON.stringify({
-    r: (effectiveLedger?.receipts || []).length, t: (effectiveLedger?.receipts || []).at(-1)?.ts || 0,
-    s: effectiveLedger?.receiptSequence || 0, p: progressDigest(effectiveLedger || {}), o: operationSeq(effectiveLedger),
-    c: contentFingerprint(cwd) || '', m: [...missingEvidence].sort(),
-  })).digest('hex').slice(0, 32) : null;
-  const sameState = (marker) => Boolean(stateFingerprint) && marker?.task === handbackKey && marker.fp === stateFingerprint;
-  const handback = (gateRelease, why, job = null) => ({ continue: false, notify: true, complete: false, outcome: 'handback', gateRelease,
-    missingEvidence, stateFingerprint, handbackKey,
-    reason: `UKit handback: ${why} Unmet task obligation(s): ${missingEvidence.join(', ')}. The task is NOT complete; ${job
-      ? `background job ${job} is still pending — wait for its host task-notification, then Read tasks/${job}.output through the exit footer and continue. Do not relaunch it or edit source meanwhile.`
-      : 'report exactly what is unmet and what the owner must do next, then stop.'} Do not repeat the final report.` });
-  if (!vibecode && sameState(effectiveLedger?.handback)) {
-    // The single handback for this state was already delivered: release silently (nothing new to say).
-    return { continue: false, notify: false, complete: false, outcome: 'handback', gateRelease: 'handback-delivered',
-      missingEvidence: [], unmetEvidence: missingEvidence, stateFingerprint, handbackKey };
-  }
-  // Publication recovery keeps its own owned-receipt progress breaker, with its own wording.
-  if (!vibecode && sameState(effectiveLedger?.lastBlockState) && !missingEvidence.includes('release-publication')) {
-    return handback('no-progress-handback', 'continuation cannot progress — no new receipt, evidence, operation proof or file change since the previous block.', pendingBackgroundJob(effectiveLedger));
-  }
-  // Continuation attempts only make sense within the request that minted them: a new
-  // routed request in the same session must start with a fresh budget, otherwise a cap
-  // exhausted on task A suppresses recovery for task B. A requestKey mismatch within the
-  // same promptKey is just the router re-keying mid-request — not a new request.
-  const staleContinuations = effectiveLedger?.continuationRequestKey
-    && state?.requestKey
-    && effectiveLedger.continuationRequestKey !== state.requestKey
-    && !(effectiveLedger.promptKey && evidencePromptKey(state) === effectiveLedger.promptKey);
-  const continuationCount = staleContinuations
-    ? 0
-    : Number(effectiveLedger?.continuationCount || 0);
-  // Milestone vs task obligation: when the only unmet debt is a native operation that this task has not
-  // attempted at all, blocking cannot produce its proof. A deferred/conditional operation (the owner made it
-  // wait for a condition) hands back at once; an unconditional one first gets one continuation to attempt it.
-  // Either way the release is complete:false and names the obligation. An ATTEMPTED operation keeps the normal
-  // verification demand (prove the mutation you ran).
+  // Milestone vs task obligation: a native operation the owner deferred (wait for a condition) and that this
+  // task has not attempted cannot produce proof yet; release it complete:false naming the obligation.
   if (operationalTask && !operationStatus.complete && missingEvidence.length > 0
     && missingEvidence.every((item) => item === 'operation-verification')
     && !pendingBackgroundJob(effectiveLedger)) {
     const unmetGoals = Array.isArray(operationStatus.unmetGoals) ? operationStatus.unmetGoals : contractOperationGoals(scopedContract(state, effectiveLedger));
     const promptText = state?.routingContext?.lastExplicitUserPromptText || '';
     if (unmetGoals.length > 0 && !unmetGoals.some((goal) => operationAttempted(goal, effectiveLedger))
-      // Unconditional: only after a continuation issued while operation-verification was the SOLE unmet item.
-      && ((effectiveLedger?.lastBlockState?.op === true && effectiveLedger.lastBlockState.task === handbackKey)
-        || unmetGoals.every((goal) => operationDeferred(promptText, goal)))) {
+      && unmetGoals.every((goal) => operationDeferred(promptText, goal))) {
       const names = unmetGoals.map((goal) => `${goal.domain}${goal.deployCommand ? ` (${goal.deployCommand})` : ''}${goal.requiredTargets?.length ? ` [${goal.requiredTargets.join(', ')}]` : ''}`).join('; ');
-      return handback('operation-not-attempted', `no native mutation for ${names} was attempted by this task, so its proof cannot exist yet (deferred, conditional, or awaiting its prerequisite).`);
-    }
-  }
-  if (!vibecode && continuationCount >= MAX_CONTINUATIONS) {
-    if (effectiveLedger?.notified === true) {
-      return {
-        continue: false,
-        capped: true,
-        notify: true,
+      return { continue: false, notify: true, complete: false, outcome: 'handback', gateRelease: 'operation-not-attempted',
         missingEvidence,
-        stateFingerprint, handbackKey,
-        ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'inconclusive' } : {}),
-        reason: `UKit continuation cap reached with missing evidence: ${missingEvidence.join(', ')}.`,
-      };
+        reason: `UKit handback: no native mutation for ${names} was attempted by this task, so its proof cannot exist yet (deferred, conditional, or awaiting its prerequisite). Unmet task obligation(s): ${missingEvidence.join(', ')}. The task is NOT complete; report exactly what is unmet and what the owner must do next, then stop. Do not repeat the final report.` };
     }
-    return {
-      continue: true,
-      finalNotice: true,
-      notify: true,
-      capped: true,
-      missingEvidence,
-      stateFingerprint, handbackKey,
-      ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'blocked' } : {}),
-      reason: `UKit stopping with unfinished work: ${missingEvidence.join(', ')}. Tell the user what is unfinished and stop; do not continue further.`,
-    };
   }
-
-  // TASK-026 vibecode liveness circuit breaker: vibecode bypasses the continuation cap
-  // ONLY while verifiable progress occurs. A no-progress streak at the ceiling releases
-  // with the exact two-phase shape of the ordinary cap — one final notice, then a loud
-  // capped stop — so the escape is absolute for evidence-free loops. It never fabricates
-  // completion: every release still names the missing evidence.
-  const noProgressCount = Number(effectiveLedger?.noProgressCount || 0);
-  if (vibecode && noProgressCount >= VIBECODE_NO_PROGRESS_CAP) {
-    if (effectiveLedger?.notified === true) {
-      return {
-        continue: false,
-        capped: true,
-        notify: true,
-        noProgressCount,
-        missingEvidence,
-        ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'inconclusive' } : {}),
-        reason: `UKit vibecode liveness breaker: ${noProgressCount} continuations produced no new verifiable progress (missing evidence: ${missingEvidence.join(', ')}). Stop and tell the user what is unfinished; do not keep continuing without new evidence.`,
-      };
-    }
-    return {
-      continue: true,
-      finalNotice: true,
-      notify: true,
-      capped: true,
-      noProgressCount,
-      missingEvidence,
-      ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'blocked' } : {}),
-      reason: `UKit stopping with unfinished work: ${noProgressCount} continuations produced no new verifiable progress (${missingEvidence.join(', ')}). Tell the user what is unfinished and stop; do not continue further.`,
-    };
-  }
-
-  const finalAttempt = !vibecode && continuationCount === MAX_CONTINUATIONS - 1;
   const publicationPending = missingEvidence.includes('release-publication');
   const publicationProhibited = publicationScope(state?.routingContext?.lastExplicitUserPromptText).prohibited
     && !conditionalRepairOrdersPublish(state, effectiveLedger, cwd);
@@ -5441,13 +5004,10 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   return {
     continue: true,
     missingEvidence,
-    noProgressCount,
-    stateFingerprint, handbackKey,
     ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'blocked' } : {}),
     reason: [
       `UKit completion gate: missing ${missingEvidence.join(', ')}.`,
       instruction,
-      finalAttempt ? 'Final automatic recovery attempt: finish now or report a concrete blocker with its evidence.' : null,
       vibecode ? 'Continuous (vibecode) execution is active: keep working until the requested result is complete; UKit stops only on completion evidence, a genuine blocker, or a dangerous-command decision.' : null,
     ].filter(Boolean).join(' '),
   };
@@ -5538,28 +5098,6 @@ export async function recordReviewDecision({ projectRoot, payload = {}, decision
   }, { projectRoot, payload, harness, routeState });
 }
 
-// Playbook trace advisory (observability only). A routed playbook other than
-// bug-fix — whose floor stays the one hard gate — whose required steps are
-// neither receipt-done nor proportionately skipped, on a request that already
-// attempted a write, gets one ADVISORY line at the released stop. It never
-// changes the decision (continue/notify/missingEvidence untouched): no new
-// continuation loop, no hard block. A no-write release (answer/plan/review, or
-// a proportionate trivial route) stays advisory-free.
-function playbookStopAdvisory({ state = {}, ledger = {}, cwd } = {}, result = {}) {
-  if (!result || result.continue === true) return null;
-  const routeSummary = state?.routeSummary || {};
-  const playbookId = routeSummary.playbookId || null;
-  if (!playbookId || playbookId === BUGFIX_PLAYBOOK_ID) return null;
-  const effectiveLedger = effectiveRequestLedger(state, ledger, cwd);
-  if (effectiveLedger.writeAttempted !== true) return null;
-  const trace = buildPlaybookTrace(effectiveLedger, playbookId, effectiveLedger.playbookTrace);
-  const stepNote = playbookTraceMissingSteps(trace).length === 0 ? null
-    : `UKit playbook note: ${formatPlaybookTrace(trace)} (advisory).`;
-  // Round 5: a delegated feature run adds its acceptance verdict — advisory text only.
-  const acceptanceNote = playbookExecution.formatAcceptance(evaluateFeatureAcceptance({ state, ledger, cwd }));
-  return [stepNote, acceptanceNote && `UKit ${acceptanceNote} (advisory).`].filter(Boolean).join(' ') || null;
-}
-
 // /ukit:sol-review — advisor model (3.7.8): Sol is a read-only advisor. Its verdict (or a missing reply, a timeout, a
 // round cap, a legacy BLOCKED_WITH_EVIDENCE/DECISION_PENDING state) never adds a completion obligation and never holds
 // the turn. The independent completion contract (tests, acceptance criteria, Owner STOP, release policy) decides alone.
@@ -5578,11 +5116,7 @@ function applySolReviewGate(args, result) {
       if (contract?.taskKind && contract.statusReport !== true) markSolTaskComplete(args.cwd, sessionId, taskId);
       return result;
     }
-    if (result.continue !== true) return result;
-    const sol = solObligations(args.cwd, sessionId, taskId, { fingerprint: contentFingerprint(args.cwd) });
-    if (!sol?.active || !sol.advisory?.length) return result;
-    const items = sol.advisory.slice(0, 8).map((f) => `${f.id} (${f.phase}, ${f.severity}${f.raisedOn ? `, raised on ${f.raisedOn}` : ''}): ${f.issue}`).join(' | ');
-    return { ...result, reason: `${result.reason || 'UKit completion gate.'} Sol advisor (information, not a gate) still lists ${sol.advisory.length} important point(s): ${items}. Check each on the current version — fix what is real, note briefly why the rest is stale/handled/out of scope.` };
+    return result;
   } catch { return result; }
 }
 
@@ -5625,10 +5159,6 @@ export function evaluateCompletion(args = {}) {
     const acceptance = evaluateFeatureAcceptance({ state: args.state, ledger: args.ledger, cwd: args.cwd });
     if (acceptance.applicable) result.playbookAcceptance = acceptance;
   } catch { /* acceptance is advisory and never breaks the gate */ }
-  try {
-    const advisory = playbookStopAdvisory(args, result);
-    if (advisory) return { ...result, playbookAdvisory: advisory };
-  } catch { /* the advisory never breaks the gate */ }
   return result;
 }
 

@@ -2,10 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readRouteState } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
-import { copyModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ledgerScript = path.join(repoRoot, 'template_project/.claude/ukit/runtime/execution-ledger.mjs');
@@ -53,27 +51,5 @@ describe('route state survives a foreign session overwriting the shared file', (
     fs.mkdirSync(path.dirname(sidecarPath('sess-a')), { recursive: true });
     fs.writeFileSync(sidecarPath('sess-a'), JSON.stringify(routeFor('sess-z')));
     expect(await readRouteState(root, { session_id: 'sess-a' })).toBeNull();
-  });
-
-  it('--evaluate-stop evaluates (does not report "lost") when the sidecar exists', () => {
-    fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
-    for (const f of ['execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
-      copyModuleClosureSync(path.join(repoRoot, 'template_project/.claude/ukit/runtime', f), path.join(root, 'runtime', f));
-    }
-    fs.mkdirSync(path.dirname(sidecarPath('sess-a')), { recursive: true });
-    fs.writeFileSync(sidecarPath('sess-a'), JSON.stringify(routeFor('sess-a')));
-    fs.writeFileSync(sharedPath(), JSON.stringify(routeFor('sess-b')));
-    fs.mkdirSync(path.join(root, '.ukit/storage/cache/exec-ledger'), { recursive: true });
-    fs.writeFileSync(path.join(root, '.ukit/storage/cache/exec-ledger/sess-a.json'), JSON.stringify({
-      version: 1, sessionKey: 'sess-a', sessionId: 'sess-a', requestKey: 'req-sess-a', sourceSucceeded: true,
-      receipts: [{ ts: Date.now(), toolName: 'Read', kind: 'source', success: true }],
-    }));
-    const out = execFileSync(process.execPath, [path.join(root, 'runtime/execution-ledger.mjs'), '--evaluate-stop'], {
-      input: JSON.stringify({ session_id: 'sess-a' }),
-      cwd: root,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HARNESS: 'claude-code' },
-      encoding: 'utf8',
-    });
-    expect(out).not.toMatch(/route state .* lost/i);
   });
 });
