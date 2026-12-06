@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.10 - 2026-12-07
+
+- The last reply of a session is now checked against the active playbook's Reply contract: `mission-capture.mjs` runs on Claude Code `SessionEnd` and omp `session_stop`, records the same advisory `playbook-reply` evidence the next-prompt check records, emits nothing and never blocks; the check still runs once per reply. Codex has no hooks, so `ukit mission reply-check [--playbook <id>] --file <reply.md> | "<text>"` does the same check from the CLI (exit 1 when items are missing). The transcript reader now also understands omp session files and Codex rollout files (V5-06).
+
 ## 5.0.9 - 2026-12-07
 
 - `ukit mission normalize` now fills `mapping[]` without an LLM call: the source master and its English representation are split into blocks (blank lines, headings, numbered items, fenced code kept whole), sections aligned by heading sequence (an added or dropped English heading does not shift later sections), blocks paired by label within their aligned section (lists restarting `1. 2. 3.` under each heading stay in place), then by labels unique in both texts, then by order, with exact line ranges. Each source block lists the literals (backticked code, paths, versions, ids, flags) missing from its paired English block (token-boundary match; bounded regex, ~50 ms on a 200 KB token), and the CLI reports coverage plus the first gaps. An explicit mapping still wins; the budget stays 1 normalization per source (V5-20).

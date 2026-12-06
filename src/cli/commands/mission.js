@@ -26,6 +26,7 @@ export function printMissionHelp(log = console.log) {
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
+  log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
@@ -138,7 +139,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -197,6 +198,31 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
           log(safe(`[UKit]   - source lines ${m.src[0]}-${m.src[1]}${m.label ? ` (${m.label})` : ''}: ${m.en ? `missing ${m.missing.join(', ')}` : 'not mapped'}`));
         }
       }
+      return;
+    }
+
+    if (sub === 'reply-check') {
+      // V5-06 (Codex has no hooks): check a final reply against the active playbook's Reply contract (advisory).
+      const arg = (n) => { const i = argv.indexOf(n); return i > 0 ? argv[i + 1] : undefined; };
+      const file = arg('--file'); const pbId = arg('--playbook');
+      const skip = new Set([argv.indexOf('--file'), argv.indexOf('--file') + 1, argv.indexOf('--playbook'), argv.indexOf('--playbook') + 1].filter((i) => i > 0));
+      let replyText = argv.slice(1).filter((_, i) => !skip.has(i + 1)).join(' ').trim();
+      if (file) { try { replyText = await fsp.readFile(path.resolve(projectRoot, file), 'utf8'); } catch (e) { fail(`cannot read reply file: ${e.code || e.message}`); return; } }
+      if (!replyText.trim()) { fail('reply-check needs the reply: ukit mission reply-check [--playbook <id>] --file <reply.md> | "<reply text>"'); return; }
+      let playbookFile = null;
+      if (pbId) {
+        const { loadRegistry } = await import('../../index/playbookRegistry.js');
+        playbookFile = (await loadRegistry({ projectRoot })).find((r) => r.playbookId === pbId)?.file || null;
+        if (!playbookFile) { fail(`unknown playbook ${pbId}.`); return; }
+      }
+      const hooks = await load(projectRoot, 'hooks.mjs');
+      const r = hooks?.replyCheckStep ? await hooks.replyCheckStep({ projectRoot, payload: { session_id: sessionKey, ukit_harness: 'codex' }, replyText, playbookId: pbId || null, playbookFile }) : null;
+      if (!r) { fail('reply-check runtime unavailable (run `ukit install`).'); return; }
+      if (!r.playbook) { log('[UKit] mission reply-check: no active playbook (pass --playbook <id>).'); return; }
+      if (!r.checked) { log(`[UKit] mission reply-check: ${r.playbook} has no parseable Reply contract.`); return; }
+      if (r.ok) { log(`[UKit] mission reply-check: ${r.playbook} Reply contract covered.`); return; }
+      log(safe(`[UKit] mission reply-check: ${r.playbook} reply lacks ${r.missing.join('; ')} — include it or say n/a.`));
+      process.exitCode = 1;
       return;
     }
 

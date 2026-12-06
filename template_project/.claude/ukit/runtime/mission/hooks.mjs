@@ -4,6 +4,8 @@
 //   captureStep({projectRoot,payload,config?}) -> Promise<string>   drift line ('' when none/unchanged); NEVER prompt text
 //   todoMirrorStep({projectRoot,payload}) -> Promise<{ok,changed}>  TodoWrite/TaskCreate/TaskUpdate -> graph task status
 //   playbookStep({projectRoot,payload,playbookId,playbookFile}) -> Promise<string>  V5-06: check previous turn's Reply contract, then record this turn's playbook
+//   sessionEndPlaybookStep({projectRoot,payload}) -> Promise<{checked,note?}>  V5-06: SessionEnd/session_stop checks the session's last reply
+//   replyCheckStep({projectRoot,payload,replyText}) -> Promise<object|null>  V5-06: hookless (Codex) reply check via the CLI
 //   preCompactStep({projectRoot,payload}) -> Promise<string>        <=600-char note for the PreCompact summary instructions
 //   sessionRestoreStep({projectRoot,payload,rescue}) -> Promise<string>  mission restore + rescue bundle, <=6000 chars total
 // Lock rule: recordPrompt/persistGraph/appendEvent lock internally, so they are NOT wrapped; checkpoint/restore/metrics
@@ -154,6 +156,43 @@ async function checkPendingPlaybook({ projectRoot, missionId, payload }) {
   });
   if (verdict.ok) return '';
   return clip(`[playbook] ${act.id} Reply contract: last reply lacked ${verdict.missing.slice(0, 3).join('; ')}${verdict.missing.length > 3 ? ` (+${verdict.missing.length - 3} more)` : ''} — include it or say n/a.`, 240);
+}
+
+// V5-06: the session's LAST reply has no next prompt, so SessionEnd (Claude Code) / session_stop (omp) runs the same
+// check once. Never creates a mission, never emits model output, never blocks; a later prompt does not re-check.
+export async function sessionEndPlaybookStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return { checked: false };
+    const missionId = existingMissionId(projectRoot, sessionKeyOf(payload));
+    if (!missionId) return { checked: false };
+    const note = await checkPendingPlaybook({ projectRoot, missionId, payload });
+    return { checked: true, note };
+  } catch { return { checked: false }; }
+}
+
+// V5-06 (Codex, hookless): `ukit mission reply-check --file <reply.md>` checks a reply text against the active playbook.
+// Codex has no router hook either, so `playbookId` + `playbookFile` name the playbook directly; otherwise the mission's
+// recorded playbook is used. Evidence is recorded only when a mission exists.
+export async function replyCheckStep({ projectRoot, payload, replyText, playbookId = null, playbookFile = null, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return null;
+    const missionId = existingMissionId(projectRoot, sessionKeyOf(payload));
+    const rec = missionId ? readActiveFile(projectRoot, missionId) : null;
+    const act = playbookId && playbookFile ? { id: String(playbookId), file: playbookFile, ts: Date.now() } : rec;
+    if (!act?.id || !act.file) return { playbook: null };
+    let raw;
+    try { raw = fs.readFileSync(act.file, 'utf8'); } catch { return { playbook: act.id, checked: false }; }
+    const verdict = checkReply(parseReplyContract(raw), String(replyText ?? ''));
+    if (!verdict.checked) return { playbook: act.id, checked: false };
+    if (missionId) {
+      if (rec?.id === act.id) writeActiveFile(projectRoot, missionId, { ...rec, checked: true });
+      await addEvidence({
+        projectRoot, missionId, kind: 'playbook-reply', ref: act.id, ok: verdict.ok,
+        summary: verdict.ok ? 'Reply contract sections present' : `missing: ${verdict.missing.join('; ')}`,
+      });
+    }
+    return { playbook: act.id, checked: true, ok: verdict.ok, missing: verdict.missing };
+  } catch { return null; }
 }
 
 export async function playbookStep({ projectRoot, payload, playbookId = null, playbookFile = null, config } = {}) {

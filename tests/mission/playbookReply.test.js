@@ -72,4 +72,15 @@ describe('lastAssistantText', () => {
     try { expect(lastAssistantText(f)).toBe('final answer'); } finally { fs.rmSync(path.dirname(f), { recursive: true, force: true }); }
     expect(lastAssistantText('/nonexistent/x')).toBe('');
   });
+  it('reads omp and Codex rollout transcript shapes', () => {
+    const d = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'pbr-'));
+    try {
+      const omp = path.join(d, 'omp.jsonl');
+      fs.writeFileSync(omp, [JSON.stringify({ type: 'message', message: { role: 'assistant', content: [{ type: 'text', text: 'omp final' }] } }), JSON.stringify({ type: 'custom', customType: 'session_exit' })].join('\n'));
+      expect(lastAssistantText(omp)).toBe('omp final');
+      const codex = path.join(d, 'codex.jsonl');
+      fs.writeFileSync(codex, JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'codex final' }] } }));
+      expect(lastAssistantText(codex)).toBe('codex final');
+    } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  });
 });

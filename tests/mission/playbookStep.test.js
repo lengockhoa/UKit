@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
-import { playbookStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { playbookStep, replyCheckStep, sessionEndPlaybookStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { readPlaybookBody } from '../../src/index/playbookRegistry.js';
@@ -59,6 +59,45 @@ describe('playbookStep', () => {
     await playbookStep({ projectRoot: c.projectRoot, payload: payload(c), playbookId: 'bug-fix', playbookFile: PB });
     const r = await runHook({ projectRoot: c.projectRoot, deadlineMs: 3000, payload: payload(c, { prompt: 'Now also add a CSV export to the reports page.', transcript_path: transcript(c, 'ok') }) });
     expect(r.stdout).toContain('[playbook] bug-fix Reply contract');
+  });
+});
+
+describe('V5-06: the session\'s last reply is checked at session end', () => {
+  it('SessionEnd through mission-capture records evidence once; the next prompt does not re-check', async () => {
+    const c = await setup();
+    await playbookStep({ projectRoot: c.projectRoot, payload: payload(c), playbookId: 'bug-fix', playbookFile: PB });
+    const r = await runHook({ projectRoot: c.projectRoot, deadlineMs: 3000, payload: { hook_event_name: 'SessionEnd', session_id: c.sessionKey, transcript_path: transcript(c, 'Done.') } });
+    expect(r.stdout).toBe('');
+    expect(evidenceOf(c)).toHaveLength(1);
+    expect(evidenceOf(c)[0]).toMatchObject({ ref: 'bug-fix', ok: false });
+    expect(await playbookStep({ projectRoot: c.projectRoot, payload: payload(c, { transcript_path: transcript(c, 'Done.') }) })).toBe('');
+    expect(evidenceOf(c)).toHaveLength(1);
+  });
+  it('omp session_stop payload (Stop, omp transcript shape) is checked too', async () => {
+    const c = await setup();
+    await playbookStep({ projectRoot: c.projectRoot, payload: payload(c), playbookId: 'bug-fix', playbookFile: PB });
+    const f = path.join(c.projectRoot, 'omp.jsonl');
+    fs.writeFileSync(f, `${JSON.stringify({ type: 'message', message: { role: 'assistant', content: [{ type: 'text', text: 'Broken: crash. Root cause: cache. Fix: clear. Verified: repro passes.' }] } })}\n`);
+    await runHook({ projectRoot: c.projectRoot, deadlineMs: 3000, payload: { hook_event_name: 'Stop', ukit_harness: 'omp', session_id: c.sessionKey, transcript_path: f } });
+    expect(evidenceOf(c)[0]).toMatchObject({ ref: 'bug-fix', ok: true });
+  });
+  it('session end with no mission creates none and never throws', async () => {
+    const c = await setup();
+    expect(await sessionEndPlaybookStep({ projectRoot: c.projectRoot, payload: { session_id: 'other-session' } })).toMatchObject({ checked: expect.any(Boolean) });
+    expect(await sessionEndPlaybookStep({ projectRoot: '/nonexistent/root', payload: {} })).toEqual({ checked: false });
+  });
+  it('replyCheckStep (Codex CLI path) checks an explicit playbook and records evidence', async () => {
+    const c = await setup();
+    const bad = await replyCheckStep({ projectRoot: c.projectRoot, payload: { session_id: c.sessionKey }, replyText: 'Done.', playbookId: 'bug-fix', playbookFile: PB });
+    expect(bad).toMatchObject({ playbook: 'bug-fix', checked: true, ok: false });
+    expect(bad.missing.join(' ')).toMatch(/root cause/);
+    const good = await replyCheckStep({ projectRoot: c.projectRoot, payload: { session_id: c.sessionKey }, replyText: 'Broken: crash. Root cause: cache. Fix: clear. Verified: repro passes.', playbookId: 'bug-fix', playbookFile: PB });
+    expect(good.ok).toBe(true);
+    expect(evidenceOf(c).map((e) => e.ok)).toEqual([false, true]);
+  });
+  it('replyCheckStep with no active or named playbook reports none', async () => {
+    const c = await setup();
+    expect(await replyCheckStep({ projectRoot: c.projectRoot, payload: { session_id: c.sessionKey }, replyText: 'x' })).toEqual({ playbook: null });
   });
 });
 

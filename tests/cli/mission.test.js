@@ -82,6 +82,19 @@ describe('ukit mission', () => {
     expect(rec.mapping).toHaveLength(2);
     expect(rec.mappingMethod).toBe('deterministic-blocks-v1');
   });
+  it('reply-check (Codex) checks a reply against a named playbook Reply contract', async () => {
+    await run('capture', 'Fix the crash in the reports page export.');
+    lines = []; await run('reply-check', '--playbook', 'bug-fix', 'Done.');
+    expect(lines.join('\n')).toMatch(/bug-fix reply lacks .*root cause/i);
+    expect(process.exitCode).toBe(1);
+    process.exitCode = 0;
+    fs.writeFileSync(path.join(root, 'reply.md'), 'Broken: crash. Root cause: cache. Fix: clear. Verified: repro passes.');
+    lines = []; await run('reply-check', '--playbook', 'bug-fix', '--file', 'reply.md');
+    expect(lines.join('\n')).toMatch(/bug-fix Reply contract covered/);
+    expect(process.exitCode).toBe(0);
+    lines = []; await run('reply-check', '--playbook', 'no-such-playbook', 'x');
+    expect(process.exitCode).toBe(1);
+  });
   it('capture without a prompt fails with a message; help prints usage', async () => {
     await run('capture');
     expect(process.exitCode).toBe(1);

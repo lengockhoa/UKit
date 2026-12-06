@@ -125,9 +125,14 @@ export function lastAssistantText(transcriptPath, { maxBytes = 262144 } = {}) {
       const lines = buf.toString('utf8').split('\n').filter(Boolean);
       for (let i = lines.length - 1; i >= 0; i -= 1) {
         let e; try { e = JSON.parse(lines[i]); } catch { continue; }
-        if (e?.type !== 'assistant') continue;
-        const c = e.message?.content;
-        const t = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b?.type === 'text').map((b) => b.text).join('\n') : '';
+        // Claude Code {type:'assistant',message}, omp {type:'message',message:{role:'assistant'}}, Codex rollout
+        // {type:'response_item',payload:{type:'message',role:'assistant'}}
+        const msg = e?.type === 'assistant' ? e.message
+          : (e?.type === 'message' && e.message?.role === 'assistant') ? e.message
+            : (e?.type === 'response_item' && e.payload?.type === 'message' && e.payload.role === 'assistant') ? e.payload : null;
+        if (!msg) continue;
+        const c = msg.content;
+        const t = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b?.type === 'text' || b?.type === 'output_text').map((b) => b.text).join('\n') : '';
         if (t.trim()) return t;
       }
     } finally { fs.closeSync(fd); }

@@ -2561,7 +2561,9 @@ describe('TASK-002 (cycle 45): session_stop → session-episode.sh chain', () =>
   it('case 5 (regression): session-episode.sh is advisory, never fail-closed', () => {
     expect(ADVISORY_SCRIPTS.has('session-episode.sh')).toBe(true);
     expect(FAIL_CLOSED_SCRIPTS.has('session-episode.sh')).toBe(false);
-    expect(HOOK_EVENT_MAP.session_stop).toEqual(['session-episode.sh']);
+    // V5-06: mission-capture.mjs (advisory) checks the session's last reply against the playbook Reply contract.
+    expect(ADVISORY_SCRIPTS.has('mission-capture.mjs')).toBe(true);
+    expect(HOOK_EVENT_MAP.session_stop).toEqual(['session-episode.sh', 'mission-capture.mjs']);
   });
 });
 

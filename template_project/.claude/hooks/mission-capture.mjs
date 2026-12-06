@@ -1,4 +1,4 @@
-// mission-capture.mjs - UserPromptSubmit + PostToolUse(TodoWrite|TaskCreate|TaskUpdate, background Bash) chain step (WP4).
+// mission-capture.mjs - UserPromptSubmit + SessionEnd (V5-06 last-reply check) + PostToolUse(TodoWrite|TaskCreate|TaskUpdate, background Bash) chain step (WP4).
 // Records the (redacted) prompt into the mission journal, classifies it into the requirement graph, and mirrors
 // todo/task tool calls into graph task status. Emits nothing to the model except one short drift line when the
 // drift signature changes. Advisory: always code 0, fail-open, deadline-bounded. Logic: ukit/runtime/mission/hooks.mjs.
@@ -20,6 +20,7 @@ export async function runHook(ctx = {}) {
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(''), Math.max(100, deadlineMs - 150)); timer.unref?.(); });
     const work = (async () => {
       const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'mission', 'hooks.mjs')).href);
+      if (['SessionEnd', 'Stop'].includes(payload.hook_event_name)) { await mod.sessionEndPlaybookStep({ projectRoot, payload }); return ''; }
       if (['Agent', 'Task'].includes(payload.tool_name)) {
         const r = await mod.dispatchStep({ projectRoot, payload });
         return payload.hook_event_name === 'PreToolUse' && r?.verdict ? { verdict: r.verdict } : '';

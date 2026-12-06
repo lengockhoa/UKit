@@ -84,7 +84,8 @@ export const HOOK_EVENT_MAP = {
   session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'reinject-context.sh', 'observability-emit.mjs', 'session-episode-start.mjs', 'sol-review-gate.mjs'],
   // omp emits `session_stop` (no `session_end`); runSessionStop runs this advisory
   // chain on every stop (UKit v4 never blocks a stop).
-  session_stop: ['session-episode.sh'],
+  // V5-06: mission-capture checks the session's last reply against the active playbook's Reply contract (advisory).
+  session_stop: ['session-episode.sh', 'mission-capture.mjs'],
 };
 
 const TOOL_NAME_MAP = {
