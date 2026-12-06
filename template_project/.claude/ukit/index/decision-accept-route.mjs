@@ -4,6 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { resolveAcceptPolicy, decideAcceptance } from './decision-accept.mjs';
 import { ROUTE_CONTRACT_VERSION, ROUTE_SHADOW_QUESTIONS, resolveDecisionPlaneStage } from './route-resolver.mjs';
 
@@ -12,7 +14,9 @@ import { ROUTE_CONTRACT_VERSION, ROUTE_SHADOW_QUESTIONS, resolveDecisionPlaneSta
 // never waits on the network here. Instead the detached `--decision-shadow` pass (which
 // already owns the decision deadline) asks the gateway and stores the raw accepted result
 // in .ukit/storage/cache/accept-decisions.json keyed by prompt hash + ROUTE_CONTRACT_VERSION;
-// the next route for the same prompt applies the most recent cached accepted decision through
+// V5-03/14: on a cache miss the hook first asks inline (fetchAcceptDecisionInline, bounded by the
+// remaining hook deadline), so a timely answer applies in the SAME turn; only a slower answer
+// falls back to the cached path, where the next route for the same prompt applies the most recent cached accepted decision through
 // the shared decideAcceptance policy (threshold, candidates, high-risk guard re-checked now).
 // Default config (accept disabled / stage off|shadow) never reads or writes the cache and
 // leaves the route byte-identical. Missing cache entry => typed 'unavailable' receipt.
@@ -65,6 +69,60 @@ export function writeAcceptCachedResult(rootDir, promptText, result) {
   } catch {
     // advisory cache
   }
+}
+
+// V5-03/14 (same-turn hook accept): the hook path may ask the gateway inline, bounded by what is left
+// of its own deadline. Async spawn (never spawnSync) so the hook's self-deadline timer still fires;
+// the child is SIGKILLed at deadlineMs. Any failure / timeout leaves the cache untouched -> the
+// deterministic route stands and the detached --decision-shadow pass fills the cache as before.
+// Returns the typed result ({status,...}) or {status:'unavailable', fallbackCode}.
+const DEFAULT_CLI_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'unic-decision.mjs');
+export function buildAcceptBatch({ routeSummary, routingContext, deadlineMs }) {
+  const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY);
+  if (!question || !routeSummary?.intent?.kind) return null;
+  const { family, ...wire } = question;
+  return {
+    batchId: `route-accept-${Date.now().toString(36)}`,
+    boundary: 'route',
+    deadlineMs,
+    statePacket: {
+      stateVersion: 1,
+      taskClass: routingContext?.taskClass ?? routingContext?.taskType ?? 'unknown',
+      intentSignals: routingContext?.intentMode ? [routingContext.intentMode] : [],
+      targetClass: routingContext?.targetFile ? 'file-target' : 'no-target',
+      execution: routeSummary?.executionMode ? { mode: routeSummary.executionMode } : {},
+      riskSignals: routeSummary?.riskFloor?.codes ?? [],
+    },
+    questions: [wire],
+  };
+}
+
+export async function fetchAcceptDecisionInline({ rootDir, config, routeSummary, routingContext, deadlineMs, cliPath = null } = {}) {
+  const stage = resolveDecisionPlaneStage(config);
+  if (!resolveAcceptPolicy(config, stage).enabled) return { status: 'unavailable', fallbackCode: 'accept-disabled' };
+  if (!Number.isFinite(deadlineMs) || deadlineMs < 300) return { status: 'unavailable', fallbackCode: 'no-budget' };
+  // the adapter's own cumulative deadline sits below the kill timer (spawn + parse headroom)
+  const batch = buildAcceptBatch({ routeSummary, routingContext, deadlineMs: Math.max(200, deadlineMs - 250) });
+  if (!batch) return { status: 'unavailable', fallbackCode: 'no-question' };
+  const promptText = routingContext?.lastExplicitUserPromptText || routingContext?.promptText || '';
+  const result = await new Promise((resolve) => {
+    let out = ''; let done = false; let child;
+    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); resolve(r); };
+    const timer = setTimeout(() => { try { child?.kill('SIGKILL'); } catch { /* gone */ } finish({ status: 'unavailable', fallbackCode: 'deadline-exceeded' }); }, deadlineMs);
+    try {
+      child = spawn(process.execPath, [cliPath || process.env.UKIT_DECISION_CLI_PATH || DEFAULT_CLI_PATH, '--root', rootDir], { cwd: rootDir, stdio: ['pipe', 'pipe', 'ignore'] });
+      child.on('error', () => finish({ status: 'unavailable', fallbackCode: 'adapter-spawn-failed' }));
+      child.stdout.on('data', (c) => { if (out.length < 1_000_000) out += c; });
+      child.on('close', (code) => {
+        if (code !== 0 || !out) { finish({ status: 'unavailable', fallbackCode: 'adapter-spawn-failed' }); return; }
+        try { finish(JSON.parse(out)); } catch { finish({ status: 'unavailable', fallbackCode: 'adapter-parse-failed' }); }
+      });
+      child.stdin.on('error', () => {});
+      child.stdin.end(JSON.stringify(batch));
+    } catch { finish({ status: 'unavailable', fallbackCode: 'adapter-spawn-failed' }); }
+  });
+  writeAcceptCachedResult(rootDir, promptText, result);
+  return result;
 }
 
 // V5-03/14: every applied decision (and every equivalent-options choice list) lands one short

@@ -1,5 +1,5 @@
 // v4 M3 S3 hook path: accept policy wired into skill-router.sh (cached accepted decision)
-// + planVersion on the emitted route and the audit entry. 7 cases, hook-spawning (app-heavy budget).
+// + planVersion on the emitted route and the audit entry. 10 cases, hook-spawning (app-heavy budget).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,13 +27,13 @@ afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 function setConfig(cfg) {
   fs.writeFileSync(path.join(dir, '.ukit', 'storage', 'config.json'), JSON.stringify(cfg));
 }
-function runHook() {
+function runHook(extraEnv = {}) {
   // fresh route state per run so the hook never takes the reuse/debounce path
   for (const f of ['skill-router-state.json', 'route-cache.json']) fs.rmSync(path.join(dir, '.claude', 'ukit', f), { force: true });
   for (const f of ['route-audit.json', 'compact-pressure.json']) fs.rmSync(path.join(dir, '.ukit', 'storage', 'cache', f), { force: true });
   execFileSync(HOOK, [], {
     cwd: dir,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: dir },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: dir, UKIT_DECISION_CLI_PATH: path.join(dir, 'no-such-cli.mjs'), ...extraEnv },
     input: JSON.stringify({ prompt: PROMPT }),
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -108,6 +108,39 @@ describe('skill-router hook: accept path', () => {
     const { summary } = runHook();
     expect(summary.intent.kind).toBe(before);
     expect(summary.decisionPlane.accept).toMatchObject({ applied: false, reason: 'low-confidence' });
+  });
+});
+
+// V5-03/14: a cache miss asks the gateway inline within the hook deadline -> applied the same turn.
+function fakeCli(body) {
+  const file = path.join(dir, 'fake-decision-cli.mjs');
+  fs.writeFileSync(file, body);
+  return file;
+}
+describe('skill-router hook: same-turn inline accept', () => {
+  it('a timely gateway answer on a cache miss changes intent.kind in the same turn and is cached', () => {
+    setConfig(BASE_CFG);
+    const before = runHook().summary.intent.kind;
+    const target = before === 'investigation' ? 'review' : 'investigation';
+    setConfig(ENABLED);
+    const cli = fakeCli(`process.stdin.resume(); process.stdin.on('end', () => process.stdout.write(${JSON.stringify(JSON.stringify(cached(target)))}));`);
+    const { summary } = runHook({ UKIT_DECISION_CLI_PATH: cli });
+    expect(summary.intent.kind).toBe(target);
+    expect(summary.decisionPlane.accept).toMatchObject({ applied: true, previousValue: before, appliedValue: target });
+    const cache = JSON.parse(fs.readFileSync(path.join(dir, '.ukit', 'storage', 'cache', 'accept-decisions.json'), 'utf8'));
+    expect(Object.values(cache.entries)[0].answers[0].value).toBe(target);
+  });
+
+  it('a gateway slower than the inline budget keeps the deterministic route (hook still returns)', () => {
+    setConfig(BASE_CFG);
+    const before = runHook().summary.intent.kind;
+    setConfig({ ...ENABLED, decisionPlane: { ...ENABLED.decisionPlane, accept: { enabled: true, hookInlineMs: 400 } } });
+    const cli = fakeCli(`setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify(cached('review')))}), 5000);`);
+    const t0 = Date.now();
+    const { summary } = runHook({ UKIT_DECISION_CLI_PATH: cli });
+    expect(Date.now() - t0).toBeLessThan(4000);
+    expect(summary.intent.kind).toBe(before);
+    expect(summary.decisionPlane.accept).toMatchObject({ applied: false, reason: 'unavailable' });
   });
 });
 

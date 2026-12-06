@@ -2557,7 +2557,10 @@ async function runHookPathDecisionShadow({
       routeFingerprint: state?.fingerprint ?? null,
       timeoutCapMs: DECISION_SHADOW_DETACHED_CAP_MS,
     });
-    await refreshAcceptCache({ rootDir, config, routeSummary, routingContext });
+    // V5-03/14: the hook already asked inline and cached a timely answer -> no second gateway call.
+    if (!hasAcceptCachedResult(rootDir, routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '')) {
+      await refreshAcceptCache({ rootDir, config, routeSummary, routingContext });
+    }
   } catch {
     // Detached child: a failed shadow pass is observable via decisions.tsv
     // fallback receipts or absence — never propagated.
@@ -3084,7 +3087,7 @@ async function finalizeTaskRoute({
   // v4 M3 S3: accept path (no-op unless decisionPlane.accept.enabled at canary/default stage).
   // V5-03/14: this helper path can await, so a cache miss is filled inline (bounded by the
   // decision deadline; every failure keeps the deterministic value) -> applied the SAME turn.
-  // The synchronous hook path cannot wait on the network and stays one prompt late.
+  // The hook path asks inline too (bounded by its remaining deadline, decision-accept-route.mjs).
   if (escalationConfig?.decisionPlane?.accept?.inline !== false
     && resolveAcceptPolicy(escalationConfig, resolveDecisionPlaneStage(escalationConfig)).enabled
     && !hasAcceptCachedResult(absoluteRoot, routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '')) {

@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.11 - 2026-12-07
+
+- The Claude Code / omp hook path (`skill-router.sh`) now applies the accepted `route.intent-kind.v1` decision in the same turn. On a cache miss it asks the gateway inline through an async child, bounded by what is left of the hook deadline (minus a publish reserve) and by `decisionPlane.accept.hookInlineMs` (default 1500 ms); the child is killed at the deadline. A timely answer changes this route and is cached; a slow or failed one keeps the deterministic value, and the detached `--decision-shadow` pass fills the cache as before (it no longer asks a second time when the hook already cached an answer). `decisionPlane.accept.inline: false` restores cache-only. Default config (accept off) is unchanged (V5-03 / V5-14).
+
 ## 5.0.10 - 2026-12-07
 
 - The last reply of a session is now checked against the active playbook's Reply contract: `mission-capture.mjs` runs on Claude Code `SessionEnd` and omp `session_stop`, records the same advisory `playbook-reply` evidence the next-prompt check records, emits nothing and never blocks; the check still runs once per reply, and a subagent's stop (omp) does not consume the parent's check. Codex has no hooks, so `ukit mission reply-check [--playbook <id>] --file <reply.md> | "<text>"` does the same check from the CLI (exit 1 when items are missing). The transcript reader now also understands omp session files and Codex rollout files (V5-06).

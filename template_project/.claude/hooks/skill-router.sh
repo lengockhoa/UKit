@@ -636,22 +636,39 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return routeResolverModule;
   }
 
-  // v4 M3 S3: shared accept application (decision-accept-route.mjs). A synchronous gateway call
-  // does not fit the hook budget, so this only applies the most recent cached accepted decision
-  // (prompt hash + contractVersion) written by the detached --decision-shadow pass. Default
-  // config (accept disabled / stage off|shadow) returns before loading anything: route unchanged.
-  async function applyRouteAccept(routeSummary, routingContext) {
+  // v4 M3 S3: shared accept application (decision-accept-route.mjs). Default config (accept
+  // disabled / stage off|shadow) returns before loading anything: route unchanged.
+  // V5-03/14 same turn: on a cache miss the gateway is asked inline through an async child,
+  // bounded by what is left of HOOK_DEADLINE_MS (minus a publish reserve) and by
+  // accept.hookInlineMs (default 1500). A timely answer applies to THIS route; a timeout / failure
+  // keeps the deterministic value and the detached --decision-shadow pass fills the cache, so only
+  // the slow case is still one prompt late. accept.inline === false restores cache-only.
+  async function applyRouteAccept(routeSummary, routingContext, { promptEvent = false } = {}) {
     try {
       const accept = runtimeConfig?.decisionPlane?.accept;
       if (accept?.enabled !== true) return;
       const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'decision-accept-route.mjs');
       if (!(await pathExists(modulePath))) return;
       const mod = await import(pathToFileURL(modulePath).href);
+      const promptText = routingContext?.lastExplicitUserPromptText || routingContext?.promptText || '';
+      // owner prompts only: a tool call (PreToolUse) never waits on the network
+      if (promptEvent && accept?.inline !== false && typeof mod.fetchAcceptDecisionInline === 'function'
+        && !mod.hasAcceptCachedResult(projectRoot, promptText)) {
+        const cap = Number.isFinite(accept?.hookInlineMs) && accept.hookInlineMs > 0 ? accept.hookInlineMs : 1500;
+        const remaining = HOOK_DEADLINE_MS - Math.round(process.uptime() * 1000) - 900;
+        await mod.fetchAcceptDecisionInline({
+          rootDir: projectRoot,
+          config: runtimeConfig,
+          routeSummary,
+          routingContext,
+          deadlineMs: Math.min(cap, remaining),
+        });
+      }
       mod.applyRouteDecisionAccept({
         rootDir: projectRoot,
         config: runtimeConfig,
         routeSummary,
-        promptText: routingContext?.lastExplicitUserPromptText || routingContext?.promptText || '',
+        promptText,
       });
     } catch {
       // advisory: deterministic route stands
@@ -5766,7 +5783,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     inheritTaskPlaybook(routeSummary, previous, taskInstanceId);
 
 
-  await applyRouteAccept(routeSummary, routingContext);
+  await applyRouteAccept(routeSummary, routingContext, { promptEvent: !payload.tool_name });
   try { routeResolverModule?.stampPlanRouting?.(routeSummary, selected); } catch { /* plan v2 routing mirror is advisory */ }
   const fingerprint = buildRouteStateFingerprint({
     activeSkills: selected,

@@ -212,7 +212,8 @@ Auto Decision (V5-03/14) config toggles, default on for the safe set:
 | `decisionPlane.accept.enabled` | `true` | Apply eligible recommendations (registry `applyClass: 'apply'`; today `route.intent-kind.v1`). `false` = shadow/receipts only. |
 | `decisionPlane.accept.confidenceThreshold` | `0.8` | Minimum answer confidence to apply. |
 | `decisionPlane.accept.equivalenceMargin` | `0.05` | Owner-preference keys whose top two scores are within this margin are offered as a simple choice list (Recommended first) instead of auto-applied. |
-| `decisionPlane.accept.inline` | `true` | The route helper (`route-task.mjs`) asks the gateway inline on a cache miss so the decision applies the same turn. The synchronous hook path cannot wait on the network and applies the cached answer one prompt late. |
+| `decisionPlane.accept.inline` | `true` | On a cache miss both the route helper (`route-task.mjs`) and the hook (`skill-router.sh`) ask the gateway inline so the decision applies the same turn. The hook's ask is bounded by its remaining deadline and `hookInlineMs`; a slower answer is cached by the detached pass and applies one prompt late. `false` = cache-only. |
+| `decisionPlane.accept.hookInlineMs` | `1500` | Upper bound (ms) for the hook's inline gateway ask; the remaining hook deadline minus a publish reserve also caps it. |
 
 Applied decisions and offered choice lists each append one reason row to `decisions.tsv`.
 Keys touching publish, auth, data loss or destructive operations stay `applyClass: 'advisory'`
