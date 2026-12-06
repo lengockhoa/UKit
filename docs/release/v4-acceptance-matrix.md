@@ -100,7 +100,7 @@ Helper: `T/ukit/index/project-intel.mjs`. Skill: `T/skills/project-intelligence/
 
 | Capability | Impl | Tests | Evidence | STATUS | Remaining gap |
 |---|---|---|---|---|---|
-| Upgrade from real published v3 | `src/core/update.js`, `runInstallPipeline.js` | `stopRetirementMigration.test.js` (fixture layouts) | rc.1: real npm 3.10.4 upgraded in place (manual, macOS) | PARTIAL | No repeatable automated test that installs a real published v3 tarball. Journey I |
+| Upgrade from real published v3 via old CLI updater | `src/core/update.js`, `runInstallPipeline.js`; v3 updater runs `npm install -g @ngockhoale/ukit`, redirected with `npm_config_@ngockhoale:registry` to a local static registry serving the `npm pack` candidate | `scripts/e2e/real-v3-upgrade.mjs`, `tests/e2e/realV3Upgrade.test.js` (opt-in `UKIT_E2E_NETWORK=1`) | 2026-12-06: real npm 3.10.4 installed in isolated HOME/prefix/cache, old `ukit install`, owner edits, old `ukit update` -> 4.0.0-rc.3: 19 checks PASS (candidate version, custom skill + config toggle preserved, no legacy Stop hook, `ukit doctor` clean, 2nd update no-op, real HOME untouched) | COMPLETE (darwin-arm64 only) | CLAUDE.md is `overwrite_with_backup`: owner-added sections are NOT kept in place, only in `.claude/ukit/.ukit/backups/` (asserted recoverable; in-place retention is a product gap). No Windows/Linux. Local-registry redirect, not the public registry |
 | Provenance | `install.json` sha256 per managed file | `installManagedHashes.test.js` | rc.3 | PARTIAL | Package provenance/integrity of the updater source is not checked (`updateSafety.js:20` pins only) |
 | Staging / journal / rollback | — (only `.ukit-v4-backup` and pre-prune backups; `updateSafety.js` prints a pin command, "never claims a full rollback") | — | — | PARTIAL — in progress (agent) | M5 S3–S5: tombstones, journal, schema |
 | Interrupted update | `installJournal.js` fault seam `UKIT_TEST_FAULT_AT=<checkpoint>` | `tests/integration/interruptedUpdate.test.js` (8: kill at intent/apply/prune/pruneIntent/pruneDone/complete + triple kill; resume equals uninterrupted run, user files/hooks untouched, journal cleared) | worktree commit (not published); fixed: resumed run dropped already-written files from install.json | COMPLETE (pipeline level) | Kill is an injected throw, not a real SIGKILL of the CLI process; no Windows |
@@ -131,7 +131,7 @@ There is no E2E harness directory for these journeys. `tests/security/e2e*.test.
 | F protected-file op rejected | `protectFiles.test.js` | PARTIAL (no live host) |
 | G Rust op in installed runtime | `prebuildsPipeline.test.js` installs the binary; index-core uses discover/hash/grep | PARTIAL (no recorded installed-project run) |
 | H PI generate/snapshot/update/diff | `projectIntel.test.js` | PARTIAL (no single journey) |
-| I v3 → v4 upgrade | rc.1 manual 3.10.4 upgrade | PARTIAL (not automated, not repeated for rc.3) |
+| I v3 → v4 upgrade | automated: real 3.10.4 -> rc.3 via old updater (`scripts/e2e/real-v3-upgrade.mjs`, 2026-12-06) | COMPLETE (darwin-arm64; CLAUDE.md in-place retention gap noted in §7) |
 | J native smoke per platform | §4 qualification | PARTIAL (win32-arm64 never run) |
 | K release + post-publish | `verify-release.mjs --post-publish` exists. **rc.3 never published** | NOT_STARTED for rc.3/stable |
 
