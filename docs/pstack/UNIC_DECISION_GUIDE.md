@@ -199,10 +199,24 @@ policy, never an unregistered generative judge.
     portableReasoningEfforts: ['low', 'medium', 'high', 'max'],
     leaseChoices: [1, 2, 5, 10],
     circuitBreaker: { failureThreshold: 3, cooldownMs: 30000 },
+    accept: { enabled: true, confidenceThreshold: 0.8, equivalenceMargin: 0.05, inline: true },
     families: {},
   }
 }
 ```
+
+Auto Decision (V5-03/14) config toggles, default on for the safe set:
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `decisionPlane.accept.enabled` | `true` | Apply eligible recommendations (registry `applyClass: 'apply'`; today `route.intent-kind.v1`). `false` = shadow/receipts only. |
+| `decisionPlane.accept.confidenceThreshold` | `0.8` | Minimum answer confidence to apply. |
+| `decisionPlane.accept.equivalenceMargin` | `0.05` | Owner-preference keys whose top two scores are within this margin are offered as a simple choice list (Recommended first) instead of auto-applied. |
+| `decisionPlane.accept.inline` | `true` | The route helper (`route-task.mjs`) asks the gateway inline on a cache miss so the decision applies the same turn. The synchronous hook path cannot wait on the network and applies the cached answer one prompt late. |
+
+Applied decisions and offered choice lists each append one reason row to `decisions.tsv`.
+Keys touching publish, auth, data loss or destructive operations stay `applyClass: 'advisory'`
+(registry validation rejects `apply` with such a constraint).
 
 `stage` supports a global emergency disable plus per-family stages under
 `families`. State packets are compact, redacted, deterministic serializations —

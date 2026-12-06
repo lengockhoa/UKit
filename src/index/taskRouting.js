@@ -61,6 +61,7 @@ import {
 import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage, resolveSubagentOrchestratorStage } from '../core/runtimeConfig.js';
 import { runShadowDecisions } from '../decision/shadow.js';
 import { decideAcceptance, resolveAcceptPolicy } from '../decision/accept.js';
+import { logAcceptOutcome } from '../../template_project/.claude/ukit/index/decision-accept-route.mjs';
 import { resolvePlaybook } from '../core/userPlaybooks.js';
 import { resolvePlaybookRoute, loadRegistry } from './playbookRegistry.js';
 import { extractHistorySignalsAsync } from './sessionHistoryExtractor.js';
@@ -629,7 +630,12 @@ export async function deriveTaskRoute({
       });
       if (outcome.applied) routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };
       routeSummary.decisionPlane = { ...(routeSummary.decisionPlane ?? { stage: decisionPlaneStage }), accept: outcome.receipt };
-      if (!outcome.applied && outcome.reason !== 'accept-disabled') {
+      if (outcome.applied || outcome.choice) {
+        await logAcceptOutcome(absoluteRoot, outcome, decisionPlaneStage);
+      }
+      if (outcome.choice) {
+        degradedWarnings.push(`decision-plane accept: equivalent options, owner picks (Recommended first): ${outcome.choice.options.map((o) => o.value).join(' | ')}`);
+      } else if (!outcome.applied && outcome.reason !== 'accept-disabled') {
         degradedWarnings.push(`decision-plane accept: deterministic kept (${outcome.reason})`);
       }
     } catch (error) {

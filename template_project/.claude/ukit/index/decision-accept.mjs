@@ -12,7 +12,36 @@ export const ACCEPT_DECISION_KEYS = Object.freeze(['route.intent-kind.v1']);
 export const ACCEPT_FALLBACK_REASONS = Object.freeze([
   'accept-disabled', 'unavailable', 'not-accepted', 'no-answer', 'invalid-answer',
   'off-candidate', 'no-confidence', 'low-confidence', 'guard-blocked', 'no-baseline',
+  'equivalent-options',
 ]);
+export const DEFAULT_EQUIVALENCE_MARGIN = 0.05;
+
+// V5-03/14 apply policy. Mirrors the registry metadata (src/decision/registry.js `applyClass` /
+// `ownerPreference`): 'apply' = recommendation is safe and reversible, applied the same turn the
+// answer is available; anything touching publish/auth/data-loss/destructive stays 'advisory'.
+export const APPLY_CLASS_APPLY = 'apply';
+export const APPLY_CLASS_ADVISORY = 'advisory';
+// Keys whose near-tied top candidates are an owner preference call (registry `ownerPreference`).
+export const OWNER_PREFERENCE_KEYS = Object.freeze(['route.intent-kind.v1']);
+
+/**
+ * Equivalence rule: for an owner-preference decision whose top two candidate scores sit within
+ * `margin`, the options are genuinely equivalent, so the owner picks (Recommended first) instead
+ * of an auto-apply. Returns null when not applicable.
+ * @returns {{recommended:string, options:string[], margin:number}|null}
+ */
+export function detectEquivalence({ probabilities, candidates = [], margin = DEFAULT_EQUIVALENCE_MARGIN } = {}) {
+  if (!probabilities || typeof probabilities !== 'object') return null;
+  const scored = candidates
+    .filter((c) => Number.isFinite(probabilities[c]))
+    .map((c) => ({ c, p: probabilities[c] }))
+    .sort((a, b) => b.p - a.p);
+  if (scored.length < 2) return null;
+  const m = Number.isFinite(margin) && margin >= 0 ? margin : DEFAULT_EQUIVALENCE_MARGIN;
+  if (scored[0].p - scored[1].p > m) return null;
+  const tied = scored.filter((s) => scored[0].p - s.p <= m).map((s) => s.c);
+  return { recommended: tied[0], options: tied, margin: m };
+}
 
 export function resolveAcceptPolicy(config = null, planeStage = 'off') {
   const raw = config?.decisionPlane?.accept;
@@ -21,10 +50,12 @@ export function resolveAcceptPolicy(config = null, planeStage = 'off') {
     enabled: (planeStage === 'canary' || planeStage === 'default') && config?.decisionPlane?.enabled !== false && raw?.enabled === true,
     threshold: Number.isFinite(t) && t > 0 && t <= 1 ? t : DEFAULT_ACCEPT_THRESHOLD,
     keys: ACCEPT_DECISION_KEYS,
+    equivalenceMargin: Number.isFinite(raw?.equivalenceMargin) && raw.equivalenceMargin >= 0 && raw.equivalenceMargin < 0.5
+      ? raw.equivalenceMargin : DEFAULT_EQUIVALENCE_MARGIN,
   };
 }
 
-function receiptOf({ decisionKey, applied, reason, previousValue, appliedValue, confidence, threshold, result }) {
+function receiptOf({ decisionKey, applied, reason, previousValue, appliedValue, confidence, threshold, result, choice = null }) {
   return {
     receiptVersion: ACCEPT_RECEIPT_VERSION,
     decisionKey,
@@ -36,23 +67,26 @@ function receiptOf({ decisionKey, applied, reason, previousValue, appliedValue, 
     threshold,
     contractVersion: typeof result?.contractVersion === 'string' ? result.contractVersion : 'UNKNOWN',
     observedModel: typeof result?.observedModel === 'string' ? result.observedModel : 'UNKNOWN',
+    ...(choice ? { choice } : {}),
   };
 }
 
 /**
  * @param {{decisionKey:string, deterministicValue:string|null, candidates:string[], result:object|null,
- *          policy:{enabled:boolean,threshold:number}, guard?:(value:string)=>boolean}} args
+ *          policy:{enabled:boolean,threshold:number,equivalenceMargin?:number}, guard?:(value:string)=>boolean,
+ *          ownerPreference?:boolean}} args
  * guard returns true when the accepted value is allowed (e.g. does not contradict a deterministic floor).
  * @returns {{applied:boolean, value:string|null, reason:string|null, receipt:object}}
  */
-export function decideAcceptance({ decisionKey, deterministicValue, candidates = [], result = null, policy, guard = null } = {}) {
+export function decideAcceptance({ decisionKey, deterministicValue, candidates = [], result = null, policy, guard = null, ownerPreference = undefined } = {}) {
   const threshold = policy?.threshold ?? DEFAULT_ACCEPT_THRESHOLD;
   const base = { decisionKey, previousValue: deterministicValue ?? null, threshold, result };
-  const fallback = (reason, confidence = null) => ({
+  const fallback = (reason, confidence = null, choice = null) => ({
     applied: false,
     value: deterministicValue ?? null,
     reason,
-    receipt: receiptOf({ ...base, applied: false, reason, confidence }),
+    ...(choice ? { choice } : {}),
+    receipt: receiptOf({ ...base, applied: false, reason, confidence, choice }),
   });
   if (!policy?.enabled) return fallback('accept-disabled');
   if (typeof deterministicValue !== 'string' || !deterministicValue) return fallback('no-baseline');
@@ -64,6 +98,16 @@ export function decideAcceptance({ decisionKey, deterministicValue, candidates =
   if (!answer) return fallback('no-answer');
   if (answer.validationStatus !== 'valid' || typeof answer.value !== 'string') return fallback('invalid-answer');
   if (!candidates.includes(answer.value)) return fallback('off-candidate');
+  if (ownerPreference ?? OWNER_PREFERENCE_KEYS.includes(decisionKey)) {
+    const eq = detectEquivalence({ probabilities: answer.probabilities, candidates, margin: policy.equivalenceMargin });
+    if (eq) {
+      return fallback('equivalent-options', null, {
+        kind: 'simple-choice',
+        recommended: eq.recommended,
+        options: eq.options.map((value, i) => ({ value, recommended: i === 0 })),
+      });
+    }
+  }
   const confidence = Number.isFinite(answer.confidence)
     ? answer.confidence
     : Number.isFinite(answer.probabilities?.[answer.value]) ? answer.probabilities[answer.value] : null;

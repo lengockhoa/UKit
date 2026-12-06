@@ -77,8 +77,9 @@ describe('initial catalog', () => {
   it('listDecisions filters by family and stage', () => {
     expect(listDecisions({ family: 'route' }).map((e) => e.decisionKey))
       .toEqual(['route.intent-kind.v1', 'route.delegation-role.v1']);
-    expect(listDecisions({ stage: 'off' }).length).toBe(DECISION_REGISTRY.length);
-    expect(listDecisions({ stage: 'default' })).toEqual([]);
+    // V5-03/14: route.intent-kind.v1 is the single applied key (applyClass 'apply').
+    expect(listDecisions({ stage: 'off' }).length).toBe(DECISION_REGISTRY.length - 1);
+    expect(listDecisions({ stage: 'default' }).map((e) => e.decisionKey)).toEqual(['route.intent-kind.v1']);
     expect(listDecisions()).toEqual(DECISION_REGISTRY);
   });
 

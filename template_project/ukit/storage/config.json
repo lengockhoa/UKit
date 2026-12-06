@@ -160,6 +160,12 @@
       "timeoutMs": 8000,
       "rejectCooldownMs": 600000
     },
+    "accept": {
+      "enabled": true,
+      "confidenceThreshold": 0.8,
+      "equivalenceMargin": 0.05,
+      "inline": true
+    },
     "families": {},
     "heldOutEval": {
       "minKappa": 0.6,

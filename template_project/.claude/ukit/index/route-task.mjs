@@ -10,7 +10,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { resolveAcceptPolicy } from './decision-accept.mjs';
-import { applyRouteDecisionAccept, writeAcceptCachedResult, ACCEPT_KEY } from './decision-accept-route.mjs';
+import { applyRouteDecisionAccept, writeAcceptCachedResult, hasAcceptCachedResult, ACCEPT_KEY } from './decision-accept-route.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as indexCore from './lib/index-core.mjs';
 import {
@@ -2566,7 +2566,7 @@ async function runHookPathDecisionShadow({
 async function refreshAcceptCache({ rootDir, config, routeSummary, routingContext }) {
   const stage = resolveDecisionPlaneStage(config);
   if (!resolveAcceptPolicy(config, stage).enabled) return;
-  const promptText = routingContext?.lastExplicitUserPromptText ?? '';
+  const promptText = routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '';
   const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY);
   if (!question || !routeSummary?.intent?.kind) return;
   const { family, ...wire } = question;
@@ -3080,12 +3080,24 @@ async function finalizeTaskRoute({
     routeSummary.decisionPlane = decisionShadow;
   }
   // v4 M3 S3: accept path (no-op unless decisionPlane.accept.enabled at canary/default stage).
-  applyRouteDecisionAccept({
+  // V5-03/14: this helper path can await, so a cache miss is filled inline (bounded by the
+  // decision deadline; every failure keeps the deterministic value) -> applied the SAME turn.
+  // The synchronous hook path cannot wait on the network and stays one prompt late.
+  if (escalationConfig?.decisionPlane?.accept?.inline !== false
+    && resolveAcceptPolicy(escalationConfig, resolveDecisionPlaneStage(escalationConfig)).enabled
+    && !hasAcceptCachedResult(absoluteRoot, routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '')) {
+    try {
+      await refreshAcceptCache({ rootDir: absoluteRoot, config: escalationConfig, routeSummary, routingContext });
+    } catch {
+      // deterministic route stands
+    }
+  }
+  await applyRouteDecisionAccept({
     rootDir: absoluteRoot,
     config: escalationConfig,
     routeSummary,
     promptText: routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '',
-  });
+  })?.logged;
   stampPlanRouting(routeSummary, activeSkills);
   // C89 TASK-005 (SPEC §6 FR-04): typed delegation advice consult — the
   // optional unic-decision round only ever answers the owner-bounded role

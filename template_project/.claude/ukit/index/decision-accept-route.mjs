@@ -39,6 +39,10 @@ function readAcceptCachedResult(rootDir, promptText) {
   }
 }
 
+export function hasAcceptCachedResult(rootDir, promptText) {
+  return readAcceptCachedResult(rootDir, promptText) !== null;
+}
+
 export function writeAcceptCachedResult(rootDir, promptText, result) {
   try {
     if (result?.status !== 'accepted') return;
@@ -60,6 +64,29 @@ export function writeAcceptCachedResult(rootDir, promptText, result) {
     fs.renameSync(tmp, file);
   } catch {
     // advisory cache
+  }
+}
+
+// V5-03/14: every applied decision (and every equivalent-options choice list) lands one short
+// reason row in decisions.tsv. Lazy import keeps the hook path light when nothing was applied.
+export async function logAcceptOutcome(rootDir, outcome, stage) {
+  try {
+    const r = outcome?.receipt;
+    if (!rootDir || !r || (!outcome.applied && !outcome.choice)) return;
+    const { appendDecisionReceipt } = await import('../runtime/execution-ledger.mjs');
+    await appendDecisionReceipt(rootDir, outcome.applied
+      ? {
+        kind: 'applied', boundary: 'route', stage, outcomeClass: 'accept-applied',
+        checkpoint: `reason=confident-in-candidate prev=${r.previousValue} new=${r.appliedValue} conf=${r.confidence} model=${r.observedModel}`,
+        latencyClass: 'fast', decisionKeys: [r.decisionKey], agreement: 'disagree',
+      }
+      : {
+        kind: 'fallback', boundary: 'route', stage, outcomeClass: 'choice-offered',
+        checkpoint: `reason=equivalent-options recommended=${outcome.choice.recommended} options=${outcome.choice.options.map((o) => o.value).join('|')}`,
+        latencyClass: 'fast', decisionKeys: [r.decisionKey], agreement: 'unknown', fallbackCode: 'equivalent-options',
+      });
+  } catch {
+    // receipt loss is advisory
   }
 }
 
@@ -85,6 +112,8 @@ export function applyRouteDecisionAccept({ rootDir, config, routeSummary, prompt
   });
   if (outcome.applied) routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };
   routeSummary.decisionPlane = { ...(routeSummary.decisionPlane ?? { stage }), accept: outcome.receipt };
+  // callers that can await (route-task) use outcome.logged; the hook fires and forgets.
+  Object.defineProperty(outcome, 'logged', { value: logAcceptOutcome(rootDir, outcome, stage), enumerable: false });
   return outcome;
 }
 

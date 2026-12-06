@@ -444,6 +444,11 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       // Per-family stage overrides (preflight, route, capability, verify,
       // resume, learn, …) — absence = 'off'; names are declared by the
       // decision registry, not here.
+      // V5-03/14 Auto Decision: apply the safe+reversible recommendation (route.intent-kind.v1)
+      // when confident; near-tied owner-preference options become a simple choice list.
+      // `enabled:false` restores shadow-only; `inline` fills the cache in the route helper so the
+      // answer applies the same turn (the sync hook path stays one prompt late).
+      accept: { enabled: true, confidenceThreshold: 0.8, equivalenceMargin: 0.05, inline: true },
       families: {},
       // M3 held-out canary promotion gate (src/decision/heldOutEval.js): agreement of the model with the
       // independent rule-based reference labels. Never relaxed by the evaluated model.
@@ -980,6 +985,20 @@ export function validateRuntimeConfig(config) {
           }
           if (decisionPlane.circuitBreaker.cooldownMs !== undefined) {
             pushPositiveNumberError(errors, decisionPlane.circuitBreaker.cooldownMs, 'decisionPlane.circuitBreaker.cooldownMs');
+          }
+        }
+      }
+      if (decisionPlane.accept !== undefined) {
+        const accept = decisionPlane.accept;
+        if (!isPlainObject(accept)) {
+          errors.push('decisionPlane.accept must be an object.');
+        } else {
+          if (accept.enabled !== undefined) pushBooleanError(errors, accept.enabled, 'decisionPlane.accept.enabled');
+          if (accept.inline !== undefined) pushBooleanError(errors, accept.inline, 'decisionPlane.accept.inline');
+          for (const k of ['confidenceThreshold', 'equivalenceMargin']) {
+            if (accept[k] !== undefined && !(Number.isFinite(accept[k]) && accept[k] >= 0 && accept[k] <= 1)) {
+              errors.push(`decisionPlane.accept.${k} must be a number between 0 and 1.`);
+            }
           }
         }
       }

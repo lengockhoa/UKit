@@ -27,6 +27,13 @@ export const DECISION_FAMILIES = new Set([
   'runtime',
 ]);
 
+// V5-03/14: 'apply' = the recommendation is safe + reversible and is applied by its owner the
+// same turn the answer is available (high-risk guard + confidence threshold still hold);
+// 'advisory' = shadow/receipt only. Anything touching publish, auth, data loss or destructive
+// operations must stay 'advisory'. `ownerPreference: true` additionally routes near-tied top
+// candidates to a simple choice list instead of an auto-apply (decision-accept.mjs).
+export const APPLY_CLASSES = new Set(['apply', 'advisory']);
+
 export const DECISION_KINDS = new Set(['choice', 'noul', 'score']);
 
 // How a decision's answer interacts with the cache epoch (C16):
@@ -75,6 +82,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'frozen-in-epoch',
     leasePolicy: 'preflight-bundle',
   },
@@ -91,6 +99,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'decision-table-v2',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'frozen-in-epoch',
     leasePolicy: 'preflight-bundle',
   },
@@ -107,6 +116,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'decision-table-v2',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'verified-native-update',
     leasePolicy: 'preflight-bundle',
   },
@@ -123,6 +133,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-floor',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'preflight-bundle',
   },
@@ -139,6 +150,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'preflight-bundle',
   },
@@ -155,6 +167,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'preflight-bundle',
   },
@@ -171,6 +184,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'minimal-lease',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'preflight-bundle',
   },
@@ -186,7 +200,9 @@ export const DECISION_REGISTRY = Object.freeze([
     probabilityPolicy: 'raw-label',
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
-    rolloutStage: 'off',
+    rolloutStage: 'default',
+    applyClass: 'apply',
+    ownerPreference: true,
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -206,6 +222,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -222,6 +239,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-floor',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -238,6 +256,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -254,6 +273,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-verification-plan',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -270,6 +290,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-continuation',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -286,6 +307,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-human-review',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -302,6 +324,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-human-review',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -318,6 +341,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-human-review',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -334,6 +358,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-lane-rules',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -350,6 +375,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-lane-rules',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -366,6 +392,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -382,6 +409,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-budget',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -398,6 +426,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-threshold',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -414,6 +443,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-threshold',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -430,6 +460,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'bm25-order',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -446,6 +477,7 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-rules',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -496,6 +528,13 @@ export function validateEntry(entry, index, seen) {
   }
   if (entry.rolloutStage !== undefined && !VALID_ROUTE_STAGES.has(entry.rolloutStage)) {
     errors.push(`${label}: rolloutStage must be one of: ${[...VALID_ROUTE_STAGES].join(', ')}.`);
+  }
+  if (entry.applyClass !== undefined && !APPLY_CLASSES.has(entry.applyClass)) {
+    errors.push(`${label}: applyClass must be one of: ${[...APPLY_CLASSES].join(', ')}.`);
+  }
+  if (entry.applyClass === 'apply' && Array.isArray(entry.hardConstraints)
+    && entry.hardConstraints.some((c) => /publish|auth|data-loss|destructive/i.test(c))) {
+    errors.push(`${label}: applyClass 'apply' is not allowed with a publish/auth/data-loss/destructive constraint.`);
   }
   if (entry.hardConstraints !== undefined && !Array.isArray(entry.hardConstraints)) {
     errors.push(`${label}: hardConstraints must be an array.`);
