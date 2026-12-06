@@ -287,9 +287,10 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
     }
     // V5-20: subagent briefs are English. A Vietnamese brief gets an advisory pointing at the cached English
     // representation(s) of the owner's Vietnamese prompts (normalized/<sha>.json), or asks for one normalization first.
-    if (!advisory) {
-      const viBrief = parts.some((p) => detectLanguage(batch ? `${p.name || p.description || ''}\n${p.task || p.prompt || p.assignment || ''}` : `${input.description || ''}\n${input.prompt || ''}`).lang === 'vi');
-      if (viBrief) advisory = { additionalContext: englishBriefAdvisory(projectRoot, missionId) };
+    const viBrief = parts.some((p) => detectLanguage(batch ? `${p.name || p.description || ''}\n${p.task || p.prompt || p.assignment || ''}` : `${input.description || ''}\n${input.prompt || ''}`).lang === 'vi');
+    if (viBrief) {
+      const lang = englishBriefAdvisory(projectRoot, missionId);
+      advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${lang}` : lang };
     }
     if (advisory) res.verdict = advisory;
     return res;

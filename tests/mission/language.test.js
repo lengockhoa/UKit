@@ -118,6 +118,12 @@ describe('English subagent briefs (V5-20)', () => {
     const r = await send(c, 't1', VI);
     expect(r.verdict.additionalContext).toContain('ukit mission normalize --prompt P-1');
   });
+  it('an omp batch with a Vietnamese assignment gets the advisory', async () => {
+    const c = await setup();
+    await run(c, VI);
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: { hook_event_name: 'PreToolUse', session_id: c.sessionKey, ukit_harness: 'omp', tool_name: 'Task', tool_use_id: 'b1', tool_input: { tasks: [{ name: 'a', task: EN }, { name: 'b', task: VI }] } } });
+    expect(r.verdict.additionalContext).toContain('write assignment briefs in English');
+  });
   it('an English brief gets no language advisory', async () => {
     const c = await setup();
     await run(c, VI);
