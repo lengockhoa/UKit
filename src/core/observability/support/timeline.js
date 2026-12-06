@@ -7,6 +7,29 @@ import path from 'node:path';
 
 const MAX_FILES = 200;
 const MAX_ROWS_PER_FILE = 5000;
+const STALE_RUNNING_MS = 6 * 3600 * 1000; // same horizon as mission/goal.mjs STALE_RUNNING_MS
+
+// Running jobs/dispatches of a goal, read from the mission goal-fold snapshot. Anything unreadable -> none.
+function readPending(projectRoot, goalId, now) {
+  const out = [];
+  try {
+    const missionRoot = path.join(String(projectRoot), '.ukit', 'storage', 'mission');
+    const active = JSON.parse(fs.readFileSync(path.join(missionRoot, 'active.json'), 'utf8'));
+    const missionId = String(active?.activeMissionId ?? '').replace(/[^A-Za-z0-9_.-]/g, '_');
+    if (!missionId) return out;
+    const fold = JSON.parse(fs.readFileSync(path.join(missionRoot, missionId, 'goal-fold.json'), 'utf8'));
+    for (const st of Object.values(fold?.sessions ?? {})) {
+      if (st?.goal?.goalId !== goalId) continue;
+      for (const [kind, list] of [['job', st.jobs], ['dispatch', st.dispatches]]) {
+        for (const [id, x] of Array.isArray(list) ? list : []) {
+          const started = Number(x?.startedAt ?? x?.ts ?? 0);
+          if (x?.status === 'running' && (!started || now - started < STALE_RUNNING_MS)) out.push({ kind, id: String(id), status: 'pending' });
+        }
+      }
+    }
+  } catch { /* no mission state */ }
+  return out;
+}
 
 function readRows(file) {
   let text;
@@ -27,13 +50,14 @@ function pct(sorted, p) {
 /**
  * @returns {{traces: Array}} traces sorted newest-first; each has hooks[] in time order.
  */
-export function buildTimeline({ projectRoot, session = null, trace = null, goal = null, limit = 5 } = {}) {
+export function buildTimeline({ projectRoot, session = null, trace = null, goal = null, limit = 5, now = Date.now() } = {}) {
   const dir = path.join(String(projectRoot), '.ukit', 'storage', 'cache', 'hook-latency');
   let files = [];
   try {
     files = fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).slice(0, MAX_FILES);
   } catch { /* none */ }
   const groups = new Map();
+  const seenSpans = new Set();
   for (const f of files) {
     const sessionName = f.replace(/\.jsonl$/, '');
     if (session && sessionName !== session) continue;
@@ -41,6 +65,12 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
       const id = typeof r.traceId === 'string' ? r.traceId : `untraced:${sessionName}`;
       if (trace && id !== trace) continue;
       if (goal && r.goalId !== goal) continue;
+      // A replayed row (same trace + span + hook + ts) is one hook run, not two.
+      if (typeof r.spanId === 'string') {
+        const key = `${id}|${r.spanId}|${r.hook ?? ''}|${r.ts ?? ''}`;
+        if (seenSpans.has(key)) continue;
+        seenSpans.add(key);
+      }
       let g = groups.get(id);
       if (!g) { g = { traceId: id, session: sessionName, goalId: null, missionId: null, hooks: [] }; groups.set(id, g); }
       g.goalId = g.goalId || r.goalId || null;
@@ -72,8 +102,10 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
         outcomes: failures.reduce((m, h) => ({ ...m, [h.outcome]: (m[h.outcome] || 0) + 1 }), {}),
         stepP50Ms: pct(steps, 50),
         stepP95Ms: pct(steps, 95),
-        totalStepMs: steps.reduce((s, v) => s + v, 0),
+        // No measured step is `null` (rendered no_data), never a fabricated 0.
+        totalStepMs: steps.length ? steps.reduce((s, v) => s + v, 0) : null,
       },
+      pending: g.goalId ? readPending(projectRoot, g.goalId, now) : [],
     };
   }).sort((a, b) => b.endTs - a.endTs);
   return { traces: traces.slice(0, Math.max(1, limit)), tracesTotal: traces.length };
@@ -85,7 +117,8 @@ export function renderTimeline({ traces, tracesTotal }) {
   for (const t of traces) {
     out.push(`## trace ${t.traceId}${t.goalId ? ` goal=${t.goalId}` : ''}${t.missionId ? ` mission=${t.missionId}` : ''} session=${t.session}`);
     const s = t.summary;
-    out.push(`hooks=${s.hooks} failures=${s.failures} step p50=${s.stepP50Ms ?? 'n/a'}ms p95=${s.stepP95Ms ?? 'n/a'}ms total=${s.totalStepMs}ms`);
+    out.push(`hooks=${s.hooks} failures=${s.failures} step p50=${s.stepP50Ms === null ? 'no_data' : `${s.stepP50Ms}ms`} p95=${s.stepP95Ms === null ? 'no_data' : `${s.stepP95Ms}ms`} total=${s.totalStepMs === null ? 'no_data' : `${s.totalStepMs}ms`}`);
+    for (const p of t.pending ?? []) out.push(`  pending ${p.kind} ${p.id}`);
     for (const h of t.hooks) {
       const when = h.ts ? new Date(h.ts).toISOString().slice(11, 23) : '??:??';
       out.push(`  ${when} ${h.chain ? 'chain' : 'step '} ${h.event ?? '-'}${h.tool ? `/${h.tool}` : ''} ${h.hook ?? '-'} ${h.elapsedMs ?? '?'}ms ${h.outcome}`);

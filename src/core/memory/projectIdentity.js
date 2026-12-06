@@ -214,6 +214,25 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   // denies (ambiguous) rather than letting a same-named repo inherit an id.
   const aliasHits = findByAlias(registry, aliases);
   if (aliasHits.size > 0) {
+    // V5-17 moved project: the alias names exactly one project and none of its
+    // recorded roots exist any more, so this root IS that project at a new
+    // path. A nearby copy leaves the original root on disk and stays denied.
+    const moved = aliasHits.size === 1 ? [...aliasHits][0] : null;
+    const roots = moved && moved !== 'ambiguous' ? registry.projects[moved]?.roots : null;
+    if (Array.isArray(roots) && roots.length > 0 && !(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) {
+      if (mint) {
+        await withFileLock(regPath, async () => {
+          const fresh = await readRegistry(regPath);
+          const entry = fresh?.projects?.[moved];
+          if (!entry || entry.roots.includes(realRoot)) return;
+          entry.roots.push(realRoot);
+          if (commonDir && !entry.gitCommonDirs.includes(commonDir)) entry.gitCommonDirs.push(commonDir);
+          entry.updatedAt = new Date().toISOString();
+          await writeJson(regPath, fresh);
+        });
+      }
+      return { projectId: moved, source: 'registry', ambiguous: false, aliases };
+    }
     return { projectId: null, source: 'alias', ambiguous: true };
   }
 

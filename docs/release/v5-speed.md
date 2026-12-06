@@ -53,6 +53,11 @@ commit `7643fb23` in a detached worktree (since removed). Each long command ran 
    mission events under the mission lock in a fresh process. It is paid once per delegated dispatch.
 5. The previous baseline doc recorded 1-hook p50 30 ms; today's host was loaded so both versions read about 46-48 ms.
 
+## Memory recall
+
+`tests/memory/v5Scenarios.test.js` (40 filler records, one query, temp HOME): before = no persisted BM25 index (rebuild), after = warm persisted index. Latency in-process, M4, noisy host: rebuild/cold 3.4-5.7 ms, warm 1.5-2.0 ms, fresh node process including import 12-16 ms; rankings identical across all three (asserted).
+Correctness scenarios covered: moved project keeps identity (fixed in projectIdentity.js), same-name nearby copy is denied and sees nothing, a superseding record replaces the old one in recall, a forgotten record is never recalled (forget by plain `mem_` id fixed).
+
 ## Source index — two worktrees
 
 Test: `tests/index/worktreeSnapshot.test.js` (11 cases; temp git repo + `git worktree add`, 121 small JS files, same symbol `computeTotal` with different signature and line in each worktree). Two runs on a loaded host; set `UKIT_V518_LOG=1` to print the numbers.
