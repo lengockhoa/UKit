@@ -26,6 +26,18 @@ describe('hook-span', () => {
     const root = tmp(); seedMission(root);
     expect(resolveGoalContext(root, 's1')).toEqual({ missionId: 'M-1', goalId: 'G-7' });
   });
+  it('goalId from the real per-session goal-fold.json flows into the trace, per session', async () => {
+    const root = tmp(); seedMission(root, { goalFold: false });
+    const { appendEvent } = await import('../../../template_project/.claude/ukit/runtime/mission/store.mjs');
+    const { goalStatus } = await import('../../../template_project/.claude/ukit/runtime/mission/goal.mjs');
+    await appendEvent(root, 'M-1', { kind: 'goal.activate', dedupeKey: 'a', sessionKey: 's1', data: { goalId: 'G-real' } });
+    await appendEvent(root, 'M-1', { kind: 'goal.activate', dedupeKey: 'b', sessionKey: 's2', data: { goalId: 'G-other' } });
+    goalStatus(root, 'M-1', 's1'); // writes goal-fold.json
+    expect(resolveGoalContext(root, 's1')).toEqual({ missionId: 'M-1', goalId: 'G-real' });
+    expect(resolveGoalContext(root, 's2').goalId).toBe('G-other');
+    expect(resolveGoalContext(root, 's3').goalId).toBeNull();
+    expect(createHookTrace(root, 's1').chain.goalId).toBe('G-real');
+  });
   it('degrades to mission only without goal-fold, and to nulls without pointer', () => {
     const a = tmp(); seedMission(a, { goalFold: false });
     expect(resolveGoalContext(a, 's1')).toEqual({ missionId: 'M-1', goalId: null });

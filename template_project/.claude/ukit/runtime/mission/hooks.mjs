@@ -19,7 +19,7 @@ import { appendEvent, readActive, ensureMission, missionDir, withMissionLock, re
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
-import { dispatchStart, dispatchEnd, resolveSubagentCap, stopGoal, resumeGoal } from './goal.mjs';
+import { dispatchStart, dispatchEnd, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
@@ -230,6 +230,29 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
   } catch { return { ok: false }; }
 }
 
+// V5-08: a background Bash command is goal work. The PostToolUse launch ack carries the host task id; it attaches to an
+// EXISTING goal only (no activation). The task-notification (notificationStep) ends it with the outcome.
+function backgroundTaskId(r) {
+  if (r && typeof r === 'object' && !Array.isArray(r)) {
+    if (typeof r.backgroundTaskId === 'string' && r.backgroundTaskId) return r.backgroundTaskId;
+    return backgroundTaskId(r.stdout ?? r.output ?? r.content);
+  }
+  return typeof r === 'string' ? /^\s*Command running in background with ID: ([A-Za-z0-9_-]+)/.exec(r)?.[1] || null : null;
+}
+export async function bashJobStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (payload?.tool_name !== 'Bash' || payload?.hook_event_name !== 'PostToolUse' || payload?.tool_input?.run_in_background !== true) return { ok: true, skipped: true };
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return { ok: true, skipped: true };
+    const taskId = backgroundTaskId(payload.tool_response ?? payload.tool_result);
+    if (!taskId) return { ok: true, skipped: 'no-task-id' };
+    const sessionKey = sessionKeyOf(payload);
+    const missionId = existingMissionId(projectRoot, sessionKey);
+    if (!missionId) return { ok: true, skipped: 'no-mission' };
+    const engine = ['omp', 'codex'].includes(payload.ukit_harness) ? payload.ukit_harness : 'claude';
+    return await jobStart({ projectRoot, missionId, sessionKey, engine, taskId, toolUseId: payload.tool_use_id || payload.toolUseId || '', command: payload.tool_input.command || '' });
+  } catch { return { ok: false }; }
+}
+
 async function notificationStep({ projectRoot, sessionKey, text }) {
   try {
     const missionId = existingMissionId(projectRoot, sessionKey);
@@ -237,7 +260,9 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
     for (const b of text.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
       const status = b[1].match(/<status>(completed|failed|killed)<\/status>/)?.[1];
+      const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
       if (toolUseId && status) await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
+      if (taskId && status) await jobEnd({ projectRoot, missionId, sessionKey, taskId, status });
     }
   } catch { /* advisory */ }
 }

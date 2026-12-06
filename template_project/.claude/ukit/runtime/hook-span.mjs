@@ -23,7 +23,10 @@ export function resolveGoalContext(projectRoot, sessionId) {
     const missionId = safeId(sessionMission || active?.activeMissionId);
     if (!missionId) return { missionId: null, goalId: null };
     const fold = readJson(path.join(missionRoot, missionId, 'goal-fold.json'));
-    const goalId = safeId(fold?.goalId ?? fold?.goal?.goalId);
+    // goal.mjs writes {seq, sessions: {<sessionKey>: {goal}}}; the key is the session id sanitized as in the mission hooks.
+    const key = typeof sessionId === 'string' ? sessionId.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) : '';
+    const own = key && fold?.sessions && Object.hasOwn(fold.sessions, key) ? fold.sessions[key] : null;
+    const goalId = safeId(own?.goal?.goalId ?? (fold?.sessions ? null : (fold?.goalId ?? fold?.goal?.goalId)));
     return { missionId, goalId };
   } catch {
     return { missionId: null, goalId: null };

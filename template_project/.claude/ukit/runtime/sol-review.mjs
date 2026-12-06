@@ -1343,6 +1343,16 @@ function sessionMismatch(o) {
   return host && o.session && o.session !== host ? { status: 'usage', reason: `session-mismatch: --session ${o.session} is not this session (${host})` } : null;
 }
 
+// V5-02: a finished Sol call is goal work. Best effort: only for a host-verified session with an existing goal.
+async function noteGoalWork(root, sid, work) {
+  try {
+    if (!sid || sid === 'default') return;
+    const { recordGoalWork } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'mission', 'goal.mjs')).href);
+    await recordGoalWork({ projectRoot: root, sessionKey: sid, work });
+  } catch { /* goal bookkeeping never affects a Sol result */ }
+}
+const countBy = (list, key) => { const c = { total: 0 }; for (const x of list || []) { c.total += 1; const k = String(x?.[key] || ''); if (k) c[k] = (c[k] || 0) + 1; } return c; };
+
 async function advise(o, root, out) {
   const mm = sessionMismatch(o);
   if (mm) return out(mm, 2);
@@ -1358,6 +1368,7 @@ async function advise(o, root, out) {
   const r = await runAdvise({ projectRoot: root, sessionId: sid, stage: o.stage || 'implementation', question: o.question || '',
     files: o.file.filter(Boolean), evidenceText, planText, resolve: ids(o.resolve), dismiss: ids(o.dismiss), note: o.note || '', verified, engine: ident?.engine || null });
   const code = r.status === 'done' || r.status === 'recorded' ? 0 : r.status === 'usage' ? 2 : r.status === 'cancelled' ? 4 : 3;
+  if (verified && ['done', 'failed', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: o.stage || 'implementation', outcome: r.status === 'done' ? (r.assessment || 'done') : r.status, counts: countBy(r.items, 'kind'), ref: r.callId ? `advise:${r.callId}` : '' });
   if (r.status === 'usage') return out({ ...r, usage: ADVISE_USAGE }, 2);
   if (o.json) return out(r, code);
   process.stdout.write(`${r.status === 'recorded' ? `Recorded (${r.reason}).` : renderAdvice(r)}\n`);
@@ -1399,6 +1410,7 @@ async function main(argv) {
     try { evidenceText = fs.readFileSync(path.resolve(o['evidence-file']), 'utf8').replace(/^\uFEFF/, ''); } catch { return out({ status: 'usage', usage: '--evidence-file must be a readable file (test/command output)' }, 2); }
   }
   const r = await runReview({ projectRoot: root, sessionId: sid, phase: cmd, planText, fingerprint: o.fingerprint || null, counter, question: typeof o.question === 'string' ? o.question : '', evidenceText });
+  if (['done', 'failed', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: cmd, outcome: r.status === 'done' ? (r.outcome || r.verdict || 'done') : r.status, counts: countBy(r.findings, 'severity') });
   out(r, r.status === 'done' ? 0 : r.status === 'cancelled' ? 4 : r.status === 'usage' ? 2 : 3);
 }
 

@@ -1,4 +1,4 @@
-// mission-capture.mjs - UserPromptSubmit + PostToolUse(TodoWrite|TaskCreate|TaskUpdate) chain step (WP4).
+// mission-capture.mjs - UserPromptSubmit + PostToolUse(TodoWrite|TaskCreate|TaskUpdate, background Bash) chain step (WP4).
 // Records the (redacted) prompt into the mission journal, classifies it into the requirement graph, and mirrors
 // todo/task tool calls into graph task status. Emits nothing to the model except one short drift line when the
 // drift signature changes. Advisory: always code 0, fail-open, deadline-bounded. Logic: ukit/runtime/mission/hooks.mjs.
@@ -12,6 +12,8 @@ const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 export async function runHook(ctx = {}) {
   let timer;
   try {
+    // Cheap path: the PostToolUse(Bash) step acts only on a background launch; everything else bails before any import.
+    if (ctx.payload?.tool_name === 'Bash' && !(ctx.payload.hook_event_name === 'PostToolUse' && ctx.payload.tool_input?.run_in_background === true)) return NONE;
     const projectRoot = ctx.projectRoot || process.cwd();
     const payload = ctx.payload && typeof ctx.payload === 'object' ? ctx.payload : {};
     const deadlineMs = Number(ctx.deadlineMs || process.env.HOOK_DEADLINE_MS) || 2000;
@@ -22,6 +24,7 @@ export async function runHook(ctx = {}) {
         const r = await mod.dispatchStep({ projectRoot, payload });
         return payload.hook_event_name === 'PreToolUse' && r?.verdict ? { verdict: r.verdict } : '';
       }
+      if (payload.tool_name === 'Bash') { await mod.bashJobStep({ projectRoot, payload }); return ''; }
       if (payload.hook_event_name === 'PostToolUse') { await mod.todoMirrorStep({ projectRoot, payload }); return ''; }
       if (payload.tool_name) return '';
       return mod.captureStep({ projectRoot, payload });

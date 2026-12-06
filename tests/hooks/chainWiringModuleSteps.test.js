@@ -85,6 +85,7 @@ const EXPECTED = {
   'PostToolUse/Bash': [
     ['compress-output.mjs', 12],
     ['record-execution.mjs', 8],
+    ['mission-capture.mjs', 8],
   ],
   'UserPromptSubmit/-': [
     ['sensitive-data-guard.mjs', 8],

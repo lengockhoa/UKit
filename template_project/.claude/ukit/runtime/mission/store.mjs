@@ -16,6 +16,7 @@
 //        goes to pending.jsonl (cap 500, oldest dropped) and {ok:false, spooled:true} is returned.
 //   drainSpool(projectRoot, mid) -> number of events applied (call under no lock; takes it itself)
 //   readEvents(projectRoot, mid, sinceSeq=0) -> events with seq > sinceSeq, sorted by seq, de-duplicated by id
+//   readEventsTail(projectRoot, mid, sinceSeq) -> {events, anchorSeq, anchorId}   cheap tail read for incremental folds
 //   readSnapshot(projectRoot, mid) / writeSnapshot(projectRoot, mid, obj) -> graph.json (atomic tmp+rename)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -265,6 +266,34 @@ export function readEvents(projectRoot, mid, sinceSeq = 0) {
       .filter((e) => e && Number.isFinite(e.seq) && e.seq > sinceSeq && !seen.has(e.id) && seen.add(e.id))
       .sort((a, b) => a.seq - b.seq);
   } catch { return []; }
+}
+
+// Cheap incremental read for cached folds: parses segments newest-first and each segment from its end, stopping at the
+// first event with seq <= sinceSeq. Returns {events (seq > sinceSeq, ascending, de-duplicated by id), anchorSeq, anchorId}
+// where anchor* describe the newest event with seq <= sinceSeq that was seen (null when none: start of the log reached).
+// A caller holding a snapshot at sinceSeq verifies anchorSeq === sinceSeq && anchorId === snapshot id, else rebuilds.
+export function readEventsTail(projectRoot, mid, sinceSeq = 0) {
+  const out = { events: [], anchorSeq: null, anchorId: null };
+  try {
+    const seen = new Set();
+    const files = segmentFiles(path.join(missionDir(projectRoot, mid), 'events')).reverse();
+    for (const f of files) {
+      let raw = '';
+      try { raw = fs.readFileSync(f, 'utf8'); } catch { continue; }
+      const lines = raw.split('\n');
+      let stop = false;
+      for (let i = lines.length - 1; i >= 0; i -= 1) {
+        if (!lines[i].trim()) continue;
+        let e; try { e = JSON.parse(lines[i]); } catch { continue; }
+        if (!e || !Number.isFinite(e.seq)) continue;
+        if (e.seq <= sinceSeq) { out.anchorSeq = e.seq; out.anchorId = e.id ?? null; stop = true; break; }
+        if (!seen.has(e.id)) { seen.add(e.id); out.events.push(e); }
+      }
+      if (stop) break;
+    }
+    out.events.sort((a, b) => a.seq - b.seq);
+  } catch { /* fail safe */ }
+  return out;
 }
 
 export function readSnapshot(projectRoot, mid) {

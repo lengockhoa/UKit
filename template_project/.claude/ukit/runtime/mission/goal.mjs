@@ -11,13 +11,15 @@
 //   closeGoal({projectRoot, missionId, sessionKey, reason})  the next dispatch after a close opens a new goal.
 //   goalStatus(projectRoot, missionId, sessionKey) -> {goalId, promptId, dispatches[], openJobs[]} | null
 import crypto from 'node:crypto';
-import { appendEvent, readEvents, withMissionLock } from './store.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { appendEvent, readEvents, readEventsTail, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
-const GOAL_KINDS = /^(goal\.activate|goal\.close|goal\.stop|goal\.resume|dispatch|dispatch\.end)$/;
+const GOAL_KINDS = /^(goal\.activate|goal\.close|goal\.stop|goal\.resume|dispatch|dispatch\.end|goal\.job|goal\.job\.end|goal\.work)$/;
 const OUTCOME = { completed: 'success', failed: 'failure', killed: 'cancelled' };
 export const MAX_SUBAGENTS = 8;
 export const STALE_RUNNING_MS = 6 * 3600 * 1000;
@@ -32,29 +34,117 @@ export function resolveParallelDefault(config = null) {
 }
 const jobIdOf = (toolUseId) => `dispatch-${clean(toolUseId, 60)}`;
 
-function fold(events, sessionKey) {
-  let goal = null;
-  const dispatches = new Map();
-  for (const e of events) {
-    if (!GOAL_KINDS.test(e.kind) || (sessionKey != null && e.sessionKey !== sessionKey)) continue;
-    const d = e.data || {};
-    if (e.kind === 'goal.activate') { goal = { goalId: d.goalId, promptId: d.promptId || null, ts: e.ts }; dispatches.clear(); }
-    else if (e.kind === 'goal.close') { goal = null; dispatches.clear(); }
-    else if (!goal || d.goalId !== goal.goalId) continue;
-    else if (e.kind === 'goal.stop') { goal.stopped = { ts: e.ts, checkpoint: d.checkpoint ?? null }; for (const x of dispatches.values()) if (x.status === 'running') x.stopRequested = true; }
-    else if (e.kind === 'goal.resume') goal.stopped = null;
-    else if (e.kind === 'dispatch') dispatches.set(d.toolUseId, { ...d, status: 'running', ts: e.ts });
-    else if (e.kind === 'dispatch.end') { const x = dispatches.get(d.toolUseId); if (x && x.status === 'running') { x.status = d.status; x.endedAt = e.ts; } }
-  }
-  return { goal, dispatches: [...dispatches.values()], lastCloseTs: 0 };
+// Fold state per session: {goal, dispatches: Map, jobs: Map, work: []}. Pure and incremental: applying events in seq
+// order to a state is identical to folding the whole log, which is what the cached fold (goal-fold.json) relies on.
+const newState = () => ({ goal: null, dispatches: new Map(), jobs: new Map(), work: [], workTotal: 0 });
+const WORK_KEEP = 50;
+function applyGoalEvent(st, e) {
+  const d = e.data || {};
+  if (e.kind === 'goal.activate') { st.goal = { goalId: d.goalId, promptId: d.promptId || null, ts: e.ts }; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
+  else if (e.kind === 'goal.close') { st.goal = null; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
+  else if (!st.goal || d.goalId !== st.goal.goalId) return;
+  else if (e.kind === 'goal.stop') { st.goal.stopped = { ts: e.ts, checkpoint: d.checkpoint ?? null }; for (const x of st.dispatches.values()) if (x.status === 'running') x.stopRequested = true; for (const x of st.jobs.values()) if (x.status === 'running') x.stopRequested = true; }
+  else if (e.kind === 'goal.resume') st.goal.stopped = null;
+  else if (e.kind === 'dispatch') st.dispatches.set(d.toolUseId, { ...d, status: 'running', ts: e.ts });
+  else if (e.kind === 'dispatch.end') { const x = st.dispatches.get(d.toolUseId); if (x && x.status === 'running') { x.status = d.status; x.endedAt = e.ts; } }
+  else if (e.kind === 'goal.job') st.jobs.set(d.taskId, { ...d, status: 'running', ts: e.ts });
+  else if (e.kind === 'goal.job.end') { const x = st.jobs.get(d.taskId); if (x && x.status === 'running') { x.status = d.status; x.endedAt = e.ts; } }
+  else if (e.kind === 'goal.work') { st.work.push({ ...d, ts: e.ts }); st.workTotal += 1; if (st.work.length > WORK_KEEP) st.work.shift(); }
 }
+const toView = (st) => ({ goal: st.goal, dispatches: [...st.dispatches.values()], jobs: [...st.jobs.values()], work: st.work, workTotal: st.workTotal });
+
+function fold(events, sessionKey) {
+  const st = newState();
+  for (const e of events) if (GOAL_KINDS.test(e.kind) && (sessionKey == null || e.sessionKey === sessionKey)) applyGoalEvent(st, e);
+  return toView(st);
+}
+
+// Cached fold (goal-fold.json = {v, seq, anchorId, sessions: {sessionKey -> state}}): read only the events after `seq`.
+// Valid only when the event at `seq` is still the one the snapshot was built from; anything else rebuilds from the log.
+const FOLD_VERSION = 1;
+const foldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'goal-fold.json');
+const thaw = (o) => ({ goal: o.goal, dispatches: new Map(o.dispatches), jobs: new Map(o.jobs), work: o.work || [], workTotal: o.workTotal || 0 });
+const freeze = (st) => ({ goal: st.goal, dispatches: [...st.dispatches], jobs: [...st.jobs], work: st.work, workTotal: st.workTotal });
+
+export function foldCached(projectRoot, missionId, sessionKey) {
+  if (sessionKey == null) return fold(readEvents(projectRoot, missionId), null);
+  const file = foldFile(projectRoot, missionId);
+  let snap = null;
+  try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none */ }
+  if (!snap || snap.v !== FOLD_VERSION || !Number.isFinite(snap.seq) || typeof snap.sessions !== 'object' || snap.sessions === null) snap = null;
+  let tail = readEventsTail(projectRoot, missionId, snap ? snap.seq : 0);
+  if (snap && snap.seq > 0 && (tail.anchorSeq !== snap.seq || tail.anchorId !== snap.anchorId)) { snap = null; tail = readEventsTail(projectRoot, missionId, 0); }
+  const states = new Map(snap ? Object.entries(snap.sessions).map(([k, v]) => [k, thaw(v)]) : []);
+  let seq = snap ? snap.seq : 0; let anchorId = snap ? snap.anchorId : null;
+  for (const e of tail.events) {
+    if (GOAL_KINDS.test(e.kind) && e.sessionKey != null) {
+      let st = states.get(e.sessionKey); if (!st) { st = newState(); states.set(e.sessionKey, st); }
+      applyGoalEvent(st, e);
+    }
+    seq = e.seq; anchorId = e.id;
+  }
+  if (tail.events.length) {
+    try { writeJsonAtomicFile(file, { v: FOLD_VERSION, seq, anchorId, sessions: Object.fromEntries([...states].map(([k, st]) => [k, freeze(st)])) }); } catch { /* cache is best effort */ }
+  }
+  return toView(states.get(sessionKey) || newState());
+}
+
+export const _foldFullForTest = fold;
 
 export function goalStatus(projectRoot, missionId, sessionKey) {
   try {
-    const { goal, dispatches } = fold(readEvents(projectRoot, missionId), sessionKey);
+    const { goal, dispatches, jobs, work, workTotal } = foldCached(projectRoot, missionId, sessionKey);
     if (!goal) return null;
-    return { goalId: goal.goalId, promptId: goal.promptId, stopped: goal.stopped || null, dispatches, openJobs: dispatches.filter((x) => x.background && x.status === 'running') };
+    return { goalId: goal.goalId, promptId: goal.promptId, stopped: goal.stopped || null, dispatches, jobs, work, workTotal, openJobs: [...dispatches.filter((x) => x.background && x.status === 'running'), ...jobs.filter((x) => x.status === 'running')] };
   } catch { return null; }
+}
+
+// V5-08: a background shell command is goal work. Attaches only to an existing, un-stopped goal (never activates one).
+// taskId = the host's background task id (PostToolUse launch ack); its <task-notification> ends it.
+export async function jobStart({ projectRoot, missionId, sessionKey, engine = null, taskId, toolUseId = '', command = '', now = Date.now() } = {}) {
+  try {
+    const tid = clean(taskId, 80);
+    if (!projectRoot || !missionId || !sessionKey || !tid) return { ok: false, reason: 'invalid' };
+    const g = goalStatus(projectRoot, missionId, sessionKey);
+    if (!g) return { ok: true, skipped: 'no-goal' };
+    if (g.stopped) return { ok: true, skipped: 'goal-stopped' };
+    if (g.jobs.some((x) => x.taskId === tid)) return { ok: true, duplicate: true, goalId: g.goalId };
+    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now } });
+    if (!ev.ok) return { ok: false, reason: ev.reason };
+    const j = await startJob({ projectRoot, missionId, jobId: `bash-${tid}`, kind: 'bash', key: tid, hostId: tid, blocks: clean(command, 80), owner: g.goalId });
+    return { ok: true, goalId: g.goalId, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
+export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed' } = {}) {
+  try {
+    const tid = clean(taskId, 80);
+    if (!projectRoot || !missionId || !sessionKey || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
+    const g = goalStatus(projectRoot, missionId, sessionKey);
+    const job = g?.jobs.find((x) => x.taskId === tid);
+    if (!job) return { ok: true, skipped: 'unknown-job' };
+    if (job.status !== 'running') return { ok: true, duplicate: true };
+    const outcome = job.stopRequested ? 'cancelled' : OUTCOME[status];
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: `goal.job.end:${tid}`, sessionKey, data: { goalId: g.goalId, taskId: tid, status } });
+    await endJob({ projectRoot, missionId, jobId: `bash-${tid}`, outcome, ref: tid });
+    return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
+// V5-02: a Sol call (advise/plan/final) is goal work. Best effort; attaches only to an existing goal of this session.
+export async function recordGoalWork({ projectRoot, sessionKey, work = {} } = {}) {
+  try {
+    const key = String(sessionKey || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+    if (!projectRoot || !key) return { ok: false, reason: 'invalid' };
+    const active = readActive(projectRoot);
+    const missionId = active?.sessions?.[key]?.missionId || active?.activeMissionId;
+    if (!missionId) return { ok: true, skipped: 'no-mission' };
+    const g = goalStatus(projectRoot, missionId, key);
+    if (!g) return { ok: true, skipped: 'no-goal' };
+    const counts = work.counts && typeof work.counts === 'object' ? Object.fromEntries(Object.entries(work.counts).slice(0, 8).map(([k, v]) => [clean(k, 20), Number(v) || 0])) : {};
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.work', dedupeKey: `goal.work:${clean(work.ref, 80) || `${work.kind}:${work.stage}:${Date.now()}:${Math.random()}`}`, sessionKey: key, data: { goalId: g.goalId, kind: clean(work.kind, 20) || 'work', stage: clean(work.stage, 30), outcome: clean(work.outcome, 40), counts } });
+    return { ok: Boolean(r.ok), goalId: g.goalId };
+  } catch { return { ok: false, reason: 'error' }; }
 }
 
 function originPrompt(projectRoot, missionId, sessionKey, events) {
@@ -70,17 +160,18 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
     let out = null;
     const r = await withMissionLock(projectRoot, missionId, async () => {
-      const events = readEvents(projectRoot, missionId);
-      let { goal } = fold(events, sessionKey);
+      const view = foldCached(projectRoot, missionId, sessionKey);
+      let { goal } = view;
       let activated = false;
       if (!goal) {
+        const events = readEvents(projectRoot, missionId);
         const promptId = originPrompt(projectRoot, missionId, sessionKey, events);
         const goalId = `G-${crypto.createHash('sha1').update(`${sessionKey}|${promptId}|${now}`).digest('hex').slice(0, 10)}`;
         const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${events.filter((e) => e.kind === 'goal.close' && e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now } }, { locked: true });
         if (!ev.ok) return { ok: false, reason: ev.reason };
         goal = { goalId, promptId }; activated = !ev.duplicate;
       }
-      const known = fold(events, sessionKey).dispatches;
+      const known = view.dispatches;
       const replay = known.some((x) => x.toolUseId === tid);
       const running = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS).length;
       const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}) };
