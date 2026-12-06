@@ -11,16 +11,38 @@ import { loadV2Records } from './storeV2Loader.js';
 import { POLICY_VERSION, eligible, resolveEffectiveScope } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
-import { normalize, tokenize } from './recordIndex.js';
 import { buildMemoryHit, rankHitsDetailed } from './memoryHit.js';
 import { loadMarkdownDocs, normalizeMemorySources, renderMarkdownDoc } from './recallEngine.js';
 import { loadTopicDocs, topicsRecallEnabled } from './topicPages.js';
+import { loadBm25Cache } from './bm25Cache.js';
 import { applyRecallLanes } from './recallLanes.js';
 import { resolveRecordFreshness } from './memoryFreshness.js';
 import { getHeadSha } from '../codeintel/freshness.js';
 import { emitRetrievalQuery, emitMemoryRetrieved } from './memoryEmit.js';
 import { withValidity } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 import { STALE_MARKER } from './recallEngine.js';
+
+// Legacy-lane tokenizer (v1 items); the v2/markdown lane uses recallEngine.js.
+const STOPWORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
+  'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
+  'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
+]);
+
+function normalize(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenize(text) {
+  return normalize(text)
+    .split(/\s+/)
+    .filter((token) => token && !STOPWORDS.has(token) && token.length > 1);
+}
+
 
 function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
   const normalized = [...new Set(
@@ -342,9 +364,13 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     // Source validity (3.5.3): anchored items whose file changed/vanished are
     // demoted and labelled. The CLI is the lazy-capture point for never-seen items.
     const anchored = await withValidity(projectRoot, [...records, ...markdownDocs], { capture: true });
+    // Persisted BM25 forward index (bm25Cache.js): same scores as a rebuild.
+    const bm25 = process.env.UKIT_MEMORY_BM25_CACHE === '0' ? null : await loadBm25Cache(projectRoot);
     const ranked = rankHitsDetailed(anchored.slice(0, records.length), {
       query, eligibleCtx, policy, scope, limit, now, extraDocs: anchored.slice(records.length),
+      statsOf: bm25?.statsOf,
     });
+    await bm25?.flush(new Set(anchored.map((doc) => doc.id)));
     // Optional vector / rerank lanes (3.5.5, off by default, CLI path only; an
     // empty BM25 result stays empty so abstention is untouched).
     const laned = await applyRecallLanes({
@@ -372,9 +398,14 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     ))
     .slice(0, limit)
     .map((entry) => buildSearchResult(entry.item, entry.score));
-  const markdownRanked = markdownDocs.length > 0
-    ? rankHitsDetailed([], { query, limit, now, extraDocs: markdownDocs }).hits
-    : [];
+  let markdownRanked = [];
+  if (markdownDocs.length > 0) {
+    const bm25 = process.env.UKIT_MEMORY_BM25_CACHE === '0' ? null : await loadBm25Cache(projectRoot);
+    markdownRanked = rankHitsDetailed([], {
+      query, limit, now, extraDocs: markdownDocs, statsOf: bm25?.statsOf,
+    }).hits;
+    await bm25?.flush(new Set(markdownDocs.map((doc) => doc.id)));
+  }
   const results = [...markdownRanked, ...legacyResults].slice(0, limit);
   emitQuery({ lane: 'legacy', indexed: false, candidateCount: inScope.length, results });
   return results;

@@ -223,6 +223,14 @@ export function docTokens(doc) {
   return tokenize(text.replace(EPISODE_LABEL_RE, ' '));
 }
 
+// Term frequencies + length of one document: the per-doc input BM25 needs.
+export function docTermStats(doc) {
+  const tokens = docTokens(doc);
+  const tf = new Map();
+  for (const token of tokens) tf.set(token, (tf.get(token) ?? 0) + 1);
+  return { tf, length: tokens.length };
+}
+
 // Source-validity marker shown next to an item whose anchored file changed or
 // vanished (set on docs as `validity` by memory-validity.mjs).
 export const STALE_MARKER = '[source changed since noted — verify]';
@@ -295,7 +303,7 @@ function idf(totalDocs, docFreq) {
 //   abstained }
 // `docs` is the ELIGIBLE set (IDF is computed over exactly this set);
 // `query` is a string or a pre-tokenized array. Never throws.
-export function rankDocs(docs, query, { limit = 10, twins = 'detail' } = {}) {
+export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = null } = {}) {
   const queryTokens = [...new Set(Array.isArray(query) ? query : tokenize(query, { camel: true }))];
   const empty = {
     ranked: [], candidateCount: 0, queryTokenCount: queryTokens.length, topScore: 0, abstained: true,
@@ -309,12 +317,12 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail' } = {}) {
   let totalLength = 0;
   for (const doc of docs) {
     if (doc == null) continue;
-    const tokens = docTokens(doc);
-    const tf = new Map();
-    for (const token of tokens) tf.set(token, (tf.get(token) ?? 0) + 1);
+    // `statsOf(doc) -> {tf: Map, length}` is an optional precomputed (persisted)
+    // forward index; it must equal docTermStats(doc) - results never change.
+    const { tf, length } = (typeof statsOf === 'function' && statsOf(doc)) || docTermStats(doc);
     for (const token of tf.keys()) docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
-    totalLength += tokens.length;
-    stats.push({ doc, tf, length: tokens.length });
+    totalLength += length;
+    stats.push({ doc, tf, length });
   }
   const total = stats.length;
   if (total === 0) return empty;
@@ -365,7 +373,9 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail' } = {}) {
   }
   // Ties break on the stable logical id, never on a timestamp (CTX-01): a re-saved
   // entry must not reorder the injected block and invalidate the prompt cache.
+  // Equal scores: a fresh doc precedes one whose anchored source changed/vanished.
   scored.sort((a, b) => b.score - a.score
+    || validityRank(a.doc) - validityRank(b.doc)
     || String(a.doc.id ?? '').localeCompare(String(b.doc.id ?? '')));
   const top = scored.length > 0 ? scored[0].score : 0;
   // Temporal lane (3.5.3): validity is one more fusion lane over the docs that

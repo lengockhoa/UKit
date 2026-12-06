@@ -166,9 +166,10 @@ export function rankHitsDetailed(records, {
   limit = 10,
   now,
   extraDocs = [],
+  statsOf = null,
 } = {}) {
   const docs = collectEligibleDocs(records, { eligibleCtx, policy, scope, now, extraDocs });
-  const result = rankDocs(docs, Array.isArray(queryTokens) ? queryTokens : query, { limit });
+  const result = rankDocs(docs, Array.isArray(queryTokens) ? queryTokens : query, { limit, statsOf });
   const hits = result.ranked.map((entry) => hitForDoc(entry.doc, entry.score));
   return {
     docs,
