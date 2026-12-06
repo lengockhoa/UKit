@@ -30,7 +30,7 @@
 //   drainEvents() -> pending events (used by persistGraph)
 import { classifyKind, classifyPrompt, isRestrictionReq } from './classify.mjs';
 import {
-  appendEvent, appendJsonlSync, missionDir, readEvents, readSnapshot, writeSnapshot,
+  appendEvents, appendJsonlSync, missionDir, readEvents, readSnapshot, writeSnapshot,
 } from './store.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -387,10 +387,9 @@ export async function loadGraph({ projectRoot, missionId } = {}) {
 export async function persistGraph(graph, { projectRoot, missionId } = {}) {
   try {
     let events = 0; let spooled = 0;
-    for (const ev of graph.drainEvents()) {
-      const r = await appendEvent(projectRoot, missionId, { kind: ev.kind, dedupeKey: ev.dedupeKey, data: ev.data });
-      if (r.ok && r.event) { events += 1; graph.state.lastSeq = Math.max(graph.state.lastSeq, r.event.seq); } else if (r.spooled) spooled += 1;
-    }
+    const r = await appendEvents(projectRoot, missionId, graph.drainEvents().map((ev) => ({ kind: ev.kind, dedupeKey: ev.dedupeKey, data: ev.data })));
+    for (const e of r.events) { events += 1; graph.state.lastSeq = Math.max(graph.state.lastSeq, e.seq); }
+    spooled += r.spooled || 0;
     const closed = graph.closedItems();
     const base = path.join(missionDir(projectRoot, missionId), 'graph-archive');
     for (const kind of ['reqs', 'tasks', 'acs']) {

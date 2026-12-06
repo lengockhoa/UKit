@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { recordPrompt } from './journal.mjs';
+import { readPromptText, recordPrompt } from './journal.mjs';
 import { loadGraph, persistGraph } from './graph.mjs';
 import { readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
@@ -80,7 +80,9 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop });
     if (!r?.ok || system) return '';
     const g = await loadGraph({ projectRoot, missionId: r.missionId });
-    g.applyPrompt(r.prompt);
+    // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
+    const whole = readPromptText(projectRoot, r.missionId, r.prompt);
+    g.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt);
     await persistGraph(g, { projectRoot, missionId: r.missionId });
     const findings = detectDrift(g, { checkpoint: latestCheckpoint(projectRoot, r.missionId) }).filter((f) => f.severity === 'warn');
     const sigFile = path.join(missionDir(projectRoot, r.missionId), 'drift-sig.txt');

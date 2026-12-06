@@ -102,15 +102,30 @@ describe('fixture: grounding in the user\'s own words', () => {
     expect(Buffer.byteLength(text)).toBeLessThan(16000);
   });
 
-  it('points the reviewer at the full text of a long master it had to clip', async () => {
+  it('carries a long master whole, including its tail requirement, and marks clipped later prompts', async () => {
     const tail = 'TAIL-REQUIREMENT final report in Vietnamese';
     await say(`MASTER ${'y'.repeat(40000)} ${tail}`);
+    await say(`STEER ${'z'.repeat(9000)} LATE-STEER-TAIL`);
+    await ask();
+    const input = calls()[0].input;
+    expect(input).toContain(tail);
+    expect(input).toMatch(/ORIGINAL @ [^\n]+ \(complete text, \d+ bytes\)/);
+    expect(input).not.toContain('LATE-STEER-TAIL');
+    expect(input).toMatch(/\[clipped: \d+ of \d+ bytes shown — the rest is not in your context/);
+  });
+
+  it('falls back to a visibly clipped original when the full text fails its integrity check', async () => {
+    const tail = 'TAIL-REQUIREMENT tampered';
+    await say(`MASTER ${'y'.repeat(40000)} ${tail}`);
+    const dir = path.join(tmp, '.ukit', 'storage', 'mission');
+    const mid = fs.readdirSync(dir).find((d) => fs.existsSync(path.join(dir, d, 'prompts')));
+    const f = path.join(dir, mid, 'prompts', fs.readdirSync(path.join(dir, mid, 'prompts'))[0]);
+    fs.writeFileSync(f, 'altered');
     await ask();
     const input = calls()[0].input;
     expect(input).not.toContain(tail);
-    const m = input.match(/\[full prompt \(\d+ bytes, sha256 [0-9a-f]{12}\): \.\/(\.ukit\/storage\/mission\/[^ ]+\/prompts\/P-\d+\.txt)/);
-    expect(m).not.toBeNull();
-    expect(fs.readFileSync(path.join(tmp, m[1]), 'utf8')).toContain(tail);
+    expect(input).not.toContain('altered');
+    expect(input).toMatch(/\[clipped: \d+ of \d+ bytes shown/);
   });
 
   it('no host session id (Codex capture / omp): never adopts even a lone journaled session (not attributable)', async () => {

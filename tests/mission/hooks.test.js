@@ -7,6 +7,7 @@ import { runHook } from '../../template_project/.claude/hooks/mission-capture.mj
 import { missionPreCompact, missionRestore } from '../../template_project/.claude/ukit/runtime/reinject-context.mjs';
 import { loadGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { listPrompts } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
+import { raw } from '../../template_project/.claude/ukit/runtime/mission/recall.mjs';
 import { latestCheckpoint } from '../../template_project/.claude/ukit/runtime/mission/checkpoint.mjs';
 import { missionRoot } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
@@ -24,6 +25,17 @@ describe('mission-capture UserPromptSubmit', () => {
     const g = await loadGraph(c);
     expect(Object.keys(g.state.reqs).length).toBeGreaterThan(0);
     expect(Object.keys(g.state.tasks).length).toBeGreaterThan(0);
+  });
+  it('extracts requirements from the whole of a long master, and recall returns its tail (V5-01)', async () => {
+    const c = await setup();
+    const filler = Array.from({ length: 700 }, (_, i) => `Context paragraph ${i} explains background only.`).join('\n');
+    await submit(c, `Build the importer.\n${filler}\nYou must write the final report in Vietnamese.`);
+    const [p] = listPrompts(c.projectRoot, c.missionId);
+    expect(p.truncated).toBe(true);
+    expect(p.text).not.toContain('final report in Vietnamese');
+    const g = await loadGraph(c);
+    expect(Object.values(g.state.reqs).some((r) => /final report in Vietnamese/.test(r.text))).toBe(true);
+    expect(raw(p.promptId, { projectRoot: c.projectRoot, missionId: c.missionId })).toContain('final report in Vietnamese');
   });
   it('system-origin prompts are journaled but not classified', async () => {
     const c = await setup();

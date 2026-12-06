@@ -202,6 +202,47 @@ export async function appendEvent(projectRoot, mid, input, { locked = false, dea
   } catch { return { ok: false, reason: 'error' }; }
 }
 
+// Batched appendEvent: one lock, one meta write, one fsync for many events (a long master yields thousands of
+// graph events; per-event lock+fsync took ~10 ms each and blew the hook deadline). Same ids/dedupe/seq semantics.
+export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600 } = {}) {
+  const list = (inputs || []).filter((i) => i && i.kind);
+  if (!list.length) return { ok: true, events: [], spooled: 0 };
+  try {
+    const r = await withMissionLock(projectRoot, mid, () => {
+      const dir = missionDir(projectRoot, mid);
+      const metaFile = path.join(dir, 'meta.json');
+      const meta = readJson(metaFile, { seq: 0, ring: [] });
+      const base = path.join(dir, 'events');
+      repairTornTail(base);
+      const ring = new Set(meta.ring); const events = []; const lines = [];
+      for (const input of list) {
+        const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
+        if (ring.has(id)) continue;
+        ring.add(id); meta.ring.push(id); meta.seq += 1;
+        const event = {
+          v: 1, seq: meta.seq, id, ts: Date.now(), hostTs: input.hostTs ?? null, missionId: mid,
+          sessionKey: input.sessionKey ?? null, engine: input.engine ?? null,
+          kind: input.kind, ref: input.ref ?? {}, data: input.data ?? {},
+        };
+        events.push(event); lines.push(JSON.stringify(event));
+      }
+      if (lines.length) {
+        fs.mkdirSync(dir, { recursive: true });
+        const live = `${base}.jsonl`;
+        try { if (fs.statSync(live).size >= SEGMENT_MAX_BYTES) rotate(base); } catch { /* absent */ }
+        const fd = fs.openSync(live, 'a');
+        try { fs.writeSync(fd, `${lines.join('\n')}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+        meta.ring = meta.ring.slice(-DEDUPE_RING);
+        writeJsonAtomic(metaFile, meta);
+      }
+      return events;
+    }, { deadlineMs });
+    if (r.ok) return { ok: true, events: r.value, spooled: 0 };
+    let spooled = 0; for (const input of list) if (spool(projectRoot, mid, input)) spooled += 1;
+    return { ok: false, events: [], spooled, reason: r.reason };
+  } catch { return { ok: false, events: [], spooled: 0, reason: 'error' }; }
+}
+
 export async function drainSpool(projectRoot, mid) {
   try {
     const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');

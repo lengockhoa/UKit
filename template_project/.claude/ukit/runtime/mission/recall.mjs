@@ -9,7 +9,7 @@
 import path from 'node:path';
 import { foldText } from './classify.mjs';
 import { loadGraph } from './graph.mjs';
-import { getPrompt, listPrompts } from './journal.mjs';
+import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { missionDir, readJsonFile, readJsonl, writeJsonAtomicFile } from './store.mjs';
 import { readMemoryItems } from './working.mjs';
 
@@ -27,7 +27,7 @@ async function collect(projectRoot, missionId, graph) {
   const docs = {};
   const add = (id, kind, text, extra = {}) => { if (id && text && !docs[id]) docs[id] = { kind, text: String(text), ...extra }; };
   const prompts = listPrompts(projectRoot, missionId);
-  for (const p of prompts) add(p.promptId, 'prompt', p.text, { origin: p.origin });
+  for (const p of prompts) add(p.promptId, 'prompt', p.truncated ? readPromptText(projectRoot, missionId, p).text : p.text, { origin: p.origin });
   for (const r of Object.values(g.state.reqs)) add(r.id, 'requirement', r.text, { status: r.status, promptId: r.promptId });
   for (const t of Object.values(g.state.tasks)) add(t.id, 'task', t.title, { status: t.status });
   for (const e of readJsonl(path.join(missionDir(projectRoot, missionId), 'graph-archive'))) {
@@ -128,5 +128,5 @@ export async function detail(id, { projectRoot, missionId } = {}) {
 }
 
 export function raw(promptId, { projectRoot, missionId } = {}) {
-  try { return getPrompt(projectRoot, missionId, promptId)?.text ?? null; } catch { return null; }
+  try { return readPromptText(projectRoot, missionId, promptId).text ?? null; } catch { return null; }
 }
