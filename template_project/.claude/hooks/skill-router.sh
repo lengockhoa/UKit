@@ -729,6 +729,18 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // playbook silently vanishing. Prompt turns only; fail-open.
   async function writePlaybookLines(summary) {
     try {
+      // V5-06: record the injected playbook id on the mission and surface the previous turn's Reply-contract note.
+      const missionHooks = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'mission', 'hooks.mjs');
+      if (await pathExists(missionHooks)) {
+        const note = await (await import(pathToFileURL(missionHooks).href)).playbookStep({
+          projectRoot, payload, playbookId: summary?.playbookId || null, playbookFile: summary?.playbookFile || null,
+        });
+        if (note) process.stdout.write(`[ukit-skill-router] ${note}\n`);
+      }
+    } catch {
+      // advisory — never break routing
+    }
+    try {
       if (summary?.playbookId && summary.playbookFile) {
         const registry = await loadPlaybookRegistry();
         const body = typeof registry?.readPlaybookBody === 'function'

@@ -668,8 +668,13 @@ export async function readPlaybookBody(filePath, { maxChars = PLAYBOOK_BODY_MAX_
   if (body === '') return null;
   if (body.length <= maxChars) return body;
   // Cut on a code-point boundary (never split a surrogate pair).
-  const cut = Array.from(body.slice(0, maxChars + 1)).slice(0, -1).join('').slice(0, maxChars);
-  return `${cut.trimEnd()}\n[…truncated — full text: ${filePath}]`;
+  // V5-06: the Reply contract is what the turn's reply is checked against, so it survives the cut.
+  const replyAt = body.search(/^Reply:/m);
+  const reply = replyAt >= 0 ? body.slice(replyAt).split(/\n[ \t]*\n|\nAsk the human\b/)[0].trim() : '';
+  const tail = reply && replyAt > maxChars - reply.length - 1 && reply.length < maxChars / 2 ? `\n${reply}` : '';
+  const room = maxChars - tail.length;
+  const cut = Array.from(body.slice(0, room + 1)).slice(0, -1).join('').slice(0, room);
+  return `${cut.trimEnd()}\n[…truncated — full text: ${filePath}]${tail}`;
 }
 
 function findRegistryRecord(records, playbookId) {

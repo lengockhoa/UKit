@@ -3,6 +3,7 @@
 // PostToolUse todo mirror) and runtime/reinject-context.mjs (PreCompact checkpoint, SessionStart restore).
 //   captureStep({projectRoot,payload,config?}) -> Promise<string>   drift line ('' when none/unchanged); NEVER prompt text
 //   todoMirrorStep({projectRoot,payload}) -> Promise<{ok,changed}>  TodoWrite/TaskCreate/TaskUpdate -> graph task status
+//   playbookStep({projectRoot,payload,playbookId,playbookFile}) -> Promise<string>  V5-06: check previous turn's Reply contract, then record this turn's playbook
 //   preCompactStep({projectRoot,payload}) -> Promise<string>        <=600-char note for the PreCompact summary instructions
 //   sessionRestoreStep({projectRoot,payload,rescue}) -> Promise<string>  mission restore + rescue bundle, <=6000 chars total
 // Lock rule: recordPrompt/persistGraph/appendEvent lock internally, so they are NOT wrapped; checkpoint/restore/metrics
@@ -14,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readPromptText, recordPrompt } from './journal.mjs';
 import { loadGraph, persistGraph } from './graph.mjs';
-import { readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
+import { appendEvent, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
@@ -23,6 +24,8 @@ import { keepsOwnerStop } from './plan.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
+import { addEvidence } from './plan.mjs';
+import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
 import { bindDelivery, getNormalized, languageInstruction } from './language.mjs';
 
 export const COMBINED_RESTORE_CAP = 6000;
@@ -97,6 +100,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
     const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop });
     if (!r?.ok || system) return '';
+    const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
     if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey });
     if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
     const g = await loadGraph({ projectRoot, missionId: r.missionId });
@@ -117,7 +121,59 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
       const b = bindDelivery({ projectRoot, missionId: r.missionId, config: config ?? readConfig(projectRoot) });
       lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery });
     } catch { /* advisory */ }
-    return [driftLine, lang].filter(Boolean).join('\n');
+    return [playbookNote, driftLine, lang].filter(Boolean).join('\n');
+  } catch { return ''; }
+}
+
+// V5-06: playbook Reply contracts as advisory evidence. The router records the injected playbook id on the mission
+// (playbook-active.json + a playbook.injected event); the NEXT prompt compares the previous turn's final assistant
+// reply with that playbook's Reply contract, records missing sections as `playbook-reply` evidence, and returns a short
+// note. Never blocks a turn (no Stop gate); whichever hook runs first (router or capture) does the check once.
+const activeFile = (projectRoot, mid) => path.join(missionDir(projectRoot, mid), 'playbook-active.json');
+function readActiveFile(projectRoot, mid) {
+  try { return JSON.parse(fs.readFileSync(activeFile(projectRoot, mid), 'utf8')); } catch { return null; }
+}
+function writeActiveFile(projectRoot, mid, obj) {
+  try { fs.mkdirSync(missionDir(projectRoot, mid), { recursive: true }); fs.writeFileSync(activeFile(projectRoot, mid), JSON.stringify(obj)); } catch { /* best effort */ }
+}
+
+async function checkPendingPlaybook({ projectRoot, missionId, payload }) {
+  const act = readActiveFile(projectRoot, missionId);
+  if (!act?.id || act.checked) return '';
+  writeActiveFile(projectRoot, missionId, { ...act, checked: true });
+  const tp = payload?.transcript_path ?? payload?.transcriptPath;
+  const reply = typeof tp === 'string' && tp ? lastAssistantText(tp) : '';
+  if (!reply || !act.file) return '';
+  let raw;
+  try { raw = fs.readFileSync(act.file, 'utf8'); } catch { return ''; }
+  const verdict = checkReply(parseReplyContract(raw), reply);
+  if (!verdict.checked) return '';
+  await addEvidence({
+    projectRoot, missionId, kind: 'playbook-reply', ref: act.id, ok: verdict.ok,
+    summary: verdict.ok ? 'Reply contract sections present' : `missing: ${verdict.missing.join('; ')}`,
+  });
+  if (verdict.ok) return '';
+  return clip(`[playbook] ${act.id} Reply contract: last reply lacked ${verdict.missing.slice(0, 3).join('; ')}${verdict.missing.length > 3 ? ` (+${verdict.missing.length - 3} more)` : ''} — include it or say n/a.`, 240);
+}
+
+export async function playbookStep({ projectRoot, payload, playbookId = null, playbookFile = null, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
+    const sessionKey = sessionKeyOf(payload);
+    const missionId = existingMissionId(projectRoot, sessionKey) || ensureMission({ projectRoot, sessionKey })?.missionId;
+    if (!missionId) return '';
+    const note = await checkPendingPlaybook({ projectRoot, missionId, payload });
+    if (playbookId && !playbookFile) { // continuation turn: body not re-injected; keep the playbook and re-arm its check
+      const cur = readActiveFile(projectRoot, missionId);
+      if (cur?.id === playbookId) writeActiveFile(projectRoot, missionId, { ...cur, checked: false });
+      return note;
+    }
+    const prev = readActiveFile(projectRoot, missionId);
+    writeActiveFile(projectRoot, missionId, playbookId ? { id: String(playbookId), file: playbookFile || null, ts: Date.now(), checked: false } : { id: null, ts: Date.now(), checked: true });
+    if (playbookId && prev?.id !== playbookId) {
+      await appendEvent(projectRoot, missionId, { kind: 'playbook.injected', dedupeKey: `playbook:${Date.now()}:${playbookId}`, data: { playbookId: clip(playbookId, 60) } });
+    }
+    return note;
   } catch { return ''; }
 }
 
