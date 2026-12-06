@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { pathExists, readJsonIfExists } from './fileOps.js';
 import { buildRuntimePaths } from './runtimePaths.js';
-import { loadRuntimeConfig } from './runtimeConfig.js';
+import { loadRuntimeConfig, resolveDirector } from './runtimeConfig.js';
 import { summarizeOutputHistory } from './output/index.js';
 import { buildPromptCacheStats } from './token/index.js';
 import { countMemoryItems } from './memory/store.js';
@@ -207,6 +207,7 @@ export async function buildStatusReport(projectRoot) {
       (entry) => `${entry.profile} ${entry.entryCount} / ${entry.savingsLabel}`,
     ),
     defaultModel: config.router.defaultModel,
+    director: resolveDirector(config),
     projectImportant,
   };
 }
@@ -257,5 +258,6 @@ export function formatStatusReport(report) {
     `${padLabel('Output comp.')} ${report.outputCompression}`,
     `${padLabel('Output lanes')} ${report.outputLanes}`,
     `${padLabel('Model')} ${report.defaultModel}`,
+    ...(report.director ? [`${padLabel('Director')} ${report.director.engine} / model ${report.director.model ?? 'host default'}`] : []),
   ];
 }

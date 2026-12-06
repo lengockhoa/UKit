@@ -204,6 +204,7 @@ describe('runStatus', () => {
     expect(combined).toContain('Output comp.:   3 entries / 47% avg / 1 recovery');
     expect(combined).toContain('Output lanes:   search 1 / 50% avg; paths 1 / 50% avg; git 1 / 40% avg');
     expect(combined).toContain('Model:          claude-sonnet-5');
+    expect(combined).toContain('Director:       claude-code / model host default');
   });
 
   it('ignores corrupt cache JSON and names each corrupt file in a warning', async () => {
