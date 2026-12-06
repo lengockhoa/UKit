@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { loadManifest } from '../manifest/loadManifest.js';
 import { detectStack } from '../stack/detectStack.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
@@ -24,6 +25,9 @@ import { buildUserPaths } from './userPaths.js';
 import { installCodexAdvisor } from './codexAdvisor.js';
 import { refreshUserPlaybooks } from './userPlaybookRefresh.js';
 import { installNativePrebuild } from '../native/prebuilds.js';
+
+const OVERWRITE_STRATEGIES = new Set(['overwrite_with_backup', 'merge_env_overwrite_with_backup']);
+const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
@@ -206,7 +210,7 @@ export async function pruneObsoleteManagedPaths({
   managedLinkRelativePaths = [],
   backupRoot,
 }) {
-  const prune = { removed: 0, paths: [] };
+  const prune = { removed: 0, paths: [], keptModified: [] };
   if (installMetaData?.tool !== 'ukit') {
     return prune;
   }
@@ -263,6 +267,24 @@ export async function pruneObsoleteManagedPaths({
         `[UKit] Warning: skipping obsolete path ${absolutePath} — exists as a real directory (possible user content). Remove it manually if intended.`,
       );
       continue;
+    }
+
+    // M5-S2: delete only content UKit itself wrote. Hash differs or none recorded => keep + report.
+    if (!stat.isSymbolicLink()) {
+      const recordedHash = typeof entry === 'object' ? entry?.h : undefined;
+      let unmodified = false;
+      if (typeof recordedHash === 'string' && stat.isFile()) {
+        try {
+          unmodified = sha256Hex(await fs.readFile(absolutePath)) === recordedHash;
+        } catch { unmodified = false; }
+      }
+      if (!unmodified) {
+        prune.keptModified.push(relativePath);
+        console.warn(
+          `[UKit] Note: kept obsolete path ${relativePath} — ${typeof recordedHash === 'string' ? 'it was modified since UKit wrote it' : 'no recorded content hash to prove it is unmodified'}. Delete it manually if intended.`,
+        );
+        continue;
+      }
     }
 
     // C92-C-02: this is the only deletion lane for .claude/skills/** — every
@@ -665,6 +687,18 @@ export async function runInstallPipeline({
         .filter((e) => e.managedHash && ['create', 'update', 'unchanged'].includes(e.action))
         .map((e) => [path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/'), e.managedHash]),
     );
+    // M5-S1: overwrite-strategy files carry no template hash; record the sha256 of the bytes
+    // actually on disk after apply so a later prune/uninstall can prove the file is unmodified.
+    const writtenTargets = new Set(writes.map((w) => w.targetPath));
+    for (const e of diffResults) {
+      if (e.type === 'link' || !OVERWRITE_STRATEGIES.has(e.mergeStrategy) || e.managedHash) continue;
+      if (!['create', 'update', 'unchanged'].includes(e.action)) continue;
+      if (e.action !== 'unchanged' && !writtenTargets.has(e.targetPath)) continue;
+      try {
+        const bytes = await fs.readFile(e.targetPath);
+        managedHashes[path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')] = sha256Hex(bytes);
+      } catch { /* unreadable: leave unrecorded (prune keeps it) */ }
+    }
     // Per-section template hashes for managed templates (recorded after apply succeeded;
     // a conflict/skipped entry has none).
     const managedSections = Object.fromEntries(

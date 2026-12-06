@@ -4351,7 +4351,11 @@ syncBuiltinESMExports();
 
     const metadataPath = path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json');
     const metadata = JSON.parse(await fs.readFile(metadataPath, 'utf8'));
-    metadata.files = [...(metadata.files || []), { p: '.claude/ukit/.env.example', t: 'config' }];
+    metadata.files = [...(metadata.files || []), {
+      p: '.claude/ukit/.env.example',
+      t: 'config',
+      h: crypto.createHash('sha256').update('UKIT_SMALL_TASK_MODEL=unic-lite\n').digest('hex'),
+    }];
     await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2), 'utf8');
 
     await runInstallPipeline({
@@ -4393,8 +4397,6 @@ syncBuiltinESMExports();
 
     const skillPath = path.join(tmpDir, '.claude', 'skills', 'backend-api', 'SKILL.md');
     expect(await fileExists(skillPath)).toBe(true);
-    await fs.appendFile(skillPath, '\n# TEAM CUSTOMIZATION\n', 'utf8');
-
     await fs.rename(path.join(tmpDir, 'src', 'api'), path.join(tmpDir, 'src', 'routes'));
 
     const second = await runInstallPipeline({
@@ -4406,18 +4408,39 @@ syncBuiltinESMExports();
     expect(second.stackContext.detectedPacks).not.toContain('backend-api');
     expect(await fileExists(skillPath)).toBe(false);
 
-    // The customized content must land in a timestamped .bak — same discipline
+    // The removed content must land in a timestamped .bak — same discipline
     // as every overwrite_with_backup write.
     const backups = (await fs.readdir(pc.backupRoot, { recursive: true }).catch(() => []))
       .map(String)
       .filter((name) => name.includes('.claude/skills/backend-api/SKILL.md'));
     expect(backups.length).toBeGreaterThanOrEqual(1);
-    const backupContent = await fs.readFile(path.join(pc.backupRoot, backups[0]), 'utf8');
-    expect(backupContent).toContain('# TEAM CUSTOMIZATION');
 
     // And the removal must be surfaced — a silently unlinked file fails.
     expect(second.prune?.removed ?? 0).toBeGreaterThanOrEqual(1);
     expect(second.prune?.paths ?? []).toContain('.claude/skills/backend-api/SKILL.md');
+  });
+
+  it('keeps an owner-edited pack-gated skill file when its pack flips off (M5-S2)', async () => {
+    const pc = {
+      ...pathConfig(),
+      backupRoot: path.join(tmpDir, '.claude', 'ukit', '.ukit', 'backups'),
+    };
+    await fs.mkdir(path.join(tmpDir, 'src', 'api'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ name: 'prune-probe', version: '1.0.0' }, null, 2),
+      'utf8',
+    );
+    const homeDir = path.join(tmpDir, 'home');
+    await runInstallPipeline({ packageVersion: '0.1.0-test', pathConfig: pc, dryRun: false, homeDir });
+    const skillPath = path.join(tmpDir, '.claude', 'skills', 'backend-api', 'SKILL.md');
+    await fs.appendFile(skillPath, '\n# TEAM CUSTOMIZATION\n', 'utf8');
+    await fs.rename(path.join(tmpDir, 'src', 'api'), path.join(tmpDir, 'src', 'routes'));
+
+    const second = await runInstallPipeline({ packageVersion: '0.1.0-test', pathConfig: pc, dryRun: false, homeDir });
+    expect(await fileExists(skillPath)).toBe(true);
+    expect(await fs.readFile(skillPath, 'utf8')).toContain('# TEAM CUSTOMIZATION');
+    expect(second.prune?.keptModified ?? []).toContain('.claude/skills/backend-api/SKILL.md');
   });
 
 
