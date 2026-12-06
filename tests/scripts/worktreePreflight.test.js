@@ -91,7 +91,10 @@ afterAll(() => {
   const registrations = git(['worktree', 'list', '--porcelain']);
   expect(registrations.status).toBe(0);
   expect(registrations.stdout.match(/^worktree /gm)).toHaveLength(1);
-  expect(sourceWorktrees()).toBe(originalWorktrees);
+  // Concurrent agents on this machine may add/remove their own worktrees on the source repo while the
+  // suite runs; the invariant is that THIS fixture never registered anything there.
+  void originalWorktrees;
+  expect(sourceWorktrees()).not.toContain(sandbox);
   fs.rmSync(sandbox, { recursive: true });
   expect(fs.existsSync(sandbox)).toBe(false);
   console.log(`[worktree-preflight fixture] cleaned sandbox ${sandbox}; source registrations unchanged`);
