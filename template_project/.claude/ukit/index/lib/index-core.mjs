@@ -4338,6 +4338,19 @@ function scorePathQuery(pathQuery, filePath) {
   return null;
 }
 
+const stemTokenCache = new Map();
+function basenameStemTokens(filePath) {
+  let tokens = stemTokenCache.get(filePath);
+  if (!tokens) {
+    tokens = buildTextSearchDescriptor(
+      filePath.slice(filePath.lastIndexOf('/') + 1).replace(/\.[a-z0-9]+$/i, ''),
+    ).tokens;
+    if (stemTokenCache.size > 20000) stemTokenCache.clear();
+    stemTokenCache.set(filePath, tokens);
+  }
+  return tokens;
+}
+
 function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, searchDescriptor, tokenWeights = null }) {
   let score = 0;
   const reasons = [];
@@ -4365,6 +4378,15 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
       score += weightOf(token);
       reasons.push(`path_contains:${token}`);
     }
+  }
+
+  // Full basename coverage: every token of the file's own name stem is in the
+  // query (sensitivePath.js <- "sensitive ... path"). Needs >= 2 stem tokens so a
+  // single common word cannot trigger it.
+  const stemTokens = queryDescriptor.tokens.size >= 2 ? basenameStemTokens(filePath) : null;
+  if (stemTokens && stemTokens.size >= 2 && [...stemTokens].every((token) => queryDescriptor.tokens.has(token))) {
+    score += 1;
+    reasons.push('basename_covered');
   }
 
   const symbolHits = [];
