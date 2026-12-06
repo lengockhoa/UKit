@@ -309,16 +309,20 @@ describe('through the real chain runner', () => {
     expect(fs.existsSync(path.join(root, 'after-ran'))).toBe(false);
   });
 
-  it('a context-only UserPromptSubmit document still owns stdout (HEAD behaviour)', () => {
+  it('a context-only UserPromptSubmit document is advisory: later steps run and their text merges (v5)', () => {
     install();
-    const ctx = '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"router ctx"}}';
+    const ctx = '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"capture ctx"}}';
+    write('.claude/hooks/router.sh', `#!/bin/bash\ncat >/dev/null\necho '[ukit-skill-router] Route: task=x'\n`);
     write('.claude/hooks/ups.sh', `#!/bin/bash\ncat >/dev/null\necho '${ctx}'\n`);
     write('.claude/hooks/after.sh', `#!/bin/bash\ncat >/dev/null\ntouch "${root}/after-ran"\n`);
-    for (const f of ['ups.sh', 'after.sh']) fs.chmodSync(path.join(root, '.claude/hooks', f), 0o755);
-    const res = chain([`${root}/.claude/hooks/ups.sh:8`, `${root}/.claude/hooks/after.sh:8`], { ...payload('src/a.js'), hook_event_name: 'UserPromptSubmit' });
+    for (const f of ['router.sh', 'ups.sh', 'after.sh']) fs.chmodSync(path.join(root, '.claude/hooks', f), 0o755);
+    const res = chain([`${root}/.claude/hooks/router.sh:8`, `${root}/.claude/hooks/ups.sh:8`, `${root}/.claude/hooks/after.sh:8`], { ...payload('src/a.js'), hook_event_name: 'UserPromptSubmit' });
     expect(res.status).toBe(0);
-    expect(res.stdout).toBe(`${ctx}\n`);
-    expect(fs.existsSync(path.join(root, 'after-ran'))).toBe(false);
+    const out = JSON.parse(res.stdout).hookSpecificOutput;
+    expect(out.hookEventName).toBe('UserPromptSubmit');
+    expect(out.additionalContext).toContain('[ukit-skill-router] Route: task=x');
+    expect(out.additionalContext).toContain('capture ctx');
+    expect(fs.existsSync(path.join(root, 'after-ran'))).toBe(true);
   });
 
   it('a truncated child carrying the marker is not a decision (fail-closed gate skipped)', () => {
