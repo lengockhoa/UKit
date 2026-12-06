@@ -74,8 +74,15 @@ export async function installNativePrebuild({ packageRoot, projectRoot, platform
   try {
     const toggle = String(env?.UKIT_NATIVE ?? '').trim().toLowerCase();
     if (['0', 'off', 'false'].includes(toggle)) return skip('disabled');
+    if (typeof packageRoot !== 'string' || !packageRoot.trim()) return skip('package-root-missing', null, 'packageRoot was not provided');
+    if (typeof projectRoot !== 'string' || !projectRoot.trim()) return skip('project-root-missing', null, 'projectRoot was not provided');
     const key = prebuildKeyFor({ platform, arch, libc });
     if (!key) return skip('unsupported-platform');
+    try {
+      if (!(await fs.stat(packageRoot)).isDirectory()) return skip('package-root-invalid', key, `packageRoot is not a directory: ${packageRoot}`);
+    } catch {
+      return skip('package-root-invalid', key, `packageRoot does not exist: ${packageRoot}`);
+    }
     const root = path.join(packageRoot, PREBUILDS_DIR);
     const index = await readJson(path.join(root, PREBUILDS_MANIFEST));
     const record = index?.targets?.[key];

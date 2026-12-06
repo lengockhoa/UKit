@@ -617,7 +617,7 @@ export async function runInstallPipeline({
       projectRoot: pathConfig.projectRoot,
     });
     if (nativePrebuild.status === 'skipped') {
-      console.log(`[UKit] native backend: skipped (${nativePrebuild.reason}${nativePrebuild.key ? `, ${nativePrebuild.key}` : ''}); JavaScript fallback in use.`);
+      console.log(`[UKit] native backend: skipped (${nativePrebuild.reason}${nativePrebuild.key ? `, ${nativePrebuild.key}` : ''}${nativePrebuild.detail ? `: ${nativePrebuild.detail}` : ''}); JavaScript fallback in use.`);
     } else {
       for (const file of nativePrebuild.files) {
         trackedManagedRelativePaths.add(normalizeRelativePath(path.relative(pathConfig.projectRoot, file)));

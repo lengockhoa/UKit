@@ -107,6 +107,22 @@ describe('installNativePrebuild', () => {
     expect((await installNativePrebuild({ packageRoot: mk(), projectRoot: project, platform: 'linux', arch: 'x64', libc: 'gnu' })).reason).toBe('prebuild-missing');
   });
 
+  it('missing or invalid packageRoot => specific reason code with an English detail', async () => {
+    const project = mk();
+    const missing = await installNativePrebuild({ projectRoot: project, platform: 'darwin', arch: 'arm64' });
+    expect(missing).toMatchObject({ status: 'skipped', reason: 'package-root-missing' });
+    expect(missing.detail).toMatch(/packageRoot was not provided/);
+    const gone = await installNativePrebuild({ packageRoot: path.join(mk(), 'nope'), projectRoot: project, platform: 'darwin', arch: 'arm64' });
+    expect(gone).toMatchObject({ status: 'skipped', reason: 'package-root-invalid', key: 'darwin-arm64' });
+    expect(gone.detail).toMatch(/does not exist/);
+    const file = path.join(mk(), 'f.txt');
+    fs.writeFileSync(file, 'x');
+    const notDir = await installNativePrebuild({ packageRoot: file, projectRoot: project, platform: 'darwin', arch: 'arm64' });
+    expect(notDir).toMatchObject({ reason: 'package-root-invalid' });
+    expect(notDir.detail).toMatch(/not a directory/);
+    expect(fs.existsSync(path.join(project, '.claude'))).toBe(false);
+  });
+
   it('checksum mismatch in the package => skipped, nothing copied', async () => {
     const pkg = fakePackage(['linux-x64-gnu'], { tamper: 'linux-x64-gnu' });
     const project = mk();
@@ -146,5 +162,19 @@ describe('loader fallback with installed artifacts', () => {
   });
   it('nothing installed => not-installed', () => {
     expect(resolveNativeBackend({ env: {}, nativeDir: path.join(mk(), 'native') })).toMatchObject({ ok: false, reason: 'not-installed' });
+  });
+});
+
+describe('shipped prebuilds parity', () => {
+  const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'prebuilds', 'manifest.json'), 'utf8'));
+  it('manifest lists all targets and its version equals package.json', () => {
+    expect(Object.keys(manifest.targets).sort()).toEqual(NATIVE_TARGETS.map((t) => t.key).sort());
+    expect(manifest.version).toBe(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version);
+  });
+  it.each(NATIVE_TARGETS.map((t) => [t.key, t]))('%s artifact hash and size match the manifest', (key, t) => {
+    const bin = fs.readFileSync(path.join(root, 'prebuilds', key, t.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native'));
+    expect(sha(bin)).toBe(manifest.targets[key].sha256);
+    expect(bin.length).toBe(manifest.targets[key].size);
   });
 });
