@@ -13,7 +13,11 @@ export async function runHook(ctx = {}) {
   let timer;
   try {
     // Cheap path: the PostToolUse(Bash) step acts only on a background launch; everything else bails before any import.
-    if (ctx.payload?.tool_name === 'Bash' && !(ctx.payload.hook_event_name === 'PostToolUse' && ctx.payload.tool_input?.run_in_background === true)) return NONE;
+    if (ctx.payload?.tool_name === 'Bash') {
+      const p = ctx.payload;
+      const a = [p.tool_response, p.tool_output, p.tool_result].some((r) => (r?.async || r?.details?.async)?.jobId); // omp background shape
+      if (!(['PostToolUse', 'PostToolUseFailure'].includes(p.hook_event_name) && (p.tool_input?.run_in_background === true || a))) return NONE;
+    }
     const projectRoot = ctx.projectRoot || process.cwd();
     const payload = ctx.payload && typeof ctx.payload === 'object' ? ctx.payload : {};
     const deadlineMs = Number(ctx.deadlineMs || process.env.HOOK_DEADLINE_MS) || 2000;

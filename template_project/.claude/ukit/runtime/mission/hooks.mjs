@@ -347,17 +347,44 @@ function backgroundTaskId(r) {
   }
   return typeof r === 'string' ? /^\s*Command running in background with ID: ([A-Za-z0-9_-]+)/.exec(r)?.[1] || null : null;
 }
+// omp: the Bash tool result carries `details.async = {state, jobId}` (live omp 18.12.6 evidence: state 'running' on the
+// launch ack, jobId `bg_N`; execution-ledger.mjs reads the same shape). INFERRED, not observed: a later tool result for
+// the same jobId with a terminal state (completed|failed|cancelled...) is the end signal. Anything else is ignored.
+const OMP_END = { completed: 'completed', done: 'completed', success: 'completed', failed: 'failed', error: 'failed', cancelled: 'killed', canceled: 'killed', killed: 'killed', aborted: 'killed', timeout: 'failed' };
+export function ompAsyncInfo(payload) {
+  for (const r of [payload?.tool_response, payload?.tool_output, payload?.tool_result]) {
+    for (const a of [r?.async, r?.details?.async]) {
+      if (a && typeof a === 'object' && typeof a.jobId === 'string' && a.jobId && typeof a.state === 'string') return { jobId: a.jobId, state: a.state.toLowerCase() };
+    }
+  }
+  return null;
+}
+export function isBackgroundBashResult(payload) {
+  if (payload?.tool_name !== 'Bash') return false;
+  const a = ompAsyncInfo(payload);
+  // omp reports a failed/cancelled background job as PostToolUseFailure: only its terminal async state counts.
+  if (payload.hook_event_name === 'PostToolUseFailure') return Boolean(a && OMP_END[a.state]);
+  if (payload.hook_event_name !== 'PostToolUse') return false;
+  if (payload.tool_input?.run_in_background === true) return true;
+  return Boolean(a && (a.state === 'running' || OMP_END[a.state]));
+}
 export async function bashJobStep({ projectRoot, payload, config } = {}) {
   try {
-    if (payload?.tool_name !== 'Bash' || payload?.hook_event_name !== 'PostToolUse' || payload?.tool_input?.run_in_background !== true) return { ok: true, skipped: true };
+    if (!isBackgroundBashResult(payload)) return { ok: true, skipped: true };
     if (!missionEnabled(config ?? readConfig(projectRoot))) return { ok: true, skipped: true };
-    const taskId = backgroundTaskId(payload.tool_response ?? payload.tool_result);
-    if (!taskId) return { ok: true, skipped: 'no-task-id' };
+    const omp = ompAsyncInfo(payload);
     const sessionKey = sessionKeyOf(payload);
+    if (omp && OMP_END[omp.state]) {
+      const missionId = existingMissionId(projectRoot, sessionKey);
+      if (!missionId) return { ok: true, skipped: 'no-mission' };
+      return await jobEnd({ projectRoot, missionId, sessionKey, taskId: omp.jobId, status: OMP_END[omp.state] });
+    }
+    const taskId = (omp?.state === 'running' ? omp.jobId : null) || backgroundTaskId(payload.tool_response ?? payload.tool_result);
+    if (!taskId) return { ok: true, skipped: 'no-task-id' };
     const missionId = existingMissionId(projectRoot, sessionKey);
     if (!missionId) return { ok: true, skipped: 'no-mission' };
     const engine = ['omp', 'codex'].includes(payload.ukit_harness) ? payload.ukit_harness : 'claude';
-    return await jobStart({ projectRoot, missionId, sessionKey, engine, taskId, toolUseId: payload.tool_use_id || payload.toolUseId || '', command: payload.tool_input.command || '' });
+    return await jobStart({ projectRoot, missionId, sessionKey, engine, taskId, toolUseId: payload.tool_use_id || payload.toolUseId || '', command: payload.tool_input?.command || '' });
   } catch { return { ok: false }; }
 }
 
