@@ -22,6 +22,7 @@ function routeContract(prompt) {
     fs.mkdirSync(path.join(tmp, '.claude', 'ukit', 'index'), { recursive: true });
     fs.copyFileSync(CATALOG, path.join(tmp, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
     fs.copyFileSync(path.join(path.dirname(CATALOG), 'lane-signals.mjs'), path.join(tmp, '.claude', 'ukit', 'index', 'lane-signals.mjs'));
+    fs.copyFileSync(path.join(path.dirname(CATALOG), 'publication-intent.mjs'), path.join(tmp, '.claude', 'ukit', 'index', 'publication-intent.mjs'));
     execFileSync(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp }, input: JSON.stringify({ session_id: 's', prompt }), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
     const state = JSON.parse(fs.readFileSync(path.join(tmp, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
     return state.routeSummary?.executionContract || {};

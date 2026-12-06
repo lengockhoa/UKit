@@ -27,6 +27,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(tmp, '.claude', 'ukit', 'index'), { recursive: true });
   fs.copyFileSync(CATALOG, path.join(tmp, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
   fs.copyFileSync(path.join(path.dirname(CATALOG), 'lane-signals.mjs'), path.join(tmp, '.claude', 'ukit', 'index', 'lane-signals.mjs'));
+  fs.copyFileSync(path.join(path.dirname(CATALOG), 'publication-intent.mjs'), path.join(tmp, '.claude', 'ukit', 'index', 'publication-intent.mjs'));
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
