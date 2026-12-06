@@ -1,6 +1,6 @@
 # v4 native prebuilds (rc track, not stable v4)
 
-Status: packaging, install and CI workflow are in place. `darwin-arm64` and the four linux targets are built and qualified locally (see Qualification). `darwin-x64`, `win32-x64` and `win32-arm64` come from the manual `native-prebuilds` workflow, which has not run yet. Until `prebuilds/` holds a target, hosts on that target use the JavaScript backend.
+Status: packaging, install and CI workflow are in place. All eight targets ship in `prebuilds/` (see Qualification for what each was tested with). `darwin-arm64` and the four linux targets were built locally; `darwin-x64`, `win32-x64` and `win32-arm64` come from the manual `native-prebuilds` workflow (run 47597807615, 2026-12-06). A host whose binary is missing or fails the handshake uses the JavaScript backend.
 
 ## Constraints
 End users never install Rust or compile. No daemon. The algorithm lives only in `native/crates/ukit-core`; the CLI binary is a thin stdin/stdout transport. `native/target` and project data are never shipped. Install never deletes `.claude/.omp/.codex/.ukit` trees.
@@ -9,7 +9,7 @@ End users never install Rust or compile. No daemon. The algorithm lives only in 
 | key | triple | notes |
 |---|---|---|
 | darwin-arm64 | aarch64-apple-darwin | built locally |
-| darwin-x64 | x86_64-apple-darwin | CI, cross-built on macos-14 |
+| darwin-x64 | x86_64-apple-darwin | CI, cross-built on macos-15 |
 | linux-x64-gnu | x86_64-unknown-linux-gnu | local Docker build, glibc 2.30 floor; qualified |
 | linux-arm64-gnu | aarch64-unknown-linux-gnu | local Docker build, glibc 2.30 floor; qualified |
 | linux-x64-musl | x86_64-unknown-linux-musl | local Docker build (static musl); qualified |
@@ -57,5 +57,7 @@ The handshake lists `capabilities`; protocol stays v1 and a capability is only u
 ## Qualification
 Linux binaries (2026-12-06) were built with `cargo build --release --locked` in `rust:1-bullseye` (gnu, highest symbol GLIBC_2.30) and `rust:1-alpine` (musl). Each was run through `tests/native` (hash/grep/strip/adoption parity against the JS reference, 59 passed, 1 skipped) inside `node:22-bookworm-slim` (glibc 2.36) or `node:22-alpine`, on arm64 natively and x64 under emulation (OrbStack). Hosts with glibc older than 2.30 cannot load the gnu binary; the loader then falls back to the JS backend.
 
+`darwin-x64` (CI, cross-built on macos-15 arm64) was run through `tests/native` locally under Rosetta 2: 60 passed. `win32-x64` passed the protocol handshake on the CI windows runner (`protocol 1`, capabilities discover/hash/grep/strip). `win32-arm64` was cross-compiled and checksum-verified only. All three artifacts were verified against their workflow `SHA256SUMS` before collection.
+
 ## Not verified
-The workflow has never run. `darwin-x64` and Windows binaries, Windows behavior and real (non-container) Linux hosts are untested. Windows `chmod` is a no-op.
+`tests/native` parity has not run on Windows (only the `win32-x64` handshake has). `win32-arm64` has never been executed. Windows behavior in general and real (non-container) Linux hosts are untested. Windows `chmod` is a no-op. Untested targets fall back to the JavaScript backend on any handshake failure; they are not claimed as qualified.
