@@ -408,10 +408,16 @@ export async function loadGraph({ projectRoot, missionId } = {}) {
   } catch { return createGraph(); }
 }
 
-export async function persistGraph(graph, { projectRoot, missionId } = {}) {
+// Event kinds the reducer folds into graph state (keep in sync with reduce() above).
+export const GRAPH_EVENT_KINDS = new Set(['req.add', 'req.update', 'task.add', 'task.update', 'ac.add', 'ac.update',
+  'edge.add', 'ws.add', 'bind', 'blocker.set', 'blocker.clear']);
+
+export async function persistGraph(graph, { projectRoot, missionId, expectGraphSeq } = {}) {
   try {
     let events = 0; let spooled = 0;
-    const r = await appendEvents(projectRoot, missionId, graph.drainEvents().map((ev) => ({ kind: ev.kind, dedupeKey: ev.dedupeKey, data: ev.data })));
+    const r = await appendEvents(projectRoot, missionId, graph.drainEvents().map((ev) => ({ kind: ev.kind, dedupeKey: ev.dedupeKey, data: ev.data })),
+      Number.isFinite(expectGraphSeq) ? { expectGraphSeq, conflictKinds: GRAPH_EVENT_KINDS } : {});
+    if (r.conflict) return { ok: false, conflict: true, events: 0, spooled: 0 };
     for (const e of r.events) { events += 1; graph.state.lastSeq = Math.max(graph.state.lastSeq, e.seq); }
     spooled += r.spooled || 0;
     const closed = graph.closedItems();
@@ -427,4 +433,19 @@ export async function persistGraph(graph, { projectRoot, missionId } = {}) {
     fs.writeFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), JSON.stringify(graph.exportBindings()));
     return { ok: true, events, spooled };
   } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+}
+
+// Optimistic load -> mutate -> persist. A foreign graph event since load means our minted ids may collide: reload and
+// redo fn (so fn must be safe to re-run). After `attempts` conflicts fall back to the unconditional persist (fail-open).
+export async function mutateGraph({ projectRoot, missionId } = {}, fn, { attempts = 3, shouldPersist } = {}) {
+  let g = null; let value; let p = null;
+  for (let i = 1; i <= attempts; i += 1) {
+    g = await loadGraph({ projectRoot, missionId });
+    const seq = g.state.lastSeq;
+    value = await fn(g);
+    if (shouldPersist && !shouldPersist(value, g)) return { ok: true, value, graph: g, persisted: null };
+    p = await persistGraph(g, i < attempts ? { projectRoot, missionId, expectGraphSeq: seq } : { projectRoot, missionId });
+    if (!p.conflict) break;
+  }
+  return { ok: Boolean(p?.ok), value, graph: g, persisted: p };
 }

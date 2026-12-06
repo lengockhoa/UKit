@@ -14,7 +14,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { listPrompts, readPromptText, recordPrompt } from './journal.mjs';
-import { loadGraph, persistGraph } from './graph.mjs';
+import { loadGraph, mutateGraph } from './graph.mjs';
 import { appendEvent, readEvents, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
@@ -103,11 +103,11 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
     if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey });
     if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
-    const g = await loadGraph({ projectRoot, missionId: r.missionId });
     // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
-    g.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt);
-    await persistGraph(g, { projectRoot, missionId: r.missionId });
+    const { graph: g } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => {
+      gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt);
+    });
     const findings = detectDrift(g, { checkpoint: latestCheckpoint(projectRoot, r.missionId) }).filter((f) => f.severity === 'warn');
     const sigFile = path.join(missionDir(projectRoot, r.missionId), 'drift-sig.txt');
     let prev = '';
@@ -357,10 +357,11 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
     const sessionKey = sessionKeyOf(payload);
     const mid = existingMissionId(projectRoot, sessionKey) || ensureMission({ projectRoot, sessionKey })?.missionId;
     if (!mid) return { ok: false, changed: false };
-    const g = await loadGraph({ projectRoot, missionId: mid });
+    let changed = false;
+    await mutateGraph({ projectRoot, missionId: mid }, (g) => {
+    changed = false;
     const reqs = Object.values(g.state.reqs).filter((r) => r.status === 'active' && r.kind !== 'question');
     const anchor = reqs[reqs.length - 1] || null; // newest live requirement owns mirrored todos
-    let changed = false;
     const sync = (iid, title, rawStatus) => {
       const status = TODO_STATUS[String(rawStatus || 'pending').toLowerCase()] || 'pending';
       let taskId = g.getBinding(iid)?.taskId;
@@ -387,7 +388,7 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
       const key = input.taskId ?? input.id;
       if (key !== undefined) sync(iidOf('task', key), input.subject || input.title || null, input.status);
     }
-    if (changed) await persistGraph(g, { projectRoot, missionId: mid });
+    }, { shouldPersist: () => changed });
     return { ok: true, changed };
   } catch { return { ok: false, changed: false }; }
 }

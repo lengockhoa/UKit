@@ -226,20 +226,25 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]'); return; }
       if (!KINDS.includes(kind)) { fail(`unknown evidence kind ${kind} (expected ${KINDS.join('|')}).`); return; }
       if (!missionId) { fail('verify needs an active mission (nothing captured yet).'); return; }
-      const g = await graphMod.loadGraph({ projectRoot, missionId });
-      const st = g.state;
-      let ids;
-      if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified').map((a) => a.id);
-      else if (st.acs[target]) ids = [target];
-      else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
-      else { fail(`unknown target ${target} (expected AC-n, T-n or all).`); return; }
-      if (!ids.length) { log('[UKit] mission: nothing to verify.'); return; }
-      const ok = []; const refused = [];
-      for (const id of ids) {
-        if (g.recordEvidence(id, { kind, ref, files: files || undefined, missionId })) ok.push(id);
-        else refused.push(`${id} (${g.lastRejection || 'rejected'})`);
-      }
-      const r = await graphMod.persistGraph(g, { projectRoot, missionId });
+      let ok = []; let refused = []; let unknown = false;
+      const m = await graphMod.mutateGraph({ projectRoot, missionId }, (g) => {
+        const st = g.state;
+        let ids;
+        ok = []; refused = []; unknown = false;
+        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified').map((a) => a.id);
+        else if (st.acs[target]) ids = [target];
+        else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
+        else { unknown = true; return false; }
+        if (!ids.length) return false;
+        for (const id of ids) {
+          if (g.recordEvidence(id, { kind, ref, files: files || undefined, missionId })) ok.push(id);
+          else refused.push(`${id} (${g.lastRejection || 'rejected'})`);
+        }
+        return true;
+      }, { shouldPersist: (v) => v });
+      if (unknown) { fail(`unknown target ${target} (expected AC-n, T-n or all).`); return; }
+      if (m.value === false) { log('[UKit] mission: nothing to verify.'); return; }
+      const r = m.persisted || { ok: true };
       if (!r?.ok) { fail(`evidence not persisted: ${String(r?.error || 'unknown error').slice(0, 120)}`); return; }
       if (ok.length) log(safe(`[UKit] mission: verified ${ok.join(', ')} by ${kind} ${ref}${r.spooled ? ` (${r.spooled} event(s) spooled; lock busy, applied on next write)` : ''}`));
       if (refused.length) { log(safe(`[UKit] mission: refused ${refused.join(', ')}`)); process.exitCode = 1; }

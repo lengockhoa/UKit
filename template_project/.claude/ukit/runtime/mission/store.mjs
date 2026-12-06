@@ -205,7 +205,8 @@ export async function appendEvent(projectRoot, mid, input, { locked = false, dea
 
 // Batched appendEvent: one lock, one meta write, one fsync for many events (a long master yields thousands of
 // graph events; per-event lock+fsync took ~10 ms each and blew the hook deadline). Same ids/dedupe/seq semantics.
-export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600 } = {}) {
+const CONFLICT = Symbol('graph-conflict');
+export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600, expectGraphSeq, conflictKinds } = {}) {
   const list = (inputs || []).filter((i) => i && i.kind);
   if (!list.length) return { ok: true, events: [], spooled: 0 };
   try {
@@ -215,6 +216,9 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600 
       const meta = readJson(metaFile, { seq: 0, ring: [] });
       const base = path.join(dir, 'events');
       repairTornTail(base);
+      // Optimistic concurrency: refuse the batch when a conflicting-kind event landed after the caller's snapshot.
+      if (Number.isFinite(expectGraphSeq) && conflictKinds && meta.seq > expectGraphSeq
+        && readEventsTail(projectRoot, mid, expectGraphSeq).events.some((e) => conflictKinds.has(e.kind))) return CONFLICT;
       const ring = new Set(meta.ring); const events = []; const lines = [];
       for (const input of list) {
         const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
@@ -248,6 +252,7 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600 
       }
       return events;
     }, { deadlineMs });
+    if (r.ok && r.value === CONFLICT) return { ok: false, conflict: true, events: [], spooled: 0 };
     if (r.ok) return { ok: true, events: r.value, spooled: 0 };
     let spooled = 0; for (const input of list) if (spool(projectRoot, mid, input)) spooled += 1;
     return { ok: false, events: [], spooled, reason: r.reason };
