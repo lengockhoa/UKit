@@ -31,7 +31,7 @@ Capped core (150 lines / 12 KB, enforced by `ukit memory check`): one line per i
 - [2026-09-18] Mandate injection is once per context epoch; deterministic bytes, no cache-hit claims. Detail: `docs/memory/runtime-hooks.md`.
 - [2026-09-09] Waiting-on-user stops are loud (first line `ĐANG CHỜ BẠN`) and self-resuming. Detail: `docs/memory/workflow-docs.md`.
 - [2026-09-08] Sensitive-data gate is fail-closed, default-ON (`security.sensitiveDataGate`, `sensitive-data-guard.sh`). Detail: `docs/memory/install-security.md`.
-- [2026-09-08] Execution contracts have one canonical source `src/core/executionContracts.js`; `route-task.mjs` keeps a locked copy. Detail: `docs/memory/models-routing.md`.
+- [2026-09-08] Execution contracts have one canonical source `src/core/executionContracts.js`; since 2026-12-06 the shipped `execution-contracts.mjs` is the hand-written source; `src/core/executionContracts.js` re-exports it and skill-router.sh embeds it as a generated block (`scripts/install/generate-semantic-engine.mjs --check`). Detail: `docs/memory/models-routing.md`.
 - [2026-09-08] Contract tiers surface as a `tierLane` hand-off in route state; `compactRouteSummary` is a whitelist. Detail: `docs/memory/models-routing.md`.
 - [2026-09-07] Exactly three cost/reasoning layers: `unic-lite`, `unic-code`, `unic-smart`; `unic-vision` is orthogonal. Detail: `docs/memory/models-routing.md`.
 - [2026-09-07] `unic-vision` routing is task-aware, non-blocking, low-noise (`ukit-vision-analyst`). Detail: `docs/memory/models-routing.md`.

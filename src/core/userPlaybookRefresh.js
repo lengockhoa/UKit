@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { writeFileAtomic } from './fileOps.js';
-import shippedHashes from './data/userPlaybookShippedHashes.json' with { type: 'json' };
+import { readFileSync } from 'node:fs';
+
+// Plain read, not a JSON import attribute: `with { type: 'json' }` needs Node >= 20.10 and
+// package.json declares engines >=20, so an attribute import would crash install on 20.0-20.9.
+const shippedHashes = JSON.parse(readFileSync(new URL('./data/userPlaybookShippedHashes.json', import.meta.url), 'utf8'));
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const toBuffer = (content) => (Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8'));
