@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createHookTrace } from './hook-span.mjs';
 
 // Installed trees are frequently reached through a symlink (macOS /var ->
 // /private/var, /tmp -> /private/tmp, versioned install dirs). Node realpathes
@@ -526,9 +527,19 @@ function finishMain() {
     const rc = Number.parseInt(process.env.UKIT_TEL_RC ?? '', 10);
     // The wrapper resolves PROJECT_ROOT before arming; fall back to the hook
     // env's CLAUDE_PROJECT_DIR, then cwd (same resolution as the wrappers).
+    const projectRoot = process.env.PROJECT_ROOT || process.env.CLAUDE_PROJECT_DIR || undefined;
+    const sessionId = process.env.UKIT_TEL_SESSION_ID || envelope.session_id;
+    // V5-19: direct (non-chain) hooks join the same session+goal trace as chained
+    // ones. No chain span exists here, so the step carries no parentSpanId.
+    let span;
+    try {
+      const { parentSpanId: _p, ...own } = createHookTrace(projectRoot || process.cwd(), sessionId).step();
+      span = own;
+    } catch { /* advisory — row stays untraced */ }
     recordHookTiming({
-      projectRoot: process.env.PROJECT_ROOT || process.env.CLAUDE_PROJECT_DIR || undefined,
-      sessionId: process.env.UKIT_TEL_SESSION_ID || envelope.session_id,
+      projectRoot,
+      sessionId,
+      span,
       event: process.env.UKIT_TEL_EVENT || envelope.hook_event_name,
       tool: envelope.tool_name,
       toolUseId: envelope.tool_use_id,
