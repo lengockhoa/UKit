@@ -2181,6 +2181,18 @@ items:
     packs:
       - core
 
+  - id: ukit-index-verification-plan-script
+    type: config
+    sourceTemplate: .claude/ukit/index/verification-plan.mjs
+    targetPath: .claude/ukit/index/verification-plan.mjs
+    requires:
+      - ukit-index-core-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-verify-context-script
     type: config
     sourceTemplate: .claude/ukit/index/verify-context.mjs
@@ -2188,6 +2200,7 @@ items:
     requires:
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
+      - ukit-index-verification-plan-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2467,6 +2480,7 @@ items:
     sourceTemplate: .claude/ukit/index/route-task.mjs
     targetPath: .claude/ukit/index/route-task.mjs
     requires:
+      - ukit-index-verification-plan-script
       - ukit-index-lane-signals-script
       - ukit-index-core-lib
       - ukit-index-cache-utils-script

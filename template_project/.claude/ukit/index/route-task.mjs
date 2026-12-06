@@ -19,6 +19,7 @@ import {
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
 import { ROUTE_CATALOG } from './route-catalog.mjs';
+import { deriveVerificationPlan } from './verification-plan.mjs';
 import { normalizeSkillList } from './lib/skill-tombstones.mjs';
 import { buildTierLane, classifyModelTier, resolveMainTier } from './tier-lane.mjs';
 // Public surface unchanged for tests and callers that import the lane helpers from the route CLI.
@@ -3947,126 +3948,6 @@ export function isCodeIndexedTarget(filePath) {
   return /(?:^|\/)(?:src|test|tests|app|lib|components|pages|screens|layouts|composables|api|routes?|controllers?|services?|db|database|migrations?|prisma|SQL)\//i.test(normalized);
 }
 
-async function deriveVerificationPlan({
-  rootDir = process.cwd(),
-  intent = '',
-  targetFile = null,
-  taskType = null,
-  contextResult = null,
-  skillIds = [],
-  fingerprintEntries = [],
-  pkg = null,
-} = {}) {
-  const absoluteRoot = path.resolve(rootDir);
-  const context = contextResult ?? await resolveContext({
-    rootDir: absoluteRoot,
-    intent,
-    targetFile,
-    taskType,
-  });
-
-  const resolvedPkg = pkg ?? await readPackageJson(absoluteRoot);
-  const scripts = resolvedPkg?.scripts && typeof resolvedPkg.scripts === 'object' ? resolvedPkg.scripts : {};
-  const packageManager = detectPackageManager({ fingerprintEntries, pkg: resolvedPkg });
-  const primaryTargets = unique([
-    ...(context?.primaryTargets ?? []),
-    ...(targetFile ? [targetFile] : []),
-  ]);
-  const relatedTests = unique([
-    ...(context?.relatedTests ?? []),
-    ...(targetFile && /\.(test|spec)\./.test(targetFile) ? [targetFile] : []),
-  ]);
-  const commands = [];
-  const fallbackCommands = [];
-  const reasons = [];
-  const notes = [];
-  const docsOnly = primaryTargets.length > 0
-    && primaryTargets.every((filePath) => filePath.startsWith('docs/'));
-  const risky = context?.taskType === 'non-trivial'
-    || skillIds.some((skillId) => ['discover-security', 'repo-maintenance'].includes(skillId));
-
-  let mode = 'minimal';
-
-  if (docsOnly) {
-    mode = 'docs-only';
-    reasons.push('docsOnly');
-    if (scripts.lint) {
-      fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
-    }
-    notes.push('Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.');
-  } else {
-    if (relatedTests.length > 0) {
-      mode = 'targeted-tests-first';
-      reasons.push('relatedTests');
-      if (scripts.test) {
-        for (const testFile of relatedTests.slice(0, 2)) {
-          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
-        }
-      } else {
-        notes.push(`Run related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
-      }
-    }
-
-    if (risky) {
-      reasons.push('riskySkillOrTask');
-      if (scripts.test) {
-        fallbackCommands.push(buildScriptCommand(packageManager, 'test'));
-      }
-    }
-
-    if (scripts.lint) {
-      fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
-    }
-    if (scripts.typecheck) {
-      fallbackCommands.push(buildScriptCommand(packageManager, 'typecheck'));
-    }
-
-    if (commands.length === 0 && scripts.test && risky) {
-      mode = 'broader-verification';
-      reasons.push('highRiskFallback');
-      commands.push(buildScriptCommand(packageManager, 'test'));
-    }
-
-    // Non-empty floor (RULES.md test-selection §3): when nothing targeted and
-    // no fallback resolved, the plan must still route the broadest test
-    // script the project declares — an empty selection is never permitted.
-    if (commands.length === 0 && fallbackCommands.length === 0) {
-      const floorScript = scripts['test:release-core'] ? 'test:release-core' : (scripts.test ? 'test' : null);
-      if (floorScript) {
-        reasons.push('nonEmptyFloor');
-        fallbackCommands.push(buildScriptCommand(packageManager, floorScript));
-      }
-    }
-  }
-
-  if (commands.length === 0 && fallbackCommands.length === 0) {
-    notes.push('Match verification effort to scope; no project test/lint/typecheck scripts were detected.');
-  }
-
-  const summarizedContext = summarizeContext(context);
-  const primaryCommandList = unique(commands);
-  const fallbackCommandList = unique(fallbackCommands.filter((command) => !primaryCommandList.includes(command)));
-  const reasonList = unique(reasons);
-
-  return {
-    taskType: context?.taskType ?? taskType ?? 'simple',
-    packageManager,
-    mode,
-    commands: primaryCommandList,
-    fallbackCommands: fallbackCommandList,
-    reasons: reasonList,
-    notes: unique(notes),
-    executionPolicy: deriveExecutionPolicy({
-      taskType: context?.taskType ?? taskType ?? 'simple',
-      mode,
-      commands: primaryCommandList,
-      fallbackCommands: fallbackCommandList,
-      reasons: reasonList,
-      context: summarizedContext,
-    }),
-  };
-}
-
 function summarizeContext(contextResult) {
   return {
     primaryTargets: contextResult?.primaryTargets ?? [],
@@ -6009,62 +5890,6 @@ function applyRescueBiasToRouteSummary(routeSummary = null) {
   return routeSummary;
 }
 
-function deriveExecutionPolicy({
-  taskType = 'simple',
-  mode = 'minimal',
-  commands = [],
-  fallbackCommands = [],
-  reasons = [],
-  context = {},
-  autonomyLevel = 'balanced',
-} = {}) {
-  const relatedTests = context.relatedTests ?? [];
-  const sharedAbstractions = context.sharedAbstractions ?? [];
-  const docsOnly = mode === 'docs-only' || reasons.includes('docsOnly');
-  const risky = taskType === 'non-trivial'
-    || reasons.includes('riskySkillOrTask')
-    || reasons.includes('highRiskFallback');
-  const hasPrimaryCommands = commands.length > 0;
-  const hasTargetedPrimaryCommands = mode === 'targeted-tests-first' && hasPrimaryCommands;
-  const sharedScope = sharedAbstractions.length > 0;
-  const noRelatedTests = relatedTests.length === 0;
-  const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;
-  const isConservative = autonomyLevel === 'conservative';
-  const isFreeRun = autonomyLevel === 'free-run' || autonomyLevel === 'vibecode'; // V5-14: vibecode is an explicit owner opt-in to run to completion; no routine broad-verification ask
-  const requiresHumanConfirmationForBroadOrRisky = !isFreeRun && risky && broadOnlyPrimary;
-  const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
-  const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);
-  const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky && !isConservative;
-
-  let policyMode = 'recommend-only';
-  if (docsOnly) {
-    policyMode = 'docs-light';
-  } else if (hasTargetedPrimaryCommands && shouldEscalateToFallbacks) {
-    policyMode = 'auto-run-targeted-then-fallback';
-  } else if (hasTargetedPrimaryCommands) {
-    policyMode = 'auto-run-targeted';
-  } else if (requiresHumanConfirmationForBroadOrRisky) {
-    policyMode = 'confirm-then-broad';
-  } else if (shouldAutoRunPrimaryCommands) {
-    policyMode = 'auto-run-primary';
-  }
-
-  return {
-    policyMode,
-    shouldAutoRunPrimaryCommands,
-    shouldAutoRunTargetedVerification: hasTargetedPrimaryCommands && shouldAutoRunPrimaryCommands,
-    shouldEscalateToFallbacks,
-    shouldAutoRunFallbacks,
-    requiresHumanConfirmationForBroadOrRisky,
-    preferredOrder: [...commands, ...fallbackCommands],
-    reasons: unique([
-      ...reasons,
-      sharedScope ? 'sharedScope' : null,
-      noRelatedTests ? 'noRelatedTests' : null,
-    ]),
-  };
-}
-
 function deriveContextIntent({ promptText, commandText, targetFile, selectedIds }) {
   if (promptText.trim()) return promptText.trim();
   if (commandText.includes('triage.mjs')) return `debug ${commandText.trim()}`.trim();
@@ -6182,42 +6007,6 @@ export function stripShellQuotes(value) {
   return String(value ?? '').replace(/^['"]|['"]$/g, '');
 }
 
-async function readPackageJson(rootDir) {
-  try {
-    const raw = await fs.readFile(path.join(rootDir, 'package.json'), 'utf8');
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
-  const declaredPackageManager = getDeclaredPackageManager(pkg);
-  if (declaredPackageManager) return declaredPackageManager;
-
-  const existingFiles = new Set(
-    fingerprintEntries
-      .filter((entry) => entry && entry.mtimeMs !== null)
-      .map((entry) => entry.filePath),
-  );
-
-  const checks = [
-    ['pnpm-lock.yaml', 'pnpm'],
-    ['yarn.lock', 'yarn'],
-    ['bun.lockb', 'bun'],
-    ['bun.lock', 'bun'],
-    ['package-lock.json', 'npm'],
-  ];
-
-  for (const [lockFile, pm] of checks) {
-    if (existingFiles.has(lockFile)) {
-      return pm;
-    }
-  }
-
-  return 'npm';
-}
-
 async function readProjectVerificationFingerprint(rootDir) {
   const entries = [];
   let pkg = null;
@@ -6284,17 +6073,6 @@ function getDeclaredPackageManager(pkg = null) {
   if (declared.startsWith('bun')) return 'bun';
   if (declared.startsWith('npm')) return 'npm';
   return null;
-}
-
-function buildScriptCommand(packageManager, scriptName, args = []) {
-  const filteredArgs = args.filter(Boolean);
-  if (packageManager === 'npm') {
-    if (scriptName === 'test') {
-      return ['npm', 'test', filteredArgs.length > 0 ? '--' : '', ...filteredArgs].filter(Boolean).join(' ');
-    }
-    return ['npm', 'run', scriptName, filteredArgs.length > 0 ? '--' : '', ...filteredArgs].filter(Boolean).join(' ');
-  }
-  return [packageManager, scriptName, ...filteredArgs].join(' ');
 }
 
 function normalizeRelativeFile(rootDir, rawFilePath) {

@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.3 - 2026-12-06
+
+- **The subagent cap no longer leaks slots on a large journal.** Ending a dispatch or a job used to parse the whole mission journal. On a 2.1 GB journal that ran out of heap, so `dispatch.end` was never written, and eight finished agents kept their slots: every new agent was then denied ("8 already running"). Ends now use a bounded keyed lookup that reads newest-first and stops at the segment with the opening event. Goal, plan and working-memory folds read only the event kinds they use. On the real 2.1 GB journal, `readPlan` went from out of heap (4 GB) to 5.9 s and 0.99 GB RSS.
+- **Journal segments respect the 4 MiB cap during batch writes.** A requirement fan-out batch once wrote segments of up to 426 MB. Batches now rotate as each segment fills.
+- **A task bound to a worktree stays in that worktree (V5-15).** While a handoff run is live and exactly one worktree is allocated for its cycle, edits to a sibling worktree of the same repo are refused, and a commit made in a sibling no longer counts as write evidence. A finished run, or an allocation left from an older cycle, no longer binds anything.
+- **Owner STOP also denies new subagents at dispatch (V5-09).** The `vibecode` autonomy level skips the routine broad-verify question, as `free-run` does (V5-14).
+- **Rust (V5-16):** nested crates get `cargo test --manifest-path <crate>/Cargo.toml`. The Cargo parser accepts single quotes, spacing and CRLF. Rust char literals, raw strings and lifetimes no longer shift brace depth in symbol extraction.
+- **5.0.2 review follow-ups:**
+  - `memory forget` with a legacy spelling (`project:<id>`, `session:<id>`, `user`) now scrubs the topic notes of every archived record.
+  - A scrub that cannot rewrite a page now prints a warning instead of failing silently.
+  - The topic Evidence `notes:` line keeps whole refs only.
+
 ## 5.0.2 - 2026-12-06
 
 - **Forget reaches derived memory pages.** `ukit memory forget` / purge now removes the note from `docs/memory/topics/*` ("Notes naming this module" bullets and Evidence refs), so a forgotten note no longer survives in a generated page (V5-17).
