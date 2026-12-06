@@ -76,13 +76,13 @@ Helper: `T/ukit/index/project-intel.mjs`. Skill: `T/skills/project-intelligence/
 |---|---|---|---|
 | Discovery (`collect`) | `:241`, `listFiles :102` | COMPLETE | — |
 | Snapshots (immutable, exclusive create) | `snapshot :378` | COMPLETE | — |
-| Incremental update | `planUpdate :617` (plans affected sections; the model rewrites them) | PARTIAL | No helper-level incremental apply/merge |
-| Stable component identity | `deriveComponents :220`, `slugId :216` (path slug), `matchComponents :535` | PARTIAL | IDs are path-derived "proposals" (comment `:219`). A rename or move breaks identity |
-| Semantic diff | `compareDocs :565` (docs + facts diff) | PARTIAL | Structural/facts diff only. The semantic comparison is left to the model |
+| Incremental update | `planUpdate` (plans affected sections; the model rewrites them) + `collect({previous})` / `refresh <facts.json>`: unchanged components (same evidenceHash) reused, not recomputed | COMPLETE | Tests `projectIntelIdentity.test.js` (reuse marker survives, result equals full rebuild). Caveat: file hashing still re-reads every file (stat-level skip not implemented); reuse is at component level. Prose sections remain model-rewritten |
+| Stable component identity | `withEvidence` adds `contentFingerprint` / `structureFingerprint` (path-independent); `matchComponents` matches by id, path, then unique content, then unique structure fingerprint | COMPLETE | Tests: moved dir keeps identity (`method: content`), moved+edited via `structure`, ambiguous copies not force-matched. Caveat: new ids are still path slugs for components never matched; single-file components and renames that change both layout and content fall back to token similarity |
+| Semantic diff | `semanticDiff` (exported; also `compareDocs` step `.semantic`): components added/removed/moved/changed, dependency add/remove/version change, entry-point (public surface) add/remove; sorted, deterministic | PARTIAL | Tested (determinism, empty diff, moved/changed). Gap: public symbols are entry points only, not per-function exports; behavior-level meaning is still model-judged |
 | Evidence refs | `extractRefs :332`, `validate :456`, `:509` | COMPLETE | — |
 | UNKNOWN markers | `EVIDENCE_STATUSES :29` (`unknown`, `hypothesis`…) | PARTIAL | Status vocabulary is not finalized by the owner (STATUS rc.3: "PI state vocabulary (owner)") → BLOCKED on owner for v4 states |
 | Redaction | `:388-400` fail-closed, `--redact` | COMPLETE | — |
-| AI handoff export | `--mode export` + `--redact` (SKILL.md:17,44) | PARTIAL | No dedicated export test proving a redacted, portable artifact end to end |
+| AI handoff export | `--mode export` + `--redact` (SKILL.md:17,44) | COMPLETE | `projectIntelExport.test.js`: fixture with .env, token config, PEM key; fail-closed without `--redact` (code 4); export contains none of the literal fake values; written under `docs/project-intelligence/`, which `npm pack --dry-run` does not list (`package.json` `files` has no such path). Fixed in this change: the template `sensitive-value-scanner.mjs` lacked the whole-PEM-block pattern, so redaction left the key body (now matches `src/core/sensitiveValueScanner.js`). Caveat: redaction is pattern-based (vendor-format tokens, PEM, assignments), not a guarantee for arbitrary secrets in prose |
 | Versioned status model | `schema_version` `:411`, `COMPAT_SCHEMAS = {'1.0'}` `:30`; snapshot status complete/partial/inconsistent `:407` | BLOCKED | v4 PI states need the owner's vocabulary decision |
 
 ## 6. Skills, lanes, playbooks, UI/UX, managed vs user

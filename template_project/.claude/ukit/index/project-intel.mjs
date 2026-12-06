@@ -7,6 +7,7 @@
 //   collect     [--root R] [--scope P]... [--out-dir D]          → facts JSON (stdout)
 //   snapshot    <draft.md> [--root R] [--out-dir D] [--previous F] [--mode M] [--name N] [--redact]
 //   validate    <doc.md> [--root R]                                → findings JSON; exit 1 on errors
+//   refresh     <prev-facts.json> [--root R]                       → incremental collect (unchanged components reused)
 //   compare     <a.md> <b.md> [more.md...]                         → evolution JSON (docs only)
 //   plan-update <doc.md> [--root R]                                → affected sections/components
 //
@@ -242,11 +243,21 @@ export function deriveComponents(files, identity) {
 }
 
 // Components derived from the file inventory carry source evidence: VERIFIED + hash of member file digests.
-function withEvidence(components, files, perFile) {
+// Identity helpers (path-independent, so a rename/move is recognizable): contentFingerprint hashes member
+// digests keyed by path relative to the component; structureFingerprint hashes only the relative names.
+// `prevByPath` (incremental refresh): a component whose evidenceHash is unchanged is reused as-is.
+function withEvidence(components, files, perFile, prevByPath = null) {
   return components.map((c) => {
+    const members = files.filter((f) => f === c.path || f.startsWith(`${c.path}/`));
     const h = createHash('sha256');
-    for (const f of files) if (f === c.path || f.startsWith(`${c.path}/`)) h.update(`${f}\0${perFile[f]}\n`);
-    return { ...c, status: 'VERIFIED', evidenceHash: h.digest('hex') };
+    for (const f of members) h.update(`${f}\0${perFile[f]}\n`);
+    const evidenceHash = h.digest('hex');
+    const prev = prevByPath?.get(c.path);
+    if (prev && prev.evidenceHash === evidenceHash) return prev;
+    const rel = (f) => f.slice(c.path.length + 1);
+    const ch = createHash('sha256'); const sh = createHash('sha256');
+    for (const f of members) { ch.update(`${rel(f)}\0${perFile[f]}\n`); sh.update(`${rel(f)}\n`); }
+    return { ...c, status: 'VERIFIED', evidenceHash, contentFingerprint: ch.digest('hex'), structureFingerprint: sh.digest('hex') };
   });
 }
 
@@ -278,6 +289,7 @@ export function collect(root, opts = {}) {
   }
   for (const f of files) if (/(^|\/)(main\.(rs|go|py)|__main__\.py|lib\.rs|Program\.cs|index\.(js|ts)|app\.(js|ts|py)|server\.(js|ts))$/.test(f) && f.split('/').length <= 3) entryPoints.push({ kind: 'conventional', path: f });
   const fp = fingerprintFiles(root, files);
+  const prevByPath = Array.isArray(opts.previous?.components) ? new Map(opts.previous.components.filter((c) => c.path && c.evidenceHash).map((c) => [c.path, c])) : null;
   const git = gitMeta(root, isGit);
   const indexMeta = readJson(path.join(root, '.cache', 'index', 'meta.json'));
   return {
@@ -294,7 +306,7 @@ export function collect(root, opts = {}) {
     scripts: pkg?.scripts ? Object.keys(pkg.scripts) : [],
     engines: pkg?.engines || null,
     entryPoints,
-    components: withEvidence(deriveComponents(files, identity), files, fp.perFile),
+    components: withEvidence(deriveComponents(files, identity), files, fp.perFile, prevByPath),
     tests: { files: files.filter((f) => TEST_RE.test(f)).length, sample: files.filter((f) => TEST_RE.test(f)).slice(0, 30) },
     ci: files.filter((f) => CI_RE.test(f)),
     deployment: files.filter((f) => DEPLOY_RE.test(f)).slice(0, 100),
@@ -558,6 +570,15 @@ export function matchComponents(before = [], after = []) {
   before.forEach((b, i) => { const j = after.findIndex((a, k) => leftA.has(k) && a.id === b.id); if (j >= 0) take(i, j, 'id', 1); });
   for (const i of [...leftB]) { const j = after.findIndex((a, k) => leftA.has(k) && (a.renamedFrom === before[i].id || (a.aliases || []).includes(before[i].id))); if (j >= 0) take(i, j, 'declared-rename', 1); }
   for (const i of [...leftB]) { const j = after.findIndex((a, k) => leftA.has(k) && a.path && a.path === before[i].path); if (j >= 0) take(i, j, 'path', 0.9); }
+  const byFp = (key, method, confidence) => {
+    for (const i of [...leftB]) {
+      if (!before[i][key]) continue;
+      const cands = [...leftA].filter((k) => after[k][key] === before[i][key]);
+      if (cands.length === 1) take(i, cands[0], method, confidence); // ambiguous (copies) stays unmatched
+    }
+  };
+  byFp('contentFingerprint', 'content', 0.95); // moved/renamed, identical content
+  byFp('structureFingerprint', 'structure', 0.8); // moved/renamed and edited, same file layout
   const uncertain = [];
   for (const i of [...leftB]) {
     let best = -1; let score = 0;
@@ -577,6 +598,33 @@ function diffDeps(a = [], b = []) {
     added: [...B.keys()].filter((k) => !A.has(k)),
     removed: [...A.keys()].filter((k) => !B.has(k)),
     changed: [...B.keys()].filter((k) => A.has(k) && A.get(k).version !== B.get(k).version).map((k) => ({ dep: k, from: A.get(k).version, to: B.get(k).version })),
+  };
+}
+
+// Deterministic semantic diff of two facts objects (from `collect` or a pi-facts block).
+export function semanticDiff(fa = {}, fb = {}) {
+  const m = matchComponents(fa.components, fb.components);
+  const A = new Map((fa.components || []).map((c) => [c.id, c]));
+  const B = new Map((fb.components || []).map((c) => [c.id, c]));
+  const moved = []; const changed = [];
+  for (const p of m.pairs) {
+    const a = A.get(p.before); const b = B.get(p.after);
+    if (a.path && b.path && a.path !== b.path) moved.push({ id: p.before, from: a.path, to: b.path, method: p.method });
+    if (a.evidenceHash && b.evidenceHash && a.evidenceHash !== b.evidenceHash) changed.push({ id: p.before });
+  }
+  const epKey = (e) => `${e.kind}:${e.name || ''}:${e.path || (e.keys || []).join(',')}`;
+  const ea = new Set((fa.entryPoints || []).map(epKey)); const eb = new Set((fb.entryPoints || []).map(epKey));
+  const byId = (x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+  const d = diffDeps(fa.dependencies, fb.dependencies);
+  return {
+    components: {
+      added: m.added.map((id) => ({ id, path: B.get(id).path })).sort(byId),
+      removed: m.removed.map((id) => ({ id, path: A.get(id).path })).sort(byId),
+      moved: moved.sort(byId),
+      changed: changed.sort(byId),
+    },
+    dependencies: { added: d.added.sort(), removed: d.removed.sort(), changed: d.changed.sort((x, y) => (x.dep < y.dep ? -1 : 1)) },
+    publicSurface: { added: [...eb].filter((k) => !ea.has(k)).sort(), removed: [...ea].filter((k) => !eb.has(k)).sort() },
   };
 }
 
@@ -625,6 +673,7 @@ export function compareDocs(paths) {
         return { ...m, statusTransitions: transitions };
       })(),
       dependencies: diffDeps(fa.dependencies, fb.dependencies),
+      semantic: semanticDiff(fa, fb),
       metrics,
       caveats: [
         ...(compatible ? [] : ['schema versions not both known — structural diff is best-effort']),
@@ -738,6 +787,7 @@ if (isDirectRun()) {
     if (cmd === 'collect') { const r = collect(opt.root || '.', opt); delete r._perFile; res = { code: 0, ...r }; }
     else if (cmd === 'snapshot' && pos[0]) res = snapshot(pos[0], opt);
     else if (cmd === 'validate' && pos[0]) res = validate(pos[0], opt);
+    else if (cmd === 'refresh') { const prev = readJson(pos[0] || ''); const r = collect(opt.root || '.', { ...opt, previous: prev }); delete r._perFile; res = { code: 0, ...r }; }
     else if (cmd === 'compare') res = compareDocs(pos);
     else if (cmd === 'plan-update' && pos[0]) res = planUpdate(pos[0], opt);
     else res = { code: 2, error: 'usage: project-intel.mjs collect|snapshot <draft>|validate <doc>|compare <a> <b>...|plan-update <doc> [--root R]' };
