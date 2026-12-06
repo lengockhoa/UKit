@@ -149,14 +149,12 @@ export async function runRealV3Upgrade({ log = console.log, keep = false } = {})
     check('old v3 `ukit update` exits 0', up.status === 0);
     check('global package is candidate', installedVersion() === manifest.version, String(installedVersion()));
     check('project install.json version is candidate', projectVersion(proj) === manifest.version, String(projectVersion(proj)));
-    // KNOWN PRODUCT GAP: manifests/platform.full.yaml declares root-claude-md as
-    // `overwrite_with_backup`, so an owner-edited CLAUDE.md is replaced in place and only kept in
-    // a backup. The hard assertion is therefore "recoverable from backup"; in-place retention is
-    // reported (not asserted) so the gap stays visible.
+    // root CLAUDE.md is `managed_template` (section merge): an owner-added section survives in place,
+    // and the replaced v3 file is also kept in a backup.
     const backupDir = path.join(proj, '.claude', 'ukit', '.ukit', 'backups');
     const backups = fs.existsSync(backupDir) ? fs.readdirSync(backupDir).filter((f) => f.startsWith('CLAUDE.md.')) : [];
     check('CLAUDE.md owner section recoverable from backup', backups.some((f) => fs.readFileSync(path.join(backupDir, f), 'utf8').includes(marker)), backups.join(','));
-    log(`INFO CLAUDE.md owner section retained in place: ${fs.readFileSync(claudeMd, 'utf8').includes(marker)} (known gap: overwrite_with_backup)`);
+    check('CLAUDE.md owner section retained in place', fs.readFileSync(claudeMd, 'utf8').includes(marker));
     check('custom skill preserved byte-identical', fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8') === skillBody);
     check('config toggle preserved', readJson(cfgPath)?.ownerToggle?.note === 'owner-set');
     const after = new Set(walk(proj));
