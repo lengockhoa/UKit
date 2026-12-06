@@ -136,25 +136,83 @@ function listedLinkedWorktrees(projectRoot) {
 }
 
 export function readBoundWorktree(projectRoot) {
-  // The binding is the task allocation intent written by allocateTaskWorktree
+  return readWorktreeBinding(projectRoot).worktree;
+}
+
+function missionStartMs(root) {
+  // Mission ids are `M-<base36 Date.now()><4 hex>` (mission/store.mjs ensureMission).
+  try {
+    const id = JSON.parse(fsSync.readFileSync(path.join(root, '.ukit/storage/mission/active.json'), 'utf8'))?.activeMissionId;
+    const m = /^M-([0-9a-z]+)[0-9a-f]{4}$/.exec(String(id || ''));
+    const ms = m ? parseInt(m[1], 36) : NaN;
+    return Number.isFinite(ms) && ms > 0 ? ms : null;
+  } catch {
+    return null;
+  }
+}
+
+function worktreeCreatedMs(worktree) {
+  // Birth time of git's admin dir (<common>/worktrees/<name>), named by the worktree's `.git` file.
+  try {
+    const gitFile = fsSync.readFileSync(path.join(worktree, '.git'), 'utf8');
+    const gitdir = /^gitdir:[ \t]*(.+?)\s*$/m.exec(gitFile)?.[1];
+    if (!gitdir) return null;
+    const birth = fsSync.statSync(path.resolve(worktree, gitdir)).birthtimeMs;
+    return birth > 0 ? birth : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ad-hoc worktree ownership from evidence only (no allocation intent): the worktree is listed by
+ * git for THIS repo (same common dir), was created at/after the active mission began, and is the
+ * only such worktree. Zero, several, or unprovable creation time stay unbound with a reason, so a
+ * foreign or pre-existing worktree never satisfies the current task.
+ */
+export function inferAdhocWorktree(projectRoot) {
+  try {
+    const root = fsSync.realpathSync(projectRoot);
+    const start = missionStartMs(root);
+    if (start === null) return { worktree: null, source: 'adhoc', reason: 'adhoc-no-mission' };
+    const candidates = [];
+    for (const wt of listedLinkedWorktrees(root)) {
+      const created = worktreeCreatedMs(wt);
+      if (created === null) return { worktree: null, source: 'adhoc', reason: 'adhoc-creation-unprovable' };
+      if (created >= start) candidates.push(wt);
+    }
+    if (candidates.length === 1) return { worktree: candidates[0], source: 'adhoc', reason: 'adhoc-created-during-mission' };
+    return { worktree: null, source: 'adhoc', reason: candidates.length ? 'adhoc-ambiguous' : 'adhoc-none-created-during-mission' };
+  } catch {
+    return { worktree: null, source: 'adhoc', reason: 'adhoc-error' };
+  }
+}
+
+export function readWorktreeBinding(projectRoot) {
+  // Primary binding: the task allocation intent written by allocateTaskWorktree
   // (.ukit/storage/runs/worktree-allocations/<cycle>-<TASK>.json, relativePath under the root).
-  // Exactly one allocation = a bound task; none or several = unbound (legacy behaviour).
+  // Exactly one allocation = a bound task; several = unbound (ambiguous, never guessed).
+  // With no handoff run or no allocation intents at all, ad-hoc worktrees may bind via inferAdhocWorktree.
   try {
     const root = fsSync.realpathSync(projectRoot);
     const dir = path.join(root, '.ukit/storage/runs/worktree-allocations');
+    let cursor = null;
+    try { cursor = fsSync.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8'); } catch { /* no handoff run */ }
+    let intents = [];
+    try { intents = fsSync.readdirSync(dir).filter((f) => f.endsWith('.json')); } catch { /* none */ }
+    if (!cursor || !intents.length) return inferAdhocWorktree(root);
     // Intents are never deleted (recovery debt), so only the live run's cycle counts: a finished or
     // blocked run, or an intent left from an older cycle, must not keep binding later work.
-    const cursor = fsSync.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
     const phase = /^Phase:[ \t]*(\S+)/m.exec(cursor)?.[1];
     const cycles = [...cursor.matchAll(/^Cycle:[ \t]*(\d+)[ \t]*$/gm)];
-    if (!phase || /^(done|blocked)$/i.test(phase) || cycles.length !== 1) return null;
-    const files = fsSync.readdirSync(dir).filter((f) => f.endsWith('.json') && f.startsWith(`${cycles[0][1]}-`));
-    if (files.length !== 1) return null;
+    if (!phase || /^(done|blocked)$/i.test(phase) || cycles.length !== 1) return { worktree: null, source: 'allocation', reason: 'run-not-live' };
+    const files = intents.filter((f) => f.startsWith(`${cycles[0][1]}-`));
+    if (files.length !== 1) return { worktree: null, source: 'allocation', reason: files.length ? 'allocation-ambiguous' : 'no-allocation-for-cycle' };
     const rel = JSON.parse(fsSync.readFileSync(path.join(dir, files[0]), 'utf8'))?.relativePath;
-    if (typeof rel !== 'string' || !rel) return null;
-    return fsSync.realpathSync(path.resolve(root, rel));
+    if (typeof rel !== 'string' || !rel) return { worktree: null, source: 'allocation', reason: 'allocation-invalid' };
+    return { worktree: fsSync.realpathSync(path.resolve(root, rel)), source: 'allocation', reason: 'allocation-intent' };
   } catch {
-    return null;
+    return { worktree: null, source: 'allocation', reason: 'allocation-error' };
   }
 }
 
