@@ -11,7 +11,7 @@ import path from 'node:path';
 import { redactText } from './redact.mjs';
 import { loadGraph } from './graph.mjs';
 import {
-  appendEvent, missionDir, readEvents, writeJsonAtomicFile,
+  appendEvent, missionDir, readEventsOfKinds, writeJsonAtomicFile,
 } from './store.mjs';
 
 const BUCKETS = { decision: 'decision.add', hypothesis: 'hypothesis.add', assumption: 'assumption.add', failure: 'failure.add' };
@@ -45,7 +45,7 @@ export function readMemoryItems(projectRoot, missionId) {
   const out = { decisions: [], hypotheses: [], assumptions: [], failures: [] };
   try {
     const put = (list, d) => { const i = list.findIndex((x) => x.id === d.id); if (i >= 0) list[i] = { ...list[i], ...d }; else list.push(d); };
-    for (const e of readEvents(projectRoot, missionId)) {
+    for (const e of readEventsOfKinds(projectRoot, missionId, Object.values(BUCKETS))) {
       const d = e.data;
       if (!d || !d.id) continue;
       if (e.kind === 'decision.add') put(out.decisions, d);

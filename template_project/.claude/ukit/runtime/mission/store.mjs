@@ -230,9 +230,19 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600 
       if (lines.length) {
         fs.mkdirSync(dir, { recursive: true });
         const live = `${base}.jsonl`;
-        try { if (fs.statSync(live).size >= SEGMENT_MAX_BYTES) rotate(base); } catch { /* absent */ }
-        const fd = fs.openSync(live, 'a');
-        try { fs.writeSync(fd, `${lines.join('\n')}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+        // Honour the segment cap inside a batch too: one fan-out batch once produced 400 MB segments, which made
+        // every reader slow and risked the V8 string limit. Chunks rotate as they fill; seq order is preserved.
+        let size = 0;
+        try { size = fs.statSync(live).size; } catch { /* absent */ }
+        for (let i = 0; i < lines.length;) {
+          if (size >= SEGMENT_MAX_BYTES) { rotate(base); size = 0; }
+          const chunk = [];
+          let bytes = 0;
+          while (i < lines.length && (chunk.length === 0 || size + bytes + Buffer.byteLength(lines[i]) + 1 <= SEGMENT_MAX_BYTES)) { bytes += Buffer.byteLength(lines[i]) + 1; chunk.push(lines[i]); i += 1; }
+          const fd = fs.openSync(live, 'a');
+          try { fs.writeSync(fd, `${chunk.join('\n')}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+          size += bytes;
+        }
         meta.ring = meta.ring.slice(-DEDUPE_RING);
         writeJsonAtomic(metaFile, meta);
       }
@@ -296,6 +306,26 @@ export function readEventsTail(projectRoot, mid, sinceSeq = 0) {
   return out;
 }
 
+// Lines of a segment containing any needle, found on the raw buffer: only matching lines are decoded, so memory
+// tracks the matches (not the segment) and an oversized legacy segment never hits the V8 string-length limit.
+function matchingLines(file, needles) {
+  let buf;
+  try { buf = fs.readFileSync(file); } catch { return []; }
+  const starts = new Map();
+  for (const n of needles) {
+    const nb = Buffer.from(n);
+    for (let at = buf.indexOf(nb); at >= 0; at = buf.indexOf(nb, at + nb.length)) {
+      const start = at === 0 ? 0 : buf.lastIndexOf(0x0a, at - 1) + 1;
+      if (starts.has(start)) continue;
+      let end = buf.indexOf(0x0a, at);
+      if (end < 0) end = buf.length;
+      starts.set(start, end);
+      at = end - nb.length;
+    }
+  }
+  return [...starts.entries()].sort((a, b) => a[0] - b[0]).map(([a, b]) => buf.toString('utf8', a, b));
+}
+
 // Bounded keyed lookup: events whose data[field] matches `value` (exact, or prefix when `prefix`), newest segment first.
 // Only lines containing the JSON-quoted key are parsed, and the scan stops after the segment holding the opening
 // `open` event (null = scan every segment). A multi-GB journal no longer OOMs the notification/PostToolUse path —
@@ -310,12 +340,8 @@ export function readKeyedEvents(projectRoot, mid, value, { field = 'toolUseId', 
     const seen = new Set();
     const files = segmentFiles(path.join(missionDir(projectRoot, mid), 'events')).reverse();
     for (const f of files) {
-      let raw = '';
-      try { raw = fs.readFileSync(f, 'utf8'); } catch { continue; }
-      if (!raw.includes(needle)) continue;
       let opened = false;
-      for (const line of raw.split('\n')) {
-        if (!line.includes(needle)) continue;
+      for (const line of matchingLines(f, [needle])) {
         let e; try { e = JSON.parse(line); } catch { continue; }
         if (!e || !Number.isFinite(e.seq) || !match(e.data?.[field]) || seen.has(e.id)) continue;
         if (kinds && !kinds.test(e.kind)) continue;
@@ -327,6 +353,26 @@ export function readKeyedEvents(projectRoot, mid, value, { field = 'toolUseId', 
     out.sort((a, b) => a.seq - b.seq);
   } catch { /* fail safe */ }
   return out;
+}
+
+// Kind-filtered read: same result as readEvents(...).filter(kind in kinds), but only lines carrying one of the
+// serialized `"kind":"<k>"` markers are parsed and segments are read one at a time, so memory scales with the
+// matching events, not with the whole (possibly multi-GB) journal.
+export function readEventsOfKinds(projectRoot, mid, kinds = [], sinceSeq = 0) {
+  try {
+    const want = new Set(kinds);
+    if (!want.size) return [];
+    const needles = [...want].map((k) => `"kind":${JSON.stringify(k)}`);
+    const seen = new Set(); const out = [];
+    for (const f of segmentFiles(path.join(missionDir(projectRoot, mid), 'events'))) {
+      for (const line of matchingLines(f, needles)) {
+        let e; try { e = JSON.parse(line); } catch { continue; }
+        if (!e || !Number.isFinite(e.seq) || e.seq <= sinceSeq || !want.has(e.kind) || seen.has(e.id)) continue;
+        seen.add(e.id); out.push(e);
+      }
+    }
+    return out.sort((a, b) => a.seq - b.seq);
+  } catch { return []; }
 }
 
 export function readSnapshot(projectRoot, mid) {

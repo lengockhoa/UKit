@@ -13,13 +13,14 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { appendEvent, readEvents, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
+import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
-const GOAL_KINDS = /^(goal\.activate|goal\.close|goal\.stop|goal\.resume|dispatch|dispatch\.end|dispatch\.async|goal\.job|goal\.job\.end|goal\.work)$/;
+const GOAL_KIND_LIST = ['goal.activate', 'goal.close', 'goal.stop', 'goal.resume', 'dispatch', 'dispatch.end', 'dispatch.async', 'goal.job', 'goal.job.end', 'goal.work'];
+const GOAL_KINDS = new RegExp(`^(${GOAL_KIND_LIST.map((k) => k.replace(/\./g, '\\.')).join('|')})$`);
 const OUTCOME = { completed: 'success', failed: 'failure', killed: 'cancelled' };
 export const MAX_SUBAGENTS = 8;
 export const STALE_RUNNING_MS = 6 * 3600 * 1000;
@@ -68,7 +69,7 @@ const thaw = (o) => ({ goal: o.goal, dispatches: new Map(o.dispatches), jobs: ne
 const freeze = (st) => ({ goal: st.goal, dispatches: [...st.dispatches], jobs: [...st.jobs], work: st.work, workTotal: st.workTotal });
 
 export function foldCached(projectRoot, missionId, sessionKey) {
-  if (sessionKey == null) return fold(readEvents(projectRoot, missionId), null);
+  if (sessionKey == null) return fold(readEventsOfKinds(projectRoot, missionId, GOAL_KIND_LIST), null);
   const file = foldFile(projectRoot, missionId);
   let snap = null;
   try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none */ }
@@ -166,7 +167,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       let { goal } = view;
       let activated = false;
       if (!goal) {
-        const events = readEvents(projectRoot, missionId);
+        const events = readEventsOfKinds(projectRoot, missionId, ['goal.close']);
         const promptId = originPrompt(projectRoot, missionId, sessionKey, events);
         const goalId = `G-${crypto.createHash('sha1').update(`${sessionKey}|${promptId}|${now}`).digest('hex').slice(0, 10)}`;
         const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${events.filter((e) => e.kind === 'goal.close' && e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now } }, { locked: true });

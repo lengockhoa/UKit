@@ -37,7 +37,7 @@
 // No LLM call, no daemon: deadlines are evaluated when the state is read. A job whose deadline passed is reported as
 // timed out, never as still running.
 import crypto from 'node:crypto';
-import { appendEvent, readEvents, readKeyedEvents, readActive } from './store.mjs';
+import { appendEvent, readEventsOfKinds, readKeyedEvents, readActive } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
 import { redactText } from './redact.mjs';
@@ -49,7 +49,7 @@ const MILESTONE_STATUS = new Set(['pending', 'in_progress', 'partial', 'done', '
 const JOB_OUTCOMES = new Set(['success', 'failure', 'timeout', 'cancelled']);
 const MUTATION_OUTCOMES = new Set(['success', 'failure', 'absent']);
 const DEFAULT_RELEASE_GATES = ['release-verify', 'review'];
-const PLAN_KINDS = /^(plan\.set|milestone\.update|candidate\.set|evidence\.add|job\.(start|end)|release\.record|next\.set|planblocker\.(set|clear)|mutation\.(intent|receipt)|decision\.record|plan\.suspend)$/;
+const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'decision.record', 'plan.suspend'];
 const clean = (s, n = 300) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
 
@@ -270,7 +270,7 @@ export function foldPlan(events, { now = Date.now() } = {}) {
 
 export function readPlan(projectRoot, missionId, { now = Date.now() } = {}) {
   try {
-    const st = foldPlan(readEvents(projectRoot, missionId).filter((e) => PLAN_KINDS.test(e.kind)), { now });
+    const st = foldPlan(readEventsOfKinds(projectRoot, missionId, PLAN_KIND_LIST), { now });
     if (!st) return null;
     st.ownerStop = lastOwnerStop(projectRoot, missionId);
     return st;

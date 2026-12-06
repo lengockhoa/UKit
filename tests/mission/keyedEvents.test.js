@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
-import { appendEvent, missionDir, readEvents, readKeyedEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { SEGMENT_MAX_BYTES, appendEvent, appendEvents, missionDir, readEvents, readEventsOfKinds, readKeyedEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { dispatchStart, dispatchEnd, goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 
 afterEach(cleanRoots);
@@ -55,6 +55,24 @@ describe('readKeyedEvents', () => {
   });
 });
 
+describe('readEventsOfKinds', () => {
+  it('equals readEvents+kind filter across segments; text that merely mentions a kind is not a match', async () => {
+    const c = await setup();
+    await ev(c, 'plan.set', { id: 1 });
+    await ev(c, 'note', { text: '"kind":"plan.set" quoted in data' });
+    rotate(c, 1);
+    await ev(c, 'job.start', { jobId: 'j' });
+    await ev(c, 'plan.setx', { id: 2 });
+    await ev(c, 'plan.set', { id: 3 });
+    const kinds = ['plan.set', 'job.start'];
+    const want = readEvents(c.projectRoot, c.missionId).filter((e) => kinds.includes(e.kind)).map((e) => e.id);
+    expect(readEventsOfKinds(c.projectRoot, c.missionId, kinds).map((e) => e.id)).toEqual(want);
+    expect(want).toHaveLength(3);
+    expect(readEventsOfKinds(c.projectRoot, c.missionId, kinds, want.length ? readEvents(c.projectRoot, c.missionId).find((e) => e.id === want[1]).seq : 0)).toHaveLength(1);
+    expect(readEventsOfKinds(c.projectRoot, c.missionId, [])).toEqual([]);
+  });
+});
+
 describe('dispatchEnd uses the bounded lookup', () => {
   it('ends a background dispatch whose start sits in an older segment and frees its slot', async () => {
     const c = await setup();
@@ -65,5 +83,23 @@ describe('dispatchEnd uses the bounded lookup', () => {
     expect(await dispatchEnd({ projectRoot: c.projectRoot, missionId: c.missionId, toolUseId: 'bg', status: 'completed', force: true })).toMatchObject({ ok: true });
     expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey).openJobs).toHaveLength(0);
     expect((await dispatchStart({ ...base, toolUseId: 'next' })).overCap).toBeUndefined();
+  });
+});
+
+describe('appendEvents honours the segment cap', () => {
+  it('a batch larger than one segment rotates as it fills; every event survives in seq order', async () => {
+    const c = await setup();
+    const pad = 'x'.repeat(4096);
+    const n = Math.ceil((SEGMENT_MAX_BYTES * 2.5) / 4300);
+    const r = await appendEvents(c.projectRoot, c.missionId, Array.from({ length: n }, (_, i) => ({ kind: 'req.update', dedupeKey: `k${i}`, data: { id: `R-${i}`, pad } })), { deadlineMs: 5000 });
+    expect(r.ok).toBe(true);
+    const dir = missionDir(c.projectRoot, c.missionId);
+    const segs = fs.readdirSync(dir).filter((f) => /^events(\.\d{4})?\.jsonl$/.test(f));
+    expect(segs.length).toBeGreaterThanOrEqual(3);
+    for (const f of segs) expect(fs.statSync(path.join(dir, f)).size).toBeLessThanOrEqual(SEGMENT_MAX_BYTES + 8192);
+    const seqs = readEvents(c.projectRoot, c.missionId).map((e) => e.seq);
+    expect(seqs).toHaveLength(n);
+    expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
+    expect(readEventsOfKinds(c.projectRoot, c.missionId, ['req.update'])).toHaveLength(n);
   });
 });
