@@ -17,7 +17,7 @@ import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
-const GOAL_KINDS = /^(goal\.activate|goal\.close|dispatch|dispatch\.end)$/;
+const GOAL_KINDS = /^(goal\.activate|goal\.close|goal\.stop|goal\.resume|dispatch|dispatch\.end)$/;
 const OUTCOME = { completed: 'success', failed: 'failure', killed: 'cancelled' };
 export const MAX_SUBAGENTS = 8;
 export const STALE_RUNNING_MS = 6 * 3600 * 1000;
@@ -41,6 +41,8 @@ function fold(events, sessionKey) {
     if (e.kind === 'goal.activate') { goal = { goalId: d.goalId, promptId: d.promptId || null, ts: e.ts }; dispatches.clear(); }
     else if (e.kind === 'goal.close') { goal = null; dispatches.clear(); }
     else if (!goal || d.goalId !== goal.goalId) continue;
+    else if (e.kind === 'goal.stop') { goal.stopped = { ts: e.ts, checkpoint: d.checkpoint ?? null }; for (const x of dispatches.values()) if (x.status === 'running') x.stopRequested = true; }
+    else if (e.kind === 'goal.resume') goal.stopped = null;
     else if (e.kind === 'dispatch') dispatches.set(d.toolUseId, { ...d, status: 'running', ts: e.ts });
     else if (e.kind === 'dispatch.end') { const x = dispatches.get(d.toolUseId); if (x && x.status === 'running') { x.status = d.status; x.endedAt = e.ts; } }
   }
@@ -51,7 +53,7 @@ export function goalStatus(projectRoot, missionId, sessionKey) {
   try {
     const { goal, dispatches } = fold(readEvents(projectRoot, missionId), sessionKey);
     if (!goal) return null;
-    return { goalId: goal.goalId, promptId: goal.promptId, dispatches, openJobs: dispatches.filter((x) => x.background && x.status === 'running') };
+    return { goalId: goal.goalId, promptId: goal.promptId, stopped: goal.stopped || null, dispatches, openJobs: dispatches.filter((x) => x.background && x.status === 'running') };
   } catch { return null; }
 }
 
@@ -112,7 +114,9 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     if (!disp) return { ok: false, reason: 'unknown-dispatch' };
     if (disp.data.background && !force) return { ok: true, skipped: 'background-launch-ack' };
     const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null } : {}) } });
-    if (disp.data.background) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: OUTCOME[status], ref: tid });
+    // A dispatch the owner's STOP asked to stop ends as cancelled even if the host reports it completed.
+    const stopAsked = goalStatus(projectRoot, missionId, sessionKey ?? disp.sessionKey)?.dispatches.find((x) => x.toolUseId === tid)?.stopRequested === true;
+    if (disp.data.background) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid });
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
 }
@@ -122,6 +126,29 @@ export async function closeGoal({ projectRoot, missionId, sessionKey, reason = '
   if (!g) return { ok: true, closed: false };
   const r = await appendEvent(projectRoot, missionId, { kind: 'goal.close', dedupeKey: `goal.close:${g.goalId}`, sessionKey, data: { goalId: g.goalId, reason: clean(reason, 120) } });
   return { ok: Boolean(r.ok), closed: true };
+}
+
+// Owner STOP (V5-09): mark the goal stopped and its running dispatches stop-requested. UKit cannot kill host-owned
+// subagents; the caller tells the agent which ids to stop. Returns {ok, goalId, running:[{toolUseId,description,background}]}.
+export async function stopGoal({ projectRoot, missionId, sessionKey, checkpoint = null } = {}) {
+  try {
+    const g = goalStatus(projectRoot, missionId, sessionKey);
+    if (!g) return { ok: true, goalId: null, running: [] };
+    const running = g.dispatches.filter((x) => x.status === 'running').map((x) => ({ toolUseId: x.toolUseId, description: x.description || '', background: Boolean(x.background) }));
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.stop', sessionKey, data: { goalId: g.goalId, checkpoint, running: running.map((x) => x.toolUseId) } });
+    return { ok: Boolean(r.ok), goalId: g.goalId, running };
+  } catch { return { ok: false, goalId: null, running: [] }; }
+}
+
+// Explicit owner resume: dispatches still stop-requested are settled as killed (plan job -> cancelled) and the goal reopens.
+export async function resumeGoal({ projectRoot, missionId, sessionKey } = {}) {
+  try {
+    const g = goalStatus(projectRoot, missionId, sessionKey);
+    if (!g?.stopped) return { ok: true, resumed: false };
+    for (const x of g.dispatches) if (x.status === 'running' && x.stopRequested) await dispatchEnd({ projectRoot, missionId, toolUseId: x.toolUseId, status: 'killed', sessionKey, force: true });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.resume', dedupeKey: `goal.resume:${g.goalId}:${g.stopped.ts}`, sessionKey, data: { goalId: g.goalId } });
+    return { ok: Boolean(r.ok), resumed: true };
+  } catch { return { ok: false, resumed: false }; }
 }
 
 export function renderGoal(g) {

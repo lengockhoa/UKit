@@ -37,7 +37,7 @@
 // No LLM call, no daemon: deadlines are evaluated when the state is read. A job whose deadline passed is reported as
 // timed out, never as still running.
 import crypto from 'node:crypto';
-import { appendEvent, readEvents } from './store.mjs';
+import { appendEvent, readEvents, readActive } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
 import { redactText } from './redact.mjs';
@@ -159,10 +159,27 @@ export function standingOwnerStop(prompts) {
   for (let i = users.length - 1; i >= 0; i -= 1) {
     const p = users[i];
     if (p.ownerStop) return { promptId: p.promptId };
-    const kind = classifyKind(p.text);
-    if (kind !== 'question' && kind !== 'prohibition') return null;
+    if (!keepsOwnerStop(p.text)) return null;
   }
   return null;
+}
+// Prompt text that does NOT lift a standing STOP (question / status query / pure prohibition).
+export function keepsOwnerStop(text) {
+  const k = classifyKind(text);
+  return k === 'question' || k === 'prohibition';
+}
+// Journal view for the PreToolUse gate: does this session (or its parent) hold a standing STOP? Sync, fail-open.
+export function missionOwnerStopFor(projectRoot, sessionIds = []) {
+  try {
+    const active = readActive(projectRoot);
+    for (const raw of sessionIds) {
+      if (typeof raw !== 'string' || !raw.trim()) continue;
+      const key = raw.trim().replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+      const mid = active?.sessions?.[key]?.missionId;
+      if (mid && lastOwnerStop(projectRoot, mid)) return true;
+    }
+  } catch { /* fail-open */ }
+  return false;
 }
 function lastOwnerStop(projectRoot, missionId) {
   try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }

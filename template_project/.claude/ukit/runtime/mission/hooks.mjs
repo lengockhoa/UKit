@@ -18,7 +18,8 @@ import { readActive, ensureMission, missionDir, withMissionLock, reservedSafe } 
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
-import { dispatchStart, dispatchEnd, resolveSubagentCap } from './goal.mjs';
+import { dispatchStart, dispatchEnd, resolveSubagentCap, stopGoal, resumeGoal } from './goal.mjs';
+import { keepsOwnerStop } from './plan.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
@@ -68,6 +69,20 @@ function driftSignature(findings) {
   return crypto.createHash('sha1').update(findings.map((f) => `${f.code}:${f.ref}`).sort().join('|')).digest('hex').slice(0, 12);
 }
 
+// V5-09: owner STOP -> trusted checkpoint, goal stopped, running dispatches stop-requested and named to the agent.
+async function stopStep({ projectRoot, missionId, sessionKey }) {
+  let running = [];
+  let seq = null;
+  try {
+    const cp = await withMissionLock(projectRoot, missionId, async () => writeCheckpoint({ projectRoot, missionId, trigger: 'owner-stop', git: gitInfo(projectRoot) }), { deadlineMs: 800 });
+    seq = cp.ok ? cp.value?.seq ?? null : null;
+  } catch { /* checkpoint is best-effort */ }
+  const s = await stopGoal({ projectRoot, missionId, sessionKey, checkpoint: seq });
+  running = s.running || [];
+  const list = running.map((x) => `${x.toolUseId}${x.description ? ` (${clip(x.description, 60)})` : ''}`).join(', ');
+  return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list}.` : ''}`, 900);
+}
+
 export async function captureStep({ projectRoot, payload, config } = {}) {
   try {
     if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
@@ -81,6 +96,8 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
     const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop });
     if (!r?.ok || system) return '';
+    if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey });
+    if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
     const g = await loadGraph({ projectRoot, missionId: r.missionId });
     // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);

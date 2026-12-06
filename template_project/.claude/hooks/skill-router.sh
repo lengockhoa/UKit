@@ -273,6 +273,13 @@ try {
 } catch {
   process.exit(0);
 }
+// V5-09: only an explicit order lifts a STOP; a question / status query / pure prohibition keeps it (same rule as the mission journal).
+async function keepsOwnerStopPrompt(text) {
+  try {
+    const here = process.env.HOOK_DIR ? path.resolve(process.env.HOOK_DIR, '..') : path.join(process.env.PROJECT_ROOT || process.cwd(), '.claude');
+    return (await import(pathToFileURL(path.join(here, 'ukit', 'runtime', 'mission', 'plan.mjs')).href)).keepsOwnerStop(text) === true;
+  } catch { return false; }
+}
 // BEGIN GENERATED EXECUTION CONTRACTS sha256=894b405e311511ff7591b6cbdf2892d206fe22cd6c22809a82feb9c4ef1b04a9
 // execution-contracts.mjs — the single hand-written source of the execution-contract table.
 // Standalone runtime module (node built-ins only): ships into user projects.
@@ -4206,7 +4213,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     }
     // The STOP marker lives until the next genuine owner prompt re-routes (no TTL).
     if (ownerControlTurn) persisted.ownerControl = { kind: 'stop', sessionId, ts: Date.now() };
-    else if (previous.ownerControl?.kind === 'stop' && (payload.tool_name || systemOriginTurn || !extractPrompt(payload).trim())) persisted.ownerControl = previous.ownerControl;
+    else if (previous.ownerControl?.kind === 'stop' && (payload.tool_name || systemOriginTurn || !extractPrompt(payload).trim() || await keepsOwnerStopPrompt(extractPrompt(payload)))) persisted.ownerControl = previous.ownerControl;
     if (continuingTask && !persisted.suspendedContract && previous.suspendedContract) {
       persisted.suspendedContract = previous.suspendedContract;
     }

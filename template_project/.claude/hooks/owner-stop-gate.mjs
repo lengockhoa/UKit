@@ -65,6 +65,10 @@ export async function runHook(ctx) {
       stopped = TIMED_OUT;
     }
     if (stopped === TIMED_OUT) stopped = stopStateMayExist(root, ids);
+    // Single truth: a STOP recorded in the mission journal also blocks (OR with the route-state marker, fail-open).
+    if (!stopped) {
+      try { stopped = (await import('../ukit/runtime/mission/plan.mjs')).missionOwnerStopFor(root, ids); } catch { stopped = false; }
+    }
     if (!stopped) return { code: 0, stdout: '', stderr: '' };
     const inChain = Boolean(env.UKIT_HOOK_CHAIN_RUNNER);
     return {
