@@ -79,7 +79,7 @@ export function jaccard(a, b) {
 }
 export const findingId = (item) => `F-${sha(normalizeNote(item?.title || item?.issue || ''), 8)}`;
 
-export function guardItems(items, ledger = [], { maxNotes = 8 } = {}) {
+export function guardItems(items, ledger = [], { maxNotes = 8, rev = null } = {}) {
   const byId = new Map((ledger || []).map((f) => [f.id, f]));
   const kept = []; const dropped = []; const seen = new Set();
   for (const raw of Array.isArray(items) ? items : []) {
@@ -99,7 +99,9 @@ export function guardItems(items, ledger = [], { maxNotes = 8 } = {}) {
       if (at >= 0 && rank > (RANK[kept[at].kind] || 1)) { dropped.push({ id, reason: 'duplicate-in-response' }); kept[at] = { ...raw, id, escalated: Boolean(prev) }; continue; }
       dropped.push({ id, reason: 'duplicate-in-response' }); continue;
     }
-    if (prev && rank <= (RANK[prev.kind] || 1)) { dropped.push({ id, reason: prev.status === 'resolved' ? 'already-resolved' : 'already-raised' }); continue; }
+    // A resolved finding re-raised on a different candidate revision is a fresh observation: it reopens.
+    const reopen = Boolean(prev && rev && prev.status === 'resolved' && prev.binding?.rev && prev.binding.rev !== rev);
+    if (prev && !reopen && rank <= (RANK[prev.kind] || 1)) { dropped.push({ id, reason: prev.status === 'resolved' ? 'already-resolved' : 'already-raised' }); continue; }
     seen.add(id);
     kept.push({ ...raw, id, escalated: Boolean(prev) });
   }
@@ -683,7 +685,7 @@ export async function runAdvise({
     let out = null; try { out = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* malformed */ }
     if (!validateAdvice(out)) { setCall({ status: 'failed', reason: 'malformed', ms }); return { ...base, status: 'failed', reason: 'malformed advisor response (ignored, not approval)' }; }
     if (await stopNow()) { setCall({ status: 'cancelled', reason: 'owner-stop', ms }); return { ...base, status: 'cancelled', reason: 'owner STOP arrived; late advice discarded' }; }
-    const { items, dropped } = guardItems(out.items, ledger0.findings, { maxNotes: cfg.maxNotes });
+    const { items, dropped } = guardItems(out.items, ledger0.findings, { maxNotes: cfg.maxNotes, rev: ctx.binding?.rev });
     const assessment = items.length === 0 && out.assessment !== 'on-track' && out.items.length > 0 ? 'on-track' : out.assessment;
     const result = { assessment, summary: clipBytes(out.summary, 2000), items, dropped };
     // The advice is already valid; a lock timeout only skips the ledger update (the call's pid is dead, so it is not busy).
