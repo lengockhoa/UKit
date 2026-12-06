@@ -155,3 +155,98 @@ export function updateUkit({ spawnSync = defaultSpawnSync } = {}) {
 
   return result;
 }
+
+function globalNodeModulesRoot({ spawnSync = defaultSpawnSync } = {}) {
+  const result = spawnNpm(['root', '-g'], { encoding: 'utf8', timeout: NPM_QUERY_TIMEOUT_MS, killSignal: KILL_ON_TIMEOUT }, { spawnSync });
+  if (result.error || result.status !== 0 || typeof result.stdout !== 'string' || !result.stdout.trim()) return null;
+  return result.stdout.trim();
+}
+
+/** True when the global UKit package dir is a symlink (npm link / dev checkout). */
+export function isGlobalUkitLinked({ spawnSync = defaultSpawnSync } = {}) {
+  try {
+    const root = globalNodeModulesRoot({ spawnSync });
+    if (!root) return false;
+    return fs.lstatSync(path.join(root, ...UKIT_PACKAGE_NAME.split('/'))).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+function registryDist(version, { spawnSync }) {
+  // The child inherits the environment, so npm_config_*registry is honoured: the metadata comes
+  // from the same registry `npm install -g` used.
+  const result = spawnNpm(['view', `${UKIT_PACKAGE_NAME}@${version}`, 'dist.integrity', 'dist.shasum', '--json'], {
+    encoding: 'utf8', timeout: NPM_QUERY_TIMEOUT_MS, killSignal: KILL_ON_TIMEOUT,
+  }, { spawnSync });
+  if (result.error || result.status !== 0 || typeof result.stdout !== 'string') return null;
+  try {
+    const data = JSON.parse(result.stdout);
+    if (!data || typeof data !== 'object') return null;
+    const integrity = data['dist.integrity'] ?? data.dist?.integrity ?? null;
+    const shasum = data['dist.shasum'] ?? data.dist?.shasum ?? null;
+    return integrity || shasum ? { integrity, shasum } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verify the just-installed global package against registry metadata.
+ * Returns { status: 'ok' | 'mismatch' | 'unverifiable', problems: string[], notes: string[] }.
+ * Unreachable registry / missing local metadata is 'unverifiable' (never blocks offline updates).
+ */
+export function verifyInstalledPackage({ spawnSync = defaultSpawnSync } = {}) {
+  const problems = [];
+  const notes = [];
+  const root = globalNodeModulesRoot({ spawnSync });
+  if (!root) return { status: 'unverifiable', problems, notes: ['could not resolve the global npm root'] };
+  const pkgDir = path.join(root, ...UKIT_PACKAGE_NAME.split('/'));
+  let pkg;
+  try {
+    pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
+  } catch {
+    return { status: 'unverifiable', problems, notes: ['installed package.json is unreadable'] };
+  }
+  if (pkg.name !== UKIT_PACKAGE_NAME) problems.push(`installed package name is "${pkg.name}", expected "${UKIT_PACKAGE_NAME}"`);
+  if (typeof pkg.version !== 'string') return { status: problems.length ? 'mismatch' : 'unverifiable', problems, notes: ['installed version unknown'] };
+
+  const dist = registryDist(pkg.version, { spawnSync });
+  if (!dist) {
+    notes.push(`registry metadata for ${UKIT_PACKAGE_NAME}@${pkg.version} unavailable (offline or unpublished) — integrity not verified`);
+    return { status: problems.length ? 'mismatch' : 'unverifiable', problems, notes };
+  }
+
+  let localIntegrity = null;
+  try {
+    const lock = JSON.parse(fs.readFileSync(path.join(root, '.package-lock.json'), 'utf8'));
+    localIntegrity = lock?.packages?.[`node_modules/${UKIT_PACKAGE_NAME}`]?.integrity ?? null;
+  } catch { /* no hidden lockfile */ }
+  if (localIntegrity && dist.integrity) {
+    if (localIntegrity !== dist.integrity) {
+      problems.push(`tarball integrity mismatch: installed ${localIntegrity}, registry ${dist.integrity}`);
+    }
+  } else {
+    notes.push('no local tarball integrity recorded by npm — only name/version were verified');
+  }
+  return { status: problems.length ? 'mismatch' : (notes.length ? 'unverifiable' : 'ok'), problems, notes };
+}
+
+/** True when `<version>` of the package exists in the registry npm uses. */
+export function isPublishedVersion(version, { spawnSync = defaultSpawnSync } = {}) {
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) return false;
+  const result = spawnNpm(['view', `${UKIT_PACKAGE_NAME}@${version}`, 'version'], {
+    encoding: 'utf8', timeout: NPM_QUERY_TIMEOUT_MS, killSignal: KILL_ON_TIMEOUT,
+  }, { spawnSync });
+  return !result.error && result.status === 0 && String(result.stdout ?? '').trim() === version;
+}
+
+/** Reinstall the previous global version. Returns { ok, reason }. */
+export function rollbackGlobalPackage(previousVersion, { spawnSync = defaultSpawnSync } = {}) {
+  const result = spawnNpm(['install', '-g', `${UKIT_PACKAGE_NAME}@${previousVersion}`], {
+    stdio: 'inherit', timeout: NPM_INSTALL_TIMEOUT_MS, killSignal: KILL_ON_TIMEOUT,
+  }, { spawnSync });
+  if (result.error) return { ok: false, reason: result.error.message };
+  if (result.status !== 0) return { ok: false, reason: `npm exited with code ${result.status}` };
+  return { ok: true, reason: null };
+}

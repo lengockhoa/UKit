@@ -35,6 +35,28 @@ export function describeInterruption(journal) {
   };
 }
 
+/**
+ * Record a global-CLI rollback in the install journal. Written with a non-interrupted status so it
+ * never reads as an interrupted install (describeInterruption ignores 'complete'); the next
+ * install overwrites it. Advisory: never throws.
+ */
+export async function recordGlobalRollback(installMetaPath, { from, to, ok, reason = null }) {
+  try {
+    const file = journalPathFor(installMetaPath);
+    const existing = (await readJsonIfExists(file).catch(() => null)) ?? {};
+    await ensureDir(path.dirname(file));
+    await writeJson(file, {
+      ...existing,
+      schemaVersion: JOURNAL_SCHEMA_VERSION,
+      status: existing.status === 'in-progress' ? 'in-progress' : 'complete',
+      globalRollback: { at: new Date().toISOString(), from, to, ok, reason },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class InstallJournal {
   constructor(installMetaPath, previous = null) {
     this.file = journalPathFor(installMetaPath);
