@@ -1,0 +1,197 @@
+# UKit v4 — Stable Acceptance Matrix
+
+Audit date 2026-12-06 · repo HEAD `f37798a2` (branch `fix/uiux-3.9.2`) · `package.json` = `4.0.0-rc.3`.
+Inputs: `.ukit/storage/mission/plan-input/v4-plan.json` (M0–M7, CONT, PI, TRC), `docs/release/v4-stop-replacement.md`,
+`docs/release/v4-native-prebuilds.md`, `CHANGELOG.md` 4.0.0-rc.1..rc.3, `docs/STATUS.md`, `docs/WORKLOG.md` lines 2-4, and source grep.
+
+**Rules used.** COMPLETE = canonical code + a runtime consumer reached from a host hook, CLI or install pipeline (checked by grep, not by test imports) + tests + recorded evidence.
+Any one missing → PARTIAL. No implementation → NOT_STARTED. Not verifiable from repo → UNKNOWN. Needs owner/external action → BLOCKED.
+Rows that worktree agents are working on right now are marked **PARTIAL — in progress (agent)**. File existence alone never counts.
+Paths: `T/` = `template_project/.claude/`, `OMP` = `template_project/.omp/hooks/pre/ukit-bridge.js`.
+
+## 0. Release-state finding (blocks every "shipped in rc.3" claim)
+
+| Source | Value observed 2026-12-06 |
+|---|---|
+| `package.json` | `4.0.0-rc.3` |
+| `npm view @ngockhoale/ukit dist-tags` | `latest: 4.0.0-rc.2` |
+| git tags (local + origin) | `v4.0.0-rc.1`, `v4.0.0-rc.2`. **No `v4.0.0-rc.3`** |
+| `gh release list` | rc.2 and rc.1 prereleases. **No rc.3** |
+| release commit `81c64754` | pushed to `origin/fix/uiux-3.9.2` only |
+
+`docs/STATUS.md` line 3 lists rc.3 as a shipped release. It is **not shipped**: no tag, no GitHub Release, not on npm.
+Every rc.3 item below therefore has evidence in source and tests only. Consumers running `ukit update` today get rc.2.
+
+## 1. Canonical ExecutionPlan
+
+| Capability | Canonical impl | Runtime consumer (grep-verified) | Tests | Evidence | Platforms | Superseded code still present | STATUS | Remaining gap |
+|---|---|---|---|---|---|---|---|---|
+| ExecutionPlan schema + `planVersion` | `T/ukit/index/execution-contracts.mjs:15,158,162`; `buildExecutionPlan` `T/ukit/index/route-resolver.mjs:541` | `route-task.mjs:4535` (CLI/helper), `execution-ledger.mjs:4175`, `reinject-context.mjs:147` | `tests/consistency/executionPlan.test.js`, `executionContractSingleSource.test.js`, `executionContractSync.test.js`, `tests/hooks/reinjectPlanEvidence.test.js` | WORKLOG 2026-12-06 rc.3 M1; commits `925af825`, `49c60954`, `266f1ccb` | Node, all OS (pure JS) | **The hook path builds no plan.** `skill-router.sh:3242` builds `applyTaskSemantics(buildExecutionContract())` without `planVersion`. `EXECUTION_PLAN_VERSION` is declared at `:1408` and never used. The generated block covers contracts only, not `buildExecutionPlan` | PARTIAL | Make the hook's persisted `routeSummary.executionContract` carry `planVersion`. `reinject-context.mjs:147` gates on it, so today it falls back for hook-created routes. Add a hook-path test |
+| Goal interpretation / classification | `classifyTaskSemantics` + `applyTaskSemantics` (route-resolver.mjs, skill-router.sh:1230 generated engine) | `skill-router.sh` (UserPromptSubmit, PreToolUse) · OMP `before_agent_start` | `tests/hooks/skillRouterHook.test.js`, `tests/core/skillAccuracy.test.js` | 3.5.x routing fixes (STATUS history) | Claude Code: hook. OMP: bridge. Codex: helper only (no hooks) | 3 copies of the classifier (`taskRouting.js`, `route-task.mjs`, `skill-router.sh`), kept in sync by parity tests | PARTIAL | Not part of a versioned plan object; triple copy remains |
+| Tier selection | `T/ukit/index/tier-selection.mjs:95`, `tier-lane.mjs:27,160` | `skill-router.sh:1625`, `route-task.mjs` | `tests/orchestration/mainTierLane.test.js`, `tierRiskIndependence.test.js`, `tierSelectionParity.test.js`, `tierSelection.test.js` | 3.10.0 shipped (Opus executor 11/25→0/25) | all | `src/index/tierSelection.js` is now a re-export (`a87b2df2`) | COMPLETE | — (requested side only; observed side is row M2) |
+| UNIC Decision in plan | `src/decision/*`, `T/ukit/index/unic-decision.mjs` | `route-task.mjs --decision-shadow` child; `skill-router.sh:1771`, gated by `decisionPlane.routeShadow.enabled` (default off) | `tests/decision/*` (observedModel, decisionPlane, failure matrix) | rc.3 M3 S1/S2 | gateway only | twin `src/decision/protocol.js` ≡ `unic-decision.mjs` | PARTIAL | Shadow/advisory only. No accept path into the plan → see M3 |
+| Lanes / playbooks / skills in plan | `playbook-registry.mjs:187` (`PLAYBOOK_ROUTING_TABLE`), `playbook-execution.mjs` | `skill-router.sh`, `route-resolver.mjs`, `execution-ledger.mjs` | `tests/*/playbook*.test.js` (8), `featurePlaybookTierLane.test.js` | 3.10.0 merges; rc.3 M4 | all | — | PARTIAL | Skills, lane and playbook ride on `routeSummary` beside the plan, not inside the versioned ExecutionPlan |
+| Native ops in plan | — | — | — | — | — | — | NOT_STARTED | The plan does not declare which native capability a step uses. Native is selected inside index-core only |
+| Parallel dispatch | `T/ukit/runtime/plan-dispatch.mjs:49,78`, `worktree-allocation.mjs` | `record-execution.mjs`, `handoff-model-guard.sh` (PreToolUse Agent/Task) | `tests/hooks/adaptiveDecompositionWiring.test.js`, `tests/scripts/parallelAgentsTimeout.test.js` | — | Claude Code. OMP via bridge | — | PARTIAL — in progress (agent) | M2 S2/S3: dispatch record (requested vs observed per worker) + escalation lease |
+| Verification in plan | `planRequiredEvidence` `execution-contracts.mjs:162`, `verification-map.mjs` | `execution-ledger.mjs:4175`, `verification-guard-core.mjs` | `executionPlan.test.js`, `verificationGuardPlaybook.test.js` | rc.3 (`local-build` now requires verification) | all | — | PARTIAL | Hook-path plan has no version (see first row) |
+| Mission continuation (executor) | `T/ukit/runtime/mission/plan.mjs:263` (`nextStep`), `:296` (`publishDecision`), `:311` (`reconcile`), `:157` (`standingOwnerStop`) | `restore.mjs:63` → `renderPlan` (`plan.mjs:353`, calls `nextStep`). Reached by `mission-capture.mjs` and `reinject-context.mjs` (hooks). CLI `src/cli/commands/mission.js:55-122` | `tests/mission/plan.test.js`, `plan-boundaries.test.js`, `continuity-restore.test.js`, `hooks.test.js` | rc.1 contract; live mission `M-mwpx7exq4f69` | Claude Code: hooks. Codex: CLI `mission capture/restore`. OMP: via the reinject runner | — | PARTIAL | No E2E proof (Journey D). `CONT` milestone still `in_progress` in the plan |
+
+## 2. AI autonomy policy
+
+| Capability | Canonical impl | Runtime consumer | Tests | Evidence | Platforms | Superseded | STATUS | Remaining gap |
+|---|---|---|---|---|---|---|---|---|
+| Observed-model telemetry (route) | `src/index/sessionHistoryExtractor.js:262` ≡ `T/ukit/index/session-history-extractor.mjs:265` | `skill-router.sh:4520`, `route-task.mjs:6761` (`effectiveModel`, else `UNKNOWN`) | `tests/orchestration/observedModel.test.js` (4) | rc.3 M2 S1, `4312275f` | Claude Code transcript. **OMP/Codex transcript shapes unverified** | extractor twin | PARTIAL | Not tested on OMP/Codex transcripts. No per-worker observed model (M2 S2) |
+| Observed model in decisions | `src/decision/protocol.js:98-100` ≡ `unic-decision.mjs:121-124,1089` | `client.js:580` on the shadow path | `tests/decision/observedModel.test.js` | rc.3 M3, `ddc28b43` | gateway | twin | PARTIAL | Only reached when the shadow is enabled. Luna alias re-verify is recorded only in m0-notes (not found in repo) |
+| Bounded escalation lease | `src/decision/lease.js` (decision lease only) | — | — | — | — | — | PARTIAL — in progress (agent) | M2 S3 model-escalation lease does not exist yet |
+| Decision accept path | — | — | `tests/scripts/decisionPromptEvalHoldout3.test.js` (eval only) | eval files `.ukit/storage/sol-review/decision-eval-3541-reviewed.json` | — | — | PARTIAL — in progress (agent) | M3 S3. The held-out labels need owner review → the final receipt is **BLOCKED** on the owner |
+| Requested-tier routing | `MODEL_TIER_BY_CONTRACT` `execution-contracts.mjs:73` | agents' `model:` field, `tier-lane.mjs` | `agentTierMirrorParity.test.js`, `ompOrchestratorModel.test.js` | 3.10.0 shipped | Claude Code, OMP (`modelRoles`) | — | COMPLETE | — |
+
+## 3. Stop replacement
+
+| Capability | Canonical impl | Runtime consumer | Tests | Evidence | Platforms | Superseded still present | STATUS | Remaining gap |
+|---|---|---|---|---|---|---|---|---|
+| No blocking Stop gate | `T/settings.json`: hook events contain no Stop, SubagentStop, TaskCompleted or TeammateIdle | host settings | `tests/contract/v4StopReplacement.test.js` (42 cases per WORKLOG) | rc.1 shipped (npm + tag + GH release) | Claude Code: verified via installed paths. OMP: contract test only. Codex: no hooks | `completion-gate.sh` shim (`exit 0`), `task-watchdog.sh` Stop branch (exit 0) | COMPLETE | Remove the shim one minor version after stable |
+| Legacy hook removed from installs | `mergeHooks` `src/core/diffPlan.js:243`; `retireLegacyStopHooks` `src/core/retireLegacyStopHooks.js:55` | `runInstallPipeline.js:654`; `AUTO_PRUNE_OBSOLETE_PATHS` `:40` | `tests/core/stopRetirementMigration.test.js` (fixtures v3.0.12, v3.5.3, v3.10.4) | rc.1. Real npm 3.10.4 upgraded in place (stop-replacement doc §Hosts) | macOS. **Windows unverified** | — | COMPLETE | Windows migration run |
+| Observer-only `session_stop` | OMP `:1390-1399` | OMP host | contract test | rc.1 | **live OMP binary not tested** | — | PARTIAL | Live OMP smoke |
+| Owner STOP at operation boundary | `T/hooks/owner-stop-gate.mjs` (catch-all PreToolUse, settings.json:68); OMP `ownerStopBlocksStart` `:294,982` | Claude Code PreToolUse `.*`; OMP `tool_call` | `tests/hooks/ownerStopPreToolGate.test.js` (12), `ownerStopControl.test.js`, mission plan tests | rc.1 | Claude Code verified. OMP unit-level only | — | PARTIAL | `hookFailClosed=false`, and a slow read fails **open** (`owner-stop-gate.mjs:18,29`). Needs a decision or a test-backed rationale. No E2E (Journey D) |
+| Dangerous ops guarded (file guard) | `T/hooks/protect-files.mjs:39,118,153` (FG-* rules) | settings.json:88,108,118 (Edit/Write/Agent/Bash chains); OMP list `:47,57,61` | `tests/hooks/protectFiles.test.js`, `protectFilesModuleStep.test.js` | rc.1, 3.10.4 in-proc (51→26 ms) | Claude Code. OMP via bridge. Codex: none (host sandbox) | `protect-files.sh` still shipped and still in OMP `FAIL_CLOSED_SCRIPTS` `:151` | PARTIAL | Journey F not run on a live host. Opaque interpreters uncovered (by design) |
+
+## 4. Rust native core
+
+| Capability | Canonical impl | Runtime consumer | Tests | Evidence | Platforms | Superseded | STATUS | Remaining gap |
+|---|---|---|---|---|---|---|---|---|
+| `discover` | `native/crates/ukit-core`; loader `T/ukit/index/lib/native.mjs:61,115` | `index-core.mjs:5778,5800` (installed `refresh-index`), `src/index/buildIndex.js:2658` | `tests/native/nativeAdoptionParity.test.js` | rc.2 bench 95→60 ms | see Platforms row | JS reference kept on purpose | COMPLETE (darwin-arm64) | Full consumer-path measurement (below) |
+| `hash` | `native.mjs` `nativeHashFiles` | `index-core.mjs:963,1101,5784`; `buildIndex.js:849` | `tests/native/nativeHash.test.js` | rc.2 bench 56→39 ms | ″ | — | COMPLETE (darwin-arm64) | ″ |
+| `grep` | `native.mjs` `nativeGrepFiles` | `index-core.mjs:4863` (`scanContentLane`), `src/index/queryIndex.js` | `tests/native/nativeGrep.test.js` | probe 70→33 ms (probe only, not end to end) | ″ | — | PARTIAL | No end-to-end query latency measured |
+| `strip` | `native.mjs:282` `nativeStripFiles` | **only** `src/index/buildIndex.js:18,364` (CLI install/index). **Not used by installed `index-core.mjs`** (0 references) | `tests/native/nativeStrip.test.js` | `a6bb69c4` (11.6x strip, cold build 3.1→2.1 s) | ″ | — | PARTIAL | Wire into `index-core.mjs` (the installed runtime) or record why it stays CLI-only |
+| Measured full consumer path | `scripts/native/bench-e2e.mjs` | — | — | **No recorded result** in CHANGELOG, WORKLOG or docs | — | — | PARTIAL | Run bench-e2e (build + query, JS vs native) and record it |
+| 8-target prebuilds, no compile for users | `prebuilds/` (8 dirs + manifest + SHA256SUMS); `installNativePrebuild` `src/native/prebuilds.js:72` | `runInstallPipeline.js:553` | `tests/native/prebuildsInstall/Packaging/Pipeline.test.js` | CI run 47597807615 (build), 47598875928 (win32-x64 parity); linux in containers; darwin-x64 under Rosetta | verified: darwin-arm64 (real host), linux ×4 (containers), darwin-x64 (Rosetta), win32-x64 (CI). **Unverified: win32-arm64 (never executed), real non-container Linux, real Intel Mac** | — | PARTIAL | rc.3 not published, so no user has the 7 new binaries. Execute win32-arm64. Journey J |
+| Superseded code removed | — | — | — | plan M6 acceptance | — | Twins `buildIndex.js` ≡ `index-core.mjs`, `queryIndex.js` ≡ `index-core.mjs` (3.7k/6.7k lines) | NOT_STARTED | M6 "remove superseded code" |
+
+## 5. Project Intelligence
+
+Helper: `T/ukit/index/project-intel.mjs`. Skill: `T/skills/project-intelligence/SKILL.md`. Runtime consumer = the skill instructs the model to run the helper. There is no `ukit` CLI subcommand (`src/cli/commands/intel.js` is technical-intelligence, a different feature). Tests: `tests/index/projectIntel.test.js` (34), `tests/*/projectIntelligenceRouting.test.js`. Evidence: 3.10.0 shipped, 3.10.3 out-dir containment.
+
+| Capability | Impl (file:line) | STATUS | Remaining gap |
+|---|---|---|---|
+| Discovery (`collect`) | `:241`, `listFiles :102` | COMPLETE | — |
+| Snapshots (immutable, exclusive create) | `snapshot :378` | COMPLETE | — |
+| Incremental update | `planUpdate :617` (plans affected sections; the model rewrites them) | PARTIAL | No helper-level incremental apply/merge |
+| Stable component identity | `deriveComponents :220`, `slugId :216` (path slug), `matchComponents :535` | PARTIAL | IDs are path-derived "proposals" (comment `:219`). A rename or move breaks identity |
+| Semantic diff | `compareDocs :565` (docs + facts diff) | PARTIAL | Structural/facts diff only. The semantic comparison is left to the model |
+| Evidence refs | `extractRefs :332`, `validate :456`, `:509` | COMPLETE | — |
+| UNKNOWN markers | `EVIDENCE_STATUSES :29` (`unknown`, `hypothesis`…) | PARTIAL | Status vocabulary is not finalized by the owner (STATUS rc.3: "PI state vocabulary (owner)") → BLOCKED on owner for v4 states |
+| Redaction | `:388-400` fail-closed, `--redact` | COMPLETE | — |
+| AI handoff export | `--mode export` + `--redact` (SKILL.md:17,44) | PARTIAL | No dedicated export test proving a redacted, portable artifact end to end |
+| Versioned status model | `schema_version` `:411`, `COMPAT_SCHEMAS = {'1.0'}` `:30`; snapshot status complete/partial/inconsistent `:407` | BLOCKED | v4 PI states need the owner's vocabulary decision |
+
+## 6. Skills, lanes, playbooks, UI/UX, managed vs user
+
+| Capability | Impl | Runtime consumer | Tests | Evidence | STATUS | Remaining gap |
+|---|---|---|---|---|---|---|
+| Managed playbook defaults vs owner overrides | `src/core/userPlaybookRefresh.js:19`, `userPlaybooks.js` | `runInstallPipeline.js:392` | `tests/core/userLayerPlaybookRefresh.test.js` (6), `userPlaybooks.test.js` | rc.3 M4, `a63c68ef` (not published) | PARTIAL | Not shipped. Seed-once masking fixed only for unedited files. No versioned defaults manifest |
+| Executable playbooks | `T/ukit/runtime/playbook-execution.mjs:107-151` | `execution-ledger.mjs` | `playbookEvidence/Completeness/JournalReplay/StepMapDrift.test.js` | 3.10.0 | PARTIAL | Only feature steps are executable (`activeFeatureSteps`). Other playbooks are text |
+| Skill audit + tombstones | `src/skill/auditSkill.js`, `scripts/skill/audit-skill.mjs` (`yarn skill:audit`, repo-only) | release only. **Not in `verify-release.mjs`** | `tests/scripts/skill/auditSkill.test.js` | 3.10.0 (3 skill merges) | PARTIAL | No skill tombstone mechanism (tombstones exist only for memory, `src/core/memory/*`). Merged/removed skills are not tracked on update |
+| Lanes (subagent tiers) | `tier-lane.mjs`, agents `T/agents/*.md` | `skill-router.sh` | `agentTierMirrorParity.test.js`, `delegationOrderRouting.test.js` | 3.10.0 | COMPLETE | — |
+| UI/UX audit | `T/ukit/uiux/*.mjs` (`audit-script.mjs`, `verify.mjs`, CDP) | `/ukit:uiux` skill → helper | `tests/uiux/*` (11 files) | 3.9.0 shipped, `docs/research/UIUX_EVAL.md` | COMPLETE | — |
+| Managed vs user file separation (sha256) | `pruneObsoleteManagedPaths` `runInstallPipeline.js:206,671`; managed hashes | install/update pipeline | `tests/core/pruneHashGate.test.js` (4), `installManagedHashes.test.js` | rc.3 M5 S1/S2, `602ec61c` (not published) | PARTIAL | Not shipped. Older installs without hashes keep obsolete files (warn only) |
+
+## 7. v3 → v4 migration via `ukit update`
+
+| Capability | Impl | Tests | Evidence | STATUS | Remaining gap |
+|---|---|---|---|---|---|
+| Upgrade from real published v3 | `src/core/update.js`, `runInstallPipeline.js` | `stopRetirementMigration.test.js` (fixture layouts) | rc.1: real npm 3.10.4 upgraded in place (manual, macOS) | PARTIAL | No repeatable automated test that installs a real published v3 tarball. Journey I |
+| Provenance | `install.json` sha256 per managed file | `installManagedHashes.test.js` | rc.3 | PARTIAL | Package provenance/integrity of the updater source is not checked (`updateSafety.js:20` pins only) |
+| Staging / journal / rollback | — (only `.ukit-v4-backup` and pre-prune backups; `updateSafety.js` prints a pin command, "never claims a full rollback") | — | — | PARTIAL — in progress (agent) | M5 S3–S5: tombstones, journal, schema |
+| Interrupted update | — | — | — | NOT_STARTED | No test kills update mid-apply and resumes it |
+| Idempotent | `mergeHooks`, `retireLegacyStopHooks` re-run | `stopRetirementMigration.test.js`, `tests/core/update.test.js` | rc.1 | COMPLETE | — |
+| Windows | — | cross-platform-ci (manual) runs unit suites | 47598875928 (native parity only) | UNKNOWN | Update and migration never run on Windows |
+| Mixed v3/v4 | — | — | — | NOT_STARTED | Part of M5 acceptance |
+
+## 8. Test / performance engineering
+
+| Capability | Impl | Consumer | Tests | Evidence | STATUS | Gap |
+|---|---|---|---|---|---|---|
+| Test resource controller | `T/ukit/index/test-batches.mjs:25-52` | CLAUDE.md rules, `release:verify` | `tests/scripts/testBatches*.test.js` (7) | 3.x | PARTIAL | TRC is `unknown` in the plan. Oversized files remain (plan note) |
+| Release test-design audit | `yarn test:audit-cycle` | `verify-release.mjs` | `tests/scripts/releaseTestAuditStep.test.js` | rc.3, `130ea675` | PARTIAL | Not shipped (rc.3 unpublished) |
+| Hook perf in-proc | `hooks/*.mjs` in-proc steps | `hook-chain-runner.mjs` | parity tests per hook | 3.10.2–3.10.4 shipped (p50 numbers) | COMPLETE | `.sh` twins still shipped for OMP/CLI (see §10) |
+| Cross-platform CI | `.github/workflows/cross-platform-ci.yml` (manual only) | — | — | run 47598875928 | PARTIAL | Manual trigger only. No recorded full-suite Windows pass |
+
+## 9. E2E journeys A–K
+
+There is no E2E harness directory for these journeys. `tests/security/e2e*.test.js` covers only `/ukit:security`.
+
+| Journey | Existing partial evidence | STATUS |
+|---|---|---|
+| A fresh install + routing | `tests/integration/installPipeline.test.js`, `packageArtifact.test.js`; 3.x consumer installs | PARTIAL |
+| B advisor + parallel workers | `solReview*.test.js`, `parallelAgentsTimeout.test.js` | PARTIAL (in progress via M2 S2) |
+| C background job reconciliation | `tests/mission/plan.test.js` (startJob/reconcile) | PARTIAL (unit only) |
+| D owner STOP / resume | `ownerStopPreToolGate.test.js`, `standingOwnerStop` tests | PARTIAL (no live host) |
+| E turn end not gated | `v4StopReplacement.test.js`; rc.1 installed-path probe (Claude Code) | PARTIAL (OMP live missing) |
+| F protected-file op rejected | `protectFiles.test.js` | PARTIAL (no live host) |
+| G Rust op in installed runtime | `prebuildsPipeline.test.js` installs the binary; index-core uses discover/hash/grep | PARTIAL (no recorded installed-project run) |
+| H PI generate/snapshot/update/diff | `projectIntel.test.js` | PARTIAL (no single journey) |
+| I v3 → v4 upgrade | rc.1 manual 3.10.4 upgrade | PARTIAL (not automated, not repeated for rc.3) |
+| J native smoke per platform | §4 qualification | PARTIAL (win32-arm64 never run) |
+| K release + post-publish | `verify-release.mjs --post-publish` exists. **rc.3 never published** | NOT_STARTED for rc.3/stable |
+
+## 10. Consolidation (M0/M1) and release (M7)
+
+| Capability | Evidence | STATUS | Gap |
+|---|---|---|---|
+| src twins → re-exports | `src/index/{tierSelection,crossCheckMatrix,reviewPolicy,fixLoopEscalation}.js`, `src/core/executionContracts.js` re-export (`a87b2df2`) | PARTIAL | `routeResolver.js` (935 lines) vs `route-resolver.mjs` (961) is still a hand-kept twin → **in progress (agent)**. Also `taskRouting.js`/`route-task.mjs`, `buildIndex.js`/`index-core.mjs`, `queryIndex.js`, the decision twins |
+| lane-signals single source | `lane-signals.mjs` used by `taskRouting.js`, `route-task.mjs`, `skill-router.sh` | COMPLETE | — |
+| Superseded `.sh` hooks | `protect-files.sh`, `pre-edit-backup.sh`, `stale-spec-guard.sh`, `verification-guard.sh`, `auto-allow-bash.sh`, `context-hardcap-gate.sh`, `block-dangerous.sh`: not in `settings.json`, but still referenced by OMP bridge `:151-185` and by the CLI | PARTIAL | Move OMP to the `.mjs` steps, then retire the `.sh` files |
+| M0 Rust capability built + packaged + installed + invoked | rc.2/rc.3 pipeline | PARTIAL | Packaged/installed in rc.2 for darwin-arm64 only. rc.3 unpublished |
+| M7 multi-package release (platform pkgs → next → isolated updater test → latest → verify) | single package; prebuilds embedded; rc.x published to `latest`, not `next` | NOT_STARTED | Whole M7 |
+
+## Status counts (capability rows in §1–§10, journeys counted individually)
+
+| STATUS | Count |
+|---|---|
+| COMPLETE | 15 |
+| PARTIAL | 46 (5 of them "in progress (agent)") |
+| UNKNOWN | 1 |
+| BLOCKED | 1 (PI versioned status model; also the M3 receipt sub-item on owner label review) |
+| NOT_STARTED | 6 |
+
+## Remaining work to Stable (prioritized waves)
+
+**Wave 0 — Restore release truth (now).**
+1. Ship rc.3 or correct STATUS. Steps: tag `v4.0.0-rc.3` → GitHub Release → `npm publish` (gates: `yarn release:verify` PASS + independent review APPROVED). Files: `docs/STATUS.md:3`, the release scripts.
+   Acceptance: `node scripts/release/verify-release.mjs --post-publish` PASS; npm `latest` = tag = `package.json`.
+
+**Wave 1 — Finish in-flight agent work and integrate it.**
+2. M2 S2/S3: dispatch record + escalation lease. Files: `T/ukit/runtime/plan-dispatch.mjs`, `tier-lane.mjs`, `record-execution.mjs`, OMP bridge.
+   Acceptance: per-worker requested vs observed model (UNKNOWN when absent); lease expiry test; OMP replay test.
+3. M3 S3 accept path. Files: `src/decision/runtimeDecide.js` ≡ `unic-decision.mjs`, `route-task.mjs`.
+   Acceptance: deterministic-first; never overrides STOP or safety; held-out receipt with observed model + `contractVersion`. **Owner must review the held-out labels.**
+4. M5 S3–S5: tombstones, journal + rollback, install schema. Files: `src/core/runInstallPipeline.js`, `update.js`, `applyPlan.js`.
+   Acceptance: interrupted-update kill/resume test; rollback restores byte-identical files; mixed v3/v4 fixture; re-run is a no-op.
+5. M0: make `src/index/routeResolver.js` a re-export. Acceptance: `executionContractSingleSource`-style drift test passes; src/template diff is empty.
+
+**Wave 2 — Close plan and runtime integration gaps.**
+6. Hook-path ExecutionPlan. File: `T/hooks/skill-router.sh:3242`; generate `buildExecutionPlan` into the generated block.
+   Acceptance: a hook-created route persists `planVersion: 1`; the `reinject-context.mjs:147` path is taken; a test drives the real hook.
+7. Owner STOP fail-open decision. File: `T/hooks/owner-stop-gate.mjs:18,29`.
+   Acceptance: either fail-closed on timeout, or a documented rationale plus a test for the slow-store case. OMP parity.
+8. Native `strip` in the installed runtime. File: `T/ukit/index/lib/index-core.mjs` (mirror of `buildIndex.js:364`).
+   Acceptance: parity vs `UKIT_NATIVE=0`; run `bench-e2e.mjs` and record the full consumer path in `docs/release/v4-native-prebuilds.md`.
+9. Skill tombstones + skill audit in the release gate. Files: `src/core/runInstallPipeline.js` (retired-skill prune), `scripts/release/verify-release.mjs`.
+   Acceptance: a merged skill is removed on update only if unmodified; the audit runs in `release:verify`.
+10. Retire superseded `.sh` hooks. Files: OMP bridge `:151-185`, `T/hooks/*.sh`.
+    Acceptance: the OMP chain uses the `.mjs` steps; `hookChainConsolidation.test.js` passes; packed artifact shrinks.
+
+**Wave 3 — Project Intelligence v4 (needs owner input).**
+11. Owner decides the PI state vocabulary. Then: a versioned status model (`COMPAT_SCHEMAS` 1.1), stable component IDs that survive a rename (content/anchor-based), and a portable export test.
+    Files: `T/ukit/index/project-intel.mjs`, `tests/index/projectIntel.test.js`. Acceptance: rename keeps the ID; export is redacted, self-contained and validates.
+
+**Wave 4 — Platform and E2E proof.**
+12. Execute win32-arm64 (real or emulated runner). Run the update/migration suite on Windows. Run a real non-container Linux host and a live OMP binary.
+    Acceptance: recorded run IDs in `docs/release/v4-native-prebuilds.md` and `v4-stop-replacement.md`.
+13. E2E harness for journeys A–K: a new `tests/e2e/` with isolated temp projects. Covers installed CLI + hooks, Journey I from a real published v3 tarball, Journey G with the installed binary, Journey K post-publish.
+    Acceptance: one script per journey, run through `test-batches.mjs run`; PASS recorded in WORKLOG.
+
+**Wave 5 — M7 multi-package release → Stable.**
+14. Platform packages (optionalDependencies) or a justified decision to keep embedded prebuilds. Publish to the `next` dist-tag, run an isolated updater test from a real v3, promote to `latest`, then post-publish verify.
+    Files: `package.json`, `scripts/release/*`, `.github/workflows/native-prebuilds.yml`. Acceptance: Journey K PASS on the 4.0.0 candidate; three-way version parity.

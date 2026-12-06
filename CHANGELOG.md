@@ -6,6 +6,8 @@ All notable changes to UKit are documented here.
 
 v4 rollout prerelease (not stable v4). Native prebuilds now ship for all 8 targets, and this release closes the audited v4 gaps listed below. Remaining open v4 work is listed in docs/STATUS.md.
 
+Published on the `next` dist-tag. `latest` stays on 4.0.0-rc.2, because `ukit update` follows `latest` and must not jump between prereleases. It moves only when 4.0.0 stable ships. Install with `npm i -g @ngockhoale/ukit@next`.
+
 - **All 8 native prebuilds ship.** The 4 linux binaries (gnu, with symbols up to GLIBC_2.30, and musl) passed native parity tests in containers. darwin-x64 passed under Rosetta 2, and win32-x64 passed the hash, grep and strip parity suites on a real Windows CI runner. win32-arm64 is cross-compiled and checksum-verified, but has never been executed. A host whose binary fails the handshake uses the JavaScript backend. Native parity tests now run against the host's shipped prebuild, and the manual cross-platform CI requires them to pass on every runner OS.
 - **One execution plan.** The router, resolver, ledger and reinject consumers all use `buildExecutionPlan`. The skill-router hook's contract table, mode order and risk profiles are a generated copy of `execution-contracts.mjs`, and a drift check enforces it. As a result, the hook's `local-build` contract now matches the CLI and asks for verification evidence as well as a write.
 - **Observed model in the route audit.** `orchestration.effectiveModel` is the model the host transcript reports it served (the last non-synthetic assistant record). If the transcript reports none, it is `UNKNOWN`. It is never inferred from the requested tier.
