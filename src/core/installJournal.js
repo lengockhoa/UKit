@@ -1,0 +1,94 @@
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { ensureDir, writeJson, readJsonIfExists } from './fileOps.js';
+
+// M5-S4: install intent journal. Written BEFORE the first mutation of an install/update
+// (backup -> write/prune) and removed only after install.json is recorded. A journal still
+// on disk at the next run means the previous run was interrupted. Recovery is advisory and
+// safe: installs are idempotent, prune stays hash-gated, and a path the journal proves was
+// already deleted is never deleted again (an owner-recreated file there is preserved).
+
+export const JOURNAL_SCHEMA_VERSION = 1;
+export const journalPathFor = (installMetaPath) =>
+  path.join(path.dirname(installMetaPath), 'install.journal.json');
+
+export async function readJournal(installMetaPath) {
+  try {
+    const data = await readJsonIfExists(journalPathFor(installMetaPath));
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    // Unreadable journal: treat as interrupted with no details rather than blocking install.
+    return { corrupt: true, status: 'in-progress', phase: 'unknown', pruned: [], planned: [] };
+  }
+}
+
+/** Summarise a leftover journal for the install result; null when the last run completed. */
+export function describeInterruption(journal) {
+  if (!journal || journal.status === 'complete') return null;
+  return {
+    interrupted: true,
+    phase: journal.phase ?? 'unknown',
+    startedAt: journal.startedAt ?? null,
+    version: journal.version ?? null,
+    plannedWrites: Array.isArray(journal.planned) ? journal.planned.length : 0,
+    prunedPaths: (journal.pruned ?? []).filter((e) => e?.done).map((e) => e.p),
+  };
+}
+
+export class InstallJournal {
+  constructor(installMetaPath, previous = null) {
+    this.file = journalPathFor(installMetaPath);
+    // Paths a prior interrupted run already unlinked: never unlink them again.
+    this.alreadyPruned = new Set(
+      (previous?.pruned ?? []).filter((e) => e?.done && typeof e.p === 'string').map((e) => e.p),
+    );
+    this.carried = (previous?.pruned ?? []).filter((e) => e?.done && typeof e.p === 'string');
+    this.state = null;
+  }
+
+  async #flush() {
+    await ensureDir(path.dirname(this.file));
+    await writeJson(this.file, this.state);
+  }
+
+  async begin({ version, planned }) {
+    this.state = {
+      schemaVersion: JOURNAL_SCHEMA_VERSION,
+      status: 'in-progress',
+      phase: 'intent',
+      startedAt: new Date().toISOString(),
+      version,
+      planned,
+      pruned: [...this.carried], // survives repeated interruptions
+    };
+    await this.#flush();
+  }
+
+  async phase(name) {
+    if (!this.state) return;
+    this.state.phase = name;
+    await this.#flush();
+  }
+
+  /** Intent is persisted before the unlink; `done` is set after. */
+  async pruneIntent(p, hash) {
+    if (!this.state) return;
+    this.state.pruned.push({ p, h: hash ?? null, done: false });
+    await this.#flush();
+  }
+
+  async pruneDone(p) {
+    if (!this.state) return;
+    const entry = this.state.pruned.find((e) => e.p === p);
+    if (entry) entry.done = true;
+    await this.#flush();
+  }
+
+  async complete() {
+    if (!this.state) return;
+    this.state.status = 'complete';
+    this.state.phase = 'complete';
+    await this.#flush();
+    await fs.rm(this.file, { force: true });
+  }
+}

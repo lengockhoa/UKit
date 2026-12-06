@@ -59,6 +59,24 @@ function isSameOrDescendantPath(candidatePath, parentPath) {
   return candidatePath === parentPath || candidatePath.startsWith(`${parentPath}/`);
 }
 
+// M5-S5: install.json schema. 1 = legacy (no schemaVersion; string or {p,t[,h]} entries).
+// 2 = adds schemaVersion + tombstones. Backfill never invents hashes: a missing `h` stays
+// missing, so prune/uninstall keep such files.
+export const INSTALL_SCHEMA_VERSION = 2;
+
+export function backfillInstallMetadata(data) {
+  if (!data || data.tool !== 'ukit') return data;
+  const files = Array.isArray(data.files)
+    ? data.files.map((e) => (typeof e === 'string' ? { p: e, t: 'config' } : e))
+    : data.files;
+  return {
+    ...data,
+    files,
+    schemaVersion: Number.isInteger(data.schemaVersion) ? data.schemaVersion : 1,
+    tombstones: Array.isArray(data.tombstones) ? data.tombstones : [],
+  };
+}
+
 export async function writeInstallMetadata({
   installMetaPath,
   packageVersion,
@@ -126,6 +144,28 @@ export async function writeInstallMetadata({
       return !newPaths.has(p);
     });
     const allFiles = [...retained, ...newEntries];
+
+    // M5-S3: tombstone every path that was tracked before and is no longer managed (removed
+    // from the template, pruned, or kept-modified by prune). Records the last hash so a later
+    // run knows the retirement was intentional; a tombstoned path is never re-adopted as
+    // managed unless the template ships it again (then the tombstone is cleared).
+    const finalPathSet = new Set(allFiles.map((e) => normalizeTrackedRelativePath(typeof e === 'string' ? e : e?.p)));
+    const prevTombstones = Array.isArray(previousData?.tombstones) ? previousData.tombstones : [];
+    const tombstoneMap = new Map(
+      prevTombstones.filter((t) => t && typeof t.p === 'string' && !finalPathSet.has(t.p)).map((t) => [t.p, t]),
+    );
+    if (previousData?.tool === 'ukit') {
+      for (const e of previousFiles) {
+        const p = normalizeTrackedRelativePath(typeof e === 'string' ? e : e?.p);
+        if (!p || finalPathSet.has(p) || tombstoneMap.has(p)) continue;
+        tombstoneMap.set(p, {
+          p,
+          h: typeof e === 'object' && typeof e.h === 'string' ? e.h : null,
+          v: packageVersion,
+          t: new Date().toISOString(),
+        });
+      }
+    }
     // CR-13: optional content hash (`h`) for managed templates; absent = legacy entry.
     const hashEntries = Object.entries(managedHashes ?? {});
     if (hashEntries.length > 0) {
@@ -140,6 +180,7 @@ export async function writeInstallMetadata({
 
     const metadata = {
       tool: 'ukit',
+      schemaVersion: INSTALL_SCHEMA_VERSION,
       version: packageVersion,
       installedAt: new Date().toISOString(),
       manifest: {
@@ -151,6 +192,7 @@ export async function writeInstallMetadata({
       summary,
       files: allFiles,
     };
+    if (tombstoneMap.size > 0) metadata.tombstones = [...tombstoneMap.values()];
     // Ownership record for .omp/config.yml (what UKit installed vs what was there
     // before) — lets uninstall revert only UKit's changes. Kept across runs.
     const ownership = ompConfigOwnership ?? (previousData?.tool === 'ukit' ? previousData.ompConfigOwnership : null);

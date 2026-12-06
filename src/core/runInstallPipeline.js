@@ -11,7 +11,8 @@ import { buildInstallPlan } from './buildPlan.js';
 import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID } from './diffPlan.js';
 import { applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
-import { writeInstallMetadata, writeCliLocator, readInstallMetadata } from './metadata.js';
+import { writeInstallMetadata, writeCliLocator, readInstallMetadata, backfillInstallMetadata } from './metadata.js';
+import { InstallJournal, readJournal, describeInterruption } from './installJournal.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
@@ -209,6 +210,7 @@ export async function pruneObsoleteManagedPaths({
   managedRelativePaths,
   managedLinkRelativePaths = [],
   backupRoot,
+  journal = null,
 }) {
   const prune = { removed: 0, paths: [], keptModified: [] };
   if (installMetaData?.tool !== 'ukit') {
@@ -232,9 +234,20 @@ export async function pruneObsoleteManagedPaths({
   );
   const activeLinkPaths = [...activeLinkPathSet];
 
+  const tombstonedPaths = new Set(
+    (Array.isArray(installMetaData?.tombstones) ? installMetaData.tombstones : [])
+      .map((t) => normalizeRelativePath(t?.p))
+      .filter(Boolean),
+  );
+
   for (const entry of previousFiles) {
     const relativePath = normalizeRelativePath(typeof entry === 'string' ? entry : entry?.p);
     if (!relativePath || activePathSet.has(relativePath) || !shouldAutoPruneObsoletePath(relativePath)) {
+      continue;
+    }
+    // M5-S3/S4: a retired (tombstoned) path or one an interrupted run already deleted is never
+    // deleted again — whatever sits there now was recreated by the owner.
+    if (tombstonedPaths.has(relativePath) || journal?.alreadyPruned?.has(relativePath)) {
       continue;
     }
     if (activeLinkPaths.some((linkPath) => relativePath.startsWith(`${linkPath}/`))) {
@@ -313,8 +326,10 @@ export async function pruneObsoleteManagedPaths({
       }
     }
 
+    await journal?.pruneIntent(relativePath, typeof entry === 'object' ? entry?.h : null);
     const removed = await removeFileOrLinkOnly(absolutePath);
     if (removed) {
+      await journal?.pruneDone(relativePath);
       prune.removed += 1;
       prune.paths.push(relativePath);
       await cleanupEmptyParents(absolutePath, projectRoot);
@@ -445,7 +460,7 @@ export async function runInstallPipeline({
   // FR-015 (W2-C2): a corrupt install.json is fatal and typed — treating it as
   // "not installed" would re-scaffold over a real UKit project and lose the
   // tracked-file manifest the uninstall path depends on.
-  const installMetaData = await readInstallMetadata(pathConfig.installMetaPath);
+  const installMetaData = backfillInstallMetadata(await readInstallMetadata(pathConfig.installMetaPath));
   const isReinstall = Boolean(installMetaData?.tool === 'ukit');
 
   // SPEC FR-004/§security — a leftover opencode.json is a user file: detect and
@@ -539,6 +554,26 @@ export async function runInstallPipeline({
   );
   const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration, recordedManagedHashes, recordedManagedSections });
   const plannedSummary = summarizeDiff(diffResults);
+
+  let journal = null;
+  let interruptedRun = null;
+  if (!dryRun) {
+    // M5-S4: a journal left by a previous run means it was interrupted. Report it; the install
+    // below is idempotent and prune never re-deletes a path the journal proved already gone.
+    const leftover = await readJournal(pathConfig.installMetaPath);
+    interruptedRun = describeInterruption(leftover);
+    if (interruptedRun) {
+      console.warn(`[UKit] Note: a previous install/update was interrupted (phase: ${interruptedRun.phase}). Resuming safely — owner files are never re-deleted.`);
+    }
+    journal = new InstallJournal(pathConfig.installMetaPath, leftover);
+    await journal.begin({
+      version: packageVersion,
+      planned: diffResults
+        .filter((e) => ['create', 'update'].includes(e.action))
+        .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
+    });
+    await journal.phase('apply');
+  }
 
   if (!dryRun) {
     const { writes, skippedUpdates, skippedByAction } = await applyDiffResults(diffResults, {
@@ -668,7 +703,9 @@ export async function runInstallPipeline({
     // .claude/skills/** — it must carry the same backup discipline as
     // overwrite_with_backup, and its result is surfaced to the caller so the
     // install summary reports it instead of silently swallowing unlinks.
+    await journal.phase('prune');
     const pruneResult = await pruneObsoleteManagedPaths({
+      journal,
       installMetaData,
       projectRoot: pathConfig.projectRoot,
       managedRelativePaths,
@@ -724,6 +761,8 @@ export async function runInstallPipeline({
       settingsShippedDefaults,
     });
 
+    await journal.complete();
+
     // 3.3.0: hooks spawn the CLI (episodes, self-improve) from a GUI-launched
     // host whose PATH often lacks nvm/volta shims — `ukit` on PATH silently
     // failed. Record the absolute node + bin path of THIS install instead.
@@ -766,6 +805,7 @@ export async function runInstallPipeline({
       codexPlugin,
       userLayer,
       prune: pruneResult,
+      interruptedRun,
     };
   }
 
