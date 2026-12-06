@@ -77,7 +77,10 @@ describe('V5-17 memory scenarios', () => {
     const gone = await seed(root, 'cache invalidation also needs the walrus tombstone sweep');
     expect((await recall(root, 'walrus tombstone sweep')).map((h) => h.id)).toContain(gone.id);
     expect(fs.existsSync(bm25IndexPath(root))).toBe(true);
-    expect((await forgetMemoryItem(root, gone.id, { homeDir: home })).removed).toBe(true);
+    const forgot = await forgetMemoryItem(root, gone.id, { homeDir: home });
+    expect(forgot.removed).toBe(true);
+    // the archived ids are returned so the CLI scrubs their cited topic notes (legacy spellings included)
+    expect(forgot.ids).toEqual([gone.id]);
     expect((await recall(root, 'walrus tombstone sweep')).map((h) => h.id)).not.toContain(gone.id);
     expect((await recall(root, 'cache invalidation narwhal ladder')).map((h) => h.id)).toContain(keep.id);
     // forget = archive: the term-frequency entry may linger in the index (the record is still stored),

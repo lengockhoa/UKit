@@ -68,6 +68,7 @@ export async function applySafePatch({ projectRoot = process.cwd(), filePath, an
   // returns the new text verbatim, so `${x}`/`$&` land literally in the file.
   const nextText = beforeProfile.text.replace(oldForProfile, () => newForProfile);
   if (typeof beforeCommit === 'function') await beforeCommit();
+  // Narrows the race to the gap between this re-hash and the write below; it does not close it (no OS file lock).
   const current = createHash('sha256').update(await fs.readFile(resolved.absolute)).digest('hex');
   if (current !== beforeProfile.sha256) {
     throw new Error('Stale snapshot: file changed while the patch was being prepared; re-read before patching.');

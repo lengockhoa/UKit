@@ -371,6 +371,8 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     }
     return archived;
   };
+  // Record ids the forget covered (already-archived included), so callers can scrub their cited notes.
+  const idsOf = (records) => records.map((r) => r.id).filter(Boolean);
 
   if (memoryId === 'user:user' || memoryId === 'user') {
     const userRecords = await v2.queryRecords(projectRoot, { scope: 'user', homeDir });
@@ -378,7 +380,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     await writeJson(runtimePaths.userMemoryPath, defaultUserMemory());
     // The reset above always removes user memory — `removed` reports that the
     // forget happened, not how many v2 records were archived.
-    return { removed: true, type: 'user', path: runtimePaths.userMemoryPath };
+    return { removed: true, type: 'user', path: runtimePaths.userMemoryPath, ids: idsOf(userRecords) };
   }
 
   const id = String(memoryId);
@@ -388,7 +390,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   const direct = records.find((r) => r.id === id);
   if (direct) {
     const archived = await archiveAll([direct]);
-    return { removed: archived > 0 || direct.status === 'archived', type: 'record', path: null };
+    return { removed: archived > 0 || direct.status === 'archived', type: 'record', path: null, ids: [direct.id] };
   }
   const separatorIndex = id.indexOf(':');
   if (separatorIndex <= 0 || separatorIndex === id.length - 1) {
@@ -424,7 +426,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     }
   }
 
-  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null };
+  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched) };
 }
 
 export async function forgetMemoryItem(projectRoot, memoryId, { homeDir } = {}) {

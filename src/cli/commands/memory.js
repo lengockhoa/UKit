@@ -34,6 +34,12 @@ import { backfillEpisodes, episodeText, readRouteState, resolveLedger, writeEpis
 import { archiveLegacyEpisodes, purgeArchivedEpisode, restoreArchivedEpisodes } from '../../core/memory/episodeArchive.js';
 import { loadMarkdownDocs, normalizeMemorySources } from '../../core/memory/recallEngine.js';
 import { scrubTopicNotes } from '../../core/memory/topicPages.js';
+
+// A scrub that cannot rewrite a page must not pass silently: the forgotten text would survive there.
+async function scrubAndWarn(projectRoot, ids) {
+  const res = await scrubTopicNotes(projectRoot, [...new Set(ids)]).catch((error) => ({ failed: [`(${error?.message || error})`] }));
+  if (res?.failed?.length) console.warn(`[UKit] WARNING: could not scrub forgotten notes from topic page(s): ${res.failed.join(', ')} — remove them by hand.`);
+}
 import { captureAnchors } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -1091,8 +1097,9 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     if (!result.removed) {
       throw new Error(`Memory item not found: ${memoryId}`);
     }
-    // V5-17: forget archives the record; its cited note in topic pages goes with it.
-    await scrubTopicNotes(projectRoot, [memoryId]).catch(() => null);
+    // V5-17: forget archives the record(s); their cited notes in topic pages go with them. Legacy spellings
+    // (`project:<id>`, `session:<id>`, `user`) resolve to v2 record ids, which are what pages cite.
+    await scrubAndWarn(projectRoot, [memoryId, ...(result.ids || [])]);
 
     console.log(`[UKit] Forgot ${memoryId}.`);
     return;
@@ -1123,7 +1130,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     if (handled.status !== 'ok') return;
     await deletePromptCacheEntries(projectRoot, { selectedIds: [memoryId] });
     // V5-17: a purged record's text must not survive as a cited note in docs/memory/topics.
-    await scrubTopicNotes(projectRoot, [memoryId]).catch(() => null);
+    await scrubAndWarn(projectRoot, [memoryId]);
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
     return;
   }

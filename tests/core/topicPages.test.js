@@ -97,6 +97,14 @@ describe('topic pages', () => {
     expect((await scrubTopicNotes(root, ['mem_keep'])).scrubbed).toEqual([]);
   });
 
+  it('5.0.3: the evidence notes line never ends in a cut ref (whole refs only under the line cap)', async () => {
+    const notes = Array.from({ length: 12 }, (_, i) => ({ ref: `record:mem_${String(i).padStart(2, '0')}_${'x'.repeat(40)}`, text: `src/billing/tax.js note ${i}` }));
+    const { text } = await buildTopicPage({ root, dir: 'src/billing', notes, now: 0 });
+    const line = text.split('\n').find((l) => l.startsWith('- notes: '));
+    expect(line.length).toBeLessThanOrEqual(400);
+    for (const ref of line.slice('- notes: '.length).split(', ')) expect(notes.map((n) => n.ref)).toContain(ref);
+  });
+
   it('keeps the agent notes across a rebuild', async () => {
     await writeTopicPage(root, 'src/billing');
     const abs = path.join(root, topicRel('src/billing'));

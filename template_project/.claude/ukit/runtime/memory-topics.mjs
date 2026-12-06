@@ -386,7 +386,16 @@ export async function buildTopicPage({ root, dir, notes = [], existingText = '',
   lines.push('');
   lines.push('## Evidence');
   lines.push(bullet(`built from: .cache/index/edit-graph.json, .cache/index/symbols.json, ${fp.count} file(s) under \`${d}\``));
-  if (named.length) lines.push(bullet(`notes: ${named.slice(0, SHOW_NOTES).map((n) => n.ref).join(', ')}`));
+  if (named.length) {
+    // Whole refs only: a ref cut by the line cap could never be matched (or scrubbed) again.
+    let refs = '';
+    for (const n of named.slice(0, SHOW_NOTES)) {
+      const next = refs ? `${refs}, ${n.ref}` : n.ref;
+      if (`- notes: ${next}`.length > TOPIC_LINE_MAX) break;
+      refs = next;
+    }
+    if (refs) lines.push(`- notes: ${refs}`);
+  }
   lines.push('');
   lines.push('## Agent notes (fill in; kept across rebuilds)');
   lines.push(AGENT_START);
