@@ -3,12 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// TASK-004 (BL-006): canonical↔mirror divergence guard for the shared route
-// resolver. src/index/routeResolver.js (canonical) and
-// template_project/.claude/ukit/index/route-resolver.mjs (mirror) cannot share
-// code — the mirror cannot import src/ — so this test pins the mirrored export
-// surface, the literal contract tables, and behavioral parity on the derived
-// fields that both router surfaces now consume.
+// v4 M0: src/index/routeResolver.js is now a pure re-export of the shipped
+// template module (single hand-written source). This test pins that the re-export
+// stays complete (identity + identical key set) and that the template's literal
+// copies of src/core/executionContracts.js + src/index/impactCatalog.js tables
+// (the template cannot import src/) stay locked to their canonical owners.
 import {
   EXECUTION_CONTRACTS,
   EXECUTION_MODE_ORDER,
@@ -62,6 +61,22 @@ function extractRegexList(source, marker) {
   }
   return null;
 }
+
+describe('src/index/routeResolver.js is a pure re-export of the template module', () => {
+  it('has the identical export surface and the same binding for every export', async () => {
+    const mirror = await loadMirror();
+    expect(Object.keys(canonicalResolver).sort()).toEqual(Object.keys(mirror).sort());
+    for (const key of Object.keys(mirror)) {
+      expect(canonicalResolver[key], key).toBe(mirror[key]);
+    }
+  });
+
+  it('the src file holds no logic of its own', () => {
+    const src = fs.readFileSync(abs('src/index/routeResolver.js'), 'utf8')
+      .split('\n').filter((l) => l.trim() && !l.trim().startsWith('//'));
+    expect(src).toEqual(["export * from '../../template_project/.claude/ukit/index/route-resolver.mjs';"]);
+  });
+});
 
 describe('route-resolver.mjs export surface stays locked to the canonical resolver', () => {
   const SHARED_EXPORTS = [
