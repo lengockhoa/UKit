@@ -143,7 +143,7 @@ Harness: `tests/e2e/journeys/` (`_harness.js` + `journeysAtoD/EtoH/ItoK.test.js`
 | lane-signals single source | `lane-signals.mjs` used by `taskRouting.js`, `route-task.mjs`, `skill-router.sh` | COMPLETE | — |
 | Superseded `.sh` hooks | `protect-files.sh`, `pre-edit-backup.sh`, `stale-spec-guard.sh`, `verification-guard.sh`, `auto-allow-bash.sh`, `context-hardcap-gate.sh`, `block-dangerous.sh`: not in `settings.json`, but still referenced by OMP bridge `:151-185` and by the CLI | PARTIAL | Move OMP to the `.mjs` steps, then retire the `.sh` files |
 | M0 Rust capability built + packaged + installed + invoked | rc.2/rc.3 pipeline | PARTIAL | Packaged/installed in rc.2 for darwin-arm64 only. rc.3 unpublished |
-| M7 multi-package release (platform pkgs → next → isolated updater test → latest → verify) | single package; prebuilds embedded; rc.x published to `latest`, not `next` | NOT_STARTED | Whole M7 |
+| M7 multi-package release (platform pkgs → next → isolated updater test → latest → verify) | Decision: keep embedded single package (`v4-native-prebuilds.md` "Distribution decision"). `scripts/release/staged-release{,-core}.mjs` (`yarn release:staged`), `tests/release/stagedRelease.test.js` (10 stubbed-npm tests) | PARTIAL | Never run against the real registry (next publish, isolated install from next, promote, post-publish). Real-v3 updater e2e is a separate pre-publish step, not chained to the registry |
 
 ## Status counts (capability rows in §1–§10, journeys counted individually)
 

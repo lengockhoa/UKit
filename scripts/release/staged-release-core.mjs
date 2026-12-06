@@ -1,0 +1,94 @@
+// M7 staged release for the embedded-prebuilds single package (see docs/release/v4-native-prebuilds.md
+// "Distribution decision"): publish to `next` -> isolated verification FROM `next` -> promote to `latest`
+// via dist-tag -> post-promotion verification. Every mutation is written to a ledger as an intent BEFORE
+// it runs and a receipt AFTER; a resumed run reconciles an unreceipted intent against the registry and
+// never republishes a version that already exists. `latest` only moves after `next` verified.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+export const STAGES = ['publish-next', 'verify-next', 'promote-latest', 'verify-latest'];
+
+function load(ledgerPath, pkg, version) {
+  if (existsSync(ledgerPath)) {
+    const l = JSON.parse(readFileSync(ledgerPath, 'utf8'));
+    if (l.pkg !== pkg || l.version !== version) throw new Error(`ledger ${ledgerPath} belongs to ${l.pkg}@${l.version}, not ${pkg}@${version}`);
+    return l;
+  }
+  return { schema: 'ukit-staged-release/1', pkg, version, steps: {} };
+}
+
+function save(ledgerPath, ledger) {
+  mkdirSync(path.dirname(ledgerPath), { recursive: true });
+  const tmp = `${ledgerPath}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(ledger, null, 2)}\n`);
+  renameSync(tmp, ledgerPath);
+}
+
+// npm(args) -> { status, stdout }. A failed registry read (E404) means "absent", not an error.
+function readVersion(npm, spec) {
+  const r = npm(['view', spec, 'version']);
+  return r.status === 0 ? String(r.stdout).trim() : null;
+}
+function readTags(npm, pkg) {
+  const r = npm(['view', pkg, 'dist-tags', '--json']);
+  if (r.status !== 0) return {};
+  try { return JSON.parse(r.stdout); } catch { return {}; }
+}
+
+export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, log = () => {}, now = () => new Date().toISOString() }) {
+  const ledger = load(ledgerPath, pkg, version);
+  const persist = () => save(ledgerPath, ledger);
+  const done = (s) => ledger.steps[s]?.receipt;
+  const intent = (s) => { ledger.steps[s] = { intent: now() }; persist(); };
+  const receipt = (s, extra = {}) => { ledger.steps[s] = { ...ledger.steps[s], receipt: now(), ...extra }; persist(); };
+  const stop = (s, reason) => { ledger.steps[s] = { ...ledger.steps[s], failed: reason }; persist(); return { ok: false, stage: s, reason, ledger }; };
+  const onRegistry = () => readVersion(npm, `${pkg}@${version}`) === version;
+
+  // 1. publish to next. Non-atomic safe: a version already on the registry is adopted, never republished.
+  if (!done('publish-next')) {
+    const hadIntent = Boolean(ledger.steps['publish-next']?.intent);
+    if (onRegistry()) {
+      if (!hadIntent) return stop('publish-next', `${pkg}@${version} already exists without a ledger intent; refusing to publish over it`);
+      log(`publish-next: ${pkg}@${version} already on registry (unreceipted intent) - adopting, not republishing`);
+      receipt('publish-next', { adopted: true });
+    } else {
+      intent('publish-next');
+      const r = npm(['publish', '--tag', 'next']);
+      if (r.status !== 0) {
+        // A failed/crashed publish may still have landed: re-read before declaring failure.
+        if (!onRegistry()) return stop('publish-next', `npm publish failed (exit ${r.status})`);
+        receipt('publish-next', { adopted: true });
+      } else receipt('publish-next');
+    }
+  }
+  const tags = readTags(npm, pkg);
+  if (tags.next !== version) return stop('publish-next', `dist-tag next is ${tags.next ?? 'unset'}, expected ${version}`);
+
+  // 2. isolated install/update verification from next
+  if (!done('verify-next')) {
+    intent('verify-next');
+    const r = verify('next');
+    if (!r.ok) return stop('verify-next', r.reason || 'verification from next failed');
+    receipt('verify-next');
+  }
+
+  // 3. promote: dist-tag add is idempotent; skipped when latest already equals version
+  if (!done('promote-latest')) {
+    intent('promote-latest');
+    if (readTags(npm, pkg).latest !== version) {
+      const r = npm(['dist-tag', 'add', `${pkg}@${version}`, 'latest']);
+      if (r.status !== 0 && readTags(npm, pkg).latest !== version) return stop('promote-latest', `npm dist-tag add failed (exit ${r.status})`);
+    }
+    receipt('promote-latest');
+  }
+
+  // 4. post-promotion verification
+  if (!done('verify-latest')) {
+    intent('verify-latest');
+    if (readTags(npm, pkg).latest !== version) return stop('verify-latest', `dist-tag latest is not ${version}`);
+    const r = verify('latest');
+    if (!r.ok) return stop('verify-latest', r.reason || 'verification from latest failed');
+    receipt('verify-latest');
+  }
+  return { ok: true, ledger };
+}
