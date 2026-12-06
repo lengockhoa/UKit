@@ -78,36 +78,45 @@ fn matching_lines(lower: &str, needles: &[String], cap: usize) -> Vec<usize> {
         .collect()
 }
 
-fn grep_one(root: &Path, root_real: &Path, rel: &str, req: &GrepRequest, max_bytes: u64, cap: usize) -> Value {
+/// Read one file under `root` as lossy UTF-8 with the shared containment and
+/// size rules. `Err` carries the per-file reason (`grep`/`strip` report it).
+pub(crate) fn read_contained(root: &Path, root_real: &Path, rel: &str, max_bytes: u64) -> Result<String, &'static str> {
     if !safe_relative(rel) {
-        return fail(rel, "invalid-path");
+        return Err("invalid-path");
     }
     let abs = root.join(rel);
     let meta = match fs::metadata(&abs) {
         Ok(m) => m,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return fail(rel, "missing"),
-        Err(_) => return fail(rel, "unreadable"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err("missing"),
+        Err(_) => return Err("unreadable"),
     };
     if !meta.is_file() {
-        return fail(rel, "not-file");
+        return Err("not-file");
     }
     match fs::canonicalize(&abs) {
         Ok(real) if is_contained(root_real, &real) => {}
-        Ok(_) => return fail(rel, "symlink-escape"),
-        Err(_) => return fail(rel, "unreadable"),
+        Ok(_) => return Err("symlink-escape"),
+        Err(_) => return Err("unreadable"),
     }
     if meta.len() > max_bytes {
-        return fail(rel, "too-large");
+        return Err("too-large");
     }
     let mut bytes = Vec::new();
     let read = fs::File::open(&abs).and_then(|f| f.take(max_bytes + 1).read_to_end(&mut bytes));
     if read.is_err() {
-        return fail(rel, "unreadable");
+        return Err("unreadable");
     }
     if bytes.len() as u64 > max_bytes {
-        return fail(rel, "too-large");
+        return Err("too-large");
     }
-    let text = String::from_utf8_lossy(&bytes);
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn grep_one(root: &Path, root_real: &Path, rel: &str, req: &GrepRequest, max_bytes: u64, cap: usize) -> Value {
+    let text = match read_contained(root, root_real, rel, max_bytes) {
+        Ok(t) => t,
+        Err(reason) => return fail(rel, reason),
+    };
     let size = text.len() as u64;
     if size == 0 {
         return result(rel, size, Vec::new(), None);

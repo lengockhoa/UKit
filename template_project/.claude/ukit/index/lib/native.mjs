@@ -270,3 +270,29 @@ export async function nativeGrepFiles(root, relPaths, needles, { maxBytes, maxMa
     return null;
   }
 }
+
+/**
+ * Read many files and strip their comments in ONE native request (the import
+ * extractor's `stripCommentsStringAware`, ported 1:1). Resolves a Map of
+ * root-relative path -> stripped text for every file native answered
+ * authoritatively; any other slot (missing, too-large, symlink-escape, ...) is
+ * left out so the caller's JS reference decides it. Resolves null when the
+ * backend/capability is unavailable or the call fails.
+ */
+export async function nativeStripFiles(root, relPaths, { maxBytes, timeoutMs = 30_000, signal = null, env = process.env, nativeDir = DEFAULT_NATIVE_DIR } = {}) {
+  if (!Array.isArray(relPaths) || relPaths.length === 0) return null;
+  const options = { env, nativeDir };
+  try {
+    if (!(await getNativeCapabilities(options)).includes('strip')) return null;
+    const result = await runNativeOp('strip', { root, files: relPaths, maxBytes }, { timeoutMs, signal, ...options });
+    const files = result.ok ? result.value?.files : null;
+    if (!Array.isArray(files) || files.length !== relPaths.length) return null;
+    const out = new Map();
+    files.forEach((file, i) => {
+      if (file?.path === relPaths[i] && file.reason === undefined && typeof file.stripped === 'string') out.set(file.path, file.stripped);
+    });
+    return out;
+  } catch {
+    return null;
+  }
+}

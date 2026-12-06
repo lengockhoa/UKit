@@ -15,7 +15,7 @@ import { importsNeedAliasContext, loadImportAliasContextState, resolveImportSpec
 import { ensureEditGraph } from '../../template_project/.claude/ukit/index/edit-graph.mjs';
 import { MIRROR_PAIRS } from './impactCatalog.js';
 import { clearIndexArtifactCache } from './queryIndex.js';
-import { nativeHashFiles, runNativeOp } from '../../template_project/.claude/ukit/index/lib/native.mjs';
+import { nativeHashFiles, nativeStripFiles, runNativeOp } from '../../template_project/.claude/ukit/index/lib/native.mjs';
 import { clearRelatedTestArtifactCache } from './relatedTests.js';
 
 // One wall-clock ceiling for the WHOLE discovery phase: both `git ls-files`
@@ -361,6 +361,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   // by INDEX_PARSE_BATCH_SIZE and the caller's signal is re-checked before
   // every new file, so an abort stops the phase with queued files unread.
   // Results come back in filesToParse order, matching the previous batch loop.
+  const nativeStrips = await prepareNativeStrips(absoluteRoot, filesToParse);
   const parsedFiles = await mapLimit(filesToParse, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
     try {
       const absolutePath = path.join(absoluteRoot, filePath);
@@ -370,7 +371,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
         filePath,
         symbols: extractSymbols(filePath, scriptContent),
         imports: [
-          ...extractImports(filePath, scriptContent),
+          ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
           ...extractSupplementalImports(filePath, content),
         ],
         calls: extractFunctionCalls(filePath, scriptContent),
@@ -1041,6 +1042,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   }
 
   if (parsedFiles.length > 0) {
+    const nativeStrips = await prepareNativeStrips(absoluteRoot, parsedFiles);
     const parsed = await mapLimit(parsedFiles, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
       try {
         const absolutePath = path.join(absoluteRoot, filePath);
@@ -1050,7 +1052,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
           filePath,
           symbols: extractSymbols(filePath, scriptContent),
           imports: [
-            ...extractImports(filePath, scriptContent),
+            ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
             ...extractSupplementalImports(filePath, content),
           ],
           calls: extractFunctionCalls(filePath, scriptContent),
@@ -1465,7 +1467,7 @@ async function collectFiles(scanRoots, discovery = null) {
 }
 
 
-function stripCommentsStringAware(content) {
+export function stripCommentsStringAware(content) {
   let result = '';
   let state = 'normal';
   let escaped = false;
@@ -2232,8 +2234,18 @@ function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function extractImports(filePath, content) {
-  const stripped = stripCommentsStringAware(content);
+// Plain-script files are parsed from their raw content, so one native batch can
+// read + comment-strip them for the import extractor. .vue/.svelte are masked by
+// extractScriptContent first (different input) and stay on the JS path, as does
+// any file native does not answer for.
+const NATIVE_STRIP_MAX_BYTES = 8 * 1024 * 1024;
+async function prepareNativeStrips(absoluteRoot, filePaths) {
+  const plain = filePaths.filter((filePath) => !/\.(?:vue|svelte)$/.test(filePath));
+  return (await nativeStripFiles(absoluteRoot, plain, { maxBytes: NATIVE_STRIP_MAX_BYTES })) ?? new Map();
+}
+
+function extractImports(filePath, content, preStripped = null) {
+  const stripped = preStripped ?? stripCommentsStringAware(content);
   const imports = [];
 
   for (const match of stripped.matchAll(/(?:^|[;\n])\s*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
