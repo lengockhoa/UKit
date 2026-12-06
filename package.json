@@ -122,6 +122,7 @@
     "test:release-core": "vitest run --exclude tests/integration/packageArtifact.test.js",
     "test:release-core-batch": "node ./scripts/release/run-core-batch.mjs",
     "release:verify": "node ./scripts/release/verify-release.mjs",
+    "release:staged": "node ./scripts/release/staged-release.mjs",
     "prepublishOnly": "node ./scripts/release/publish-guard.mjs",
     "test": "vitest run",
     "test:liveness": "vitest run tests/liveness/",
