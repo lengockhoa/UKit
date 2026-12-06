@@ -1,0 +1,54 @@
+# UKit v5 - measured speed vs 4.0.1 (V5-12)
+
+Machine: Apple M4 arm64, 10 CPUs, Darwin 24.2.0, node v22.22.1. The host was shared and busy (load average 6-13 during
+runs), so absolute numbers are noisy; the 4.0.1 and v5 arms were run back to back in the same conditions. 4.0.1 =
+commit `7643fb23` in a detached worktree (since removed). Each long command ran once.
+
+## Results
+
+| Metric | 4.0.1 | v5 | Verdict |
+|---|---|---|---|
+| Parallel agents, n=1 wall (`vitest` mission subset, see note 1) | 5157 ms | 2967 ms | v5 faster |
+| Parallel n=2 wall / slowdown | 7142 ms / 1.38x | 4908 ms / 1.65x | v5 faster absolute, scales slightly worse |
+| Parallel n=4 wall / slowdown | 11277 ms / 2.19x | 9264 ms / 3.12x | same |
+| Parallel per-run cost n=4 | 2819 ms | 2316 ms | v5 -18% |
+| E2E lifecycle total p50 / p95 (own stages only, note 2) | 1357 / 1660 ms (4 stages) | 1525 / 1886 ms (7 stages) | v5 does 3 more stages for +168 ms |
+| E2E capture hook p50 / p95 | 154.5 / 192.9 ms | 98.3 / 115.4 ms | v5 -36% |
+| E2E route-task p50 / p95 | 819.6 / 1110.2 ms | 441.1 / 537.3 ms | v5 -46% |
+| E2E dispatch + goal activation p50 / p95 | n/a | 482.4 / 606.7 ms | new in v5 |
+| E2E background job start p50 / p95 | n/a | 72.6 / 97.4 ms | new in v5 |
+| E2E background job end p50 / p95 | n/a | 115.3 / 146.9 ms | new in v5 |
+| E2E Edit hook chain (9 hooks) p50 / p95 | 306.9 / 375.7 ms | 199.3 / 288.1 ms | v5 faster here, but see regression note 3 |
+| E2E mission restore p50 / p95 | 114.2 / 147.4 ms | 90.1 / 112.4 ms | v5 -21% |
+| Hook latency, 1 hook p50 / p95 (20 runs) | 46 / 61 ms (baseline doc: 30 / 32) | 48 / 58 ms | equal |
+| Hook latency, PreToolUse Edit chain p50 / p95 | 127-178 / 140-221 ms (3 runs of 20) | 139-224 / 152-288 ms | within noise to slightly slower, note 3 |
+| `vitest run tests/mission/` wall | 24.1 s (10 files, 152 tests) | 22.4 s (20 files, 281 tests) | v5 runs 85% more tests in less time |
+| Recorder overhead (emit p50/p95) | 0.090 / 0.232 ms | 0.074 / 0.112 ms | v5 equal or better |
+| Recorder flush p50/p95 | 0.740 / 1.936 ms | 0.396 / 0.947 ms | v5 better |
+| Plain append p50 | 0.020 ms | 0.017 ms | equal |
+
+## Commands
+
+- Parallel agents: `node scripts/bench/parallel-agents.mjs --levels 1,2,4 --cmd "npx vitest run tests/mission/store.test.js tests/mission/plan.test.js tests/mission/journal.test.js tests/mission/hooks.test.js tests/mission/graph.test.js"` (same files exist on both versions).
+- End-to-end: `node scripts/bench/e2e-completion.mjs --runs 20 [--src <repo root>] [--json]` (new; a copy of the repo's `template_project/.claude` in a disposable git fixture; one discarded warm-up run).
+- Hook latency: hook-chain-runner with `sensitive-data-guard.mjs` (1 hook) and the Edit|Write chain read from the shipped `settings.json` (9 hooks), 21 spawns, first discarded (ad-hoc script, not committed).
+- `npx vitest run tests/mission/`; `node scripts/bench/recorder-overhead.mjs`.
+
+## Notes and honest caveats
+
+1. The default parallel-agents workload (`yarn test:release-core` x 1,3,5,10) exceeds the 10-min cap, and the full
+   `tests/mission/` directory at n=4 on v5 failed 4/4 because three randomized `goalFold` tests hit the 15 s test timeout
+   under 4x CPU contention (they pass alone: 281/281). The final comparison therefore used a 5-file subset present on both versions. This
+   measures machine contention of the test workload, not LLM wall-clock; v5 is faster at n=1 partly because those files changed
+   between versions, so read the slowdown factors (1.65x vs 1.38x at n=2, 3.12x vs 2.19x at n=4) as the scaling signal: v5 scales
+   slightly worse than 4.0.1 under 4-way contention.
+2. The e2e benchmark measures only UKit-owned process time (hook chain, route-task, mission hooks), no LLM time. "Total"
+   compares unlike stage sets (4 vs 7); like-for-like on the 4 common stages: 4.0.1 1397 ms vs v5 829 ms p50 (sum of
+   capture, route, edit-chain, restore: 154.5+819.6+306.9+114.2 vs 98.3+441.1+199.3+90.1).
+3. Possible regression: the 9-hook Edit chain measured v5 slower than 4.0.1 in the dedicated hook-latency script (first
+   pass 224 vs 178 ms; later passes 139-168 vs 127-138 ms) yet faster in the e2e run (199 vs 307 ms). Machine load swung
+   by 2x between runs, so no reliable difference can be claimed; the v5 chain has extra work (V5-19 hook trace/span identity,
+   mission step) and it is the most likely cause if a real +10-20 ms remains. Not re-investigated here.
+4. Dispatch with goal activation is the most expensive new stage (p50 482 ms): it activates a goal, assigns a lane and writes
+   mission events under the mission lock in a fresh process. It is paid once per delegated dispatch.
+5. The previous baseline doc recorded 1-hook p50 30 ms; today's host was loaded so both versions read about 46-48 ms.
