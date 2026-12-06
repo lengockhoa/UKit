@@ -92,6 +92,55 @@ async function main([pred, tgzArg]) {
     fs.writeFileSync(p('.claude', 'settings.local.json'), `${JSON.stringify(localSettings, null, 2)}\n`);
     fs.mkdirSync(p('docs'), { recursive: true });
     fs.appendFileSync(p('docs', 'MEMORY.md'), '\n- OWNER-MEMORY-SENTINEL-42 decision record\n');
+    // Extended owner state: custom skill/playbooks, config edits, memory record, active mission + STOP.
+    const SKILL = '---\nname: owner-custom\ndescription: OWNER-SKILL-SENTINEL\n---\nOWNER-SKILL-SENTINEL body\n';
+    const PLAYBOOK = '# owner-playbook\n\nOWNER-PLAYBOOK-SENTINEL steps.\n';
+    fs.mkdirSync(p('.claude', 'skills', 'owner-custom'), { recursive: true });
+    fs.writeFileSync(p('.claude', 'skills', 'owner-custom', 'SKILL.md'), SKILL);
+    fs.mkdirSync(p('.ukit', 'playbooks'), { recursive: true });
+    fs.writeFileSync(p('.ukit', 'playbooks', 'owner-playbook.md'), PLAYBOOK); // project tier (src/core/userPlaybooks.js)
+    fs.mkdirSync(path.join(home, '.ukit', 'playbooks'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.ukit', 'playbooks', 'owner-home-playbook.md'), PLAYBOOK); // user tier, isolated HOME
+    const cfgPath = p('.ukit', 'storage', 'config.json');
+    let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); } catch { /* */ }
+    cfg.orchestration = { ...(cfg.orchestration ?? {}), maxConcurrentSubagents: 4 };
+    cfg.modelRoles = { ...(cfg.modelRoles ?? {}), ownerRole: 'OWNER-MODEL-SENTINEL' };
+    fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+    fs.writeFileSync(cfgPath, `${JSON.stringify(cfg, null, 2)}\n`);
+    const memText = 'OWNER-RECALL-SENTINEL always run yarn lint before commit in consumer-fixture';
+    r = ukit(['memory', 'propose', memText]);
+    const memId = /Proposed (\S+)/.exec(r.out)?.[1];
+    if (memId) r = ukit(['memory', 'approve', memId]);
+    check('seed-memory-record', Boolean(memId) && r.status === 0, `${memId} ${r.out.slice(-100)}`);
+    const GOAL = 'Ship OWNER-MISSION-GOAL-SENTINEL billing export';
+    r = ukit(['mission', 'capture', GOAL]); check('seed-mission-capture', r.status === 0, r.out.slice(-120));
+    r = ukit(['mission', 'capture', 'STOP']); check('seed-mission-stop', r.status === 0, r.out.slice(-120));
+    let restoreShown = false; let restoreN = 0; // restore dedupes per session, so each call uses a fresh session key
+    const restoreOut = () => ukit(['mission', 'restore', '--session', `mc-${++restoreN}`]).out;
+    console.log('N/A release grant/authorization: no project-level grant file in the v4 runtime (worktree allocation authorization is run-owned, not owner-seeded)');
+    const snap = {
+      '.claude/skills/owner-custom/SKILL.md': () => read('.claude/skills/owner-custom/SKILL.md'),
+      '.ukit/playbooks/owner-playbook.md': () => read('.ukit/playbooks/owner-playbook.md'),
+      'home playbook': () => { try { return fs.readFileSync(path.join(home, '.ukit', 'playbooks', 'owner-home-playbook.md'), 'utf8'); } catch { return ''; } },
+      '.claude/settings.local.json': () => read('.claude/settings.local.json'),
+      'docs/MEMORY.md': () => read('docs/MEMORY.md'), 'src/app.js': () => read('src/app.js'),
+    };
+    const before = Object.fromEntries(Object.entries(snap).map(([k, f]) => [k, f()]));
+    const cfgOwnerOk = () => { try { const c = JSON.parse(read('.ukit/storage/config.json')); return c.orchestration?.maxConcurrentSubagents === 4 && c.modelRoles?.ownerRole === 'OWNER-MODEL-SENTINEL'; } catch { return false; } };
+    const userState = (label) => {
+      const changed = Object.keys(snap).filter((k) => snap[k]() !== before[k]);
+      check(`${label}-owner-files-byte-identical`, changed.length === 0, changed.join(','));
+      check(`${label}-config-edits-preserved`, cfgOwnerOk(), read('.ukit/storage/config.json').slice(0, 120));
+      // `mission restore` dedupes an unchanged context per mission (returns a short "unchanged" line), so the first
+      // restore must show goal + STOP; later ones may be that dedupe line, backed by recall of both prompts.
+      const rs = restoreOut();
+      const full = rs.includes('OWNER-MISSION-GOAL-SENTINEL') && /OWNER STOP|\[STOPPED\]/.test(rs);
+      if (!restoreShown) restoreShown = full;
+      const rcl = ukit(['mission', 'recall', 'STOP']).out; const rcg = ukit(['mission', 'recall', 'billing']).out;
+      check(`${label}-mission-restore-goal-and-stop`, (full || (restoreShown && /context unchanged since last restore/.test(rs))) && rcl.includes('"P-2"') && rcg.includes('"P-1"'), rs.slice(0, 160));
+      const rc = ukit(['memory', 'recall', 'OWNER-RECALL-SENTINEL yarn lint before commit']);
+      check(`${label}-memory-recall-finds-record`, rc.out.includes('OWNER-RECALL-SENTINEL'), rc.out.slice(0, 160));
+    };
     const ownerOk = () => ({
       claude: read('CLAUDE.md').includes('OWNER-CLAUDE-SENTINEL'),
       localSettings: read('.claude/settings.local.json').includes('OWNER-SETTING-SENTINEL') && (() => { try { JSON.parse(read('.claude/settings.local.json')); return true; } catch { return false; } })(),
@@ -119,6 +168,34 @@ async function main([pred, tgzArg]) {
       for (const m of String(h.command ?? '').matchAll(/(?:\$CLAUDE_PROJECT_DIR|"\$CLAUDE_PROJECT_DIR")\/?"?(\.claude\/[^\s"']+)/g)) if (!fs.existsSync(p(m[1]))) missing.push(m[1]);
     }
     check('settings-hooks-reference-existing-files', settings && missing.length === 0, missing.slice(0, 5).join(','));
+    // CLAUDE.md is merge-managed (UKit sections may refresh): owner section must survive; afterwards it must be stable.
+    check('update-claude-md-owner-section-preserved', read('CLAUDE.md').includes('## OWNER-CLAUDE-SENTINEL\nUser rule kept.'));
+    snap['CLAUDE.md'] = () => read('CLAUDE.md'); before['CLAUDE.md'] = read('CLAUDE.md');
+    userState('update');
+    const hookCmds = () => { try { return Object.values(JSON.parse(read('.claude/settings.json')).hooks ?? {}).flat().flatMap((g) => (g.hooks ?? []).map((h) => `${g.matcher ?? ''}|${h.command}`)); } catch { return null; } };
+    const dupes = (a) => (a ? a.length - new Set(a).size : -1);
+    const runtimeDirs = () => fs.readdirSync(p('.claude', 'ukit')).filter((d) => fs.statSync(p('.claude', 'ukit', d)).isDirectory()).sort().join(',');
+    check('update-no-duplicate-hooks', dupes(hookCmds()) === 0, `dupes=${dupes(hookCmds())}`);
+    // Idempotency: second update changes nothing owner-owned.
+    const hooksAfter1 = JSON.stringify(hookCmds()); const dirsAfter1 = runtimeDirs();
+    r = ukit(['update'], { ...env, NPM_CONFIG_USERCONFIG: npmrcLocal });
+    check('idempotent-second-update-exit-0', r.status === 0, r.out.slice(-200));
+    userState('idempotent');
+    check('idempotent-hooks-and-runtime-unchanged', JSON.stringify(hookCmds()) === hooksAfter1 && runtimeDirs() === dirsAfter1, runtimeDirs());
+    r = ukit(['doctor']); check('idempotent-doctor-ok', r.status === 0, r.out.slice(-150));
+    // Interrupted upgrade: documented fault seam (src/core/installJournal.js, UKIT_TEST_FAULT_AT) aborts after the
+    // 'apply' checkpoint is durable, leaving install.journal.json in-progress; the rerun must recover.
+    const journalFile = p('.claude', 'ukit', '.ukit', 'install.journal.json');
+    const journalStatus = () => { try { return JSON.parse(fs.readFileSync(journalFile, 'utf8')).status; } catch { return null; } };
+    r = ukit(['update'], { ...env, NPM_CONFIG_USERCONFIG: npmrcLocal, UKIT_TEST_FAULT_AT: 'apply' });
+    check('interrupted-update-left-in-progress-journal', journalStatus() === 'in-progress', `exit=${r.status} journal=${journalStatus()} ${r.out.slice(-120)}`);
+    r = ukit(['update'], { ...env, NPM_CONFIG_USERCONFIG: npmrcLocal });
+    check('recovery-update-exit-0', r.status === 0, r.out.slice(-200));
+    check('recovery-journal-complete-or-cleared', journalStatus() === null || journalStatus() === 'complete', journalStatus());
+    userState('recovery');
+    check('recovery-single-runtime-no-duplicate-hooks', dupes(hookCmds()) === 0 && runtimeDirs() === dirsAfter1 && JSON.stringify(hookCmds()) === hooksAfter1, `dupes=${dupes(hookCmds())} dirs=${runtimeDirs()}`);
+    r = ukit(['doctor']); check('recovery-doctor-ok', r.status === 0, r.out.slice(-150));
+    r = run('node', ['.claude/ukit/index/refresh-index.mjs'], { cwd: proj, env }); check('recovery-index-build', r.status === 0, r.out.slice(-150));
     r = ukit(['doctor']); check('doctor-ok', r.status === 0, r.out.slice(-150));
     r = run('node', ['.claude/ukit/index/refresh-index.mjs'], { cwd: proj, env }); check('index-build', r.status === 0, r.out.slice(-150));
     r = ukit(['mission', 'status']); check('mission-status', r.status === 0, r.out.slice(-150));
