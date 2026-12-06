@@ -1,4 +1,4 @@
-// routeResolver.js — the shipped template module is the single hand-written
-// source (v4 M0). This file only re-exports it so src callers keep their import
-// path; there is no second copy to drift.
+// v4: re-export surface only. The single hand-written source is
+//   template_project/.claude/ukit/index/route-resolver.mjs
+// (standalone, shipped into user projects). Do not add logic here.
 export * from '../../template_project/.claude/ukit/index/route-resolver.mjs';

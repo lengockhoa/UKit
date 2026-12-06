@@ -29,7 +29,6 @@ import { installNativePrebuild } from '../native/prebuilds.js';
 
 const OVERWRITE_STRATEGIES = new Set(['overwrite_with_backup', 'merge_env_overwrite_with_backup']);
 import { matchesPublishedV3Hash } from './v3Provenance.js';
-import { retiredSkillForPath } from './skillTombstones.js';
 const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
@@ -299,13 +298,6 @@ export async function pruneObsoleteManagedPaths({
       }
       if (!unmodified) {
         prune.keptModified.push(relativePath);
-        const retired = retiredSkillForPath(relativePath);
-        if (retired) {
-          const msg = `kept: owner-modified retired skill ${retired.name}${retired.replacement ? `, replaced by ${retired.replacement}` : ''}`;
-          (prune.keptRetired ??= []).push(msg);
-          console.warn(`[UKit] Note: ${msg} (${relativePath}). Delete it manually if intended.`);
-          continue;
-        }
         console.warn(
           `[UKit] Note: kept obsolete path ${relativePath} — ${typeof recordedHash === 'string' ? 'it was modified since UKit wrote it' : 'no recorded content hash to prove it is unmodified'}. Delete it manually if intended.`,
         );

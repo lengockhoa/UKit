@@ -39,20 +39,13 @@ import {
   DECISION_CONTRACT_VERSION,
   observedModelOf,
 } from './protocol.js';
+import { resolveCheckpoint } from '../../template_project/.claude/ukit/index/unic-decision.mjs';
 import {
   redactStatePacket,
   assertStateBudget,
   serializeStatePacket,
 } from './statePacket.js';
 
-const DEFAULT_CHECKPOINTS = {
-  // Locked 2026-09-26: every language class routes to the single
-  // credential-safe 'unic-decision' model — the provider swaps the backend
-  // (Lava/JEV) behind that name, so UKit never needs per-class variants.
-  default: 'unic-decision',
-  english: 'unic-decision',
-  unknownLanguage: 'unic-decision',
-};
 // Credential-safe alias: every UNIC decision credential binds the bare name.
 // On model_not_found the client falls back here once per batch — the bare
 // name is also the only checkpoint name UKit ever sends.
@@ -76,27 +69,8 @@ function decisionPlaneConfig(config) {
   return dp && typeof dp === 'object' ? dp : {};
 }
 
-/**
- * Checkpoint resolution (UNIC_DECISION_SPEC §3 / FR-004):
- *   multilingual → checkpoints.default   (laya-multilingual)
- *   english      → checkpoints.english   (laya) — only for proven-English state
- *   unknown      → checkpoints.unknownLanguage (auto)
- * The English checkpoint NEVER receives Vietnamese/mixed state — callers must
- * pass the output of `classifyLanguage`, not a guess.
- *
- * @param {'english'|'multilingual'|'unknown'} languageClass
- * @param {object} config runtime config (or the decisionPlane block itself)
- * @returns {string} checkpoint model id
- */
-export function resolveCheckpoint(languageClass, config) {
-  const checkpoints = {
-    ...DEFAULT_CHECKPOINTS,
-    ...(decisionPlaneConfig(config).checkpoints ?? {}),
-  };
-  if (languageClass === 'english') return checkpoints.english;
-  if (languageClass === 'unknown') return checkpoints.unknownLanguage;
-  return checkpoints.default;
-}
+// resolveCheckpoint: single implementation lives in the shipped unic-decision.mjs.
+export { resolveCheckpoint };
 
 // Latency classes for receipts — bands, never raw volatile numbers.
 function latencyClass(ms) {

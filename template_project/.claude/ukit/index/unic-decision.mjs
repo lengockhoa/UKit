@@ -378,10 +378,12 @@ export function parseBatchResponse(response, questions) {
         kind: q.kind,
         value: checked.value,
         probabilities: probs.probabilities,
-        confidence: isFiniteNumber(args.confidence) ? args.confidence : null,
-        actProbability: isFiniteNumber(args.actProbability)
+        confidence: isFiniteNumber(args.confidence) && args.confidence >= 0 && args.confidence <= 1
+          ? args.confidence
+          : null,
+        actProbability: isFiniteNumber(args.actProbability) && args.actProbability >= 0 && args.actProbability <= 1
           ? args.actProbability
-          : isFiniteNumber(args?.action?.act_probability)
+          : isFiniteNumber(args?.action?.act_probability) && args.action.act_probability >= 0 && args.action.act_probability <= 1
             ? args.action.act_probability
             : null,
         calibration: probs.calibration,

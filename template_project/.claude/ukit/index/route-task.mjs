@@ -158,7 +158,7 @@ const CONTEXT_LAYER_DOCS = {
 };
 const CONTEXT_DOCS_MAX = 4;
 
-function deriveContextDocs({ taskType = null, intentMode = null } = {}) {
+export function deriveContextDocs({ taskType = null, intentMode = null } = {}) {
   const docs = [
     ...(CONTEXT_LAYER_DOCS.taskTypes[taskType] ?? []),
     ...(CONTEXT_LAYER_DOCS.intents[intentMode] ?? []),
@@ -3544,7 +3544,7 @@ async function readHelperCacheSnapshot({
   };
 }
 
-async function readAutoRouteFlag(rootDir) {
+export async function readAutoRouteFlag(rootDir) {
   try {
     const cfg = JSON.parse(await fs.readFile(path.join(rootDir, '.ukit', 'storage', 'config.json'), 'utf8'));
     return cfg?.techIntel?.autoRoute !== false;
@@ -3602,7 +3602,7 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
   return active.map(({ order, ...rest }) => rest);
 }
 
-function shouldKeepRouteEntryForIntent(entry, intentMode) {
+export function shouldKeepRouteEntryForIntent(entry, intentMode) {
   if (entry.id === 'next-step' && ['scoped-advice', 'docs-specific', 'handoff'].includes(intentMode)) {
     return false;
   }
@@ -3651,7 +3651,7 @@ function scoreSkillRouteEntry(entry, routeSignals = {}) {
   };
 }
 
-function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
+export function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
   const combinedPromptSignals = [
     routeSignals.promptRawText ?? '',
     routeSignals.promptNormalizedText ?? '',
@@ -3720,7 +3720,7 @@ function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
   return 0;
 }
 
-function getSignalTexts(signalType, routeSignals = {}) {
+export function getSignalTexts(signalType, routeSignals = {}) {
   if (signalType === 'command') {
     return {
       directText: routeSignals.commandRawText ?? '',
@@ -3785,7 +3785,7 @@ function deriveIntentMode({ promptText = '', commandText = '', targetFile = null
   return null;
 }
 
-function hasStatusUpdateSignal(lower, raw) {
+export function hasStatusUpdateSignal(lower, raw) {
   return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
     || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
     || /\b(wrap up|handoff|end this session|ending this session|session summary|before final)\b/.test(lower)
@@ -3793,7 +3793,7 @@ function hasStatusUpdateSignal(lower, raw) {
     || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
 }
 
-function hasHandoffSignal(lower, raw) {
+export function hasHandoffSignal(lower, raw) {
   return /\bukit:handoff\b/.test(raw)
     || /\b(ai handoff|handoff phase|handoff mode|clear handoff|update handoff|start handoff|handoff clear)\b/.test(lower)
     || /\b(brainstorm|idea dump|ideas?).{0,80}\b(handoff|tasks?|taskify|split|breakdown)\b/.test(lower)
@@ -3802,23 +3802,23 @@ function hasHandoffSignal(lower, raw) {
     || /\b(bàn giao|ban giao).{0,80}\b(ai|task|công việc|cong viec)\b/.test(raw);
 }
 
-function hasHandoffClearSignal(lower, raw) {
+export function hasHandoffClearSignal(lower, raw) {
   return /\b(clear handoff|handoff clear|dọn handoff|xóa handoff|reset handoff|compact handoff)\b/.test(lower)
     || (/\bukit:handoff\b/.test(raw) && /\b(clear|dọn|xóa|reset|compact)\b/.test(lower));
 }
 
-function hasOpenEndedStatusSignal(lower, raw) {
+export function hasOpenEndedStatusSignal(lower, raw) {
   return /\b(what next|what is next|what's next|next step|next steps|project status|current status|where are we|continue|continue from last session|roadmap|status\.md|task queue|tasks\.md|next queued task|pick next task|work from tasks)\b/.test(lower)
     || /\b(lam gi tiep|buoc tiep theo|tiep theo lam gi|lam tiep|dang o dau|trang thai project|tinh trang project|task tiep theo|viec tiep theo trong tasks)\b/.test(lower)
     || /(?<![A-Za-z0-9_])(làm gì tiếp|bước tiếp theo|tiếp theo làm gì|làm tiếp|đang ở đâu|trạng thái project|tình trạng project|task tiếp theo|việc tiếp theo trong tasks)(?![A-Za-z0-9_])/.test(raw);
 }
 
-function hasTaskQueueNextSignal(lower, raw) {
+export function hasTaskQueueNextSignal(lower, raw) {
   return /\b(task queue|tasks\.md|next queued task|pick next task|work from tasks|next task from tasks|ready for ai)\b/.test(lower)
     || /\b(task tiếp theo|việc tiếp theo trong tasks|làm task trong tasks|lấy task tiếp theo)\b/.test(raw);
 }
 
-function hasConcreteTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
+export function hasConcreteTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
   if (targetFile && !isStatusFileTarget(targetFile) && !(taskQueueNext && isTasksFileTarget(targetFile))) {
     return true;
   }
@@ -3827,7 +3827,7 @@ function hasConcreteTaskSignal(lower, raw, targetFile, { taskQueueNext = false }
     || /(?<![A-Za-z0-9_])(sửa|đổi|thay|chỉnh|fix|lỗi|bug|debug|implement|cài|thêm|review|kiểm tra|soát|đăng nhập)(?![A-Za-z0-9_])/.test(raw);
 }
 
-function hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
+export function hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
   if (!targetFile || !isDocsTarget(targetFile)) {
     return /\b(clean tasks|cleanup tasks|prune tasks|dedupe tasks|clear completed tasks|dọn tasks|dọn task)\b/.test(lower)
       || /\b(dọn tasks|dọn task|dọn danh sách task|xóa task đã xong)\b/.test(raw);
@@ -3854,14 +3854,14 @@ function hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext = fal
     || /(?<![A-Za-z0-9_])(mẫu|câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu)(?![A-Za-z0-9_])/.test(raw);
 }
 
-function hasExplicitStatusUpdateSignal(lower, raw) {
+export function hasExplicitStatusUpdateSignal(lower, raw) {
   return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
     || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
     || /\b(cap nhat|ghi lai|tong ket|chot session|ban giao).{0,64}\b(status|trang thai|viec tiep theo)\b/.test(lower)
     || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
 }
 
-function mentionsTargetDoc(lower, targetName) {
+export function mentionsTargetDoc(lower, targetName) {
   if (!targetName) {
     return false;
   }
@@ -3871,20 +3871,20 @@ function mentionsTargetDoc(lower, targetName) {
   return new RegExp(`\\b(?:${escaped}|${withoutExt})\\b`, 'i').test(lower);
 }
 
-function isStatusFileTarget(targetFile) {
+export function isStatusFileTarget(targetFile) {
   return /(?:^|\/)docs\/STATUS\.md$|(?:^|\/)STATUS\.md$/i.test(String(targetFile || ''));
 }
 
-function isTasksFileTarget(targetFile) {
+export function isTasksFileTarget(targetFile) {
   return /(?:^|\/)docs\/TASKS\.md$|(?:^|\/)TASKS\.md$/i.test(String(targetFile || ''));
 }
 
-function isDocsTarget(targetFile) {
+export function isDocsTarget(targetFile) {
   const normalized = String(targetFile || '').replaceAll('\\', '/');
   return /(?:^|\/)docs\/.+\.md$|(?:^|\/)(?:README|CHANGELOG|AGENTS|CLAUDE|STATUS)\.md$/i.test(normalized);
 }
 
-function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) {
+export function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) {
   if (activeSkills.length === 0) {
     return Boolean(targetFile);
   }
@@ -3906,7 +3906,7 @@ function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) 
   return isCodeIndexedTarget(targetFile);
 }
 
-function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
+export function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
   if (typeof targetFile !== 'string' || !targetFile.trim()) {
     return false;
   }
@@ -3919,7 +3919,7 @@ function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
   return false;
 }
 
-function isCodeIndexedTarget(filePath) {
+export function isCodeIndexedTarget(filePath) {
   if (typeof filePath !== 'string' || !filePath.trim()) {
     return false;
   }
@@ -4128,7 +4128,7 @@ function deriveNextAction({ activeSkills = [], contextRecommendation = null, ver
   };
 }
 
-function deriveDelegationRecommendation({
+export function deriveDelegationRecommendation({
   activeSkills = [],
   routingContext = {},
   contextRecommendation = null,
@@ -4341,7 +4341,7 @@ export function deriveTypedDelegationAdvice({
   };
 }
 
-function delegationRiskFloorSignals(routeSummary) {
+export function delegationRiskFloorSignals(routeSummary) {
   const codes = routeSummary?.riskFloor?.codes;
   return Array.isArray(codes) ? codes : [];
 }
@@ -4770,7 +4770,7 @@ export function buildRouteSummary({
   };
 }
 
-function buildContinuousExecutionPolicy(autonomyLevel) {
+export function buildContinuousExecutionPolicy(autonomyLevel) {
   if (autonomyLevel === 'vibecode') {
     return {
       enabled: true,
@@ -4780,12 +4780,12 @@ function buildContinuousExecutionPolicy(autonomyLevel) {
   return { enabled: false };
 }
 
-function deriveContextMode(taskType) {
+export function deriveContextMode(taskType) {
   if (taskType === 'trivial' || taskType === 'simple') return 'LITE';
   if (taskType === 'non-trivial' || taskType === 'shared-simple') return 'FULL';
   return null;
 }
-function deriveExecutionScores({
+export function deriveExecutionScores({
   promptText = '',
   commandText = '',
   targetFile = null,
@@ -5182,7 +5182,7 @@ export function classifyAdvisorRequest({ promptText = '', commandText = '' } = {
 // "chính" (main/exactly) -> chinh (chỉnh), "Việt" -> viet (viết), "đợi/đời/đối/đội/đôi/đói" -> doi (đổi),
 // "cháy/chảy" -> chay (chạy), "sữa" -> sua (sửa), "thèm" -> them (thêm). Mask the toned non-verbs BEFORE
 // folding, so "Cái này là gì, tại sao…" is not read as an install order (3.4.81 telemetry audit).
-function maskTonedNonVerbs(text = '') {
+export function maskTonedNonVerbs(text = '') {
   return String(text ?? '').normalize('NFC')
     .replace(/(?<![\p{L}\p{N}_])(?:cái|cải|cãi|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
 }
@@ -5197,10 +5197,10 @@ function maskTonedNonVerbs(text = '') {
 // a noun ("the build"), unless a light verb stands before the determiner ("do the build", "finish that update").
 // Destructive verbs (x\u00f3a, delete, drop, reset) are deliberately not in this set.
 // Three copies (taskRouting.js, route-task.mjs, skill-router.sh) \u2014 keep them identical.
-function softenEnglishNouns(text = '') {
+export function softenEnglishNouns(text = '') {
   return String(text).replace(/(?<!\b(?:do|does|doing|perform|finish|complete|handle|start|get|try)\s+)\b(the|a|an|any|this|that|these|those|my|our|your|its|their|his|her)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|rename|change|write|build|make|install|run|deploy|execute|edit)\b/gi, '$1 _ ');
 }
-function softenAmbiguousVerbs(folded = '') {
+export function softenAmbiguousVerbs(folded = '') {
   const PREV = new Set(['cua', 'viec', 'su', 'khi', 'dang']);
   const PARTICLE = new Set(['di', 'luon', 'ngay', 'giup', 'gium', 'ho', 'nhe']);
   const COMPLEMENT = new Set(['lau', 'mai', 'hoai', 'cham', 'nhanh', 'xong', 'roi', 'duoc', 'qua', 'rat', 'hoi', 'ne']);
@@ -5226,7 +5226,7 @@ function softenAmbiguousVerbs(folded = '') {
   });
 }
 // The shared predicate: does any ambiguous verb in this text still stand as an order?
-function ambiguousVerbOrder(text = '') {
+export function ambiguousVerbOrder(text = '') {
   const folded = maskTonedNonVerbs(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
   return /\b(?:chay|tao|cai)\b/.test(softenAmbiguousVerbs(folded));
 }
@@ -5486,7 +5486,7 @@ function deriveExecutionMode({
   return applySafeUpwardBias(candidates, 'local-build');
 }
 
-function buildExecutionModeCandidates({
+export function buildExecutionModeCandidates({
   promptText = '',
   commandText = '',
   targetFile = null,
@@ -5552,7 +5552,7 @@ function buildExecutionModeCandidates({
     .sort((a, b) => b.score - a.score || executionModeRank(a.mode) - executionModeRank(b.mode));
 }
 
-function applySafeUpwardBias(candidates = [], fallbackMode = 'local-build') {
+export function applySafeUpwardBias(candidates = [], fallbackMode = 'local-build') {
   const [topCandidate, competingCandidate] = candidates;
   if (!topCandidate) {
     return fallbackMode;
@@ -5651,7 +5651,7 @@ function buildApproachSelectorResult({
 }
 
 
-function buildContinuationState({
+export function buildContinuationState({
   nextActionType = null,
   completionState = null,
 } = {}) {
@@ -6109,12 +6109,12 @@ function buildHelperCommand({ commandNamespace = '.claude', scriptName, intent =
 }
 
 
-function isTestLikeFile(filePath) {
+export function isTestLikeFile(filePath) {
   return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
     || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
 }
 
-function summarizeCompactList(values, limit = 2) {
+export function summarizeCompactList(values, limit = 2) {
   const normalized = unique(values);
   return {
     items: normalized.slice(0, limit),
@@ -6122,7 +6122,7 @@ function summarizeCompactList(values, limit = 2) {
   };
 }
 
-function countDelegationContextBreadth(preview = {}) {
+export function countDelegationContextBreadth(preview = {}) {
   return unique([
     ...(preview.primaryTargets ?? []),
     ...(preview.analogFiles ?? []),
@@ -6163,7 +6163,7 @@ function compactHelperHint(command) {
   return parts.join(' ');
 }
 
-function stripShellQuotes(value) {
+export function stripShellQuotes(value) {
   return String(value ?? '').replace(/^['"]|['"]$/g, '');
 }
 
@@ -6299,7 +6299,7 @@ function normalizeRelativeFile(rootDir, rawFilePath) {
   return trimmed.replace(/^\.\/+/, '').replaceAll('\\', '/');
 }
 
-async function pathExists(filePath) {
+export async function pathExists(filePath) {
   try {
     await fs.access(filePath);
     return true;
@@ -6308,7 +6308,7 @@ async function pathExists(filePath) {
   }
 }
 
-function unique(values) {
+export function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 

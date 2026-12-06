@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "skills": {
-    "pdf-processing": { "replacement": "pdf-processing-pro", "retiredIn": "3.10.0" },
-    "root-cause-tracing": { "replacement": "systematic-debugging", "retiredIn": "3.10.0" },
-    "testing-anti-patterns": { "replacement": "test-driven-development", "retiredIn": "3.10.0" },
-    "frontend-design": { "replacement": "uiux", "retiredIn": "3.9.0" }
-  }
-}
