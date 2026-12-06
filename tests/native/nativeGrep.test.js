@@ -126,7 +126,9 @@ describe.skipIf(!hasHost)('native grep parity with the JS content-lane probe', (
   });
 });
 
-describe('native grep fallback and capability negotiation', () => {
+// Fake binaries are `#!node` shebang scripts, which Windows cannot exec directly; the real
+// binary parity suites above still run there.
+describe.skipIf(process.platform === 'win32')('native grep fallback and capability negotiation', () => {
   it('failing binary: nativeGrepFiles resolves null and the content lane still answers via JS', async () => {
     const root = mk();
     const bins = mk();

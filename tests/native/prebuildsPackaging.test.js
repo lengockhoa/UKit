@@ -60,7 +60,7 @@ describe('collect-prebuilds', () => {
 
 describe('npm pack contents', () => {
   it('includes prebuilds/ and the loader, excludes native/target', () => {
-    const out = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const out = execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32' });
     const files = JSON.parse(out)[0].files.map((f) => f.path);
     expect(files.some((f) => f.startsWith('prebuilds/'))).toBe(true);
     expect(files).toContain('src/native/prebuilds.js');

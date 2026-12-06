@@ -92,7 +92,9 @@ describe.skipIf(!hasHost)('native hash parity with JS hashFileContent', () => {
   });
 });
 
-describe('native hash fallback and capability negotiation', () => {
+// Fake binaries are `#!node` shebang scripts, which Windows cannot exec directly; the real
+// binary parity suites above still run there.
+describe.skipIf(process.platform === 'win32')('native hash fallback and capability negotiation', () => {
   it('failing binary: nativeHashFiles resolves null and discovery still hashes via JS', async () => {
     const root = mk();
     const bins = mk();
