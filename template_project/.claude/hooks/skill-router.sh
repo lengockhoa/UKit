@@ -3262,7 +3262,12 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       executionScores,
       executionCandidates,
     });
-    const executionContract = { ...applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile })), planVersion: EXECUTION_PLAN_VERSION };
+    // v4 M1: persist the one canonical versioned plan (route-resolver buildExecutionPlan, preloaded before the first
+    // buildRouteSummary call). Resolver missing/failing -> the inline derivation, still stamped with planVersion.
+    const planInput = { executionMode, promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile };
+    let executionContract = null;
+    try { executionContract = typeof routeResolverModule?.buildExecutionPlan === 'function' ? routeResolverModule.buildExecutionPlan(planInput) : null; } catch { executionContract = null; }
+    if (!executionContract) executionContract = { ...applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: planInput.promptText, targetFile: planInput.targetFile })), planVersion: EXECUTION_PLAN_VERSION };
     const completionState = buildCompletionState({
       executionMode,
     executionContract,
@@ -6490,6 +6495,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // timeout killed this process before its only state write, and completion-gate.sh then had
   // no route to evaluate — so it released Stop with no message. This provisional state has
   // the full execution/evidence contract; the final richer state below atomically replaces it.
+  await loadRouteResolver(); // buildRouteSummary is synchronous and reads the preloaded resolver
   const provisionalRouteSummary = buildRouteSummary({
     activeSkills: selected,
     routingContext,

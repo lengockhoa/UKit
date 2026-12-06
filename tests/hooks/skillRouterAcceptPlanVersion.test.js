@@ -55,6 +55,16 @@ describe('skill-router hook: planVersion', () => {
     expect(summary.executionContract.planVersion).toBe(1);
     expect(audit.planVersion).toBe(1);
   });
+
+  it('persists the canonical buildExecutionPlan output (native + verification), not an inline copy', async () => {
+    setConfig(BASE_CFG);
+    const { summary } = runHook();
+    const { buildExecutionPlan } = await import('../../template_project/.claude/ukit/index/route-resolver.mjs');
+    const plan = buildExecutionPlan({ executionMode: summary.executionMode, promptText: PROMPT });
+    expect(summary.executionContract.native).toBeTruthy();
+    expect(summary.executionContract.completionEvidence).toEqual(plan.completionEvidence);
+    expect(summary.executionContract.completionEvidence).toContain('verification-evidence');
+  });
 });
 
 describe('skill-router hook: accept path', () => {
