@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readBoundWorktree } from './safe-patch-core.mjs';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt, preservesNativeOperationExit } from './cron-operation-adapter.mjs';
 import * as playbookExecution from './playbook-execution.mjs';
@@ -1433,6 +1434,8 @@ function bashWorkspaceScope(command, projectRoot, shellCwd) {
   if (!top || commonDir(target) !== sessionCommon) return { root: projectRoot, foreign: true };
   const topReal = real(top);
   if (!topReal || topReal === real(projectRoot)) return here;
+  const bound = readBoundWorktree(projectRoot);
+  if (bound && topReal !== bound) return { root: projectRoot, foreign: true };
   return { root: topReal, foreign: false };
 }
 

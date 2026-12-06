@@ -37,7 +37,7 @@
 // No LLM call, no daemon: deadlines are evaluated when the state is read. A job whose deadline passed is reported as
 // timed out, never as still running.
 import crypto from 'node:crypto';
-import { appendEvent, readEvents, readActive } from './store.mjs';
+import { appendEvent, readEvents, readKeyedEvents, readActive } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
 import { redactText } from './redact.mjs';
@@ -102,7 +102,7 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
 export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '' } = {}) {
   if (!jobId || !JOB_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
   const jid = clean(jobId, 80);
-  const evs = readEvents(projectRoot, missionId).filter((e) => (e.kind === 'job.end' || e.kind === 'job.start') && e.data?.jobId === jid);
+  const evs = readKeyedEvents(projectRoot, missionId, jid, { field: 'jobId', kinds: /^job\.(start|end)$/, open: 'job.start' });
   if (evs.some((e) => e.kind === 'job.end') && !readPlan(projectRoot, missionId)?.jobs.some((x) => x.jobId === jid && x.derived)) return { ok: true, duplicate: true }; // a replayed result never ends a job twice
   return emit(projectRoot, missionId, 'job.end', { jobId: clean(jobId, 80), outcome, ref: clean(ref, 200) });
 }

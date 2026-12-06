@@ -141,11 +141,35 @@ function listedLinkedWorktrees(projectRoot) {
  * resolveProjectFile contract is tried first and is unchanged; only when it rejects does the
  * target get a second chance, and only if its REAL path (symlinks resolved) lies inside a
  * worktree that git lists for this same repository and not inside that worktree's `.git`.
+ * With `allowedWorktree` (a task bound to one checkout) only that worktree qualifies.
  * Anything else rethrows the original "Path escapes project root" error.
  * `relative` is worktree-relative (risk classification); `key` is the project-root-relative
  * identity used for backup manifests so primary and worktree copies of one path never collide.
  */
-export function resolveEditTarget(projectRoot, filePath) {
+export function readBoundWorktree(projectRoot) {
+  // The binding is the task allocation intent written by allocateTaskWorktree
+  // (.ukit/storage/runs/worktree-allocations/<cycle>-<TASK>.json, relativePath under the root).
+  // Exactly one allocation = a bound task; none or several = unbound (legacy behaviour).
+  try {
+    const root = fsSync.realpathSync(projectRoot);
+    const dir = path.join(root, '.ukit/storage/runs/worktree-allocations');
+    // Intents are never deleted (recovery debt), so only the live run's cycle counts: a finished or
+    // blocked run, or an intent left from an older cycle, must not keep binding later work.
+    const cursor = fsSync.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
+    const phase = /^Phase:[ \t]*(\S+)/m.exec(cursor)?.[1];
+    const cycles = [...cursor.matchAll(/^Cycle:[ \t]*(\d+)[ \t]*$/gm)];
+    if (!phase || /^(done|blocked)$/i.test(phase) || cycles.length !== 1) return null;
+    const files = fsSync.readdirSync(dir).filter((f) => f.endsWith('.json') && f.startsWith(`${cycles[0][1]}-`));
+    if (files.length !== 1) return null;
+    const rel = JSON.parse(fsSync.readFileSync(path.join(dir, files[0]), 'utf8'))?.relativePath;
+    if (typeof rel !== 'string' || !rel) return null;
+    return fsSync.realpathSync(path.resolve(root, rel));
+  } catch {
+    return null;
+  }
+}
+
+export function resolveEditTarget(projectRoot, filePath, { allowedWorktree = null } = {}) {
   try {
     const resolved = resolveProjectFile(projectRoot, filePath);
     return resolved && { ...resolved, key: resolved.relative };
@@ -155,6 +179,7 @@ export function resolveEditTarget(projectRoot, filePath) {
     const real = path.isAbsolute(String(filePath).trim()) ? realpathNearest(absolute) : null;
     if (real) {
       for (const worktree of listedLinkedWorktrees(root)) {
+        if (allowedWorktree && worktree !== allowedWorktree) continue;
         const inside = path.relative(worktree, real);
         if (!inside || inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) continue;
         if (inside.split(path.sep)[0] === '.git') break;

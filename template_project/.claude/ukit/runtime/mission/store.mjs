@@ -296,6 +296,39 @@ export function readEventsTail(projectRoot, mid, sinceSeq = 0) {
   return out;
 }
 
+// Bounded keyed lookup: events whose data[field] matches `value` (exact, or prefix when `prefix`), newest segment first.
+// Only lines containing the JSON-quoted key are parsed, and the scan stops after the segment holding the opening
+// `open` event (null = scan every segment). A multi-GB journal no longer OOMs the notification/PostToolUse path —
+// that crash left dispatch.end unwritten and leaked the subagent slot.
+export function readKeyedEvents(projectRoot, mid, value, { field = 'toolUseId', kinds = null, open = null, prefix = false } = {}) {
+  const out = [];
+  try {
+    const key = String(value ?? '');
+    if (!key) return out;
+    const needle = prefix ? JSON.stringify(key).slice(0, -1) : JSON.stringify(key);
+    const match = (v) => typeof v === 'string' && (prefix ? v.startsWith(key) : v === key);
+    const seen = new Set();
+    const files = segmentFiles(path.join(missionDir(projectRoot, mid), 'events')).reverse();
+    for (const f of files) {
+      let raw = '';
+      try { raw = fs.readFileSync(f, 'utf8'); } catch { continue; }
+      if (!raw.includes(needle)) continue;
+      let opened = false;
+      for (const line of raw.split('\n')) {
+        if (!line.includes(needle)) continue;
+        let e; try { e = JSON.parse(line); } catch { continue; }
+        if (!e || !Number.isFinite(e.seq) || !match(e.data?.[field]) || seen.has(e.id)) continue;
+        if (kinds && !kinds.test(e.kind)) continue;
+        seen.add(e.id); out.push(e);
+        if (open && e.kind === open) opened = true;
+      }
+      if (opened) break;
+    }
+    out.sort((a, b) => a.seq - b.seq);
+  } catch { /* fail safe */ }
+  return out;
+}
+
 export function readSnapshot(projectRoot, mid) {
   return readJson(path.join(missionDir(projectRoot, mid), 'graph.json'), null);
 }

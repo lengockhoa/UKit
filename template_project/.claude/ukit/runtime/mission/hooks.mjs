@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readPromptText, recordPrompt } from './journal.mjs';
 import { loadGraph, persistGraph } from './graph.mjs';
-import { appendEvent, readEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
+import { appendEvent, readEvents, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
@@ -315,7 +315,7 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
       if (toolUseId && status) {
         const r = await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
         if (r?.reason === 'unknown-dispatch') { // omp batch: ids are toolUseId:index
-          const ids = new Set(readEvents(projectRoot, missionId).filter((e) => e.kind === 'dispatch' && String(e.data?.toolUseId).startsWith(`${toolUseId}:`)).map((e) => e.data.toolUseId));
+          const ids = new Set(readKeyedEvents(projectRoot, missionId, `${toolUseId}:`, { prefix: true, kinds: /^dispatch$/ }).map((e) => e.data.toolUseId));
           for (const id of ids) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true });
         }
       }

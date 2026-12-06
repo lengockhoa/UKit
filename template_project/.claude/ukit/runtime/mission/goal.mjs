@@ -13,7 +13,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { appendEvent, readEvents, readEventsTail, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
+import { appendEvent, readEvents, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
@@ -208,7 +208,7 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid) return { ok: false, reason: 'invalid' };
-    const evs = readEvents(projectRoot, missionId).filter((e) => GOAL_KINDS.test(e.kind) && e.data?.toolUseId === tid);
+    const evs = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
     const disp = evs.find((e) => e.kind === 'dispatch');
     if (!disp) return { ok: false, reason: 'unknown-dispatch' };
     if (evs.some((e) => e.kind === 'dispatch.end')) return { ok: true, skipped: 'ended' };
@@ -223,7 +223,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
-    const evs = readEvents(projectRoot, missionId).filter((e) => GOAL_KINDS.test(e.kind) && e.data?.toolUseId === tid);
+    const evs = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
     const disp = evs.find((e) => e.kind === 'dispatch');
     if (!disp) return { ok: false, reason: 'unknown-dispatch' };
     const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
