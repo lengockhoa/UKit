@@ -102,6 +102,17 @@ describe('fixture: grounding in the user\'s own words', () => {
     expect(Buffer.byteLength(text)).toBeLessThan(16000);
   });
 
+  it('points the reviewer at the full text of a long master it had to clip', async () => {
+    const tail = 'TAIL-REQUIREMENT final report in Vietnamese';
+    await say(`MASTER ${'y'.repeat(40000)} ${tail}`);
+    await ask();
+    const input = calls()[0].input;
+    expect(input).not.toContain(tail);
+    const m = input.match(/\[full prompt \(\d+ bytes, sha256 [0-9a-f]{12}\): \.\/(\.ukit\/storage\/mission\/[^ ]+\/prompts\/P-\d+\.txt)/);
+    expect(m).not.toBeNull();
+    expect(fs.readFileSync(path.join(tmp, m[1]), 'utf8')).toContain(tail);
+  });
+
   it('no host session id (Codex capture / omp): never adopts even a lone journaled session (not attributable)', async () => {
     await say('Codex goal: add retry to the HTTP client.', 'codex');
     await say('Also cap retries at 3.', 'codex');

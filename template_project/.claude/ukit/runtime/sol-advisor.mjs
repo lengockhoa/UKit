@@ -240,7 +240,11 @@ export function renderPrompts(prompts, { budget = CAP.prompts, originalKnown = t
     const first = i === 0; const latest = i >= prompts.length - 2;
     const cap = first ? CAP.firstPrompt : latest ? CAP.latestPrompt : CAP.middlePrompt;
     const tag = `${p.promptId}${first ? (originalKnown ? ' ORIGINAL' : ' EARLIEST-VERIFIED (earlier history not attributable to this session — the original goal may predate it)') : ''}${i === prompts.length - 1 ? ' LATEST' : ''}${p.ownerStop && stopTags ? ' OWNER-STOP' : ''} @ ${new Date(p.ts || 0).toISOString()}`;
-    return `## ${tag}\n${clipBytes(String(p.text || '').trim(), cap)}`;
+    // A long master is clipped here; its full redacted text stays on disk — point the reviewer at it (read-only).
+    const fullNote = p.truncated && p.fullRef && p.missionId
+      ? `\n[full prompt (${p.fullBytes || '?'} bytes, sha256 ${String(p.fullSha256 || '').slice(0, 12)}): ./.ukit/storage/mission/${String(p.missionId).replace(/[^A-Za-z0-9_.-]/g, '_')}/${p.fullRef} — read the sections a finding depends on]`
+      : '';
+    return `## ${tag}\n${clipBytes(String(p.text || '').trim(), cap)}${fullNote}`;
   });
   let total = 0; const keep = new Array(lines.length).fill(false);
   // Priority: original, latest, then newest-first backwards.
