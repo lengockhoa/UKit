@@ -59,6 +59,14 @@ describe('subagent cap', () => {
     await hook(c, { hook_event_name: 'UserPromptSubmit', prompt: `<task-notification><tool-use-id>h0</tool-use-id><status>completed</status></task-notification>` });
     expect((await pre(c, 'h10')).stdout).toBe('');
   });
+  it('a foreground result that merely quotes the launch text on a later line frees its slot', async () => {
+    const c = await setup();
+    await pre(c, 'q0');
+    await post(c, 'q0', { tool_response: [{ type: 'text', text: 'Done.\nAsync agent launched successfully. (quoted from a log)' }] });
+    const ev = readEvents(c.projectRoot, c.missionId);
+    expect(ev.filter((e) => e.kind === 'dispatch.async')).toHaveLength(0);
+    expect(ev.filter((e) => e.kind === 'dispatch.end' && e.data.toolUseId === 'q0')).toHaveLength(1);
+  });
   it('a stale running dispatch is not counted', async () => {
     const c = await setup();
     const base = { projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, cap: 2 };

@@ -223,7 +223,7 @@ function isAsyncLaunch(r) {
   if (!r) return false;
   if (typeof r === 'object' && !Array.isArray(r) && (r.isAsync === true || r.status === 'async_launched')) return true;
   const text = typeof r === 'string' ? r : Array.isArray(r) ? r.map((x) => (typeof x === 'string' ? x : x?.text || '')).join('\n') : typeof r?.content === 'string' ? r.content : Array.isArray(r?.content) ? r.content.map((x) => x?.text || '').join('\n') : '';
-  return /^\s*Async agent launched/m.test(text);
+  return /^\s*Async agent launched/.test(text);
 }
 
 export async function dispatchStep({ projectRoot, payload, config } = {}) {

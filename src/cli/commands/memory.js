@@ -33,6 +33,7 @@ import { detectProjectContext } from '../../context/detectProjectContext.js';
 import { backfillEpisodes, episodeText, readRouteState, resolveLedger, writeEpisode } from '../../core/memory/episodes.js';
 import { archiveLegacyEpisodes, purgeArchivedEpisode, restoreArchivedEpisodes } from '../../core/memory/episodeArchive.js';
 import { loadMarkdownDocs, normalizeMemorySources } from '../../core/memory/recallEngine.js';
+import { scrubTopicNotes } from '../../core/memory/topicPages.js';
 import { captureAnchors } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -1090,6 +1091,8 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     if (!result.removed) {
       throw new Error(`Memory item not found: ${memoryId}`);
     }
+    // V5-17: forget archives the record; its cited note in topic pages goes with it.
+    await scrubTopicNotes(projectRoot, [memoryId]).catch(() => null);
 
     console.log(`[UKit] Forgot ${memoryId}.`);
     return;
@@ -1119,6 +1122,8 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     });
     if (handled.status !== 'ok') return;
     await deletePromptCacheEntries(projectRoot, { selectedIds: [memoryId] });
+    // V5-17: a purged record's text must not survive as a cited note in docs/memory/topics.
+    await scrubTopicNotes(projectRoot, [memoryId]).catch(() => null);
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
     return;
   }

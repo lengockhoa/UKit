@@ -10,25 +10,30 @@ const MAX_ROWS_PER_FILE = 5000;
 const STALE_RUNNING_MS = 6 * 3600 * 1000; // same horizon as mission/goal.mjs STALE_RUNNING_MS
 
 // Running jobs/dispatches of a goal, read from the mission goal-fold snapshot. Anything unreadable -> none.
+// V5-19: a receipt still `running` past the stale horizon is never dropped silently — it lands in `stale`
+// (with its age) so a never-ended job stays diagnosable instead of vanishing from the timeline.
 function readPending(projectRoot, goalId, now) {
   const out = [];
+  const stale = [];
   try {
     const missionRoot = path.join(String(projectRoot), '.ukit', 'storage', 'mission');
     const active = JSON.parse(fs.readFileSync(path.join(missionRoot, 'active.json'), 'utf8'));
     const missionId = String(active?.activeMissionId ?? '').replace(/[^A-Za-z0-9_.-]/g, '_');
-    if (!missionId) return out;
+    if (!missionId) return { pending: out, stale };
     const fold = JSON.parse(fs.readFileSync(path.join(missionRoot, missionId, 'goal-fold.json'), 'utf8'));
     for (const st of Object.values(fold?.sessions ?? {})) {
       if (st?.goal?.goalId !== goalId) continue;
       for (const [kind, list] of [['job', st.jobs], ['dispatch', st.dispatches]]) {
         for (const [id, x] of Array.isArray(list) ? list : []) {
           const started = Number(x?.startedAt ?? x?.ts ?? 0);
-          if (x?.status === 'running' && (!started || now - started < STALE_RUNNING_MS)) out.push({ kind, id: String(id), status: 'pending' });
+          if (x?.status !== 'running') continue;
+          if (!started || now - started < STALE_RUNNING_MS) out.push({ kind, id: String(id), status: 'pending' });
+          else stale.push({ kind, id: String(id), status: 'stale', ageMin: Math.round((now - started) / 60000) });
         }
       }
     }
   } catch { /* no mission state */ }
-  return out;
+  return { pending: out, stale };
 }
 
 function readRows(file) {
@@ -105,7 +110,7 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
         // No measured step is `null` (rendered no_data), never a fabricated 0.
         totalStepMs: steps.length ? steps.reduce((s, v) => s + v, 0) : null,
       },
-      pending: g.goalId ? readPending(projectRoot, g.goalId, now) : [],
+      ...(g.goalId ? readPending(projectRoot, g.goalId, now) : { pending: [], stale: [] }),
     };
   }).sort((a, b) => b.endTs - a.endTs);
   return { traces: traces.slice(0, Math.max(1, limit)), tracesTotal: traces.length };
@@ -119,6 +124,7 @@ export function renderTimeline({ traces, tracesTotal }) {
     const s = t.summary;
     out.push(`hooks=${s.hooks} failures=${s.failures} step p50=${s.stepP50Ms === null ? 'no_data' : `${s.stepP50Ms}ms`} p95=${s.stepP95Ms === null ? 'no_data' : `${s.stepP95Ms}ms`} total=${s.totalStepMs === null ? 'no_data' : `${s.totalStepMs}ms`}`);
     for (const p of t.pending ?? []) out.push(`  pending ${p.kind} ${p.id}`);
+    for (const p of t.stale ?? []) out.push(`  stale ${p.kind} ${p.id} running ${p.ageMin}min with no end receipt — check the host task before any retry`);
     for (const h of t.hooks) {
       const when = h.ts ? new Date(h.ts).toISOString().slice(11, 23) : '??:??';
       out.push(`  ${when} ${h.chain ? 'chain' : 'step '} ${h.event ?? '-'}${h.tool ? `/${h.tool}` : ''} ${h.hook ?? '-'} ${h.elapsedMs ?? '?'}ms ${h.outcome}`);

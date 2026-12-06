@@ -47,7 +47,8 @@ describe('mission graph', () => {
     const live = Object.values(g.state.reqs);
     const master = Array.from({ length: 30 }, (_, i) => `Replace the cache layer widget ${i} instead.`).join("\n");
     const cls = classifyPrompt({ text: master, requirements: live });
-    if (cls.relation.type === "ambiguous") expect(cls.relation.targets.length).toBeLessThanOrEqual(5);
+    expect(cls.relation.type).toBe("ambiguous");
+    expect(cls.relation.targets.length).toBeLessThanOrEqual(5);
     const targets = live.slice(0, 5).map((r) => r.id);
     g.applyPrompt({ promptId: "P-M", text: master }, { classification: { relation: { type: "ambiguous", targets, score: 0.2, method: "test" }, extracted: cls.extracted } });
     const evs = g.drainEvents();

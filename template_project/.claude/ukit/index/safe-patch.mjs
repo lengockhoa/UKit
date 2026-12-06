@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import { analyzeTextFile, normalizeNewlinesForProfile, publicTextProfile, writeTextWithProfile } from '../runtime/text-profile.mjs';
 import { buildLineWindow, countOccurrences, lineNumberForIndex, resolveProjectFile } from '../runtime/safe-patch-core.mjs';
-import { searchAnchor } from './anchor-search.mjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -26,29 +25,28 @@ function usage() {
   return 'Usage: node .claude/ukit/index/safe-patch.mjs --file <path> --anchor <unique-anchor> --old <text> --new <text> [--json]';
 }
 
-export async function applySafePatch({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha } = {}) {
+export async function applySafePatch({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha, beforeCommit } = {}) {
   const resolved = resolveProjectFile(projectRoot, filePath);
   if (!resolved) throw new Error('Missing --file.');
   if (!anchor) throw new Error('Missing --anchor.');
   if (!oldString) throw new Error('Missing --old.');
 
+  // V5-18: every precondition (snapshot digest, anchor uniqueness, old-text count, window) is checked on ONE
+  // read of the bytes, and the digest of that read is re-checked immediately before the write. A concurrent
+  // edit anywhere in between is refused instead of being silently rebuilt from an older read.
+  const beforeProfile = await analyzeTextFile(resolved.absolute);
   // Optional staleness guard: sha256 (hex) of the file bytes as the caller last read them.
   // A mismatch means the file changed since that snapshot; refuse before touching anything.
-  if (expectSha) {
-    const actual = createHash('sha256').update(await fs.readFile(resolved.absolute)).digest('hex');
-    if (actual !== String(expectSha).toLowerCase()) {
-      throw new Error('Stale snapshot: file changed since expectSha was taken; re-read before patching.');
-    }
+  if (expectSha && beforeProfile.sha256 !== String(expectSha).toLowerCase()) {
+    throw new Error('Stale snapshot: file changed since expectSha was taken; re-read before patching.');
   }
-
-  const anchorResult = await searchAnchor({ projectRoot, filePath, query: anchor, contextLines });
-  if (anchorResult.status !== 'unique') {
-    throw new Error(`Anchor is ${anchorResult.status}; expected unique anchor before patching.`);
-  }
-
-  const beforeProfile = await analyzeTextFile(resolved.absolute);
   if (beforeProfile.binaryLike || !beforeProfile.utf8Valid) {
     throw new Error('Target is not strict UTF-8 text; refusing safe patch.');
+  }
+  const anchorHits = countOccurrences(beforeProfile.text, anchor);
+  const anchorStatus = anchorHits.count === 1 ? 'unique' : anchorHits.count === 0 ? 'not-found' : 'ambiguous';
+  if (anchorStatus !== 'unique') {
+    throw new Error(`Anchor is ${anchorStatus}; expected unique anchor before patching.`);
   }
 
   const oldForProfile = normalizeNewlinesForProfile(oldString, beforeProfile);
@@ -58,7 +56,7 @@ export async function applySafePatch({ projectRoot = process.cwd(), filePath, an
     throw new Error(`Patch old text occurrence is ${occurrence.count}; expected exactly 1.`);
   }
 
-  const anchorLine = anchorResult.matches[0].line;
+  const anchorLine = lineNumberForIndex(beforeProfile.text, anchorHits.indexes[0]);
   const oldLine = lineNumberForIndex(beforeProfile.text, occurrence.indexes[0]);
   const window = buildLineWindow(beforeProfile.text, anchorLine, Number.isFinite(contextLines) ? contextLines : 8);
   if (oldLine < window.startLine || oldLine > window.endLine) {
@@ -69,6 +67,11 @@ export async function applySafePatch({ projectRoot = process.cwd(), filePath, an
   // replacement as patterns ($&, $', $`, $1, $<name>) — a function replacer
   // returns the new text verbatim, so `${x}`/`$&` land literally in the file.
   const nextText = beforeProfile.text.replace(oldForProfile, () => newForProfile);
+  if (typeof beforeCommit === 'function') await beforeCommit();
+  const current = createHash('sha256').update(await fs.readFile(resolved.absolute)).digest('hex');
+  if (current !== beforeProfile.sha256) {
+    throw new Error('Stale snapshot: file changed while the patch was being prepared; re-read before patching.');
+  }
   await writeTextWithProfile(resolved.absolute, nextText, beforeProfile);
   const afterProfile = await analyzeTextFile(resolved.absolute);
 
@@ -76,6 +79,7 @@ export async function applySafePatch({ projectRoot = process.cwd(), filePath, an
     status: 'patched',
     file: resolved.relative,
     anchor,
+    sha256: { before: beforeProfile.sha256, after: afterProfile.sha256 },
     before: { profile: publicTextProfile(beforeProfile) },
     after: { profile: publicTextProfile(afterProfile) },
   };

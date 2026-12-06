@@ -210,7 +210,7 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
     if (disp.data.background || evs.some((e) => e.kind === 'dispatch.async')) return { ok: true, skipped: 'background-launch-ack' };
     const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.async', dedupeKey: `dispatch.async:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid } });
     const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(disp.data.description, 80), owner: disp.data.goalId });
-    return { ok: Boolean(r.ok), async: true, jobStarted: Boolean(j?.ok) };
+    return { ok: Boolean(r.ok), async: true, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
   } catch { return { ok: false, reason: 'error' }; }
 }
 

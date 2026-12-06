@@ -58,11 +58,14 @@ describe('V5-19 telemetry scenarios', () => {
     expect(renderTimeline(t)).toContain('pending job t1');
   });
 
-  it('a stale running receipt (older than the stale horizon) is not reported as pending', () => {
+  it('a stale running receipt (older than the stale horizon) is not pending but stays visible as stale', () => {
     const root = tmp();
     writeRows(root, 's1', [row()]);
     seedGoal(root, { jobs: [['old', { taskId: 'old', status: 'running', ts: Date.now() - 7 * 3600 * 1000 }]] });
-    expect(buildTimeline({ projectRoot: root }).traces[0].pending).toEqual([]);
+    const t = buildTimeline({ projectRoot: root });
+    expect(t.traces[0].pending).toEqual([]);
+    expect(t.traces[0].stale).toEqual([{ kind: 'job', id: 'old', status: 'stale', ageMin: 420 }]);
+    expect(renderTimeline(t)).toMatch(/stale job old running 420min with no end receipt/);
   });
 
   it('a secret-like value in span/observed attributes is redacted before it can be written', () => {

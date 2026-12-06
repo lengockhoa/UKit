@@ -185,6 +185,28 @@ describe('safe-patch deterministic transformation', () => {
     expect(fs.readFileSync(f).equals(before)).toBe(true);
   });
 
+  it('a concurrent edit after the checks but before the write is refused (single-read + recheck)', async () => {
+    const f = path.join(B, 'calc.js');
+    fs.writeFileSync(f, 'export function computeTotal(items, taxRate) {\n  return items.length * taxRate;\n}\n');
+    const snapshot = sha(f);
+    await expect(run('calc.js', {
+      anchor: 'computeTotal', oldString: 'items.length * taxRate', newString: 'ZERO', expectSha: snapshot,
+      beforeCommit: () => fs.appendFileSync(f, '// racing user edit\n'),
+    })).rejects.toThrow(/changed while the patch was being prepared/);
+    const text = fs.readFileSync(f, 'utf8');
+    expect(text).toContain('racing user edit');
+    expect(text).toContain('items.length * taxRate');
+    expect(text).not.toContain('ZERO');
+  });
+
+  it('a patched result reports before/after digests that chain into the next expectSha', async () => {
+    const f = path.join(B, 'calc.js');
+    fs.writeFileSync(f, 'export function computeTotal(items, taxRate) {\n  return items.length * taxRate;\n}\n');
+    const r = await run('calc.js', { anchor: 'computeTotal', oldString: 'items.length * taxRate', newString: 'items.length * rate', expectSha: sha(f) });
+    expect(r.sha256.before).not.toBe(r.sha256.after);
+    expect(r.sha256.after).toBe(sha(f));
+  });
+
   it('ambiguous anchor and ambiguous old text are refused, file untouched', async () => {
     const f = path.join(B, 'dup.js');
     fs.writeFileSync(f, 'export function twin() {\n  return 1;\n}\nexport function twin2() {\n  return 1;\n}\n');

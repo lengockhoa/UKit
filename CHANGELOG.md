@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.2 - 2026-12-06
+
+- **Forget reaches derived memory pages.** `ukit memory forget` / purge now removes the note from `docs/memory/topics/*` ("Notes naming this module" bullets and Evidence refs), so a forgotten note no longer survives in a generated page (V5-17).
+- **Safe Patch refuses a race.** The file is read once, every check runs on that buffer, and the file is re-hashed just before writing; an edit made in between is refused with "Stale snapshot" and preserved. Results carry `sha256.before/after` for the next `expectSha` (V5-18).
+- **Stalled-task diagnosis.** The support timeline lists running jobs past the stale threshold separately, with their age and a "check the host task before any retry" hint (V5-19).
+- Async-launch detection only matches the start of the result text, so a foreground agent whose output quotes "Async agent launched" no longer holds its slot until the stale timeout.
+- `dispatchAsync` reports `jobReason` (e.g. `owner-stop`) when the background job is refused.
+- 5.0.1 note: when more than 5 requirements tie under a supersede cue, only the first 5 are marked conflict/linked; the rest stay live (bounded fan-out by design).
+
 ## 5.0.1 - 2026-12-06
 
 - **Subagent cap holds on live Claude Code.** Claude Code launches agents asynchronously even without `run_in_background` and acks the launch with `{isAsync:true,status:'async_launched'}` ("Async agent launched"). That ack used to end the dispatch, so slots were freed seconds after launch and a 9th agent was never denied. The ack now marks the dispatch as background (`dispatch.async` event, plan job started), and only its `<task-notification>` frees the slot. Live check in this repo: 8 overlapping agents running, 9th denied ("8 subagents already running for this task"), all 8 slots freed by their notifications. omp and Codex paths are unchanged.
