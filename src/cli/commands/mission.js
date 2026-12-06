@@ -19,13 +19,14 @@ async function load(projectRoot, name) {
 }
 
 export function printMissionHelp(log = console.log) {
-  log('Usage: ukit mission [status|recall <query>|detail <id>|restore|checkpoint|capture "<prompt>"|plan ...]');
+  log('Usage: ukit mission [status|recall <query>|detail <id>|restore|checkpoint|capture "<prompt>"|close-check|plan ...]');
   log('  status      active mission, requirement/task/AC counts, completion');
   log('  recall <q>  search mission memory (progressive disclosure index)');
   log('  detail <id> show one requirement/task/AC/prompt/decision');
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>"  journal a prompt (Codex has no hooks)');
+  log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
   log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref]');
@@ -131,7 +132,7 @@ export async function runMission({ projectRoot = process.cwd(), argv = [], log =
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -176,6 +177,27 @@ export async function runMission({ projectRoot = process.cwd(), argv = [], log =
       const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model });
       if (!res.ok) { fail(res.reason === 'budget-exhausted' ? `normalization for ${pid} already stored (budget 1); reuse it.` : `normalize refused: ${res.reason}`); return; }
       log(`[UKit] mission: English representation stored for ${pid}.`);
+      return;
+    }
+
+    if (sub === 'close-check') {
+      const closure = await load(projectRoot, 'closure.mjs');
+      if (!closure) { fail('closure runtime unavailable (run `ukit install`).'); return; }
+      const rep = await closure.closureCheck({ projectRoot, missionId, sessionKey });
+      let closed = false;
+      if (argv.includes('--close') && rep.verdict === 'closable') {
+        const goalMod = await load(projectRoot, 'goal.mjs');
+        const r = goalMod ? await goalMod.closeGoal({ projectRoot, missionId: rep.missionId, sessionKey, reason: 'closure-verified' }) : null;
+        closed = Boolean(r?.ok && r.closed);
+      }
+      if (argv.includes('--json')) log(safe(JSON.stringify({ ...rep, goalClosed: closed }, null, 2)));
+      else {
+        log(`[UKit] mission close-check: ${rep.verdict} (${rep.requirements.satisfied}/${rep.requirements.total} requirement(s) satisfied)`);
+        for (const i of rep.items) log(safe(`[UKit]   - ${i}`));
+        for (const w of rep.warnings) log(`[UKit]   warning: ${w.id} ${w.code}`);
+        if (closed) log('[UKit] mission: goal closed (closure-verified).');
+      }
+      if (rep.verdict !== 'closable') process.exitCode = 1;
       return;
     }
 

@@ -1,0 +1,62 @@
+// Mission closure check (V5-10). closureCheck({projectRoot, missionId?, sessionKey?}) -> report, never throws.
+//   Reconciles the WHOLE graph (every live requirement extracted from user prompts) against verified ACs.
+//   report = {verdict:'closable'|'not-closable', status:'ok'|'refused'|'open'|'unverified'|'no-mission', missionId, requirements:{total,satisfied},
+//             unverified:[{id,reason:'no-task'|'unverified-ac'}], refused:[{id,promptId,reason}], warnings:[{id,code}],
+//             openJobs:[...], ownerStop:{promptId}|null, blockers:[...], items:[string]}
+//   A requirement counts as satisfied only if it has verified AC evidence AND its source prompt is readable in full
+//   (readPromptText complete) AND its text carries no redacted region ([REDACTED:..]). Redaction spans are not recorded
+//   per requirement, so a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
+import { isLiveReq, loadGraph } from './graph.mjs';
+import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
+import { goalStatus } from './goal.mjs';
+import { readPlan, standingOwnerStop } from './plan.mjs';
+import { readActive } from './store.mjs';
+
+export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex' } = {}) {
+  const rep = { verdict: 'not-closable', status: 'no-mission', missionId: missionId || null, requirements: { total: 0, satisfied: 0 }, unverified: [], refused: [], warnings: [], openJobs: [], ownerStop: null, blockers: [], items: [] };
+  try {
+    const active = readActive(projectRoot);
+    const mid = missionId || active?.sessions?.[sessionKey]?.missionId || active?.activeMissionId || null;
+    if (!mid) return rep;
+    rep.missionId = mid;
+    const g = await loadGraph({ projectRoot, missionId: mid });
+    const missing = new Set(g.isComplete().missing);
+    const reqs = Object.values(g.state.reqs).filter(isLiveReq);
+    rep.requirements.total = reqs.length;
+    const promptCache = new Map();
+    const src = (pid) => {
+      if (!promptCache.has(pid)) {
+        const rec = getPrompt(projectRoot, mid, pid);
+        promptCache.set(pid, { rec, complete: rec ? readPromptText(projectRoot, mid, rec).complete : false });
+      }
+      return promptCache.get(pid);
+    };
+    for (const r of reqs) {
+      if (missing.has(r.id)) {
+        rep.unverified.push({ id: r.id, reason: g.tasksForReq(r.id).some((t) => t.status !== 'cancelled') ? 'unverified-ac' : 'no-task' });
+        continue;
+      }
+      const s = src(r.promptId);
+      if (!s.rec || !s.complete) { rep.refused.push({ id: r.id, promptId: r.promptId, reason: 'source-prompt-incomplete' }); continue; }
+      if (/\[REDACTED:/.test(r.text || '')) { rep.refused.push({ id: r.id, promptId: r.promptId, reason: 'redacted-span' }); continue; }
+      if ((s.rec.redactions || []).length) rep.warnings.push({ id: r.id, code: 'span-unknown' });
+      rep.requirements.satisfied += 1;
+    }
+    const gs = goalStatus(projectRoot, mid, sessionKey);
+    rep.openJobs = (gs?.openJobs || []).map((j) => ({ id: j.toolUseId || j.taskId || j.jobId, kind: j.kind || 'dispatch', description: j.description || '' }));
+    rep.ownerStop = standingOwnerStop(listPrompts(projectRoot, mid));
+    rep.blockers = (readPlan(projectRoot, mid)?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
+    if (!rep.requirements.total) rep.items.push('no requirements recorded');
+    for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : 'no verified AC evidence'}`);
+    for (const x of rep.refused) rep.items.push(`${x.id}: refused (${x.reason}, ${x.promptId})`);
+    for (const j of rep.openJobs) rep.items.push(`open job ${j.id}`);
+    if (rep.ownerStop) rep.items.push(`standing owner STOP (${rep.ownerStop.promptId})`);
+    for (const b of rep.blockers) rep.items.push(`plan blocker ${b.id}`);
+    rep.status = rep.refused.length ? 'refused' : rep.items.length ? (rep.unverified.length || !rep.requirements.total ? 'unverified' : 'open') : 'ok';
+    if (!rep.items.length) rep.verdict = 'closable';
+    return rep;
+  } catch (e) {
+    rep.items.push(`closure check error: ${String(e?.message || e).slice(0, 120)}`);
+    return rep;
+  }
+}
