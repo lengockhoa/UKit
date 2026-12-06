@@ -1123,7 +1123,6 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
   const mutationOrder = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
   return !mutationOrder;
 }
-// <advisor-intent:end>
 
 function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
   const folded = `${maskTonedNonVerbs(promptText)}\n${commandText ?? ''}`
