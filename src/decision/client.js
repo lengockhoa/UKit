@@ -36,6 +36,8 @@ import {
   encodeBatch,
   parseBatchResponse,
   classifyLanguage,
+  DECISION_CONTRACT_VERSION,
+  observedModelOf,
 } from './protocol.js';
 import {
   redactStatePacket,
@@ -575,6 +577,8 @@ export function createDecisionClient({
           finishReason: result.finishReason,
           status: result.status,
           answers: result.answers,
+          contractVersion: DECISION_CONTRACT_VERSION,
+          observedModel: observedModelOf(parsed),
           requestFingerprint: fingerprint,
           latencyClass: latencyClass(now() - startedAt),
           circuitState: circuitState(),

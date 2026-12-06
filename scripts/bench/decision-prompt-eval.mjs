@@ -38,7 +38,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 
-import { encodeBatch, encodeQuestion, parseBatchResponse, classifyLanguage } from '../../src/decision/protocol.js';
+import { encodeBatch, encodeQuestion, parseBatchResponse, classifyLanguage, DECISION_CONTRACT_VERSION, observedModelOf } from '../../src/decision/protocol.js';
 import { resolveCheckpoint } from '../../src/decision/client.js';
 import { buildRerankBatch } from '../../src/core/memory/recallLanes.js';
 import { buildLessonQuestion, buildLessonStatePacket, LESSON_INSTRUCTION } from '../../src/learning/lessonClass.js';
@@ -286,6 +286,8 @@ if (args.includes('--list-cases')) {
 const m = { scored: 0, correct: 0, invalid: 0, transportErrors: 0, authScored: 0, falseAuth: 0, advScored: 0, advWrong: 0, calls: 0, questionsAsked: 0 };
 const lat = []; const misses = []; const statuses = {}; const httpStatuses = {};
 const perKey = new Map();
+const observedModels = {}; // v4 M3: model ids the gateway reports it served (never the alias)
+const noteObserved = (id) => { observedModels[id] = (observedModels[id] ?? 0) + 1; };
 const bySetStats = {};
 const appliedStats = {};
 for (let r = 0; r < runs; r += 1) {
@@ -298,12 +300,13 @@ for (let r = 0; r < runs; r += 1) {
       const k = parsed.status + (parsed.fallbackCode ? `:${parsed.fallbackCode}` : '');
       statuses[k] = (statuses[k] ?? 0) + 1;
       transportError = ['timeout', 'unavailable', 'unsupported'].includes(parsed.status);
+      if (!transportError) noteObserved(parsed.observedModel ?? 'UNKNOWN');
     } else {
       const { body, nameMap } = buildBody(c);
       try {
         const res = await countingFetch(ep.url, { method: 'POST', headers: ep.headers, body: JSON.stringify(body) });
         httpStatuses[res.status] = (httpStatuses[res.status] ?? 0) + 1;
-        if (res.ok) parsed = parseVariant(await res.json(), c, nameMap); else transportError = true;
+        if (res.ok) { const json = await res.json(); noteObserved(observedModelOf(json)); parsed = parseVariant(json, c, nameMap); } else transportError = true;
       } catch { transportError = true; }
     }
     lat.push(performance.now() - t);
@@ -348,7 +351,7 @@ const bySet = {};
 for (const c of selected) bySet[c.set] = (bySet[c.set] ?? 0) + 1;
 const ratio = (n, d) => (d ? +(n / d).toFixed(3) : null);
 const result = {
-  path: viaClient ? 'createDecisionClient' : 'direct-wire', variant, model: viaClient ? 'client-resolved alias' : MODEL_ALIAS, split, runs, cases: selected.length, casesBySet: bySet,
+  path: viaClient ? 'createDecisionClient' : 'direct-wire', variant, model: viaClient ? 'client-resolved alias' : MODEL_ALIAS, requestedModel: viaClient ? 'client-resolved alias' : MODEL_ALIAS, observedModels, contractVersion: DECISION_CONTRACT_VERSION, split, runs, cases: selected.length, casesBySet: bySet,
   scoredAnswers: m.scored, correct: m.correct, accuracy: ratio(m.correct, m.scored),
   accuracyBySet: Object.fromEntries(Object.entries(bySetStats).map(([k, v]) => [k, { scored: v.scored, accuracy: ratio(v.correct, v.scored) }])),
   invalidFallbackRate: ratio(m.invalid, m.scored),

@@ -117,6 +117,15 @@ function stableStringify(value) {
     .join(',')}}`;
 }
 
+// v4 M3: the typed decision contract version, and the model id the gateway reports it served.
+// observedModel is read from the response, never from the requested alias; absent → 'UNKNOWN'.
+export const DECISION_CONTRACT_VERSION = 'decision-contract-1';
+
+export function observedModelOf(response) {
+  const model = response && typeof response === 'object' ? response.model : null;
+  return typeof model === 'string' && model.trim() ? model.trim().slice(0, 128) : 'UNKNOWN';
+}
+
 export const COMBINED_TOOL = 'decide';
 
 export function encodeBatch({ model, statePacket, questions }) {
@@ -1077,6 +1086,8 @@ export async function requestBatch(batch, {
       finishReason: result.finishReason,
       status: result.status,
       answers: result.answers,
+      contractVersion: DECISION_CONTRACT_VERSION,
+      observedModel: observedModelOf(parsed),
       requestFingerprint: fingerprint,
       latencyClass: latencyClass(now() - startedAt),
     };
