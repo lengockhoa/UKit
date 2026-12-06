@@ -81,6 +81,15 @@ describe('V5-06: the session\'s last reply is checked at session end', () => {
     await runHook({ projectRoot: c.projectRoot, deadlineMs: 3000, payload: { hook_event_name: 'Stop', ukit_harness: 'omp', session_id: c.sessionKey, transcript_path: f } });
     expect(evidenceOf(c)[0]).toMatchObject({ ref: 'bug-fix', ok: true });
   });
+  it('an omp subagent stop does not consume the parent\'s pending check', async () => {
+    const c = await setup();
+    await playbookStep({ projectRoot: c.projectRoot, payload: payload(c), playbookId: 'bug-fix', playbookFile: PB });
+    const child = await sessionEndPlaybookStep({ projectRoot: c.projectRoot, payload: { hook_event_name: 'Stop', ukit_harness: 'omp', ukit_subagent_session: true, session_id: 'child-xyz', transcript_path: transcript(c, 'child output') } });
+    expect(child).toEqual({ checked: false });
+    expect(evidenceOf(c)).toHaveLength(0);
+    await sessionEndPlaybookStep({ projectRoot: c.projectRoot, payload: { hook_event_name: 'Stop', session_id: c.sessionKey, transcript_path: transcript(c, 'Done.') } });
+    expect(evidenceOf(c)).toHaveLength(1);
+  });
   it('session end with no mission creates none and never throws', async () => {
     const c = await setup();
     expect(await sessionEndPlaybookStep({ projectRoot: c.projectRoot, payload: { session_id: 'other-session' } })).toMatchObject({ checked: expect.any(Boolean) });

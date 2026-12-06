@@ -162,6 +162,8 @@ async function checkPendingPlaybook({ projectRoot, missionId, payload }) {
 // check once. Never creates a mission, never emits model output, never blocks; a later prompt does not re-check.
 export async function sessionEndPlaybookStep({ projectRoot, payload, config } = {}) {
   try {
+    // a subagent's stop (omp marks it) must not consume the parent's pending check with the child's text
+    if (payload?.ukit_subagent_session === true || payload?.ukit_subagent_session === 'true') return { checked: false };
     if (!missionEnabled(config ?? readConfig(projectRoot))) return { checked: false };
     const missionId = existingMissionId(projectRoot, sessionKeyOf(payload));
     if (!missionId) return { checked: false };
