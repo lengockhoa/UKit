@@ -10,14 +10,40 @@
 //   * The STOP never expires; only a genuine owner prompt (the router) lifts it. Quoted/hook-shaped text cannot.
 //   * Denying is terminal for the call and creates no continuation: the Stop lanes already release on a standing STOP.
 //   * Codex exposes no hook surface, so nothing here runs there (advisory-only engine; see manifests/hostCapabilities.yaml).
-// Fail-open on an internal fault (a broken advisory step must not wedge the session); the omp bridge applies the same
-// check in-process at its own `tool_call` / `before_subagent_spawn` handlers.
+// Failure semantics (decision, v4 acceptance matrix "Owner STOP at operation boundary"): owner STOP wins, but a session
+// with no STOP must never be wedged. So the gate is deliberately NOT in the chain runner's FAIL_CLOSED_SCRIPTS (that set
+// denies on any timeout/crash, even when no STOP state exists, and `hookFailClosed` stays false). Instead the gate is
+// fail-closed ONLY when a STOP could exist: on a slow or throwing read it stats the per-session route-state file —
+// ENOENT/no id => allow fast; file present => parse it synchronously and deny if it holds a STOP, or if it exists but
+// cannot be read/parsed (existence of state with an unknowable verdict is treated as STOP). The omp bridge applies the
+// same check in-process at its own `tool_call` / `before_subagent_spawn` handlers.
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { ownerStopGovernsStart } from '../ukit/runtime/execution-ledger.mjs';
 
 export const hookFailClosed = false;
 
 export const OWNER_STOP_REASON = 'Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
+
+// Indeterminate read: deny only when a stop-state file exists and is a STOP or unreadable. Never throws.
+function stopStateMayExist(root, ids) {
+  for (const raw of ids) {
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const file = path.join(root, '.ukit', 'storage', 'cache', 'route-state', `${raw.trim().replace(/[^A-Za-z0-9_.-]/g, '_')}.json`);
+    try {
+      fs.statSync(file);
+    } catch {
+      continue;
+    }
+    try {
+      if (JSON.parse(fs.readFileSync(file, 'utf8'))?.ownerControl?.kind === 'stop') return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
 
 export async function runHook(ctx) {
   try {
@@ -26,11 +52,19 @@ export async function runHook(ctx) {
     // Owner STOP governs new starts only. A Stop-family (or any other non-PreToolUse) event is never refused here.
     const event = payload.hook_event_name;
     if (event && event !== 'PreToolUse') return { code: 0, stdout: '', stderr: '' };
-    // Bounded by the chain runner's per-step deadline (ctx.deadlineMs); a slow read fails open rather than wedge the call.
+    // Bounded by the chain runner's per-step deadline (ctx.deadlineMs); a slow/failed read resolves via stopStateMayExist (see header).
     const deadlineMs = Number(ctx?.deadlineMs) > 0 ? Number(ctx.deadlineMs) : 4000;
     const root = env.CLAUDE_PROJECT_DIR || ctx?.projectRoot || process.cwd();
     const ids = [payload.session_id, payload.sessionId, payload.ukit_parent_session_id];
-    const stopped = await Promise.race([ownerStopGovernsStart(root, ids), new Promise((resolve) => setTimeout(() => resolve(false), Math.max(500, deadlineMs - 500)).unref())]);
+    const probe = typeof ctx?.stopProbe === 'function' ? ctx.stopProbe : ownerStopGovernsStart; // stopProbe: test seam
+    const TIMED_OUT = Symbol('timeout');
+    let stopped;
+    try {
+      stopped = await Promise.race([probe(root, ids), new Promise((resolve) => setTimeout(() => resolve(TIMED_OUT), Math.max(500, deadlineMs - 500)).unref())]);
+    } catch {
+      stopped = TIMED_OUT;
+    }
+    if (stopped === TIMED_OUT) stopped = stopStateMayExist(root, ids);
     if (!stopped) return { code: 0, stdout: '', stderr: '' };
     const inChain = Boolean(env.UKIT_HOOK_CHAIN_RUNNER);
     return {
