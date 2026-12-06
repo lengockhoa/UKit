@@ -91,7 +91,7 @@ Helper: `T/ukit/index/project-intel.mjs`. Skill: `T/skills/project-intelligence/
 |---|---|---|---|---|---|---|
 | Managed playbook defaults vs owner overrides | `src/core/userPlaybookRefresh.js:19`, `userPlaybooks.js` | `runInstallPipeline.js:392` | `tests/core/userLayerPlaybookRefresh.test.js` (6), `userPlaybooks.test.js` | rc.3 M4, `a63c68ef` (not published) | PARTIAL | Not shipped. Seed-once masking fixed only for unedited files. No versioned defaults manifest |
 | Executable playbooks | `T/ukit/runtime/playbook-execution.mjs:107-151` | `execution-ledger.mjs` | `playbookEvidence/Completeness/JournalReplay/StepMapDrift.test.js` | 3.10.0 | PARTIAL | Only feature steps are executable (`activeFeatureSteps`). Other playbooks are text |
-| Skill audit + tombstones | `src/skill/auditSkill.js`, `scripts/skill/audit-skill.mjs` (`yarn skill:audit`, repo-only) | release only. **Not in `verify-release.mjs`** | `tests/scripts/skill/auditSkill.test.js` | 3.10.0 (3 skill merges) | PARTIAL | No skill tombstone mechanism (tombstones exist only for memory, `src/core/memory/*`). Merged/removed skills are not tracked on update |
+| Skill audit + tombstones | `src/skill/auditSkill.js`, `scripts/skill/audit-skill.mjs` (pressure-test scaffolding); release gate: `scripts/release/audit-template-skills.mjs` (phase "Skill audit" in `release-steps.mjs`: frontmatter, name=dir, unique names, non-empty trigger, referenced files exist) | `verify-release.mjs` via `release-steps.mjs` | `tests/scripts/skill/auditSkill.test.js`, `tests/scripts/releaseSkillAudit.test.js` | 3.10.0 (3 skill merges) | PARTIAL | Release-gate skill audit DONE. Still: no skill tombstone mechanism (tombstones exist only for memory, `src/core/memory/*`). Merged/removed skills are not tracked on update |
 | Lanes (subagent tiers) | `tier-lane.mjs`, agents `T/agents/*.md` | `skill-router.sh` | `agentTierMirrorParity.test.js`, `delegationOrderRouting.test.js` | 3.10.0 | COMPLETE | — |
 | UI/UX audit | `T/ukit/uiux/*.mjs` (`audit-script.mjs`, `verify.mjs`, CDP) | `/ukit:uiux` skill → helper | `tests/uiux/*` (11 files) | 3.9.0 shipped, `docs/research/UIUX_EVAL.md` | COMPLETE | — |
 | Managed vs user file separation (sha256) | `pruneObsoleteManagedPaths` `runInstallPipeline.js:206,671`; managed hashes | install/update pipeline | `tests/core/pruneHashGate.test.js` (4), `installManagedHashes.test.js` | rc.3 M5 S1/S2, `602ec61c` (not published) | PARTIAL | Not shipped. Older installs without hashes keep obsolete files (warn only) |
@@ -119,21 +119,21 @@ Helper: `T/ukit/index/project-intel.mjs`. Skill: `T/skills/project-intelligence/
 
 ## 9. E2E journeys A–K
 
-There is no E2E harness directory for these journeys. `tests/security/e2e*.test.js` covers only `/ukit:security`.
+Harness: `tests/e2e/journeys/` (`_harness.js` + `journeysAtoD/EtoH/ItoK.test.js`, 19 cases). Each case runs the real `bin/ukit` and the installed hook commands (read from the installed `settings.json`) in a temp project with an isolated HOME, cleaned in `afterEach`. Offline only; host-live and published-artifact runs remain open (per-row notes). `tests/security/e2e*.test.js` covers `/ukit:security` separately.
 
 | Journey | Existing partial evidence | STATUS |
 |---|---|---|
-| A fresh install + routing | `tests/integration/installPipeline.test.js`, `packageArtifact.test.js`; 3.x consumer installs | PARTIAL |
-| B advisor + parallel workers | `solReview*.test.js`, `parallelAgentsTimeout.test.js` | PARTIAL (in progress via M2 S2) |
-| C background job reconciliation | `tests/mission/plan.test.js` (startJob/reconcile) | PARTIAL (unit only) |
-| D owner STOP / resume | `ownerStopPreToolGate.test.js`, `standingOwnerStop` tests | PARTIAL (no live host) |
-| E turn end not gated | `v4StopReplacement.test.js`; rc.1 installed-path probe (Claude Code) | PARTIAL (OMP live missing) |
-| F protected-file op rejected | `protectFiles.test.js` | PARTIAL (no live host) |
-| G Rust op in installed runtime | `prebuildsPipeline.test.js` installs the binary; index-core uses discover/hash/grep | PARTIAL (no recorded installed-project run) |
-| H PI generate/snapshot/update/diff | `projectIntel.test.js` | PARTIAL (no single journey) |
-| I v3 → v4 upgrade | rc.1 manual 3.10.4 upgrade | PARTIAL (not automated, not repeated for rc.3) |
-| J native smoke per platform | §4 qualification | PARTIAL (win32-arm64 never run) |
-| K release + post-publish | `verify-release.mjs --post-publish` exists. **rc.3 never published** | NOT_STARTED for rc.3/stable |
+| A fresh install + routing | `journeysAtoD.test.js` (install, idempotent re-install, installed router answers NL prompt) + `installPipeline.test.js` | PARTIAL (automated on Claude Code layout; Codex/OMP installs not driven) |
+| B advisor + parallel workers | `journeysAtoD.test.js` (advisor CLI, Agent/Task hook chain installed) + `solReview*.test.js`, `parallelAgentsTimeout.test.js` | PARTIAL (no live advisor / real parallel workers; M2 S2 in progress) |
+| C background job reconciliation | `journeysAtoD.test.js` (CLI plan set, job start, reconcile mismatch, job end) | PARTIAL (CLI-level; no real host background job) |
+| D owner STOP / resume | `journeysAtoD.test.js` (installed PreToolUse gate blocks/lifts, mission restore) + `ownerStopPreToolGate.test.js` | PARTIAL (installed hook chain, no live host) |
+| E turn end not gated | `journeysEtoH.test.js` (installed settings, legacy gate neutral) + `v4StopReplacement.test.js` | PARTIAL (OMP live missing) |
+| F protected-file op rejected | `journeysEtoH.test.js` (installed Edit/Write + Bash chains deny `.env`, `rm -rf`) + `protectFiles.test.js` | PARTIAL (installed hook chain, no live host) |
+| G Rust op in installed runtime | `journeysEtoH.test.js`: installed project resolves the binary and runs `hash` through the installed loader; `UKIT_NATIVE=off` index still answers | PARTIAL (darwin-arm64 run here; discover/grep/strip not each driven) |
+| H PI generate/snapshot/update/diff | `journeysEtoH.test.js` (installed helper collect + refresh, error exits) + `projectIntel.test.js` | PARTIAL (snapshot/compare not in the journey) |
+| I v3 → v4 upgrade | `journeysItoK.test.js` (reinstall over legacy Stop registrations, user docs kept) + rc.1 manual 3.10.4 upgrade | PARTIAL (not a real published v3 tarball) |
+| J native smoke per platform | `journeysItoK.test.js` (host-platform manifest + loader resolve) + §4 qualification | PARTIAL (host platform only; win32-arm64 never run) |
+| K release + post-publish | `journeysItoK.test.js` drives `verify-release.mjs --post-publish` against a stub `npm` (parity pass, lag fail). **rc.3 never published** | PARTIAL (mechanism proven offline; NOT_STARTED for the real rc.3/stable publish) |
 
 ## 10. Consolidation (M0/M1) and release (M7)
 
