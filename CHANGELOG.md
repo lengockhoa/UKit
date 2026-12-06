@@ -5,6 +5,7 @@ All notable changes to UKit are documented here.
 ## 5.0.1 - 2026-12-06
 
 - **Subagent cap holds on live Claude Code.** Claude Code launches agents asynchronously even without `run_in_background` and acks the launch with `{isAsync:true,status:'async_launched'}` ("Async agent launched"). That ack used to end the dispatch, so slots were freed seconds after launch and a 9th agent was never denied. The ack now marks the dispatch as background (`dispatch.async` event, plan job started), and only its `<task-notification>` frees the slot. Live check in this repo: 8 overlapping agents running, 9th denied ("8 subagents already running for this task"), all 8 slots freed by their notifications. omp and Codex paths are unchanged.
+- **Mission journal no longer fans out on long prompts.** A long master that tied with many live requirements under a supersede cue produced one ambiguous target per tied requirement, and every new requirement re-marked every target as `conflict` (2 events per candidate × target, even when already in conflict). One live store reached ~8.1M events / 2.4 GB and `ukit mission plan` ran out of heap. Tie targets are now capped at 5 and conflict marks are idempotent (regression test: 300 marks before → ≤35 after).
 - `ukit mission --session <key> <command>` now works with `--session` as the first argument.
 - `scripts/release/migration-check.mjs` removes its temp directory when it finishes (`UKIT_MIGRATION_KEEP_TMP=1` keeps it).
 

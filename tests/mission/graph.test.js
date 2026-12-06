@@ -40,6 +40,25 @@ describe('mission graph', () => {
     expect(g.state.reqs['R-2'].status).toBe('conflict');
   });
 
+  it('ambiguous long master: tie targets bounded, conflict marks idempotent (no event fan-out)', () => {
+    const g = createGraph();
+    for (let i = 0; i < 40; i += 1) g.applyPrompt({ promptId: `P-${i}`, text: `Implement the cache layer widget ${i}.` });
+    g.drainEvents();
+    const live = Object.values(g.state.reqs);
+    const master = Array.from({ length: 30 }, (_, i) => `Replace the cache layer widget ${i} instead.`).join("\n");
+    const cls = classifyPrompt({ text: master, requirements: live });
+    if (cls.relation.type === "ambiguous") expect(cls.relation.targets.length).toBeLessThanOrEqual(5);
+    const targets = live.slice(0, 5).map((r) => r.id);
+    g.applyPrompt({ promptId: "P-M", text: master }, { classification: { relation: { type: "ambiguous", targets, score: 0.2, method: "test" }, extracted: cls.extracted } });
+    const evs = g.drainEvents();
+    const newReqs = evs.filter((e) => e.kind === "req.add").length;
+    const conflictMarks = evs.filter((e) => e.kind === "req.update" && e.data.patch?.status === "conflict").length;
+    expect(newReqs).toBeGreaterThan(1);
+    for (const id of targets) expect(g.state.reqs[id].status).toBe("conflict");
+    // each req is marked at most once: targets + new reqs, not candidates x targets x 2
+    expect(conflictMarks).toBeLessThanOrEqual(targets.length + newReqs);
+  });
+
   it('system prompts are not classified', () => {
     expect(createGraph().applyPrompt({ promptId: 'P-1', text: 'stop hook says x', origin: 'system' })).toBeNull();
   });

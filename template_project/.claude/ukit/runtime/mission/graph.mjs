@@ -340,8 +340,9 @@ export function createGraph(snap) {
             }
             if (type === 'ambiguous') {
               g.addEdge({ from: req.id, to: tid, type: 'RELATES_TO', promptId: pid });
-              emit('req.update', { id: tid, patch: { status: 'conflict' } });
-              emit('req.update', { id: req.id, patch: { status: 'conflict' } });
+              // Idempotent: re-marking an already-conflicted req emitted one event per candidate x target.
+              if (s.reqs[tid]?.status !== 'conflict') emit('req.update', { id: tid, patch: { status: 'conflict' } });
+              if (s.reqs[req.id]?.status !== 'conflict') emit('req.update', { id: req.id, patch: { status: 'conflict' } });
             }
             if (type === 'independent' && (kind === 'ui' || kind === 'test')) g.addEdge({ from: req.id, to: tid, type: 'RELATES_TO', promptId: pid });
           }

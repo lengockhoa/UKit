@@ -177,6 +177,7 @@ export function extractRequirements(text) {
 
 const SUPERSEDE_MIN = 0.4;
 const AMBIGUOUS_MIN = 0.15;
+const MAX_TIE_TARGETS = 5;
 const EXTEND_MIN = 0.25;
 const REFINE_MIN = 0.5;
 
@@ -204,7 +205,8 @@ export function classifyPrompt({ text, requirements = [], origin = 'user' } = {}
       const second = ranked[1];
       const tie = second && best.score - second.score < 0.05;
       if (best.score >= SUPERSEDE_MIN && !tie) return mk('supersedes', [best.id], best.score, 'supersede-cue+overlap');
-      const targets = tie ? ranked.filter((x) => best.score - x.score < 0.05).map((x) => x.id) : [best.id];
+      // Bounded: a long master ties with many live reqs; an unbounded set fans out candidates x targets events.
+      const targets = tie ? ranked.filter((x) => best.score - x.score < 0.05).slice(0, MAX_TIE_TARGETS).map((x) => x.id) : [best.id];
       return mk('ambiguous', targets, best.score, tie ? 'supersede-tie' : 'supersede-sub-threshold');
     }
 
