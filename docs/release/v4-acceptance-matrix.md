@@ -105,7 +105,7 @@ Helper: `T/ukit/index/project-intel.mjs`. Skill: `T/skills/project-intelligence/
 | Staging / journal / rollback | — (only `.ukit-v4-backup` and pre-prune backups; `updateSafety.js` prints a pin command, "never claims a full rollback") | — | — | PARTIAL — in progress (agent) | M5 S3–S5: tombstones, journal, schema |
 | Interrupted update | `installJournal.js` fault seam `UKIT_TEST_FAULT_AT=<checkpoint>` | `tests/integration/interruptedUpdate.test.js` (8: kill at intent/apply/prune/pruneIntent/pruneDone/complete + triple kill; resume equals uninterrupted run, user files/hooks untouched, journal cleared) | worktree commit (not published); fixed: resumed run dropped already-written files from install.json | COMPLETE (pipeline level) | Kill is an injected throw, not a real SIGKILL of the CLI process; no Windows |
 | Idempotent | `mergeHooks`, `retireLegacyStopHooks` re-run | `stopRetirementMigration.test.js`, `tests/core/update.test.js` | rc.1 | COMPLETE | — |
-| Windows | — | cross-platform-ci (manual) runs unit suites | 47598875928 (native parity only) | UNKNOWN | Update and migration never run on Windows |
+| Windows | `scripts/e2e/real-v3-upgrade.mjs` (npm via shell on win32), doctor exec-bit check skipped on win32 (`src/core/projectImportant.js`) | cross-platform-ci step "Real v3 -> candidate upgrade via old updater" | CI run 47624021432 (windows-latest + windows-11-arm green) | `44686a6f` | COMPLETE | — |
 | Mixed v3/v4 | `runInstallPipeline.js`, `mergeSettingsJson`, `retireLegacyStopHooks` | `tests/integration/mixedV3V4Update.test.js` (3: v4 install.json + v3 Stop settings/hook file; v3 install.json + v4 files; idempotent re-update) | worktree commit (not published) | COMPLETE (fixtures) | Synthetic mixed states, not real published tarballs |
 
 ## 8. Test / performance engineering
@@ -115,7 +115,7 @@ Helper: `T/ukit/index/project-intel.mjs`. Skill: `T/skills/project-intelligence/
 | Test resource controller | `T/ukit/index/test-batches.mjs:25-52` | CLAUDE.md rules, `release:verify` | `tests/scripts/testBatches*.test.js` (7) | 3.x | PARTIAL | TRC is `unknown` in the plan. Oversized files remain (plan note) |
 | Release test-design audit | `yarn test:audit-cycle` | `verify-release.mjs` | `tests/scripts/releaseTestAuditStep.test.js` | rc.3, `130ea675` | PARTIAL | Not shipped (rc.3 unpublished) |
 | Hook perf in-proc | `hooks/*.mjs` in-proc steps | `hook-chain-runner.mjs` | parity tests per hook | 3.10.2–3.10.4 shipped (p50 numbers) | COMPLETE | `.sh` twins still shipped for OMP/CLI (see §10) |
-| Cross-platform CI | `.github/workflows/cross-platform-ci.yml` (manual only) | — | — | run 47598875928 | PARTIAL | Manual trigger only. No recorded full-suite Windows pass |
+| Cross-platform CI | `.github/workflows/cross-platform-ci.yml` (manual only, by policy) | — | — | run 47624021432: 5/5 green (windows-latest, windows-11-arm, macos-latest, ubuntu-latest, ubuntu-24.04-arm) incl. real v3 upgrade | COMPLETE | Manual trigger is the owner policy |
 
 ## 9. E2E journeys A–K
 
