@@ -327,8 +327,8 @@ function matchingLines(file, needles) {
 }
 
 // Bounded keyed lookup: events whose data[field] matches `value` (exact, or prefix when `prefix`), newest segment first.
-// Only lines containing the JSON-quoted key are parsed, and the scan stops after the segment holding the opening
-// `open` event (null = scan every segment). A multi-GB journal no longer OOMs the notification/PostToolUse path —
+// Only lines containing the JSON-quoted key are parsed. With `open` set, the scan stops after the segment holding
+// the opening event; without `open` (or in prefix mode, where one prefix can open many keys) every segment is read. A multi-GB journal no longer OOMs the notification/PostToolUse path —
 // that crash left dispatch.end unwritten and leaked the subagent slot.
 export function readKeyedEvents(projectRoot, mid, value, { field = 'toolUseId', kinds = null, open = null, prefix = false } = {}) {
   const out = [];

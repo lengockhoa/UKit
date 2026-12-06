@@ -135,17 +135,6 @@ function listedLinkedWorktrees(projectRoot) {
   }
 }
 
-/**
- * Edit/Write target resolver for the Safe Patch hooks. CLAUDE_PROJECT_DIR stays pinned to the
- * primary checkout, so a file in a linked worktree is lexically "outside" it. The strict
- * resolveProjectFile contract is tried first and is unchanged; only when it rejects does the
- * target get a second chance, and only if its REAL path (symlinks resolved) lies inside a
- * worktree that git lists for this same repository and not inside that worktree's `.git`.
- * With `allowedWorktree` (a task bound to one checkout) only that worktree qualifies.
- * Anything else rethrows the original "Path escapes project root" error.
- * `relative` is worktree-relative (risk classification); `key` is the project-root-relative
- * identity used for backup manifests so primary and worktree copies of one path never collide.
- */
 export function readBoundWorktree(projectRoot) {
   // The binding is the task allocation intent written by allocateTaskWorktree
   // (.ukit/storage/runs/worktree-allocations/<cycle>-<TASK>.json, relativePath under the root).
@@ -169,6 +158,17 @@ export function readBoundWorktree(projectRoot) {
   }
 }
 
+/**
+ * Edit/Write target resolver for the Safe Patch hooks. CLAUDE_PROJECT_DIR stays pinned to the
+ * primary checkout, so a file in a linked worktree is lexically "outside" it. The strict
+ * resolveProjectFile contract is tried first and is unchanged; only when it rejects does the
+ * target get a second chance, and only if its REAL path (symlinks resolved) lies inside a
+ * worktree that git lists for this same repository and not inside that worktree's `.git`.
+ * With `allowedWorktree` (a task bound to one checkout) only that worktree qualifies.
+ * Anything else rethrows the original "Path escapes project root" error.
+ * `relative` is worktree-relative (risk classification); `key` is the project-root-relative
+ * identity used for backup manifests so primary and worktree copies of one path never collide.
+ */
 export function resolveEditTarget(projectRoot, filePath, { allowedWorktree = null } = {}) {
   try {
     const resolved = resolveProjectFile(projectRoot, filePath);

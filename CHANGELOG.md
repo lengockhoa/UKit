@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.4 - 2026-12-07
+
+- **A STOP sent during a dispatch now applies to that dispatch.** `dispatchStart` reads the standing owner STOP after it takes the mission lock (it was read before). A STOP that lands while the dispatch waits for the lock now refuses that start.
+- **Installed projects classify verification risk more strictly (5.0.3 follow-up).** Since 5.0.3 one `verification-plan.mjs` serves both `verify-context` and `route-task`. In installed projects, shared-simple edits and edits with known impact now count as risky. Their verification falls back to the full test command with `confirm-then-broad`. Plans also carry `verdictKind` and `context`. In the repo CLI, `ukit index verify` now resolves context through the template `index-core` resolver.
+- **Skill-router route-corpus test no longer flakes under load.** Both arms get the same 20 s hook deadline. Under suite load, the default 3 s deadline sometimes exited without printing a `Route:` line.
+- Comment fixes: `readKeyedEvents` states when older segments are read; the `resolveEditTarget` JSDoc sits above its function again.
+
 ## 5.0.3 - 2026-12-06
 
 - **The subagent cap no longer leaks slots on a large journal.** Ending a dispatch or a job used to parse the whole mission journal. On a 2.1 GB journal that ran out of heap, so `dispatch.end` was never written, and eight finished agents kept their slots: every new agent was then denied ("8 already running"). Ends now use a bounded keyed lookup that reads newest-first and stops at the segment with the opening event. Goal, plan and working-memory folds read only the event kinds they use. On the real 2.1 GB journal, `readPlan` went from out of heap (4 GB) to 5.9 s and 0.99 GB RSS.

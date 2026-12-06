@@ -161,8 +161,9 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
     let out = null;
-    const stopNow = Boolean(standingOwnerStop(listPrompts(projectRoot, missionId)));
     const r = await withMissionLock(projectRoot, missionId, async () => {
+      // Read the standing STOP under the lock so a STOP recorded while we waited for it is honoured.
+      const stopNow = Boolean(standingOwnerStop(listPrompts(projectRoot, missionId)));
       const view = foldCached(projectRoot, missionId, sessionKey);
       let { goal } = view;
       let activated = false;
