@@ -130,13 +130,14 @@ export function createGraph(snap) {
     },
 
     addWorkstream(title) { const id = `W-${s.counters.W + 1}`; emit('ws.add', { ws: { id, title: String(title).slice(0, 80) } }); return id; },
-    addRequirement({ promptId, text, kind = 'feature', priority = 'normal', workstream, parent, scope } = {}) {
+    addRequirement({ promptId, text, kind = 'feature', priority = 'normal', workstream, parent, scope, span } = {}) {
       try {
         if (!text) return null;
         const id = `R-${s.counters.R + 1}`;
         const req = { id, promptId, text: String(text), kind, status: 'active', ws: workstream, priority, revisions: [{ promptId, text: String(text) }] };
         if (parent) req.parent = parent;
         if (scope) req.scope = scope;
+        if (span && Number.isInteger(span.start) && Number.isInteger(span.end)) req.span = { promptId, start: span.start, end: span.end };
         if (priority === 'normal') delete req.priority;
         emit('req.add', { req });
         return s.reqs[id];
@@ -280,10 +281,15 @@ export function createGraph(snap) {
         if (!ws) ws = g.addWorkstream((extracted.requirements[0]?.text || prompt.text).slice(0, 60));
         const reqIds = []; const taskIds = []; const acIds = [];
         const cands = extracted.requirements.length ? extracted.requirements : [{ text: prompt.text, kind: 'feature', priority: 'normal', files: [] }];
+        let cursor = 0;
         for (const c of cands) {
+          // Source span (char offsets into the stored prompt text) when the sentence is found verbatim after the previous one.
+          const at = typeof c.text === 'string' && c.text ? prompt.text.indexOf(c.text, cursor) : -1;
+          const span = at >= 0 ? { start: at, end: at + c.text.length } : undefined;
+          if (span) cursor = span.end;
           const kind = type === 'defect' && c.kind === 'feature' ? 'defect' : c.kind;
           const parent = target && ['extends', 'refines', 'defect'].includes(type) ? target.id : undefined;
-          const req = g.addRequirement({ promptId: pid, text: c.text, kind, priority: c.priority, workstream: ws, parent });
+          const req = g.addRequirement({ promptId: pid, text: c.text, kind, priority: c.priority, workstream: ws, parent, span });
           if (!req) continue;
           reqIds.push(req.id);
           if (isRestriction(kind, c.text)) { reduce('req.update', { id: req.id, patch: { status: 'active' } }); continue; }

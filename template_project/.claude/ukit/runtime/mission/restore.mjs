@@ -18,6 +18,7 @@ import { redactText } from './redact.mjs';
 import { missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
 import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
+import { goalStatus, renderGoal } from './goal.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const short = (h) => String(h || '').slice(0, 7);
@@ -62,6 +63,13 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // Durable plan (only when one was set): derived from plan events; precedes task detail so it survives the cap.
     const plan = readPlan(projectRoot, missionId);
     if (plan) L.push(renderPlan(plan, 900));
+
+    // Session Goal (V5-02): identity, stop state and open jobs survive a new session.
+    const goal = goalStatus(projectRoot, missionId, sessionKey);
+    if (goal) {
+      L.push(`${renderGoal(goal)}${goal.stopped ? ' [STOPPED]' : ''}`);
+      for (const j of goal.openJobs.slice(0, 5)) L.push(`- open job ${j.taskId || j.toolUseId}${j.description ? `: ${clip(j.description, 60)}` : ''}`);
+    }
 
     const task = activeTaskOf(g);
     if (task) {

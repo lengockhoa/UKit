@@ -25,7 +25,7 @@ export function printMissionHelp(log = console.log) {
   log('  detail <id> show one requirement/task/AC/prompt/decision');
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
-  log('  capture "<prompt>"  journal a prompt (Codex has no hooks)');
+  log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
@@ -126,7 +126,11 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe }) 
   fail(`unknown plan subcommand: ${sub}`);
 }
 
-export async function runMission({ projectRoot = process.cwd(), argv = [], log = console.log, sessionKey = SESSION_KEY } = {}) {
+export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY } = {}) {
+  // `--session <key>` addresses another session's goal/mission (default: the Codex session).
+  let argv = rawArgv; let sessionKey = defaultKey;
+  const si = rawArgv.indexOf('--session');
+  if (si > 0 && rawArgv[si + 1]) { sessionKey = rawArgv[si + 1].replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80); argv = rawArgv.filter((_, i) => i !== si && i !== si + 1); }
   const sub = (argv[0] ?? 'status').toLowerCase();
   if (['help', '--help', '-h'].includes(sub)) { printMissionHelp(log); return; }
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
@@ -152,8 +156,14 @@ export async function runMission({ projectRoot = process.cwd(), argv = [], log =
     };
 
     if (sub === 'capture') {
-      const text = argv.slice(1).join(' ').trim();
-      if (!text) { fail('capture needs a prompt: ukit mission capture "<prompt>"'); return; }
+      const mi = argv.indexOf('--master');
+      let text;
+      if (mi > 0) {
+        // Explicit master file = the same journaled artifact as a pasted master (long text -> side file, sha256 verified).
+        if (!argv[mi + 1]) { fail('--master needs a file: ukit mission capture --master <file>'); return; }
+        try { text = (await fsp.readFile(path.resolve(projectRoot, argv[mi + 1]), 'utf8')).trim(); } catch (e) { fail(`cannot read master file: ${e.code || e.message}`); return; }
+      } else text = argv.slice(1).join(' ').trim();
+      if (!text) { fail('capture needs a prompt: ukit mission capture "<prompt>" | --master <file>'); return; }
       const hooks = await load(projectRoot, 'hooks.mjs');
       if (!hooks) { fail('hooks runtime unavailable.'); return; }
       const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex' } });

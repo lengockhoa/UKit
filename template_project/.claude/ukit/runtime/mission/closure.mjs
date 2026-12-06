@@ -4,8 +4,9 @@
 //             unverified:[{id,reason:'no-task'|'unverified-ac'}], refused:[{id,promptId,reason}], warnings:[{id,code}],
 //             openJobs:[...], ownerStop:{promptId}|null, blockers:[...], items:[string]}
 //   A requirement counts as satisfied only if it has verified AC evidence AND its source prompt is readable in full
-//   (readPromptText complete) AND its text carries no redacted region ([REDACTED:..]). Redaction spans are not recorded
-//   per requirement, so a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
+//   (readPromptText complete) AND its text carries no redacted region ([REDACTED:..]). Requirements carry a source span
+//   {promptId,start,end} when the extractor located the sentence: refusal then = overlap with a [REDACTED:..] marker in the stored
+//   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
 import { isLiveReq, loadGraph } from './graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
@@ -27,7 +28,8 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     const src = (pid) => {
       if (!promptCache.has(pid)) {
         const rec = getPrompt(projectRoot, mid, pid);
-        promptCache.set(pid, { rec, complete: rec ? readPromptText(projectRoot, mid, rec).complete : false });
+        const t = rec ? readPromptText(projectRoot, mid, rec) : null;
+        promptCache.set(pid, { rec, complete: t ? t.complete : false, text: t?.text ?? null });
       }
       return promptCache.get(pid);
     };
@@ -39,7 +41,13 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       const s = src(r.promptId);
       if (!s.rec || !s.complete) { rep.refused.push({ id: r.id, promptId: r.promptId, reason: 'source-prompt-incomplete' }); continue; }
       if (/\[REDACTED:/.test(r.text || '')) { rep.refused.push({ id: r.id, promptId: r.promptId, reason: 'redacted-span' }); continue; }
-      if ((s.rec.redactions || []).length) rep.warnings.push({ id: r.id, code: 'span-unknown' });
+      const sp = r.span && r.span.promptId === r.promptId ? r.span : null;
+      if (sp && s.text != null) {
+        // Span known: refuse only when a [REDACTED:..] marker in the stored text overlaps the requirement's own span.
+        const re = /\[REDACTED:[^\]]*\]/g; let m; let hit = false;
+        while ((m = re.exec(s.text))) if (m.index < sp.end && m.index + m[0].length > sp.start) { hit = true; break; }
+        if (hit) { rep.refused.push({ id: r.id, promptId: r.promptId, reason: 'redacted-span' }); continue; }
+      } else if ((s.rec.redactions || []).length) rep.warnings.push({ id: r.id, code: 'span-unknown' });
       rep.requirements.satisfied += 1;
     }
     const gs = goalStatus(projectRoot, mid, sessionKey);
