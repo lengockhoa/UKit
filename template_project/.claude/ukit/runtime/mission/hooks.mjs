@@ -259,6 +259,11 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       const l = await assignmentLane(projectRoot, text, model, cfg);
       res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier });
       started.push(ids[i]);
+      if (res?.ownerStop) {
+        for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.' };
+        return res;
+      }
       if (res?.overCap) {
         const before = Math.max(0, res.running - i);
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });

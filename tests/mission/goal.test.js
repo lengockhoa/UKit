@@ -69,11 +69,11 @@ describe('mission goal at first dispatch', () => {
     await notify(c, 't2', 'killed');
     expect(kinds(c, 'job.end').map((e) => e.data.outcome).sort()).toEqual(['cancelled', 'failure']);
   });
-  it('standing owner STOP: dispatch is recorded but no job starts, no crash', async () => {
+  it('standing owner STOP: dispatch is denied, recorded closed, no job starts, no crash', async () => {
     const c = await setup();
     await prompt(c, 'stop everything now', { ukit_owner_input: 'contains-stop' });
     expect(readPlan(c.projectRoot, c.missionId)).toBeNull();
-    expect(await pre(c, 'toolu_s', { run_in_background: true })).toEqual(NONE);
+    expect((await pre(c, 'toolu_s', { run_in_background: true })).stdout).toContain('Owner STOP is in effect');
     expect(kinds(c, 'job.start')).toHaveLength(0);
     expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey).dispatches).toHaveLength(1);
   });

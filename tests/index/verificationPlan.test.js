@@ -518,6 +518,18 @@ describe('deriveVerificationPlan', () => {
     expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(false);
   });
 
+  it.each([['balanced', true], ['vibecode', false], ['free-run', false]])('V5-14 routine broad-verification ask under %s autonomy: confirm=%s', async (level, confirm) => {
+    await fs.writeFile(path.join(tmpDir, 'package.json'), JSON.stringify({ packageManager: 'yarn@1.22.22', scripts: { test: 'vitest', lint: 'eslint .' } }), 'utf8');
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      taskType: 'non-trivial',
+      autonomyLevel: level,
+      contextResult: { taskType: 'non-trivial', primaryTargets: ['src/auth/tokenStore.js'], analogFiles: [], sharedAbstractions: [], relatedTests: [], styleFiles: [] },
+    });
+    expect(plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky).toBe(confirm);
+    expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(!confirm);
+  });
+
   it('free-run autonomy auto-runs fallback verification', async () => {
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),

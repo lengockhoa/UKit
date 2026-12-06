@@ -49,6 +49,20 @@ describe('owner STOP on the whole task', () => {
     const r = await dispatchStart({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, toolUseId: 'late', description: 'late', background: true });
     expect(r.jobStarted).toBe(false);
     expect(r.jobReason).toBe('owner-stop');
+    expect(r.ownerStop).toBe(true);
+    // The refused dispatch is closed at once and holds no slot.
+    const end = readEvents(c.projectRoot, c.missionId).find((e) => e.kind === 'dispatch.end' && e.data.toolUseId === 'late');
+    expect(end.data).toMatchObject({ status: 'killed', reason: 'owner-stop' });
+  });
+  it('the mission hook denies a new subagent (foreground too) under a standing journal STOP; a resume allows it', async () => {
+    const c = await setup();
+    await say(c, 'implement the export feature in src/export.js');
+    await say(c, 'stop');
+    const d = JSON.parse((await agent(c, 'fg-late', false)).stdout).hookSpecificOutput;
+    expect(d).toMatchObject({ permissionDecision: 'deny' });
+    expect(d.permissionDecisionReason).toMatch(/Owner STOP is in effect/);
+    await say(c, 'tiếp tục');
+    expect((await agent(c, 'fg-next', false)).stdout).not.toContain('deny');
   });
   it.each(["what's the status?", 'ok', 'okay', 'ừ', 'được', 'yes', '👍', 'dạ ok nhé', 'đang làm gì vậy?', "don't publish anything"])('"%s" does not lift the STOP', async (q) => {
     const c = await setup();

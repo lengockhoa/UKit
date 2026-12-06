@@ -160,6 +160,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
     let out = null;
+    const stopNow = Boolean(standingOwnerStop(listPrompts(projectRoot, missionId)));
     const r = await withMissionLock(projectRoot, missionId, async () => {
       const view = foldCached(projectRoot, missionId, sessionKey);
       let { goal } = view;
@@ -178,7 +179,11 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}) };
       await appendEvent(projectRoot, missionId, { kind: 'dispatch', dedupeKey: `dispatch:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } }, { locked: true });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
-      if (Number.isFinite(cap) && !replay && running >= cap) {
+      if (!replay && stopNow) {
+        // V5-09: a standing owner STOP refuses every new start; record it closed so it never holds a slot.
+        out.ownerStop = true;
+        await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: 'owner-stop' } }, { locked: true });
+      } else if (Number.isFinite(cap) && !replay && running >= cap) {
         // The call is denied and never runs: record it, but close it at once so it holds no slot.
         Object.assign(out, { overCap: true, running, cap });
         await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: 'over-cap' } }, { locked: true });
@@ -187,8 +192,8 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     });
     if (!r.ok || !out) return { ok: false, reason: r.reason || 'lock' };
     // startJob only sees STOP through an existing plan; check the journal directly so a plan-less mission also refuses.
-    if (out.overCap) { out.jobStarted = false; out.jobReason = 'over-cap'; }
-    else if (background && standingOwnerStop(listPrompts(projectRoot, missionId))) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
+    if (out.ownerStop) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
+    else if (out.overCap) { out.jobStarted = false; out.jobReason = 'over-cap'; }
     else if (background) {
       const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(description, 80), owner: out.goalId });
       out.jobStarted = Boolean(j?.ok); if (!j?.ok) out.jobReason = j?.reason;

@@ -155,11 +155,14 @@ export async function deriveVerificationPlan({
       }
     }
 
-    if (hasCargo && !docsOnly) {
+    const cargoTargets = unique([...primaryTargets, ...relatedTests]);
+    // V5-16: a crate nested in a mixed repo (no root Cargo.toml) still gets cargo verification via --manifest-path.
+    if ((hasCargo || cargoTargets.some((file) => /\.rs$/i.test(file))) && !docsOnly) {
       const cargo = await deriveCargoCommands({
         rootDir: absoluteRoot,
-        targets: unique([...primaryTargets, ...relatedTests]),
+        targets: cargoTargets,
         risky,
+        rootManifest: hasCargo,
       });
       if (cargo.commands.length > 0) {
         if (mode === 'minimal') mode = 'targeted-tests-first';
@@ -352,8 +355,10 @@ function extractScripts(pkg = null) {
 // An integration test under tests/ is run by target (`--test`); a unit-test source file by `-p <crate> <module>`;
 // anything else by `-p <crate>`. Without a resolvable crate the broad `cargo test` is the fallback only.
 export function parseCargoPackageName(toml) {
-  const match = /^\[package\][^[]*?^\s*name\s*=\s*"([^"]+)"/ms.exec(String(toml ?? ''));
-  return match ? match[1] : null;
+  // [package] runs until the next section header line; arrays (authors = ["x"]) and single quotes are allowed.
+  const section = /^\[package\][ \t]*\r?$([\s\S]*?)(?=^\s*\[|(?![\s\S]))/m.exec(String(toml ?? ''));
+  const match = section && /^\s*name\s*=\s*(?:"([^"]+)"|'([^']+)')/m.exec(section[1]);
+  return match ? (match[1] ?? match[2]) : null;
 }
 
 async function findOwningCrate(rootDir, relativeFile) {
@@ -369,11 +374,16 @@ async function findOwningCrate(rootDir, relativeFile) {
   return null;
 }
 
-export async function deriveCargoCommands({ rootDir, targets = [], risky = false } = {}) {
+export async function deriveCargoCommands({ rootDir, targets = [], risky = false, rootManifest = true } = {}) {
   const commands = [];
+  const nestedFallbacks = [];
   for (const target of targets.filter((file) => /\.rs$/i.test(file)).slice(0, 4)) {
-    const crate = await findOwningCrate(rootDir, target);
-    if (!crate) continue;
+    const found = await findOwningCrate(rootDir, target);
+    if (!found) continue;
+    // Without a root manifest cargo cannot run from the repo root: point it at the crate's manifest.
+    const manifest = rootManifest ? '' : ` --manifest-path ${path.relative(rootDir, path.join(found.dir, 'Cargo.toml')).split(path.sep).join('/')}`;
+    const crate = { ...found, name: `${found.name}${manifest}` };
+    if (manifest) nestedFallbacks.push(`cargo test${manifest}`);
     const relToCrate = path.relative(crate.dir, path.join(rootDir, target)).split(path.sep).join('/');
     const integration = /^tests\/([^/]+?)(?:\.rs|\/main\.rs)$/.exec(relToCrate);
     const stem = path.basename(relToCrate, '.rs');
@@ -388,7 +398,7 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
   const unique_ = [...new Set(commands)].slice(0, 2);
   return {
     commands: unique_,
-    fallbackCommands: unique_.length === 0 || risky ? ['cargo test'] : [],
+    fallbackCommands: !rootManifest ? (risky ? [...new Set(nestedFallbacks)].slice(0, 2) : []) : (unique_.length === 0 || risky ? ['cargo test'] : []),
   };
 }
 
@@ -431,7 +441,7 @@ function deriveExecutionPolicy({
   const noRelatedTests = relatedTests.length === 0;
   const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;
   const isConservative = autonomyLevel === 'conservative';
-  const isFreeRun = autonomyLevel === 'free-run';
+  const isFreeRun = autonomyLevel === 'free-run' || autonomyLevel === 'vibecode'; // V5-14: vibecode is an explicit owner opt-in to run to completion; no routine broad-verification ask
   const requiresHumanConfirmationForBroadOrRisky = !isFreeRun && risky && broadOnlyPrimary;
   const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
   const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);

@@ -3223,7 +3223,21 @@ function maskCLike(content, mode) {
       end = end < 0 ? n : end + 2;
       blank(i, end);
       i = end;
-    } else if ((mode >= 1 && c === '"') || (mode >= 2 && c === "'")) {
+    } else if (mode === 'rs' && c === 'r' && (d === '"' || d === '#') && !/[\w]/.test(content[i - 1] ?? '')) {
+      // Rust raw string r"..." / r#"..."#: no escapes, ends at the quote followed by the same number of #.
+      let k = i + 1;
+      while (content[k] === '#') k += 1;
+      if (content[k] !== '"') { i += 1; continue; }
+      const close = `"${'#'.repeat(k - i - 1)}`;
+      let end = content.indexOf(close, k + 1);
+      end = end < 0 ? n : end + close.length;
+      blank(k + 1, Math.max(k + 1, end - close.length));
+      i = end;
+    } else if (mode === 'rs' && c === "'") {
+      // Rust char literal ('{', '\n', '\u{7f}') is masked; a lifetime ('a, 'static) is not a literal.
+      const m = /^'(?:\\(?:u\{[0-9a-fA-F]{1,6}\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'/.exec(content.slice(i, i + 12));
+      if (m) { blank(i + 1, i + m[0].length - 1); i += m[0].length; } else { i += 1; }
+    } else if (((mode === 'rs' || mode >= 1) && c === '"') || (mode >= 2 && c === "'")) {
       let k = i + 1;
       while (k < n && content[k] !== c && content[k] !== '\n') {
         if (content[k] === '\\') k += 1;
@@ -3302,7 +3316,7 @@ function extractGoSymbols(content) {
 // (class, trait, impl, mod ...) owns the lines exactly one brace level below its declaration.
 function extractBraceLanguageSymbols(filePath, content) {
   const ext = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase();
-  const text = maskCLike(content, ext === 'rs' ? 1 : 2);
+  const text = maskCLike(content, ext === 'rs' ? 'rs' : 2);
   const rows = [];
   const stack = [];
   let depth = 0;

@@ -42,6 +42,37 @@ describe('cargo verification plan', () => {
     expect(cmds).toEqual({ commands: [], fallbackCommands: ['cargo test'] });
   });
 
+  // V5-16: real manifests put arrays before name, use single quotes, or end without a trailing newline.
+  it.each([
+    ['[package]\nauthors = ["x"]\nname = "a-b"\n', 'a-b'],
+    ["[package]\nname = 'q'\n", 'q'],
+    ['[package]\r\nname = "crlf"\r\n', 'crlf'],
+    ['[package]\nname="last"', 'last'],
+    ['[package]\nversion = "1"\n[dependencies]\nname = "wrong"\n', null],
+  ])('parses a tolerant [package] name: %j', (toml, name) => {
+    expect(parseCargoPackageName(toml)).toBe(name);
+  });
+
+  it('a mixed repo (no root Cargo.toml) verifies the nested crate through --manifest-path', async () => {
+    await write('package.json', JSON.stringify({ scripts: { test: 'vitest' } }));
+    await write('native/Cargo.toml', '[package]\nauthors = ["x"]\nname = "fastcore"\n');
+    await write('native/src/hash.rs', 'pub fn h() {}\n');
+    const plan = await deriveVerificationPlan({ rootDir: root, targetFile: 'native/src/hash.rs', taskType: 'simple' });
+    expect(plan.commands).toContain('cargo test -p fastcore --manifest-path native/Cargo.toml hash');
+    // A bare `cargo test` from the repo root would fail without a root manifest.
+    expect([...plan.commands, ...plan.fallbackCommands]).not.toContain('cargo test');
+  });
+
+  it('a nested crate under risk falls back to its own manifest, never the root', async () => {
+    await write('native/Cargo.toml', "[package]\nname = 'fastcore'\n");
+    await write('native/tests/it.rs', '#[test]\nfn t() {}\n');
+    const cmds = await deriveCargoCommands({ rootDir: root, targets: ['native/tests/it.rs'], risky: true, rootManifest: false });
+    expect(cmds).toEqual({
+      commands: ['cargo test -p fastcore --manifest-path native/Cargo.toml --test it'],
+      fallbackCommands: ['cargo test --manifest-path native/Cargo.toml'],
+    });
+  });
+
   it('adds nothing for a non-Rust project', async () => {
     await write('package.json', JSON.stringify({ scripts: { test: 'vitest' } }));
     const plan = await deriveVerificationPlan({ rootDir: root, targetFile: 'src/a.js', taskType: 'simple' });

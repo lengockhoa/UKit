@@ -36,5 +36,23 @@ for (const [label, api] of [['src', { extractSymbols }], ['runtime', runtime]]) 
       'run|method|10|Runner', 'new|method|13|Config', 'run|method|16|Wrapper', 'top|function|18|',
       'private|local-function|19|', 'nested|function|21|',
     ])('finds %s', (expected) => expect(rows).toContain(expected));
+
+    // V5-16: brace/quote characters inside char literals and raw strings must not shift depth; lifetimes stay code.
+    it('char literals, raw strings and lifetimes keep brace depth', () => {
+      const src = [
+        "impl Lexer {",                                         // 1
+        "    fn open(&self) -> char { '{' }",                   // 2
+        "    fn quote<'a>(&'a self) -> &'a str { r#\"}\"# }",   // 3
+        "    fn esc(&self) -> char { '\\'' }",                  // 4
+        "    fn after(&self) {}",                               // 5
+        "}",                                                    // 6
+        "pub fn tail() -> char { '\\u{7d}' }",                  // 7
+        "pub fn last() {}",                                     // 8
+      ].join('\n');
+      const got = api.extractSymbols('lex.rs', src).filter((s) => s.line !== null).map(row);
+      expect(got).toEqual(expect.arrayContaining([
+        'open|method|2|Lexer', 'quote|method|3|Lexer', 'esc|method|4|Lexer', 'after|method|5|Lexer', 'tail|function|7|', 'last|function|8|',
+      ]));
+    });
   });
 }
