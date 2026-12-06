@@ -134,6 +134,12 @@ jobs:
           npm pack --dry-run --json --cache "$RUNNER_TEMP/npm-cache" > "$RUNNER_TEMP/pack.json"
           node -e "const p=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))[0];console.log(p.name+'@'+p.version, p.entryCount+' files', p.size+' bytes')" "$RUNNER_TEMP/pack.json"
 
+      # v3 -> v4 migration on every OS: real published 3.x installed into an isolated HOME/prefix,
+      # then the OLD v3 `ukit update` entrypoint upgrades to this checkout's packed candidate
+      # (served by an in-process local registry). Registry reads only; no secrets.
+      - name: Real v3 -> candidate upgrade via old updater
+        run: node scripts/e2e/real-v3-upgrade.mjs
+
       # Runs on failure too, but only if the baseline snapshot was created.
       - name: Verify User Layer unchanged
         if: always()

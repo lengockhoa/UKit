@@ -18,8 +18,11 @@ import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PKG = '@ngockhoale/ukit';
 
+// Windows: npm is npm.cmd, which Node only spawns through a shell (args here are fixed, no user input).
+const winShell = (cmd) => (process.platform === 'win32' && cmd === 'npm' ? { shell: true } : {});
+
 function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 600000, ...opts });
+  const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 600000, ...winShell(cmd), ...opts });
   return { status: r.status, stdout: r.stdout || '', out: `${r.stdout || ''}${r.stderr || ''}`, error: r.error };
 }
 
@@ -27,7 +30,7 @@ function run(cmd, args, opts = {}) {
 // spawned without blocking the event loop (spawnSync would deadlock the registry).
 function runAsync(cmd, args, opts = {}) {
   return new Promise((resolve) => {
-    const c = spawn(cmd, args, opts);
+    const c = spawn(cmd, args, { ...winShell(cmd), ...opts });
     let out = '';
     c.stdout.on('data', (d) => { out += d; });
     c.stderr.on('data', (d) => { out += d; });
