@@ -78,6 +78,33 @@ describe('buildMapping', () => {
     expect(mapping.map((m) => m.en[0])).toEqual([1, 3, 5, 9, 11, 13, 15]);
   });
 
+  it.each([
+    ['adds a title heading', ['# English version', '']],
+    ['adds a translator note heading', ['## Translator note', '', 'Translated by the agent.', '']],
+  ])('English that %s keeps every section aligned', (_n, pre) => {
+    const body = ['## A', '', '1. a one `src/a.js`', '', '2. a two', '', '## B', '', '1. b one `src/b.js`', '', '2. b two', '', '3. b three'];
+    const src = body.join('\n');
+    const en = [...pre, ...body].join('\n');
+    const { mapping, coverage } = buildMapping(src, en);
+    expect(coverage).toMatchObject({ mapped: 7, missingLiterals: 0 });
+    expect(mapping.map((m) => m.en[0] - pre.length)).toEqual([1, 3, 5, 7, 9, 11, 13]);
+  });
+
+  it('English that drops a heading still pairs the remaining sections', () => {
+    const src = ['## A', '', '1. a one', '', '2. a two', '', '## B', '', '1. b one', '', '2. b two', '', '3. b three'].join('\n');
+    const en = ['1. A one', '', '2. A two', '', '## B', '', '1. B one', '', '2. B two', '', '3. B three'].join('\n');
+    const { mapping } = buildMapping(src, en);
+    const byLine = Object.fromEntries(mapping.map((m) => [m.src[0], m.en?.[0] ?? null]));
+    expect(byLine).toMatchObject({ 7: 5, 9: 7, 11: 9, 13: 11 });
+    expect(mapping.filter((m) => m.en).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('a path longer than the literal cap is not reported as missing', () => {
+    const long = `src/${'d/'.repeat(150)}file.js`;
+    const { mapping } = buildMapping(`001. Sửa ${long}`, `001. Fix ${long}`);
+    expect(mapping[0].missing).toEqual([]);
+  });
+
   it('a literal that moved to another block is flagged; a version prefix is not a match', () => {
     const src = ['001. Dùng `ukit update`.', '', '002. Bản 5.0 thôi.'].join('\n');
     const en = ['001. Use the updater.', '', '002. Only 5.0.9, run `ukit update`.'].join('\n');

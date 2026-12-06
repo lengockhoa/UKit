@@ -74,7 +74,7 @@ function blocks(text) {
     const im = !inFence && !heading ? line.match(ITEM_LABEL) : null;
     if (heading) sec += 1;
     if (!cur || heading || im) {
-      cur = { label: hm ? `${hm[1]}${hm[2]}` : (im ? im[1] : null), sec, l0: i + 1, l1: i + 1, text: [] };
+      cur = { label: hm ? `${hm[1]}${hm[2]}` : (im ? im[1] : null), sec, head: heading ? `${line.match(/^\s*(#{1,6})/)[1]}${hm ? hm[2] : ''}` : null, l0: i + 1, l1: i + 1, text: [] };
       out.push(cur);
     }
     cur.l1 = i + 1; cur.text.push(line);
@@ -83,16 +83,66 @@ function blocks(text) {
 }
 // Every repetition is bounded so a long token without spaces stays linear.
 const LITERAL = /`[^`\n]{1,200}`|(?:\.{0,2}\/)?[\w.-]{1,120}\/[\w./-]{1,200}|\bv?\d{1,6}(?:\.\d{1,6}){1,3}\b|\b[A-Z][A-Z0-9]{0,5}-\d{1,6}\b|--?[a-z][\w-]{0,60}|\b\d{2,12}\b/g;
-export function literalsOf(text) { return [...new Set(String(text ?? '').match(LITERAL) || [])]; }
+// A match cut by a length cap (the next char would continue the token) is dropped: it is not an exact literal.
+export function literalsOf(text) {
+  const t = String(text ?? ''); const out = new Set();
+  for (const m of t.matchAll(LITERAL)) {
+    const rest = t.slice(m.index + m[0].length, m.index + m[0].length + 2); // a sentence-ending '.' does not continue a token
+    if (m[0].startsWith('`') || !/^(?:[\w/-]|\.[\w/])/.test(rest)) out.add(m[0]);
+  }
+  return [...out];
+}
+// Heading alignment: weighted LCS over headings. Headings may pair only with the same level + label; a pair whose
+// sections carry the same item-label sequence weighs 2, otherwise 1. So an added/dropped English heading (a title,
+// a translator note) does not shift later sections. -> {map: Map(srcSec -> enSec), heads: Map(srcHead -> enHead)}
+function alignSections(src, en) {
+  const items = (arr) => { const by = new Map(); for (const b of arr) if (b.label && !b.head) by.set(b.sec, `${by.get(b.sec) || ''},${b.label}`); return by; };
+  const is = items(src); const ie = items(en);
+  const hs = src.filter((b) => b.head); const he = en.filter((b) => b.head);
+  const n = hs.length; const m = he.length; const map = new Map(); const heads = new Map();
+  if (!n || !m || n * m > 4e6) {
+    if (n === m) hs.forEach((b, i) => { map.set(b.sec, he[i].sec); heads.set(b, he[i]); });
+    if (!n || !m || n === m) map.set(0, 0);
+    return { map, heads };
+  }
+  const w = (i, j) => (hs[i].head !== he[j].head ? 0 : ((is.get(hs[i].sec) || '') === (ie.get(he[j].sec) || '') ? 2 : 1));
+  const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i -= 1) for (let j = m - 1; j >= 0; j -= 1) {
+    const k = w(i, j); L[i][j] = Math.max(L[i + 1][j], L[i][j + 1], k ? L[i + 1][j + 1] + k : 0);
+  }
+  for (let i = 0, j = 0; i < n && j < m;) {
+    const k = w(i, j);
+    if (k && L[i][j] === L[i + 1][j + 1] + k) { map.set(hs[i].sec, he[j].sec); heads.set(hs[i], he[j]); i += 1; j += 1; } else if (L[i + 1][j] >= L[i][j + 1]) i += 1; else j += 1;
+  }
+  // the preamble (before any heading) pairs only when its item sequence matches or both texts start with a heading
+  if (is.has(0)) map.set(0, 0); // a source preamble with items pairs with the English preamble
+  // a section whose heading found no partner (dropped/renamed in English) pairs with an unclaimed English section in
+  // the same gap between aligned anchors, but only when both carry the same non-empty item-label sequence
+  const srcSecs = [0, ...hs.map((b) => b.sec)]; const enSecs = [0, ...he.map((b) => b.sec)];
+  const claimed = new Set(map.values()); let lo = 0;
+  for (const ss of srcSecs) {
+    if (map.has(ss)) { lo = Math.max(lo, map.get(ss)); continue; }
+    const seq = is.get(ss); if (!seq) continue;
+    const nextMapped = srcSecs.find((x) => x > ss && map.has(x)); const hi = nextMapped == null ? Infinity : map.get(nextMapped);
+    const hit = enSecs.find((es) => es >= lo && es < hi && !claimed.has(es) && ie.get(es) === seq);
+    if (hit != null) { map.set(ss, hit); claimed.add(hit); lo = hit; }
+  }
+  return { map, heads };
+}
 const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const hasToken = (hay, lit) => new RegExp(String.raw`(?<![\w.])${esc(lit)}(?![\w]|\.\w)`).test(hay);
 export function buildMapping(source, english) {
   const src = blocks(source); const en = blocks(english);
   const pair = new Array(src.length).fill(null); const used = new Set();
   const take = (i, b) => { pair[i] = b; used.add(b); };
-  // 1) labels within their section
-  const enScoped = new Map(); for (const b of en) if (b.label) { const k = `${b.sec}|${b.label}`; if (!enScoped.has(k)) enScoped.set(k, b); }
-  src.forEach((b, i) => { if (!b.label) return; const m = enScoped.get(`${b.sec}|${b.label}`); if (m && !used.has(m)) take(i, m); });
+  // 1) aligned headings, then labels within their aligned section
+  const { map: secMap, heads } = alignSections(src, en);
+  src.forEach((b, i) => { const h = heads.get(b); if (h) take(i, h); });
+  const enScoped = new Map(); for (const b of en) if (b.label && !b.head) { const k = `${b.sec}|${b.label}`; if (!enScoped.has(k)) enScoped.set(k, b); }
+  src.forEach((b, i) => {
+    if (pair[i] || !b.label || b.head || !secMap.has(b.sec)) return;
+    const m = enScoped.get(`${secMap.get(b.sec)}|${b.label}`); if (m && !used.has(m)) take(i, m);
+  });
   // 2) labels unique in both texts pair across sections (English added/removed a heading)
   const count = (arr) => { const c = new Map(); for (const b of arr) if (b.label) c.set(b.label, (c.get(b.label) || 0) + 1); return c; };
   const cs = count(src); const ce = count(en); const enFirst = new Map(); for (const b of en) if (b.label && !enFirst.has(b.label)) enFirst.set(b.label, b);
