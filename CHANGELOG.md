@@ -28,6 +28,7 @@ UKit v5: hand over one master prompt and UKit runs it as one main task, from int
 - **Memory.** A moved project keeps its memory (only when the old path no longer exists; a same-name copy stays separate). `ukit memory forget <id>` accepts the `mem_…` ids that `list` and `recall` print.
 - **Telemetry timeline.** Shows `no_data` instead of 0 when nothing was measured, deduplicates replayed hook rows, and lists a Goal's running jobs as pending.
 - **Update check.** `scripts/release/migration-check.mjs` installs the real predecessor from npm, updates it to the candidate, then rolls back. It checks that owner files, a custom skill and playbook, config edits, memory, an active mission and its STOP are preserved, that a second update changes nothing, and that an update interrupted mid-apply recovers on rerun with a single runtime.
+- **Prompt context merges.** In the hook chain, a context-only `UserPromptSubmit` output (for example mission capture's per-prompt line) now merges with the skill router's route lines instead of replacing them.
 
 ## 4.0.1 - 2026-12-06
 
