@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 
 import { classifyOwnerControl, isPeerMessagePrompt } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
@@ -2060,8 +2061,11 @@ export async function resolveContext({ targetFile, taskType }) {
     expect(state.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
   });
 
-  it('keeps the live and template skill-router hooks byte-identical', async () => {
-    const liveHook = path.join(PROJECT_ROOT, '.claude', 'hooks', 'skill-router.sh');
+  // /.claude/ is gitignored: clean checkouts and worktrees have no live install
+  // to compare, so the drift check applies only where one exists.
+  const LIVE_SKILL_ROUTER = path.join(PROJECT_ROOT, '.claude', 'hooks', 'skill-router.sh');
+  it.skipIf(!existsSync(LIVE_SKILL_ROUTER))('keeps the live and template skill-router hooks byte-identical', async () => {
+    const liveHook = LIVE_SKILL_ROUTER;
     expect(await fs.readFile(liveHook, 'utf8')).toBe(await fs.readFile(SKILL_ROUTER_HOOK, 'utf8'));
   });
 
