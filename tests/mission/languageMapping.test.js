@@ -1,0 +1,102 @@
+// V5-20: deterministic source -> English mapping stored with the one normalization (no LLM call).
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanRoots, setup } from './_wp3-helpers.js';
+import { buildMapping, getNormalized, literalsOf, putNormalized } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
+
+afterEach(cleanRoots);
+const SHA = 'b'.repeat(64);
+
+const VI_MASTER = [
+  '## 01. Mục tiêu',
+  '',
+  '001. Thêm nút xuất CSV vào `src/reports/page.vue`.',
+  '002. Không được đổi API `/api/v2/reports`.',
+  '',
+  'Ghi chú chung không có số thứ tự.',
+  '',
+  '003. Phát hành bản 5.0.9 sau khi test xanh.',
+].join('\n');
+
+const EN_GOOD = [
+  '## 01. Goal',
+  '',
+  '001. Add a CSV export button to `src/reports/page.vue`.',
+  '002. Do not change the `/api/v2/reports` API.',
+  '',
+  'General note without a number.',
+  '',
+  '003. Release 5.0.9 after the tests are green.',
+].join('\n');
+
+describe('buildMapping', () => {
+  it('pairs labelled blocks by label and unlabelled blocks by order, with exact line ranges', () => {
+    const { mapping, coverage } = buildMapping(VI_MASTER, EN_GOOD);
+    expect(coverage).toMatchObject({ sourceBlocks: 5, mapped: 5, unmapped: 0, missingLiterals: 0 });
+    expect(mapping.map((m) => m.label)).toEqual(['##01', '001', '002', null, '003']);
+    expect(mapping.find((m) => m.label === '002')).toMatchObject({ src: [4, 4], en: [4, 4] });
+    expect(mapping.find((m) => m.label === null)).toMatchObject({ src: [6, 6], en: [6, 6] });
+  });
+
+  it('labels survive reordering in the English text', () => {
+    const en = ['003. Release 5.0.9 after green tests.', '', '001. Add CSV to `src/reports/page.vue`.', '', '002. Keep `/api/v2/reports`.'].join('\n');
+    const src = ['001. Thêm CSV vào `src/reports/page.vue`.', '', '002. Giữ `/api/v2/reports`.', '', '003. Phát hành 5.0.9.'].join('\n');
+    const { mapping } = buildMapping(src, en);
+    expect(mapping.map((m) => [m.label, m.en?.[0]])).toEqual([['001', 3], ['002', 5], ['003', 1]]);
+  });
+
+  it('reports literals the English representation lost and source blocks with no counterpart', () => {
+    const en = ['001. Add a CSV export button to the reports page.', '', '002. Do not change the reports API.'].join('\n');
+    const { mapping, coverage } = buildMapping(VI_MASTER, en);
+    expect(mapping.find((m) => m.label === '001').missing).toContain('`src/reports/page.vue`');
+    expect(mapping.find((m) => m.label === '002').missing).toContain('`/api/v2/reports`');
+    const r3 = mapping.find((m) => m.label === '003');
+    expect(r3.en).toBeNull();
+    expect(r3.missing).toContain('5.0.9');
+    expect(coverage.unmapped).toBeGreaterThan(0);
+    expect(coverage.missingLiterals).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps a fenced code block (with blank lines inside) as one source block', () => {
+    const src = ['001. Chạy lệnh:', '```', 'yarn test', '', 'yarn build', '```'].join('\n');
+    const { mapping } = buildMapping(src, ['001. Run:', '```', 'yarn test', '', 'yarn build', '```'].join('\n'));
+    expect(mapping).toHaveLength(1);
+    expect(mapping[0]).toMatchObject({ src: [1, 6], en: [1, 6], missing: [] });
+  });
+
+  it('literalsOf picks paths, versions, ids and flags, not prose', () => {
+    expect(literalsOf('Ship v5.0.9 for V5-20 via `ukit update` and --tools=all in src/a.js; xin chào')).toEqual(
+      expect.arrayContaining(['v5.0.9', 'V5-20', '`ukit update`', '--tools', 'src/a.js']),
+    );
+    expect(literalsOf('xin chào các bạn')).toEqual([]);
+  });
+
+  it('empty inputs are safe', () => {
+    expect(buildMapping('', '').coverage).toMatchObject({ sourceBlocks: 0, mapped: 0 });
+    expect(buildMapping(null, undefined).mapping).toEqual([]);
+  });
+});
+
+describe('putNormalized stores the mapping', () => {
+  it('fills mapping[] and coverage from the source when no mapping is passed; still budget 1', async () => {
+    const c = await setup('sA');
+    const r = putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: SHA, english: EN_GOOD, source: VI_MASTER });
+    expect(r.ok).toBe(true);
+    const rec = getNormalized(c.projectRoot, c.missionId, SHA);
+    expect(rec.mapping).toHaveLength(5);
+    expect(rec.coverage.mapped).toBe(5);
+    expect(rec.mappingMethod).toBe('deterministic-blocks-v1');
+    expect(rec.calls).toBe(1);
+    expect(putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: SHA, english: 'x', source: VI_MASTER }).reason).toBe('budget-exhausted');
+  });
+
+  it('an explicit mapping wins; no source keeps the legacy empty mapping', async () => {
+    const c = await setup('sA');
+    putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: SHA, english: EN_GOOD, mapping: [{ src: [1, 1], en: [1, 1] }], source: VI_MASTER });
+    expect(getNormalized(c.projectRoot, c.missionId, SHA).mapping).toEqual([{ src: [1, 1], en: [1, 1] }]);
+    const sha2 = 'c'.repeat(64);
+    putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: sha2, english: EN_GOOD });
+    const legacy = getNormalized(c.projectRoot, c.missionId, sha2);
+    expect(legacy.mapping).toEqual([]);
+    expect(legacy.coverage).toBeUndefined();
+  });
+});

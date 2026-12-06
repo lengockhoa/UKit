@@ -186,9 +186,17 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!file) { log(cached ? safe(JSON.stringify(cached)) : `[UKit] mission: no normalization stored for ${pid}.`); return; }
       const english = await fsp.readFile(path.resolve(projectRoot, file), 'utf8');
       const model = arg('--model') || process.env.UKIT_MODEL || 'unknown';
-      const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model });
+      const src = journal.readPromptText ? journal.readPromptText(projectRoot, missionId, rec) : null;
+      const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text });
       if (!res.ok) { fail(res.reason === 'budget-exhausted' ? `normalization for ${pid} already stored (budget 1); reuse it.` : `normalize refused: ${res.reason}`); return; }
       log(`[UKit] mission: English representation stored for ${pid}.`);
+      const cov = res.record.coverage;
+      if (cov) {
+        log(`[UKit] mission: mapping ${cov.mapped}/${cov.sourceBlocks} source block(s) mapped, ${cov.missingLiterals} literal(s) missing.`);
+        for (const m of res.record.mapping.filter((x) => !x.en || x.missing.length).slice(0, 10)) {
+          log(safe(`[UKit]   - source lines ${m.src[0]}-${m.src[1]}${m.label ? ` (${m.label})` : ''}: ${m.en ? `missing ${m.missing.join(', ')}` : 'not mapped'}`));
+        }
+      }
       return;
     }
 

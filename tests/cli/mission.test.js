@@ -67,6 +67,21 @@ describe('ukit mission', () => {
     expect(process.exitCode).toBe(1);
     process.exitCode = 0;
   });
+  it('normalize stores the English representation with a deterministic mapping and reports lost literals', async () => {
+    const vi = '001. Thêm nút xuất CSV vào `src/reports/page.vue`.\n\n002. Không được đổi API `/api/v2/reports` trong bản 5.0.9.';
+    fs.writeFileSync(path.join(root, 'master.md'), vi);
+    await run('capture', '--master', 'master.md');
+    fs.writeFileSync(path.join(root, 'en.md'), '001. Add a CSV export button to `src/reports/page.vue`.\n\n002. Do not change the reports API.');
+    lines = []; await run('normalize', '--prompt', 'P-1', '--file', 'en.md');
+    const out = lines.join('\n');
+    expect(process.exitCode).toBe(0);
+    expect(out).toMatch(/mapping 2\/2 source block\(s\) mapped, 2 literal\(s\) missing/);
+    expect(out).toMatch(/source lines 3-3 \(002\): missing .*\/api\/v2\/reports.*5\.0\.9/);
+    lines = []; await run('normalize', '--prompt', 'P-1');
+    const rec = JSON.parse(lines.join('\n'));
+    expect(rec.mapping).toHaveLength(2);
+    expect(rec.mappingMethod).toBe('deterministic-blocks-v1');
+  });
   it('capture without a prompt fails with a message; help prints usage', async () => {
     await run('capture');
     expect(process.exitCode).toBe(1);

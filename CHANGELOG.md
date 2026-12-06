@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.9 - 2026-12-07
+
+- `ukit mission normalize` now fills `mapping[]` without an LLM call: the source master and its English representation are split into blocks (blank lines, headings, numbered items, fenced code kept whole), paired by label (`001`, `## 01`, `V5-01`) and otherwise by order, with exact line ranges. Each source block lists the literals (backticked code, paths, versions, ids, flags) its English block lost, and the CLI reports coverage plus the first gaps. An explicit mapping still wins; the budget stays 1 normalization per source (V5-20).
+
 ## 5.0.8 - 2026-12-07
 
 - Mission graph writes are now optimistic: `mutateGraph` loads, applies, and persists only if no other graph event landed since the load (checked under the mission lock, tail-only read), otherwise reloads and redoes the change (3 attempts, then the old unconditional write). Two prompts captured at the same moment no longer mint the same R-/T-/AC- ids and silently drop one requirement. Used by prompt capture, the todo/task mirror and `ukit mission verify`; captureStep p50 unchanged within noise (~45 ms on a small mission).
