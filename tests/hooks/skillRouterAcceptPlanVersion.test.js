@@ -52,8 +52,8 @@ describe('skill-router hook: planVersion', () => {
   it('attaches planVersion to the emitted route and the audit entry', () => {
     setConfig(BASE_CFG);
     const { summary, audit } = runHook();
-    expect(summary.executionContract.planVersion).toBe(1);
-    expect(audit.planVersion).toBe(1);
+    expect(summary.executionContract.planVersion).toBe(2);
+    expect(audit.planVersion).toBe(2);
   });
 
   it('persists the canonical buildExecutionPlan output (native + verification), not an inline copy', async () => {

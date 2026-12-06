@@ -51,7 +51,7 @@ describe('hook-persisted plan feeds reinject (no fallback)', () => {
       env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, HOME: tmpDir }, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
     const file = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
     const state = JSON.parse(await fs.readFile(file, 'utf8'));
-    expect(state.routeSummary.executionContract.planVersion).toBe(1);
+    expect(state.routeSummary.executionContract.planVersion).toBe(2);
     state.routeSummary.completionState = { missingEvidence: ['stale-entry'] };
     await fs.writeFile(file, JSON.stringify({ ...state, ts: Date.now() }));
     const out = execFileSync(HOOK, [], { cwd: tmpDir, input: '', env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir }, encoding: 'utf8' });

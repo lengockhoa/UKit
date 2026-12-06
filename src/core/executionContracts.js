@@ -23,5 +23,7 @@ export {
   buildExecutionContract,
   buildConfigContracts,
   EXECUTION_PLAN_VERSION,
+  SUPPORTED_PLAN_VERSIONS,
+  isSupportedPlanVersion,
   planRequiredEvidence,
 } from '../../template_project/.claude/ukit/index/execution-contracts.mjs';
