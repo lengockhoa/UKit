@@ -62,6 +62,7 @@ import {
   resolveDecisionFamilyStage,
   buildExecutionContract,
   buildExecutionPlan,
+  stampPlanRouting,
   resolveModelTier,
   isSharedImpactFile,
   deriveRiskFloor,
@@ -3085,6 +3086,7 @@ async function finalizeTaskRoute({
     routeSummary,
     promptText: routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '',
   });
+  stampPlanRouting(routeSummary, activeSkills);
   // C89 TASK-005 (SPEC §6 FR-04): typed delegation advice consult — the
   // optional unic-decision round only ever answers the owner-bounded role
   // question through the installed CLI; the deterministic fields the route

@@ -154,8 +154,12 @@ export function buildConfigContracts() {
   );
 }
 
-// v4 M1: version of the canonical ExecutionPlan (the execution contract after task semantics).
-export const EXECUTION_PLAN_VERSION = 1;
+// Version of the canonical ExecutionPlan. v1 = contract + task semantics + native; v2 adds plan.goal (classification),
+// plan.routing {skills, lane, playbook} and plan.decision (UNIC decision or null). Readers accept every
+// version in SUPPORTED_PLAN_VERSIONS (persisted v1 states stay readable).
+export const EXECUTION_PLAN_VERSION = 2;
+export const SUPPORTED_PLAN_VERSIONS = [1, 2];
+export const isSupportedPlanVersion = (version) => SUPPORTED_PLAN_VERSIONS.includes(version);
 
 // Required evidence is DERIVED from the plan + route summary, never stored separately.
 // Logic moved verbatim from execution-ledger.mjs requiredEvidence().

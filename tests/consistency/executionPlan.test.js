@@ -12,8 +12,8 @@ const { planRequiredEvidence, EXECUTION_PLAN_VERSION, buildExecutionContract } =
 describe('planRequiredEvidence', () => {
   it('src identity === runtime', () => {
     expect(src.planRequiredEvidence).toBe(runtime.planRequiredEvidence);
-    expect(src.EXECUTION_PLAN_VERSION).toBe(1);
-    expect(EXECUTION_PLAN_VERSION).toBe(1);
+    expect(src.EXECUTION_PLAN_VERSION).toBe(2);
+    expect(EXECUTION_PLAN_VERSION).toBe(2);
   });
   it('uses contract completionEvidence', () => {
     expect(planRequiredEvidence({ completionEvidence: ['write-evidence'] }, {})).toEqual(['write-evidence']);
@@ -82,7 +82,8 @@ describe('buildExecutionPlan', () => {
   for (const [mode, promptText] of prompts) {
     it(`equals inline composition + planVersion: ${promptText}`, () => {
       const inline = applyTaskSemantics(buildExecutionContract(mode), classifyTaskSemantics({ promptText, targetFile: undefined }));
-      const expected = { ...inline, planVersion: 1, native: describeNativeCapability() };
+      const goal = classifyTaskSemantics({ promptText, targetFile: undefined });
+      const expected = { ...inline, planVersion: 2, goal, routing: { skills: [], lane: mode ?? null, playbook: null }, decision: null, native: describeNativeCapability() };
       expect(resolver.buildExecutionPlan({ executionMode: mode, promptText })).toEqual(expected);
       expect(srcResolver.buildExecutionPlan({ executionMode: mode, promptText })).toEqual(expected);
     });

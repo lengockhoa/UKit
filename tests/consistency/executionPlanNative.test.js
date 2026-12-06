@@ -13,7 +13,7 @@ describe('ExecutionPlan native capability', () => {
     process.env.UKIT_NATIVE = '0';
     native.resetNativeBackendCache();
     const plan = buildExecutionPlan({ executionMode: 'local-fix', promptText: 'fix the typo' });
-    expect(plan.planVersion).toBe(1);
+    expect(plan.planVersion).toBe(2);
     expect(plan.native).toEqual({ backend: 'js-fallback', reason: 'disabled', ops: [], handshake: false });
   });
 

@@ -144,7 +144,7 @@ async function buildResumableRunLines(projectRoot, state, config) {
 // v4 M1: derive from the plan when stamped; pre-M1 states fall back to the stored list.
 function stateMissingEvidence(state) {
   const summary = state?.routeSummary;
-  if (summary?.executionContract?.planVersion && typeof planRequiredEvidence === 'function') {
+  if ([1, 2].includes(summary?.executionContract?.planVersion) && typeof planRequiredEvidence === 'function') {
     return unique(planRequiredEvidence(summary.executionContract, summary));
   }
   return unique(summary?.completionState?.missingEvidence ?? []);

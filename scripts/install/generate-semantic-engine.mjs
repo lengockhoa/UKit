@@ -11,6 +11,17 @@ const hook = fs.readFileSync(hookPath, 'utf8');
 let next = hook;
 const canonicalWrites = [];
 
+// The semantic engine is imported by the hook (no embedded copy); only its content-bound version hash is stamped.
+function stampSemanticVersion(file, version) {
+  const canonicalPath = path.join(root, file);
+  const current = fs.readFileSync(canonicalPath, 'utf8');
+  if (!version.test(current)) throw new Error(`${file}: version anchor missing`);
+  const normalized = current.replace(version, "export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:CONTENT_HASH';");
+  const contentHash = crypto.createHash('sha256').update(normalized).digest('hex');
+  const canonical = current.replace(version, `export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:${contentHash}';`);
+  if (canonical !== current) canonicalWrites.push([canonicalPath, canonical]);
+}
+
 function embed({ file, start, end, allowedImports, version }) {
   const canonicalPath = path.join(root, file);
   const current = fs.readFileSync(canonicalPath, 'utf8');
@@ -37,13 +48,8 @@ function embed({ file, start, end, allowedImports, version }) {
   if (canonical !== current) canonicalWrites.push([canonicalPath, canonical]);
 }
 
-embed({
-  file: 'template_project/.claude/ukit/index/publication-intent.mjs',
-  start: '// BEGIN GENERATED SEMANTIC ENGINE',
-  end: '// END GENERATED SEMANTIC ENGINE',
-  allowedImports: [['crypto', 'node:crypto']],
-  version: /export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1(?::[a-f0-9]{64})?';/,
-});
+stampSemanticVersion('template_project/.claude/ukit/index/publication-intent.mjs',
+  /export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1(?::[a-f0-9]{64})?';/);
 embed({
   file: 'template_project/.claude/ukit/index/execution-contracts.mjs',
   start: '// BEGIN GENERATED EXECUTION CONTRACTS',

@@ -542,12 +542,32 @@ function unique(values) {
 export function buildExecutionPlan({ executionMode = null, promptText = '', commandText, targetFile = null, ...rest } = {}) {
   const semanticInput = { promptText, targetFile, ...rest };
   if (commandText !== undefined) semanticInput.commandText = commandText;
+  const goal = classifyTaskSemantics(semanticInput);
   return {
-    ...applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics(semanticInput)),
+    ...applyTaskSemantics(buildExecutionContract(executionMode), goal),
     planVersion: EXECUTION_PLAN_VERSION,
+    // v2: the classification result, and routing/decision slots filled by stampPlanRouting once the route is resolved.
+    goal,
+    routing: { skills: [], lane: executionMode ?? null, playbook: null },
+    decision: null,
     // v4: which native ops (discover/hash/grep/strip) this host can use, and why (else js-fallback).
     native: describeNativeCapability(),
   };
+}
+
+// v2: mirror the resolved route (skills, lane, playbook, UNIC decision accept receipt) into the versioned plan.
+// routeSummary keeps its own fields unchanged; v1 plans (no planVersion 2) are left untouched.
+export function stampPlanRouting(routeSummary, activeSkills = null) {
+  const plan = routeSummary?.executionContract;
+  if (!plan || typeof plan !== 'object' || plan.planVersion !== 2) return plan ?? null;
+  const skills = Array.isArray(activeSkills) ? activeSkills : [];
+  plan.routing = {
+    skills: skills.map((entry) => entry?.id ?? entry).filter(Boolean),
+    lane: routeSummary.executionMode ?? plan.routing?.lane ?? null,
+    playbook: routeSummary.playbookId ?? null,
+  };
+  plan.decision = routeSummary.decisionPlane?.accept ?? null;
+  return plan;
 }
 
 export function buildCompletionState({ executionMode = null, verificationRecommendation = null, executionContract = null } = {}) {
