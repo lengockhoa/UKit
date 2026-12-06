@@ -1285,8 +1285,8 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.autonomyLevel).toBe('balanced');
     expect(route.routeSummary.continuousExecution).toMatchObject({
       enabled: false,
-      maxContinuations: 6,
     });
+    expect(route.routeSummary.continuousExecution.maxContinuations).toBeUndefined();
   });
 
   it('keeps contextMode structured-only so LITE/FULL hints do not leak into route summary prose', async () => {

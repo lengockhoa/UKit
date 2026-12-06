@@ -19,7 +19,7 @@ function promptKeyOf(text) {
 // compared fileURLToPath(import.meta.url) against path.resolve(process.argv[1]). When the
 // project sits under a symlinked root -- macOS /tmp -> /private/tmp, or any symlinked work
 // directory -- import.meta.url resolves to the real path while argv[1] keeps the symlinked
-// spelling, so the guard never matched and `--record` / `--evaluate-stop` did nothing at all.
+// spelling, so the guard never matched and `--record` did nothing at all.
 // Receipts were never written and the completion gate never blocked, with exit code 0
 // throughout. Only a scratch install under /tmp caught it.
 
@@ -220,7 +220,7 @@ describe('evaluateCompletion', () => {
     expect(result.missingEvidence).toContain('write-evidence');
   });
 
-  it('map-impact with no receipts asks for a continuation', () => {
+  it('map-impact with no receipts reports all three evidence items missing', () => {
     const state = {
       requestKey: 'r1',
       routeSummary: {
@@ -233,10 +233,10 @@ describe('evaluateCompletion', () => {
 
     const result = evaluateCompletion({ state, ledger: {} });
 
-    expect(result.continue).toBe(true);
-    expect(result.reason).toContain('impact-evidence');
-    expect(result.reason).toContain('write-evidence');
-    expect(result.reason).toContain('verification-evidence');
+    expect(result.complete).not.toBe(true);
+    expect(result.missingEvidence).toEqual(
+      expect.arrayContaining(['impact-evidence', 'write-evidence', 'verification-evidence']),
+    );
   });
 
   it('map-impact with all three receipts stops cleanly', () => {
@@ -258,50 +258,11 @@ describe('evaluateCompletion', () => {
 
     const result = evaluateCompletion({ state, ledger });
 
-    expect(result.continue).toBe(false);
+    expect(result.complete).toBe(true);
     expect(result.missingEvidence).toEqual([]);
-    expect(result.finalNotice).toBeFalsy();
   });
 
-  it('continuationCount exactly at MAX_CONTINUATIONS emits one final notice', () => {
-    const state = {
-      requestKey: 'r1',
-      routeSummary: {
-        executionMode: 'local-fix',
-        executionContract: { completionEvidence: ['write-evidence'] },
-      },
-    };
-    const ledger = { requestKey: 'r1', continuationCount: 6 };
-
-    const result = evaluateCompletion({ state, ledger });
-
-    expect(result.continue).toBe(true);
-    expect(result.finalNotice).toBe(true);
-    expect(result.notify).toBe(true);
-    expect(result.reason).toContain('write-evidence');
-    expect(result.reason).toContain('Tell the user');
-  });
-
-  it('the final notice fires exactly once', () => {
-    const state = {
-      requestKey: 'r1',
-      routeSummary: {
-        executionMode: 'local-fix',
-        executionContract: { completionEvidence: ['write-evidence'] },
-      },
-    };
-    const ledger = { requestKey: 'r1', continuationCount: 6, notified: true };
-
-    const result = evaluateCompletion({ state, ledger });
-
-    expect(result.continue).toBe(false);
-    expect(result.capped).toBe(true);
-    expect(result.notify).toBe(true);
-    expect(result.missingEvidence).toEqual(['write-evidence']);
-    expect(result.finalNotice).toBeFalsy();
-  });
-
-  it('review-release is never force-continued but is no longer silent', () => {
+  it('review-release reports its missing evidence and is not silent', () => {
     const state = {
       requestKey: 'r1',
       routeSummary: {
@@ -312,26 +273,9 @@ describe('evaluateCompletion', () => {
 
     const result = evaluateCompletion({ state, ledger: {} });
 
-    expect(result.continue).toBe(false);
-    expect(result.finalNotice).toBeFalsy();
+    expect(result.complete).not.toBe(true);
     expect(result.notify).toBe(true);
     expect(result.missingEvidence).toEqual(['verification-evidence']);
-  });
-
-  it('a ledger from a different request does not carry its cap over', () => {
-    const state = {
-      requestKey: 'r2',
-      routeSummary: {
-        executionMode: 'local-fix',
-        executionContract: { completionEvidence: ['write-evidence'] },
-      },
-    };
-    const ledger = { requestKey: 'r1', continuationCount: 6, notified: true };
-
-    const result = evaluateCompletion({ state, ledger });
-
-    expect(result.continue).toBe(true);
-    expect(result.finalNotice).toBeFalsy();
   });
 
   it('existing local-fix continuation behaviour is unchanged', () => {
@@ -342,13 +286,12 @@ describe('evaluateCompletion', () => {
   });
 });
 
-// --- Continuation budget identity: the prompt, not the per-tool-call requestKey --------------
+// --- Request identity: the prompt, not the per-tool-call requestKey --------------------------
 // The router re-keys requestKey on every Edit/Write (targetFile is part of the key), so a
-// single logical request spans several requestKeys. Budgeting continuations on requestKey
-// reset the count on every re-key: the cap became unreachable and the Stop gate looped
-// forever on harnesses without a stop_hook_active valve (omp).
+// single logical request spans several requestKeys. Evidence is scoped to the prompt:
+// a same-prompt re-key keeps it, a different prompt starts clean.
 
-describe('continuation budget survives intra-request re-keys', () => {
+describe('evidence survives intra-request re-keys', () => {
   const PROMPT = 'fix the verification gate freeze';
   const LOCAL_FIX_STATE = (requestKey) => ({
     requestKey,
@@ -360,8 +303,16 @@ describe('continuation budget survives intra-request re-keys', () => {
       executionContract: { completionEvidence: ['verification-evidence'] },
     },
   });
+  const PASS_LEDGER = (promptText) => ({
+    requestKey: 'req-k1',
+    promptKey: promptKeyOf(promptText),
+    verificationAttempted: true,
+    verificationSucceeded: true,
+    targetedVerificationSucceeded: true,
+    receipts: [{ ts: 1, kind: 'verification', success: true, command: 'yarn test', scope: 'targeted' }],
+  });
 
-  it('a receipt recorded after a re-key carries the budget and the notified flag', async () => {
+  it('a receipt recorded after a re-key carries the banked evidence of the same prompt', async () => {
     const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-carry.json');
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
     fs.writeFileSync(
@@ -371,9 +322,7 @@ describe('continuation budget survives intra-request re-keys', () => {
     fs.writeFileSync(ledgerFile, JSON.stringify({
       requestKey: 'req-k1',
       promptKey: promptKeyOf(PROMPT),
-      continuationCount: 5,
-      continuationRequestKey: 'req-k1',
-      notified: true,
+      bankedWrites: { 'src/a.js': 1 },
       writeSucceeded: true,
     }));
 
@@ -392,59 +341,25 @@ describe('continuation budget survives intra-request re-keys', () => {
     const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
     expect(ledger.requestKey).toBe('req-k2');
     expect(ledger.promptKey).toBe(promptKeyOf(PROMPT));
-    expect(ledger.continuationCount).toBe(5);
-    expect(ledger.continuationRequestKey).toBe('req-k1');
-    expect(ledger.notified).toBe(true);
+    expect(ledger.writeSucceeded).toBe(true);
+    expect(Object.keys(ledger.bankedWrites || {})).toContain('src/a.js');
   });
 
-  it('a re-keyed request at the cap still emits the one final notice', () => {
-    const result = evaluateCompletion({
-      state: LOCAL_FIX_STATE('req-k2'),
-      ledger: {
-        requestKey: 'req-k1',
-        promptKey: promptKeyOf(PROMPT),
-        continuationCount: 6,
-        notified: false,
-        verificationFailed: true,
-      },
-    });
+  it('a re-keyed request with the same prompt still counts its verification as complete', () => {
+    const result = evaluateCompletion({ state: LOCAL_FIX_STATE('req-k2'), ledger: PASS_LEDGER(PROMPT) });
 
-    expect(result.continue).toBe(true);
-    expect(result.finalNotice).toBe(true);
+    expect(result.complete).toBe(true);
+    expect(result.missingEvidence).toEqual([]);
   });
 
-  it('a re-keyed request past the final notice stays released instead of refiring it', () => {
+  it('a genuinely different prompt does not inherit the evidence', () => {
     const result = evaluateCompletion({
       state: LOCAL_FIX_STATE('req-k2'),
-      ledger: {
-        requestKey: 'req-k1',
-        promptKey: promptKeyOf(PROMPT),
-        continuationCount: 6,
-        notified: true,
-        verificationFailed: true,
-      },
+      ledger: PASS_LEDGER('an entirely different user prompt'),
     });
 
-    expect(result.continue).toBe(false);
-    expect(result.capped).toBe(true);
-    expect(result.finalNotice).toBeFalsy();
-  });
-
-  it('a genuinely different prompt still starts from a fresh budget', () => {
-    const result = evaluateCompletion({
-      state: LOCAL_FIX_STATE('req-k2'),
-      ledger: {
-        requestKey: 'req-k1',
-        promptKey: promptKeyOf('an entirely different user prompt'),
-        continuationCount: 6,
-        notified: true,
-        verificationFailed: true,
-      },
-    });
-
-    expect(result.continue).toBe(true);
-    expect(result.finalNotice).toBeFalsy();
-    expect(result.capped).toBeFalsy();
+    expect(result.complete).not.toBe(true);
+    expect(result.missingEvidence).toContain('verification-evidence');
   });
 });
 
@@ -471,8 +386,6 @@ describe('receipt recording preserves banked evidence under state loss and concu
       writeSucceeded: true,
       verificationAttempted: true,
       verificationSucceeded: false,
-      continuationCount: 2,
-      continuationRequestKey: 'req-live',
       receipts: [{ ts: 1, kind: 'write', success: true }],
     }));
 
@@ -491,7 +404,6 @@ describe('receipt recording preserves banked evidence under state loss and concu
     const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
     expect(ledger.requestKey).toBe('req-live');
     expect(ledger.writeSucceeded).toBe(true);
-    expect(ledger.continuationCount).toBe(2);
     expect(ledger.receipts).toHaveLength(2);
     expect(ledger.verificationSucceeded).toBe(true);
   });

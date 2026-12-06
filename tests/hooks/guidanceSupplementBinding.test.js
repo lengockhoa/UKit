@@ -67,16 +67,6 @@ const EN_GUIDANCE = 'Owner version guidance only: if this change is large, 3.5.0
 let root;
 const route = (input) => spawnSync(HOOK, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify(input), encoding: 'utf8' });
 const shared = () => JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), 'utf8'));
-const gateBlock = (sessionId) => {
-  const child = spawnSync('node', [LEDGER, '--evaluate-stop'], {
-    cwd: root,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
-    input: JSON.stringify({ session_id: sessionId }),
-    encoding: 'utf8',
-  });
-  const lines = String(child.stdout || '').trim().split('\n').filter(Boolean);
-  return JSON.parse(lines[0] || '{}');
-};
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-guidance-bind-'));

@@ -626,23 +626,6 @@ const RUN_ALL_VETO_RE = new RegExp(
 );
 const SINGLE_TASK_REF_RE = /\b(?:task|việc|viec)[\s_-]*#?\d+\b|\bTASK-\d+\b/i;
 
-/**
- * Shared phase lookup for BOTH Stop paths (Claude `execution-ledger --evaluate-stop` and the
- * omp bridge's in-process `runSessionStop`). Returns the current intent only when the scan
- * is conclusive and it is one of create/review/neutral — the phases that change what the
- * completion gate may demand. fullstack/implement, unknown and unreadable all return null,
- * which keeps the normal (strict) gate: a lost read never relaxes enforcement.
- */
-export async function resolveStopPhase(transcriptPath, opts = {}) {
-  try {
-    const { intent, known } = await transcriptHandoffIntent(transcriptPath, opts);
-    if (!known) return null;
-    return intent === 'create' || intent === 'review' || intent === 'neutral' ? intent : null;
-  } catch {
-    return null;
-  }
-}
-
 // Subagent inheritance. A delegated omp session is its own transcript (own session id, no command
 // tag) whose first record is `{type:"session", parentSession:<parent transcript path>}`; the
 // parent's command authority must follow the delegation. Walks at most `maxDepth` parents, each

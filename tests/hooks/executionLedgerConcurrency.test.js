@@ -130,7 +130,6 @@ describe('TASK-027 ledger lock-timeout journal protocol', () => {
       writeSucceeded: false,
       verificationSucceeded: false,
       receipts: [{ ts: 1, kind: 'write', success: false, toolName: 'Edit' }],
-      continuationCount: 1,
       updatedAt: 1,
     };
     fs.writeFileSync(ledgerFile, JSON.stringify(prior));
@@ -250,7 +249,6 @@ describe('TASK-027 ledger lock-timeout journal protocol', () => {
       requestKey: 'req-1',
       receipts: [],
       writeSucceeded: false,
-      continuationCount: 0,
       updatedAt: 1,
     };
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
@@ -319,7 +317,6 @@ describe('TASK-027 ledger lock-timeout journal protocol', () => {
       requestKey: 'req-1',
       receipts: [],
       writeSucceeded: false,
-      continuationCount: 0,
       updatedAt: 1,
     };
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
@@ -425,7 +422,6 @@ describe('TASK-027 ledger lock-timeout journal protocol', () => {
       requestKey: 'req-1',
       receipts: [],
       writeSucceeded: false,
-      continuationCount: 0,
       updatedAt: 1,
     };
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
@@ -528,7 +524,7 @@ describe('TASK-027 ledger lock-timeout journal protocol', () => {
       requestKey: 'req-1',
       writeSucceeded: false,
       receipts: [{ ts: 1, kind: 'write', success: true, toolName: 'Edit' }],
-      continuationCount: 2,
+      promptKey: 'carry-me',
       updatedAt: 1,
     };
     fs.writeFileSync(ledgerFile, JSON.stringify(prior));
@@ -544,7 +540,7 @@ describe('TASK-027 ledger lock-timeout journal protocol', () => {
     expect(result.committed).toBe(true);
 
     const ledger = readLedger(ledgerFile); // parseable after the interrupted-write debris
-    expect(ledger.continuationCount).toBe(2); // prior state carried, not clobbered
+    expect(ledger.promptKey).toBe('carry-me'); // prior state carried, not clobbered
     expect(ledger.receipts.filter((receipt) => receipt.toolUseId).map((receipt) => receipt.toolUseId))
       .toEqual(['id-crash']);
     expect(ledger.verificationSucceeded).toBe(true);

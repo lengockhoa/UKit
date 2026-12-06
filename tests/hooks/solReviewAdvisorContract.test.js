@@ -118,14 +118,14 @@ describe('Sol never gates edits or completion', () => {
     expect(solMissing(g)).toEqual([]);
   });
 
-  it('when the independent gate continues, open Sol points are appended with their content as information', async () => {
+  it('an unfinished completion verdict gets no Sol reminder appended (information only, never a gate)', async () => {
     fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 2;\n');
     script(V('CẦN SỬA', [F()]));
     await final();
     const g = stopGate({ sourceSucceeded: true, writeSucceeded: true, verificationAttempted: true, verificationFailed: true });
-    expect(g.continue).toBe(true);
-    expect(g.reason).toMatch(/Sol advisor \(information, not a gate\)/);
-    expect(g.reason).toContain('input validation is absent in the handler');
+    expect(g.complete).not.toBe(true);
+    expect(g.missingEvidence.length).toBeGreaterThan(0);
+    expect(g.reason || '').not.toMatch(/Sol advisor \(information, not a gate\)/);
   });
 
   it('an informational release (no contract kind) does not close the Sol task; a contract completion does', () => {

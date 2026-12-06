@@ -80,14 +80,14 @@ describe('implementation vs read-only classification matrix', () => {
     expect(kind(s)).not.toBe('READ_ONLY');
     const gated = { ...s, routeSummary: { ...s.routeSummary, executionMode: 'local-fix', executionContract: { ...(s.routeSummary?.executionContract ?? {}), completionEvidence: ['write-evidence', 'verification-evidence'] } } };
     const r = evaluateCompletion({ state: gated, ledger: {} });
-    expect(r.continue).toBe(true);
+    expect(r.complete).not.toBe(true);
     expect(r.missingEvidence).toEqual(expect.arrayContaining(['write-evidence']));
-    expect(String(r.reason || r.finalNotice || '')).not.toMatch(/released a read-only stop/i);
+    expect(String(r.reason || '')).not.toMatch(/released a read-only stop/i);
   });
 
   it('a real write keeps the gate even after a negated list; evidence satisfies it', () => {
     const s = route('Do not release, but implement the fix.');
     const gated = { ...s, routeSummary: { ...s.routeSummary, executionMode: 'local-fix', executionContract: { ...(s.routeSummary?.executionContract ?? {}), completionEvidence: ['write-evidence', 'verification-evidence'] } } };
-    expect(evaluateCompletion({ state: gated, ledger: {} }).continue).toBe(true);
+    expect(evaluateCompletion({ state: gated, ledger: {} }).missingEvidence).toEqual(expect.arrayContaining(['write-evidence']));
   });
 });

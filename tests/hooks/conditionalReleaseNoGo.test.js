@@ -55,10 +55,9 @@ async function predicateFixture(command = 'yarn test', ...statuses) {
     try {
       const snapshot = JSON.stringify(state);
       const key = evidencePromptKey(state);
-      // Continuation budget is bound to the ORIGINAL prompt identity: a projected prompt must not reset it.
-      const spent = { ...ledger, promptKey: key, continuationCount: 6, notified: true, continuationRequestKey: 'older-router-key' };
-      const result = evaluateCompletion({ state: { ...state, requestKey: 'rekeyed-by-router' }, ledger: spent, cwd: repo.root });
-      expect(result.capped).toBe(true);
+      // The verdict is keyed to the ORIGINAL prompt identity: a router re-key and the projected prompt must not change it.
+      const result = evaluateCompletion({ state: { ...state, requestKey: 'rekeyed-by-router' }, ledger: { ...ledger, promptKey: key }, cwd: repo.root });
+      expect(result.complete).not.toBe(true);
       expect(result.missingEvidence).toContain('release-publication');
       expect(JSON.stringify(state)).toBe(snapshot);
       expect(state.routingContext.lastExplicitUserPromptText).toBe(explicitPredicatePrompt);

@@ -1176,9 +1176,8 @@ describe('TASK-004 case 5: context injection is still invisible', () => {
 //
 // The reentrant valve that released a second, evidence-less stop non-blockingly is gone.
 // Same three-outcome contract as the CLI: a routed reentrant stop blocks with the
-// missing-evidence reason (bounded by the ledger's MAX_CONTINUATIONS cap), the cap releases
-// loud via sendContext display:true, and only a clean stop with completion evidence stays
-// silent. No new config knob; termination is inherited from the ledger cap.
+// missing-evidence reason and only a clean stop with completion evidence stays
+// silent. No new config knob.
 
 
 // --- case 13: outer transport failures never impersonate a specific gate ----
