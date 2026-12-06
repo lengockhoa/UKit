@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.7 - 2026-12-07
+
+- New `ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]` records evidence that verifies acceptance criteria from the CLI. Codex has no hooks, so this is its route to a closable mission; it uses the same graph rules as the hooks (foreign-mission evidence refused, replay credited once, unknown kinds refused) (V5-02 / V5-10).
+- The plan fold cache never trusts a tail with a seq gap and never persists a fold read across a segment rotation (5.0.6 review follow-up).
+
 ## 5.0.6 - 2026-12-07
 
 - `readPlan` keeps an incremental cached fold (`plan-fold.json`, validated against the event it was built from; any doubt rebuilds from the log). On a mission with ~8.2M events it drops from ~5.6 s to ~17 ms warm; the first read after an invalid cache still folds the whole log.

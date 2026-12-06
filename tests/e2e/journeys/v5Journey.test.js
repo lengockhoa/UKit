@@ -1,6 +1,6 @@
 // W1: V5 end-to-end journey over the real bin/ukit + the INSTALLED hook commands in a throwaway project.
 // Claude path = installed hooks (long EN + VI masters, Goal, jobs, STOP, restore, closure); Codex path = `ukit mission` only.
-// Verifying ACs has no CLI verb yet, so the evidence step calls the installed graph runtime directly (see report gaps).
+// The Claude-path test verifies ACs through the installed graph runtime; the Codex path uses `ukit mission verify`.
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -145,7 +145,8 @@ describe('V5 journey: Codex path (no hooks)', () => {
     const rep = JSON.parse(r.stdout);
     expect(rep.verdict).toBe('not-closable');
     expect(rep.requirements.total).toBeGreaterThanOrEqual(4);
-    expect(verifyAll(s, rep.missionId).stdout).toMatch(/verified/);
+    // Codex path verifies through the CLI verb, not the graph API.
+    expect(mission(s, 'verify', 'all', 'test', 'vitest#e2e').out).toMatch(/verified AC-/);
     expect(JSON.parse(mission(s, 'close-check', '--json').stdout)).toMatchObject({ verdict: 'closable' });
   }, TIMEOUT * 4);
 });

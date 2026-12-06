@@ -33,6 +33,27 @@ describe('ukit mission', () => {
     expect(all()).toMatch(/checkpoint #\d+ saved/);
     expect(process.exitCode).toBe(0);
   });
+  it('verify records evidence: task ACs turn verified, bad kind and unknown target fail', async () => {
+    await run('capture', 'Add a CSV export to the reports page.');
+    const store = await import('../../template_project/.claude/ukit/runtime/mission/store.mjs');
+    const graph = await import('../../template_project/.claude/ukit/runtime/mission/graph.mjs');
+    const mid = store.readActive(root).activeMissionId;
+    const state = async () => (await graph.loadGraph({ projectRoot: root, missionId: mid })).state;
+    const first = Object.values((await state()).acs);
+    expect(first.length).toBeGreaterThan(0);
+    lines = []; await run('verify', first[0].id, 'bogus', 'x');
+    expect(process.exitCode).toBe(1);
+    process.exitCode = 0;
+    lines = []; await run('verify', 'AC-999', 'test', 'x');
+    expect(process.exitCode).toBe(1);
+    process.exitCode = 0;
+    lines = []; await run('verify', 'all', 'test', 'vitest#cli');
+    expect(lines.join('\n')).toMatch(/verified AC-/);
+    expect(process.exitCode).toBe(0);
+    expect(Object.values((await state()).acs).every((a) => a.status === 'verified')).toBe(true);
+    lines = []; await run('verify', 'all', 'test', 'vitest#cli');
+    expect(lines.join('\n')).toMatch(/nothing to verify/);
+  });
   it('capture without a prompt fails with a message; help prints usage', async () => {
     await run('capture');
     expect(process.exitCode).toBe(1);

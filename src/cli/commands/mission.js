@@ -27,6 +27,7 @@ export function printMissionHelp(log = console.log) {
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
+  log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
   log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref]');
@@ -136,7 +137,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -248,6 +249,31 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const plan = await load(projectRoot, 'plan.mjs');
       if (!plan) { fail('plan runtime unavailable (run `ukit install`).'); return; }
       await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe });
+      return;
+    }
+    if (sub === 'verify') {
+      const fi = argv.indexOf('--files');
+      const files = fi > 0 && argv[fi + 1] ? argv[fi + 1].split(',').map((f) => f.trim()).filter(Boolean) : null;
+      const pos = (fi > 0 ? argv.filter((_, i) => i !== fi && i !== fi + 1) : argv).slice(1);
+      const [target, kind, ...refParts] = pos;
+      const ref = refParts.join(' ').trim();
+      if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]'); return; }
+      const g = await graphMod.loadGraph({ projectRoot, missionId });
+      const st = g.state;
+      let ids;
+      if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified').map((a) => a.id);
+      else if (st.acs[target]) ids = [target];
+      else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
+      else { fail(`unknown target ${target} (expected AC-n, T-n or all).`); return; }
+      if (!ids.length) { log('[UKit] mission: nothing to verify.'); return; }
+      const ok = []; const refused = [];
+      for (const id of ids) {
+        if (g.recordEvidence(id, { kind, ref, files: files || undefined, missionId })) ok.push(id);
+        else refused.push(`${id}${g.lastRejection ? ` (${g.lastRejection})` : ''}`);
+      }
+      await graphMod.persistGraph(g, { projectRoot, missionId });
+      if (ok.length) log(safe(`[UKit] mission: verified ${ok.join(', ')} by ${kind} ${ref}`));
+      if (refused.length) { log(safe(`[UKit] mission: refused ${refused.join(', ')} (kind must be receipt|test|commit|review)`)); process.exitCode = 1; }
       return;
     }
     if (sub === 'checkpoint') {
