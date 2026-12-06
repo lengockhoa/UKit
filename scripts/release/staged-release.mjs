@@ -17,14 +17,14 @@ const { name, version } = JSON.parse(readFileSync(path.join(root, 'package.json'
 const li = process.argv.indexOf('--ledger');
 const ledgerPath = li > 0 ? process.argv[li + 1] : path.join(root, '.ukit', 'storage', 'release-guard', `staged-${version}.json`);
 const win = process.platform === 'win32';
-const npm = (args) => { const r = spawnSync('npm', args, { encoding: 'utf8', shell: win }); return { status: r.status, stdout: r.stdout || '' }; };
+const npm = (args) => { const r = spawnSync('npm', args, { encoding: 'utf8', shell: win, timeout: 600000 }); return { status: r.status, stdout: r.stdout || '' }; };
 
 function verify(tag) {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'ukit-staged-verify-'));
   try {
     const prefix = path.join(tmp, 'prefix');
     const env = { ...process.env, HOME: tmp, USERPROFILE: tmp, npm_config_prefix: prefix, npm_config_cache: path.join(tmp, 'cache'), npm_config_update_notifier: 'false' };
-    const i = spawnSync('npm', ['install', '-g', `${name}@${tag}`], { encoding: 'utf8', env, shell: win });
+    const i = spawnSync('npm', ['install', '-g', `${name}@${tag}`], { encoding: 'utf8', env, shell: win, timeout: 600000 });
     if (i.status !== 0) return { ok: false, reason: `isolated install of ${name}@${tag} failed: ${(i.stderr || '').slice(-200)}` };
     const pkgDir = win ? path.join(prefix, 'node_modules', name) : path.join(prefix, 'lib', 'node_modules', name);
     const installed = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf8')).version;
@@ -32,7 +32,7 @@ function verify(tag) {
     if (!existsSync(path.join(pkgDir, 'prebuilds', 'manifest.json'))) return { ok: false, reason: 'prebuilds/manifest.json missing from installed package' };
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   if (tag === 'latest') {
-    const p = spawnSync(process.execPath, ['scripts/release/verify-release.mjs', '--post-publish'], { stdio: 'inherit' });
+    const p = spawnSync(process.execPath, ['scripts/release/verify-release.mjs', '--post-publish'], { stdio: 'inherit', timeout: 600000 });
     if (p.status !== 0) return { ok: false, reason: 'verify-release --post-publish failed' };
   }
   return { ok: true };

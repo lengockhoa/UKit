@@ -56,8 +56,9 @@ describe('unicDecisionGuide — existence and identity (TASK-001)', () => {
 
 describe('unicDecisionGuide — real exported signatures (test case 1)', () => {
   const sources = {
-    'src/decision/client.js': ['createDecisionClient', 'resolveCheckpoint'],
-    'src/decision/protocol.js': ['encodeBatch', 'parseBatchResponse', 'classifyLanguage'],
+    'src/decision/client.js': ['createDecisionClient'],
+    // v4: protocol.js / resolveCheckpoint are re-exports; the single source is the shipped .mjs.
+    'template_project/.claude/ukit/index/unic-decision.mjs': ['resolveCheckpoint', 'encodeBatch', 'parseBatchResponse', 'classifyLanguage'],
     'src/decision/preflight.js': ['buildPreflightBatch'],
   };
 

@@ -58,7 +58,7 @@ console.log('| case | MB | median ms | peak RSS MB |\n|---|---|---|---|');
 for (const kind of Object.keys(KINDS)) for (const mb of sizes) {
   const ms = []; let rss = 0;
   for (let r = 0; r < runs; r += 1) {
-    const p = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--child', kind, String(mb)], { encoding: 'utf8', maxBuffer: 1 << 24 });
+    const p = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--child', kind, String(mb)], { encoding: 'utf8', maxBuffer: 1 << 24, timeout: 300000 });
     try { const j = JSON.parse(p.stdout); ms.push(j.ms); rss = Math.max(rss, j.rssMb); } catch { console.error(p.stderr.slice(0, 300)); }
   }
   ms.sort((a, b) => a - b);

@@ -1,2 +1,0 @@
-{"v":1,"ts":1796544244855,"hookEvent":"PreToolUse","toolName":"Edit","toolUseId":null,"hook":"pre-edit-backup.mjs","elapsedMs":16,"outcome":"ok"}
-{"v":1,"ts":1796544244856,"hook":"hook-chain-runner","elapsedMs":17,"outcome":"ok","hookEvent":"PreToolUse","toolName":"Edit","toolUseId":null,"stdinStageMs":1,"budgetMs":8000,"budgetExhausted":false,"scripts":[{"scriptName":"pre-edit-backup.mjs","code":0,"killed":false,"failureKind":"ok","elapsedMs":16,"failClosed":false}]}

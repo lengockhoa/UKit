@@ -124,5 +124,15 @@
     "key": "route-task.mjs:resolveRouteShadowPolicy",
     "reason": "deterministic",
     "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "route-task.mjs:deriveContextDocs",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "route-task.mjs:deriveDelegationRecommendation",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
   }
 ]

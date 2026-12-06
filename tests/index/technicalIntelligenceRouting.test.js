@@ -76,7 +76,8 @@ describe('technical-intelligence routing', () => {
   });
 
   it('defaults autoRoute on and only drops the entry when explicitly false', async () => {
-    for (const rel of ['src/index/taskRouting.js', 'template_project/.claude/ukit/index/route-task.mjs']) {
+    // v4: src/index/taskRouting.js imports the single shipped route-task.mjs.
+    for (const rel of ['template_project/.claude/ukit/index/route-task.mjs']) {
       const text = await fs.readFile(path.join(ROOT, rel), 'utf8');
       expect(text).toContain('autoRoute !== false');
     }

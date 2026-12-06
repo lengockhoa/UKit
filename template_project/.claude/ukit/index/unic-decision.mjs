@@ -201,7 +201,8 @@ function normalizeProbabilities(raw) {
   }
   const out = {};
   for (const [k, v] of Object.entries(raw)) {
-    if (!isFiniteNumber(v)) return { error: 'non-finite-probabilities' };
+    // Probabilities must be finite AND in [0,1] — out-of-range invalidates the answer.
+    if (!isFiniteNumber(v) || v < 0 || v > 1) return { error: 'non-finite-probabilities' };
     out[k] = v;
   }
   return { probabilities: out, calibration: 'eligible' };
