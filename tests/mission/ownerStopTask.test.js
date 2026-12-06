@@ -7,9 +7,9 @@ import { runHook } from '../../template_project/.claude/hooks/mission-capture.mj
 import { runHook as gate } from '../../template_project/.claude/hooks/owner-stop-gate.mjs';
 import { dispatchStart, goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { standingOwnerStop } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
-import { listPrompts } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
+import { listPrompts, recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { latestCheckpoint } from '../../template_project/.claude/ukit/runtime/mission/checkpoint.mjs';
-import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 afterEach(cleanRoots);
 const hook = (c, payload) => runHook({ projectRoot: c.projectRoot, deadlineMs: 6000, env: {}, payload: { session_id: c.sessionKey, ...payload } });
@@ -23,6 +23,22 @@ const gateDeny = async (c) => {
 };
 
 describe('owner STOP on the whole task', () => {
+  it('a STOP recorded while the dispatch waits for the mission lock refuses that dispatch', async () => {
+    const c = await setup();
+    await say(c, 'implement the export feature in src/export.js');
+    let pending; let recording;
+    const held = await withMissionLock(c.projectRoot, c.missionId, async () => {
+      pending = dispatchStart({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, toolUseId: 'racer', description: 'racer', background: true });
+      // The journal line is written synchronously before recordPrompt awaits the lock for its event.
+      recording = recordPrompt({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, text: 'dừng lại', ownerStop: true });
+      await new Promise((r) => setTimeout(r, 50));
+    }, { deadlineMs: 2000 });
+    expect(held.ok).toBe(true);
+    const r = await pending; await recording;
+    expect(r.ownerStop).toBe(true);
+    const end = readEvents(c.projectRoot, c.missionId).find((e) => e.kind === 'dispatch.end' && e.data?.toolUseId === 'racer');
+    expect(end?.data?.reason ?? end?.data?.status).toMatch(/owner-stop/);
+  });
   it('STOP lists running dispatches, writes a checkpoint, stops the goal', async () => {
     const c = await setup();
     await say(c, 'implement the export feature in src/export.js');
