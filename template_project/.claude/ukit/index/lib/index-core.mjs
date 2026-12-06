@@ -6143,16 +6143,13 @@ async function collectGitTrackedFiles(rootDir, discovery = null) {
   const budget = discovery ?? createDiscoveryBudget({});
   assertDiscoveryAlive(budget, 'git');
   // `-z` also disables git path quoting, which would mangle non-ASCII filenames.
-  const tracked = runGit(rootDir, ['ls-files', '-z'], remainingDiscoveryMs(budget));
-  if (tracked === null) return null;
-  // Both enumerations draw from the same budget: a first call that hung pays
-  // the whole ceiling, and the second call (and the fallback walk after it)
-  // only ever gets the remaining time.
-  assertDiscoveryAlive(budget, 'git');
-  const untracked = runGit(rootDir, ['ls-files', '-z', '--others', '--exclude-standard'], remainingDiscoveryMs(budget)) ?? '';
+  // One git process for tracked + untracked (union, same set as two calls) — a
+  // spawn costs more than the listing itself.
+  const listed = runGit(rootDir, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], remainingDiscoveryMs(budget));
+  if (listed === null) return null;
 
   const relativePaths = new Set();
-  for (const entry of `${tracked}${untracked}`.split('\0')) {
+  for (const entry of listed.split('\0')) {
     if (entry) relativePaths.add(entry);
   }
   if (relativePaths.size === 0) return null;

@@ -2654,7 +2654,7 @@ describe('code index pipeline', () => {
 // Refresh flows (H09) — the new-interface functions are imported dynamically so a
 // missing export fails only these tests instead of the whole file.
 describe('refresh discovery snapshot reuse', () => {
-  const EXPECTED_DISCOVERY_CALLS = ['ls-files -z', 'ls-files -z --others --exclude-standard'];
+  const EXPECTED_DISCOVERY_CALLS = ['ls-files -z --cached --others --exclude-standard'];
 
   async function createGitRepo(prefix) {
     const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
