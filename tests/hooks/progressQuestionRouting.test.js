@@ -359,14 +359,14 @@ describe('Stop gate: the owner progress question after an in-flight fix', () => 
 
 });
 
-// Reviewer I3: the verb rule lives in three copies (hook, route-task.mjs, taskRouting.js). Extract each copy's
+// Reviewer I3: the verb rule lives in two copies (hook, route-task.mjs); src/index/taskRouting.js re-exports
+// route-task.mjs (v4 twins collapse), asserted below by identity. Extract each copy's
 // source (maskTonedNonVerbs .. ambiguousVerbOrder), require identical bodies modulo indentation, and run all three
 // on one shared row set, so changing one copy alone goes red.
-describe('verb position rule: three copies stay identical', () => {
+describe('verb position rule: copies stay identical', () => {
   const COPIES = {
     hook: 'template_project/.claude/hooks/skill-router.sh',
     'route-task.mjs': 'template_project/.claude/ukit/index/route-task.mjs',
-    'taskRouting.js': 'src/index/taskRouting.js',
   };
   const extract = (file) => {
     const text = fs.readFileSync(path.resolve(file), 'utf8');
@@ -374,7 +374,7 @@ describe('verb position rule: three copies stay identical', () => {
     const end = text.indexOf('function hasMutationOrder(');
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
-    return text.slice(start, end).split('\n').map((line) => line.trim()).filter(Boolean).join('\n');
+    return text.slice(start, end).split('\n').map((line) => line.trim().replace(/^export (?=function )/, '')).filter(Boolean).join('\n');
   };
   const sources = Object.fromEntries(Object.entries(COPIES).map(([name, file]) => [name, extract(file)]));
   const build = (src) => new Function(`${src}\nreturn ambiguousVerbOrder;`)();
@@ -402,9 +402,16 @@ describe('verb position rule: three copies stay identical', () => {
     ['I need to build the parser', 'i need to build the parser'],
   ];
 
-  it('the three extracted bodies are identical modulo indentation', () => {
+  it('the extracted bodies are identical modulo indentation', () => {
     expect(sources['route-task.mjs']).toBe(sources.hook);
-    expect(sources['taskRouting.js']).toBe(sources.hook);
+  });
+  it('taskRouting.js imports the shipped route-task.mjs helpers (no third copy)', () => {
+    const text = fs.readFileSync(path.resolve('src/index/taskRouting.js'), 'utf8');
+    const importBlock = text.slice(text.indexOf('import {'), text.indexOf("from '../../template_project/.claude/ukit/index/route-task.mjs'"));
+    for (const name of ['maskTonedNonVerbs', 'ambiguousVerbOrder', 'softenEnglishNouns']) {
+      expect(importBlock, name).toMatch(new RegExp(`\\b${name}\\b`));
+      expect(text, name).not.toContain(`function ${name}(`);
+    }
   });
   it.each(Object.keys(COPIES))('%s softens English nouns identically', (name) => {
     const soften = new Function(`${sources[name]}\nreturn softenEnglishNouns;`)();
