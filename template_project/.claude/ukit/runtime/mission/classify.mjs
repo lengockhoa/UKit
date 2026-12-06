@@ -63,6 +63,9 @@ const RE = {
   edit: /\b(?:update|modify|change|edit|refine|improve|adjust|sua|cap nhat|chinh)\b/,
   priority: /\b(?:urgent|asap|critical|highest priority|high priority|top priority|priority|first|uu tien|gap|truoc tien)\b/,
   prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b/,
+  // V5-01: advisory wording. A suggestion stays context until the owner adopts it (a later imperative prompt).
+  suggestion: /^(?:(?:you|we|i|one|it)\s+)?(?:(?:could|might|may)\b(?!\s+(?:you|u|we|i)\b)|consider|optionally|alternatively|suggest\w*|for example|for instance|e\.?g\b|can ?nhac|goi y|co the (?:dung|can nhac|thu)|phuong an (?:khac|thay the)|vi du)|\b(?:may|might) want to\b|\b(?:could|can) optionally\b|\bone (?:alternative|option|idea)\b|\b(?:alternative|option) (?:is|would be)\b|\b(?:we|i) (?:suggest|recommend)\b|\bnen can nhac\b|\bgoi y\b|\bphuong an (?:khac|thay the)\b/,
+  mandatory: /\b(?:must|shall|required?|phai|bat buoc)\b/,
   constraint: /\b(?:must|always|only|should|required?|phai|chi|bat buoc|need to|needs to)\b/,
   test: /\b(?:tests?|testing|coverage|spec|specs|e2e|kiem thu|unit)\b/,
   ui: /\b(?:ui|ux|design|layout|css|style|styling|theme|giao dien|screen|page|component)\b/,
@@ -106,6 +109,7 @@ function kindOf(segment) {
     if (!clauses.some((c) => IMPERATIVE_START.test(c))) return 'question';
   }
   if (isProhibition(segment, f)) return 'prohibition';
+  if (RE.suggestion.test(f) && !RE.mandatory.test(f)) return 'suggestion';
   if (RE.defect.test(f)) return 'defect';
   if (RE.test.test(f)) return 'test';
   if (RE.ui.test(f)) return 'ui';
@@ -121,7 +125,7 @@ const FORGET_RE = /\b(?:forget|quen)\b/;
 const RESTRICTION_SPLIT = /\s*[,;!]\s*|\s*[.:](?=\s|$)\s*|\s+(?:va|roi|and|then|thi|sau do|but|however|instead|afterwards|after that|nhung|tuy nhien|thay vao do|sau khi|sau day|ma|con|plus)\s+/;
 export function isRestrictionReq(kind, text) {
   try {
-    if (kind === 'question') return true;
+    if (kind === 'question' || kind === 'suggestion') return true;
     if (kind !== 'prohibition') return false;
     const f = foldIntent(String(text ?? ''));
     if (FORGET_RE.test(f)) return false;
