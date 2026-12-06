@@ -77,7 +77,7 @@ describe('fixture: grounding in the user\'s own words', () => {
     expect(input).toContain('Keep the header row exactly: id,name,email.');
     expect(input).toContain('dates must be ISO-8601');
     expect(input).toMatch(/P-1 ORIGINAL/);
-    expect(input).toMatch(/P-2 LATEST/);
+    expect(input).toMatch(/P-2 STEERING LATEST/);
     expect(input).toContain('Use yarn.');
     expect(input).toContain('export const a = 2');
     expect(input).toContain('Did I cover every requirement?');
@@ -423,5 +423,78 @@ describe('fixture: /ukit:sol-review plan/final carry the user goal; CLI', () => 
     let code = 0;
     try { execFileSync('node', [path.join(RT, 'sol-review.mjs'), 'advise', '--root', tmp, '--stage', 'bogus', '--question', 'q'], { env, stdio: 'pipe' }); } catch (e) { code = e.status; }
     expect(code).toBe(2);
+  });
+});
+
+describe('fixture: V5-07 steering revisions and candidate binding', () => {
+  const g = (...x) => execFileSync('git', x, { cwd: tmp, stdio: 'ignore' });
+  it('labels later prompts STEERING after the ORIGINAL and lists their ids in order', async () => {
+    await say('Original master: build export.');
+    await say('Steer one: use JSON.');
+    await say('Steer two: add retries.');
+    await ask();
+    const input = calls()[0].input;
+    expect(input).toMatch(/P-1 ORIGINAL/);
+    expect(input).toMatch(/P-2 STEERING/);
+    expect(input).toMatch(/P-3 STEERING LATEST/);
+    expect(input).toContain('STEERING REVISIONS');
+    expect(input).toContain('P-2, P-3');
+    expect(input.indexOf('P-1 ORIGINAL')).toBeLessThan(input.indexOf('P-2 STEERING'));
+  });
+
+  it('steeringSection names the superseded requirement when the graph records it, else says none', () => {
+    const base = { promptScope: 'session', prompts: [{ promptId: 'P-1' }, { promptId: 'P-2' }] };
+    expect(adv.steeringSection({ ...base, supersedes: [{ promptId: 'P-2', reqId: 'R-1', oldPromptId: 'P-1', text: 'use XML' }] })).toContain('P-2 supersedes R-1 (from P-1): use XML');
+    expect(adv.steeringSection(base)).toContain('no superseded requirement recorded');
+    expect(adv.steeringSection({ promptScope: 'session', prompts: [{ promptId: 'P-1' }] })).toBe('');
+  });
+
+  it('every bundle carries HEAD, dirty-diff sha256 and prompt ids; findings store the binding', async () => {
+    await say('Goal one.');
+    process.env.FAKE_ADVICE = advice([item('concern', 'Bound finding')]);
+    fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 5;\n');
+    const head = String(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: tmp })).trim();
+    const r = await ask();
+    expect(r.status).toBe('done');
+    const input = calls()[0].input;
+    expect(input).toContain(`git HEAD: ${head}`);
+    expect(input).toMatch(/dirty-diff sha256: [0-9a-f]{64}/);
+    expect(input).toContain('prompt revisions: P-1');
+    const f = adv.readAdvisorLedger(tmp, SID, Object.keys(adv._readAdvisorStateForTest(tmp, SID).advisor)[0]).findings[0];
+    expect(f.binding.head).toBe(head);
+    expect(f.binding.promptRevs).toEqual(['P-1']);
+    expect(f.binding.diffSha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('a finding raised on an older revision is shown as re-check, not current', async () => {
+    await say('Goal one.');
+    process.env.FAKE_ADVICE = advice([item('concern', 'Old finding')]);
+    await ask({ question: 'first' });
+    const oldRev = adv.readAdvisorLedger(tmp, SID, Object.keys(adv._readAdvisorStateForTest(tmp, SID).advisor)[0]).findings[0].binding.rev;
+    fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 99;\n');
+    process.env.FAKE_ADVICE = advice([], 'on-track');
+    await ask({ question: 'second' });
+    const input = calls()[1].input;
+    expect(input).toContain(`raised on ${oldRev}, current `);
+    expect(input).toContain('re-check');
+  });
+
+  it('a finding on the same revision carries no re-check marker', async () => {
+    await say('Goal one.');
+    process.env.FAKE_ADVICE = advice([item('concern', 'Same rev finding')]);
+    await ask({ question: 'first' });
+    process.env.FAKE_ADVICE = advice([], 'on-track');
+    await ask({ question: 'second differently' });
+    expect(calls()[1].input).toContain('Same rev finding');
+    expect(calls()[1].input).not.toContain('re-check');
+  });
+
+  it('plan/final user-goal section carries steering and the revision binding', async () => {
+    await say('Master.');
+    await say('Steer.');
+    const t = await adv.userGoalSection(tmp, SID);
+    expect(t).toContain('STEERING REVISIONS');
+    expect(t).toContain('# CANDIDATE REVISION');
+    expect(t).toMatch(/dirty-diff sha256: [0-9a-f]{64}/);
   });
 });
