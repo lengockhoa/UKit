@@ -2616,6 +2616,18 @@ items:
     packs:
       - core
 
+  - id: ukit-index-pi-status-model-script
+    type: config
+    sourceTemplate: .claude/ukit/index/pi-status-model.mjs
+    targetPath: .claude/ukit/index/pi-status-model.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-source-snapshot-script
     type: config
     sourceTemplate: .claude/ukit/index/source-snapshot.mjs
