@@ -122,7 +122,8 @@
     "test": "vitest run",
     "test:liveness": "vitest run tests/liveness/",
     "test:handoff": "node ./scripts/test/run-handoff-isolated.mjs",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:audit-cycle": "node template_project/.claude/ukit/index/test-batches.mjs audit --changed --since last-tag"
   },
   "engines": {
     "node": ">=20"

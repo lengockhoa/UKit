@@ -50,7 +50,7 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 // ---------------------------------------------------------------- args / config
 
 export function parseArgs(argv) {
-  const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false,
+  const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false, since: null,
     batchCases: null, batchFiles: null, workers: null, heavyMb: null, timeoutMs: null, file: null, python: null,
     resourceWarnings: false, splitOversized: false, criticalFreeMb: null, extra: [], errors: [] };
   const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
@@ -66,6 +66,7 @@ export function parseArgs(argv) {
       case '--json': out.json = true; break;
       case '--guard': out.guard.push(next()); break;
       case '--changed': out.changed = true; break;
+      case '--since': out.since = next(); break;
       case '--batch-size': out.batchCases = num(a, next()); break;
       case '--batch-files': out.batchFiles = num(a, next()); break;
       case '--workers': out.workers = Math.floor(num(a, next())); break;
@@ -835,14 +836,24 @@ function gitLines(root, args) {
 }
 
 // New = untracked or added since HEAD. Only new files are enforced; existing files are legacy (reported).
-export function gitTestFileStatus(root) {
-  const added = gitLines(root, ['diff', '--name-only', '--diff-filter=A', 'HEAD']) ?? [];
+// `since` widens "new" to everything added after a ref (release gate: `--since last-tag` = the newest
+// reachable tag), so a clean release tree still enforces the tests written during the cycle.
+export function resolveSinceRef(root, since) {
+  if (!since) return 'HEAD';
+  if (since !== 'last-tag') return since;
+  return gitLines(root, ['describe', '--tags', '--abbrev=0'])?.[0] ?? null;
+}
+
+export function gitTestFileStatus(root, { since = null } = {}) {
+  const base = resolveSinceRef(root, since);
+  if (!base) return { isGit: false, newFiles: new Set(), modified: new Set(), baseError: `cannot resolve --since ${since}` };
+  const added = gitLines(root, ['diff', '--name-only', '--diff-filter=A', base]) ?? [];
   const untracked = gitLines(root, ['ls-files', '--others', '--exclude-standard']) ?? [];
-  const modified = gitLines(root, ['diff', '--name-only', '--diff-filter=M', 'HEAD']) ?? [];
+  const modified = gitLines(root, ['diff', '--name-only', '--diff-filter=M', base]) ?? [];
   return { isGit: gitLines(root, ['rev-parse', '--is-inside-work-tree']) != null, newFiles: new Set([...added, ...untracked].map(toPosix)), modified: new Set(modified.map(toPosix)) };
 }
 
-export function auditProject(ctx, framework, { changedOnly = false, discover = true } = {}) {
+export function auditProject(ctx, framework, { changedOnly = false, discover = true, since = null } = {}) {
   let files = [];
   let caseCounts = new Map();
   if (framework && discover) {
@@ -852,7 +863,8 @@ export function auditProject(ctx, framework, { changedOnly = false, discover = t
   }
   // Fixtures live in conftest.py / setup files that collect zero tests — scan the tree for them too.
   files = [...new Set([...files, ...scanTestFiles(ctx.root)])].sort();
-  const git = gitTestFileStatus(ctx.root);
+  const git = gitTestFileStatus(ctx.root, { since });
+  if (git.baseError) return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: git.baseError };
   if (changedOnly) files = files.filter((f) => git.newFiles.has(f) || git.modified.has(f));
   const budgets = resolveBudgets(ctx.config);
   const exceptions = ctx.config.exceptions ?? {};
@@ -985,7 +997,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   try {
     if (chosen.error && !(args.mode === 'audit')) result = { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: chosen.error };
     else if (args.mode === 'plan') result = planOnly(ctx, chosen.framework);
-    else if (args.mode === 'audit') result = auditProject(ctx, chosen.framework ?? null, { changedOnly: args.changed });
+    else if (args.mode === 'audit') result = auditProject(ctx, chosen.framework ?? null, { changedOnly: args.changed, since: args.since });
     else if (args.mode === 'detect-leaks') result = await detectLeaks(ctx, chosen.framework, args.file);
     else {
       result = await runSuite(ctx, chosen.framework, {

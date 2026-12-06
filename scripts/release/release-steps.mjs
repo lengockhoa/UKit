@@ -23,6 +23,14 @@ export const releaseSteps = [
     env: process.env,
   },
   {
+    // TRC: design-time test audit over every test file added/changed this release cycle
+    // (since the newest tag) — budgets, fixture teardown, real paths. New-file errors fail the gate.
+    label: 'Test design audit (files changed since last tag)',
+    command: 'yarn',
+    args: ['test:audit-cycle'],
+    env: process.env,
+  },
+  {
     label: 'Consistency suite (template<->active sync, watchdog coverage, render parity)',
     command: 'yarn',
     args: ['vitest', 'run', 'tests/consistency'],
