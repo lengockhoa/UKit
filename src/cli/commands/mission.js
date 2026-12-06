@@ -131,6 +131,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   // `--session <key>` addresses another session's goal/mission (default: the Codex session).
   let argv = rawArgv; let sessionKey = defaultKey;
   const si = rawArgv.indexOf('--session');
+  if (si >= 0 && !rawArgv[si + 1]) argv = rawArgv.filter((_, i) => i !== si);
   if (si >= 0 && rawArgv[si + 1]) { sessionKey = rawArgv[si + 1].replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80); argv = rawArgv.filter((_, i) => i !== si && i !== si + 1); }
   const sub = (argv[0] ?? 'status').toLowerCase();
   if (['help', '--help', '-h'].includes(sub)) { printMissionHelp(log); return; }
@@ -212,6 +213,38 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       return;
     }
 
+    if (sub === 'verify') {
+      const KINDS = ['receipt', 'test', 'commit', 'review'];
+      let files = null; const pos = [];
+      for (let i = 1; i < argv.length; i += 1) {
+        const a = argv[i];
+        if (a === '--files') { files = String(argv[i + 1] || ''); i += 1; } else if (a.startsWith('--files=')) files = a.slice(8); else pos.push(a);
+      }
+      files = files ? files.split(',').map((f) => f.trim()).filter(Boolean) : null;
+      const [target, kind, ...refParts] = pos;
+      const ref = safe(refParts.join(' ').trim());
+      if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]'); return; }
+      if (!KINDS.includes(kind)) { fail(`unknown evidence kind ${kind} (expected ${KINDS.join('|')}).`); return; }
+      if (!missionId) { fail('verify needs an active mission (nothing captured yet).'); return; }
+      const g = await graphMod.loadGraph({ projectRoot, missionId });
+      const st = g.state;
+      let ids;
+      if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified').map((a) => a.id);
+      else if (st.acs[target]) ids = [target];
+      else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
+      else { fail(`unknown target ${target} (expected AC-n, T-n or all).`); return; }
+      if (!ids.length) { log('[UKit] mission: nothing to verify.'); return; }
+      const ok = []; const refused = [];
+      for (const id of ids) {
+        if (g.recordEvidence(id, { kind, ref, files: files || undefined, missionId })) ok.push(id);
+        else refused.push(`${id} (${g.lastRejection || 'rejected'})`);
+      }
+      const r = await graphMod.persistGraph(g, { projectRoot, missionId });
+      if (!r?.ok) { fail(`evidence not persisted: ${String(r?.error || 'unknown error').slice(0, 120)}`); return; }
+      if (ok.length) log(safe(`[UKit] mission: verified ${ok.join(', ')} by ${kind} ${ref}${r.spooled ? ` (${r.spooled} event(s) spooled; lock busy, applied on next write)` : ''}`));
+      if (refused.length) { log(safe(`[UKit] mission: refused ${refused.join(', ')}`)); process.exitCode = 1; }
+      return;
+    }
     if (!missionId) { log('[UKit] mission: none active (nothing captured yet).'); return; }
 
     if (sub === 'status') {
@@ -249,31 +282,6 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const plan = await load(projectRoot, 'plan.mjs');
       if (!plan) { fail('plan runtime unavailable (run `ukit install`).'); return; }
       await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe });
-      return;
-    }
-    if (sub === 'verify') {
-      const fi = argv.indexOf('--files');
-      const files = fi > 0 && argv[fi + 1] ? argv[fi + 1].split(',').map((f) => f.trim()).filter(Boolean) : null;
-      const pos = (fi > 0 ? argv.filter((_, i) => i !== fi && i !== fi + 1) : argv).slice(1);
-      const [target, kind, ...refParts] = pos;
-      const ref = refParts.join(' ').trim();
-      if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]'); return; }
-      const g = await graphMod.loadGraph({ projectRoot, missionId });
-      const st = g.state;
-      let ids;
-      if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified').map((a) => a.id);
-      else if (st.acs[target]) ids = [target];
-      else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
-      else { fail(`unknown target ${target} (expected AC-n, T-n or all).`); return; }
-      if (!ids.length) { log('[UKit] mission: nothing to verify.'); return; }
-      const ok = []; const refused = [];
-      for (const id of ids) {
-        if (g.recordEvidence(id, { kind, ref, files: files || undefined, missionId })) ok.push(id);
-        else refused.push(`${id}${g.lastRejection ? ` (${g.lastRejection})` : ''}`);
-      }
-      await graphMod.persistGraph(g, { projectRoot, missionId });
-      if (ok.length) log(safe(`[UKit] mission: verified ${ok.join(', ')} by ${kind} ${ref}`));
-      if (refused.length) { log(safe(`[UKit] mission: refused ${refused.join(', ')} (kind must be receipt|test|commit|review)`)); process.exitCode = 1; }
       return;
     }
     if (sub === 'checkpoint') {

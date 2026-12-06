@@ -47,12 +47,25 @@ describe('ukit mission', () => {
     lines = []; await run('verify', 'AC-999', 'test', 'x');
     expect(process.exitCode).toBe(1);
     process.exitCode = 0;
-    lines = []; await run('verify', 'all', 'test', 'vitest#cli');
+    lines = []; await run('verify', 'all', 'bogus', 'x');
+    expect(process.exitCode).toBe(1);
+    process.exitCode = 0;
+    const t = Object.values((await state()).tasks).find((x) => (x.acIds || []).length);
+    lines = []; await run('verify', t.id, 'test', 'vitest#task token=abcdef1234567890SECRET', '--files=src/a.js');
     expect(lines.join('\n')).toMatch(/verified AC-/);
+    const st = await state();
+    expect(t.acIds.every((id) => st.acs[id].status === 'verified')).toBe(true);
+    expect(JSON.stringify(st.acs)).not.toContain('abcdef1234567890SECRET');
+    lines = []; await run('verify', 'all', 'test', 'vitest#cli', '--session');
+    expect(lines.join('\n')).not.toContain('--session');
     expect(process.exitCode).toBe(0);
     expect(Object.values((await state()).acs).every((a) => a.status === 'verified')).toBe(true);
     lines = []; await run('verify', 'all', 'test', 'vitest#cli');
     expect(lines.join('\n')).toMatch(/nothing to verify/);
+    fs.rmSync(path.join(root, '.ukit'), { recursive: true, force: true });
+    lines = []; await run('verify', 'all', 'test', 'x');
+    expect(process.exitCode).toBe(1);
+    process.exitCode = 0;
   });
   it('capture without a prompt fails with a message; help prints usage', async () => {
     await run('capture');
