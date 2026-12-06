@@ -18,7 +18,7 @@ concurrency:
 jobs:
   macos:
     name: build ${{ matrix.key }} (macos)
-    runs-on: macos-14
+    runs-on: macos-15  # arm64 runner (GitHub docs 2026: macos-14 no longer listed); darwin-x64 is cross-built here
     timeout-minutes: 30
     strategy:
       fail-fast: false
