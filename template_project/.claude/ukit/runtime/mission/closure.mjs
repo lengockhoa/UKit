@@ -14,6 +14,11 @@ import { goalStatus } from './goal.mjs';
 import { readPlan, standingOwnerStop } from './plan.mjs';
 import { readActive } from './store.mjs';
 
+// A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
+const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b[^.\n]{0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b/i;
+const NEGATED_RE = /\b(?:don'?t|do not|never|without|no|not)\b[^.\n]{0,20}\bpublish|\bkhông\b[^.\n]{0,10}\bpublish/i;
+export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '');
+
 export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex' } = {}) {
   const rep = { verdict: 'not-closable', status: 'no-mission', missionId: missionId || null, requirements: { total: 0, satisfied: 0 }, unverified: [], refused: [], warnings: [], openJobs: [], ownerStop: null, blockers: [], items: [] };
   try {
@@ -71,6 +76,18 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     rep.openJobs = (gs?.openJobs || []).map((j) => ({ id: j.toolUseId || j.taskId || j.jobId, kind: j.kind || 'dispatch', description: j.description || '' }));
     rep.ownerStop = standingOwnerStop(listPrompts(projectRoot, mid));
     rep.blockers = (readPlan(projectRoot, mid)?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
+    const plan = readPlan(projectRoot, mid);
+    const pubReq = reqs.find((r) => wantsPublish(r.text));
+    if (pubReq) {
+      const pubs = (plan?.mutations || []).filter((m) => /publish/i.test(m.action));
+      if (!pubs.some((m) => m.status === 'success') && !(plan?.releases || []).some((r) => r.verifiedRef)) {
+        const un = pubs.find((m) => m.status === 'unknown');
+        rep.release = { code: 'release-receipt-missing', requirement: pubReq.id, unreceipted: un?.id || null };
+        rep.items.push(un
+          ? `release-receipt-missing: publish intent ${un.id} is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation ${un.id} success|absent before any retry`
+          : `release-receipt-missing: ${pubReq.id} asks to publish; no publish receipt recorded`);
+      }
+    }
     if (!rep.requirements.total) rep.items.push('no requirements recorded');
     for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : 'no verified AC evidence'}`);
     for (const x of rep.stale) rep.items.push(`${x.id}: stale evidence (${x.files.join(', ')})`);
