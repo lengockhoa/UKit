@@ -69,7 +69,7 @@ export const HOOK_EVENT_MAP = {
   tool_result: {
     'Read|Grep|Glob': ['record-execution.mjs'],
     'Edit|Write': ['post-edit-verify.sh', 'record-execution.mjs', 'task-watchdog.sh', 'edit-hint.mjs'],
-    Bash: ['compress-output.mjs', 'record-execution.mjs'],
+    Bash: ['compress-output.mjs', 'record-execution.mjs', 'mission-capture.mjs'],
     // WP4: mission todo mirror (omp tool names map to TodoWrite via TOOL_NAME_MAP).
     'TodoWrite|TaskCreate|TaskUpdate': ['mission-capture.mjs'],
     // Delegation result: releases the per-task execution claim taken by the pre-call guard.
