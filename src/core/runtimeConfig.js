@@ -81,6 +81,19 @@ export function resolveModelRoles(config = null) {
   return { roles: resolved, warnings };
 }
 
+// Director = primary decision/integration owner. Engine is one of the supported host
+// adapters (claude-code default; codex and omp stay legitimate); model null = host default.
+export const DIRECTOR_ENGINES = new Set(['claude-code', 'codex', 'omp']);
+export const DEFAULT_DIRECTOR = Object.freeze({ engine: 'claude-code', model: null });
+
+export function resolveDirector(config = null) {
+  const raw = config?.orchestration?.director;
+  const engine = isPlainObject(raw) && DIRECTOR_ENGINES.has(raw.engine) ? raw.engine : DEFAULT_DIRECTOR.engine;
+  const model = isPlainObject(raw) && DIRECTOR_ENGINES.has(raw.engine)
+    && typeof raw.model === 'string' && raw.model.trim() !== '' ? raw.model : null;
+  return { engine, model };
+}
+
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function isPlainObject(value) {
@@ -467,6 +480,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       enabled: true,
       orchestratorModel: 'claude-sonnet-5',
       permissionMode: 'unattended',
+      director: { ...DEFAULT_DIRECTOR },
       // FR-003: eval-subprocess gate for rendered omp approval (tools.approval.eval).
       // Fail-closed: only an explicit user `true` renders `eval: allow`; absent,
       // false, or an unreadable config all render `deny`. Migration never sets it.
@@ -1083,6 +1097,12 @@ export function validateRuntimeConfig(config) {
   // so a bad role value can never block the whole config.
   if (config.modelRoles !== undefined && !isPlainObject(config.modelRoles)) {
     errors.push('modelRoles must be an object.');
+  } else if (isPlainObject(config.modelRoles)) {
+    for (const [role, value] of Object.entries(config.modelRoles)) {
+      if (Object.hasOwn(DEFAULT_MODEL_ROLES, role) && !isValidModelRoleValue(value)) {
+        errors.push(`modelRoles.${role} must be a tier name (${[...MODEL_ROLE_TIERS].join('/')}), 'inherit-parent', or a non-empty array of those.`);
+      }
+    }
   }
 
   if (!isPlainObject(config.orchestration)) {
@@ -1095,6 +1115,24 @@ export function validateRuntimeConfig(config) {
     if (config.orchestration.permissionMode !== undefined
       && !VALID_PERMISSION_MODES.has(config.orchestration.permissionMode)) {
       errors.push(`orchestration.permissionMode must be one of: ${[...VALID_PERMISSION_MODES].join(', ')}.`);
+    }
+    const director = config.orchestration.director;
+    if (director !== undefined) {
+      if (!isPlainObject(director)) {
+        errors.push('orchestration.director must be an object.');
+      } else {
+        if (!DIRECTOR_ENGINES.has(director.engine)) {
+          errors.push(`orchestration.director.engine must be one of: ${[...DIRECTOR_ENGINES].join(', ')}.`);
+        }
+        if (director.model !== null && director.model !== undefined
+          && (typeof director.model !== 'string' || director.model.trim() === '')) {
+          errors.push('orchestration.director.model must be null (host default) or a non-empty string.');
+        }
+      }
+    }
+    const maxSub = config.orchestration.maxConcurrentSubagents;
+    if (maxSub !== undefined && !(Number.isInteger(maxSub) && maxSub >= 1 && maxSub <= 8)) {
+      errors.push('orchestration.maxConcurrentSubagents must be an integer between 1 and 8.');
     }
     if (config.orchestration.allowUnsafeEval !== undefined) {
       pushBooleanError(errors, config.orchestration.allowUnsafeEval, 'orchestration.allowUnsafeEval');

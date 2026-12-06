@@ -802,7 +802,7 @@ describe('modelRoles (SPEC-model-roles)', () => {
     expect(roles['review-panel']).toEqual(['lite']);
   });
 
-  it('invalid entries warn and fall back to defaults without blocking', () => {
+  it('invalid entries are rejected by validation; the resolver still falls back to defaults', () => {
     const config = buildDefaultRuntimeConfig({
       modelRoles: {
         code: 'grok-4.7-xhigh-fast',
@@ -810,8 +810,10 @@ describe('modelRoles (SPEC-model-roles)', () => {
         'not-a-role': 'smart',
       },
     });
-    // Entry-level issues never invalidate the config.
-    expect(validateRuntimeConfig(config).valid).toBe(true);
+    // V5-05: invalid known-role values are validation errors (unknown role names stay tolerated).
+    const validation = validateRuntimeConfig(config);
+    expect(validation.valid).toBe(false);
+    expect(validation.errors.filter((e) => e.startsWith('modelRoles.')).length).toBe(2);
     const { roles, warnings } = resolveModelRoles(config);
     expect(roles.code).toBe('code');
     expect(roles['review-panel']).toEqual(['smart', 'code', 'lite']);

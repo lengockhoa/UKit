@@ -188,6 +188,10 @@
     "enabled": true,
     "orchestratorModel": "claude-sonnet-5",
     "maxConcurrentSubagents": 8,
+    "director": {
+      "engine": "claude-code",
+      "model": null
+    },
     "permissionMode": "unattended",
     "allowUnsafeEval": false,
     "contracts": {
@@ -789,6 +793,7 @@
     },
     "orchestration": {
       "enabled": "B\u1eadt ladder \u0111i\u1ec1u ph\u1ed1i n\u1ed9i b\u1ed9 c\u1ee7a UKit. Ladder n\u00e0y thay c\u00e1ch ngh\u0129 LITE/FULL c\u1ee9ng nh\u1eafc b\u1eb1ng c\u00e1c t\u1ea7ng tiny-fix \u2192 review-release an to\u00e0n h\u01a1n.",
+      "director": "Primary decision and integration owner. engine: claude-code (default), codex or omp; model: null uses the host default model, or a non-empty model name. Invalid values are rejected by config validation and the runtime falls back to the defaults.",
       "maxConcurrentSubagents": "Maximum subagents running at once for one main task (default 8, clamped to 1..8). A dispatch beyond the cap is denied with a short reason (Claude Code and omp); handoff.maxParallelAgents is only a default batch size and never exceeds this cap.",
       "orchestratorModel": "Model fallback cho phi\u00ean ch\u00ednh (Tier 2, m\u1eb7c \u0111\u1ecbnh claude-sonnet-5). C\u00f4ng vi\u1ec7c c\u1ea7n suy lu\u1eadn m\u1ea1nh (Tier 3) \u0111i qua c\u00e1c agent \u0111\u01b0\u1ee3c ghim model (code-reviewer, handoff-planner, ukit-deep-reasoner), kh\u00f4ng ch\u1ea1y tr\u00ean phi\u00ean ch\u00ednh.",
       "permissionMode": "Ch\u1ebf \u0111\u1ed9 quy\u1ec1n c\u1ee7a orchestration. Ba gi\u00e1 tr\u1ecb d\u00e0nh ri\u00eang: interactive, safe-auto, unattended. Chu k\u1ef3 n\u00e0y ch\u1ec9 tri\u1ec3n khai unattended.",
