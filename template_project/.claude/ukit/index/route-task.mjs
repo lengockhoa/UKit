@@ -9,6 +9,8 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { resolveAcceptPolicy } from './decision-accept.mjs';
+import { applyRouteDecisionAccept, writeAcceptCachedResult, ACCEPT_KEY } from './decision-accept-route.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as indexCore from './lib/index-core.mjs';
 import {
@@ -2551,10 +2553,40 @@ async function runHookPathDecisionShadow({
       routeFingerprint: state?.fingerprint ?? null,
       timeoutCapMs: DECISION_SHADOW_DETACHED_CAP_MS,
     });
+    await refreshAcceptCache({ rootDir, config, routeSummary, routingContext });
   } catch {
     // Detached child: a failed shadow pass is observable via decisions.tsv
     // fallback receipts or absence — never propagated.
   }
+}
+
+// Detached pass: ask the gateway (bounded by the decision deadline) and cache the accepted result.
+async function refreshAcceptCache({ rootDir, config, routeSummary, routingContext }) {
+  const stage = resolveDecisionPlaneStage(config);
+  if (!resolveAcceptPolicy(config, stage).enabled) return;
+  const promptText = routingContext?.lastExplicitUserPromptText ?? '';
+  const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY);
+  if (!question || !routeSummary?.intent?.kind) return;
+  const { family, ...wire } = question;
+  const result = await askUnicDecisionBatch({
+    rootDir,
+    config,
+    batch: {
+      batchId: `route-accept-${Date.now().toString(36)}`,
+      boundary: 'route',
+      deadlineMs: Math.min(Number.isFinite(config?.decisionPlane?.timeoutMs) ? config.decisionPlane.timeoutMs : 2000, DECISION_SHADOW_TIMEOUT_CAP_MS),
+      statePacket: {
+        stateVersion: 1,
+        taskClass: routingContext?.taskClass ?? routingContext?.taskType ?? 'unknown',
+        intentSignals: routingContext?.intentMode ? [routingContext.intentMode] : [],
+        targetClass: routingContext?.targetFile ? 'file-target' : 'no-target',
+        execution: routeSummary?.executionMode ? { mode: routeSummary.executionMode } : {},
+        riskSignals: routeSummary?.riskFloor?.codes ?? [],
+      },
+      questions: [wire],
+    },
+  });
+  writeAcceptCachedResult(rootDir, promptText, result);
 }
 
 // --- M04.1 resumable run emit (TASK-007, SPEC §5 FR-013..FR-015) --------------
@@ -3045,6 +3077,13 @@ async function finalizeTaskRoute({
   if (decisionShadow) {
     routeSummary.decisionPlane = decisionShadow;
   }
+  // v4 M3 S3: accept path (no-op unless decisionPlane.accept.enabled at canary/default stage).
+  applyRouteDecisionAccept({
+    rootDir: absoluteRoot,
+    config: escalationConfig,
+    routeSummary,
+    promptText: routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '',
+  });
   // C89 TASK-005 (SPEC §6 FR-04): typed delegation advice consult — the
   // optional unic-decision round only ever answers the owner-bounded role
   // question through the installed CLI; the deterministic fields the route
@@ -6791,6 +6830,7 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
     taskInstanceId: state?.taskInstanceId ?? null,
     taskIdOrigin: state?.taskIdOrigin ?? null,
     taskKind: routeSummary?.executionContract?.taskKind ?? null,
+    planVersion: routeSummary?.executionContract?.planVersion ?? null,
     contractOrigin: state?.contractOrigin ?? null,
     adapter: routingContext.adapter ?? 'claude',
     promptFingerprint: stableMachineDigest({

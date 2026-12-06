@@ -1599,6 +1599,28 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return routeResolverModule;
   }
 
+  // v4 M3 S3: shared accept application (decision-accept-route.mjs). A synchronous gateway call
+  // does not fit the hook budget, so this only applies the most recent cached accepted decision
+  // (prompt hash + contractVersion) written by the detached --decision-shadow pass. Default
+  // config (accept disabled / stage off|shadow) returns before loading anything: route unchanged.
+  async function applyRouteAccept(routeSummary, routingContext) {
+    try {
+      const accept = runtimeConfig?.decisionPlane?.accept;
+      if (accept?.enabled !== true) return;
+      const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'decision-accept-route.mjs');
+      if (!(await pathExists(modulePath))) return;
+      const mod = await import(pathToFileURL(modulePath).href);
+      mod.applyRouteDecisionAccept({
+        rootDir: projectRoot,
+        config: runtimeConfig,
+        routeSummary,
+        promptText: routingContext?.lastExplicitUserPromptText || routingContext?.promptText || '',
+      });
+    } catch {
+      // advisory: deterministic route stands
+    }
+  }
+
   let playbookRegistryModule = null;
   let playbookRegistryLoadAttempted = false;
   async function loadPlaybookRegistry() {
@@ -1768,7 +1790,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
         return;
       }
       // Opt-in only: no child process at all unless routeShadow is enabled.
-      if (runtimeConfig?.decisionPlane?.routeShadow?.enabled !== true) {
+      if (runtimeConfig?.decisionPlane?.routeShadow?.enabled !== true
+        && runtimeConfig?.decisionPlane?.accept?.enabled !== true) {
         return;
       }
       const routeTaskPath = process.env.HOOK_DIR
@@ -3239,7 +3262,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       executionScores,
       executionCandidates,
     });
-    const executionContract = applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile }));
+    const executionContract = { ...applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile })), planVersion: EXECUTION_PLAN_VERSION };
     const completionState = buildCompletionState({
       executionMode,
     executionContract,
@@ -4400,6 +4423,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       riskFloor: routeSummary.riskFloor ?? null,
       resumable: routeSummary.resumable ?? null,
       decisionShadow: routeSummary.decisionShadow ?? null,
+      // v4 M3 S3: accept receipt survives compaction only when the accept path ran.
+      ...(routeSummary.decisionPlane ? { decisionPlane: routeSummary.decisionPlane } : {}),
       escalationTriggers: Array.isArray(routeSummary.escalationTriggers)
         ? routeSummary.escalationTriggers
         : [],
@@ -4447,6 +4472,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       taskInstanceId: state?.taskInstanceId || null,
       taskIdOrigin: state?.taskIdOrigin || null,
       taskKind: routeSummary?.executionContract?.taskKind || null,
+      planVersion: routeSummary?.executionContract?.planVersion ?? null,
       contractOrigin: state?.contractOrigin || null,
       adapter: routingContext.adapter || 'claude',
       promptFingerprint: stableMachineDigest({
@@ -6682,6 +6708,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     inheritTaskPlaybook(routeSummary, previous, taskInstanceId);
 
 
+  await applyRouteAccept(routeSummary, routingContext);
   const fingerprint = buildRouteStateFingerprint({
     activeSkills: selected,
     routingContext,
