@@ -112,7 +112,7 @@ items:
     requires:
       - docs-project
       - docs-memory
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables:
       - project.name
       - project.root
@@ -136,7 +136,7 @@ items:
     requires:
       - docs-project
       - docs-memory
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     # Same set as root-claude-md: AGENTS.md is the same body with a different H1, so it
     # interpolates the same variables. Kept in sync by
     # tests/consistency/contextDocsParity.test.js.

@@ -20,6 +20,8 @@ const GATEWAY_RESILIENCE_KEYS = new Set(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAU
 // content UKit last recorded (its sha256 in install.json); an owner-edited or legacy
 // (no recorded hash) file is merged by `## ` section (see managedTemplateMerge.js) — no
 // sidecar file is ever written.
+// Root instruction files: with no recorded baseline (v3 upgrade) UKit sections are refreshed, owner-only sections kept.
+const ROOT_INSTRUCTION_IDS = new Set(['root-claude-md', 'root-agents-md']);
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 async function resolveManagedTemplateAction(entry, recordedHashes, recordedSections = null) {
@@ -70,6 +72,7 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
     recorded: recordedSections?.get(entry.targetPath) ?? null,
     markdown,
     renames: renamesFor(entry.targetPath),
+    refreshUnbaselined: ROOT_INSTRUCTION_IDS.has(entry.id),
   });
   const base = { ...entry, exists: true, existingContent: installed, managedSections: merged.sections, mergeNotices: merged.notices };
   if (!merged.changed) {
