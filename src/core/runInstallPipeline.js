@@ -49,6 +49,15 @@ const AUTO_PRUNE_OBSOLETE_PATHS = new Set([
   '.claude/ukit/runtime/loop-state.mjs',
   '.claude/ukit/runtime/usage-capture.mjs',
   '.claude/ukit/uiux/stop-reminder.mjs',
+  // v4 retired the .sh wrappers of hooks that now run only as .mjs chain steps (Claude
+  // settings and the omp bridge). Hash-gated prune: a locally edited copy is kept.
+  '.claude/hooks/protect-files.sh',
+  '.claude/hooks/pre-edit-backup.sh',
+  '.claude/hooks/stale-spec-guard.sh',
+  '.claude/hooks/verification-guard.sh',
+  '.claude/hooks/auto-allow-bash.sh',
+  '.claude/hooks/context-hardcap-gate.sh',
+  '.claude/hooks/block-dangerous.sh',
 ]);
 
 function normalizeRelativePath(relativePath) {

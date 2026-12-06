@@ -246,7 +246,7 @@ describe('E — gate inventory: every prompt-producing surface is covered', () =
     expect(HOOK_EVENT_MAP.tool_call['Edit|Write']).toContain('stale-spec-guard.mjs');
     // v4 M6: in-proc .mjs step is the wired gate; the .sh stays registered for direct-spawn hosts.
     expect(FAIL_CLOSED_SCRIPTS.has('stale-spec-guard.mjs')).toBe(true);
-    expect(FAIL_CLOSED_SCRIPTS.has('stale-spec-guard.sh')).toBe(true);
+    expect(FAIL_CLOSED_SCRIPTS.has('stale-spec-guard.mjs')).toBe(true);
   });
 
   it('sensitive-data-guard is wired on every prompt-ingesting gate (Read|Grep|Glob, Bash, UserPromptSubmit) + omp bridge', () => {

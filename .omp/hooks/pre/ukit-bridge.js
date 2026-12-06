@@ -148,11 +148,7 @@ function matcherGroupFor(claudeToolName) {
 }
 
 export const FAIL_CLOSED_SCRIPTS = new Set([
-  'protect-files.sh',
-  'stale-spec-guard.sh',
   'handoff-model-guard.sh',
-  'context-hardcap-gate.sh',
-  'block-dangerous.sh',
   'sensitive-data-guard.sh',
   'context-hardcap-gate.mjs',
   'handoff-model-guard.mjs',
@@ -167,7 +163,6 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
 
 export const ADVISORY_SCRIPTS = new Set([
   'skill-router.sh',
-  'verification-guard.sh',
   'verification-guard.mjs',
   'record-execution.sh',
   // TASK-005: record-execution now runs as an .mjs module step (advisory).
@@ -175,9 +170,7 @@ export const ADVISORY_SCRIPTS = new Set([
   'edit-hint.mjs',
   'shell-watch.mjs',
   'mission-capture.mjs',
-  'auto-allow-bash.sh',
   'auto-allow-bash.mjs',
-  'pre-edit-backup.sh',
   'pre-edit-backup.mjs',
   'vision-router.sh',
   'context-window-guard.sh',
@@ -210,9 +203,8 @@ function classifyFailure(scriptName) {
 // must not create. One deliberate exception: block-dangerous.sh is the gate the user
 // explicitly required to never fail open (destructive-command protection), so a Bash chain
 // whose dangerous-command check timed out stays blocked with the honest reason.
-// TASK-005: block-dangerous runs as an .mjs module step now — both names stay
-// closed (the .sh thin wrapper is still invocable as a fallback path).
-const TIMEOUT_STAYS_CLOSED = new Set(['block-dangerous.sh', 'block-dangerous.mjs']);
+// block-dangerous runs as an .mjs module step (the .sh wrapper was retired).
+const TIMEOUT_STAYS_CLOSED = new Set(['block-dangerous.mjs']);
 
 // TASK-002 (OMP-4): a hook crash or transport failure whose stderr is a
 // transient filesystem error (EAGAIN/EBUSY/EMFILE/ENFILE/ESTALE — the
@@ -829,7 +821,7 @@ export async function runScriptChain(
     // stay closed; everything else fails open loudly. Neither reason carries any
     // payload content — only the classification and byte count.
     const payloadStaysClosed = payloadProbe !== null
-      && (failClosedOnTransportError || scripts.includes('block-dangerous.sh') || scripts.includes('block-dangerous.mjs'));
+      && (failClosedOnTransportError || scripts.includes('block-dangerous.mjs'));
     if (payloadStaysClosed) {
       const integrityReason = `UKit hook payload transport failed: the staged payload file was `
         + `${payloadProbe === 'missing' ? 'removed' : 'truncated'} before the chain could read it `
