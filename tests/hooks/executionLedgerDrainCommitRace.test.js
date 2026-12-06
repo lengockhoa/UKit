@@ -155,7 +155,7 @@ describe('TASK-027 drain-side journal commit vs racing append', () => {
       requestKey: 'req-1',
       receipts: [],
       writeSucceeded: false,
-      continuationCount: 0,
+      bankedWrites: 0,
       updatedAt: 1,
     };
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });

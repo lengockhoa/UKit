@@ -254,7 +254,7 @@ describe('verification-guard playbook-finding receipts (case 5)', () => {
 // docs recipe requires none); case 5: an unclassifiable diff resolves no
 // recipe and every consumer keeps pre-map behavior. The gate path runs the
 // real `evaluateCompletionPolicy` (in-process stop-coordinator → the spawned
-// execution-ledger `--evaluate-stop` child), the guard path asserts the
+// execution-ledger verdict child), the guard path asserts the
 // advisory `recipe-evidence` findings.
 
 // The ledger's request identity is the prompt hash — seeded receipts survive

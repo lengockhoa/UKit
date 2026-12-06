@@ -7,13 +7,11 @@
 #   hook measures wall-clock per in_progress task against approved budgets
 #   (S 8/15, M 15/30, L 25/45 minutes by default).
 #
-# UKit v4: Stop is not a decision point. The watchdog owns no Stop decision and the
-# old stop coordinator is retired; budgets are reported as PostToolUse advisories.
+# Budgets are reported as PostToolUse advisories only (systemMessage); this hook
+# NEVER emits a decision.
 #
 # Dispatch on hook_event_name:
-#   Stop         → exit 0, empty stdout (legacy registrations settle normally).
-#   PostToolUse  → advisory only (systemMessage); NEVER emits decision. Re-evaluates
-#                  so the runtime state stays warm for the next Stop.
+#   PostToolUse   → advisory only; re-evaluates so the runtime state stays warm.
 #   anything else → exit 0 silently.
 #
 #   Everything fails open and stays inside the 4s hook-chain budget:
@@ -29,7 +27,7 @@ if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
 # runtime (pre-install tree) simply leaves telemetry off.
 source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   trap ukit_cleanup_hook_input EXIT
-  # Bounded stdin (H01): the cap is 2 MiB like the other Stop hooks, but the payload now travels
+  # Bounded stdin (H01): the cap is 2 MiB like the other hooks, but the payload now travels
   # as a staged file path — never through the exec environment, so an oversized
   # input can no longer stop node from starting (E2BIG) or stall the wrapper in
   # `cat`. A truncated payload simply fails JSON.parse inside node → {} → silent
@@ -45,8 +43,7 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
 # Exception: a payload cut ONLY by the 2 MiB size cap (not a stall) for PostToolUse. That path reads
 # nothing but hook_event_name from the payload (tasks/state/config all come from disk), so a size-truncated
 # payload is not incomplete for this hook. The event name is recovered only when provably complete
-# (ukit_salvage_tool_field); anything else - stall, unrecoverable name, non-PostToolUse (Stop forwards the
-# raw payload to the coordinator) - keeps the announced degrade.
+# (ukit_salvage_tool_field); anything else - stall, unrecoverable name, non-PostToolUse - keeps the announced degrade.
 UKIT_WD_SALVAGED_EVENT=""
 if ukit_input_degraded; then
   if [ "${UKIT_HOOK_INPUT_STALLED:-0}" != "1" ] && [ -n "${UKIT_INPUT_FILE:-}" ]; then
@@ -138,13 +135,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
   // Silent degrade for non-relevant events — same posture as every other
   // UKit advisory hook: only do work when the event type is ours.
-  if (hookEvent !== 'Stop' && hookEvent !== 'PostToolUse') {
-    process.exit(0);
-  }
-
-  // UKit v4: Stop is not a decision point. A legacy registration of this script on
-  // Stop (pre-v4 settings) settles silently: exit 0, empty stdout, no evaluation.
-  if (hookEvent === 'Stop') {
+  if (hookEvent !== 'PostToolUse') {
     process.exit(0);
   }
 
@@ -180,7 +171,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
   // PostToolUse: advisory only. NEVER emit decision — that would block the
   // in-flight Edit and stall the run. We still re-evaluate so the runtime
-  // state stays warm and the next Stop sees an up-to-date view.
+  // state stays warm for the next evaluation.
   const now = Date.now();
   const evals = runtime.evaluateBudgets({ tasks, state, now, config });
   const advisories = evals

@@ -179,7 +179,7 @@ THRESHOLD_SCRIPT="$HOOK_DIR/../ukit/runtime/compact-threshold.mjs"
 # Sidechain early-exit: PreToolUse/PostToolUse payloads carry agent_id/agent_type only
 # when the tool call runs INSIDE a subagent (documented marker). A subagent's Edit/Bash
 # must not re-key or re-classify the MAIN request's route — that churn swapped
-# completionEvidence mid-request and made the main Stop gate demand the wrong evidence.
+# completionEvidence mid-request and made the completion verdict demand the wrong evidence.
 # Fails OPEN: any parse problem, missing field, or node error falls through to normal
 # routing. Pure-bash pre-check first: the node guard can only match when the literal
 # "agent_id" key appears, so ordinary calls never pay the node spawn.
@@ -1247,7 +1247,7 @@ function applyTaskSemantics(contract, semantic) {
         : semantic.taskKind === 'CODE_IMPLEMENTATION' && contract ? [...new Set([...evidence, 'write-evidence', 'verification-evidence'])] : evidence };
 }
 // END GENERATED SEMANTIC ENGINE
-// BEGIN GENERATED EXECUTION CONTRACTS sha256=fa4a3fd0da43a057db4bf76468d5439ec091dcdcbf8798b86d94184bcfc25e45
+// BEGIN GENERATED EXECUTION CONTRACTS sha256=61fa19ad55d82946fdd90b84b553e86363de194e401e1831b4159da55745bddd
 // execution-contracts.mjs — the single hand-written source of the execution-contract table.
 // Standalone runtime module (node built-ins only): ships into user projects.
 // src/core/executionContracts.js and route-resolver.mjs re-export / import from here.
@@ -1418,7 +1418,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   const contract = plan;
   const operationOnly = contract?.taskKind === 'OPERATIONAL'
     || (contract?.taskKind === 'CONFIGURATION' && contract.configurationScope === 'external');
-  // High riskEscalation re-verifies at Stop; stage 'shadow' is advisory-only; a
+  // High riskEscalation re-verifies before completion; stage 'shadow' is advisory-only; a
   // missing/malformed stage fails closed (enforcing).
   if (routeSummary.riskEscalation?.level === 'high' && routeSummary.riskEscalation?.stage !== 'shadow') {
     required.push(operationOnly ? 'operation-verification' : 'verification-evidence');
@@ -4350,7 +4350,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       taskType: routingContext.taskType || null,
       intentMode: routingContext.intentMode || null,
       executionMode: routingContext.executionMode || null,
-      // The ONLY signal the Stop gate needs: was this prompt an actual mutation
+      // The ONLY signal the completion verdict needs: was this prompt an actual mutation
       // order? A misrouted "find the function that runs on click" question
       // mints write-evidence debt the turn can never satisfy — the gate reads
       // this flag to release read-only stops loud instead of demanding an edit.
@@ -6286,7 +6286,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // A delivery-only prompt ("push this to git", "đẩy bộ này lên git") starts a new,
   // mutation-free action and typically matches no skill. It must not inherit the
   // previous request's completion contract — carrying find-cause/map-impact debt
-  // forward here made the Stop gate demand an edit that a push can never produce.
+  // forward here made the completion verdict demand an edit that a push can never produce.
   const noRouteScores = deriveExecutionScores({
     promptText,
     commandText,
@@ -6335,7 +6335,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       taskType: '',
       ...((informationalNoTargetPrompt || deliveryOnlyNoRoute || greetingFastPath) ? { executionMode: 'informational' } : {}),
       // Read-only/carried contexts: stamp whether THIS prompt ordered a
-      // mutation so the Stop gate can release a misrouted write-debt instead
+      // mutation so the completion verdict can release a misrouted write-debt instead
       // of looping "make an Edit" on an answer-only question.
       mutationOrder: promptText.trim() ? hasMutationOrder({ promptText, commandText }) : null,
       planOnly: promptText.trim() ? isPlanOnlyRequest({ promptText, commandText }) : null,
@@ -6445,7 +6445,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     executionScores,
     executionCandidates,
     executionMode,
-    // Was this prompt a real mutation order? The Stop gate reads this to
+    // Was this prompt a real mutation order? The completion verdict reads this to
     // release read-only stops that were misrouted into a write-debt mode.
     mutationOrder: hasMutationOrder({ promptText, commandText }),
     // User-requested default-answer posture: a prompt that only wants a
