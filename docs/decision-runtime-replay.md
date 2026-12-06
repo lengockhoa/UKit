@@ -52,13 +52,7 @@ output. `gaps[]` records explicit non-replayable boundaries (§4 below).
 
 ## 3. Support bundle records
 
-```js
-import { buildRuntimeSupportRecords } from '../src/core/agentRuntime/runtimeSupport.js';
-
-const bundle = await buildRuntimeSupportRecords(storeDir, { maxRecords, maxBytes });
-// → { version: 'ukit-runtime-support/1', records[], coverage,
-//     redaction_version }
-```
+Support bundles are produced by `exportSupportBundle` in `src/core/agentRuntime/diagnostics.js`. (The standalone `buildRuntimeSupportRecords` module was removed in V5-13.)
 
 Each operation becomes one bounded support record carrying counts, codes,
 timings, and artifact digests ONLY.

@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  DEFAULT_CRITERIA,
-  VERIFICATION_MINUTE_TABLE,
   estimateVerificationMinutes,
   validateTaskFile,
-} from '../../src/core/taskBudgetValidator.js';
-import {
-  estimateVerificationMinutes as estimateVerificationMinutesTwin,
-  validateTaskFile as validateTaskFileTwin,
 } from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
 
 // Fixture 1 — small, well-formed task. 1 target bullet, 4 test-case rows, single trivial
@@ -205,20 +199,6 @@ const FIXTURE_FOUR_TARGETS = FIXTURE_OK_SMALL.replace(
 
 const FIXTURE_NINE_REAL_TEMPLATE_CASES = withRealTemplateHeading(FIXTURE_OVER);
 
-function expectParity(fixture) {
-  expect(validateTaskFileTwin(fixture)).toEqual(validateTaskFile(fixture));
-}
-
-
-describe('DEFAULT_CRITERIA', () => {
-  it('exposes the documented thresholds', () => {
-    expect(DEFAULT_CRITERIA).toEqual({
-      maxTargetFiles: 3,
-      maxTestCases: 8,
-      maxVerificationMinutes: 10,
-    });
-  });
-});
 
 describe('estimateVerificationMinutes (table-driven)', () => {
   it('yarn test:release-core → 3 (literal table entry)', () => {
@@ -237,29 +217,21 @@ describe('estimateVerificationMinutes (table-driven)', () => {
     expect(estimateVerificationMinutes(['curl example.com'])).toBe(1);
   });
 
-  it('exports the documented table for downstream lock-in', () => {
-    expect(VERIFICATION_MINUTE_TABLE).toEqual({
-      'yarn test:release-core': 3,
-      'node scripts/release/verify-release.mjs': 2,
-    });
-  });
 });
 
 // B2 — `yarn test <files>` is the repo's dominant verification form (package.json maps
 // `test` → `vitest run`), but it used to fall into the flat 1-minute fallback, so a 25-file
 // verification list scored 1 minute instead of 12.5 and slipped past maxVerificationMinutes.
 describe('estimateVerificationMinutes — `yarn test <files>` alias (B2)', () => {
-  it('case 1 — yarn test with 5 file args costs 2.5 in source and in the shipped twin', () => {
+  it('case 1 — yarn test with 5 file args costs 2.5', () => {
     const commands = ['yarn test a b c d e'];
     expect(estimateVerificationMinutes(commands)).toBe(2.5);
-    expect(estimateVerificationMinutesTwin(commands)).toBe(2.5);
   });
 
   it('case 2 — bare `yarn test` runs the whole suite and estimates > 0 (W3-05)', () => {
     // Zero file args = full vitest suite, not "no work": a 0 estimate let
     // verification-heavy tasks slip the maxVerificationMinutes budget.
     expect(estimateVerificationMinutes(['yarn test'])).toBeGreaterThan(0);
-    expect(estimateVerificationMinutesTwin(['yarn test'])).toBe(estimateVerificationMinutes(['yarn test']));
   });
 
   it('case 3 — unrelated runners keep their 1-minute fallback', () => {
@@ -267,20 +239,17 @@ describe('estimateVerificationMinutes — `yarn test <files>` alias (B2)', () =>
     // must not swallow the `:` form into the 0.5-per-file branch.
     for (const command of ['npm test', 'vitest', 'yarn build', 'yarn test:unit']) {
       expect(estimateVerificationMinutes([command]), command).toBe(1);
-      expect(estimateVerificationMinutesTwin([command]), command).toBe(1);
     }
   });
 
   it('case 5 — flag arguments are not counted as files', () => {
     const commands = ['yarn test --run tests/a.test.js'];
     expect(estimateVerificationMinutes(commands)).toBe(0.5);
-    expect(estimateVerificationMinutesTwin(commands)).toBe(0.5);
   });
 
-  it('case 1 regression — yarn vitest run keeps 0.5 per file in source and twin', () => {
+  it('case 1 regression — yarn vitest run keeps 0.5 per file', () => {
     const commands = ['yarn vitest run a.test.js b.test.js'];
     expect(estimateVerificationMinutes(commands)).toBe(1);
-    expect(estimateVerificationMinutesTwin(commands)).toBe(1);
   });
 });
 
@@ -366,11 +335,6 @@ describe('validateTaskFile', () => {
   it('case 5 — genuinely wrong Test Cases heading remains missing', () => {
     const result = validateTaskFile(FIXTURE_WRONG_HEADING);
     expect(result.reasons.find((r) => r.criterion === 'missing-field')).toBeTruthy();
-  });
-
-  it('case 6 — parity with the shipped twin holds for real template fixtures', () => {
-    expectParity(FIXTURE_REAL_TEMPLATE_SMALL);
-    expectParity(FIXTURE_NINE_REAL_TEMPLATE_CASES);
   });
 
   it('custom criteria override works', () => {

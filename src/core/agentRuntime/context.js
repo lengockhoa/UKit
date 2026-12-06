@@ -508,7 +508,7 @@ export async function buildSubagentContext({
 //   excluded 'stale' by any real downstream clock (nowMs > 0). Candidates are
 //   still mapped (visible as excluded manifest items), never fresh-labeled.
 // Sensitive paths use the shared pure predicate src/index/sensitivePath.js
-// (same one contextPack.js uses — no mirrored copy) and map with
+// (single shared definition — no mirrored copy) and map with
 // sensitivity:'sensitive' so the existing redaction path excludes them.
 
 // Deterministic content text over path/reason/outline only. Outline order is

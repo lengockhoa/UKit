@@ -1,6 +1,5 @@
-// Pure (I/O-free) sensitive-path predicate shared by the context pack builder
-// (src/index/contextPack.js) and the delegation candidate mapper
-// (src/core/agentRuntime/context.js). One definition so the two cannot drift.
+// Pure (I/O-free) sensitive-path predicate used by the delegation candidate mapper
+// (src/core/agentRuntime/context.js).
 export function isSensitivePath(value) {
   const normalized = String(value ?? '').replace(/\\/g, '/');
   const segments = normalized.split('/');

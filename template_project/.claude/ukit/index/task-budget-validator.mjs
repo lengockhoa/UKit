@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// task-budget-validator.mjs — TASK-014 / Cycle C12 (shipped CLI twin)
+// task-budget-validator.mjs — TASK-014 / Cycle C12 (shipped CLI)
 //
-// Self-contained twin of src/core/taskBudgetValidator.js for user installs (no `src/`).
-// The logic below is a literal port — keep the two files behavior-identical when editing.
+// Self-contained validator for user installs (no `src/`); the src/ copy was removed in V5-13.
+// Canonical implementation.
 //
 // Usage:
 //   node .claude/ukit/index/task-budget-validator.mjs <path-to-TASK-xxx.md> [criteria JSON]
@@ -108,7 +108,7 @@ function countTargetFiles(body) {
   if (body == null) return 0;
   let count = 0;
   for (const line of body.split('\n')) {
-    if (/^-\s+\S/.test(line)) count += 1;
+    if (/^[-*+]\s+\S/.test(line)) count += 1;
   }
   return count;
 }
@@ -145,7 +145,7 @@ function extractVerificationCommands(body) {
     if (fenceEnd.test(line.trim())) break;
     out.push(line);
   }
-  return out.map((l) => l.trim()).filter(Boolean);
+  return out.map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 }
 
 function goalText(body) {

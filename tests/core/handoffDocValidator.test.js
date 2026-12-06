@@ -4,8 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { validateHandoffDoc } from '../../src/core/handoffDocValidator.js';
-import { validateHandoffDoc as validateHandoffDocTwin } from '../../template_project/.claude/ukit/index/handoff-doc-validator.mjs';
+import { validateHandoffDoc } from '../../template_project/.claude/ukit/index/handoff-doc-validator.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CLI = path.join(ROOT, 'template_project', '.claude', 'ukit', 'index', 'handoff-doc-validator.mjs');
@@ -140,36 +139,28 @@ RED_OUTPUT: |
 
 const REPORT_MISSING_RED = VALID_REPORT.replace('RED_OUTPUT: |\n  Test Files  1 failed (1)\n', '');
 
-function expectParity(markdown, kind) {
-  expect(validateHandoffDocTwin(markdown, kind)).toEqual(validateHandoffDoc(markdown, kind));
-}
-
 describe('validateHandoffDoc — plan', () => {
   it('accepts a valid plan (§1..§6 in order + Planner Report + PLANNER_MODEL)', () => {
     const res = validateHandoffDoc(VALID_PLAN, 'plan');
     expect(res).toEqual({ ok: true, failures: [] });
-    expectParity(VALID_PLAN, 'plan');
   });
 
   it('fails a plan missing §4 and names the section', () => {
     const res = validateHandoffDoc(PLAN_MISSING_S4, 'plan');
     expect(res.ok).toBe(false);
     expect(res.failures.some((f) => f.includes('§4'))).toBe(true);
-    expectParity(PLAN_MISSING_S4, 'plan');
   });
 
   it('fails a plan with §3 before §2 and names the order violation', () => {
     const res = validateHandoffDoc(PLAN_OUT_OF_ORDER, 'plan');
     expect(res.ok).toBe(false);
     expect(res.failures.some((f) => /order/i.test(f) && f.includes('§3'))).toBe(true);
-    expectParity(PLAN_OUT_OF_ORDER, 'plan');
   });
 
   it('fails a plan whose Planner Report lacks PLANNER_MODEL', () => {
     const res = validateHandoffDoc(PLAN_NO_MODEL, 'plan');
     expect(res.ok).toBe(false);
     expect(res.failures.some((f) => f.includes('PLANNER_MODEL'))).toBe(true);
-    expectParity(PLAN_NO_MODEL, 'plan');
   });
 });
 
@@ -177,34 +168,29 @@ describe('validateHandoffDoc — task', () => {
   it('accepts a valid task file', () => {
     const res = validateHandoffDoc(VALID_TASK, 'task');
     expect(res).toEqual({ ok: true, failures: [] });
-    expectParity(VALID_TASK, 'task');
   });
 
   it('fails a task missing Test Cases and names the field', () => {
     const res = validateHandoffDoc(TASK_MISSING_TEST_CASES, 'task');
     expect(res.ok).toBe(false);
     expect(res.failures.some((f) => f.includes('Test Cases'))).toBe(true);
-    expectParity(TASK_MISSING_TEST_CASES, 'task');
   });
 
   it('fails a task missing the Status field', () => {
     const res = validateHandoffDoc(TASK_MISSING_STATUS, 'task');
     expect(res.ok).toBe(false);
     expect(res.failures.some((f) => f.includes('Status'))).toBe(true);
-    expectParity(TASK_MISSING_STATUS, 'task');
   });
 
   it('accepts a task carrying a complete Executor Report', () => {
     const res = validateHandoffDoc(TASK_WITH_REPORT, 'task');
     expect(res).toEqual({ ok: true, failures: [] });
-    expectParity(TASK_WITH_REPORT, 'task');
   });
 
   it('fails a task whose Executor Report lacks RED_OUTPUT', () => {
     const res = validateHandoffDoc(TASK_WITH_BAD_REPORT, 'task');
     expect(res.ok).toBe(false);
     expect(res.failures.some((f) => f.includes('RED_OUTPUT'))).toBe(true);
-    expectParity(TASK_WITH_BAD_REPORT, 'task');
   });
 });
 
@@ -212,14 +198,12 @@ describe('validateHandoffDoc — executor-report', () => {
   it('accepts a complete report', () => {
     const res = validateHandoffDoc(VALID_REPORT, 'executor-report');
     expect(res).toEqual({ ok: true, failures: [] });
-    expectParity(VALID_REPORT, 'executor-report');
   });
 
   it('fails a report missing RED_OUTPUT and names the field', () => {
     const res = validateHandoffDoc(REPORT_MISSING_RED, 'executor-report');
     expect(res.ok).toBe(false);
     expect(res.failures.some((f) => f.includes('RED_OUTPUT'))).toBe(true);
-    expectParity(REPORT_MISSING_RED, 'executor-report');
   });
 });
 
@@ -230,7 +214,6 @@ describe('validateHandoffDoc — empty input', () => {
     for (const s of ['§1', '§2', '§3', '§4', '§5', '§6', 'Planner Report']) {
       expect(res.failures.some((f) => f.includes(s))).toBe(true);
     }
-    expectParity('', 'plan');
   });
 
   it('lists every required section for an empty task', () => {
@@ -239,7 +222,6 @@ describe('validateHandoffDoc — empty input', () => {
     for (const s of ['Goal', 'Target Files', 'Test Cases', 'Test Files', 'Verification Commands', 'Acceptance Criteria', 'Dependencies', 'Interfaces', 'Status']) {
       expect(res.failures.some((f) => f.includes(s))).toBe(true);
     }
-    expectParity('', 'task');
   });
 });
 

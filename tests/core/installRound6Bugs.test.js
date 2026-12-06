@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validateTaskFile } from '../../src/core/taskBudgetValidator.js';
+import { validateTaskFile } from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
 import { inspectPermissions } from '../../src/core/permissionDoctor.js';
 import { ensureGitignore } from '../../src/core/ensureGitignore.js';
 import { buildInstallPlan } from '../../src/core/buildPlan.js';

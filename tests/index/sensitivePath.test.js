@@ -21,7 +21,7 @@ describe('isSensitivePath', () => {
     expect(isSensitivePath(p)).toBe(true);
   });
 
-  it.each(['src/index/contextPack.js', 'README.md', 'docs/environment.md', 'src/keyboard.js', '', null, undefined])(
+  it.each(['src/index/queryIndex.js', 'README.md', 'docs/environment.md', 'src/keyboard.js', '', null, undefined])(
     'does not flag %s',
     (p) => {
       expect(isSensitivePath(p)).toBe(false);

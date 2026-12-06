@@ -7,8 +7,7 @@ import { scanText, redactText } from '../../src/core/sensitiveValueScanner.js';
 import { collectLaneStats } from '../../src/diagnostics/laneStats.js';
 import { applyGatewayResilienceEnv } from '../../src/core/gatewayResilienceEnv.js';
 import { resolveDecisionBaseUrl, resolveDecisionApiKey } from '../../src/core/gatewayProbe.js';
-import { parseVerdictBlock, aggregatePanelVerdicts } from '../../src/core/reviewPanelAggregate.js';
-import { parseVerdictBlock as parseVerdictBlockTwin } from '../../template_project/.claude/ukit/index/review-panel-aggregate.mjs';
+import { parseVerdictBlock, aggregatePanelVerdicts } from '../../template_project/.claude/ukit/index/review-panel-aggregate.mjs';
 import { proposeCodeFixTasks } from '../../src/learning/codeProposals.js';
 
 let tmp;
@@ -76,7 +75,6 @@ describe('round 5 bug 5: contradictory VERDICT lines fail closed', () => {
 
   it('most severe verdict wins', () => {
     expect(parseVerdictBlock(block).verdict).toBe('CHANGES-REQUESTED');
-    expect(parseVerdictBlockTwin(block).verdict).toBe('CHANGES-REQUESTED');
   });
 
   it('panel does not approve', () => {

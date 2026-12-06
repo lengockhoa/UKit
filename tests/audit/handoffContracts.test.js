@@ -10,10 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { validateHandoffDoc } from '../../src/core/handoffDocValidator.js';
-import { validateHandoffDoc as validateHandoffDocTwin } from '../../template_project/.claude/ukit/index/handoff-doc-validator.mjs';
-import { validateTaskFile, estimateVerificationMinutes } from '../../src/core/taskBudgetValidator.js';
-import { validateTaskFile as validateTaskFileTwin } from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
+import { validateHandoffDoc } from '../../template_project/.claude/ukit/index/handoff-doc-validator.mjs';
+import { validateTaskFile } from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
 import { checkMilestoneProgress } from '../../src/core/taskProgressGuard.js';
 import { runDocContractChecks } from '../../src/core/docContracts.js';
 import { compactContextBlock, appendCompactHistory, readCompactHistory } from '../../src/core/compact/index.js';
@@ -185,43 +183,10 @@ describe('case 3 — taskProgressGuard malformed input', () => {
 });
 
 // ---------------------------------------------------------------------------
-// §Test Case 4 — shipped twin parity on a fixture corpus
-// ---------------------------------------------------------------------------
-
-describe('case 4 — shipped .mjs twins behave identically to src/', () => {
-  const corpus = [
-    ['plan', VALID_PLAN],
-    ['plan', PLAN_MISSING_S4],
-    ['plan', VALID_PLAN.replace('## §3 Approach', '## §10 Appendix')],
-    ['task', taskFile({})],
-    ['task', taskFile({ targetFiles: ['- a', '- b', '- c', '- d'] })],
-    ['executor-report', 'EXECUTOR_TOOL: omp\nEXECUTOR_MODEL: m\nEXECUTOR_SUBAGENT: -\nRED_OUTPUT: |\n  x\n'],
-    ['executor-report', 'EXECUTOR_TOOL: omp\n'],
-  ];
-  for (const [kind, markdown] of corpus) {
-    it(`handoff-doc-validator twin parity (${kind}, ${markdown.length} chars)`, () => {
-      expect(validateHandoffDocTwin(markdown, kind)).toEqual(validateHandoffDoc(markdown, kind));
-    });
-  }
-
-  const taskCorpus = [
-    taskFile({}),
-    taskFile({ targetFiles: ['- a', '- b', '- c', '- d'] }),
-    taskFile({ testRows: 9 }),
-    'garbage\n\nno sections at all',
-  ];
-  for (const markdown of taskCorpus) {
-    it(`task-budget-validator twin parity (${markdown.length} chars)`, () => {
-      expect(validateTaskFileTwin(markdown)).toEqual(validateTaskFile(markdown));
-    });
-  }
-});
-
-// ---------------------------------------------------------------------------
 // §Test Case 5 — per-defect regression tests
 // ---------------------------------------------------------------------------
 
-describe('D1 — plan §-token prefix collision (handoffDocValidator + twin)', () => {
+describe('D1 — plan §-token prefix collision (handoffDocValidator)', () => {
   // '§1' must not match '§10'/'§12' headings: a plan missing §1 but carrying
   // §10/§12 appendices must still fail with the §1 miss named.
   const planMissingS1 = VALID_PLAN
@@ -231,7 +196,6 @@ describe('D1 — plan §-token prefix collision (handoffDocValidator + twin)', (
     const result = validateHandoffDoc(planMissingS1, 'plan');
     expect(result.ok).toBe(false);
     expect(result.failures.some((f) => f.includes('## §1'))).toBe(true);
-    expect(validateHandoffDocTwin(planMissingS1, 'plan')).toEqual(result);
   });
 
   it('a §10 appendix does not corrupt the §1..§6 order check', () => {
@@ -333,7 +297,6 @@ describe('D5 — taskBudgetValidator counts headerless test-case tables fully', 
     const result = validateTaskFile(md);
     expect(result.verdict).toBe('needs_breakdown');
     expect(result.reasons.some((r) => r.criterion === 'test-case-count')).toBe(true);
-    expect(validateTaskFileTwin(md)).toEqual(result);
   });
 });
 

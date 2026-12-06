@@ -17,10 +17,8 @@ const PACKAGE_ROOT = path.resolve(
 // the tarball (package.json `files` negations + APPROVED_PACK_EXCLUSIONS). Anything else in the
 // directory must ship. Adding a module to this list needs the same evidence the exclusion needs.
 const REPO_ONLY = [
-  'completionGate.js', // only qualityComparison.js (itself repo-only) imports it
+  'completionGate.js', // tests only (its sole src importer, qualityComparison.js, was removed in V5-13)
   'context.js', // tests only; its former decisionRuntime.context flag was removed in 3.5.6
-  'qualityComparison.js', // tests only
-  'runtimeSupport.js', // tests + a repo doc example only
 ];
 
 const AGENT_RUNTIME_DIR = path.join(PACKAGE_ROOT, 'src', 'core', 'agentRuntime');

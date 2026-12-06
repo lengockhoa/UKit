@@ -40,7 +40,6 @@ describe('w6 closed-loop evidence contract (G6-FR08/09)', () => {
     for (const token of [
       'optimizationKnowledge.js',
       'findings.js',
-      'experimentPlan.js',
       'alternative_explanations',
       'prepare-only',
     ]) {
@@ -59,12 +58,12 @@ describe('w6 closed-loop evidence contract (G6-FR08/09)', () => {
     }
   });
 
-  it('findings.js + experimentPlan.js are pure: no node:fs, no killSwitch/resolveSeamConfig mutation usage', () => {
+  it('findings.js is pure: no node:fs, no killSwitch/resolveSeamConfig mutation usage', () => {
     const FS_IMPORT = /from\s+['"](node:)?fs['"]|require\(['"](node:)?fs['"]/;
     // Mutation APIs the planner/validator must never call. Read-only SEAM
     // constants (SEAM_MIN_STAGE, SEAM_NAMES) are allowed.
     const MUTATION_API = /\b(killSwitch|resolveSeamConfig)\s*\(/;
-    for (const base of ['findings.js', 'experimentPlan.js']) {
+    for (const base of ['findings.js']) {
       const src = fs.readFileSync(path.join(EVAL_DIR, base), 'utf8');
       expect(FS_IMPORT.test(src), `fs import in ${base}`).toBe(false);
       expect(MUTATION_API.test(src), `mutation-API call in ${base}`).toBe(false);

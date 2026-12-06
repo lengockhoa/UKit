@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { validateTaskFile } from '../../src/core/taskBudgetValidator.js';
+import { validateTaskFile } from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
 import { compactContextBlock } from '../../src/core/compact/index.js';
 import { compressToolOutput } from '../../src/core/output/index.js';
 import { buildReviewVerdictBatch } from '../../src/decision/reviewVerdict.js';
@@ -13,7 +13,7 @@ import { runFeedback } from '../../src/cli/commands/feedback.js';
 
 const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 
-describe('taskBudgetValidator: aligned markdown separator row', () => {
+describe('task-budget-validator: aligned markdown separator row', () => {
   const task = (sep) => {
     const rows = Array.from({ length: 8 }, (_, i) => `| ${i + 1} | unit | t${i} | ok |`).join('\n');
     return `## Goal\n\nShip it.\n\n## Test Cases\n\n| # | Type | Name | Expected |\n${sep}\n${rows}\n\n## Verification Commands\n\n\`\`\`bash\nyarn vitest run a.test.js\n\`\`\`\n`;
@@ -29,12 +29,6 @@ describe('taskBudgetValidator: aligned markdown separator row', () => {
     expect(validateTaskFile(task('|---|---|---|---|')).verdict).toBe('ok');
   });
 
-  it('the shipped template twin agrees on the aligned separator', async () => {
-    const twin = await import('../../template_project/.claude/ukit/index/task-budget-validator.mjs');
-    const result = twin.validateTaskFile(task('|:---|:---:|---:|:---|'));
-    expect(result.reasons.map((r) => r.criterion)).not.toContain('test-case-count');
-    expect(result.verdict).toBe('ok');
-  });
 });
 
 describe('truncation never splits a surrogate pair', () => {

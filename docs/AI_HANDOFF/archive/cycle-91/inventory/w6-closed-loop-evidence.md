@@ -59,38 +59,11 @@ or a bare array and returns `{ findings, rejected }`:
 The evaluator is mock-only in CI: no real model call is wired into the
 pipeline; the validator proves contract enforcement, not recall.
 
-## 3. Controlled-experiment vocabulary — `experimentPlan.js`
+## 3. Controlled-experiment vocabulary — removed
 
-Shipped signature (verbatim, as implemented on main — resolves the SPEC
-drift; the spec's earlier draft named different parameter shapes):
-
-```js
-planControlledRollout({ optimization, gate, abort }) → { actions }
-```
-
-- `gate` MUST be a real `GateComparison` from `computeGateComparison`
-  (verdict in `pass|non-inferior|unknown`); anything else throws
-  `TypeError` — a fabricated gate can never plan a promotion
-  (`tests/core/observability/experimentPlan.test.js#malformed gate ({}) throws TypeError`).
-- Action vocabulary is exactly `ROLLOUT_ACTIONS = ['promote', 'hold', 'kill']`.
-- `abort: true` prepends `{ type: 'kill', reason: 'abort-requested' }`;
-  `gate.forbiddenFailures > 0` prepends
-  `{ type: 'kill', reason: 'forbidden-failures' }`; `verdict !== 'pass'`
-  appends `{ type: 'hold', reason: <verdict> }`
-  (`tests/core/observability/experimentPlan.test.js#non-pass + forbiddenFailures>0 prepends kill before hold`,
-  `tests/core/observability/experimentPlan.test.js#abort:true + pass verdict → kill abort-requested, no promote`).
-- verdict `pass` + non-empty `controlled_rollout.evidence_refs` emits one
-  `promote` action per seam in stage-rank order (shadow → canary →
-  default, from the shared `SEAM_MIN_STAGE` contract), each with
-  `requires_evidence_refs: true`; missing refs →
-  `hold 'missing-controlled-rollout-evidence'`
-  (`tests/core/observability/experimentPlan.test.js#pass verdict + evidence refs emits promote actions in stage-rank order over all 4 seams`,
-  `tests/core/observability/experimentPlan.test.js#pass but missing controlled_rollout.evidence_refs → hold missing-controlled-rollout-evidence`).
-
-The planner EMITS intent; it never executes. Quality-floor consumption
-happens upstream in `evaluation.js`'s `computeGateComparison`
-(pre-registered 0.05 floor, p95 wall gate, p50 reported-never-gated,
-`COMPARABLE_RUNS = 9`) — the planner only reads the resulting verdict.
+`experimentPlan.js` (`planControlledRollout`) had no production caller and was
+deleted in V5-13 (see `docs/release/v5-lean-audit.md`). Quality-floor consumption
+remains in `evaluation.js`'s `computeGateComparison`.
 
 ## 4. Kill-switch semantics — `rollout.js` recap
 
@@ -109,8 +82,7 @@ happens upstream in `evaluation.js`'s `computeGateComparison`
 
 ## 5. Release-gate evidence (G6-FR08)
 
-- **Cross-engine**: the new modules (`findings.js`,
-  `experimentPlan.js`) are pure Node, engine-agnostic — no engine
+- **Cross-engine**: the new module (`findings.js`) is pure Node, engine-agnostic — no engine
   surface, no hooks; Claude Code / Codex / omp run the same code path.
 - **Package parity**: `npm pack --dry-run --json` output version equals
   `package.json` version, and `release:verify`/`docs:render:check` stay
@@ -136,9 +108,6 @@ the consistency suite pins the worktree version against
 
 - Alternative-explanations sufficiency is review judgment, not a metric;
   the contract enforces presence + non-emptiness, not correctness.
-- `experimentPlan.js` action ordering is declared policy (stage rank);
-  real promotion sequencing still requires a human applying stage edits —
-  the planner emits, operators execute.
 - Evaluator findings recall on real models is unmeasured; mock
   determinism proves contract enforcement only.
 - Perf/security review is suite-evidence (existing tests + dry-run
