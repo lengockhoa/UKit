@@ -98,6 +98,46 @@ describe('per-assignment lane', () => {
   });
 });
 
+describe('omp batch tasks[]', () => {
+  const batch = (c, id, n, extra = {}) => hook(c, { hook_event_name: 'PreToolUse', tool_name: 'Task', tool_use_id: id, ukit_harness: 'omp', tool_input: { context: 'x', tasks: Array.from({ length: n }, (_, i) => ({ agent: 'general', name: `job${i}`, task: i === 1 ? 'review the release candidate and verify release readiness' : 'fix typo in README' })), ...extra } });
+  const endBatch = (c, id, n) => hook(c, { hook_event_name: 'PostToolUse', tool_name: 'Task', tool_use_id: id, ukit_harness: 'omp', tool_input: { tasks: Array.from({ length: n }, () => ({})) } });
+  const ends = (c) => readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'dispatch.end');
+  it('a batch of 3 records 3 dispatches, each with its own lane', async () => {
+    const c = await setup();
+    expect((await batch(c, 'b1', 3)).stdout).toBe('');
+    const d = dispatches(c).map((e) => e.data);
+    expect(d.map((x) => x.toolUseId)).toEqual(['b1:0', 'b1:1', 'b1:2']);
+    expect(d[1].lane).toBe('review-release');
+    expect(d[0].lane).not.toBe(d[1].lane);
+  });
+  it('6 running + batch of 3 is denied whole, naming running/cap/requested; holds no slot', async () => {
+    const c = await setup();
+    await fill(c, 6);
+    const r = await batch(c, 'b2', 3);
+    const reason = JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason;
+    expect(reason).toContain('6 subagents already running');
+    expect(reason).toContain('cap 8');
+    expect(reason).toContain('requests 3');
+    expect((await batch(c, 'b3', 2)).stdout).toBe('');
+  });
+  it('foreground batch completion frees all its slots', async () => {
+    const c = await setup();
+    await fill(c, 5);
+    await batch(c, 'b4', 3);
+    expect((await pre(c, 'x')).stdout).toContain('deny');
+    await endBatch(c, 'b4', 3);
+    expect((await batch(c, 'b5', 3)).stdout).toBe('');
+  });
+  it('background batch is freed by its notification', async () => {
+    const c = await setup();
+    await batch(c, 'b6', 3, { async: true });
+    await endBatch(c, 'b6', 3);
+    expect(ends(c)).toHaveLength(0);
+    await hook(c, { hook_event_name: 'UserPromptSubmit', prompt: '<task-notification><tool-use-id>b6</tool-use-id><status>completed</status></task-notification>' });
+    expect(ends(c)).toHaveLength(3);
+  });
+});
+
 describe('fail-open', () => {
   it('garbage payloads never throw or block', async () => {
     const c = await setup();

@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readPromptText, recordPrompt } from './journal.mjs';
 import { loadGraph, persistGraph } from './graph.mjs';
-import { appendEvent, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
+import { appendEvent, readEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
@@ -211,21 +211,41 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
     if (!missionId) return { ok: false };
     const toolUseId = payload.tool_use_id || payload.toolUseId || '';
     const engine = ['omp', 'codex'].includes(payload.ukit_harness) ? payload.ukit_harness : 'claude';
+    // omp `task` carries a batch tasks[]: each assignment is its own dispatch (id = toolUseId:index), laned from its own text.
+    const batch = Array.isArray(input.tasks) && input.tasks.length ? input.tasks : null;
+    const ids = batch ? batch.map((_, i) => `${toolUseId}:${i}`) : [toolUseId];
     if (payload.hook_event_name === 'PostToolUse') {
       const r = payload.tool_response ?? payload.tool_result;
       const observedModel = typeof r?.model === 'string' ? r.model : (typeof r?.usage?.model === 'string' ? r.usage.model : '');
-      return toolUseId ? await dispatchEnd({ projectRoot, missionId, toolUseId, sessionKey, status: 'completed', observedModel }) : { ok: false };
+      if (!toolUseId) return { ok: false };
+      let last = { ok: false };
+      for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: 'completed', observedModel });
+      return last;
     }
-    const description = input.description || input.prompt || '';
-    const model = input.model || '';
-    const l = await assignmentLane(projectRoot, `${input.description || ''}\n${input.prompt || ''}`.trim(), model, cfg);
     const cap = resolveSubagentCap(cfg);
-    const res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId, description, subagentType: input.subagent_type || input.agent || '', model, background: input.run_in_background === true, cap, lane: l?.lane, effort: l?.effort, requestedTier: l?.requestedTier });
-    if (res?.overCap) {
-      res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `${res.cap} subagents already running for this task; wait for one to finish or run it inline.` };
-    } else if (l && l.requestedTier && l.tier === 'smart' && TIER_RANK[l.requestedTier] < TIER_RANK.smart) {
-      res.verdict = { additionalContext: `[lane] this assignment routes to ${l.lane} (${l.tier} tier, effort ${l.effort}) but the subagent model is ${l.requestedTier} tier; use a smart-tier agent (e.g. code-reviewer) for the verdict.` };
+    const parts = batch ? batch.map((t) => (t && typeof t === 'object' ? t : { task: String(t ?? '') })) : [input];
+    const started = [];
+    let res = null; let advisory = null;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      const text = batch ? `${p.name || p.description || ''}\n${p.task || p.prompt || p.assignment || ''}`.trim() : `${input.description || ''}\n${input.prompt || ''}`.trim();
+      const model = p.model || input.model || '';
+      const l = await assignmentLane(projectRoot, text, model, cfg);
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, effort: l?.effort, requestedTier: l?.requestedTier });
+      started.push(ids[i]);
+      if (res?.overCap) {
+        const before = Math.max(0, res.running - i);
+        for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: batch
+          ? `${before} subagents already running for this task (cap ${res.cap}); this batch requests ${parts.length}. Wait for some to finish, send fewer assignments, or run inline.`
+          : `${res.cap} subagents already running for this task; wait for one to finish or run it inline.` };
+        return res;
+      }
+      if (!advisory && l && l.requestedTier && l.tier === 'smart' && TIER_RANK[l.requestedTier] < TIER_RANK.smart) {
+        advisory = { additionalContext: `[lane] this assignment routes to ${l.lane} (${l.tier} tier, effort ${l.effort}) but the subagent model is ${l.requestedTier} tier; use a smart-tier agent (e.g. code-reviewer) for the verdict.` };
+      }
     }
+    if (advisory) res.verdict = advisory;
     return res;
   } catch { return { ok: false }; }
 }
@@ -261,7 +281,13 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
       const status = b[1].match(/<status>(completed|failed|killed)<\/status>/)?.[1];
       const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
-      if (toolUseId && status) await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
+      if (toolUseId && status) {
+        const r = await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
+        if (r?.reason === 'unknown-dispatch') { // omp batch: ids are toolUseId:index
+          const ids = new Set(readEvents(projectRoot, missionId).filter((e) => e.kind === 'dispatch' && String(e.data?.toolUseId).startsWith(`${toolUseId}:`)).map((e) => e.data.toolUseId));
+          for (const id of ids) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true });
+        }
+      }
       if (taskId && status) await jobEnd({ projectRoot, missionId, sessionKey, taskId, status });
     }
   } catch { /* advisory */ }
