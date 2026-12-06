@@ -18,7 +18,10 @@ export async function runHook(ctx = {}) {
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(''), Math.max(100, deadlineMs - 150)); timer.unref?.(); });
     const work = (async () => {
       const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'mission', 'hooks.mjs')).href);
-      if (['Agent', 'Task'].includes(payload.tool_name)) { await mod.dispatchStep({ projectRoot, payload }); return ''; }
+      if (['Agent', 'Task'].includes(payload.tool_name)) {
+        const r = await mod.dispatchStep({ projectRoot, payload });
+        return payload.hook_event_name === 'PreToolUse' && r?.verdict ? { verdict: r.verdict } : '';
+      }
       if (payload.hook_event_name === 'PostToolUse') { await mod.todoMirrorStep({ projectRoot, payload }); return ''; }
       if (payload.tool_name) return '';
       return mod.captureStep({ projectRoot, payload });
@@ -26,6 +29,11 @@ export async function runHook(ctx = {}) {
     const text = await Promise.race([work, timeout]);
     if (!text) return NONE;
     const env = ctx.env || process.env;
+    if (text.verdict) {
+      const out = `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...text.verdict } })}\n`;
+      if (text.verdict.permissionDecision !== 'deny') return { code: 0, stdout: out, stderr: '' };
+      return { code: env.UKIT_HOOK_CHAIN_RUNNER ? 2 : 0, stdout: out, stderr: `BLOCKED: ${text.verdict.permissionDecisionReason}\n` };
+    }
     const omp = payload.ukit_harness === 'omp' || env.UKIT_HARNESS === 'omp';
     const stdout = omp ? `${text}\n`
       : `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } })}\n`;

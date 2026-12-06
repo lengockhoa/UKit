@@ -1,0 +1,111 @@
+// V5-04/05: concurrent-subagent cap per main task + per-assignment lane on the dispatch record.
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanRoots, setup } from './_wp3-helpers.js';
+import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
+import { dispatchStart, resolveSubagentCap, resolveParallelDefault, STALE_RUNNING_MS } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+
+afterEach(cleanRoots);
+const hook = (c, payload, env) => runHook({ projectRoot: c.projectRoot, deadlineMs: 6000, env, payload: { session_id: c.sessionKey, ...payload } });
+const pre = (c, id, input = {}, env) => hook(c, { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, tool_input: { description: `work ${id}`, subagent_type: 'general', ...input } }, env);
+const post = (c, id, extra = {}) => hook(c, { hook_event_name: 'PostToolUse', tool_name: 'Agent', tool_use_id: id, ...extra });
+const dispatches = (c) => readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'dispatch');
+const fill = async (c, n) => { for (let i = 0; i < n; i++) await pre(c, `t${i}`, { run_in_background: true }); };
+
+describe('subagent cap', () => {
+  it('config clamps to 1..8 and parallel default never exceeds it', () => {
+    expect(resolveSubagentCap(null)).toBe(8);
+    expect(resolveSubagentCap({ orchestration: { maxConcurrentSubagents: 99 } })).toBe(8);
+    expect(resolveSubagentCap({ orchestration: { maxConcurrentSubagents: 0 } })).toBe(1);
+    expect(resolveSubagentCap({ orchestration: { maxConcurrentSubagents: 'x' } })).toBe(8);
+    expect(resolveParallelDefault({ handoff: { maxParallelAgents: 12 }, orchestration: { maxConcurrentSubagents: 4 } })).toBe(4);
+    expect(resolveParallelDefault({ handoff: { maxParallelAgents: 2 } })).toBe(2);
+  });
+  it('eight run freely; the ninth is denied with a short reason', async () => {
+    const c = await setup();
+    for (let i = 0; i < 8; i++) expect((await pre(c, `t${i}`, { run_in_background: true })).stdout).toBe('');
+    const r = await pre(c, 't8', { run_in_background: true });
+    const d = JSON.parse(r.stdout).hookSpecificOutput;
+    expect(d).toMatchObject({ hookEventName: 'PreToolUse', permissionDecision: 'deny' });
+    expect(d.permissionDecisionReason).toBe('8 subagents already running for this task; wait for one to finish or run it inline.');
+    expect(r.code).toBe(0);
+    expect((await pre(c, 't9', {}, { UKIT_HOOK_CHAIN_RUNNER: '1' })).code).toBe(2);
+  });
+  it('a denied dispatch holds no slot; a replayed hook is not flagged', async () => {
+    const c = await setup();
+    await fill(c, 8);
+    await pre(c, 'extra', { run_in_background: true });
+    expect((await pre(c, 't3', { run_in_background: true })).stdout).toBe(''); // replay of a running one
+    await hook(c, { hook_event_name: 'UserPromptSubmit', prompt: `<task-notification><tool-use-id>t0</tool-use-id><status>completed</status></task-notification>` });
+    expect((await pre(c, 'next')).stdout).toBe('');
+  });
+  it('ending one frees a slot (foreground PostToolUse)', async () => {
+    const c = await setup();
+    for (let i = 0; i < 8; i++) await pre(c, `f${i}`);
+    expect((await pre(c, 'f8')).stdout).toContain('deny');
+    await post(c, 'f0');
+    expect((await pre(c, 'f9')).stdout).toBe('');
+  });
+  it('a stale running dispatch is not counted', async () => {
+    const c = await setup();
+    const base = { projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, cap: 2 };
+    const old = Date.now() - STALE_RUNNING_MS - 60000;
+    await dispatchStart({ ...base, toolUseId: 'old1', now: old });
+    await dispatchStart({ ...base, toolUseId: 'old2', now: old + 1 });
+    const r = await dispatchStart({ ...base, toolUseId: 'new1', now: Date.now() });
+    expect(r.overCap).toBeUndefined();
+    expect((await dispatchStart({ ...base, toolUseId: 'new2' })).overCap).toBeUndefined();
+    expect(await dispatchStart({ ...base, toolUseId: 'new3' })).toMatchObject({ overCap: true, running: 2, cap: 2 });
+  });
+  it('library flags overCap and still records the dispatch', async () => {
+    const c = await setup();
+    const base = { projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, cap: 1 };
+    await dispatchStart({ ...base, toolUseId: 'a' });
+    expect(await dispatchStart({ ...base, toolUseId: 'b' })).toMatchObject({ ok: true, overCap: true, running: 1, cap: 1 });
+    expect(dispatches(c)).toHaveLength(2);
+  });
+});
+
+describe('per-assignment lane', () => {
+  it('records a different lane for a typo fix and a release review', async () => {
+    const c = await setup();
+    await pre(c, 'a', { description: 'fix typo in README', prompt: 'fix typo in README' });
+    await pre(c, 'b', { description: 'review the release candidate', prompt: 'review the release candidate and verify release readiness' });
+    const [a, b] = dispatches(c).map((e) => e.data);
+    expect(a.lane).toBeTruthy();
+    expect(b).toMatchObject({ lane: 'review-release', effort: 'medium' });
+    expect(a.lane).not.toBe(b.lane);
+  });
+  it('advises (never blocks) when a risky lane gets a lower-tier model', async () => {
+    const c = await setup();
+    const r = await pre(c, 'b', { description: 'review the release candidate', prompt: 'review the release candidate and verify release readiness', model: 'haiku' });
+    expect(r.code).toBe(0);
+    const o = JSON.parse(r.stdout).hookSpecificOutput;
+    expect(o.permissionDecision).toBeUndefined();
+    expect(o.additionalContext).toContain('smart');
+    expect(dispatches(c)[0].data.requestedTier).toBe('lite');
+  });
+  it('no advisory when the model already matches', async () => {
+    const c = await setup();
+    expect((await pre(c, 'b', { prompt: 'review the release candidate and verify release readiness', model: 'opus' })).stdout).toBe('');
+  });
+  it('records observed vs requested model on dispatch end', async () => {
+    const c = await setup();
+    await pre(c, 'm', { model: 'sonnet' });
+    await post(c, 'm', { tool_response: { model: 'claude-sonnet-x' } });
+    const e = readEvents(c.projectRoot, c.missionId).find((x) => x.kind === 'dispatch.end');
+    expect(e.data).toMatchObject({ observedModel: 'claude-sonnet-x', requestedModel: 'sonnet' });
+  });
+});
+
+describe('fail-open', () => {
+  it('garbage payloads never throw or block', async () => {
+    const c = await setup();
+    for (const payload of [{ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: 'junk' }, { hook_event_name: 'PreToolUse', tool_name: 'Task' }, { hook_event_name: 'PostToolUse', tool_name: 'Agent', tool_use_id: 5, tool_response: 7 }]) {
+      const r = await hook(c, payload);
+      expect(r.code).toBe(0);
+      expect(r.stdout).not.toContain('deny');
+    }
+    expect(await dispatchStart({})).toMatchObject({ ok: false });
+  });
+});

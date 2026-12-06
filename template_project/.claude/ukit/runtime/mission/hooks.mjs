@@ -18,7 +18,7 @@ import { readActive, ensureMission, missionDir, withMissionLock, reservedSafe } 
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
-import { dispatchStart, dispatchEnd } from './goal.mjs';
+import { dispatchStart, dispatchEnd, resolveSubagentCap } from './goal.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
@@ -100,9 +100,31 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
 const DISPATCH_TOOLS = new Set(['Agent', 'Task']);
 
 // V5-02: an agent dispatch activates (or joins) the session's main-task goal; its result/notification ends it.
+const TIER_RANK = { lite: 1, code: 2, smart: 3 };
+
+// V5-05: lane for ONE assignment, from the existing router + contract map (no new classifier). Fail-open: null.
+async function assignmentLane(projectRoot, text, requestedModel, config) {
+  try {
+    if (!text) return null;
+    const { routeTask } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-task.mjs')).href);
+    const { resolveModelTier } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'execution-contracts.mjs')).href);
+    const { classifyModelTier } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'tier-lane.mjs')).href);
+    const cache = { read: () => null, write: () => false };
+    const r = await routeTask({ rootDir: projectRoot, promptText: text.slice(0, 1500) }, { deadlineMs: 1200, cache });
+    const mode = r?.routeSummary?.executionMode;
+    const { tier, effort } = resolveModelTier({ executionMode: mode, riskFloor: r?.routeSummary?.riskFloor });
+    if (!mode || !tier) return null;
+    return { lane: mode, tier, effort, requestedTier: classifyModelTier(requestedModel, config) };
+  } catch { return null; }
+}
+
+// V5-02/04/05: an agent dispatch activates (or joins) the session's main-task goal, is counted against the
+// concurrent-subagent cap, and records its own lane. Returns {ok, ..., verdict?} where verdict is a PreToolUse
+// {deny reason | advisory} the hook may emit; a result/notification ends the dispatch.
 export async function dispatchStep({ projectRoot, payload, config } = {}) {
   try {
-    if (!missionEnabled(config ?? readConfig(projectRoot)) || !DISPATCH_TOOLS.has(payload?.tool_name)) return { ok: true, skipped: true };
+    const cfg = config ?? readConfig(projectRoot);
+    if (!missionEnabled(cfg) || !DISPATCH_TOOLS.has(payload?.tool_name)) return { ok: true, skipped: true };
     const input = payload.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
     const sessionKey = sessionKeyOf(payload);
     const missionId = existingMissionId(projectRoot, sessionKey) || ensureMission({ projectRoot, sessionKey })?.missionId;
@@ -110,9 +132,21 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
     const toolUseId = payload.tool_use_id || payload.toolUseId || '';
     const engine = ['omp', 'codex'].includes(payload.ukit_harness) ? payload.ukit_harness : 'claude';
     if (payload.hook_event_name === 'PostToolUse') {
-      return toolUseId ? await dispatchEnd({ projectRoot, missionId, toolUseId, sessionKey, status: 'completed' }) : { ok: false };
+      const r = payload.tool_response ?? payload.tool_result;
+      const observedModel = typeof r?.model === 'string' ? r.model : (typeof r?.usage?.model === 'string' ? r.usage.model : '');
+      return toolUseId ? await dispatchEnd({ projectRoot, missionId, toolUseId, sessionKey, status: 'completed', observedModel }) : { ok: false };
     }
-    return await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId, description: input.description || input.prompt || '', subagentType: input.subagent_type || input.agent || '', model: input.model || '', background: input.run_in_background === true });
+    const description = input.description || input.prompt || '';
+    const model = input.model || '';
+    const l = await assignmentLane(projectRoot, `${input.description || ''}\n${input.prompt || ''}`.trim(), model, cfg);
+    const cap = resolveSubagentCap(cfg);
+    const res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId, description, subagentType: input.subagent_type || input.agent || '', model, background: input.run_in_background === true, cap, lane: l?.lane, effort: l?.effort, requestedTier: l?.requestedTier });
+    if (res?.overCap) {
+      res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `${res.cap} subagents already running for this task; wait for one to finish or run it inline.` };
+    } else if (l && l.requestedTier && l.tier === 'smart' && TIER_RANK[l.requestedTier] < TIER_RANK.smart) {
+      res.verdict = { additionalContext: `[lane] this assignment routes to ${l.lane} (${l.tier} tier, effort ${l.effort}) but the subagent model is ${l.requestedTier} tier; use a smart-tier agent (e.g. code-reviewer) for the verdict.` };
+    }
+    return res;
   } catch { return { ok: false }; }
 }
 

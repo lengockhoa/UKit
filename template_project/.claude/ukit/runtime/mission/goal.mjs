@@ -2,6 +2,9 @@
 // Canonical record = mission events.jsonl (kinds goal.activate / goal.close / dispatch / dispatch.end); nothing else is authoritative.
 //   dispatchStart({projectRoot, missionId, sessionKey, engine, toolUseId, description, subagentType, model, background, now?})
 //       -> {ok, goalId, activated, jobStarted?}   check-and-activate runs under the mission lock, so parallel dispatches share one goal.
+//       cap (V5-04): when `cap` is given and the goal already has >= cap running dispatches (a running dispatch older than
+//       STALE_RUNNING_MS is not counted), the new one is still recorded but the result carries {overCap:true, running, cap}.
+//       lane/effort/requestedTier (V5-05) are stored on the dispatch event as given.
 //   dispatchEnd({projectRoot, missionId, toolUseId, status, sessionKey?, source?, force?})  status: completed|failed|killed
 //       a foreground PostToolUse ends the dispatch; a background launch ack (PostToolUse) does not -- only a task-notification
 //       (force:true) does, and it also ends the matching plan job.
@@ -16,6 +19,17 @@ import { redactText } from './redact.mjs';
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const GOAL_KINDS = /^(goal\.activate|goal\.close|dispatch|dispatch\.end)$/;
 const OUTCOME = { completed: 'success', failed: 'failure', killed: 'cancelled' };
+export const MAX_SUBAGENTS = 8;
+export const STALE_RUNNING_MS = 6 * 3600 * 1000;
+/** orchestration.maxConcurrentSubagents clamped to 1..8 (default 8); handoff.maxParallelAgents never exceeds it. */
+export function resolveSubagentCap(config = null) {
+  const n = Math.floor(Number(config?.orchestration?.maxConcurrentSubagents));
+  return Number.isFinite(n) ? Math.min(MAX_SUBAGENTS, Math.max(1, n)) : MAX_SUBAGENTS;
+}
+export function resolveParallelDefault(config = null) {
+  const n = Math.floor(Number(config?.handoff?.maxParallelAgents));
+  return Math.min(resolveSubagentCap(config), Number.isFinite(n) && n >= 1 ? n : 2);
+}
 const jobIdOf = (toolUseId) => `dispatch-${clean(toolUseId, 60)}`;
 
 function fold(events, sessionKey) {
@@ -48,7 +62,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, effort = null, requestedTier = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
@@ -64,13 +78,23 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
         if (!ev.ok) return { ok: false, reason: ev.reason };
         goal = { goalId, promptId }; activated = !ev.duplicate;
       }
-      await appendEvent(projectRoot, missionId, { kind: 'dispatch', dedupeKey: `dispatch:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background) } }, { locked: true });
+      const known = fold(events, sessionKey).dispatches;
+      const replay = known.some((x) => x.toolUseId === tid);
+      const running = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS).length;
+      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}) };
+      await appendEvent(projectRoot, missionId, { kind: 'dispatch', dedupeKey: `dispatch:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } }, { locked: true });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
+      if (Number.isFinite(cap) && !replay && running >= cap) {
+        // The call is denied and never runs: record it, but close it at once so it holds no slot.
+        Object.assign(out, { overCap: true, running, cap });
+        await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: 'over-cap' } }, { locked: true });
+      }
       return out;
     });
     if (!r.ok || !out) return { ok: false, reason: r.reason || 'lock' };
     // startJob only sees STOP through an existing plan; check the journal directly so a plan-less mission also refuses.
-    if (background && standingOwnerStop(listPrompts(projectRoot, missionId))) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
+    if (out.overCap) { out.jobStarted = false; out.jobReason = 'over-cap'; }
+    else if (background && standingOwnerStop(listPrompts(projectRoot, missionId))) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
     else if (background) {
       const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(description, 80), owner: out.goalId });
       out.jobStarted = Boolean(j?.ok); if (!j?.ok) out.jobReason = j?.reason;
@@ -79,7 +103,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
   } catch { return { ok: false, reason: 'error' }; }
 }
 
-export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false } = {}) {
+export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, observedModel = '' } = {}) {
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
@@ -87,7 +111,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     const disp = evs.find((e) => e.kind === 'dispatch');
     if (!disp) return { ok: false, reason: 'unknown-dispatch' };
     if (disp.data.background && !force) return { ok: true, skipped: 'background-launch-ack' };
-    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status } });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null } : {}) } });
     if (disp.data.background) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: OUTCOME[status], ref: tid });
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
