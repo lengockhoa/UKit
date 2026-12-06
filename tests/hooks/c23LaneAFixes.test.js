@@ -138,6 +138,7 @@ describe('BUG-C23-07: advisory-hook error paths announce instead of silent exit'
       path.join(TEMPLATE_INDEX, 'route-catalog.mjs'),
       path.join(indexDir, 'route-catalog.mjs'),
     );
+    fs.copyFileSync(path.join(TEMPLATE_INDEX, 'lane-signals.mjs'), path.join(indexDir, 'lane-signals.mjs'));
     fs.mkdirSync(path.join(projectRoot, '.claude', 'skills', 'code-review'), { recursive: true });
     fs.writeFileSync(
       path.join(projectRoot, '.claude', 'skills', 'code-review', 'SKILL.md'),
@@ -243,6 +244,7 @@ describe('BUG-C23-15: route-audit lock saturation stages entries, never drops th
       }, null, 2)}\n`,
     );
     fs.copyFileSync(ROUTE_CATALOG, path.join(ukitDir, 'index', 'route-catalog.mjs'));
+    fs.copyFileSync(path.join(path.dirname(ROUTE_CATALOG), 'lane-signals.mjs'), path.join(ukitDir, 'index', 'lane-signals.mjs'));
     fs.mkdirSync(path.join(projectRoot, '.claude', 'skills', 'code-review'), { recursive: true });
     fs.writeFileSync(
       path.join(projectRoot, '.claude', 'skills', 'code-review', 'SKILL.md'),

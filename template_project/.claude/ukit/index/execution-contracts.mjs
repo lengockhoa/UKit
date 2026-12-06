@@ -153,3 +153,32 @@ export function buildConfigContracts() {
     Object.entries(EXECUTION_CONTRACTS).map(([mode, contract]) => [mode, stripContractForConfig(contract)])
   );
 }
+
+// v4 M1: version of the canonical ExecutionPlan (the execution contract after task semantics).
+export const EXECUTION_PLAN_VERSION = 1;
+
+// Required evidence is DERIVED from the plan + route summary, never stored separately.
+// Logic moved verbatim from execution-ledger.mjs requiredEvidence().
+export function planRequiredEvidence(plan, routeSummary = {}) {
+  routeSummary = routeSummary || {};
+  const contractEvidence = plan?.completionEvidence;
+  const required = Array.isArray(contractEvidence) && contractEvidence.length > 0
+    ? [...contractEvidence]
+    : [...(routeSummary.completionState?.missingEvidence || [])];
+  const contract = plan;
+  const operationOnly = contract?.taskKind === 'OPERATIONAL'
+    || (contract?.taskKind === 'CONFIGURATION' && contract.configurationScope === 'external');
+  // High riskEscalation re-verifies at Stop; stage 'shadow' is advisory-only; a
+  // missing/malformed stage fails closed (enforcing).
+  if (routeSummary.riskEscalation?.level === 'high' && routeSummary.riskEscalation?.stage !== 'shadow') {
+    required.push(operationOnly ? 'operation-verification' : 'verification-evidence');
+  }
+  // Verification-map recipe evidenceRequired[] joins verbatim; a `|` token is an anyOf list.
+  const recipeRequired = routeSummary.verificationRecipe?.evidenceRequired;
+  if (Array.isArray(recipeRequired)) {
+    for (const item of recipeRequired) {
+      if (typeof item === 'string' && item.trim()) required.push(item.trim());
+    }
+  }
+  return [...new Set(required)];
+}

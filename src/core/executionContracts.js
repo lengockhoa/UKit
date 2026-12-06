@@ -22,4 +22,6 @@ export {
   stripContractForConfig,
   buildExecutionContract,
   buildConfigContracts,
+  EXECUTION_PLAN_VERSION,
+  planRequiredEvidence,
 } from '../../template_project/.claude/ukit/index/execution-contracts.mjs';

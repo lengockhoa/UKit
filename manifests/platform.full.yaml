@@ -1714,6 +1714,7 @@ items:
     sourceTemplate: .claude/hooks/skill-router.sh
     targetPath: .claude/hooks/skill-router.sh
     requires:
+      - ukit-index-lane-signals-script
       - ukit-index-route-catalog-script
       - ukit-runtime-scripts
       - ukit-index-route-resolver-script
@@ -2318,6 +2319,16 @@ items:
     packs:
       - core
 
+  - id: ukit-index-lane-signals-script
+    type: config
+    sourceTemplate: .claude/ukit/index/lane-signals.mjs
+    targetPath: .claude/ukit/index/lane-signals.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-route-resolver-script
     type: config
     sourceTemplate: .claude/ukit/index/route-resolver.mjs
@@ -2494,6 +2505,7 @@ items:
     sourceTemplate: .claude/ukit/index/route-task.mjs
     targetPath: .claude/ukit/index/route-task.mjs
     requires:
+      - ukit-index-lane-signals-script
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
       - ukit-index-route-catalog-script

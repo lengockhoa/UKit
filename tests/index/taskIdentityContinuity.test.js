@@ -26,6 +26,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'src', 'a.js'), 'export const a = 1;\n');
   fs.copyFileSync(CATALOG, path.join(tmp, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+  fs.copyFileSync(path.join(path.dirname(CATALOG), 'lane-signals.mjs'), path.join(tmp, '.claude', 'ukit', 'index', 'lane-signals.mjs'));
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 

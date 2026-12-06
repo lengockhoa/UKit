@@ -19,6 +19,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(root, '.claude/skills/debugging-toolkit/SKILL.md'), '# d\n');
   fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
   fs.copyFileSync(CATALOG, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+  fs.copyFileSync(path.join(path.dirname(CATALOG), 'lane-signals.mjs'), path.join(root, '.claude/ukit/index/lane-signals.mjs'));
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 

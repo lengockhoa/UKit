@@ -114,6 +114,7 @@ async function seedAllCatalogSkills() {
 async function seedHookProject() {
   await writeFixtureFile('package.json', JSON.stringify({ name: 'fixture', version: '0.0.0' }));
   await copyMirrorFile('.claude/ukit/index/route-catalog.mjs');
+  await copyMirrorFile('.claude/ukit/index/lane-signals.mjs');
   await copyMirrorFile('.claude/ukit/index/route-resolver.mjs');
   // M1: the execution-contract table is a static sibling import of the resolver.
   await copyMirrorFile('.claude/ukit/index/execution-contracts.mjs');

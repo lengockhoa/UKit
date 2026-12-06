@@ -28,6 +28,13 @@ import {
   eligible as memoryRecordEligible,
   resolveProjectIdentityMirror,
 } from './memory-policy.mjs';
+// Optional: a runtime-only tree (no index/) keeps working on the stored evidence list.
+let planRequiredEvidence = null;
+try {
+  ({ planRequiredEvidence } = await import('../index/execution-contracts.mjs'));
+} catch {
+  planRequiredEvidence = null;
+}
 import { resolveRecordFreshness } from './memory-freshness.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
 import { recallForHook, renderMarkdownDoc } from './memory-recall.mjs';
@@ -134,6 +141,15 @@ async function buildResumableRunLines(projectRoot, state, config) {
     return [];
   }
 }
+// v4 M1: derive from the plan when stamped; pre-M1 states fall back to the stored list.
+function stateMissingEvidence(state) {
+  const summary = state?.routeSummary;
+  if (summary?.executionContract?.planVersion && typeof planRequiredEvidence === 'function') {
+    return unique(planRequiredEvidence(summary.executionContract, summary));
+  }
+  return unique(summary?.completionState?.missingEvidence ?? []);
+}
+
 export const HOST_CONTEXT_CAP = 10000;
 export const PRECOMPACT_OUTPUT_CAP = 4000;
 export const RESCUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -821,7 +837,7 @@ function buildApproachSelectorLines(state = {}) {
       lines.push('- Current approach: ' + approachSegments.join(' | '));
     }
 
-    const missingEvidence = unique(state?.routeSummary?.completionState?.missingEvidence ?? []);
+    const missingEvidence = stateMissingEvidence(state);
     if (missingEvidence.length > 0) {
       const completionRule = approachSelector.completionRule
         || state?.routeSummary?.executionContract?.completionRule
@@ -882,7 +898,7 @@ function deriveContinuationState(state = {}) {
   }
 
   const nextActionType = deriveNextActionType(state);
-  const missingEvidence = unique(state?.routeSummary?.completionState?.missingEvidence ?? []);
+  const missingEvidence = stateMissingEvidence(state);
   const reasons = [];
 
   if (nextActionType === 'pull-indexed-context') {

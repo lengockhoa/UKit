@@ -234,6 +234,22 @@ setTimeout(() => {
 }, HOOK_DEADLINE_MS).unref();
 
 (async () => {
+// Lane cues have one source (.claude/ukit/index/lane-signals.mjs), loaded once; the cue functions are
+// used synchronously below. A missing/unloadable runtime degrades to exit 0 with no routing output.
+let foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue;
+try {
+  // Beside this hook first (same tree as route-task/index-core), then the project's installed tree.
+  const laneSignalsCandidates = [
+    process.env.HOOK_DIR && path.resolve(process.env.HOOK_DIR, '..', 'ukit', 'index', 'lane-signals.mjs'),
+    path.join(process.env.PROJECT_ROOT || process.cwd(), '.claude', 'ukit', 'index', 'lane-signals.mjs'),
+  ].filter(Boolean);
+  const laneSignalsPath = laneSignalsCandidates.find((candidate) => fs.existsSync(candidate)) || laneSignalsCandidates[0];
+  ({ foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue } =
+    await import(pathToFileURL(laneSignalsPath).href));
+  if (typeof hasReleaseOrderCue !== 'function') throw new Error('lane-signals incomplete');
+} catch {
+  process.exit(0);
+}
 // BEGIN GENERATED SEMANTIC ENGINE sha256=c75ad63540825f83a0b87d35aa14cd05c536b950b6b97aef8f9a3fe3767f59cf
 // Canonical task semantics; intent never grants authorization or proves completion.
 const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:02b15877348961e92a6d682beeb94b0dde7e116fb2b2ba9b5c419147772732f8';
@@ -3082,63 +3098,6 @@ function applyTaskSemantics(contract, semantic) {
       line: line || 'task=unknown',
     };
   }
-
-  // <lane-signals:begin> Folded-text lane cues shared by deriveExecutionScores/deriveExecutionMode.
-    // Three copies (taskRouting.js, route-task.mjs, skill-router.sh) — keep this block identical.
-    function foldLaneText(text) {
-      return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
-    }
-
-    // A mechanical edit names its own change: a typo/punctuation fix, "from <n> to <m>" constant bump or
-    // a flag flip. A bare "fix" verb on such a request is not a failure signal.
-    function hasMechanicalEditCue(text) {
-      const f = foldLaneText(text);
-      return /\b(?:typos?|misspell\w*|spelling|chinh\s+ta)\b/.test(f)
-        || /\b(?:from|tu)\s+(?:\d[\w.%]*|"[^"\n]*"|'[^'\n]*')\s+(?:to|len|thanh|xuong|sang)\s+(?:\d[\w.%]*|"[^"\n]*"|'[^'\n]*')/.test(f)
-        || (/\b(?:flip|toggle|turn\s+(?:on|off)|bat|tat)\b/.test(f) && /\b(?:flag|switch|option|toggle)\b/.test(f))
-        || /\b(?:flag|option|setting)\b[^.\n]{0,30}\b(?:to|thanh)\s+(?:true|false)\b/.test(f)
-        || /\b(?:them|xoa|bo|add|remove|drop)\s+(?:a\s+|the\s+)?(?:dau\s+(?:cham|phay|hai\s+cham|ngoac)|period|comma|colon|semicolon|trailing\s+(?:comma|space|period))\b/.test(f);
-    }
-
-    // The cause is not known yet: a why-question, intermittent/hanging/leaking symptoms, an explicit ask to investigate.
-    function hasUnknownCauseCue(text) {
-      const f = foldLaneText(text);
-      return /\b(?:why|tai\s+sao|vi\s+sao|nguyen\s+nhan|root\s+cause|investigat\w*|dieu\s+tra|tim\s+(?:ra|hieu)|figure\s+out|work\s+out|find\s+out|diagnos\w*|leak(?:s|ing|ed)?|ro\s+ri|hangs|hanging|hung|freez\w*|stall\w*|deadlock\w*|treo|intermittent\w*|sporadic\w*|flaky|thinh\s+thoang|chap\s+chon|only\s+on\s+ci|on\s+ci\s+but|tren\s+ci\s+nhung|passes?\s+(?:locally|on\s+my)|chua\s+ro)\b/.test(f);
-    }
-
-    function hasFailureSymptomCue(text) {
-      const f = foldLaneText(text);
-      return /\b(?:fail\w*|crash\w*|hangs?|hung|treo|leak(?:s|ing|ed)?|ro\s+ri|stall\w*|freez\w*|slow|cham|errors?|loi|exception|flaky|intermittent\w*|thinh\s+thoang|climb\w*|grow\w*|tang\s+dan|timeouts?|khong\s+(?:chay|hoat\s+dong))\b/.test(f);
-    }
-
-    // Analysis-first: what would a change touch / which callers break / upgrade plan / enumerate users before removal.
-    function hasImpactAnalysisCue(text) {
-      const f = foldLaneText(text);
-      const hypo = /\b(?:if|when|once|before|neu|khi|truoc\s+khi)\b[^.?\n]{0,60}\b(?:renam\w*|drop\w*|remov\w*|delet\w*|deprecat\w*|upgrad\w*|migrat\w*|replac\w*|chang\w*|bump\w*|swap\w*|split|merge|move|doi|bo|xoa|nang|thay|chuyen|tach|gop)\b/.test(f);
-      const plan = /\b(?:upgrade|migration|migrate|nang\s+cap)\b/.test(f) && /\b(?:plan|map|list|check|break|affected|ke\s+hoach|kiem\s+tra|liet\s+ke|anh\s+huong)\b/.test(f);
-      const effect = /\b(?:break|breaks|affect\w*|impact\w*|ripple|downstream|touch)\b/.test(f);
-      return /\bwhat\s+(?:else\s+)?(?:would|will|could|might|may)\s+(?:that|it|this|they)\s+(?:touch|affect|break|impact|change|hit)\b/.test(f)
-        || /\bwhat\s+(?:could|would|might|may|will)\s+break\b/.test(f)
-        || (effect && /\b(?:which|what|who|list|map|enumerate|identify)\b/.test(f) && (hypo || plan))
-        || /\b(?:neu|khi)\b[^.?\n]{0,60}\banh\s+huong\b/.test(f)
-        || /\bnang\s+(?:cap\s+)?[^.?\n]{1,40}?\s+(?:len|toi|sang)\s+[^.?\n]*\b(?:kiem\s+tra|anh\s+huong|break)\b/.test(f)
-        || (/\b(?:liet\s+ke|list|enumerate|find\s+all|show\s+all)\b[^.?\n]{0,60}\b(?:cho|noi|usages?|uses|users?|callers?|call\s*sites?|references?|consumers?|dependents?)\b/.test(f)
-          && /\b(?:truoc\s+khi|before)\b[^.?\n]*\b(?:drop|remove|delete|deprecat\w*|rename|bo|xoa|doi\s+ten)\b/.test(f))
-        || /\bmap\s+out\b[^.?\n]*\b(?:tables?|services?|modules?|dependenc\w+|involved|touch\w*|depend\w*)\b/.test(f)
-        || /\b(?:renam\w*|doi\s+ten)\b[^.?\n]*\b(?:everywhere|across\s+the\s+(?:repo|codebase)|khap\s+noi)\b/.test(f);
-    }
-
-    // Release / ship chain: publish, cut a release, push a tag, or verify before shipping.
-    function hasReleaseOrderCue(text) {
-      const f = foldLaneText(text);
-      return /\bnpm\s+publish\b|\bpublish\b[^.\n]{0,30}\b(?:npm|registry)\b|\b(?:phat\s+hanh|xuat\s+ban)\b/.test(f)
-        || /\b(?:cut|tag|prepare|make|tao|chuan\s+bi)\s+(?:the\s+|a\s+|new\s+|1\s+)?(?:release|ban\s+phat\s+hanh)\b/.test(f)
-        || /\bpush\s+(?:the\s+)?tags?\b|\bgit\s+tag\b|\bship\s+it\b/.test(f)
-        || /\b(?:then|and\s+then|roi|sau\s+do)\s+(?:ship|release|publish|deploy)\b/.test(f)
-        || (/\b(?:truoc\s+khi|before)\s+(?:we\s+|i\s+)?(?:ship|release|publish|merge|deploy|len\s+prod\w*|dua\s+len)\b/.test(f)
-          && /\b(?:verify|verification|kiem\s+tra|check|test|tests|review|audit|soat|validate|run|chay)\b/.test(f));
-    }
-    // <lane-signals:end>
 
     function deriveExecutionScores({
       promptText = '',

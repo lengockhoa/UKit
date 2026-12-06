@@ -159,6 +159,7 @@ describe('conditional release native receipt lifecycle', () => {
       fs.writeFileSync(path.join(root, '.claude/skills/debugging-toolkit/SKILL.md'), '# debugging');
       fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
       fs.copyFileSync(catalog, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+      fs.copyFileSync(path.join(path.dirname(catalog), 'lane-signals.mjs'), path.join(root, '.claude/ukit/index/lane-signals.mjs'));
       fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
       const r = spawnSync(hook, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: 'conditional', prompt }), encoding: 'utf8' });
       expect(r.status).toBe(0);
@@ -187,6 +188,7 @@ describe('conditional release native receipt lifecycle', () => {
     try {
       fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
       fs.copyFileSync(catalog, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+      fs.copyFileSync(path.join(path.dirname(catalog), 'lane-signals.mjs'), path.join(root, '.claude/ukit/index/lane-signals.mjs'));
       fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
       const conditionalPrompt = 'Verify the release pipeline end to end. If the full verifier passes, publish to npm.';
       const routed = spawnSync(hook, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root },
@@ -209,6 +211,7 @@ describe('conditional release native receipt lifecycle', () => {
     try {
       fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
       fs.copyFileSync(catalog, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+      fs.copyFileSync(path.join(path.dirname(catalog), 'lane-signals.mjs'), path.join(root, '.claude/ukit/index/lane-signals.mjs'));
       fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
       const route = (text) => {
         const result = spawnSync(hook, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root },

@@ -27,6 +27,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(tmp, '.claude', 'ukit', 'index'), { recursive: true });
   fs.mkdirSync(path.join(tmp, '.claude', 'skills'), { recursive: true });
   fs.copyFileSync(CATALOG, path.join(tmp, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+  fs.copyFileSync(path.join(path.dirname(CATALOG), 'lane-signals.mjs'), path.join(tmp, '.claude', 'ukit', 'index', 'lane-signals.mjs'));
   fs.cpSync(path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime'), path.join(tmp, '.claude', 'ukit', 'runtime'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: '@x/pkg', version: '1.0.1' }));
   g('init', '-q', '-b', 'main'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 'n');
@@ -48,8 +49,10 @@ const remoteLine = (sha = head()) => `${sha}\trefs/heads/main\n`;
 
 const SHA = 'a'.repeat(40);
 const published = (sha = SHA) => `npm notice shasum:       ${sha}\n+ @x/pkg@1.0.1`;
-async function deliver({ view = '1.0.1\n', publishExit = 0, lsRemote = remoteLine(), status = '', sha = SHA, registrySha = SHA } = {}) {
+async function deliver({ view = '1.0.1\n', publishExit = 0, lsRemote = remoteLine(), status = '', sha = SHA, registrySha = SHA, verify = true } = {}) {
   await edit();
+  // v4 M1: a code-editing (local-build) release also owes verification of the change itself.
+  if (verify) await bash('npx vitest run tests/a.test.js', 'Tests  1 passed (1)\n', 0);
   await bash('git add -A && git commit -qm x', '', 0);
   await bash('git push origin main', '', 0);
   await bash('npm publish', sha ? published(sha) : '+ @x/pkg@1.0.1', publishExit);
@@ -99,6 +102,12 @@ describe('release completion evidence', () => {
       expect(r).toMatchObject({ continue: false, complete: true });
       expect(r.missingEvidence).toEqual([]);
     }
+  });
+  it('v4 M1: full publication proof without verifying the code change stays incomplete (verification-evidence only)', async () => {
+    await deliver({ verify: false });
+    const r = await gate();
+    expect(r.complete).not.toBe(true);
+    expect(r.missingEvidence).toEqual(['verification-evidence']);
   });
   it('R02: BLOCK first, then later native receipts flip the next Stop evaluation to PASS', async () => {
     await edit();

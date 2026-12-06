@@ -185,6 +185,10 @@ beforeEach(async () => {
     ROUTE_CATALOG_TEMPLATE,
     path.join(tmpDir, '.claude', 'ukit', 'index', 'route-catalog.mjs'),
   );
+  await fs.copyFile(
+    path.join(path.dirname(ROUTE_CATALOG_TEMPLATE), 'lane-signals.mjs'),
+    path.join(tmpDir, '.claude', 'ukit', 'index', 'lane-signals.mjs'),
+  );
   // 3.5.1: the previous-context lane ranks through the shared recall engine and its
   // policy/flag siblings in the installed runtime dir — ship them exactly like installs do.
   const runtimeDir = path.join(tmpDir, '.claude', 'ukit', 'runtime');

@@ -91,6 +91,7 @@ beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-peer-delivery-'));
   await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', 'index'), { recursive: true });
   await fs.copyFile(ROUTE_CATALOG_TEMPLATE, path.join(tmpDir, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+  await fs.copyFile(path.join(path.dirname(ROUTE_CATALOG_TEMPLATE), 'lane-signals.mjs'), path.join(tmpDir, '.claude', 'ukit', 'index', 'lane-signals.mjs'));
   transcriptPath = path.join(tmpDir, 'transcript.jsonl');
   statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
 });

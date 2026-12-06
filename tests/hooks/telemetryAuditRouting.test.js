@@ -27,6 +27,7 @@ function run(prompt, { prior = false, lastAssistant = '', between = '' } = {}) {
     fs.cpSync(RUNTIME, path.join(root, '.claude/ukit/runtime'), { recursive: true });
     fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
     fs.copyFileSync(path.join(ROOT, 'template_project/.claude/ukit/index/route-catalog.mjs'), path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+    fs.copyFileSync(path.join(ROOT, 'template_project/.claude/ukit/index/lane-signals.mjs'), path.join(root, '.claude/ukit/index/lane-signals.mjs'));
     const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
     // `lastAssistant`: what the agent said last, as the host records it in the session transcript.
     const transcript = path.join(root, 'transcript.jsonl');

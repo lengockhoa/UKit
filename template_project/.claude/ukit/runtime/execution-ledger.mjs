@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { ordersPublication, publicationScope, analyzeTaskIntent, applyTaskSemantics } from '../index/publication-intent.mjs';
+import { planRequiredEvidence } from '../index/execution-contracts.mjs';
 
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -4171,35 +4172,7 @@ function explicitBroadVerificationRequested(state = {}) {
 }
 
 function requiredEvidence(state = {}) {
-  const routeSummary = state?.routeSummary || {};
-  const contractEvidence = routeSummary.executionContract?.completionEvidence;
-  const required = Array.isArray(contractEvidence) && contractEvidence.length > 0
-    ? [...contractEvidence]
-    : [...(routeSummary.completionState?.missingEvidence || [])];
-  const contract = routeSummary.executionContract;
-  const operationOnly = contract?.taskKind === 'OPERATIONAL'
-    || (contract?.taskKind === 'CONFIGURATION' && contract.configurationScope === 'external');
-  // FR-006 (M01.4' tail): a route persisted with a high riskEscalation must re-verify at
-  // Stop even when its own contract only demands write evidence. The route state is the
-  // carrier — no config read here; absent/malformed/non-high fields are a no-op.
-  // C48 FR-004: a record stamped `stage: 'shadow'` is advisory-only and does not demand
-  // verification-evidence; a missing or malformed stage fails closed (enforcing) so
-  // pre-C48 persisted records keep re-verifying until re-stamped.
-  if (routeSummary.riskEscalation?.level === 'high' && routeSummary.riskEscalation?.stage !== 'shadow') {
-    required.push(operationOnly ? 'operation-verification' : 'verification-evidence');
-  }
-  // TASK-C85-014 (BL-014): a resolved verification-map recipe rides the route
-  // summary (stamped by the route's recipe consult). Its
-  // evidenceRequired[] classes join the required set verbatim — a `|` token
-  // is an anyOf list satisfied by ANY alternative receipt class. Absent or
-  // malformed recipe data adds nothing: the gate stays exactly as before.
-  const recipeRequired = routeSummary.verificationRecipe?.evidenceRequired;
-  if (Array.isArray(recipeRequired)) {
-    for (const item of recipeRequired) {
-      if (typeof item === 'string' && item.trim()) required.push(item.trim());
-    }
-  }
-  return [...new Set(required)];
+  return planRequiredEvidence(state?.routeSummary?.executionContract, state?.routeSummary);
 }
 
 function hardExpectedSourceFiles(routeSummary = {}) {

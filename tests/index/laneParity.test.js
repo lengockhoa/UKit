@@ -1,7 +1,7 @@
 // Parity: the execution-lane ladder lives in three copies — src/index/taskRouting.js (canonical),
 // template_project/.claude/ukit/index/route-task.mjs and the node heredoc inside
 // template_project/.claude/hooks/skill-router.sh (live: the hook executes it on every prompt).
-// Lane outputs must not diverge on the dev corpus, and the shared lane-signal block must stay identical.
+// Lane outputs must not diverge on the dev corpus, and the shared lane-signal block lives only in lane-signals.mjs.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -18,22 +18,6 @@ const MIRROR = 'template_project/.claude/ukit/index/route-task.mjs';
 const SRC = 'src/index/taskRouting.js';
 
 const read = (f) => fs.readFileSync(path.resolve(f), 'utf8');
-const norm = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
-const laneBlock = (f) => {
-  const t = read(f);
-  const a = t.indexOf('// <lane-signals:begin>');
-  const b = t.indexOf('// <lane-signals:end>');
-  expect(a, f).toBeGreaterThan(-1);
-  expect(b, f).toBeGreaterThan(a);
-  return norm(t.slice(a, b));
-};
-function extractFn(text, name) {
-  const m = new RegExp(`^( *)function ${name}\\(`, 'm').exec(text);
-  if (!m) throw new Error(`missing ${name}`);
-  const end = text.indexOf(`\n${m[1]}}\n`, m.index);
-  return text.slice(m.index, end + m[1].length + 2);
-}
-
 let tmpDir;
 beforeAll(async () => {
   tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ukit-lane-parity-'));
@@ -48,9 +32,22 @@ beforeAll(async () => {
 afterAll(async () => { await fsp.rm(tmpDir, { recursive: true, force: true }); });
 
 describe('execution-lane parity', () => {
-  it('the lane-signal block is identical in all three copies', () => {
-    expect(laneBlock(MIRROR)).toBe(laneBlock(SRC));
-    expect(laneBlock(HOOK)).toBe(laneBlock(SRC));
+  it('lane-signals.mjs is the single source of the lane cues', () => {
+    const MODULE = 'template_project/.claude/ukit/index/lane-signals.mjs';
+    const names = ['foldLaneText', 'hasMechanicalEditCue', 'hasUnknownCauseCue', 'hasFailureSymptomCue', 'hasImpactAnalysisCue', 'hasReleaseOrderCue'];
+    const mod = read(MODULE);
+    expect(mod).not.toMatch(/^\s*import\s/m);
+    for (const n of names) expect(mod, n).toMatch(new RegExp(`export function ${n}\\(`));
+    for (const f of [SRC, MIRROR, HOOK]) {
+      const text = read(f);
+      expect(text, f).not.toContain('<lane-signals:begin>');
+      expect(text, f).not.toContain('<lane-signals:end>');
+      expect(text, f).toContain('lane-signals.mjs');
+      for (const n of names) expect(text, `${f} ${n}`).not.toMatch(new RegExp(`function ${n}\\(`));
+    }
+    expect(read(SRC)).toMatch(/import \{[^}]*hasReleaseOrderCue[^}]*\} from '[^']*lane-signals\.mjs'/);
+    expect(read(MIRROR)).toMatch(/import \{[^}]*hasReleaseOrderCue[^}]*\} from '\.\/lane-signals\.mjs'/);
+    expect(read(HOOK)).toMatch(/await import\(pathToFileURL\(laneSignalsPath\)/);
   });
 
   it('route-task.mjs matches src on every dev-corpus lane', async () => {

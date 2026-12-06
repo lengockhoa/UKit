@@ -117,6 +117,7 @@ describe('classifyAdvisorRequest copy parity', () => {
     await fs.writeFile(path.join(dir, '.claude', 'skills', 'delivery', 'SKILL.md'), '# delivery\n', 'utf8');
     await fs.mkdir(path.join(dir, '.claude', 'ukit', 'index'), { recursive: true });
     await fs.copyFile(ROUTE_CATALOG, path.join(dir, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+    await fs.copyFile(path.join(path.dirname(ROUTE_CATALOG), 'lane-signals.mjs'), path.join(dir, '.claude', 'ukit', 'index', 'lane-signals.mjs'));
     return dir;
   }
 
@@ -189,6 +190,7 @@ describe('advisor-plan force-include', () => {
     }
     await fs.mkdir(path.join(dir, '.claude', 'ukit', 'index'), { recursive: true });
     await fs.copyFile(ROUTE_CATALOG, path.join(dir, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+    await fs.copyFile(path.join(path.dirname(ROUTE_CATALOG), 'lane-signals.mjs'), path.join(dir, '.claude', 'ukit', 'index', 'lane-signals.mjs'));
     return dir;
   }
 

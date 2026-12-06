@@ -173,7 +173,7 @@ describe('hook path emission parity (case 6)', () => {
     const indexDir = path.join(root, '.claude', 'ukit', 'index');
     await fs.mkdir(path.join(indexDir, 'lib'), { recursive: true });
     await fs.mkdir(path.join(root, '.claude', 'skills'), { recursive: true });
-    for (const file of ['route-resolver.mjs', 'execution-contracts.mjs', 'publication-intent.mjs', 'session-history-extractor.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
+    for (const file of ['route-resolver.mjs', 'execution-contracts.mjs', 'lane-signals.mjs', 'publication-intent.mjs', 'session-history-extractor.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
       await fs.copyFile(path.join(MIRROR_INDEX_DIR, file), path.join(indexDir, file));
     }
     await fs.copyFile(
@@ -417,7 +417,7 @@ describe('small-feature fast path end-to-end (BL-010)', () => {
     const indexDir = path.join(hookRoot, '.claude', 'ukit', 'index');
     await fs.mkdir(path.join(indexDir, 'lib'), { recursive: true });
     await fs.mkdir(path.join(hookRoot, '.claude', 'skills'), { recursive: true });
-    for (const file of ['route-resolver.mjs', 'execution-contracts.mjs', 'publication-intent.mjs', 'session-history-extractor.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
+    for (const file of ['route-resolver.mjs', 'execution-contracts.mjs', 'lane-signals.mjs', 'publication-intent.mjs', 'session-history-extractor.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
       await fs.copyFile(path.join(MIRROR_INDEX_DIR, file), path.join(indexDir, file));
     }
     await fs.copyFile(

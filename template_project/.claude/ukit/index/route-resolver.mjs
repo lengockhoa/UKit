@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 export { classifyTaskSemantics, applyTaskSemantics, isVerificationOnlyRequest } from './publication-intent.mjs';
+import { classifyTaskSemantics, applyTaskSemantics } from './publication-intent.mjs';
 // route-resolver.mjs — shared route resolver (C84 TASK-004, BL-006).
 //
 // Installed mirror of src/index/routeResolver.js. One resolver computes the
@@ -22,7 +23,9 @@ import * as indexCore from './lib/index-core.mjs';
 import {
   EXECUTION_MODE_ORDER,
   ROUTE_EFFORTS,
+  EXECUTION_PLAN_VERSION,
   buildExecutionContract,
+  planRequiredEvidence,
   resolveModelTier,
 } from './execution-contracts.mjs';
 import { normalizeHistorySignals } from './session-history-extractor.mjs';
@@ -534,13 +537,23 @@ function unique(values) {
 
 // Completion contract for a lane. Informational routes carry no completion debt;
 // every contract lane returns the still-missing evidence classes plus a reason.
+// v4 M1: the one canonical ExecutionPlan = execution contract after task semantics, versioned.
+export function buildExecutionPlan({ executionMode = null, promptText = '', commandText, targetFile = null, ...rest } = {}) {
+  const semanticInput = { promptText, targetFile, ...rest };
+  if (commandText !== undefined) semanticInput.commandText = commandText;
+  return {
+    ...applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics(semanticInput)),
+    planVersion: EXECUTION_PLAN_VERSION,
+  };
+}
+
 export function buildCompletionState({ executionMode = null, verificationRecommendation = null, executionContract = null } = {}) {
   if (!executionMode || executionMode === 'informational') {
     return null;
   }
 
   const contract = executionContract || buildExecutionContract(executionMode);
-  const missingEvidence = [...(contract?.completionEvidence ?? [])];
+  const missingEvidence = planRequiredEvidence(contract);
   const requiresVerification = missingEvidence.includes('verification-evidence');
   if (
     requiresVerification

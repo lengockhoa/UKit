@@ -114,6 +114,7 @@ describe('skill-router state concurrency (atomic writes + locked audit merge)', 
     await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', 'index'), { recursive: true });
     await writeBaselineRouterState();
     await fs.copyFile(ROUTE_CATALOG, path.join(tmpDir, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+    await fs.copyFile(path.join(path.dirname(ROUTE_CATALOG), 'lane-signals.mjs'), path.join(tmpDir, '.claude', 'ukit', 'index', 'lane-signals.mjs'));
   }
 
   it('keeps every concurrent route audit entry and never leaves a torn state file', async () => {
