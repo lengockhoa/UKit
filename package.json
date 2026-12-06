@@ -48,6 +48,7 @@
     "!scripts/skill/audit-skill.mjs",
     "!scripts/release/progress-reporter.mjs",
     "!scripts/release/migration-e2e.mjs",
+    "!scripts/install/generate-v3-provenance.mjs",
     "!scripts/release/publish-guard-core.mjs",
     "!scripts/audit/c100/attribution-gap.mjs",
     "!scripts/audit/c100/implementer-attribution.mjs",

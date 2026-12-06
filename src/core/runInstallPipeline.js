@@ -28,6 +28,7 @@ import { refreshUserPlaybooks } from './userPlaybookRefresh.js';
 import { installNativePrebuild } from '../native/prebuilds.js';
 
 const OVERWRITE_STRATEGIES = new Set(['overwrite_with_backup', 'merge_env_overwrite_with_backup']);
+import { matchesPublishedV3Hash } from './v3Provenance.js';
 const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
@@ -286,9 +287,13 @@ export async function pruneObsoleteManagedPaths({
     if (!stat.isSymbolicLink()) {
       const recordedHash = typeof entry === 'object' ? entry?.h : undefined;
       let unmodified = false;
-      if (typeof recordedHash === 'string' && stat.isFile()) {
+      if (stat.isFile()) {
         try {
-          unmodified = sha256Hex(await fs.readFile(absolutePath)) === recordedHash;
+          const currentHash = sha256Hex(await fs.readFile(absolutePath));
+          // v3 recorded no hash: fall back to the shipped table of published v3 content hashes (exact path + bytes).
+          unmodified = typeof recordedHash === 'string'
+            ? currentHash === recordedHash
+            : matchesPublishedV3Hash(relativePath, currentHash);
         } catch { unmodified = false; }
       }
       if (!unmodified) {

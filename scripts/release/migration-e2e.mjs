@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PKG = '@ngockhoale/ukit';
 export const DEFAULT_VERSIONS = ['3.4.79', '3.9.0', '3.10.4'];
+const V3_TABLE = JSON.parse(fs.readFileSync(path.join(REPO, 'src', 'core', 'data', 'v3-published-hashes.json'), 'utf8')).files;
 const log = (m) => process.stderr.write(`[migration-e2e] ${m}\n`);
 
 function run(cmd, args, { cwd, env, input, timeout = 300000 } = {}) {
@@ -108,6 +109,12 @@ function addCustomizations(root, preInstall) {
     fs.appendFileSync(path.join(root, skill), mark);
     info.managedSkill = skill; info.applied.push('managed-skill-edit');
   } else info.skipped.push('managed-skill-edit (none found)');
+  // Owner-modified copy of a known published v3 file: provenance prune must keep it (bytes no longer match).
+  const legacy = files.find((p) => Object.hasOwn(V3_TABLE, p) && p !== skill && /\.(md|txt)$/.test(p));
+  if (legacy) {
+    fs.appendFileSync(path.join(root, legacy), '\nOWNER MODIFIED LEGACY COPY\n');
+    info.modifiedLegacy = legacy; info.applied.push('modified-legacy-file');
+  } else info.skipped.push('modified-legacy-file (cohort ships no provenance-known text file)');
   const userSkill = '.claude/skills/my-user-skill/SKILL.md';
   fs.mkdirSync(path.join(root, path.dirname(userSkill)), { recursive: true });
   fs.writeFileSync(path.join(root, userSkill), '---\nname: my-user-skill\ndescription: owner skill\n---\nOwner content.\n');
@@ -196,12 +203,20 @@ async function runCohort(version, ctx) {
   // Orphans: v3 managed paths absent from the new ownership record but still on disk in active discovery paths.
   const afterPaths = new Set((after?.files ?? []).map(entryPath).filter(Boolean));
   const ACTIVE = /^\.claude\/(hooks|skills|agents|commands)\//;
+  // Provenance cleanup: unmodified published v3 files (e.g. canvas-design fonts, root-cause-tracing) must be gone;
+  // the one owner-modified copy must still be there with its edit.
+  const knownLeft = beforePaths.filter((p) => Object.hasOwn(V3_TABLE, p) && p !== cust.modifiedLegacy && p !== cust.managedSkill && fs.existsSync(path.join(proj, p)));
+  A('known-published-v3-files-pruned', knownLeft.length === 0, knownLeft.slice(0, 20));
+  if (cust.modifiedLegacy) {
+    const mp = path.join(proj, cust.modifiedLegacy);
+    A('modified-legacy-file-kept', fs.existsSync(mp) && fs.readFileSync(mp, 'utf8').includes('OWNER MODIFIED LEGACY COPY'), cust.modifiedLegacy);
+  }
   const orphans = beforePaths.filter((p) => ACTIVE.test(p) && !afterPaths.has(p) && fs.existsSync(path.join(proj, p)) && p !== cust.managedSkill);
   // Owner-safety design (M5-S2): v3 recorded no content hash for these, so UKit cannot prove them unmodified and
   // keeps them, reporting each as "kept obsolete path". Anything else left behind (hashed, or silently kept) is a bug.
   const hadHash = new Set((before.files ?? []).filter((e) => typeof e === 'object' && typeof e.h === 'string').map((e) => e.p));
   const updateOut = res.steps.oldUpdate.full;
-  const unexplained = orphans.filter((p) => hadHash.has(p) || !updateOut.includes(`kept obsolete path ${p}`));
+  const unexplained = orphans.filter((p) => hadHash.has(p) || Object.hasOwn(V3_TABLE, p) && p !== cust.modifiedLegacy || !updateOut.includes(`kept obsolete path ${p}`));
   res.steps.keptUnhashedLegacyFiles = orphans.length - unexplained.length;
   A('no-unexplained-v3-orphans-in-active-paths', unexplained.length === 0, unexplained.slice(0, 20));
   const settingsRefs = JSON.stringify(settings.hooks ?? {}).match(/\.claude\/hooks\/[A-Za-z0-9._-]+/g) ?? [];
