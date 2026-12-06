@@ -11,7 +11,7 @@ If the user says "new task", re-route — do not treat the message as the next s
    hardening, tests, and wiring are deliberately skipped unless they are the
    discriminating evidence.
 3. Measure or observe against the criterion from step 1; capture the output
-   verbatim — observed evidence, never an estimate.
+   verbatim as the experiment output — observed evidence, never an estimate.
 4. Record the verdict — which side the evidence picked and why the runner-up
    lost; a fork decidable without building stops early with the verdict.
 5. Dispose or promote: mark the artifact throwaway (remove or quarantine it) or

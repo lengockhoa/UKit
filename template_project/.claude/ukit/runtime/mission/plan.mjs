@@ -37,7 +37,9 @@
 // No LLM call, no daemon: deadlines are evaluated when the state is read. A job whose deadline passed is reported as
 // timed out, never as still running.
 import crypto from 'node:crypto';
-import { appendEvent, readEventsOfKinds, readKeyedEvents, readActive } from './store.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
 import { redactText } from './redact.mjs';
@@ -195,8 +197,9 @@ function lastOwnerStop(projectRoot, missionId) {
   try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
 }
 
-export function foldPlan(events, { now = Date.now() } = {}) {
-  let st = null;
+// Raw (time-independent, serializable) fold step: applies events in seq order to `st` (null = no plan yet) and returns it.
+// Pure and incremental: applying events to a state equals folding the whole log (the cached plan fold relies on this).
+function applyPlanEvents(st, events) {
   for (const e of events) {
     const d = e?.data || {};
     if (e.kind === 'plan.set') {
@@ -253,9 +256,15 @@ export function foldPlan(events, { now = Date.now() } = {}) {
       default: break;
     }
   }
-  if (!st) return null;
+  return st;
+}
+
+// Read-time view of a raw state: never mutates `raw` (so a cached state is reusable). Candidate binding and deadlines
+// are derived here, never stored.
+function finalizePlan(raw, now) {
+  if (!raw) return null;
+  const st = { ...raw };
   const cur = st.candidate?.id || '';
-  // Derived, never stored: candidate binding and deadlines are evaluated at read time.
   st.evidence = st.evidence.map((x) => ({ ...x, stale: Boolean(x.candidate) && x.candidate !== cur }));
   st.jobs = st.jobs.map((j) => {
     const stale = Boolean(j.candidate) && j.candidate !== cur;
@@ -268,9 +277,49 @@ export function foldPlan(events, { now = Date.now() } = {}) {
   return st;
 }
 
+export function foldPlan(events, { now = Date.now() } = {}) {
+  return finalizePlan(applyPlanEvents(null, events), now);
+}
+
+// Cached raw fold (plan-fold.json = {v, seq, anchorId, state}): only events after `seq` are read (bounded tail read).
+// Valid only when the event at `seq` is still the one the snapshot was built from; anything doubtful rebuilds from the
+// log. Written without the mission lock (atomic tmp+rename): a racing writer can only leave an older, still-valid snapshot.
+const PLAN_FOLD_VERSION = 1;
+const PLAN_KINDS = new Set(PLAN_KIND_LIST);
+const planFoldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'plan-fold.json');
+
+function rawPlanCached(projectRoot, missionId) {
+  const file = planFoldFile(projectRoot, missionId);
+  let snap = null;
+  try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none */ }
+  if (!snap || snap.v !== PLAN_FOLD_VERSION || !Number.isFinite(snap.seq) || snap.seq <= 0 || typeof snap.anchorId !== 'string'
+    || !('state' in snap) || (snap.state !== null && (typeof snap.state !== 'object' || !Array.isArray(snap.state.milestones)))) snap = null;
+  let st = null; let seq = 0; let anchorId = null; let events;
+  const tail = snap ? readEventsTail(projectRoot, missionId, snap.seq) : null;
+  if (tail && tail.anchorSeq === snap.seq && tail.anchorId === snap.anchorId) {
+    st = snap.state; seq = snap.seq; anchorId = snap.anchorId;
+    events = tail.events.filter((e) => PLAN_KINDS.has(e.kind));
+    if (tail.events.length) { const last = tail.events[tail.events.length - 1]; seq = last.seq; anchorId = last.id; }
+    else if (!events.length) return st; // nothing new
+  } else {
+    // Cold rebuild: pin the newest event first so the snapshot is consistent with the fold even under concurrent appends.
+    const top = readEventsTail(projectRoot, missionId, Number.MAX_SAFE_INTEGER);
+    seq = top.anchorSeq ?? 0; anchorId = top.anchorId;
+    events = readEventsOfKinds(projectRoot, missionId, PLAN_KIND_LIST).filter((e) => e.seq <= seq);
+  }
+  st = applyPlanEvents(st, events);
+  if (seq > 0 && typeof anchorId === 'string') {
+    try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }); } catch { /* cache is best effort */ }
+  }
+  return st;
+}
+
+export const _foldPlanFullForTest = foldPlan;
+export const _planFoldFile = planFoldFile;
+
 export function readPlan(projectRoot, missionId, { now = Date.now() } = {}) {
   try {
-    const st = foldPlan(readEventsOfKinds(projectRoot, missionId, PLAN_KIND_LIST), { now });
+    const st = finalizePlan(rawPlanCached(projectRoot, missionId), now);
     if (!st) return null;
     st.ownerStop = lastOwnerStop(projectRoot, missionId);
     return st;

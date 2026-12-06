@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.6 - 2026-12-07
+
+- `readPlan` keeps an incremental cached fold (`plan-fold.json`, validated against the event it was built from; any doubt rebuilds from the log). On a mission with ~8.2M events it drops from ~5.6 s to ~17 ms warm; the first read after an invalid cache still folds the whole log.
+- Playbooks architecture-decision, feature-implementation and prototype now have steps that produce every item their Reply asks for; the catalog audit test requires zero issues (V5-06).
+
 ## 5.0.5 - 2026-12-07
 
 - Mission closure now refuses to close a goal that is still stopped even when no owner STOP prompt is standing (V5-10).
