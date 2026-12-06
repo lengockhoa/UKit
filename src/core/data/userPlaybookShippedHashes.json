@@ -1,0 +1,77 @@
+{
+  "playbooks/architecture-decision.md": [
+    "1ff2eabc778c21a64ee22fbcbc65b0ff7de48ab46916da5d2bee61247f223a57"
+  ],
+  "playbooks/autonomous-run.md": [
+    "17826ce8b88a0529acc1e78a6f098ea001bfefcb7f1cdacb146ccb6fd7f181ff",
+    "3922608e511cfec9a0a3964d030dc26c3a7400559bf0a244a69e5984cea7233e",
+    "d38682f31d1570b32fbce813608e6c905f177bce999997fa1dd88f7074b8f1d4"
+  ],
+  "playbooks/autopilot-full.md": [
+    "7b9a88af9c656724bf137ee0c74e75847f92a48a8ed588142b96de770da5c938",
+    "8b0572da559fce71870af9ffc843af140509f6288170025420325d9a54d1ee27"
+  ],
+  "playbooks/bug-fix.md": [
+    "1b50aa34c88da330ce59b67efb2af8a9397e4c64d3ab432dd04b18d742cbf313",
+    "b8d7edafdb37c50346a4398eb830a78477494c8e1abf553ffc17efeb6c1a5920",
+    "fe0ff01a2a1dbe996107f258a98e52537078c3e73da6d5d7ec7f7344ea706bf2"
+  ],
+  "playbooks/feature-implementation.md": [
+    "1db9ae64c59db19e9bb8a9d73d01b835c59cbce1770263bbed5e5357e969b609",
+    "e806bd20b62110eb2dcc2cfa21119dea5cd7d72a4fc620fcd733b3951ba28d3c",
+    "f22ed9ef911110965432438fcfea824889e1aef123ec4d90ddd9a5d3656b806c"
+  ],
+  "playbooks/hillclimb.md": [
+    "35653a68b24a3ff263760259b9e509fd5320359f7e6e0ff5be17788831a07496"
+  ],
+  "playbooks/investigation.md": [
+    "c22c968eb7ca38461d8262fed118ce0966af7a13548065baffdc0eb89c70c460"
+  ],
+  "playbooks/migration.md": [
+    "7922c4ce1ef8e055598b6a2b1fcd98b59bd42b4a4443565a8bb644b12e356879",
+    "cb2cea14399d8c4ae87addd5fefc7dfc8fed789bbfb5cbd1b790d95f4be01af6"
+  ],
+  "playbooks/performance.md": [
+    "5882b4b8ac2ca2bd7632c53b166b1d85b4595f3522a1a33fcecbe4967c47e820",
+    "b512ee0d2517d884abf9861ec001227b9fc421ebc47418d93028e49c87c4a0c7"
+  ],
+  "playbooks/prototype.md": [
+    "e4dfa8ffd7955c8087bbf1bbaf55a4414c00daaafa27a79b5ba5ab5e609a8a13"
+  ],
+  "playbooks/refactor.md": [
+    "82ec7392d6e948235a68964de2db8c700a31c6b3796d3dc573edf61a8297decc"
+  ],
+  "playbooks/release.md": [
+    "15333c3c5bfbfbf5ddb02696a1895b977208c548819e0a6e75bfdce8a011727d",
+    "56bae2eac5a8c717a0d825c8152acc9da0e4ccfd5ca22e078e3c2c26e3c15c61",
+    "c8843f86c595d722cb2414cce7cc4ca5b843f1be49462056fea3d8d08b74bb5e"
+  ],
+  "playbooks/runtime-forensics.md": [
+    "0dd2397ba5ce1261365776be13bfae80fed9d81f95f46128c6efc073c487e455"
+  ],
+  "playbooks/session-pickup.md": [
+    "357ce438c0ee3b981b138e52461e97c9fe5942634147fda3842f52c83fad962b",
+    "e2655847af6ad11fcc65f5391a4c0e26d07a139c4680a4e8fee88438dc4bdb45"
+  ],
+  "playbooks/shipping.md": [
+    "5ac76856c217737e8809adf59de3f36f54064726403bdb42e7feb112dc42b4c9",
+    "6afbe179f0a449aad24f815d8032cb7ff03f02e7a67da58550202fe2930841f0"
+  ],
+  "playbooks/skill-evaluation.md": [
+    "2f34921c479c39ec14226e9276a0eae0390d9e9646c5ce4d9f390dd531e1f97d",
+    "eaa9fcb5fda597cf3b9180938842905c699849f2735ea9dffd28a5791c9ef182"
+  ],
+  "playbooks/small-feature.md": [
+    "1f5c06d0ad798535b839fa6d89f22fbc43f57188b4936c3441ee625278454e3c",
+    "8de64621e66d3a23b4c8ac920ea617900edd291831ca5eb8762d08f5b3138835"
+  ],
+  "playbooks/verification-map.json": [
+    "b891f2d87ae8e45f6a93ead00c285150bf90e4d37a2736076b9a2599d2d6e73d"
+  ],
+  "playbooks/verification.md": [
+    "e5da426c25f69a12cd2f039cbb1ceef79ae10105807353ac6f2504c36ca6db37"
+  ],
+  "playbooks/worktree-cleanup.md": [
+    "7a69f6b1588778aeaf50ae919f50789ee94851d17adaf0e8fdf6f683d2a5a891"
+  ]
+}

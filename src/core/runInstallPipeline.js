@@ -22,6 +22,7 @@ import { loadRuntimeConfig } from './runtimeConfig.js';
 import { installCodexPlugin } from './codexPlugin.js';
 import { buildUserPaths } from './userPaths.js';
 import { installCodexAdvisor } from './codexAdvisor.js';
+import { refreshUserPlaybooks } from './userPlaybookRefresh.js';
 import { installNativePrebuild } from '../native/prebuilds.js';
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
@@ -323,7 +324,7 @@ async function runUserLayerPass({
   packageVersion,
   dryRun,
 }) {
-  const userLayer = { seeded: 0, kept: 0, skipped: 0, error: null, userRoot: null };
+  const userLayer = { seeded: 0, kept: 0, skipped: 0, refreshed: [], overrides: [], error: null, userRoot: null };
   let userRows = [];
   try {
     // buildUserPaths lives inside the try so a bad homeDir can never fail the
@@ -358,11 +359,30 @@ async function runUserLayerPass({
       userLayer.seeded = userSummary.create - (skippedByAction?.create ?? 0);
       userLayer.kept = userSummary.skip + userSummary.unchanged;
       userLayer.skipped = (skippedByAction?.create ?? 0) + (skippedByAction?.update ?? 0);
-      // UKit-managed marker (not user data): records that the pass ran.
+      // Refresh unedited seeded playbooks (a stale seed would mask newer shipped
+      // defaults); owner-edited ones are kept and reported.
+      let priorMeta = null;
+      try {
+        priorMeta = JSON.parse(await fs.readFile(userPaths.installMetaPath, 'utf8'));
+      } catch {
+        priorMeta = null; // absent/corrupt marker == v3 seed: byte-equality rule applies
+      }
+      const playbooks = await refreshUserPlaybooks({
+        diff: userDiff,
+        userRoot: userPaths.userRoot,
+        recordedFiles: priorMeta?.files,
+      });
+      userLayer.refreshed = playbooks.refreshed;
+      userLayer.overrides = playbooks.overrides;
+      if (playbooks.overrides.length > 0) {
+        console.log(`[UKit] Kept your edited user playbooks (not refreshed): ${playbooks.overrides.join(', ')}`);
+      }
+      // UKit-managed marker (not user data): records that the pass ran + seeded-file hashes.
       await writeJson(userPaths.installMetaPath, {
         tool: 'ukit',
         version: packageVersion,
         seededAt: new Date().toISOString(),
+        files: playbooks.files,
       });
     } else {
       userLayer.seeded = userSummary.create;
