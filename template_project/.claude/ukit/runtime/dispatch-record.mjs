@@ -33,10 +33,37 @@ export function buildDispatchRecord(routeSummary = null, { requestKey = null, no
 }
 
 // Later evidence for an earlier dispatch: joins on requestKey, never rewrites the original row.
-export function buildObservedRecord({ requestKey = null, observedModel = null, now = Date.now() } = {}) {
+export function buildObservedRecord({ requestKey = null, observedModel = null, agentId = null, now = Date.now() } = {}) {
   const model = str(observedModel);
   if (!model || !requestKey) return null;
-  return { ts: now, kind: 'observed', requestKey: str(requestKey, 200), observedModel: model };
+  const row = { ts: now, kind: 'observed', requestKey: str(requestKey, 200), observedModel: model };
+  if (str(agentId, 80)) row.agentId = str(agentId, 80);
+  return row;
+}
+
+// Worker's own subagent transcript: <session>.jsonl -> <session>/subagents/agent-<id>.jsonl.
+export function subagentTranscriptPath(parentTranscriptPath, agentId) {
+  if (typeof parentTranscriptPath !== 'string' || !parentTranscriptPath) return null;
+  if (typeof agentId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(agentId)) return null;
+  return path.join(parentTranscriptPath.replace(/\.jsonl$/, ''), 'subagents', `agent-${agentId}.jsonl`);
+}
+
+// Completion of a worker: record ITS served model (last non-synthetic assistant message.model in
+// its own transcript, via the bounded extractor). Missing/unreadable transcript -> 'UNKNOWN';
+// the parent session's model is never used. Advisory: never throws. No Stop-family hook involved.
+export async function recordWorkerObservedModel(root, { requestKey = null, parentTranscriptPath = null, agentId = null, now = Date.now() } = {}) {
+  try {
+    if (!root || !requestKey) return false;
+    const transcriptPath = subagentTranscriptPath(parentTranscriptPath, agentId);
+    let model = null;
+    if (transcriptPath) {
+      const { extractHistorySignalsAsync } = await import('../index/session-history-extractor.mjs');
+      model = (await extractHistorySignalsAsync({ transcriptPath }))?.observedModel || null;
+    }
+    return appendDispatchRecord(root, buildObservedRecord({ requestKey, observedModel: model || 'UNKNOWN', agentId, now }));
+  } catch {
+    return false;
+  }
 }
 
 export async function appendDispatchRecord(root, record, maxBytes = DISPATCH_RECORD_MAX_BYTES) {
