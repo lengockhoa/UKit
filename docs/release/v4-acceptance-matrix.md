@@ -150,10 +150,10 @@ Harness: `tests/e2e/journeys/` (`_harness.js` + `journeysAtoD/EtoH/ItoK.test.js`
 | STATUS | Count |
 |---|---|
 | COMPLETE | 15 |
-| PARTIAL | 46 (5 of them "in progress (agent)") |
+| PARTIAL | 47 (5 of them "in progress (agent)") |
 | UNKNOWN | 1 |
 | BLOCKED | 1 (PI versioned status model; also the M3 receipt sub-item on owner label review) |
-| NOT_STARTED | 6 |
+| NOT_STARTED | 5 |
 
 ## Remaining work to Stable (prioritized waves)
 
