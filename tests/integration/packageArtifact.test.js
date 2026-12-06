@@ -1316,7 +1316,7 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     const executableFiles = [
       'bin/ukit',
       'template_project/.claude/hooks/skill-router.sh',
-      'template_project/.claude/hooks/verification-guard.sh',
+      'template_project/.claude/hooks/task-watchdog.sh',
     ];
     for (const filePath of executableFiles) {
       const mode = modeByPath.get(filePath);

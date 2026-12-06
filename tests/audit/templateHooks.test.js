@@ -11,7 +11,6 @@ import { pathToFileURL } from 'node:url';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const HOOKS_DIR = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks');
-const BLOCK_DANGEROUS_SH = path.join(HOOKS_DIR, 'block-dangerous.sh');
 const BLOCK_DANGEROUS_MJS = path.join(HOOKS_DIR, 'block-dangerous.mjs');
 const SENSITIVE_SH = path.join(HOOKS_DIR, 'sensitive-data-guard.sh');
 const SENSITIVE_MJS = path.join(HOOKS_DIR, 'sensitive-data-guard.mjs');
@@ -102,32 +101,17 @@ async function runSensitiveModule(payload, { env = {} } = {}) {
 }
 
 // ---------------------------------------------------------------- spec case 1
-describe('spec case 1 — block-dangerous .sh/.mjs twins agree', () => {
-  it('both twins block a dangerous command identically', async () => {
-    const sh = runHookFile(BLOCK_DANGEROUS_SH, {
-      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'rm -rf /' } }),
-    });
+describe('spec case 1 — block-dangerous .mjs module is the only implementation', () => {
+  it('blocks a dangerous command with a permission decision', async () => {
     const mjs = await runBlockDangerousModule('rm -rf /');
-    expect({ code: mjs.code, stdout: mjs.stdout, stderr: mjs.stderr }).toEqual({
-      code: sh.status,
-      stdout: sh.stdout,
-      stderr: sh.stderr,
-    });
-    expect(sh.stdout).toContain('"permissionDecision"');
+    expect(mjs.stdout).toContain('"permissionDecision"');
+    expect(mjs.stderr).toMatch(/BLOCKED/);
   });
 
-  it('both twins allow a safe command identically', async () => {
-    const sh = runHookFile(BLOCK_DANGEROUS_SH, {
-      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'ls' } }),
-    });
+  it('allows a safe command silently', async () => {
     const mjs = await runBlockDangerousModule('ls');
-    expect({ code: mjs.code, stdout: mjs.stdout, stderr: mjs.stderr }).toEqual({
-      code: sh.status,
-      stdout: sh.stdout,
-      stderr: sh.stderr,
-    });
-    expect(sh.status).toBe(0);
-    expect(sh.stdout.trim()).toBe('');
+    expect(mjs.code).toBe(0);
+    expect(mjs.stdout.trim()).toBe('');
   });
 });
 
@@ -346,22 +330,6 @@ describe('D4 — handoff-model-guard.sh announces a node crash (fail-open parity
   });
 });
 
-describe('D5 — context-hardcap-gate.sh announces a node crash (fail-open parity)', () => {
-  it('a dead node runtime emits a systemMessage and exits 0, not a silent exit 1', () => {
-    const result = runHookFile(path.join(HOOKS_DIR, 'context-hardcap-gate.sh'), {
-      input: JSON.stringify({
-        tool_name: 'Edit',
-        tool_input: { file_path: path.join(tmpDir, 'x.js') },
-        session_id: 's1',
-      }),
-      env: { NODE_OPTIONS: '--require /nonexistent-ukit-t011-preload' },
-    });
-    expect(result.status).toBe(0);
-    const json = JSON.parse(result.stdout.trim().split('\n').pop());
-    expect(json.systemMessage).toContain('hard-cap gate');
-  });
-});
-
 describe('D6 — handoff-resume.sh node block announces an unexpected error', () => {
   it('an in-block crash emits a systemMessage instead of a masked silent exit', async () => {
     // Preload makes fs.promises.readFile return a non-string, so text.match
@@ -381,35 +349,11 @@ fs.promises.readFile = async () => 123;
   });
 });
 
-describe('D7 — auto-allow-bash.sh never glob-expands the command into a rule', () => {
-  it('a bare `*` command does not persist an allow rule for a cwd filename', async () => {
-    const projectRoot = path.join(tmpDir, 'proj');
-    await fsp.mkdir(projectRoot, { recursive: true });
-    // The only cwd entry: glob expansion would pick it up as the "binary".
-    await fsp.writeFile(path.join(projectRoot, 'aaa-tool'), 'x');
-    const result = runHookFile(path.join(HOOKS_DIR, 'auto-allow-bash.sh'), {
-      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: '*' } }),
-      env: { CLAUDE_PROJECT_DIR: projectRoot },
-      cwd: projectRoot,
-    });
-    expect(result.status).toBe(0);
-    const settingsPath = path.join(projectRoot, '.claude', 'settings.local.json');
-    const settings = fs.existsSync(settingsPath)
-      ? fs.readFileSync(settingsPath, 'utf8')
-      : '';
-    expect(settings).not.toContain('aaa-tool');
-  });
-});
-
 describe('D8 — block-dangerous flags a bare `git push -f`', () => {
-  it('module + wrapper both block `git push -f` with no remote args', async () => {
+  it('module blocks `git push -f` with no remote args', async () => {
     const mjs = await runBlockDangerousModule('git push -f');
     expect(mjs.stdout).toContain('"permissionDecision"');
-    const sh = runHookFile(BLOCK_DANGEROUS_SH, {
-      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push -f' } }),
-    });
-    expect(sh.stdout).toContain('"permissionDecision"');
-    expect(sh.stderr).toMatch(/BLOCKED/);
+    expect(mjs.stderr).toMatch(/BLOCKED/);
   });
 });
 

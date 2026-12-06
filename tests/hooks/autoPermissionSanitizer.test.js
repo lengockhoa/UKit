@@ -29,13 +29,7 @@ const RESET_SCRIPT = path.join(
   'index',
   'reset-auto-permissions.mjs',
 );
-const AUTO_ALLOW_HOOK = path.join(
-  PROJECT_ROOT,
-  'template_project',
-  '.claude',
-  'hooks',
-  'auto-allow-bash.sh',
-);
+const AUTO_ALLOW_HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'auto-allow-bash.mjs');
 
 let tmpDir;
 let settingsPath;

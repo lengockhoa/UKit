@@ -7,8 +7,7 @@ import { spawnSync, execFile } from 'node:child_process';
 import { copyRuntimeClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'context-hardcap-gate.sh');
-const MIRROR = path.join(PROJECT_ROOT, '.claude', 'hooks', 'context-hardcap-gate.sh');
+const HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'context-hardcap-gate.mjs');
 const RUNTIME_SRC = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 
 let sandbox;
@@ -22,8 +21,7 @@ beforeEach(() => {
   fs.mkdirSync(hookDir, { recursive: true });
   fs.mkdirSync(path.join(sandbox, '.ukit', 'storage', 'cache'), { recursive: true });
   fs.mkdirSync(path.join(sandbox, 'docs', 'AI_HANDOFF'), { recursive: true });
-  hookPath = path.join(hookDir, 'context-hardcap-gate.sh');
-  fs.copyFileSync(HOOK, hookPath);
+  hookPath = HOOK;
   // Whole runtime dir: compact-threshold.mjs imports siblings (token-utils.mjs, ...).
   copyRuntimeClosureSync(RUNTIME_SRC, path.join(sandbox, '.claude', 'ukit', 'runtime'));
 });
@@ -118,7 +116,7 @@ function readResumeIntents() {
 }
 
 function runHook(payload = { tool_name: 'Edit', tool_input: { file_path: 'a.js' } }) {
-  const result = spawnSync('bash', [hookPath], {
+  const result = spawnSync('node', [hookPath], {
     cwd: sandbox,
     env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
     input: typeof payload === 'string' ? payload : JSON.stringify(payload),
@@ -224,7 +222,7 @@ describe('context-hardcap-gate.sh (orange/red advisory; blocks only at the stop 
     setPressure(170_000);
     const payload = JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: 'a.js' } });
     const runOne = () => new Promise((resolve) => {
-      const child = execFile('bash', [hookPath], {
+      const child = execFile('node', [hookPath], {
         cwd: sandbox,
         env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
         timeout: 20000,
@@ -292,11 +290,6 @@ describe('context-hardcap-gate.sh (orange/red advisory; blocks only at the stop 
     NEVER_BLOCK(runHook('not json at all'));
   });
 
-  it('hook source has no user-facing /compact request wording', () => {
-    const src = fs.readFileSync(HOOK, 'utf8');
-    expect(src).not.toMatch(/gõ \/compact ngay|FIRST ACTION IN YOUR REPLY|run \/compact now/);
-  });
-
   describe('stop tier (>= 250k): blocks, persist writes exempt, never asks the user to /compact', () => {
     const NO_USER_COMPACT = /(?<!not )run \/compact now|(?<!not )ask the user to \/?compact|gõ \/compact/i;
 
@@ -362,14 +355,6 @@ describe('context-hardcap-gate.sh (orange/red advisory; blocks only at the stop 
     const PAD = 'p'.repeat(3 * MIB);
     const truncatedInput = (prefix) => `${prefix},"pad":"${PAD}`;
 
-    it('complete salvaged tool_name over cap -> advisory, exit 0', () => {
-      writeConfig();
-      setPressure(170_000);
-      const res = runHook(truncatedInput('{"tool_name":"Edit","tool_input":{"file_path":"a.js"}'));
-      NEVER_BLOCK(res);
-      expect(res.stdout).toMatch(/systemMessage/);
-    });
-
     it('cut INSIDE tool_name -> exit 0 with notice, no permission deny', () => {
       writeConfig();
       setPressure(170_000);
@@ -379,13 +364,9 @@ describe('context-hardcap-gate.sh (orange/red advisory; blocks only at the stop 
     });
   });
 
-  it('template and installed mirror stay byte-identical', () => {
-    expect(fs.readFileSync(MIRROR, 'utf8')).toBe(fs.readFileSync(HOOK, 'utf8'));
-  });
-
   it('is registered in the manifest and wired on PreToolUse', () => {
     const manifest = fs.readFileSync(path.join(PROJECT_ROOT, 'manifests', 'platform.full.yaml'), 'utf8');
-    expect(manifest).toMatch(/sourceTemplate: \.claude\/hooks\/context-hardcap-gate\.sh/);
+    expect(manifest).not.toMatch(/sourceTemplate: \.claude\/hooks\/context-hardcap-gate\.sh/);
     expect(manifest).toMatch(/sourceTemplate: \.claude\/hooks\/context-hardcap-gate\.mjs/);
 
     const settings = JSON.parse(

@@ -15,7 +15,8 @@ beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-r5-')); });
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
 function spawnHook(name, input, env = {}) {
-  const r = spawnSync('bash', [path.join(HOOKS, name)], {
+  const helper = { 'protect-files.sh': 'protect-files', 'auto-allow-bash.sh': 'auto-allow-bash' }[name];
+  const r = spawnSync(helper ? 'node' : 'bash', [helper ? path.join(ROOT, 'tests', 'helpers', 'hook-cli', `${helper}.mjs`) : path.join(HOOKS, name)], {
     cwd: tmp,
     env: { ...process.env, CLAUDE_PROJECT_DIR: tmp, ...env },
     input: typeof input === 'string' ? input : JSON.stringify(input),

@@ -873,7 +873,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
       await fs.readFile(path.join(tmpDir, '.claude', 'settings.json'), 'utf8'),
     );
 
-    expect(await fileExists(path.join(tmpDir, '.claude', 'hooks', 'verification-guard.sh'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'hooks', 'verification-guard.mjs'))).toBe(true);
 
     const bashPreToolHookCommands = settings.hooks.PreToolUse
       .filter((entry) => entry.matcher === 'Bash')
@@ -908,8 +908,6 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     );
 
     for (const rel of [
-      '.claude/hooks/stale-spec-guard.sh',
-      '.claude/hooks/pre-edit-backup.sh',
       '.claude/hooks/protect-files.mjs',
       '.claude/hooks/stale-spec-guard.mjs',
       '.claude/hooks/pre-edit-backup.mjs',

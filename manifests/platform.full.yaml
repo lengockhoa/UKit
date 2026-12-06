@@ -1331,15 +1331,12 @@ items:
     sourceTemplate: .claude/settings.json
     targetPath: .claude/settings.json
     requires:
-      - hook-protect-files
-      - hook-stale-spec-guard
-      - hook-pre-edit-backup
       - hook-protect-files-module
       - hook-stale-spec-guard-module
       - hook-pre-edit-backup-module
       - hook-post-edit-verify
-      - hook-auto-allow-bash
-      - hook-block-dangerous
+      - hook-auto-allow-bash-module
+      - hook-block-dangerous-module
       - hook-handoff-model-guard
       - hook-delegation-gate-module
       - hook-owner-stop-gate-module
@@ -1363,41 +1360,6 @@ items:
     targetPath: .claude/settings.local.json
     requires: []
     mergeStrategy: skip
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-protect-files
-    type: hook
-    sourceTemplate: .claude/hooks/protect-files.sh
-    targetPath: .claude/hooks/protect-files.sh
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-stale-spec-guard
-    type: hook
-    sourceTemplate: .claude/hooks/stale-spec-guard.sh
-    targetPath: .claude/hooks/stale-spec-guard.sh
-    requires:
-      - ukit-index-stale-spec-check-script
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-pre-edit-backup
-    type: hook
-    sourceTemplate: .claude/hooks/pre-edit-backup.sh
-    targetPath: .claude/hooks/pre-edit-backup.sh
-    requires:
-      - ukit-index-pre-edit-backup-script
-    mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
     packs:
@@ -1502,28 +1464,6 @@ items:
     packs:
       - core
 
-  - id: hook-auto-allow-bash
-    type: hook
-    sourceTemplate: .claude/hooks/auto-allow-bash.sh
-    targetPath: .claude/hooks/auto-allow-bash.sh
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-verification-guard
-    type: hook
-    sourceTemplate: .claude/hooks/verification-guard.sh
-    targetPath: .claude/hooks/verification-guard.sh
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
   - id: hook-auto-allow-bash-module
     type: hook
     sourceTemplate: .claude/hooks/auto-allow-bash.mjs
@@ -1572,19 +1512,6 @@ items:
     packs:
       - core
 
-  - id: hook-block-dangerous
-    type: hook
-    sourceTemplate: .claude/hooks/block-dangerous.sh
-    targetPath: .claude/hooks/block-dangerous.sh
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  # TASK-003 (C40): fail-closed module the thin .sh wrapper delegates to and
-  # the chain runner loads in-proc.
   - id: hook-block-dangerous-module
     type: hook
     sourceTemplate: .claude/hooks/block-dangerous.mjs
@@ -1733,18 +1660,6 @@ items:
     requires:
       - ukit-index-extract-image-script
       - ukit-index-unic-gateway-script
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-context-hardcap-gate
-    type: hook
-    sourceTemplate: .claude/hooks/context-hardcap-gate.sh
-    targetPath: .claude/hooks/context-hardcap-gate.sh
-    requires:
-      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

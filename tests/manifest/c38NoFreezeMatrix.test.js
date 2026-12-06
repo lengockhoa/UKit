@@ -265,8 +265,8 @@ describe('FR-007 — truncated mandatory-gate input → fail closed (case 4)', (
   // gate — a suite losing its truncation coverage fails this file even when
   // that suite itself still passes.
   const GATE_COVERAGE = [
-    ['block-dangerous.sh', 'tests/hooks/blockDangerous.test.js', /truncated payload salvage/],
-    ['protect-files.sh', 'tests/hooks/protectFiles.test.js', /truncated payload salvage/],
+    ['block-dangerous', 'tests/hooks/blockDangerousModule.test.js', /truncated payloadText/],
+    ['protect-files', 'tests/hooks/protectFilesModuleStep.test.js', /truncated payload/],
     ['sensitive-data-guard', 'tests/hooks/sensitiveDataGuard.test.js', /truncated payload salvage|fail-closed|fail.closed/i],
     ['context-hardcap-gate', 'tests/hooks/contextHardcapGate.test.js', /truncated payload salvage|malformed stdin/i],
   ];

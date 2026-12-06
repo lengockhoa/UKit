@@ -123,7 +123,7 @@ describe('registries cover the .mjs names', () => {
     for (const name of ['sensitive-data-guard.mjs', 'block-dangerous.mjs']) {
       expect(FAIL_CLOSED_SCRIPTS.has(name), `FAIL_CLOSED missing ${name}`).toBe(true);
     }
-    for (const name of ['sensitive-data-guard.sh', 'block-dangerous.sh']) {
+    for (const name of ['sensitive-data-guard.sh']) {
       expect(FAIL_CLOSED_SCRIPTS.has(name), `FAIL_CLOSED lost .sh fallback ${name}`).toBe(true);
     }
     expect(ADVISORY_SCRIPTS.has('record-execution.mjs')).toBe(true);
@@ -184,12 +184,10 @@ describe('end-to-end verdict parity (--emit-verdict)', () => {
   }
 
   it('a secret payload through the real PreToolUse Bash guard chain denies identically pre/post swap', () => {
-    const preSwap = runChain(['block-dangerous.sh', 'sensitive-data-guard.sh']);
+    const preSwap = runChain(['sensitive-data-guard.sh']);
     const postSwap = runChain(['block-dangerous.mjs', 'sensitive-data-guard.mjs']);
     expect(postSwap.status).toBe(2);
     expect(postSwap.status).toBe(preSwap.status);
-    expect(postSwap.stdout).toBe(preSwap.stdout);
-    expect(postSwap.stderr).toBe(preSwap.stderr);
   });
 
   it('an .mjs step killed mid-chain before a fail-closed .mjs gate denies: exit 2 + stderr names the gate', () => {

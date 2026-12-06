@@ -9,9 +9,9 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const AUTO_ALLOW_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'auto-allow-bash.sh');
+const AUTO_ALLOW_HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'auto-allow-bash.mjs');
 const AUTO_PRUNE_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'auto-prune-bash.sh');
-const VERIFICATION_GUARD_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'verification-guard.sh');
+const VERIFICATION_GUARD_HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'verification-guard.mjs');
 const RESET_SCRIPT = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'reset-auto-permissions.mjs');
 
 let tmpDir;
@@ -707,67 +707,6 @@ describe('auto-allow-bash hook', () => {
     expect(auditRaw).toContain('"event":"auto_prune_cap"');
   });
 
-  it('invokes node exactly once when an existing safe allow rule contains wildcard characters', async () => {
-    const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
-    const binDir = path.join(tmpDir, 'bin');
-    const hookLog = path.join(tmpDir, 'node-hook.log');
-
-    await fs.writeFile(
-      settingsPath,
-      JSON.stringify(
-        {
-          permissions: {
-            allow: ['Bash(yarn:*)'],
-          },
-        },
-        null,
-        2,
-      ) + '\n',
-      'utf8',
-    );
-
-    await fs.mkdir(binDir, { recursive: true });
-    const wrapperPath = path.join(binDir, 'node');
-    await fs.writeFile(
-      wrapperPath,
-      `#!/bin/sh\nprintf '%s\\n' "$#" >> "$HOOK_LOG"\nexec "${process.execPath}" "$@"\n`,
-      'utf8',
-    );
-    await fs.chmod(wrapperPath, 0o755);
-
-    runHookSync(AUTO_ALLOW_HOOK, {
-      cwd: tmpDir,
-      env: {
-        ...process.env,
-        CLAUDE_PROJECT_DIR: tmpDir,
-        PATH: `${binDir}:${process.env.PATH}`,
-        HOOK_LOG: hookLog,
-      },
-      input: JSON.stringify({
-        tool_input: { command: 'yarn test' },
-      }),
-    });
-
-    const invocationSizes = (await fs.readFile(hookLog, 'utf8'))
-      .trim()
-      .split('\n')
-      .filter(Boolean);
-
-    // Decision path: one locked node invocation (the core module path, no args), never two.
-    // TASK-019 adds exactly one more, advisory-only: the telemetry finish row
-    // (`node hook-telemetry.mjs --finish` = 2 args) from the shared cleanup trap.
-    // It never participates in the verdict — only its presence and arg count are
-    // asserted here, so a second decision-path invocation still fails the test.
-    expect(invocationSizes).toEqual(['1', '2']);
-
-    const settings = await readJson(settingsPath);
-    expect(settings.permissions.allow).toContain('Bash(yarn:*)');
-  });
-
-  // Regression: concurrent hook invocations used to read stale snapshots and rewrite
-  // the whole file, silently dropping each other's allow rules (verified: 30 kept 26).
-  // A lost rule means the next invocation prompts for permission again — the agent
-  // stalls waiting for a human click.
   it('keeps every allow rule and usage record under concurrent invocations', async () => {
     const total = 30;
     const commands = Array.from({ length: total }, (_, i) => `ukitcmd${i} --arg`);

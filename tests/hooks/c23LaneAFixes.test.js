@@ -72,36 +72,6 @@ function stdoutJson(stdout) {
   return null;
 }
 
-describe('BUG-C23-05: hardcap internal-error catch announces the fail-open degrade', () => {
-  it('throwing compact-threshold runtime -> exit 0 + stdout systemMessage', async () => {
-    const { dir, hookPath } = stageHookTree('context-hardcap-gate.sh', {
-      extraRuntime: {
-        // The .sh is a staging wrapper; the gate logic lives in the shared core module.
-        'context-hardcap-core.mjs': fs.readFileSync(path.join(TEMPLATE_RUNTIME, 'context-hardcap-core.mjs'), 'utf8'),
-        // Importable module whose evaluation path throws inside the gate's try block.
-        'compact-threshold.mjs': [
-          'export function buildCompactPressureState() { throw new Error("c23-05 injected internal error"); }',
-          'export function syncCompactPressureStateWithTranscript(s) { return { state: s }; }',
-          'export function writeCompactPressureState(_p, s) { return s; }',
-          'export function buildCompactThresholds() { return { hardCapTokens: 500000 }; }',
-        ].join('\n'),
-      },
-    });
-    const projectRoot = path.join(dir, 'proj');
-    fs.mkdirSync(projectRoot, { recursive: true });
-    const result = await runHook(hookPath, {
-      env: { CLAUDE_PROJECT_DIR: projectRoot },
-      stdin: '{"tool_name":"Edit","tool_input":{"file_path":"/tmp/x.js"},"session_id":"s1"}',
-    });
-    expect(result.timedOut).toBe(false);
-    expect(result.status).toBe(0);
-    const json = stdoutJson(result.stdout);
-    expect(json, `stdout was: ${result.stdout}`).not.toBeNull();
-    expect(typeof json.systemMessage).toBe('string');
-    expect(json.systemMessage).toContain('internal error');
-  });
-});
-
 describe('BUG-C23-07: advisory-hook error paths announce instead of silent exit', () => {
   it('vision-router: failing extractor -> stdout systemMessage + exit 0', async () => {
     const { dir, hookPath } = stageHookTree('vision-router.sh');

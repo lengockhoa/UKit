@@ -314,9 +314,9 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
   });
 
   // TASK-013 / SPEC FR-009: eval payloads must run the SAME Bash chain — including
-  // block-dangerous.sh — so the canonical-path allowlist containment applies to
+  // block-dangerous.mjs — so the canonical-path allowlist containment applies to
   // eval too. (TOOL_NAME_MAP: eval -> Bash.)
-  it('an eval tool_call runs the Bash chain and a block-dangerous.sh verdict still asks', async () => {
+  it('an eval tool_call runs the Bash chain and a block-dangerous.mjs verdict still asks', async () => {
     const reason = 'UKit requires your decision before an irreversible command.';
     const stub = {
       'block-dangerous.mjs': {
@@ -500,7 +500,7 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
           payloadArg = args[1];
           return {
             code: 0,
-            stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+            stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.mjs', code: 0, stdout: '', stderr: '' }] }),
             stderr: '',
             killed: false,
           };
@@ -1051,11 +1051,7 @@ describe('case 12: a failing compaction-lane script never blocks the session or 
 describe('classification tables', () => {
   it('gate and advisory sets match the TASK-004 classification table exactly, with no overlap', () => {
     const expectedGate = [
-      'protect-files.sh',
-      'stale-spec-guard.sh',
       'handoff-model-guard.sh',
-      'context-hardcap-gate.sh',
-      'block-dangerous.sh',
       'sensitive-data-guard.sh',
       // TASK-005: the two ported gates run as .mjs module steps; .sh names stay
       // registered for the thin-wrapper fallback path.
@@ -1069,9 +1065,7 @@ describe('classification tables', () => {
     ];
     const expectedAdvisory = [
       'skill-router.sh',
-      'auto-allow-bash.sh',
       'auto-allow-bash.mjs',
-      'pre-edit-backup.sh',
       'pre-edit-backup.mjs',
       'vision-router.sh',
       'context-window-guard.sh',
@@ -1093,7 +1087,6 @@ describe('classification tables', () => {
       // WP4: mission capture/todo mirror, advisory.
       'mission-capture.mjs',
       // BUG-C21-16: shipped-but-unregistered dead gate; advisory PreToolUse Bash hook.
-      'verification-guard.sh',
       'verification-guard.mjs',
       // TASK-002 (cycle 45): session_stop → session-episode.sh, advisory.
       'session-episode.sh',
@@ -1183,7 +1176,7 @@ describe('TASK-004 case 5: context injection is still invisible', () => {
 // --- case 13: outer transport failures never impersonate a specific gate ----
 //
 // Regression coverage for the "invalid hook-chain output" incident: a killed/malformed/empty
-// aggregate runner result must not be relabeled as protect-files.sh (or any other named script)
+// aggregate runner result must not be relabeled as protect-files.mjs (or any other named script)
 // failing, since that script may never have run. Edit|Write stays fail-closed with an honest
 // "runner failed" reason; Bash and Read|Grep|Glob fail open so diagnosis tools are never bricked.
 
@@ -1208,7 +1201,7 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
     );
     expect(result.block).toBe(true);
     expect(result.reason).toContain('hook runner failed');
-    expect(result.reason).not.toContain('protect-files.sh hook chain');
+    expect(result.reason).not.toContain('protect-files.mjs hook chain');
   });
 
   it('a killed outer exec with UKIT_NODE_PATH unset hints at the likely wrong-runtime cause', async () => {
@@ -1696,9 +1689,9 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
 
   it('review finding 3: a budget-exhausted late fail-closed Edit guard fails open loudly with the anti-freeze trade-off stated', async () => {
     // The 16s ceiling makes a budget-exhausted skip of a late fail-closed guard
-    // (handoff-model-guard.sh / context-hardcap-gate.sh) realistic. Pinned
+    // (handoff-model-guard.sh / context-hardcap-gate.mjs) realistic. Pinned
     // contract: infrastructure outcomes produce no verdict, and only
-    // block-dangerous.sh stays closed for them — every other guard fails open
+    // block-dangerous.mjs stays closed for them — every other guard fails open
     // WITH a warning that names the guard and the trade-off, never a silent skip.
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
     const prefix = scripts.slice(0, scripts.indexOf('handoff-model-guard.mjs'));
@@ -1721,10 +1714,10 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     expect(warned).toContain('anti-freeze');
   });
 
-  it('review finding 3: block-dangerous.sh stays closed even when the chain budget was exhausted before it ran', async () => {
+  it('review finding 3: block-dangerous.mjs stays closed even when the chain budget was exhausted before it ran', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call.Bash;
     const stub = {
-      'auto-allow-bash.sh': { code: 0, failureKind: 'ok' },
+      'auto-allow-bash.mjs': { code: 0, failureKind: 'ok' },
       'block-dangerous.mjs': { code: 1, killed: true, failureKind: 'budget-exhausted' },
     };
     const { pi } = makeFakePi(stub);
@@ -1890,7 +1883,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
 
   // A pi whose exec records everything observable about the payload transport at the
   // moment the runner would read it (existence, mode, bytes) and reports a passing
-  // protect-files.sh so the chain resolves usable.
+  // protect-files.mjs so the chain resolves usable.
   function recordingExecPi() {
     const observed = { calls: [], warnings: [] };
     const pi = {
@@ -1910,7 +1903,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
         });
         return {
           code: 0,
-          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.mjs', code: 0, stdout: '', stderr: '' }] }),
           stderr: '',
           killed: false,
         };
@@ -2030,7 +2023,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
         if (payloadArg.startsWith('@')) fs.rmSync(payloadArg.slice(1), { force: true });
         return {
           code: 0,
-          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.mjs', code: 0, stdout: '', stderr: '' }] }),
           stderr: '',
           killed: false,
         };
@@ -2056,7 +2049,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
     expect(editResult.block).toBe(true);
     expect(editResult.reason).toContain('payload');
 
-    // Bash chains carry block-dangerous.sh, which never fails open when the command
+    // Bash chains carry block-dangerous.mjs, which never fails open when the command
     // could not actually be verified against its real payload.
     const bashWarnings = [];
     const bashResult = await runToolCall(
@@ -2098,7 +2091,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
         fs.truncateSync(payloadArg.slice(1), 16);
         return {
           code: 0,
-          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.mjs', code: 0, stdout: '', stderr: '' }] }),
           stderr: '',
           killed: false,
         };
@@ -2397,18 +2390,18 @@ describe('TASK-002 OMP-4: transient-infra stderr fails open instead of blocking'
   });
 
   it('case 1: a fail-closed guard crashing on EAGAIN warns instead of blocking with raw errno', () => {
-    const verdict = translateExecResult('stale-spec-guard.sh', {
+    const verdict = translateExecResult('stale-spec-guard.mjs', {
       code: 1,
       stdout: '',
       stderr: "Error: EAGAIN: resource temporarily unavailable, open '/x/PLAN.md'",
     });
     expect(verdict.block).toBe(false);
     expect(verdict.warning).toMatch(/could not verify|infrastructure/i);
-    expect(verdict.warning).toContain('stale-spec-guard.sh');
+    expect(verdict.warning).toContain('stale-spec-guard.mjs');
   });
 
   it('case 2: block-dangerous never fails open on transient stderr', () => {
-    for (const scriptName of ['block-dangerous.sh', 'block-dangerous.mjs']) {
+    for (const scriptName of ['block-dangerous.mjs', 'block-dangerous.mjs']) {
       const verdict = translateExecResult(scriptName, {
         code: 1,
         stdout: '',
@@ -2419,7 +2412,7 @@ describe('TASK-002 OMP-4: transient-infra stderr fails open instead of blocking'
   });
 
   it('case 3: a real verdict-like stderr still blocks a fail-closed guard', () => {
-    const verdict = translateExecResult('stale-spec-guard.sh', {
+    const verdict = translateExecResult('stale-spec-guard.mjs', {
       code: 1,
       stdout: '',
       stderr: 'BLOCKED: stale spec — PLAN.md is older than SPEC.md',
