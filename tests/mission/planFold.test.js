@@ -1,5 +1,6 @@
 // The cached plan fold (plan-fold.json) must equal a full fold of the event log; `now`-derived fields stay read-time.
 import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { readPlan, foldPlan, _planFoldFile } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
@@ -92,6 +93,45 @@ describe('cached plan fold equals full fold', () => {
     expect(cached(c, 1e6)).toEqual(full(c, 1e6));
   });
 
+  it('a segment missed by an unlocked read (seq gap after the anchor) is not trusted and is not cached', async () => {
+    const c = await setup('sA');
+    await randomPlan(c, 21, 30);
+    cached(c, 1e6);
+    const snap = JSON.parse(fs.readFileSync(file(c), 'utf8'));
+    await emit(c, 'next.set', { action: 'in-missed-segment' }, 9101);
+    await emit(c, 'next.set', { action: 'later' }, 9102);
+    // Simulate the race: the event right after the anchor lives in a segment the reader never saw.
+    const dir = path.dirname(file(c));
+    const live = path.join(dir, 'events.jsonl');
+    const lines = fs.readFileSync(live, 'utf8').split('\n').filter(Boolean);
+    const kept = lines.filter((l) => JSON.parse(l).seq !== snap.seq + 1);
+    fs.writeFileSync(live, `${kept.join('\n')}\n`);
+    const r = readPlan(c.projectRoot, c.missionId, { now: 1e6 });
+    expect(r.next.action).toBe('later');
+    // the gap forced a cold rebuild: the cache now anchors at the newest event, never at a partial tail
+    expect(JSON.parse(fs.readFileSync(file(c), 'utf8')).seq).toBe(Math.max(...kept.map((l) => JSON.parse(l).seq)));
+    expect(cached(c, 1e6)).toEqual(full(c, 1e6));
+  });
+  it('a rotation between listing and reading leaves the cache unwritten', async () => {
+    const c = await setup('sA');
+    await randomPlan(c, 22, 20);
+    cached(c, 1e6);
+    const before = fs.readFileSync(file(c), 'utf8');
+    await emit(c, 'next.set', { action: 'x' }, 9201);
+    const dir = path.dirname(file(c));
+    const realReaddir = fs.readdirSync;
+    let calls = 0;
+    // First segment listing (sigBefore) sees no rotated segment; afterwards one appears.
+    fs.readdirSync = (d, ...rest) => {
+      const out = realReaddir.call(fs, d, ...rest);
+      if (d === dir && (calls += 1) > 1) return [...out, 'events.0001.jsonl'];
+      return out;
+    };
+    const realStat = fs.statSync;
+    fs.statSync = (f, ...rest) => (String(f).endsWith('events.0001.jsonl') && !fs.existsSync(f) ? { size: 1 } : realStat.call(fs, f, ...rest));
+    try { expect(readPlan(c.projectRoot, c.missionId, { now: 1e6 }).next.action).toBe('x'); } finally { fs.readdirSync = realReaddir; fs.statSync = realStat; }
+    expect(fs.readFileSync(file(c), 'utf8')).toBe(before);
+  });
   it('now-dependent derivations are computed at read time, not cached', async () => {
     const c = await setup('sA');
     await emit(c, 'plan.set', { objective: 'o', milestones: [{ id: 'm1', title: 'm1', status: 'pending' }] }, 1);

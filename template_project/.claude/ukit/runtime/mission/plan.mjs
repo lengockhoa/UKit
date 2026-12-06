@@ -288,18 +288,36 @@ const PLAN_FOLD_VERSION = 1;
 const PLAN_KINDS = new Set(PLAN_KIND_LIST);
 const planFoldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'plan-fold.json');
 
+// Segment list identity (names + sizes of rotated segments): a rotation during an unlocked read changes it.
+function segmentSig(projectRoot, missionId) {
+  try {
+    const dir = missionDir(projectRoot, missionId);
+    return fs.readdirSync(dir).filter((n) => /^events\.\d{4}\.jsonl$/.test(n)).sort().map((n) => `${n}:${fs.statSync(path.join(dir, n)).size}`).join('|');
+  } catch { return null; }
+}
+
+// Event seqs are allocated consecutively (meta.seq + 1 per appended event), so a gap in the tail means a segment was
+// missed (e.g. rotated between listing and reading). Dedupe in readEventsTail is per read; plan events carry unique
+// ids, so this matches the old whole-log dedupe.
+function contiguousAfter(events, fromSeq) {
+  const seqs = events.map((e) => e.seq).sort((a, b) => a - b);
+  for (let i = 0; i < seqs.length; i += 1) if (seqs[i] !== fromSeq + 1 + i) return false;
+  return true;
+}
+
 function rawPlanCached(projectRoot, missionId) {
   const file = planFoldFile(projectRoot, missionId);
   let snap = null;
   try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none */ }
   if (!snap || snap.v !== PLAN_FOLD_VERSION || !Number.isFinite(snap.seq) || snap.seq <= 0 || typeof snap.anchorId !== 'string'
     || !('state' in snap) || (snap.state !== null && (typeof snap.state !== 'object' || !Array.isArray(snap.state.milestones)))) snap = null;
-  let st = null; let seq = 0; let anchorId = null; let events;
+  const sigBefore = segmentSig(projectRoot, missionId);
+  let st = null; let seq = 0; let anchorId = null; let events; let trusted = false;
   const tail = snap ? readEventsTail(projectRoot, missionId, snap.seq) : null;
-  if (tail && tail.anchorSeq === snap.seq && tail.anchorId === snap.anchorId) {
-    st = snap.state; seq = snap.seq; anchorId = snap.anchorId;
+  if (tail && tail.anchorSeq === snap.seq && tail.anchorId === snap.anchorId && contiguousAfter(tail.events, snap.seq)) {
+    st = snap.state; seq = snap.seq; anchorId = snap.anchorId; trusted = true;
     events = tail.events.filter((e) => PLAN_KINDS.has(e.kind));
-    if (tail.events.length) { const last = tail.events[tail.events.length - 1]; seq = last.seq; anchorId = last.id; }
+    if (tail.events.length) { const last = tail.events.reduce((a, b) => (b.seq > a.seq ? b : a)); seq = last.seq; anchorId = last.id; }
     else if (!events.length) return st; // nothing new
   } else {
     // Cold rebuild: pin the newest event first so the snapshot is consistent with the fold even under concurrent appends.
@@ -308,13 +326,17 @@ function rawPlanCached(projectRoot, missionId) {
     events = readEventsOfKinds(projectRoot, missionId, PLAN_KIND_LIST).filter((e) => e.seq <= seq);
   }
   st = applyPlanEvents(st, events);
-  if (seq > 0 && typeof anchorId === 'string') {
+  // Persist only when no segment rotated during the read (otherwise a missed segment could be cached forever).
+  const sigAfter = segmentSig(projectRoot, missionId);
+  if (seq > 0 && typeof anchorId === 'string' && sigBefore !== null && sigBefore === sigAfter) {
     try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }); } catch { /* cache is best effort */ }
+  } else if (trusted && sigBefore !== sigAfter) {
+    // The warm read raced a rotation: answer from a full fold instead of a possibly incomplete tail.
+    return applyPlanEvents(null, readEventsOfKinds(projectRoot, missionId, PLAN_KIND_LIST));
   }
   return st;
 }
 
-export const _foldPlanFullForTest = foldPlan;
 export const _planFoldFile = planFoldFile;
 
 export function readPlan(projectRoot, missionId, { now = Date.now() } = {}) {
