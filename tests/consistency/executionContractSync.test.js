@@ -147,10 +147,12 @@ describe('config contract defaults derive from the canonical tables', () => {
 });
 
 describe('in-process routing consumes the canonical module', () => {
-  it('taskRouting.js imports the shared tables', () => {
+  it('taskRouting.js imports the canonical contract builder (no private twin)', () => {
     expect(taskRoutingSource).toMatch(
-      /import\s*\{[^}]*EXECUTION_CONTRACTS[^}]*\}\s*from\s*'\.\.\/core\/executionContracts\.js';/
+      /import\s*\{[^}]*buildExecutionContract[^}]*\}\s*from\s*'\.\.\/core\/executionContracts\.js';/
     );
+    expect(taskRoutingSource).not.toMatch(/^function buildExecutionContract\(/m);
+    expect(taskRoutingSource).toMatch(/buildExecutionPlan\(\{ executionMode/);
   });
 
   it('taskRouting.js no longer carries its own literal contract table', () => {
