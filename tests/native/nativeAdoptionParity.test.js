@@ -6,13 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { resetNativeBackendCache } from '../../template_project/.claude/ukit/index/lib/native.mjs';
+import { resolveHostBinary } from './helpers/hostBinary.js';
 
 const repo = path.resolve(import.meta.dirname, '..', '..');
-const bins = [
-  path.join(repo, 'native', 'target', 'release', 'ukit-native'),
-  path.join(repo, 'prebuilds', `${process.platform}-${process.arch}`, 'ukit-native'),
-];
-const realBin = bins.find((b) => fs.existsSync(b)) ?? null;
+// The adoption wrapper below is a /bin/sh script, so this suite stays POSIX-only.
+const realBin = process.platform === 'win32' ? null : resolveHostBinary();
 
 const twins = {
   src: () => import('../../src/index/buildIndex.js'),

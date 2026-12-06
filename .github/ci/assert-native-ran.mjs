@@ -17,6 +17,11 @@ if (process.platform === 'win32') {
   required.push('[NATIVE win32] support resolution follows USERPROFILE');
   required.push('resolveHookCommand');
 }
+// v4 M6: the shipped prebuild for this host must pass hash/grep/strip parity against the JS reference
+// (every runner OS has a prebuild: macos arm64, ubuntu x64 glibc, windows x64).
+required.push('native hash parity with JS hashFileContent');
+required.push('native grep parity with the JS content-lane probe');
+required.push('native strip parity with stripCommentsStringAware');
 for (const r of required) {
   const hit = tests.filter((t) => t.title.includes(r));
   if (!hit.length || hit.some((t) => t.status !== 'passed')) {

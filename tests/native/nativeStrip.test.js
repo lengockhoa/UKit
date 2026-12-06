@@ -6,10 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { stripCommentsStringAware, buildCodeIndex } from '../../src/index/buildIndex.js';
 import { nativeStripFiles, resetNativeBackendCache } from '../../template_project/.claude/ukit/index/lib/native.mjs';
+import { resolveHostBinary } from './helpers/hostBinary.js';
 
 const repo = path.resolve(import.meta.dirname, '..', '..');
-const hostBin = path.join(repo, 'native', 'target', 'release', 'ukit-native');
-const hasHost = fs.existsSync(hostBin);
+const hostBin = resolveHostBinary();
+const hasHost = Boolean(hostBin);
 const tmps = [];
 const mk = () => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-strip-'))); tmps.push(d); return d; };
 const saved = { n: process.env.UKIT_NATIVE, b: process.env.UKIT_NATIVE_BIN };
