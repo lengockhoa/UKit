@@ -61,3 +61,19 @@ Linux binaries (2026-12-06) were built with `cargo build --release --locked` in 
 
 ## Not verified
 `win32-arm64` has never been executed. On Windows the adoption-parity suite (POSIX wrapper) and fake-binary negotiation cases do not run. Windows behavior in general and real (non-container) Linux hosts are untested. Windows `chmod` is a no-op. Untested targets fall back to the JavaScript backend on any handshake failure; they are not claimed as qualified.
+
+## Measured end-to-end
+
+`node scripts/native/bench-e2e.mjs --runs 3` (median of 3), host prebuild `prebuilds/darwin-arm64`, after index-core became the single implementation (native strip now used by the installed path).
+
+- Host: Apple M4, 10 cores, 24 GB, macOS (Darwin 24.2.0, arm64), Node v22. Another test suite was running concurrently, so absolute numbers are noisy.
+- Workload: this repository (worktree checkout); `build-index.mjs` plus three `query-index.mjs` calls (error string, symbol name, path), query cache removed before each run.
+
+| phase | JS ms | native ms |
+|---|---|---|
+| build-index | 260 | 185 |
+| query:error-string | 310 | 228 |
+| query:symbol-name | 267 | 208 |
+| query:path | 273 | 210 |
+
+Output parity: 0 mismatches (index hashes and query output). RSS: not recorded; `bench-e2e.mjs` does not measure it.
