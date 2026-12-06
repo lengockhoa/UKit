@@ -100,7 +100,8 @@ export function guardItems(items, ledger = [], { maxNotes = 8, rev = null } = {}
       dropped.push({ id, reason: 'duplicate-in-response' }); continue;
     }
     // A resolved finding re-raised on a different candidate revision is a fresh observation: it reopens.
-    const reopen = Boolean(prev && rev && prev.status === 'resolved' && prev.binding?.rev && prev.binding.rev !== rev);
+    // A resolved finding with no recorded revision (pre-binding ledger) is unbound: re-check it, never silently carry it.
+    const reopen = Boolean(prev && rev && prev.status === 'resolved' && prev.binding?.rev !== rev);
     if (prev && !reopen && rank <= (RANK[prev.kind] || 1)) { dropped.push({ id, reason: prev.status === 'resolved' ? 'already-resolved' : 'already-raised' }); continue; }
     seen.add(id);
     kept.push({ ...raw, id, escalated: Boolean(prev) });
@@ -295,13 +296,22 @@ function liveTaskId(projectRoot, sessionId) {
   return null;
 }
 
+const UNTRACKED_HASH_MAX = 8 * 1024 * 1024;
 function diffContext(projectRoot, { prevDiffHash, repoAccess = false }) {
   const names = git(projectRoot, ['diff', 'HEAD', '--name-only', '-z', '--no-renames']).split('\0').filter(Boolean);
   const withheld = names.filter(sensitivePath);
   const args = ['diff', 'HEAD', '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...withheld.map((f) => `:(top,exclude,literal)${f}`)];
   let diff = git(projectRoot, args);
   const untracked = git(projectRoot, ['ls-files', '-o', '--exclude-standard', '-z']).split('\0').filter((f) => f && !sensitivePath(f) && !f.startsWith('.ukit/'));
-  const stamp = untracked.slice(0, 400).map((f) => { try { const st = fs.statSync(path.join(projectRoot, f)); return `${f}:${st.size}:${st.mtimeMs}`; } catch { return f; } });
+  // Content-based: touching an untracked file without changing it must not create a new revision (no mtime).
+  const stamp = untracked.slice(0, 400).map((f) => {
+    try {
+      const abs = path.join(projectRoot, f); const st = fs.lstatSync(abs);
+      if (!st.isFile()) return `${f}:${st.isSymbolicLink() ? `link:${fs.readlinkSync(abs)}` : 'special'}`;
+      if (st.size > UNTRACKED_HASH_MAX) return `${f}:${st.size}:oversize`;
+      return `${f}:${crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex')}`;
+    } catch { return f; }
+  });
   const fullHash = crypto.createHash('sha256').update(`${diff}\0${stamp.join('\0')}`).digest('hex');
   const hash = fullHash.slice(0, 16);
   if (!scrub(diff)) { diff = '[diff withheld: sensitive content detected]'; withheld.push('(git diff)'); }
@@ -412,7 +422,7 @@ export async function buildAdvisorContext({ projectRoot, sessionId, stage, quest
   const d = diffContext(projectRoot, { prevDiffHash: ledger?.lastDiffHash || null, repoAccess });
   const f = filesContext(projectRoot, files);
   const binding = candidateBinding(projectRoot, m, d);
-  const stale = (x) => (x.binding?.rev && x.binding.rev !== binding.rev ? ` (raised on ${x.binding.rev}, current ${binding.rev}: re-check — not a current finding)` : '');
+  const stale = (x) => (!x.binding?.rev ? ` (raised before revision binding was recorded, current ${binding.rev}: re-check — not a current finding)` : x.binding.rev !== binding.rev ? ` (raised on ${x.binding.rev}, current ${binding.rev}: re-check — not a current finding)` : '');
   const prior = (ledger?.findings || []).slice(-30).map((x) => (x.status === 'dismissed'
     ? `- ${x.id} [${x.kind}]${stale(x)} ${x.title} — REJECTED by primary with evidence: ${x.note || '(no note)'} — re-raise only with new evidence, say what is new`
     : `- ${x.id} [${x.kind}${x.status === 'resolved' ? ', RESOLVED' : ''}]${stale(x)} ${x.title}${x.note ? ` — ${x.note}` : ''}`));
