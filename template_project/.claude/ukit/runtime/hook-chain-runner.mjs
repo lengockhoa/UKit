@@ -145,6 +145,11 @@ function chainFailureKind(processResult) {
 // unparseable text — is returned untouched, so the block/allow policy and context replay are
 // unchanged. Merge rules: systemMessage values join with "\n"; `continue:false` and
 // `decision:"block"` (with its reason) are sticky; any other key: the later step wins.
+// Events whose context-only hookSpecificOutput (additionalContext, no decision) is advisory: it merges with the
+// other steps' output and never owns the verdict. UserPromptSubmit joined in v5 — mission-capture's per-prompt
+// context would otherwise swallow the skill router's plain-text route lines.
+const CONTEXT_EVENTS = new Set(['PostToolUse', 'UserPromptSubmit']);
+
 function splitTopLevelJsonObjects(text) {
   const docs = [];
   let i = 0;
@@ -202,7 +207,7 @@ function coalesceJsonStdout(text) {
     // Bracketed log prefixes such as "[ukit-safe-patch] OK" stay plain text.
     if (plain.some((l) => /^[{}[\]],?$/.test(l) || l.startsWith('{') || /^"[^"]*"\s*(:|,?$)/.test(l))) return text;
     const verdictFree = (d) => !('decision' in d) && d.continue !== false && !('stopReason' in d)
-      && (!d.hookSpecificOutput || (d.hookSpecificOutput.hookEventName === 'PostToolUse'
+      && (!d.hookSpecificOutput || (CONTEXT_EVENTS.has(d.hookSpecificOutput.hookEventName)
         && !('permissionDecision' in d.hookSpecificOutput) && !('decision' in d.hookSpecificOutput)));
     if (!plain.length || !docs.some((d) => d.hookSpecificOutput) || !docs.every(verdictFree)) return text;
   }
@@ -270,7 +275,7 @@ function isPostToolUseContextOnly(stdout) {
   const docs = typeof stdout === 'string' ? splitTopLevelJsonObjects(stdout) : null;
   return Boolean(docs) && docs.length > 0 && docs.every((d) => {
     const h = d?.hookSpecificOutput;
-    return h && typeof h === 'object' && h.hookEventName === 'PostToolUse'
+    return h && typeof h === 'object' && CONTEXT_EVENTS.has(h.hookEventName)
       && !('permissionDecision' in h) && !('decision' in h)
       && !('decision' in d) && d.continue !== false && !('stopReason' in d);
   });

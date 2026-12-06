@@ -21,7 +21,7 @@ const run = (cmd, args, { cwd, env, timeout = 600000 } = {}) => {
 };
 
 function manifestOf(tgz) {
-  const r = spawnSync('tar', ['-xOf', tgz, 'package/package.json'], { encoding: 'utf8' });
+  const r = spawnSync('tar', ['-xOf', tgz, 'package/package.json'], { encoding: 'utf8', timeout: 60000 });
   if (r.status !== 0) throw new Error(`cannot read package.json from ${tgz}`);
   return JSON.parse(r.stdout);
 }
@@ -70,7 +70,7 @@ async function main([pred, tgzArg]) {
   const read = (f) => { try { return fs.readFileSync(p(f), 'utf8'); } catch { return ''; } };
   console.log(`[migration-check] ${pred} -> ${cand} (${tgz}); tmp=${tmp}`);
 
-  const reg = spawn(process.execPath, [SELF, '--serve', tgz], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const reg = spawn(process.execPath, [SELF, '--serve', tgz], { stdio: ['ignore', 'pipe', 'inherit'], timeout: 3600000 });
   try {
     const port = await new Promise((res, rej) => { reg.once('error', rej); reg.stdout.once('data', (d) => res(Number(String(d).trim()))); });
     fs.writeFileSync(npmrcLocal, `@ngockhoale:registry=http://127.0.0.1:${port}/\n`);
@@ -157,7 +157,7 @@ async function main([pred, tgzArg]) {
     let inst = null; try { inst = JSON.parse(read('.claude/ukit/.ukit/install.json')); } catch { /* */ }
     check('install-json-version-candidate', inst?.version === cand, inst?.version);
     owner('update');
-    const pkgFiles = new Set(spawnSync('tar', ['-tf', tgz], { encoding: 'utf8' }).stdout.split('\n'));
+    const pkgFiles = new Set(spawnSync('tar', ['-tf', tgz], { encoding: 'utf8', timeout: 60000, maxBuffer: 64 << 20 }).stdout.split('\n'));
     const needed = ['.claude/ukit/runtime/mission/language.mjs', '.claude/ukit/runtime/hook-span.mjs', '.claude/ukit/runtime/playbook-reply.mjs']
       .filter((f) => pkgFiles.has(`package/template_project/${f}`));
     check('candidate-runtime-files-present', needed.length > 0 && needed.every((f) => fs.existsSync(p(f))), needed.join(','));
