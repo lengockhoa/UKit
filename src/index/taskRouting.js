@@ -1,4 +1,3 @@
-import { classifyTaskSemantics, applyTaskSemantics } from '../core/executionContracts.js';
 import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -10,8 +9,8 @@ import { deriveVerificationPlan } from './verificationPlan.js';
 import { isSharedImpactFile } from './impactCatalog.js';
 import {
   CONTRACT_RISK_PROFILES,
-  EXECUTION_CONTRACTS,
   EXECUTION_MODE_ORDER,
+  buildExecutionContract,
 } from '../core/executionContracts.js';
 import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage, resolveSubagentOrchestratorStage } from '../core/runtimeConfig.js';
 import { runShadowDecisions } from '../decision/shadow.js';
@@ -49,6 +48,7 @@ import {
   compactResolvedRoute,
   deriveRouteFields,
   resolveDecisionPlaneStage,
+  buildExecutionPlan,
 } from './routeResolver.js';
 
 // TASK-004 (BL-006): the derivation primitives this file used to carry inline
@@ -681,7 +681,8 @@ export function buildRouteSummary({
     executionScores,
     executionCandidates,
   });
-  const executionContract = applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile }));
+  // v4 M1: one canonical ExecutionPlan (contract + task semantics + planVersion).
+  const executionContract = buildExecutionPlan({ executionMode, promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile });
   const continuousExecution = buildContinuousExecutionPolicy(autonomyLevel);
   const completionState = buildCompletionState({
     executionMode,
@@ -1633,15 +1634,6 @@ function applySafeUpwardBias(candidates = [], fallbackMode = 'local-build') {
 function executionModeRank(mode = '') {
   const index = EXECUTION_MODE_ORDER.indexOf(mode);
   return index >= 0 ? index : EXECUTION_MODE_ORDER.length;
-}
-
-function buildExecutionContract(executionMode = null) {
-  if (!executionMode) {
-    return null;
-  }
-
-  const contract = EXECUTION_CONTRACTS[executionMode];
-  return contract ? { ...contract } : null;
 }
 
 function buildApproachSelectorResult({

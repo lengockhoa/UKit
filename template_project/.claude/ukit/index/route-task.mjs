@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { classifyTaskSemantics, applyTaskSemantics } from './route-resolver.mjs';
 import { semanticContractIdentity, ordersAdditiveChange, isStandingPolicyPrompt } from './publication-intent.mjs';
 import fs from 'node:fs/promises';
 // `fsSync` aliases the SAME fs module — used ONLY by the process.on('exit')
@@ -58,6 +57,7 @@ import {
   resolveDecisionPlaneStage,
   resolveDecisionFamilyStage,
   buildExecutionContract,
+  buildExecutionPlan,
   resolveModelTier,
   isSharedImpactFile,
   deriveRiskFloor,
@@ -4531,7 +4531,8 @@ export function buildRouteSummary({
     executionScores,
     executionCandidates,
   });
-  const executionContract = applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile }));
+  // v4 M1: one canonical ExecutionPlan (contract + task semantics + planVersion).
+  const executionContract = buildExecutionPlan({ executionMode, promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile });
   const continuousExecution = buildContinuousExecutionPolicy(autonomyLevel);
   const tierLane = buildTierLane({ modelTier: executionContract?.modelTier ?? null });
   const completionState = buildCompletionState({
