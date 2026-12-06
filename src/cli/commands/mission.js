@@ -130,7 +130,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   // `--session <key>` addresses another session's goal/mission (default: the Codex session).
   let argv = rawArgv; let sessionKey = defaultKey;
   const si = rawArgv.indexOf('--session');
-  if (si > 0 && rawArgv[si + 1]) { sessionKey = rawArgv[si + 1].replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80); argv = rawArgv.filter((_, i) => i !== si && i !== si + 1); }
+  if (si >= 0 && rawArgv[si + 1]) { sessionKey = rawArgv[si + 1].replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80); argv = rawArgv.filter((_, i) => i !== si && i !== si + 1); }
   const sub = (argv[0] ?? 'status').toLowerCase();
   if (['help', '--help', '-h'].includes(sub)) { printMissionHelp(log); return; }
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };

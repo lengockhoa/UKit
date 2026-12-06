@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.1 - 2026-12-06
+
+- **Subagent cap holds on live Claude Code.** Claude Code launches agents asynchronously even without `run_in_background` and acks the launch with `{isAsync:true,status:'async_launched'}` ("Async agent launched"). That ack used to end the dispatch, so slots were freed seconds after launch and a 9th agent was never denied. The ack now marks the dispatch as background (`dispatch.async` event, plan job started), and only its `<task-notification>` frees the slot. Live check in this repo: 8 overlapping agents running, 9th denied ("8 subagents already running for this task"), all 8 slots freed by their notifications. omp and Codex paths are unchanged.
+- `ukit mission --session <key> <command>` now works with `--session` as the first argument.
+- `scripts/release/migration-check.mjs` removes its temp directory when it finishes (`UKIT_MIGRATION_KEEP_TMP=1` keeps it).
+
 ## 5.0.0 - 2026-12-06
 
 UKit v5: hand over one master prompt and UKit runs it as one main task, from intake to a verified result. Requirement status is in docs/release/v5-acceptance-matrix.md and measurements are in docs/release/v5-speed.md.

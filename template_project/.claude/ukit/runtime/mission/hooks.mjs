@@ -19,7 +19,7 @@ import { appendEvent, readEvents, readActive, ensureMission, missionDir, withMis
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
-import { dispatchStart, dispatchEnd, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
+import { dispatchStart, dispatchEnd, dispatchAsync, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
@@ -217,6 +217,15 @@ async function assignmentLane(projectRoot, text, requestedModel, config) {
 // V5-02/04/05: an agent dispatch activates (or joins) the session's main-task goal, is counted against the
 // concurrent-subagent cap, and records its own lane. Returns {ok, ..., verdict?} where verdict is a PreToolUse
 // {deny reason | advisory} the hook may emit; a result/notification ends the dispatch.
+// Claude Code acks an asynchronously launched agent with {isAsync:true,status:'async_launched'} (or the text
+// "Async agent launched"); that ack is a launch, not a result, so it must not free the slot.
+function isAsyncLaunch(r) {
+  if (!r) return false;
+  if (typeof r === 'object' && !Array.isArray(r) && (r.isAsync === true || r.status === 'async_launched')) return true;
+  const text = typeof r === 'string' ? r : Array.isArray(r) ? r.map((x) => (typeof x === 'string' ? x : x?.text || '')).join('\n') : typeof r?.content === 'string' ? r.content : Array.isArray(r?.content) ? r.content.map((x) => x?.text || '').join('\n') : '';
+  return /^\s*Async agent launched/m.test(text);
+}
+
 export async function dispatchStep({ projectRoot, payload, config } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
@@ -235,6 +244,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       const observedModel = typeof r?.model === 'string' ? r.model : (typeof r?.usage?.model === 'string' ? r.usage.model : '');
       if (!toolUseId) return { ok: false };
       let last = { ok: false };
+      if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
       for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: 'completed', observedModel });
       return last;
     }

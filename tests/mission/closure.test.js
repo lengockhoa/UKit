@@ -129,6 +129,14 @@ describe('ukit mission close-check', () => {
     expect(goalStatus(c.projectRoot, c.missionId, 'codex')).toBeNull();
     expect(process.exitCode).toBe(0);
   });
+  it('--session works as the first argument', async () => {
+    const c = await setup('codex');
+    await req(c, 'Add the export button.');
+    const lines = []; process.exitCode = 0;
+    await runMission({ projectRoot: c.projectRoot, argv: ['--session', 'codex', 'close-check', '--json'], log: (l) => lines.push(l), sessionKey: 'someone-else' });
+    expect(JSON.parse(lines.join('\n')).verdict).toBeDefined();
+    process.exitCode = 0;
+  });
   it('--close with a running job leaves the goal open', async () => {
     const c = await setup('codex');
     await req(c, 'Add the export button.');

@@ -209,7 +209,7 @@ async function main([pred, tgzArg]) {
     owner('rollback');
     r = ukit(['doctor']); check('rollback-doctor-ok', r.status === 0, r.out.slice(-150));
     r = run('node', ['.claude/ukit/index/refresh-index.mjs'], { cwd: proj, env }); check('rollback-index-build', r.status === 0, r.out.slice(-150));
-  } finally { reg.kill(); }
+  } finally { reg.kill(); if (!process.env.UKIT_MIGRATION_KEEP_TMP) { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ } } }
   const failed = results.filter((x) => !x).length;
   console.log(`[migration-check] ${failed === 0 ? 'PASS' : 'FAIL'} (${results.length - failed}/${results.length})`);
   return failed === 0 ? 0 : 1;

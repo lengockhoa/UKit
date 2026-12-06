@@ -19,7 +19,7 @@ import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
-const GOAL_KINDS = /^(goal\.activate|goal\.close|goal\.stop|goal\.resume|dispatch|dispatch\.end|goal\.job|goal\.job\.end|goal\.work)$/;
+const GOAL_KINDS = /^(goal\.activate|goal\.close|goal\.stop|goal\.resume|dispatch|dispatch\.end|dispatch\.async|goal\.job|goal\.job\.end|goal\.work)$/;
 const OUTCOME = { completed: 'success', failed: 'failure', killed: 'cancelled' };
 export const MAX_SUBAGENTS = 8;
 export const STALE_RUNNING_MS = 6 * 3600 * 1000;
@@ -46,6 +46,7 @@ function applyGoalEvent(st, e) {
   else if (e.kind === 'goal.stop') { st.goal.stopped = { ts: e.ts, checkpoint: d.checkpoint ?? null }; for (const x of st.dispatches.values()) if (x.status === 'running') x.stopRequested = true; for (const x of st.jobs.values()) if (x.status === 'running') x.stopRequested = true; }
   else if (e.kind === 'goal.resume') st.goal.stopped = null;
   else if (e.kind === 'dispatch') st.dispatches.set(d.toolUseId, { ...d, status: 'running', ts: e.ts });
+  else if (e.kind === 'dispatch.async') { const x = st.dispatches.get(d.toolUseId); if (x && x.status === 'running') x.background = true; }
   else if (e.kind === 'dispatch.end') { const x = st.dispatches.get(d.toolUseId); if (x && x.status === 'running') { x.status = d.status; x.endedAt = e.ts; } }
   else if (e.kind === 'goal.job') st.jobs.set(d.taskId, { ...d, status: 'running', ts: e.ts });
   else if (e.kind === 'goal.job.end') { const x = st.jobs.get(d.taskId); if (x && x.status === 'running') { x.status = d.status; x.endedAt = e.ts; } }
@@ -196,6 +197,23 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
   } catch { return { ok: false, reason: 'error' }; }
 }
 
+// V5-04: the host launched the agent asynchronously (Claude Code `isAsync`/`async_launched` ack) even though the call did
+// not ask for run_in_background. The dispatch keeps its slot as background work until its task-notification ends it.
+export async function dispatchAsync({ projectRoot, missionId, toolUseId, sessionKey = null } = {}) {
+  try {
+    const tid = clean(toolUseId, 80);
+    if (!projectRoot || !missionId || !tid) return { ok: false, reason: 'invalid' };
+    const evs = readEvents(projectRoot, missionId).filter((e) => GOAL_KINDS.test(e.kind) && e.data?.toolUseId === tid);
+    const disp = evs.find((e) => e.kind === 'dispatch');
+    if (!disp) return { ok: false, reason: 'unknown-dispatch' };
+    if (evs.some((e) => e.kind === 'dispatch.end')) return { ok: true, skipped: 'ended' };
+    if (disp.data.background || evs.some((e) => e.kind === 'dispatch.async')) return { ok: true, skipped: 'background-launch-ack' };
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.async', dedupeKey: `dispatch.async:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid } });
+    const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(disp.data.description, 80), owner: disp.data.goalId });
+    return { ok: Boolean(r.ok), async: true, jobStarted: Boolean(j?.ok) };
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
 export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, observedModel = '' } = {}) {
   try {
     const tid = clean(toolUseId, 80);
@@ -203,11 +221,12 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     const evs = readEvents(projectRoot, missionId).filter((e) => GOAL_KINDS.test(e.kind) && e.data?.toolUseId === tid);
     const disp = evs.find((e) => e.kind === 'dispatch');
     if (!disp) return { ok: false, reason: 'unknown-dispatch' };
-    if (disp.data.background && !force) return { ok: true, skipped: 'background-launch-ack' };
+    const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
+    if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
     const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null } : {}) } });
     // A dispatch the owner's STOP asked to stop ends as cancelled even if the host reports it completed.
     const stopAsked = goalStatus(projectRoot, missionId, sessionKey ?? disp.sessionKey)?.dispatches.find((x) => x.toolUseId === tid)?.stopRequested === true;
-    if (disp.data.background) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid });
+    if (bg) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid });
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
 }

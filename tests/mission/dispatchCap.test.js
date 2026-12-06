@@ -46,6 +46,19 @@ describe('subagent cap', () => {
     await post(c, 'f0');
     expect((await pre(c, 'f9')).stdout).toBe('');
   });
+  it('host async launch ack (no run_in_background) holds the slot until the task-notification', async () => {
+    const c = await setup();
+    const ack = { tool_response: { isAsync: true, status: 'async_launched', agentId: 'a1' } };
+    for (let i = 0; i < 8; i++) { await pre(c, `h${i}`); await post(c, `h${i}`, i % 2 ? ack : { tool_response: [{ type: 'text', text: 'Async agent launched successfully.\nagentId: x' }] }); }
+    expect((await pre(c, 'h8')).stdout).toContain('deny');
+    const ev = readEvents(c.projectRoot, c.missionId);
+    expect(ev.filter((e) => e.kind === 'dispatch.async')).toHaveLength(8);
+    expect(ev.filter((e) => e.kind === 'dispatch.end' && e.data.toolUseId !== 'h8')).toHaveLength(0);
+    await post(c, 'h0', ack); // duplicate ack is a no-op
+    expect((await pre(c, 'h9')).stdout).toContain('deny');
+    await hook(c, { hook_event_name: 'UserPromptSubmit', prompt: `<task-notification><tool-use-id>h0</tool-use-id><status>completed</status></task-notification>` });
+    expect((await pre(c, 'h10')).stdout).toBe('');
+  });
   it('a stale running dispatch is not counted', async () => {
     const c = await setup();
     const base = { projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, cap: 2 };
