@@ -88,7 +88,9 @@ export function literalsOf(text) {
   const t = String(text ?? ''); const out = new Set();
   for (const m of t.matchAll(LITERAL)) {
     const rest = t.slice(m.index + m[0].length, m.index + m[0].length + 2); // a sentence-ending '.' does not continue a token
-    if (m[0].startsWith('`') || !/^(?:[\w/-]|\.[\w/])/.test(rest)) out.add(m[0]);
+    if (m[0].startsWith('`')) { out.add(m[0]); continue; }
+    const lit = m[0].replace(/\.+$/, ''); // a sentence-final '.' is punctuation, not part of the path/version
+    if (lit && (lit !== m[0] || !/^(?:[\w/-]|\.[\w/])/.test(rest))) out.add(lit);
   }
   return [...out];
 }
@@ -100,12 +102,21 @@ function alignSections(src, en) {
   const is = items(src); const ie = items(en);
   const hs = src.filter((b) => b.head); const he = en.filter((b) => b.head);
   const n = hs.length; const m = he.length; const map = new Map(); const heads = new Map();
-  if (!n || !m || n * m > 4e6) {
-    if (n === m) hs.forEach((b, i) => { map.set(b.sec, he[i].sec); heads.set(b, he[i]); });
-    if (!n || !m || n === m) map.set(0, 0);
+  if (!n || !m) { map.set(0, 0); return { map, heads }; }
+  if (n * m > 4e6) { // huge masters: linear greedy forward match by signature (look-ahead 50) instead of the DP
+    map.set(0, 0);
+    for (let i = 0, j = 0; i < n && j < m; i += 1) {
+      let k = j; while (k < m && k - j < 50 && he[k].head !== hs[i].head) k += 1;
+      if (k < m && he[k].head === hs[i].head) { map.set(hs[i].sec, he[k].sec); heads.set(hs[i], he[k]); j = k + 1; }
+    }
     return { map, heads };
   }
-  const w = (i, j) => (hs[i].head !== he[j].head ? 0 : ((is.get(hs[i].sec) || '') === (ie.get(he[j].sec) || '') ? 2 : 1));
+  // literal overlap breaks ties between sections that look alike by level + item labels
+  const lits = (arr) => { const by = new Map(); for (const b of arr) { if (!by.has(b.sec)) by.set(b.sec, new Set()); for (const l of literalsOf(b.text)) by.get(b.sec).add(l.replace(/^`|`$/g, '')); } return by; };
+  const ls = lits(src); const le = lits(en);
+  const overlap = (a, b) => { if (!a || !b) return false; for (const x of a) if (b.has(x)) return true; return false; };
+  const w = (i, j) => (hs[i].head !== he[j].head ? 0
+    : 1 + ((is.get(hs[i].sec) || '') === (ie.get(he[j].sec) || '') ? 1 : 0) + (overlap(ls.get(hs[i].sec), le.get(he[j].sec)) ? 1 : 0));
   const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
   for (let i = n - 1; i >= 0; i -= 1) for (let j = m - 1; j >= 0; j -= 1) {
     const k = w(i, j); L[i][j] = Math.max(L[i + 1][j], L[i][j + 1], k ? L[i + 1][j + 1] + k : 0);

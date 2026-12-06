@@ -99,6 +99,21 @@ describe('buildMapping', () => {
     expect(mapping.filter((m) => m.en).length).toBeGreaterThanOrEqual(6);
   });
 
+  it('a path ending a sentence is not reported missing when the English moves it mid-sentence', () => {
+    expect(literalsOf('Sửa src/a.js. Rồi chạy v5.0.9.')).toEqual(['src/a.js', 'v5.0.9']);
+    expect(buildMapping('Sửa src/a.js. Rồi chạy', 'Edit src/a.js and run').mapping[0].missing).toEqual([]);
+    expect(buildMapping('Sửa src/b.js.', 'Edit src/b.js now').mapping[0].missing).toEqual([]);
+  });
+
+  it('look-alike sections are told apart by shared literals', () => {
+    const src = ['## A', '', '1. sửa `p/a`', '', '## B', '', '1. sửa `p/b`', '', '## C', '', '1. sửa `p/c`'].join('\n');
+    const en = ['## A', '', '1. fix `p/a`', '', '## C', '', '1. fix `p/c`'].join('\n');
+    const { mapping } = buildMapping(src, en);
+    const at = (l) => mapping.find((m) => m.src[0] === l);
+    expect(at(9).en[0]).toBe(5);
+    expect(at(11)).toMatchObject({ en: [7, 7], missing: [] });
+  });
+
   it('a path longer than the literal cap is not reported as missing', () => {
     const long = `src/${'d/'.repeat(150)}file.js`;
     const { mapping } = buildMapping(`001. Sửa ${long}`, `001. Fix ${long}`);
