@@ -53,47 +53,66 @@ export function getNormalized(projectRoot, missionId, sha) {
   try { return SHA.test(sha) ? JSON.parse(fs.readFileSync(normFile(projectRoot, missionId, sha), 'utf8')) : null; } catch { return null; }
 }
 
-// Deterministic source -> English mapping (no LLM). Blocks are split on blank lines / headings / numbered items; a block
-// keeps its label ("001", "## 01", "1)", "V5-01") when it has one. Labelled blocks pair by label, the rest pair by order
-// within the gaps between labels. Each source block lists the exact literals (backticked code, paths, versions, ids,
-// numbers) that its English block lost. -> {mapping:[{label,src:[l0,l1],en:[l0,l1]|null,missing:[]}], coverage}
-const LABEL = /^\s*(?:(#{1,6})\s*)?((?:\d{1,4}|[A-Z]{1,4}-?\d{1,4}|[A-Z]\d{1,3})[.)]|[A-Z]{1,4}-\d{1,4}\b)/;
+// Deterministic source -> English mapping (no LLM). Blocks are split on blank lines / headings / numbered items (fenced
+// code stays whole); a block keeps its label ("001.", "1)", "## 01", "## V5-01") when it has one. Labels pair within
+// their section (the n-th heading), so lists restarting "1. 2. 3." under each heading stay in place; labels unique in
+// both texts then pair globally; the rest pair by order between anchors. Each source block lists the literals
+// (backticked code, paths, versions, ids, flags, numbers) its paired English block lost (token-boundary match).
+// -> {mapping:[{label,src:[l0,l1],en:[l0,l1]|null,missing:[]}], coverage}
+const ID = String.raw`(?:\d{1,4}|[A-Z]{1,4}-?\d{1,4}|[A-Z]\d{1,3})`;
+const ITEM_LABEL = new RegExp(String.raw`^\s*(${ID})[.):](?=\s|$)`);
+const HEAD_LABEL = new RegExp(String.raw`^\s*(#{1,6})\s*(${ID})[.):]?(?=\s|$)`);
 function blocks(text) {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
-  const out = []; let cur = null; let fence = false;
+  const out = []; let cur = null; let fence = false; let sec = 0;
   lines.forEach((line, i) => {
-    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
-    const blank = !line.trim();
-    const lm = !fence && !blank ? line.match(LABEL) : null;
-    const heading = !fence && /^\s*#{1,6}\s/.test(line);
-    if (blank && !fence) { cur = null; return; }
-    if (!cur || lm || heading) { cur = { label: lm ? `${lm[1] || ''}${lm[2].replace(/[.)]$/, '')}` : null, l0: i + 1, l1: i + 1, text: [] }; out.push(cur); }
+    const fenceLine = /^\s*(```|~~~)/.test(line);
+    const inFence = fence; if (fenceLine) fence = !fence;
+    if (!line.trim() && !inFence) { cur = null; return; }
+    const heading = !inFence && /^\s*#{1,6}\s/.test(line);
+    const hm = heading ? line.match(HEAD_LABEL) : null;
+    const im = !inFence && !heading ? line.match(ITEM_LABEL) : null;
+    if (heading) sec += 1;
+    if (!cur || heading || im) {
+      cur = { label: hm ? `${hm[1]}${hm[2]}` : (im ? im[1] : null), sec, l0: i + 1, l1: i + 1, text: [] };
+      out.push(cur);
+    }
     cur.l1 = i + 1; cur.text.push(line);
   });
-  return out.map((b) => ({ ...b, text: b.text.join('\n') }));
+  return out.map((b, idx) => ({ ...b, idx, text: b.text.join('\n') }));
 }
-const LITERAL = /`[^`\n]+`|(?:\.{0,2}\/)?[\w.-]+\/[\w./-]+|\bv?\d+\.\d+(?:\.\d+)*\b|\b[A-Z][A-Z0-9]{0,5}-\d+\b|--?[a-z][\w-]+|\b\d{2,}\b/g;
+// Every repetition is bounded so a long token without spaces stays linear.
+const LITERAL = /`[^`\n]{1,200}`|(?:\.{0,2}\/)?[\w.-]{1,120}\/[\w./-]{1,200}|\bv?\d{1,6}(?:\.\d{1,6}){1,3}\b|\b[A-Z][A-Z0-9]{0,5}-\d{1,6}\b|--?[a-z][\w-]{0,60}|\b\d{2,12}\b/g;
 export function literalsOf(text) { return [...new Set(String(text ?? '').match(LITERAL) || [])]; }
+const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const hasToken = (hay, lit) => new RegExp(String.raw`(?<![\w.])${esc(lit)}(?![\w]|\.\w)`).test(hay);
 export function buildMapping(source, english) {
   const src = blocks(source); const en = blocks(english);
-  const enByLabel = new Map(); for (const b of en) if (b.label && !enByLabel.has(b.label)) enByLabel.set(b.label, b);
-  const used = new Set(); const mapping = [];
-  // first pass: labels
-  const pair = src.map((b) => { const m = b.label ? enByLabel.get(b.label) : null; if (m && !used.has(m)) { used.add(m); return m; } return null; });
-  // second pass: unlabelled source blocks pair in order with unused English blocks between the neighbouring anchors
+  const pair = new Array(src.length).fill(null); const used = new Set();
+  const take = (i, b) => { pair[i] = b; used.add(b); };
+  // 1) labels within their section
+  const enScoped = new Map(); for (const b of en) if (b.label) { const k = `${b.sec}|${b.label}`; if (!enScoped.has(k)) enScoped.set(k, b); }
+  src.forEach((b, i) => { if (!b.label) return; const m = enScoped.get(`${b.sec}|${b.label}`); if (m && !used.has(m)) take(i, m); });
+  // 2) labels unique in both texts pair across sections (English added/removed a heading)
+  const count = (arr) => { const c = new Map(); for (const b of arr) if (b.label) c.set(b.label, (c.get(b.label) || 0) + 1); return c; };
+  const cs = count(src); const ce = count(en); const enFirst = new Map(); for (const b of en) if (b.label && !enFirst.has(b.label)) enFirst.set(b.label, b);
+  src.forEach((b, i) => { if (pair[i] || !b.label || cs.get(b.label) !== 1 || ce.get(b.label) !== 1) return; const m = enFirst.get(b.label); if (!used.has(m)) take(i, m); });
+  // 3) the rest pair by order between anchors; English blocks whose label the source also uses stay reserved
+  const srcLabels = new Set(src.map((b) => b.label).filter(Boolean));
+  const nextLimit = new Array(src.length); let lim = en.length;
+  for (let i = src.length - 1; i >= 0; i -= 1) { nextLimit[i] = lim; if (pair[i]) lim = pair[i].idx; }
   let enIdx = 0;
   src.forEach((b, i) => {
-    if (pair[i]) { enIdx = en.indexOf(pair[i]) + 1; return; }
-    const nextAnchor = pair.slice(i + 1).find(Boolean); const limit = nextAnchor ? en.indexOf(nextAnchor) : en.length;
-    while (enIdx < limit && (used.has(en[enIdx]) || (en[enIdx].label && enByLabel.get(en[enIdx].label) === en[enIdx] && src.some((s) => s.label === en[enIdx].label)))) enIdx += 1;
-    if (enIdx < limit) { pair[i] = en[enIdx]; used.add(en[enIdx]); enIdx += 1; }
+    if (pair[i]) { enIdx = Math.max(enIdx, pair[i].idx + 1); return; }
+    const limit = nextLimit[i];
+    while (enIdx < limit && (used.has(en[enIdx]) || (en[enIdx].label && srcLabels.has(en[enIdx].label)))) enIdx += 1;
+    if (enIdx < limit) { take(i, en[enIdx]); enIdx += 1; }
   });
   const enAll = String(english ?? '');
-  src.forEach((b, i) => {
-    const m = pair[i];
-    const hay = m ? m.text : enAll;
-    const missing = literalsOf(b.text).filter((l) => !hay.includes(l.replace(/^`|`$/g, '')) && !enAll.includes(l.replace(/^`|`$/g, '')));
-    mapping.push({ label: b.label, src: [b.l0, b.l1], en: m ? [m.l0, m.l1] : null, missing });
+  const mapping = src.map((b, i) => {
+    const m = pair[i]; const hay = m ? m.text : enAll;
+    const missing = literalsOf(b.text).filter((l) => !hasToken(hay, l.replace(/^`|`$/g, '')));
+    return { label: b.label, src: [b.l0, b.l1], en: m ? [m.l0, m.l1] : null, missing };
   });
   const mapped = mapping.filter((x) => x.en).length;
   return { mapping, coverage: { sourceBlocks: src.length, mapped, unmapped: src.length - mapped, missingLiterals: mapping.reduce((n, x) => n + x.missing.length, 0) } };

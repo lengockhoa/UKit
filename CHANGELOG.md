@@ -4,7 +4,7 @@ All notable changes to UKit are documented here.
 
 ## 5.0.9 - 2026-12-07
 
-- `ukit mission normalize` now fills `mapping[]` without an LLM call: the source master and its English representation are split into blocks (blank lines, headings, numbered items, fenced code kept whole), paired by label (`001`, `## 01`, `V5-01`) and otherwise by order, with exact line ranges. Each source block lists the literals (backticked code, paths, versions, ids, flags) its English block lost, and the CLI reports coverage plus the first gaps. An explicit mapping still wins; the budget stays 1 normalization per source (V5-20).
+- `ukit mission normalize` now fills `mapping[]` without an LLM call: the source master and its English representation are split into blocks (blank lines, headings, numbered items, fenced code kept whole), paired by label within their section (lists restarting `1. 2. 3.` under each heading stay in place), then by labels unique in both texts, then by order, with exact line ranges. Each source block lists the literals (backticked code, paths, versions, ids, flags) missing from its paired English block (token-boundary match; bounded regex, ~50 ms on a 200 KB token), and the CLI reports coverage plus the first gaps. An explicit mapping still wins; the budget stays 1 normalization per source (V5-20).
 
 ## 5.0.8 - 2026-12-07
 

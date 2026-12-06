@@ -70,6 +70,37 @@ describe('buildMapping', () => {
     expect(literalsOf('xin chào các bạn')).toEqual([]);
   });
 
+  it('lists that restart under each heading pair inside their section even when English adds an item', () => {
+    const src = ['## A', '', '1. a one', '', '2. a two', '', '## B', '', '1. b one', '', '2. b two', '', '3. b three'].join('\n');
+    const en = ['## A', '', '1. A one', '', '2. A two', '', '3. EXTRA', '', '## B', '', '1. B one', '', '2. B two', '', '3. B three'].join('\n');
+    const { mapping, coverage } = buildMapping(src, en);
+    expect(coverage.mapped).toBe(7);
+    expect(mapping.map((m) => m.en[0])).toEqual([1, 3, 5, 9, 11, 13, 15]);
+  });
+
+  it('a literal that moved to another block is flagged; a version prefix is not a match', () => {
+    const src = ['001. Dùng `ukit update`.', '', '002. Bản 5.0 thôi.'].join('\n');
+    const en = ['001. Use the updater.', '', '002. Only 5.0.9, run `ukit update`.'].join('\n');
+    const { mapping } = buildMapping(src, en);
+    expect(mapping[0].missing).toEqual(['`ukit update`']);
+    expect(mapping[1].missing).toEqual(['5.0']);
+  });
+
+  it('prose lines starting with a version or an id are not block labels', () => {
+    const src = ['001. Ghi chú', '5.0.9 phát hành sau', 'V5-20 xong'].join('\n');
+    expect(buildMapping(src, src).mapping).toHaveLength(1);
+  });
+
+  it('stays fast on a 200 KB master with long tokens without spaces', () => {
+    const blob = 'Ab9_'.repeat(50000);
+    const minified = Array.from({ length: 4000 }, (_, i) => `a${i}.b${i}-c${i}`).join('');
+    const t0 = Date.now();
+    literalsOf(blob); literalsOf(minified);
+    const big = Array.from({ length: 3000 }, (_, i) => `${i + 1}. Mục ${i} trong src/m${i}.js bản 5.0.${i}`).join('\n\n');
+    buildMapping(big, big.replace(/Mục/g, 'Item'));
+    expect(Date.now() - t0).toBeLessThan(3000);
+  });
+
   it('empty inputs are safe', () => {
     expect(buildMapping('', '').coverage).toMatchObject({ sourceBlocks: 0, mapped: 0 });
     expect(buildMapping(null, undefined).mapping).toEqual([]);
