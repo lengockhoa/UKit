@@ -2,7 +2,7 @@
 //   Reconciles the WHOLE graph (every live requirement extracted from user prompts) against verified ACs.
 //   report = {verdict:'closable'|'not-closable', status:'ok'|'refused'|'open'|'unverified'|'no-mission', missionId, requirements:{total,satisfied},
 //             unverified:[{id,reason:'no-task'|'unverified-ac'}], refused:[{id,promptId,reason}], warnings:[{id,code}],
-//             openJobs:[...], ownerStop:{promptId}|null, blockers:[...], items:[string]}
+//             openJobs:[...], ownerStop:{promptId}|null, goalStopped:{goalId,ts}|null, blockers:[...], items:[string]}
 //   A requirement counts as satisfied only if it has verified AC evidence AND its source prompt is readable in full
 //   (readPromptText complete) AND its text carries no redacted region ([REDACTED:..]). Requirements carry a source span
 //   {promptId,start,end} when the extractor located the sentence: refusal then = overlap with a [REDACTED:..] marker in the stored
@@ -20,7 +20,7 @@ const NEGATED_RE = /\b(?:don'?t|do not|never|without|no|not)\b[^.\n]{0,20}\bpubl
 export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '');
 
 export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex' } = {}) {
-  const rep = { verdict: 'not-closable', status: 'no-mission', missionId: missionId || null, requirements: { total: 0, satisfied: 0 }, unverified: [], refused: [], warnings: [], openJobs: [], ownerStop: null, blockers: [], items: [] };
+  const rep = { verdict: 'not-closable', status: 'no-mission', missionId: missionId || null, requirements: { total: 0, satisfied: 0 }, unverified: [], refused: [], warnings: [], openJobs: [], ownerStop: null, goalStopped: null, blockers: [], items: [] };
   try {
     const active = readActive(projectRoot);
     const mid = missionId || active?.sessions?.[sessionKey]?.missionId || active?.activeMissionId || null;
@@ -75,6 +75,8 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     const gs = goalStatus(projectRoot, mid, sessionKey);
     rep.openJobs = (gs?.openJobs || []).map((j) => ({ id: j.toolUseId || j.taskId || j.jobId, kind: j.kind || 'dispatch', description: j.description || '' }));
     rep.ownerStop = standingOwnerStop(listPrompts(projectRoot, mid));
+    // A goal left stopped without a standing journal STOP (e.g. a resume prompt whose goal.resume never landed) is still open.
+    rep.goalStopped = gs?.stopped && !rep.ownerStop ? { goalId: gs.goalId, ts: gs.stopped.ts } : null;
     rep.blockers = (readPlan(projectRoot, mid)?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
     const plan = readPlan(projectRoot, mid);
     const pubReq = reqs.find((r) => wantsPublish(r.text));
@@ -94,6 +96,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     for (const x of rep.refused) rep.items.push(`${x.id}: refused (${x.reason}, ${x.promptId})`);
     for (const j of rep.openJobs) rep.items.push(`open job ${j.id}`);
     if (rep.ownerStop) rep.items.push(`standing owner STOP (${rep.ownerStop.promptId})`);
+    if (rep.goalStopped) rep.items.push(`goal ${rep.goalStopped.goalId} is stopped; resume it explicitly before closing`);
     for (const b of rep.blockers) rep.items.push(`plan blocker ${b.id}`);
     rep.status = rep.refused.length ? 'refused' : rep.items.length ? (rep.unverified.length || !rep.requirements.total ? 'unverified' : 'open') : 'ok';
     if (!rep.items.length) rep.verdict = 'closable';

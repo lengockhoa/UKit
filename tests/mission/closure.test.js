@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, loadGraph, persistGraph } from './_wp3-helpers.js';
 import { closureCheck } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
 import { recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
-import { dispatchStart, goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { dispatchStart, goalStatus, stopGoal } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { missionDir } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { setPlan, setPlanBlocker } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { runMission } from '../../src/cli/commands/mission.js';
@@ -81,6 +81,17 @@ describe('closureCheck', () => {
     await req(c, 'stop everything now', { extra: { ownerStop: true }, task: false }).then(async (x) => { const g = await loadGraph(c); g.setReqStatus(x.rq.id, 'cancelled'); await persistGraph(g, c); });
     const r = await check(c);
     expect(r.ownerStop).toMatchObject({ promptId: 'P-2' });
+    expect(r.verdict).toBe('not-closable');
+  });
+  it('a goal left stopped without a standing journal STOP blocks closure', async () => {
+    const c = await setup();
+    await req(c, 'Add the export button to the report page.');
+    await agent(c, 'fg1', false);
+    expect((await stopGoal({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey })).ok).toBe(true);
+    const r = await check(c);
+    expect(r.ownerStop).toBeNull();
+    expect(r.goalStopped).toMatchObject({ goalId: expect.any(String) });
+    expect(r.items.join('\n')).toMatch(/is stopped; resume it explicitly/);
     expect(r.verdict).toBe('not-closable');
   });
   it('an open plan blocker blocks closure', async () => {

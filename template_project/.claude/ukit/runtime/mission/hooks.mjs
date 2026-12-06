@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { readPromptText, recordPrompt } from './journal.mjs';
+import { listPrompts, readPromptText, recordPrompt } from './journal.mjs';
 import { loadGraph, persistGraph } from './graph.mjs';
 import { appendEvent, readEvents, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
@@ -26,7 +26,7 @@ import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
 import { addEvidence } from './plan.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { bindDelivery, getNormalized, languageInstruction } from './language.mjs';
+import { bindDelivery, detectLanguage, getNormalized, languageInstruction } from './language.mjs';
 
 export const COMBINED_RESTORE_CAP = 6000;
 const MISSION_RESTORE_CAP = 3500;
@@ -226,6 +226,15 @@ function isAsyncLaunch(r) {
   return /^\s*Async agent launched/.test(text);
 }
 
+export function englishBriefAdvisory(projectRoot, missionId) {
+  const vi = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi').slice(-3);
+  const cached = vi.filter((p) => getNormalized(projectRoot, missionId, p.textSha256));
+  const base = '[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese).';
+  if (cached.length) return `${base} Use the cached English representation of ${cached.map((p) => p.promptId).join(', ')}: ${cached.map((p) => path.join(missionDir(projectRoot, missionId), 'normalized', `${p.textSha256}.json`)).join(', ')} (field "english").`;
+  if (vi.length) return `${base} Produce the English representation of ${vi.at(-1).promptId} once with \`ukit mission normalize --prompt ${vi.at(-1).promptId} --file <english.md>\` and brief from it.`;
+  return base;
+}
+
 export async function dispatchStep({ projectRoot, payload, config } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
@@ -275,6 +284,12 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       if (!advisory && l && l.requestedTier && l.tier === 'smart' && TIER_RANK[l.requestedTier] < TIER_RANK.smart) {
         advisory = { additionalContext: `[lane] this assignment routes to ${l.lane} (${l.tier} tier, effort ${l.effort}) but the subagent model is ${l.requestedTier} tier; use a smart-tier agent (e.g. code-reviewer) for the verdict.` };
       }
+    }
+    // V5-20: subagent briefs are English. A Vietnamese brief gets an advisory pointing at the cached English
+    // representation(s) of the owner's Vietnamese prompts (normalized/<sha>.json), or asks for one normalization first.
+    if (!advisory) {
+      const viBrief = parts.some((p) => detectLanguage(batch ? `${p.name || p.description || ''}\n${p.task || p.prompt || p.assignment || ''}` : `${input.description || ''}\n${input.prompt || ''}`).lang === 'vi');
+      if (viBrief) advisory = { additionalContext: englishBriefAdvisory(projectRoot, missionId) };
     }
     if (advisory) res.verdict = advisory;
     return res;

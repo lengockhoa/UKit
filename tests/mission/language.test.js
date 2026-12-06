@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { detectLanguage, bindDelivery, getNormalized, putNormalized, resolveLanguagePolicy } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
 import { listPrompts } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
-import { captureStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { captureStep, dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 
 afterEach(cleanRoots);
 const VI = 'Hãy thêm chức năng xuất CSV cho trang báo cáo và không được làm hỏng các test hiện có.';
@@ -97,5 +97,31 @@ describe('captureStep injection', () => {
     const out = await run(c, VI);
     expect(out).toContain('cached English representation');
     expect(out).not.toContain('normalize --prompt');
+  });
+});
+
+describe('English subagent briefs (V5-20)', () => {
+  const run = (c, prompt) => captureStep({ projectRoot: c.projectRoot, config: {}, payload: { session_id: c.sessionKey, prompt } });
+  const send = (c, id, prompt) => dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: { hook_event_name: 'PreToolUse', session_id: c.sessionKey, tool_name: 'Agent', tool_use_id: id, tool_input: { description: 'work', prompt, subagent_type: 'general' } } });
+  it('a Vietnamese brief points at the cached English representation', async () => {
+    const c = await setup();
+    await run(c, VI);
+    const [p] = listPrompts(c.projectRoot, c.missionId);
+    putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: p.textSha256, english: 'Add CSV export.' });
+    const r = await send(c, 't1', VI);
+    expect(r.verdict.additionalContext).toContain('write assignment briefs in English');
+    expect(r.verdict.additionalContext).toContain(`${p.textSha256}.json`);
+  });
+  it('without a cache the advisory asks for one normalization', async () => {
+    const c = await setup();
+    await run(c, VI);
+    const r = await send(c, 't1', VI);
+    expect(r.verdict.additionalContext).toContain('ukit mission normalize --prompt P-1');
+  });
+  it('an English brief gets no language advisory', async () => {
+    const c = await setup();
+    await run(c, VI);
+    const r = await send(c, 't1', EN);
+    expect(r.verdict).toBeUndefined();
   });
 });

@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.5 - 2026-12-07
+
+- Mission closure now refuses to close a goal that is still stopped even when no owner STOP prompt is standing (V5-10).
+- A subagent brief written in Vietnamese gets an advisory pointing at the cached English representation of the owner's prompt, or asking for the single normalization first (V5-20).
+
 ## 5.0.4 - 2026-12-07
 
 - **A STOP sent during a dispatch now applies to that dispatch.** `dispatchStart` reads the standing owner STOP after it takes the mission lock (it was read before). A STOP that lands while the dispatch waits for the lock now refuses that start.
