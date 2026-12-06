@@ -18,6 +18,7 @@ import { readActive, ensureMission, missionDir, withMissionLock, reservedSafe } 
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
+import { dispatchStart, dispatchEnd } from './goal.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
@@ -77,6 +78,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const system = payload?.ukit_prompt_origin === 'system' || SYSTEM_PROMPT_RE.test(text);
     const ownerStop = system ? false : await ownerStopOf(payload, text);
     const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
+    if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
     const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop });
     if (!r?.ok || system) return '';
     const g = await loadGraph({ projectRoot, missionId: r.missionId });
@@ -93,6 +95,37 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (!sig || sig === prev) return '';
     return clip(`[mission] drift: ${findings[0].code} ${findings[0].ref}${findings.length > 1 ? ` (+${findings.length - 1} more)` : ''} — ukit mission recall`, 160);
   } catch { return ''; }
+}
+
+const DISPATCH_TOOLS = new Set(['Agent', 'Task']);
+
+// V5-02: an agent dispatch activates (or joins) the session's main-task goal; its result/notification ends it.
+export async function dispatchStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot)) || !DISPATCH_TOOLS.has(payload?.tool_name)) return { ok: true, skipped: true };
+    const input = payload.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
+    const sessionKey = sessionKeyOf(payload);
+    const missionId = existingMissionId(projectRoot, sessionKey) || ensureMission({ projectRoot, sessionKey })?.missionId;
+    if (!missionId) return { ok: false };
+    const toolUseId = payload.tool_use_id || payload.toolUseId || '';
+    const engine = ['omp', 'codex'].includes(payload.ukit_harness) ? payload.ukit_harness : 'claude';
+    if (payload.hook_event_name === 'PostToolUse') {
+      return toolUseId ? await dispatchEnd({ projectRoot, missionId, toolUseId, sessionKey, status: 'completed' }) : { ok: false };
+    }
+    return await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId, description: input.description || input.prompt || '', subagentType: input.subagent_type || input.agent || '', model: input.model || '', background: input.run_in_background === true });
+  } catch { return { ok: false }; }
+}
+
+async function notificationStep({ projectRoot, sessionKey, text }) {
+  try {
+    const missionId = existingMissionId(projectRoot, sessionKey);
+    if (!missionId) return;
+    for (const b of text.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)) {
+      const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
+      const status = b[1].match(/<status>(completed|failed|killed)<\/status>/)?.[1];
+      if (toolUseId && status) await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
+    }
+  } catch { /* advisory */ }
 }
 
 const TODO_STATUS = { pending: 'pending', in_progress: 'in_progress', completed: 'done_unverified', deleted: 'cancelled', cancelled: 'cancelled' };

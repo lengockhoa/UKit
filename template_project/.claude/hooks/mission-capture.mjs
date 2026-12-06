@@ -18,6 +18,7 @@ export async function runHook(ctx = {}) {
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(''), Math.max(100, deadlineMs - 150)); timer.unref?.(); });
     const work = (async () => {
       const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'mission', 'hooks.mjs')).href);
+      if (['Agent', 'Task'].includes(payload.tool_name)) { await mod.dispatchStep({ projectRoot, payload }); return ''; }
       if (payload.hook_event_name === 'PostToolUse') { await mod.todoMirrorStep({ projectRoot, payload }); return ''; }
       if (payload.tool_name) return '';
       return mod.captureStep({ projectRoot, payload });

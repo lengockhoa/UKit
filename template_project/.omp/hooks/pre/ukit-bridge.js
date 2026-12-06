@@ -54,7 +54,7 @@ export const HOOK_EVENT_MAP = {
     ],
     // Delegation + multi-file mutation tools. The file guard covers MultiEdit/NotebookEdit targets
     // (it passes Agent/Task, which carry no file target).
-    'MultiEdit|NotebookEdit|Agent|Task': ['sol-review-gate.mjs', 'security-batch-guard.mjs', 'protect-files.mjs', 'delegation-gate.mjs', 'handoff-model-guard.mjs'],
+    'MultiEdit|NotebookEdit|Agent|Task': ['sol-review-gate.mjs', 'security-batch-guard.mjs', 'protect-files.mjs', 'delegation-gate.mjs', 'handoff-model-guard.mjs', 'mission-capture.mjs'],
     Bash: [
       'auto-allow-bash.mjs',
       'block-dangerous.mjs',
@@ -73,7 +73,7 @@ export const HOOK_EVENT_MAP = {
     // WP4: mission todo mirror (omp tool names map to TodoWrite via TOOL_NAME_MAP).
     'TodoWrite|TaskCreate|TaskUpdate': ['mission-capture.mjs'],
     // Delegation result: releases the per-task execution claim taken by the pre-call guard.
-    'MultiEdit|NotebookEdit|Agent|Task': ['record-execution.mjs'],
+    'MultiEdit|NotebookEdit|Agent|Task': ['record-execution.mjs', 'mission-capture.mjs'],
   },
   before_agent_start: ['sensitive-data-guard.mjs', 'record-execution.mjs', 'sol-review-gate.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh', 'mission-capture.mjs', 'shell-watch.mjs'],
   'session.compacting': ['reinject-context.sh'],
