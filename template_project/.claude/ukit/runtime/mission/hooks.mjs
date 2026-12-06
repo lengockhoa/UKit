@@ -23,6 +23,7 @@ import { keepsOwnerStop } from './plan.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
+import { bindDelivery, getNormalized, languageInstruction } from './language.mjs';
 
 export const COMBINED_RESTORE_CAP = 6000;
 const MISSION_RESTORE_CAP = 3500;
@@ -109,8 +110,14 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     try { prev = fs.readFileSync(sigFile, 'utf8'); } catch { /* first prompt */ }
     const sig = findings.length ? driftSignature(findings) : '';
     if (sig !== prev) { try { fs.writeFileSync(sigFile, sig); } catch { /* best effort */ } }
-    if (!sig || sig === prev) return '';
-    return clip(`[mission] drift: ${findings[0].code} ${findings[0].ref}${findings.length > 1 ? ` (+${findings.length - 1} more)` : ''} — ukit mission recall`, 160);
+    const driftLine = !sig || sig === prev ? '' : clip(`[mission] drift: ${findings[0].code} ${findings[0].ref}${findings.length > 1 ? ` (+${findings.length - 1} more)` : ''} — ukit mission recall`, 160);
+    // V5-20: language policy line (English instruction; no LLM call here).
+    let lang = '';
+    try {
+      const b = bindDelivery({ projectRoot, missionId: r.missionId, config: config ?? readConfig(projectRoot) });
+      lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery });
+    } catch { /* advisory */ }
+    return [driftLine, lang].filter(Boolean).join('\n');
   } catch { return ''; }
 }
 

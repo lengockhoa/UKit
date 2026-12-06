@@ -1,0 +1,88 @@
+// V5-20: language policy (detector, delivery binding, one-shot normalization cache, hook injection).
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanRoots, setup } from './_wp3-helpers.js';
+import { detectLanguage, bindDelivery, getNormalized, putNormalized, resolveLanguagePolicy } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
+import { listPrompts } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
+import { captureStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+
+afterEach(cleanRoots);
+const VI = 'Hãy thêm chức năng xuất CSV cho trang báo cáo và không được làm hỏng các test hiện có.';
+const EN = 'Please add a CSV export to the reports page and keep existing tests green.';
+const SHA = 'a'.repeat(64);
+
+describe('detectLanguage', () => {
+  it('flags Vietnamese', () => expect(detectLanguage(VI).lang).toBe('vi'));
+  it('flags English', () => expect(detectLanguage(EN).lang).toBe('en'));
+  it('treats empty and code as English', () => {
+    expect(detectLanguage('').lang).toBe('en');
+    expect(detectLanguage('const a = 1; function f() { return a; }').lang).toBe('en');
+  });
+  it('mostly-English text with one Vietnamese word stays English', () => {
+    expect(detectLanguage('Please rename the label to "Báo cáo" in the settings page, nothing else changes here.').lang).toBe('en');
+  });
+  it('mostly-Vietnamese text with English identifiers is Vietnamese', () => {
+    expect(detectLanguage('Sửa lỗi trong hàm parseConfig để nó không ném lỗi khi file rỗng.').lang).toBe('vi');
+  });
+});
+
+describe('delivery binding', () => {
+  it('defaults to operating en / delivery vi', () => expect(resolveLanguagePolicy({})).toEqual({ operating: 'en', delivery: 'vi' }));
+  it('config overrides delivery; invalid values fall back', () => {
+    expect(resolveLanguagePolicy({ language: { delivery: 'en' } }).delivery).toBe('en');
+    expect(resolveLanguagePolicy({ language: { delivery: 'bogus!' } }).delivery).toBe('vi');
+  });
+  it('binds once per mission', async () => {
+    const c = await setup();
+    const a = bindDelivery({ projectRoot: c.projectRoot, missionId: c.missionId, config: {} });
+    const b = bindDelivery({ projectRoot: c.projectRoot, missionId: c.missionId, config: { language: { delivery: 'en' } } });
+    expect(a.delivery).toBe('vi');
+    expect(b.delivery).toBe('vi');
+  });
+});
+
+describe('normalization cache', () => {
+  it('stores once, hits by sha, refuses a second store', async () => {
+    const c = await setup();
+    const base = { projectRoot: c.projectRoot, missionId: c.missionId, sha: SHA };
+    expect(getNormalized(c.projectRoot, c.missionId, SHA)).toBeNull();
+    const r = putNormalized({ ...base, english: 'Add CSV export.', model: 'm' });
+    expect(r.ok).toBe(true);
+    const hit = getNormalized(c.projectRoot, c.missionId, SHA);
+    expect(hit).toMatchObject({ sourceSha256: SHA, english: 'Add CSV export.', calls: 1, model: 'm', mapping: [] });
+    const again = putNormalized({ ...base, english: 'Different.' });
+    expect(again).toMatchObject({ ok: false, reason: 'budget-exhausted' });
+    expect(getNormalized(c.projectRoot, c.missionId, SHA).english).toBe('Add CSV export.');
+  });
+  it('rejects bad sha and empty english', async () => {
+    const c = await setup();
+    expect(putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: '../x', english: 'a' }).ok).toBe(false);
+    expect(putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: SHA, english: ' ' }).ok).toBe(false);
+  });
+});
+
+describe('captureStep injection', () => {
+  const run = (c, prompt) => captureStep({ projectRoot: c.projectRoot, config: {}, payload: { session_id: c.sessionKey, prompt } });
+  it('Vietnamese master without cache asks for one normalization and VI delivery; lang recorded', async () => {
+    const c = await setup();
+    const out = await run(c, VI);
+    const [p] = listPrompts(c.projectRoot, c.missionId);
+    expect(p.lang).toBe('vi');
+    expect(out).toContain('ukit mission normalize --prompt P-1');
+    expect(out).toContain('Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Còn dở.');
+  });
+  it('English prompt only adds the delivery line', async () => {
+    const c = await setup();
+    const out = await run(c, EN);
+    expect(out).not.toContain('normalize');
+    expect(out).toContain('Final report to owner: Vietnamese');
+  });
+  it('cached normalization switches to reuse wording', async () => {
+    const c = await setup();
+    await run(c, VI);
+    const [p] = listPrompts(c.projectRoot, c.missionId);
+    putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: p.textSha256, english: 'Add CSV export.' });
+    const out = await run(c, VI);
+    expect(out).toContain('cached English representation');
+    expect(out).not.toContain('normalize --prompt');
+  });
+});

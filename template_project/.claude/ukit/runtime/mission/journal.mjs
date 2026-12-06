@@ -14,6 +14,7 @@
 //   getPrompt(projectRoot, missionId, promptId) -> record | null
 //   listPrompts(projectRoot, missionId, {from, to, origin}={}) -> record[] sorted by numeric prompt order
 //   readPromptText(projectRoot, missionId, recordOrId) -> {text, complete}  full redacted text when available
+import { detectLanguage } from './language.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,7 +55,7 @@ export async function recordPrompt(input = {}) {
     const prompt = {
       v: 1, promptId, missionId: mid, seq: num(promptId), ts: input.ts || Date.now(), sessionKey, engine,
       ...(typeof input.sessionId === 'string' && input.sessionId ? { sessionIdHash: crypto.createHash('sha256').update(input.sessionId).digest('hex') } : {}),
-      text, textSha256: crypto.createHash('sha256').update(original).digest('hex'), truncated, ...(full || {}), redactions,
+      lang: detectLanguage(original).lang, text, textSha256: crypto.createHash('sha256').update(original).digest('hex'), truncated, ...(full || {}), redactions,
       origin: origin === 'system' ? 'system' : 'user', ownerStop: Boolean(ownerStop),
     };
     const base = path.join(missionDir(projectRoot, mid), 'journal');

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
-// `ukit mission [status|recall <q>|detail <id>|restore|checkpoint|capture "<prompt>"|plan ...]` - also the Codex path (no hooks).
+// `ukit mission [status|recall <q>|detail <id>|restore|checkpoint|capture "<prompt>"|normalize --prompt P-n [--file english.md]|plan ...]` - also the Codex path (no hooks).
 // Read-only except capture/checkpoint. Output goes through the mission redactor; secrets are never printed.
 const PKG_MISSION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../template_project/.claude/ukit/runtime/mission');
 const SESSION_KEY = 'codex';
@@ -131,7 +131,7 @@ export async function runMission({ projectRoot = process.cwd(), argv = [], log =
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -158,6 +158,24 @@ export async function runMission({ projectRoot = process.cwd(), argv = [], log =
       const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex' } });
       log('[UKit] mission: prompt captured.');
       if (drift) log(safe(drift));
+      return;
+    }
+
+    if (sub === 'normalize') {
+      const arg = (n) => { const i = argv.indexOf(n); return i > 0 ? argv[i + 1] : undefined; };
+      const pid = arg('--prompt');
+      if (!missionId || !pid) { fail('normalize needs an active mission and --prompt P-n: ukit mission normalize --prompt P-n [--file english.md]'); return; }
+      const [lang, journal] = await Promise.all([load(projectRoot, 'language.mjs'), load(projectRoot, 'journal.mjs')]);
+      const rec = journal?.getPrompt(projectRoot, missionId, pid);
+      if (!lang || !rec) { fail(`prompt ${pid} not found.`); return; }
+      const file = arg('--file');
+      const cached = lang.getNormalized(projectRoot, missionId, rec.textSha256);
+      if (!file) { log(cached ? safe(JSON.stringify(cached)) : `[UKit] mission: no normalization stored for ${pid}.`); return; }
+      const english = await fsp.readFile(path.resolve(projectRoot, file), 'utf8');
+      const model = arg('--model') || process.env.UKIT_MODEL || 'unknown';
+      const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model });
+      if (!res.ok) { fail(res.reason === 'budget-exhausted' ? `normalization for ${pid} already stored (budget 1); reuse it.` : `normalize refused: ${res.reason}`); return; }
+      log(`[UKit] mission: English representation stored for ${pid}.`);
       return;
     }
 

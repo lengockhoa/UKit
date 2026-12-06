@@ -18,7 +18,10 @@ describe('mission-capture UserPromptSubmit', () => {
   it('records a redacted prompt, builds graph, emits nothing', async () => {
     const c = await setup();
     const r = await submit(c, 'Please add a CSV export to the reports page. token=abcdef1234567890SECRET');
-    expect(r).toEqual({ code: 0, stdout: '', stderr: '' });
+    // V5-20: only the language-policy line is emitted (no prompt text, no drift).
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain('Final report to owner: Vietnamese');
+    expect(r.stdout).not.toContain('abcdef1234567890SECRET');
     const prompts = listPrompts(c.projectRoot, c.missionId);
     expect(prompts).toHaveLength(1);
     expect(prompts[0].text).not.toContain('abcdef1234567890SECRET');
@@ -46,7 +49,7 @@ describe('mission-capture UserPromptSubmit', () => {
   it('fail-open on a corrupt store and on garbage ctx', async () => {
     const c = await setup();
     fs.writeFileSync(path.join(missionRoot(c.projectRoot), 'active.json'), '{not json');
-    expect(await submit(c, 'add something useful')).toEqual({ code: 0, stdout: '', stderr: '' });
+    expect((await submit(c, 'add something useful')).code).toBe(0);
     expect(await runHook({})).toEqual({ code: 0, stdout: '', stderr: '' });
     expect(await runHook({ projectRoot: '/nonexistent/zzz', payload: { prompt: 'x y z' } })).toEqual({ code: 0, stdout: '', stderr: '' });
   });

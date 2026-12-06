@@ -415,6 +415,10 @@
       "enabled": true
     }
   },
+  "language": {
+    "operating": "en",
+    "delivery": "vi"
+  },
   "continuity": {
     "resumableRun": {
       "stage": "default"
@@ -772,6 +776,10 @@
     "router": {
       "enabled": "B\u1eadt task routing n\u1ed9i b\u1ed9.",
       "defaultModel": "Model hint c\u00e2n b\u1eb1ng cho c\u00f4ng vi\u1ec7c b\u00ecnh th\u01b0\u1eddng. Adapter/provider c\u00f3 th\u1ec3 map kh\u00e1c."
+    },
+    "language": {
+      "operating": "Language for UKit-generated execution activity (default en). English input is used directly; a Vietnamese master gets one cached English normalization.",
+      "delivery": "Language of the final progress and outcome report to the owner (default vi), whatever the input language."
     },
     "orchestration": {
       "enabled": "B\u1eadt ladder \u0111i\u1ec1u ph\u1ed1i n\u1ed9i b\u1ed9 c\u1ee7a UKit. Ladder n\u00e0y thay c\u00e1ch ngh\u0129 LITE/FULL c\u1ee9ng nh\u1eafc b\u1eb1ng c\u00e1c t\u1ea7ng tiny-fix \u2192 review-release an to\u00e0n h\u01a1n.",
