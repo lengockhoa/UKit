@@ -562,10 +562,12 @@ export async function runInstallPipeline({
 
   let journal = null;
   let interruptedRun = null;
+  let resumedPlanned = new Set();
   if (!dryRun) {
     // M5-S4: a journal left by a previous run means it was interrupted. Report it; the install
     // below is idempotent and prune never re-deletes a path the journal proved already gone.
     const leftover = await readJournal(pathConfig.installMetaPath);
+    resumedPlanned = new Set(Array.isArray(leftover?.planned) ? leftover.planned : []);
     interruptedRun = describeInterruption(leftover);
     if (interruptedRun) {
       console.warn(`[UKit] Note: a previous install/update was interrupted (phase: ${interruptedRun.phase}). Resuming safely — owner files are never re-deleted.`);
@@ -573,9 +575,12 @@ export async function runInstallPipeline({
     journal = new InstallJournal(pathConfig.installMetaPath, leftover);
     await journal.begin({
       version: packageVersion,
-      planned: diffResults
-        .filter((e) => ['create', 'update'].includes(e.action))
-        .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
+      planned: [...new Set([
+        ...resumedPlanned, // survives repeated interruptions
+        ...diffResults
+          .filter((e) => ['create', 'update'].includes(e.action))
+          .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
+      ])],
     });
     await journal.phase('apply');
   }
@@ -748,6 +753,19 @@ export async function runInstallPipeline({
         .filter((e) => e.managedSections && ['create', 'update', 'unchanged'].includes(e.action))
         .map((e) => [path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/'), e.managedSections]),
     );
+    // Resume after an interrupted run: files it already wrote are 'unchanged' now, so they are
+    // absent from `writes` and install.json (never recorded) would leave them untracked. Adopt the
+    // journal-planned paths that are now in place so prune/uninstall can see them.
+    const recordedWrites = [...writes];
+    if (resumedPlanned.size > 0) {
+      const have = new Set(writes.map((w) => w.targetPath));
+      for (const e of diffResults) {
+        const rel = path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/');
+        if (e.action === 'unchanged' && resumedPlanned.has(rel) && !have.has(e.targetPath)) {
+          recordedWrites.push({ targetPath: e.targetPath, type: e.type });
+        }
+      }
+    }
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,
       managedHashes,
@@ -757,7 +775,7 @@ export async function runInstallPipeline({
       stackContext,
       providerContext,
       summary,
-      writes,
+      writes: recordedWrites,
       projectRoot: pathConfig.projectRoot,
       managedRelativePaths: [...trackedManagedRelativePaths],
       retainedManagedRelativePaths,

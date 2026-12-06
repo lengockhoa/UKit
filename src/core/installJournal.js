@@ -46,9 +46,15 @@ export class InstallJournal {
     this.state = null;
   }
 
-  async #flush() {
+  async #flush(checkpoint) {
     await ensureDir(path.dirname(this.file));
     await writeJson(this.file, this.state);
+    // Test-only fault seam: UKIT_TEST_FAULT_AT=<checkpoint> aborts right after that checkpoint is
+    // durable, simulating a kill mid-apply. Checkpoints: intent, apply, prune, pruneIntent,
+    // pruneDone, complete. Unset in production, so this is a no-op.
+    if (checkpoint && process.env.UKIT_TEST_FAULT_AT === checkpoint) {
+      throw new Error(`UKIT_TEST_FAULT: interrupted at ${checkpoint}`);
+    }
   }
 
   async begin({ version, planned }) {
@@ -61,34 +67,34 @@ export class InstallJournal {
       planned,
       pruned: [...this.carried], // survives repeated interruptions
     };
-    await this.#flush();
+    await this.#flush('intent');
   }
 
   async phase(name) {
     if (!this.state) return;
     this.state.phase = name;
-    await this.#flush();
+    await this.#flush(name);
   }
 
   /** Intent is persisted before the unlink; `done` is set after. */
   async pruneIntent(p, hash) {
     if (!this.state) return;
     this.state.pruned.push({ p, h: hash ?? null, done: false });
-    await this.#flush();
+    await this.#flush('pruneIntent');
   }
 
   async pruneDone(p) {
     if (!this.state) return;
     const entry = this.state.pruned.find((e) => e.p === p);
     if (entry) entry.done = true;
-    await this.#flush();
+    await this.#flush('pruneDone');
   }
 
   async complete() {
     if (!this.state) return;
     this.state.status = 'complete';
     this.state.phase = 'complete';
-    await this.#flush();
+    await this.#flush('complete');
     await fs.rm(this.file, { force: true });
   }
 }

@@ -103,10 +103,10 @@ Helper: `T/ukit/index/project-intel.mjs`. Skill: `T/skills/project-intelligence/
 | Upgrade from real published v3 | `src/core/update.js`, `runInstallPipeline.js` | `stopRetirementMigration.test.js` (fixture layouts) | rc.1: real npm 3.10.4 upgraded in place (manual, macOS) | PARTIAL | No repeatable automated test that installs a real published v3 tarball. Journey I |
 | Provenance | `install.json` sha256 per managed file | `installManagedHashes.test.js` | rc.3 | PARTIAL | Package provenance/integrity of the updater source is not checked (`updateSafety.js:20` pins only) |
 | Staging / journal / rollback | — (only `.ukit-v4-backup` and pre-prune backups; `updateSafety.js` prints a pin command, "never claims a full rollback") | — | — | PARTIAL — in progress (agent) | M5 S3–S5: tombstones, journal, schema |
-| Interrupted update | — | — | — | NOT_STARTED | No test kills update mid-apply and resumes it |
+| Interrupted update | `installJournal.js` fault seam `UKIT_TEST_FAULT_AT=<checkpoint>` | `tests/integration/interruptedUpdate.test.js` (8: kill at intent/apply/prune/pruneIntent/pruneDone/complete + triple kill; resume equals uninterrupted run, user files/hooks untouched, journal cleared) | worktree commit (not published); fixed: resumed run dropped already-written files from install.json | COMPLETE (pipeline level) | Kill is an injected throw, not a real SIGKILL of the CLI process; no Windows |
 | Idempotent | `mergeHooks`, `retireLegacyStopHooks` re-run | `stopRetirementMigration.test.js`, `tests/core/update.test.js` | rc.1 | COMPLETE | — |
 | Windows | — | cross-platform-ci (manual) runs unit suites | 47598875928 (native parity only) | UNKNOWN | Update and migration never run on Windows |
-| Mixed v3/v4 | — | — | — | NOT_STARTED | Part of M5 acceptance |
+| Mixed v3/v4 | `runInstallPipeline.js`, `mergeSettingsJson`, `retireLegacyStopHooks` | `tests/integration/mixedV3V4Update.test.js` (3: v4 install.json + v3 Stop settings/hook file; v3 install.json + v4 files; idempotent re-update) | worktree commit (not published) | COMPLETE (fixtures) | Synthetic mixed states, not real published tarballs |
 
 ## 8. Test / performance engineering
 
