@@ -4,6 +4,7 @@ import { buildLineWindow, countOccurrences, lineNumberForIndex, resolveProjectFi
 import { searchAnchor } from './anchor-search.mjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 
 function parseArgs(argv = process.argv.slice(2)) {
   const args = { json: false, contextLines: 8 };
@@ -14,6 +15,7 @@ function parseArgs(argv = process.argv.slice(2)) {
     else if (arg === '--anchor') args.anchor = argv[++i];
     else if (arg === '--old') args.oldString = argv[++i];
     else if (arg === '--new') args.newString = argv[++i];
+    else if (arg === '--expect-sha') args.expectSha = argv[++i];
     else if (arg === '--context-lines') args.contextLines = Number(argv[++i]);
     else if (arg === '--help' || arg === '-h') args.help = true;
   }
@@ -24,11 +26,20 @@ function usage() {
   return 'Usage: node .claude/ukit/index/safe-patch.mjs --file <path> --anchor <unique-anchor> --old <text> --new <text> [--json]';
 }
 
-export async function applySafePatch({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8 } = {}) {
+export async function applySafePatch({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha } = {}) {
   const resolved = resolveProjectFile(projectRoot, filePath);
   if (!resolved) throw new Error('Missing --file.');
   if (!anchor) throw new Error('Missing --anchor.');
   if (!oldString) throw new Error('Missing --old.');
+
+  // Optional staleness guard: sha256 (hex) of the file bytes as the caller last read them.
+  // A mismatch means the file changed since that snapshot; refuse before touching anything.
+  if (expectSha) {
+    const actual = createHash('sha256').update(await fs.readFile(resolved.absolute)).digest('hex');
+    if (actual !== String(expectSha).toLowerCase()) {
+      throw new Error('Stale snapshot: file changed since expectSha was taken; re-read before patching.');
+    }
+  }
 
   const anchorResult = await searchAnchor({ projectRoot, filePath, query: anchor, contextLines });
   if (anchorResult.status !== 'unique') {
@@ -84,6 +95,7 @@ async function main() {
     oldString: args.oldString,
     newString: args.newString ?? '',
     contextLines: args.contextLines,
+    expectSha: args.expectSha,
   });
   if (args.json) {
     process.stdout.write(`${JSON.stringify(result)}\n`);

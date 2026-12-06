@@ -52,3 +52,21 @@ commit `7643fb23` in a detached worktree (since removed). Each long command ran 
 4. Dispatch with goal activation is the most expensive new stage (p50 482 ms): it activates a goal, assigns a lane and writes
    mission events under the mission lock in a fresh process. It is paid once per delegated dispatch.
 5. The previous baseline doc recorded 1-hook p50 30 ms; today's host was loaded so both versions read about 46-48 ms.
+
+## Source index — two worktrees
+
+Test: `tests/index/worktreeSnapshot.test.js` (11 cases; temp git repo + `git worktree add`, 121 small JS files, same symbol `computeTotal` with different signature and line in each worktree). Two runs on a loaded host; set `UKIT_V518_LOG=1` to print the numbers.
+
+| Measure | Run 1 | Run 2 |
+|---|---|---|
+| Symbol query p50, worktree A / B | 0.14 / 0.15 ms | 0.14 / 0.14 ms |
+| Incremental refresh (1 changed file) modify / rename / delete | 47.5 / 47.1 / 48.9 ms | 36.2 / 35.0 / 35.7 ms |
+| Incremental refresh p50 (5 runs) | 42.8 ms | 38.3 ms |
+| Full rebuild, warm cache p50 | 57.9 ms | 50.9 ms |
+| Full rebuild, cold (cache dir deleted) p50 | 45.7 ms | 74.9 ms |
+
+Findings:
+- Isolation holds: each worktree keeps its own `.cache/index`; A returns line 1, B line 3 / own signature, and modify/rename/delete in A never changed B's answers.
+- Incremental refresh reflects modify (symbol line moves), rename (old path gone, new path found) and delete (`removedFiles`), parsing 1 file and reusing the rest.
+- Honest limit: at this size (121 tiny files) incremental is not reliably faster than a full rebuild (a first assertion `incremental <= full` failed once at 98 vs 43 ms, so the test only logs the numbers). Run-to-run noise exceeds the difference; the advantage is expected only on larger repos and was not measured here.
+- No AST-aware rewriting exists. Transformations are anchor-based (`safe-patch.mjs`): a unique anchor and exactly one old-text occurrence inside the anchor window are required. Ambiguous anchor/old text and old text that no longer exists are refused with the file untouched. New optional `expectSha` (CLI `--expect-sha`, sha256 of the file bytes as read) refuses a stale snapshot, so a concurrent user edit is preserved.
