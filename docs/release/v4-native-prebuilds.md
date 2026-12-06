@@ -1,6 +1,6 @@
 # v4 native prebuilds (rc track, not stable v4)
 
-Status: packaging, install and CI workflow are in place; only the `darwin-arm64` binary was built locally. The other seven come from the manual `native-prebuilds` workflow and have not been built or run yet. Until `prebuilds/` holds a target, hosts on that target use the JavaScript backend.
+Status: packaging, install and CI workflow are in place. `darwin-arm64` and the four linux targets are built and qualified locally (see Qualification). `darwin-x64`, `win32-x64` and `win32-arm64` come from the manual `native-prebuilds` workflow, which has not run yet. Until `prebuilds/` holds a target, hosts on that target use the JavaScript backend.
 
 ## Constraints
 End users never install Rust or compile. No daemon. The algorithm lives only in `native/crates/ukit-core`; the CLI binary is a thin stdin/stdout transport. `native/target` and project data are never shipped. Install never deletes `.claude/.omp/.codex/.ukit` trees.
@@ -10,10 +10,10 @@ End users never install Rust or compile. No daemon. The algorithm lives only in 
 |---|---|---|
 | darwin-arm64 | aarch64-apple-darwin | built locally |
 | darwin-x64 | x86_64-apple-darwin | CI, cross-built on macos-14 |
-| linux-x64-gnu | x86_64-unknown-linux-gnu | CI, zigbuild, glibc 2.17 floor |
-| linux-arm64-gnu | aarch64-unknown-linux-gnu | CI, zigbuild, glibc 2.17 floor |
-| linux-x64-musl | x86_64-unknown-linux-musl | CI, zigbuild |
-| linux-arm64-musl | aarch64-unknown-linux-musl | CI, zigbuild |
+| linux-x64-gnu | x86_64-unknown-linux-gnu | local Docker build, glibc 2.30 floor; qualified |
+| linux-arm64-gnu | aarch64-unknown-linux-gnu | local Docker build, glibc 2.30 floor; qualified |
+| linux-x64-musl | x86_64-unknown-linux-musl | local Docker build (static musl); qualified |
+| linux-arm64-musl | aarch64-unknown-linux-musl | local Docker build (static musl); qualified |
 | win32-x64 | x86_64-pc-windows-msvc | CI |
 | win32-arm64 | aarch64-pc-windows-msvc | CI, cross-compiled on windows-latest |
 
@@ -54,5 +54,8 @@ The handshake lists `capabilities`; protocol stays v1 and a capability is only u
 - `grep` - `{op:'grep', root, files:[relpath], needles:[lowercase literal], maxBytes, maxMatchesPerFile}` returns per file `{path, size, line, lines, reason?}` in request order. A hit is a `\n`-split line of the lossy-UTF-8, lower-cased text holding every needle (the file must also hold every needle, as in JS); `size` is the decoded byte length the JS byte budget counts. Reasons: `too-large`, `missing`, `not-file`, `symlink-escape`, `unreadable`, `invalid-path`. Limits: 50,000 files, 64 needles of up to 4 KiB (single-line), `maxBytes` capped at 16 MiB, 100 lines per file.
   Used by the `queryCodeIndex` content lane (`scanContentLane` in `index-core.mjs` and `src/index/queryIndex.js`), chosen because it reads the most files per request (up to 1,500) with a deterministic literal algorithm. Native answers only files it read and searched; every other slot, and any failure, is re-decided by the JS scan, which stays the reference. Byte/file caps, order and `contentLaneTruncated` are evaluated in JS exactly as before.
 
+## Qualification
+Linux binaries (2026-12-06) were built with `cargo build --release --locked` in `rust:1-bullseye` (gnu, highest symbol GLIBC_2.30) and `rust:1-alpine` (musl). Each was run through `tests/native` (hash/grep/strip/adoption parity against the JS reference, 59 passed, 1 skipped) inside `node:22-bookworm-slim` (glibc 2.36) or `node:22-alpine`, on arm64 natively and x64 under emulation (OrbStack). Hosts with glibc older than 2.30 cannot load the gnu binary; the loader then falls back to the JS backend.
+
 ## Not verified
-The workflow has never run. Non-darwin-arm64 binaries, musl detection on a real Alpine host, Windows behavior and the glibc floor are untested. Windows `chmod` is a no-op.
+The workflow has never run. `darwin-x64` and Windows binaries, Windows behavior and real (non-container) Linux hosts are untested. Windows `chmod` is a no-op.
