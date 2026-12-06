@@ -74,6 +74,16 @@ function normalizeElapsedMs(value) {
 // spent waiting on stdin staging and the part it spent executing. It is OPTIONAL
 // — omitted entirely when unmeasurable — so a v1 reader's key set is unchanged
 // for a row that has no stage data, and `TELEMETRY_VERSION` stays 1.
+const SPAN_KEYS = ['traceId', 'spanId', 'parentSpanId', 'goalId', 'missionId'];
+function spanFields(entry) {
+  const out = {};
+  for (const k of SPAN_KEYS) {
+    const v = shortString(entry[k], 96);
+    if (v) out[k] = v;
+  }
+  return out;
+}
+
 export function buildTimingRow(entry = {}) {
   const stageMs = normalizeElapsedMs(entry.stageMs);
   return {
@@ -86,6 +96,8 @@ export function buildTimingRow(entry = {}) {
     elapsedMs: normalizeElapsedMs(entry.elapsedMs),
     outcome: shortString(entry.outcome, 32) || 'ok',
     ...(stageMs === null ? {} : { stageMs }),
+    // V5-19: optional trace identity (additive; absent for untraced callers).
+    ...spanFields(entry),
   };
 }
 
@@ -361,8 +373,9 @@ export function recordHookTiming({
   ts,
   projectRoot,
   maxBytes,
+  span,
 } = {}) {
-  const row = buildTimingRow({ ts, event, tool, toolUseId, hook, elapsedMs, outcome, stageMs });
+  const row = buildTimingRow({ ts, event, tool, toolUseId, hook, elapsedMs, outcome, stageMs, ...(span || {}) });
   const root = projectRoot || process.env.CLAUDE_PROJECT_DIR || process.cwd();
   return appendTelemetryRow(root, sessionId, row, { maxBytes });
 }

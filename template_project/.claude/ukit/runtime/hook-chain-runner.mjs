@@ -18,6 +18,8 @@ try { ({ adviseOnBlock, recordAllowedSuccess } = await import('./block-breaker.m
 // append API (hook-telemetry.mjs) — including safeName for session files.
 import { capPromptInjection, DEFAULT_MAX_PROMPT_INJECTION_CHARS } from './prompt-injection-cap.mjs';
 import { appendTelemetryRow, recordHookTiming, TELEMETRY_VERSION } from './hook-telemetry.mjs';
+// V5-19: trace/span identity per hook step (cheap: mission pointer read, no recorder).
+import { createHookTrace } from './hook-span.mjs';
 // TASK-018 review fix round 1: the chain budget is resolved by ONE shared module
 // so the runner's inner deadline and the bridge's outer pi.exec timeout can never
 // disagree. Kept as a per-run resolution (not module constants) so an operator's
@@ -462,6 +464,8 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
     ceilingMs,
   );
   const deadline = startedAt + totalBudgetMs;
+  let trace = null;
+  try { trace = createHookTrace(projectRoot, payload?.session_id); } catch { /* advisory */ }
   const results = [];
   let budgetExhausted = false;
   let decisionEmitted = false;
@@ -484,6 +488,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
     }
 
     const childStartedAt = Date.now();
+    const span = trace ? trace.step() : undefined;
     const stepEnv = {
       ...process.env,
       CLAUDE_PROJECT_DIR: projectRoot,
@@ -560,6 +565,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
         hook: scriptName,
         elapsedMs: stepElapsedMs,
         outcome: 'spawn-unavailable',
+        span,
       });
       continue;
     }
@@ -608,6 +614,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
       hook: scriptName,
       elapsedMs: Date.now() - childStartedAt,
       outcome: failureKind,
+      span,
     });
 
     // B1 (TASK-001, SPEC §FR-001): under `--emit-verdict` a child that emits a
@@ -663,6 +670,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
     hookEvent: payload?.hook_event_name || null,
     toolName: payload?.tool_name || null,
     toolUseId: payload?.tool_use_id || null,
+    ...(trace ? trace.chain : {}),
     elapsedMs,
     // O3 (SPEC §FR-009): the row's wall time split into the stdin stage — the
     // bounded read this process waits on while the producer writes — and the
