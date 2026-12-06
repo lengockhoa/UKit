@@ -11,8 +11,9 @@ import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, seman
 let runNativeOp = () => ({ ok: false, reason: 'not-installed' });
 let nativeHashFiles = async () => null;
 let nativeGrepFiles = async () => null;
+let nativeStripFiles = async () => null;
 try {
-  ({ runNativeOp, nativeHashFiles, nativeGrepFiles } = await import('./native.mjs'));
+  ({ runNativeOp, nativeHashFiles, nativeGrepFiles, nativeStripFiles } = await import('./native.mjs'));
 } catch {
   // keep the JS fallback
 }
@@ -535,6 +536,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   // by INDEX_PARSE_BATCH_SIZE and the caller's signal is re-checked before
   // every new file, so an abort stops the phase with queued files unread.
   // Results come back in filesToParse order, matching the previous batch loop.
+  const nativeStrips = await prepareNativeStrips(absoluteRoot, filesToParse);
   const parsedFiles = await mapLimit(filesToParse, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
     try {
       const absolutePath = path.join(absoluteRoot, filePath);
@@ -544,7 +546,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
         filePath,
         symbols: extractSymbols(filePath, scriptContent),
         imports: [
-          ...extractImports(filePath, scriptContent),
+          ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
           ...extractSupplementalImports(filePath, content),
         ],
         calls: extractFunctionCalls(filePath, scriptContent),
@@ -1156,6 +1158,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   }
 
   if (parsedFiles.length > 0) {
+    const nativeStrips = await prepareNativeStrips(absoluteRoot, parsedFiles);
     const parsed = await mapLimit(parsedFiles, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
       try {
         const absolutePath = path.join(absoluteRoot, filePath);
@@ -1165,7 +1168,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
           filePath,
           symbols: extractSymbols(filePath, scriptContent),
           imports: [
-            ...extractImports(filePath, scriptContent),
+            ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
             ...extractSupplementalImports(filePath, content),
           ],
           calls: extractFunctionCalls(filePath, scriptContent),
@@ -1510,7 +1513,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
         const reason = `content_match:${row.filePath}${row.line ? `:${row.line}` : ''}`;
         if (existing) {
           existing.score += CONTENT_LANE_BONUS;
-          existing.reasons = dedupe([...(existing.reasons ?? []), reason]);
+          existing.reasons = [...new Set([...(existing.reasons ?? []), reason])];
         } else {
           directScores.set(row.filePath, {
             filePath: row.filePath,
@@ -2525,7 +2528,7 @@ const ARCHETYPE_RULES = [
   { pattern: /(?:^|\/)(?:models?|schemas?)\//, archetype: 'schema' },
 ];
 
-function classifyArchetypes(fileRecords, symbols) {
+export function classifyArchetypes(fileRecords, symbols) {
   const symbolNamesByPath = groupBy(symbols, (s) => s?.filePath);
 
   return fileRecords
@@ -3682,11 +3685,102 @@ function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function extractImports(filePath, content) {
+export function stripCommentsStringAware(content) {
+  let result = '';
+  let state = 'normal';
+  let escaped = false;
+  let templateExpressionDepth = 0;
+  let regexCharClass = false;
+
+  for (let index = 0; index < content.length; index += 1) {
+    const char = content[index];
+    const next = content[index + 1];
+
+    if (state === 'line-comment') {
+      if (char === '\n') {
+        result += char;
+        state = 'normal';
+      }
+      continue;
+    }
+
+    if (state === 'block-comment') {
+      if (char === '*' && next === '/') {
+        index += 1;
+        state = 'normal';
+      }
+      continue;
+    }
+
+    result += char;
+
+    if (state === 'single' || state === 'double' || state === 'template' || state === 'regex') {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (state === 'single' && char === "'") state = 'normal';
+      if (state === 'double' && char === '"') state = 'normal';
+      if (state === 'template') {
+        if (char === '`' && templateExpressionDepth === 0) state = 'normal';
+        else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
+        else if (char === '}' && templateExpressionDepth > 0) templateExpressionDepth -= 1;
+      }
+      if (state === 'regex') {
+        if (char === '[') regexCharClass = true;
+        else if (char === ']') regexCharClass = false;
+        else if (char === '/' && !regexCharClass) state = 'normal';
+      }
+      continue;
+    }
+
+    if (char === '/' && next === '/') {
+      result = result.slice(0, -1);
+      state = 'line-comment';
+      index += 1;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      result = result.slice(0, -1);
+      state = 'block-comment';
+      index += 1;
+      continue;
+    }
+    if (char === "'") state = 'single';
+    else if (char === '"') state = 'double';
+    else if (char === '`') state = 'template';
+    else if (char === '/' && isRegexLiteralStart(result.slice(0, -1))) {
+      state = 'regex';
+      regexCharClass = false;
+    }
+  }
+
+  return result;
+}
+
+function isRegexLiteralStart(prefix) {
+  const trimmed = prefix.trimEnd();
+  return !trimmed || /(?:[=(:,!&|?{};\[\n]|\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)\s*)$/.test(trimmed);
+}
+
+
+// Plain-script files are parsed from their raw content, so one native batch can
+// read + comment-strip them for the import extractor. .vue/.svelte are masked by
+// extractScriptContent first (different input) and stay on the JS path, as does
+// any file native does not answer for.
+const NATIVE_STRIP_MAX_BYTES = 8 * 1024 * 1024;
+async function prepareNativeStrips(absoluteRoot, filePaths) {
+  const plain = filePaths.filter((filePath) => !/\.(?:vue|svelte)$/.test(filePath));
+  return (await nativeStripFiles(absoluteRoot, plain, { maxBytes: NATIVE_STRIP_MAX_BYTES })) ?? new Map();
+}
+
+function extractImports(filePath, content, preStripped = null) {
   const out = [];
-  const stripped = content
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '');
+  const stripped = preStripped ?? stripCommentsStringAware(content);
   for (const match of stripped.matchAll(/(?:^|[;\n])\s*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 'import' });
   }
@@ -3720,22 +3814,29 @@ function extractSupplementalImports(filePath, content) {
 
 function extractFunctionBlocks(content) {
   const blocks = [];
-  const seenStarts = new Set();
 
-  for (const match of content.matchAll(/export\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
-    blocks.push({ symbol: match[1], exported: true, bodyStart: match.index + match[0].length });
-    seenStarts.add(match.index);
+  for (const match of content.matchAll(/export\s+(async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
+    blocks.push({ symbol: match[2], exported: true, bodyStart: match.index + match[0].length });
   }
 
-  for (const match of content.matchAll(/(?:^|[^\w$])(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
-    if (seenStarts.has(match.index + (match[1] ? 0 : 0))) {
+  for (const match of content.matchAll(/function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
+    const prefix = content.slice(Math.max(0, match.index - 16), match.index);
+    if (/export\s+$/.test(prefix)) {
       continue;
     }
     blocks.push({ symbol: match[1], exported: false, bodyStart: match.index + match[0].length });
   }
 
-  for (const match of content.matchAll(/(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
-    blocks.push({ symbol: match[1], exported: /^export\s+/.test(match[0]), bodyStart: match.index + match[0].length });
+  for (const match of content.matchAll(/export\s+const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
+    blocks.push({ symbol: match[1], exported: true, bodyStart: match.index + match[0].length });
+  }
+
+  for (const match of content.matchAll(/const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
+    const prefix = content.slice(Math.max(0, match.index - 16), match.index);
+    if (/export\s+$/.test(prefix)) {
+      continue;
+    }
+    blocks.push({ symbol: match[1], exported: false, bodyStart: match.index + match[0].length });
   }
 
   return blocks
@@ -3745,18 +3846,71 @@ function extractFunctionBlocks(content) {
 
 function sliceBalancedBlock(content, startIndex) {
   let depth = 1;
+  let state = 'normal';
+  let escaped = false;
+  let templateExpressionDepth = 0;
+
   for (let index = startIndex; index < content.length; index += 1) {
     const char = content[index];
-    if (char === '{') {
-      depth += 1;
+    const next = content[index + 1];
+
+    if (state === 'line-comment') {
+      if (char === '\n') state = 'normal';
+      continue;
     }
-    if (char === '}') {
-      depth -= 1;
+    if (state === 'block-comment') {
+      if (char === '*' && next === '/') {
+        index += 1;
+        state = 'normal';
+      }
+      continue;
     }
-    if (depth === 0) {
-      return content.slice(startIndex, index);
+    if (state === 'single' || state === 'double' || state === 'template') {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (state === 'single' && char === "'") state = 'normal';
+      else if (state === 'double' && char === '"') state = 'normal';
+      else if (state === 'template') {
+        if (char === '`' && templateExpressionDepth === 0) state = 'normal';
+        else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
+        else if (char === '}' && templateExpressionDepth > 0) templateExpressionDepth -= 1;
+      }
+      continue;
     }
+
+    if (char === '/' && next === '/') {
+      state = 'line-comment';
+      index += 1;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      state = 'block-comment';
+      index += 1;
+      continue;
+    }
+    if (char === "'") {
+      state = 'single';
+      continue;
+    }
+    if (char === '"') {
+      state = 'double';
+      continue;
+    }
+    if (char === '`') {
+      state = 'template';
+      continue;
+    }
+    if (char === '{') depth += 1;
+    if (char === '}') depth -= 1;
+    if (depth === 0) return content.slice(startIndex, index);
   }
+
   return '';
 }
 

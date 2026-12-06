@@ -19,8 +19,8 @@
 
     { "id": "us01", "category": "unexported-symbol", "query": "resolveRecallPressurePlan", "expect": ["src/core/memory/retrieval.js"], "range": [493, 515], "anchor": "function resolveRecallPressurePlan" },
     { "id": "us02", "category": "unexported-symbol", "query": "findRelatedItemIds", "expect": ["src/core/memory/retrieval.js"], "range": [364, 390], "anchor": "function findRelatedItemIds" },
-    { "id": "us03", "category": "unexported-symbol", "query": "collectVietnameseAliasTokens", "expect": ["src/index/languageTools.js"], "range": [98, 118], "anchor": "function collectVietnameseAliasTokens", "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs", "range": [4110, 4130] }] },
-    { "id": "us04", "category": "unexported-symbol", "query": "foldTextForSearch", "expect": ["src/index/languageTools.js"], "range": [120, 127], "anchor": "function foldTextForSearch", "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs", "range": [4132, 4139] }] },
+    { "id": "us03", "category": "unexported-symbol", "query": "collectVietnameseAliasTokens", "expect": ["src/index/languageTools.js"], "range": [98, 118], "anchor": "function collectVietnameseAliasTokens", "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs", "range": [5293, 5313] }] },
+    { "id": "us04", "category": "unexported-symbol", "query": "foldTextForSearch", "expect": ["template_project/.claude/ukit/index/lib/index-core.mjs"], "range": [5315, 5322], "anchor": "function foldTextForSearch", "alsoAccept": [{ "file": "src/index/languageTools.js", "range": [120, 127] }] },
     { "id": "us05", "category": "unexported-symbol", "query": "isValidSkillName", "expect": ["src/skill/auditSkill.js"], "range": [13, 20], "anchor": "function isValidSkillName" },
     { "id": "us06", "category": "unexported-symbol", "query": "resolveGitCommonDir", "expect": ["src/core/memory/projectIdentity.js"], "range": [68, 100], "anchor": "async function resolveGitCommonDir" },
     { "id": "us07", "category": "unexported-symbol", "query": "prunePatternCandidates", "expect": ["src/core/memory/hygiene.js"], "range": [176, 208], "anchor": "function prunePatternCandidates" },
@@ -39,7 +39,7 @@
     { "id": "er07", "category": "error-string", "query": "addRecord: input could not be normalized into a valid record", "expect": ["src/core/memory/storeV2.js"], "range": [126, 141], "siteLine": 131, "anchor": "input could not be normalized into a valid record" },
     { "id": "er08", "category": "error-string", "query": "cleanupOmpProjectConfig: currentText must be a string or null", "expect": ["src/core/ompProjectConfig.js"], "range": [294, 395], "siteLine": 299, "anchor": "currentText must be a string or null" },
     { "id": "er09", "category": "error-string", "query": "Missing playbook id. Usage: ukit playbook show <id>", "expect": ["src/cli/commands/playbook.js"], "range": [16, 53], "siteLine": 41, "anchor": "Missing playbook id" },
-    { "id": "er10", "category": "error-string", "query": "was still held after refusing to publish unlocked", "expect": ["src/index/buildIndex.js"], "range": [123, 131], "siteLine": 125, "anchor": "was still held after", "alsoAccept": [{ "file": "template_project/.claude/ukit/index/lib/index-core.mjs", "range": [39, 47] }] },
+    { "id": "er10", "category": "error-string", "query": "was still held after refusing to publish unlocked", "expect": ["template_project/.claude/ukit/index/lib/index-core.mjs"], "range": [57, 65], "siteLine": 60, "anchor": "was still held after" },
 
     { "id": "pa01", "category": "path", "query": "memory/retrieval.js", "expect": ["src/core/memory/retrieval.js"] },
     { "id": "pa02", "category": "path", "query": "core/memory/hygiene", "expect": ["src/core/memory/hygiene.js"] },
