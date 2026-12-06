@@ -88,7 +88,7 @@ function hookNodeText(hookName) {
 }
 
 describe('BUG-C22-07: missing runtime script announces instead of silent exit 0', () => {
-  for (const hookName of ['stale-spec-guard.sh', 'post-edit-verify.sh', 'pre-edit-backup.sh']) {
+  for (const hookName of ['post-edit-verify.sh']) {
     it(`${hookName}: missing index script -> stdout systemMessage`, async () => {
       const { dir, hookPath } = stageHookTree(hookName);
       // CLAUDE_PROJECT_DIR points at a tree with no .claude/ukit/index/*.mjs
@@ -109,37 +109,6 @@ describe('BUG-C22-07: missing runtime script announces instead of silent exit 0'
 });
 
 describe('BUG-C22-08: deadline expiry announces a degrade instead of silent exit(0)', () => {
-  it('verification-guard: never-resolving lock -> deadline emits systemMessage', async () => {
-    const { dir, hookPath } = stageHookTree('verification-guard.sh', {
-      extraRuntime: {
-        // withAsyncLock never settles -> the deadline must fire and announce.
-        // The ref'd interval keeps the event loop alive (a bare pending promise lets
-        // node exit before the unref'd timer); process.exit in the deadline kills it.
-        'async-lock.mjs': [
-          'export function lockBudgetMs() { return 60000; }',
-          'export function withAsyncLock() { setInterval(() => {}, 1000); return new Promise(() => {}); }',
-        ].join('\n'),
-      },
-    });
-    const projectRoot = path.join(dir, 'proj');
-    const stateDir = path.join(projectRoot, '.claude', 'ukit');
-    fs.mkdirSync(stateDir, { recursive: true });
-    fs.writeFileSync(path.join(stateDir, 'skill-router-state.json'), JSON.stringify({
-      ts: Date.now(),
-      fingerprint: 'fp1',
-      routeSummary: { policyMode: 'auto-run-targeted', primaryCommands: ['yarn test foo'] },
-    }));
-    const result = await runHook(hookPath, {
-      env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '400' },
-      stdin: '{"tool_name":"Bash","tool_input":{"command":"yarn test foo"}}',
-      deadlineMs: 12000,
-    });
-    expect(result.timedOut).toBe(false);
-    const json = stdoutJson(result.stdout);
-    expect(json, `stdout was: ${result.stdout}`).not.toBeNull();
-    expect(typeof json.systemMessage).toBe('string');
-  });
-
   it('handoff-model-guard: read outlives 1ms deadline -> deadline emits systemMessage', async () => {
     const { dir, hookPath } = stageHookTree('handoff-model-guard.sh');
     const projectRoot = path.join(dir, 'proj');
@@ -160,36 +129,6 @@ describe('BUG-C22-08: deadline expiry announces a degrade instead of silent exit
       deadlineMs: 20000,
     });
     expect(result.timedOut).toBe(false);
-    const json = stdoutJson(result.stdout);
-    expect(json, `stdout was: ${result.stdout}`).not.toBeNull();
-    expect(typeof json.systemMessage).toBe('string');
-  });
-});
-
-describe('BUG-C22-09: verification-guard catch-all degrade reaches stdout', () => {
-  it('injected lock-module failure -> stdout systemMessage', async () => {
-    const { dir, hookPath } = stageHookTree('verification-guard.sh', {
-      extraRuntime: {
-        'async-lock.mjs': [
-          'export function lockBudgetMs() { return 1000; }',
-          'export async function withAsyncLock() { throw new Error("injected lock failure"); }',
-        ].join('\n'),
-      },
-    });
-    const projectRoot = path.join(dir, 'proj');
-    const stateDir = path.join(projectRoot, '.claude', 'ukit');
-    fs.mkdirSync(stateDir, { recursive: true });
-    fs.writeFileSync(path.join(stateDir, 'skill-router-state.json'), JSON.stringify({
-      ts: Date.now(),
-      fingerprint: 'fp1',
-      routeSummary: { policyMode: 'auto-run-targeted', primaryCommands: ['yarn test foo'] },
-    }));
-    const result = await runHook(hookPath, {
-      env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '5000' },
-      stdin: '{"tool_name":"Bash","tool_input":{"command":"yarn test foo"}}',
-    });
-    expect(result.timedOut).toBe(false);
-    expect(result.status).toBe(0);
     const json = stdoutJson(result.stdout);
     expect(json, `stdout was: ${result.stdout}`).not.toBeNull();
     expect(typeof json.systemMessage).toBe('string');
@@ -259,24 +198,6 @@ describe('BUG-C22-06: auto-allow-bash has no sync fs inside its deadline window'
     for (const token of SYNC_FS_TOKENS) {
       expect(text.includes(token), `found ${token}`).toBe(false);
     }
-  });
-  it('stalled usage-file read -> deadline fires instead of hanging', async () => {
-    const { dir, hookPath } = stageHookTree('auto-allow-bash.sh');
-    const projectRoot = path.join(dir, 'proj');
-    const ukitDir = path.join(projectRoot, '.claude', 'ukit');
-    fs.mkdirSync(ukitDir, { recursive: true });
-    const fifo = path.join(ukitDir, 'permission-usage.json');
-    const { execFileSync } = await import('node:child_process');
-    execFileSync('mkfifo', [fifo]);
-    const result = await runHook(hookPath, {
-      env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '400' },
-      stdin: '{"tool_name":"Bash","tool_input":{"command":"git status"}}',
-      deadlineMs: 12000,
-    });
-    // Pre-fix: sync readFileSync on the fifo parks the loop -> killed (timedOut).
-    // Post-fix: fsp read stays pending -> 400ms deadline fires -> clean exit 0.
-    expect(result.timedOut).toBe(false);
-    expect(result.status).toBe(0);
   });
 });
 

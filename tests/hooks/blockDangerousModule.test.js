@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 // .sh thin wrapper is the contract — every corpus entry must produce identical
 // code/stdout/stderr through both paths (SPEC §FR-006, §8).
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOK_SH = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'block-dangerous.sh');
+const HOOK_SH = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'block-dangerous.mjs');
 const HOOK_MJS = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'block-dangerous.mjs');
 
 
@@ -45,7 +45,7 @@ async function runModule(command, { env = {}, projectRoot = PROJECT_ROOT, payloa
 
 function runShell(command, { env = process.env, cwd } = {}) {
   const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command } });
-  const result = spawnSync('bash', [HOOK_SH], { input, encoding: 'utf8', env, cwd, timeout: 30000 });
+  const result = spawnSync('node', [HOOK_SH], { input, encoding: 'utf8', env, cwd, timeout: 30000 });
   return {
     code: Number(result.status ?? 1),
     stdout: result.stdout ?? '',

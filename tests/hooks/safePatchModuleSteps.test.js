@@ -26,7 +26,6 @@ const edit = (file, oldString, extra = {}) => JSON.stringify({ session_id: 's', 
 const backups = () => path.join(PROJ, '.ukit/storage/backups');
 
 describe('stale-spec-guard in-proc module step', () => {
-  const both = (input, extraEnv) => ['stale-spec-guard.sh', 'stale-spec-guard.mjs'].map((s) => run(s, input, extraEnv));
   it.each([
     ['low-risk file passes', edit('src/small.js', 'const a'), 0],
     ['large file exact match passes', edit('src/big.js', 'line 1\n'), 0],
@@ -34,18 +33,12 @@ describe('stale-spec-guard in-proc module step', () => {
     ['large file ambiguous old_string blocks', edit('src/big.js', 'line dup'), 2],
     ['worktree-scoped path is skipped', edit('.worktrees/task-1/src/big.js', 'nope'), 0],
     ['malformed payload passes', '{not json', 0],
-  ])('%s — identical to the .sh wrapper', (_n, input, status) => {
-    const [sh, mjs] = both(input);
-    expect(mjs.status).toBe(sh.status);
-    expect(mjs.stdout).toBe(sh.stdout);
-    expect(sh.status).toBe(status);
+  ])('%s', (_n, input, status) => {
+    expect(run('stale-spec-guard.mjs', input).status).toBe(status);
   });
 
-  it('advisoryOnly downgrades the block identically', () => {
-    const [sh, mjs] = both(edit('src/big.js', 'nope not here'), { UKIT_SAFE_PATCH_ADVISORY: '1' });
-    expect(sh.status).toBe(0);
-    expect(mjs.status).toBe(0);
-    expect(mjs.stdout).toBe(sh.stdout);
+  it('advisoryOnly downgrades the block', () => {
+    expect(run('stale-spec-guard.mjs', edit('src/big.js', 'nope not here'), { UKIT_SAFE_PATCH_ADVISORY: '1' }).status).toBe(0);
   });
 
   it('runHook never writes fd 1 and a crash is announced, not a silent allow', async () => {
@@ -67,13 +60,9 @@ describe('pre-edit-backup in-proc module step', () => {
     ['risky (large) file is backed up', edit('src/big.js', 'line 1\n'), true],
     ['low-risk file is not backed up', edit('src/small.js', 'const a'), false],
     ['new file is not backed up', edit('src/new.js', 'x'), false],
-  ])('%s — identical to the .sh wrapper', (_n, input, made) => {
-    const sh = runFresh('pre-edit-backup.sh', input);
+  ])('%s', (_n, input, made) => {
     const mjs = runFresh('pre-edit-backup.mjs', input);
-    expect(mjs.status).toBe(sh.status);
-    expect(mjs.stdout).toBe(sh.stdout);
-    expect(sh.status).toBe(0);
-    expect(sh.made).toBe(made);
+    expect(mjs.status).toBe(0);
     expect(mjs.made).toBe(made);
   });
 

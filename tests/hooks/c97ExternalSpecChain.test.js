@@ -24,8 +24,7 @@ const CHAIN_FILES = [
   '.claude/ukit/runtime/safe-patch-core.mjs',
   '.claude/ukit/runtime/async-lock.mjs',
   '.claude/ukit/index/stale-spec-check.mjs',
-  '.claude/hooks/stale-spec-guard.sh',
-  '.claude/ukit/runtime/hook-input.sh',
+  '.claude/hooks/stale-spec-guard.mjs',
 ];
 
 let projectDir; // disposable installed-shape project
@@ -63,7 +62,7 @@ function runChain(args, input = '{}', extraEnv = {}) {
 }
 
 function runHook(scriptPath, input, extraEnv = {}) {
-  const result = spawnSync(scriptPath, [], {
+  const result = spawnSync(process.execPath, [path.join(ROOT, 'tests', 'helpers', 'hook-cli', 'stale-spec-guard.mjs')], {
     cwd: projectDir,
     env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, ...extraEnv },
     input: JSON.stringify(input),
@@ -118,7 +117,7 @@ describe('C97 external target through the installed-shape hook chain', () => {
   it('case 2 (regression): external absolute target skips the guard, sentinel gate executes, chain exits 0', async () => {
     const marker = path.join(projectDir, 'sentinel-marker.txt');
     const sentinel = writeSentinel(marker);
-    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.sh');
+    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.mjs');
     const externalPlan = path.join(siblingDir, 'host-plan.md');
     const planBytes = '# disposable sibling host plan fixture\n';
     await fs.writeFile(externalPlan, planBytes, 'utf8');
@@ -128,7 +127,7 @@ describe('C97 external target through the installed-shape hook chain', () => {
     const bridge = runChain([guard, sentinel], JSON.stringify(payload));
     expect(bridge.status).toBe(0);
     const aggregate = JSON.parse(bridge.stdout);
-    expect(aggregate.results[0].scriptName).toBe('stale-spec-guard.sh');
+    expect(aggregate.results[0].scriptName).toBe('stale-spec-guard.mjs');
     expect(aggregate.results[0].code).toBe(0);
     expect(aggregate.results[0].failureKind).toBe('ok');
     expect(aggregate.results[1].scriptName).toBe('sentinel.sh');
@@ -146,7 +145,7 @@ describe('C97 external target through the installed-shape hook chain', () => {
   });
 
   it('case 4 (security edge, enforcing): ../ traversal blocks with exit 2 and blocking systemMessage', async () => {
-    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.sh');
+    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.mjs');
     const result = runHook(guard, externalEditPayload('../host-plan.md'));
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('BLOCKED:');
@@ -155,7 +154,7 @@ describe('C97 external target through the installed-shape hook chain', () => {
   });
 
   it('case 4b (security edge, enforcing): project root as file_path blocks with exit 2', async () => {
-    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.sh');
+    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.mjs');
     const result = runHook(guard, externalEditPayload(projectDir));
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('invalid-project-target');
@@ -175,7 +174,7 @@ describe('C97 external target through the installed-shape hook chain', () => {
     expect(parsed.status).toBe('blocked');
     expect(parsed.code).toBe('invalid-project-target');
 
-    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.sh');
+    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.mjs');
     const result = runHook(guard, externalEditPayload('../host-plan.md'));
     expect(result.status).toBe(0);
     expect(result.stderr).toContain('ADVISORY:');
@@ -199,7 +198,7 @@ describe('C97 external target through the installed-shape hook chain', () => {
     expect(parsed.status).toBe('blocked');
     expect(parsed.code).toBe('invalid-project-target');
 
-    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.sh');
+    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.mjs');
     const result = runHook(guard, externalEditPayload('../host-plan.md'), env);
     expect(result.status).toBe(0);
     expect(result.stderr).toContain('ADVISORY:');
@@ -213,7 +212,7 @@ describe('C97 external target through the installed-shape hook chain', () => {
     const dotNameTarget = path.join(projectDir, '..internal.mjs');
     const filler = Array.from({ length: 216 }, (_, i) => `// filler line ${i} — ${'x'.repeat(950)}`).join('\n') + '\n';
     await fs.writeFile(dotNameTarget, filler, 'utf8');
-    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.sh');
+    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.mjs');
 
     const result = runHook(guard, {
       tool_name: 'Edit',
@@ -232,7 +231,7 @@ describe('C97 external target through the installed-shape hook chain', () => {
     const target = path.join(projectDir, '.claude', 'ukit', 'index', 'worker.mjs');
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, 'const uniqueAnchor = 1;\n', 'utf8');
-    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.sh');
+    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.mjs');
     const result = runHook(guard, {
       tool_name: 'Edit',
       tool_input: {

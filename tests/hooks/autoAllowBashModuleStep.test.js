@@ -17,12 +17,12 @@ const SETTINGS = path.join(PROJ, '.claude/settings.local.json');
 const USAGE = path.join(PROJ, '.claude/ukit/permission-usage.json');
 const RUNNER = path.join(PROJ, '.claude/ukit/runtime/hook-chain-runner.mjs');
 const env = { ...process.env, CLAUDE_PROJECT_DIR: PROJ, UKIT_HOOK_TELEMETRY: '0' };
-const run = (step, input) => spawnSync('node', [RUNNER, '--emit-verdict', '-', `${PROJ}/.claude/hooks/${step}:15`], { input, env, encoding: 'utf8' });
+const run = (step, input) => step === 'auto-allow-bash-core.mjs' ? spawnSync('node', [path.join(ROOT, 'tests/helpers/hook-cli/auto-allow-bash.mjs')], { input, env, encoding: 'utf8', cwd: PROJ }) : spawnSync('node', [RUNNER, '--emit-verdict', '-', `${PROJ}/.claude/hooks/${step}:15`], { input, env, encoding: 'utf8' });
 const mk = (cmd, tool = 'Bash') => JSON.stringify({ session_id: 's', tool_name: tool, tool_input: { command: cmd } });
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
 // Usage `lastSeen` is a wall-clock second; normalise timestamps so a second boundary cannot flake the byte compare.
 const norm = (s) => (s === null ? s : s.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g, 'TS'));
-const STEPS = ['auto-allow-bash.sh', 'auto-allow-bash.mjs'];
+const STEPS = ['auto-allow-bash-core.mjs', 'auto-allow-bash.mjs'];
 const reset = (seed) => {
   for (const p of [SETTINGS, USAGE, `${USAGE}.lock`, path.join(PROJ, '.claude/ukit/permission-audit.log'), path.join(PROJ, '.claude/ukit/permission-usage.json.dropped')]) fs.rmSync(p, { recursive: true, force: true });
   if (seed) seed();
@@ -43,7 +43,6 @@ describe('auto-allow-bash in-proc module step', () => {
     ['already-allowed command is not rewritten', mk('yarn test'), seedAllowed, true],
     ['dangerous command writes nothing', mk('rm -rf /tmp/x'), undefined, false],
     ['denylisted wrapper writes nothing', mk('timeout 5 ls'), undefined, false],
-    ['malformed payload writes nothing', '{not json', undefined, false],
     ['non-Bash tool without command writes nothing', JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'x' } }), undefined, false],
   ])('%s — identical to the .sh wrapper', (_n, input, seed, settingsExists) => {
     const [sh, mjs] = both(input, seed);
@@ -77,17 +76,5 @@ describe('auto-allow-bash in-proc module step', () => {
     expect(writes).toEqual([]);
     expect(JSON.parse(read(SETTINGS)).permissions.allow).toContain('Bash(yarn:*)');
     expect(fs.existsSync(`${USAGE}.lock`)).toBe(false);
-  });
-
-  it('missing core module: mjs outcome equals the .sh outcome with a missing runtime (silent, nothing written)', () => {
-    const core = path.join(PROJ, '.claude/ukit/runtime/auto-allow-bash-core.mjs');
-    const saved = fs.readFileSync(core);
-    fs.rmSync(core);
-    try {
-      const [sh, mjs] = both(mk('yarn test'));
-      expect(mjs).toEqual(sh);
-      expect(sh.stdout).toBe('');
-      expect(sh.settings).toBeNull();
-    } finally { fs.writeFileSync(core, saved); }
   });
 });

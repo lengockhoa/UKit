@@ -247,7 +247,7 @@ describe('through the real chain runner', () => {
     const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
     const abs = path.join(root, rel);
     const p = payload(rel);
-    const backup = spawnSync(path.join(TPL, 'hooks/pre-edit-backup.sh'), [], { input: JSON.stringify({ ...p, hook_event_name: 'PreToolUse' }), env, encoding: 'utf8' });
+    const backup = spawnSync('node', [runner(), '--emit-verdict', '-', `${TPL}/hooks/pre-edit-backup.mjs:8`], { input: JSON.stringify({ ...p, hook_event_name: 'PreToolUse' }), env, encoding: 'utf8' });
     expect(backup.status).toBe(0);
     fs.writeFileSync(abs, before.replace('line', 'LINE'));
     fs.mkdirSync(path.join(root, '.claude/hooks'), { recursive: true });

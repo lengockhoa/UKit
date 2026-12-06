@@ -11,7 +11,7 @@ const ANCHOR_SEARCH = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'anch
 const SAFE_PATCH = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'safe-patch.mjs');
 const PRE_EDIT_BACKUP = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'pre-edit-backup.mjs');
 const POST_EDIT_VERIFY = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'post-edit-verify.mjs');
-const STALE_SPEC_HOOK = path.join(TEMPLATE_ROOT, '.claude', 'hooks', 'stale-spec-guard.sh');
+const STALE_SPEC_HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'stale-spec-guard.mjs');
 const POST_EDIT_HOOK = path.join(TEMPLATE_ROOT, '.claude', 'hooks', 'post-edit-verify.sh');
 
 let tmpDir;
@@ -46,7 +46,7 @@ function runNodeResult(script, args = [], { cwd = tmpDir, input = '', env: extra
 }
 
 function runHookResult(script, { cwd = tmpDir, input = {}, env: extraEnv = {} } = {}) {
-  const result = spawnSync(script, [], {
+  const result = spawnSync(script.endsWith('.mjs') ? process.execPath : script, script.endsWith('.mjs') ? [script] : [], {
     cwd,
     env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, ...extraEnv },
     input: JSON.stringify(input),
@@ -79,6 +79,7 @@ async function installSafePatchRuntime() {
     '.claude/ukit/index/pre-edit-backup.mjs',
     '.claude/ukit/index/post-edit-verify.mjs',
     '.claude/hooks/post-edit-verify.sh',
+    '.claude/hooks/stale-spec-guard.mjs',
   ]) {
     await copyTemplateFile(rel);
   }
