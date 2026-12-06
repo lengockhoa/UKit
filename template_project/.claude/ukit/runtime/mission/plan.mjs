@@ -164,7 +164,14 @@ export function standingOwnerStop(prompts) {
   return null;
 }
 // Prompt text that does NOT lift a standing STOP (question / status query / pure prohibition).
+// V5-09: a bare acknowledgement / short confirmation ("ok", "ừ", "được", "yes", "👍") has no resume verb, so it keeps the STOP.
+const ACK_WORDS = new Set(['ok', 'okay', 'oke', 'okie', 'oki', 'k', 'kê', 'ô', 'ừ', 'ừm', 'ừa', 'uh', 'um', 'ờ', 'được', 'đc', 'đúng', 'vâng', 'dạ', 'rồi', 'vậy', 'nhé', 'nha', 'nhỉ', 'yes', 'yeah', 'yep', 'yup', 'sure', 'fine', 'right', 'thanks', 'thank', 'you', 'thx', 'cảm', 'ơn', 'got', 'it', 'understood', 'hiểu', 'biết', 'good', 'great', 'cool', 'nice', 'alright', 'agreed']);
+export function isBareAcknowledgement(text) {
+  const words = String(text ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  return words.length <= 5 && words.every((w) => ACK_WORDS.has(w));
+}
 export function keepsOwnerStop(text) {
+  if (isBareAcknowledgement(text)) return true;
   const k = classifyKind(text);
   return k === 'question' || k === 'prohibition';
 }

@@ -25,6 +25,19 @@ describe('detectLanguage', () => {
   });
 });
 
+describe('unaccented Vietnamese', () => {
+  it.each(['sua loi nay giup toi nhe, khong duoc xoa file cua toi', 'tiep tuc lam di nhe, can phai chay test'])('"%s" is vi', (t) => expect(detectLanguage(t).lang).toBe('vi'));
+  it('plain English prose stays en', () => expect(detectLanguage('Can you make the thing work with one more option for the user to choose from?').lang).toBe('en'));
+  it('code-heavy English stays en', () => expect(detectLanguage('const can = cho(la, va); // fix the de handler in parseConfig in the theo module').lang).toBe('en'));
+  it('per-prompt vi detection never changes the bound delivery language', async () => {
+    const c = await setup();
+    const b = bindDelivery({ projectRoot: c.projectRoot, missionId: c.missionId, config: {} });
+    expect(b.delivery).toBe('vi');
+    expect(bindDelivery({ projectRoot: c.projectRoot, missionId: c.missionId, config: { language: { delivery: 'en' } } }).delivery).toBe('vi');
+    expect(detectLanguage('please fix this').lang).toBe('en');
+  });
+});
+
 describe('delivery binding', () => {
   it('defaults to operating en / delivery vi', () => expect(resolveLanguagePolicy({})).toEqual({ operating: 'en', delivery: 'vi' }));
   it('config overrides delivery; invalid values fall back', () => {

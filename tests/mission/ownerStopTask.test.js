@@ -50,7 +50,7 @@ describe('owner STOP on the whole task', () => {
     expect(r.jobStarted).toBe(false);
     expect(r.jobReason).toBe('owner-stop');
   });
-  it.each(["what's the status?", 'đang làm gì vậy?', "don't publish anything"])('"%s" does not lift the STOP', async (q) => {
+  it.each(["what's the status?", 'ok', 'okay', 'ừ', 'được', 'yes', '👍', 'dạ ok nhé', 'đang làm gì vậy?', "don't publish anything"])('"%s" does not lift the STOP', async (q) => {
     const c = await setup();
     await say(c, 'implement the export feature in src/export.js');
     await say(c, 'stop');
@@ -59,7 +59,7 @@ describe('owner STOP on the whole task', () => {
     expect(await gateDeny(c)).toBe(true);
     expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey)).toBeNull();
   });
-  it.each(['tiếp tục', 'continue', 'resume the export work', 'go on'])('"%s" lifts the STOP', async (t) => {
+  it.each(['tiếp tục', 'ok tiếp tục đi', 'continue', 'làm tiếp đi', 'resume the export work', 'go on'])('"%s" lifts the STOP', async (t) => {
     const c = await setup();
     await say(c, 'implement the export feature in src/export.js');
     await agent(c, 'bg1');

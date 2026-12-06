@@ -7,6 +7,11 @@ import { missionDir } from './store.mjs';
 const VI_DIACRITICS = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/gi;
 const VI_WORDS = new Set(['và', 'là', 'của', 'không', 'có', 'cho', 'những', 'một', 'được', 'trong', 'này', 'các', 'với', 'để', 'khi', 'thì', 'cần', 'phải', 'tôi', 'bạn', 'hãy', 'làm', 'như', 'mà', 'đã', 'sẽ', 'từ', 'về', 'theo', 'nếu', 'rồi', 'vẫn', 'cũng']);
 
+// Unaccented Vietnamese: function words that are not (or rarely) English, ratio-gated so English prose stays English.
+const VI_ASCII_STRONG = new Set(['khong', 'duoc', 'nhung', 'cua', 'voi', 'tiep', 'nhe', 'roi', 'phai', 'nhieu', 'cac', 'neu', 'sua', 'loi', 'xoa', 'chay', 'trong', 'khi', 'theo']);
+// Also English words / identifiers: only count together with a strong word.
+const VI_ASCII_WEAK = new Set(['can', 'cho', 'la', 'va', 'de', 'di', 'se', 'da', 'ban', 'hay', 'lam', 'them', 'nay', 'mot', 've', 'toi', 'nhu', 'thi']);
+
 // -> {lang:'vi'|'en', score}. vi when diacritic density >= 4% of letters, or >= 2 common VI words in a short text.
 export function detectLanguage(text) {
   const t = String(text ?? '').normalize('NFC');
@@ -16,7 +21,10 @@ export function detectLanguage(text) {
   const words = t.toLowerCase().match(/\p{L}+/gu) || [];
   const common = words.filter((w) => VI_WORDS.has(w)).length;
   const score = Number((dia / letters + common / Math.max(words.length, 1)).toFixed(3));
-  return { lang: dia / letters >= 0.04 || (common >= 2 && common / words.length >= 0.15 && dia > 0) ? 'vi' : 'en', score };
+  const strong = words.filter((w) => VI_ASCII_STRONG.has(w)).length;
+  const weak = words.filter((w) => VI_ASCII_WEAK.has(w)).length;
+  const ascii = dia === 0 && words.length >= 3 && strong >= 2 && (strong + weak) / words.length >= 0.25;
+  return { lang: ascii || dia / letters >= 0.04 || (common >= 2 && common / words.length >= 0.15 && dia > 0) ? 'vi' : 'en', score };
 }
 
 export function resolveLanguagePolicy(config) {
