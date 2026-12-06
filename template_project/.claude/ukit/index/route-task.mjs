@@ -22,6 +22,7 @@ import { buildTierLane, classifyModelTier, resolveMainTier } from './tier-lane.m
 export { buildTierLane, classifyModelTier, resolveMainTier };
 import { detectUnicGateway } from './unic-gateway.mjs';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
+import { recordDispatchFromAudit } from '../runtime/dispatch-record.mjs';
 import { appendDecisionReceipt, recordLedgerEvent, rotateAppendLogSync } from '../runtime/execution-ledger.mjs';
 import {
   RESUMABLE_RUN_SCHEMA_VERSION,
@@ -7103,6 +7104,8 @@ export async function appendRouteAuditEntry(filePath, entry) {
   if (!entry || typeof entry !== 'object') {
     return;
   }
+  // v4 M2 S2: worker/handoff lane requests also land in the bounded dispatch record.
+  await recordDispatchFromAudit(filePath, entry);
   // The sandbox starts without .ukit/storage/cache. Create it before the
   // sidecar append and lock acquisition; otherwise both fail with ENOENT.
   await fs.mkdir(path.dirname(filePath), { recursive: true });

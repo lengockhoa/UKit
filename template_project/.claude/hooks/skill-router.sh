@@ -4611,6 +4611,13 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     if (!entry || typeof entry !== 'object') {
       return;
     }
+    // v4 M2 S2: worker/handoff lane requests also land in the bounded dispatch record
+    // (async fs only; advisory — a missing runtime module never affects routing).
+    try {
+      const dispatchModule = path.join(path.dirname(filePath), '..', '..', '..', '.claude', 'ukit', 'runtime', 'dispatch-record.mjs');
+      const { recordDispatchFromAudit } = await import(pathToFileURL(path.resolve(dispatchModule)).href);
+      await recordDispatchFromAudit(filePath, entry);
+    } catch { /* advisory */ }
     // The sandbox starts without .ukit/storage/cache. Create it before the
     // sidecar append and lock acquisition; otherwise both operations fail with
     // ENOENT and withStateLock falls through to an unlocked read-modify-write.

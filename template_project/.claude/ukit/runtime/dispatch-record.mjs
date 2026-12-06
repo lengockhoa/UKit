@@ -1,0 +1,105 @@
+// dispatch-record.mjs — bounded append-only record of worker/handoff lane REQUESTS (v4 M2 S2).
+// A row is written when routing emits tierLane.instruction. It stores what was requested
+// (tier/lane/effort/contract) and, when the host transcript evidences it, the observed model —
+// never inferred from an alias. Same posture as route-audit.segments.jsonl: JSONL, one atomic
+// appendFile per row, one rotated generation (`<file>.1`), advisory (never throws).
+// Async fs only: the skill-router.sh node block forbids sync fs.
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+
+export const DISPATCH_RECORD_MAX_BYTES = 1024 * 1024;
+
+export function dispatchRecordPath(root) {
+  return path.join(root, '.ukit', 'storage', 'cache', 'dispatch-records.jsonl');
+}
+
+const str = (v, n = 120) => (typeof v === 'string' && v ? v.slice(0, n) : null);
+
+// Pure: null unless the route asks for a worker/handoff lane (tierLane.instruction set).
+export function buildDispatchRecord(routeSummary = null, { requestKey = null, now = Date.now() } = {}) {
+  const lane = routeSummary?.tierLane;
+  if (!lane || typeof lane !== 'object' || !lane.instruction) return null;
+  return {
+    ts: now,
+    kind: 'dispatch',
+    requestKey: str(requestKey, 200),
+    contract: str(routeSummary.executionMode),
+    lane: lane.mainTier === 'smart' ? 'dispatch-worker' : 'handoff',
+    requestedTier: str(lane.tier, 40),
+    requestedEffort: str(lane.effort, 40),
+    mainTier: str(lane.mainTier, 40),
+    observedModel: str(routeSummary.historySignals?.observedModel),
+  };
+}
+
+// Later evidence for an earlier dispatch: joins on requestKey, never rewrites the original row.
+export function buildObservedRecord({ requestKey = null, observedModel = null, now = Date.now() } = {}) {
+  const model = str(observedModel);
+  if (!model || !requestKey) return null;
+  return { ts: now, kind: 'observed', requestKey: str(requestKey, 200), observedModel: model };
+}
+
+export async function appendDispatchRecord(root, record, maxBytes = DISPATCH_RECORD_MAX_BYTES) {
+  if (!root || !record || typeof record !== 'object') return false;
+  const target = dispatchRecordPath(root);
+  try {
+    await fsp.mkdir(path.dirname(target), { recursive: true });
+    try {
+      if ((await fsp.stat(target)).size >= maxBytes) await fsp.rename(target, `${target}.1`);
+    } catch { /* missing file or lost rotation race: append anyway */ }
+    await fsp.appendFile(target, `${JSON.stringify(record)}\n`, 'utf8');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Reader: `.1` generation then current; malformed lines skipped; `observed` rows fold onto
+// the latest dispatch with the same requestKey.
+export async function readDispatchRecords(root) {
+  const target = dispatchRecordPath(root);
+  const rows = [];
+  for (const file of [`${target}.1`, target]) {
+    let raw = '';
+    try { raw = await fsp.readFile(file, 'utf8'); } catch { continue; }
+    for (const line of raw.split('\n')) {
+      if (!line) continue;
+      try { rows.push(JSON.parse(line)); } catch { /* skip */ }
+    }
+  }
+  const out = [];
+  for (const row of rows) {
+    if (row?.kind === 'observed') {
+      for (let i = out.length - 1; i >= 0; i--) {
+        if (out[i].requestKey === row.requestKey) { out[i] = { ...out[i], observedModel: row.observedModel }; break; }
+      }
+    } else if (row?.kind === 'dispatch') out.push(row);
+  }
+  return out;
+}
+
+// Audit-row adapter: the route-audit row already carries the requested side
+// (orchestration.*, executionMode, requestKey), so route-task.mjs and skill-router.sh persist
+// the dispatch record from the same row they audit — one shape, two surfaces.
+export function dispatchRecordFromAuditEntry(entry = null) {
+  const o = entry?.orchestration;
+  if (!o || typeof o !== 'object' || !o.lane || o.lane === 'inline') return null;
+  return {
+    ts: Number.isFinite(entry.ts) ? entry.ts : Date.now(),
+    kind: 'dispatch',
+    requestKey: str(entry.requestKey, 200),
+    contract: str(entry.executionMode),
+    lane: str(o.lane, 40),
+    requestedTier: str(o.requestedTier, 40),
+    requestedEffort: str(o.requestedEffort, 40),
+    mainTier: str(o.mainTier, 40),
+    observedModel: o.effectiveModel && o.effectiveModel !== 'UNKNOWN' ? str(o.effectiveModel) : null,
+  };
+}
+
+// Audit file lives at <root>/.ukit/storage/cache/route-audit.json.
+export async function recordDispatchFromAudit(auditFilePath, entry) {
+  const record = dispatchRecordFromAuditEntry(entry);
+  if (!record) return false;
+  return appendDispatchRecord(path.resolve(path.dirname(auditFilePath), '..', '..', '..'), record);
+}
