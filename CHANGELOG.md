@@ -2,6 +2,33 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.0 - 2026-12-06
+
+UKit v5: hand over one master prompt and UKit runs it as one main task, from intake to a verified result. Requirement status is in docs/release/v5-acceptance-matrix.md and measurements are in docs/release/v5-speed.md.
+
+- **Long master intake.** The full redacted master is kept beside the mission journal, with its sha256 checked. Requirement extraction, recall and Sol read the whole text, so requirements near the end of a long prompt are no longer lost.
+- **One Goal per main task.** On Claude Code and omp the Goal starts automatically at the first agent dispatch (tool hooks). Codex has no tool hooks: it uses `ukit mission capture` / `restore` / `close-check`, and the Goal is not activated automatically there. Background agents, background shell commands and Sol calls attach to it. Goal state is cached, so reading it takes 4–5 ms (was 79 ms).
+- **Up to 8 subagents.** `orchestration.maxConcurrentSubagents` (default 8) caps concurrent subagents. A 9th dispatch is denied with a reason on Claude Code and omp; an omp `task` batch counts each `tasks[]` assignment. Codex has no hook, so the cap is guidance there. Each dispatch records the tier, effort and reason chosen for its assignment: read-only work → lite, implementation and tests → code, text-borne high risk (security, schema, destructive) → smart with High effort. This is advisory; the host still picks the model.
+- **Auto Decision.** An eligible `unic-decision` recommendation is applied in the same turn. Keys that touch publish, auth, data loss or destructive actions stay advisory. Near-equal options produce a simple choice list. Every apply or choice is written to `decisions.tsv` with its reason.
+- **STOP covers the whole task.** On Claude Code and omp an owner STOP records a checkpoint, marks the Goal stopped, denies further writes and lists the running subagents for the agent to stop (UKit cannot kill host-owned subagents itself). Only an explicit resume order lifts it; a question, a prohibition or a bare "ok" keeps it. On Codex the STOP is recorded through `ukit mission capture` and shown by `restore`, but no hook enforces it.
+- **Language.** UKit works in English. A Vietnamese master is normalized to English once and the result is cached (`ukit mission normalize`). The final report is always in Vietnamese.
+- **Playbooks as evidence.** The active playbook is recorded. The next reply is checked against its Reply contract, as advisory evidence that never blocks. The Reply section is now always included in the injected playbook text, even past the length cut.
+- **Master from a file.** `ukit mission capture --master <file>` stores a file master exactly like a pasted one; requirements record their source span when the sentence is verbatim.
+- **Closure check.** `ukit mission close-check [--json] [--close] [--session <key>]` checks every requirement of the master against verified ACs. It refuses requirements whose source text is incomplete or redacted, and reports running jobs, STOP and blockers. The Goal closes only when everything is closable.
+- **Sol sees revisions.** Later prompts are labelled as steering. Each review bundle carries the candidate revision, and findings from an older revision are shown for re-check.
+- **Memory index.** A persisted incremental BM25 index gives the same ranking as before. The ranking step is 7–9× faster. Set `UKIT_MEMORY_BM25_CACHE=0` to disable it.
+- **Source index.** File discovery uses a single git spawn. A new basename-coverage signal ranks a file higher when the query contains every word of its name. Gold queries: top1 89.5%, p95 67.7 ms → 40 ms.
+- **Rust.** Rust projects are verified with `cargo test -p <crate>` (a cargo adapter in test-batches). The Rust extractor also indexes `const`, `static` and `macro_rules!`. There is a manual cargo CI workflow, and native install reports a specific reason when it is skipped.
+- **Telemetry.** Each hook-chain run is one trace with a span per hook, keyed by session and Goal. `ukit telemetry timeline` shows one task's hooks, latency and failures. The added cost is about 0.008 ms per hook.
+- **Lean code.** Eight modules with no production caller were deleted (about 1,360 lines). Where a `src/` copy duplicated a shipped `.mjs` script, the shipped script is now the only copy.
+- **Director binding.** `orchestration.director` defaults to `{engine: "claude-code", model: null}` (null = the host's default model). `ukit status` shows it. Config validation rejects an unknown engine, a non-string model, a `maxConcurrentSubagents` outside 1–8 and an unknown tier in `modelRoles`; the runtime then falls back to defaults. `ukit update` keeps saved values.
+- **Suggestions stay suggestions.** Advisory wording ("Consider…", "You could optionally…", "Có thể cân nhắc…") is classified as a suggestion and kept as context without a task, unless it also says must/required. A later prompt that adopts it creates the requirement.
+- **Evidence is bound.** Recorded evidence carries its mission, candidate revision and the hashes of the files it covers. Evidence from another mission is rejected, a replay credits once, and changing a covered file makes only that criterion stale.
+- **Safe patch.** `safe-patch.mjs` accepts `--expect-sha` and refuses a patch when the file changed after it was read.
+- **Memory.** A moved project keeps its memory (only when the old path no longer exists; a same-name copy stays separate). `ukit memory forget <id>` accepts the `mem_…` ids that `list` and `recall` print.
+- **Telemetry timeline.** Shows `no_data` instead of 0 when nothing was measured, deduplicates replayed hook rows, and lists a Goal's running jobs as pending.
+- **Update check.** `scripts/release/migration-check.mjs` installs the real predecessor from npm, updates it to the candidate, then rolls back. It checks that owner files, a custom skill and playbook, config edits, memory, an active mission and its STOP are preserved, that a second update changes nothing, and that an update interrupted mid-apply recovers on rerun with a single runtime.
+
 ## 4.0.1 - 2026-12-06
 
 Patch release closing engineering gaps left open in the 4.0.0 acceptance matrix.
