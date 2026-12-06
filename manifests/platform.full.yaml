@@ -2439,6 +2439,29 @@ items:
     packs:
       - core
 
+  - id: ukit-index-skill-tombstones-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/skill-tombstones.mjs
+    targetPath: .claude/ukit/index/lib/skill-tombstones.mjs
+    requires:
+      - ukit-index-skill-tombstones-json
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-skill-tombstones-json
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/skill-tombstones.json
+    targetPath: .claude/ukit/index/lib/skill-tombstones.json
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-route-task-script
     type: config
     sourceTemplate: .claude/ukit/index/route-task.mjs
@@ -2457,6 +2480,7 @@ items:
       - ukit-index-fix-loop-escalation-script
       - ukit-index-tier-selection-script
       - ukit-index-tier-lane-script
+      - ukit-index-skill-tombstones-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
