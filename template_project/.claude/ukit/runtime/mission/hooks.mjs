@@ -192,9 +192,25 @@ async function assignmentLane(projectRoot, text, requestedModel, config) {
     const cache = { read: () => null, write: () => false };
     const r = await routeTask({ rootDir: projectRoot, promptText: text.slice(0, 1500) }, { deadlineMs: 1200, cache });
     const mode = r?.routeSummary?.executionMode;
-    const { tier, effort } = resolveModelTier({ executionMode: mode, riskFloor: r?.routeSummary?.riskFloor });
-    if (!mode || !tier) return null;
-    return { lane: mode, tier, effort, requestedTier: classifyModelTier(requestedModel, config) };
+    if (!mode) return null;
+    // The router omits riskFloor on degraded paths (no index yet) — derive it from the same rule on this text.
+    let riskFloor = r?.routeSummary?.riskFloor;
+    if (!riskFloor) {
+      const { deriveRiskFloor } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-resolver.mjs')).href);
+      riskFloor = deriveRiskFloor({ promptText: text.slice(0, 1500), executionMode: mode });
+    }
+    const requestedTier = classifyModelTier(requestedModel, config);
+    // Assignment policy (V5-05): bounded reads/evidence → lite; high-risk floor (security, schema, shared impact)
+    // → smart + High effort with the risk codes as the reason; everything else follows the contract map.
+    // Only text-borne risk escalates; `shared-impact` alone follows from the mode and stays on the contract tier.
+    const textRisk = (riskFloor?.codes || []).filter((c) => c !== 'shared-impact');
+    if (riskFloor?.floor === 'high-risk' && textRisk.length) {
+      return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
+    }
+    if (mode === 'informational') return { lane: mode, tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
+    const { tier, effort } = resolveModelTier({ executionMode: mode, riskFloor });
+    if (!tier) return null;
+    return { lane: mode, tier, effort, requestedTier };
   } catch { return null; }
 }
 
@@ -231,7 +247,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       const text = batch ? `${p.name || p.description || ''}\n${p.task || p.prompt || p.assignment || ''}`.trim() : `${input.description || ''}\n${input.prompt || ''}`.trim();
       const model = p.model || input.model || '';
       const l = await assignmentLane(projectRoot, text, model, cfg);
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, effort: l?.effort, requestedTier: l?.requestedTier });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier });
       started.push(ids[i]);
       if (res?.overCap) {
         const before = Math.max(0, res.running - i);

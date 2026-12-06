@@ -85,6 +85,17 @@ describe('per-assignment lane', () => {
     expect(o.additionalContext).toContain('smart');
     expect(dispatches(c)[0].data.requestedTier).toBe('lite');
   });
+  it('three workload classes: read → lite, implement+test → code, high-risk → smart/high with reason', async () => {
+    const c = await setup();
+    await pre(c, 'r', { prompt: 'Read src/core/runtimeConfig.js and summarize how modelRoles are validated. Do not edit anything; report evidence with file:line.' });
+    await pre(c, 'i', { prompt: 'Implement resolveDirector in src/core/runtimeConfig.js and add a unit test in tests/core/directorLanes.test.js.' });
+    await pre(c, 's', { prompt: 'Redesign the cross-module architecture of the mission runtime and the release pipeline; security-sensitive migration of auth tokens.' });
+    const [r, i, s] = dispatches(c).map((e) => e.data);
+    expect(r).toMatchObject({ tier: 'lite', laneReason: 'read-only' });
+    expect(i).toMatchObject({ tier: 'code', effort: 'medium' });
+    expect(s).toMatchObject({ tier: 'smart', effort: 'high' });
+    expect(s.laneReason).toMatch(/^high-risk: .*security-sensitive/);
+  });
   it('no advisory when the model already matches', async () => {
     const c = await setup();
     expect((await pre(c, 'b', { prompt: 'review the release candidate and verify release readiness', model: 'opus' })).stdout).toBe('');
