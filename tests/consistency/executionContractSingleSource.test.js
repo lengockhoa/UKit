@@ -69,29 +69,24 @@ describe('execution contract table has a single hand-written source', () => {
     expect(buildExecutionContract(null)).toBeNull();
   });
 
-  it('hook ordered-modes array equals EXECUTION_MODE_ORDER', () => {
-    const modes = extractLiteral(hookSource, 'const orderedModes = [', '[', ']');
-    expect(modes).toEqual(EXECUTION_MODE_ORDER);
+  // v4 M1 S5: the hook embeds execution-contracts.mjs as a generated block (byte-derived,
+  // drift-checked by generate-semantic-engine.mjs --check); no hand-kept literals remain.
+  const genStart = hookSource.indexOf('// BEGIN GENERATED EXECUTION CONTRACTS');
+  const genEnd = hookSource.indexOf('// END GENERATED EXECUTION CONTRACTS');
+
+  it('hook carries the canonical module as one generated block', () => {
+    expect(genStart).toBeGreaterThan(-1);
+    expect(genEnd).toBeGreaterThan(genStart);
+    const block = hookSource.slice(genStart, genEnd);
+    const body = runtimeSource.replace(/^export /gm, '').trimEnd();
+    expect(block.slice(block.indexOf('\n') + 1).trimEnd()).toBe(body);
   });
 
-  // The hook's local-build drift (require-write only) was aligned to the canonical table in M1 slice 2.
-  // Any future divergence must be added here explicitly with a reason; the default is zero drift.
-  const HOOK_KNOWN_DRIFT = {};
-
-  it('hook contracts literal equals the canonical table, with zero drift', () => {
-    const literal = extractLiteral(hookFn, 'const contracts = {', '{', '}');
-    expect(literal).toBeTruthy();
-    expect(Object.keys(literal)).toEqual([...EXECUTION_MODE_ORDER]);
-    for (const mode of EXECUTION_MODE_ORDER) {
-      const expected = { ...EXECUTION_CONTRACTS[mode], ...HOOK_KNOWN_DRIFT[mode] };
-      expect(literal[mode], mode).toEqual(expected);
-    }
-  });
-
-  it('hook table plus modelTier matches buildExecutionContract for every non-drifted mode', () => {
-    const literal = extractLiteral(hookFn, 'const contracts = {', '{', '}');
-    for (const mode of EXECUTION_MODE_ORDER.filter((m) => !HOOK_KNOWN_DRIFT[m])) {
-      expect({ ...literal[mode], modelTier: MODEL_TIER_BY_CONTRACT[mode] }, mode).toEqual(buildExecutionContract(mode));
-    }
+  it('hook has no hand-kept contract table, mode order or risk-profile literal outside the block', () => {
+    const outside = hookSource.slice(0, genStart) + hookSource.slice(genEnd);
+    expect(outside).not.toContain('const contracts = {');
+    expect(outside).not.toContain('const orderedModes = [');
+    expect(outside).not.toMatch(/const policyByMode = \{/);
+    expect(outside.match(/function buildExecutionContract\(/g)).toBeNull();
   });
 });

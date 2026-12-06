@@ -243,7 +243,10 @@ try {
     process.env.HOOK_DIR && path.resolve(process.env.HOOK_DIR, '..', 'ukit', 'index', 'lane-signals.mjs'),
     path.join(process.env.PROJECT_ROOT || process.cwd(), '.claude', 'ukit', 'index', 'lane-signals.mjs'),
   ].filter(Boolean);
-  const laneSignalsPath = laneSignalsCandidates.find((candidate) => fs.existsSync(candidate)) || laneSignalsCandidates[0];
+  let laneSignalsPath = laneSignalsCandidates[0];
+  for (const candidate of laneSignalsCandidates) {
+    if (await fs.promises.access(candidate).then(() => true, () => false)) { laneSignalsPath = candidate; break; }
+  }
   ({ foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue } =
     await import(pathToFileURL(laneSignalsPath).href));
   if (typeof hasReleaseOrderCue !== 'function') throw new Error('lane-signals incomplete');
@@ -1244,6 +1247,192 @@ function applyTaskSemantics(contract, semantic) {
         : semantic.taskKind === 'CODE_IMPLEMENTATION' && contract ? [...new Set([...evidence, 'write-evidence', 'verification-evidence'])] : evidence };
 }
 // END GENERATED SEMANTIC ENGINE
+// BEGIN GENERATED EXECUTION CONTRACTS sha256=fa4a3fd0da43a057db4bf76468d5439ec091dcdcbf8798b86d94184bcfc25e45
+// execution-contracts.mjs — the single hand-written source of the execution-contract table.
+// Standalone runtime module (node built-ins only): ships into user projects.
+// src/core/executionContracts.js and route-resolver.mjs re-export / import from here.
+
+const EXECUTION_MODE_ORDER = [
+  'tiny-fix',
+  'local-fix',
+  'local-build',
+  'find-cause',
+  'shared-edit',
+  'map-impact',
+  'review-release',
+];
+
+const EXECUTION_CONTRACTS = {
+  'tiny-fix': {
+    maxReadPasses: 0,
+    maxContextPulls: 0,
+    verificationPolicy: 'minimal-or-targeted',
+    completionRule: 'never-claim-done-without-write',
+    delegationPolicy: 'disallow',
+    completionEvidence: ['write-evidence'],
+  },
+  'local-fix': {
+    maxReadPasses: 1,
+    maxContextPulls: 1,
+    verificationPolicy: 'targeted-if-covered',
+    completionRule: 'require-write',
+    delegationPolicy: 'disallow',
+    completionEvidence: ['write-evidence'],
+  },
+  'local-build': {
+    maxReadPasses: 2,
+    maxContextPulls: 1,
+    verificationPolicy: 'targeted-if-covered',
+    completionRule: 'require-write-and-verification',
+    delegationPolicy: 'disallow-by-default',
+    completionEvidence: ['write-evidence', 'verification-evidence'],
+  },
+  'find-cause': {
+    maxReadPassesBeforeReassess: 3,
+    verificationPolicy: 'root-cause-then-targeted',
+    completionRule: 'never-claim-fixed-without-write-and-verification',
+    delegationPolicy: 'allow-specialized-debug-lane',
+    completionEvidence: ['write-evidence', 'verification-evidence'],
+  },
+  'shared-edit': {
+    maxReadPasses: 2,
+    maxContextPulls: 2,
+    verificationPolicy: 'targeted-then-widen-on-risk',
+    completionRule: 'require-write-and-verification',
+    delegationPolicy: 'allow-qualified-sidecar',
+    completionEvidence: ['write-evidence', 'verification-evidence'],
+    mirrorConsistencyRequired: true,
+  },
+  'map-impact': {
+    maxReadPasses: 3,
+    maxContextPulls: 3,
+    verificationPolicy: 'impact-first-then-targeted-then-widen-on-risk',
+    completionRule: 'require-impact-evidence-before-edit-claim',
+    delegationPolicy: 'allow-impact-sidecar',
+    completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'],
+    mirrorConsistencyRequired: true,
+  },
+  'review-release': {
+    verificationPolicy: 'evidence-first',
+    completionRule: 'report-findings-not-implementation',
+    delegationPolicy: 'allow-review-sidecar',
+    completionEvidence: ['verification-evidence'],
+  },
+};
+
+const MODEL_TIER_BY_CONTRACT = {
+  'tiny-fix': 'lite',
+  'local-fix': 'code',
+  'local-build': 'code',
+  'find-cause': 'code',
+  'shared-edit': 'code',
+  'map-impact': 'code',
+  'review-release': 'smart',
+};
+
+const ROUTE_EFFORTS = new Set(['low', 'medium', 'high']);
+
+const MODEL_TIER_EFFORT = {
+  lite: 'low',
+  code: 'medium',
+  smart: 'medium',
+};
+
+/**
+ * Resolves {tier, effort, advisoryOnly} for a route. A 'high-risk' floor lifts a Tier 1 chore to the
+ * Tier 2 executor (lite→code) and goes no further: smart is the orchestrator / acceptance tier and is
+ * reached only through its own contract (review-release) or failure evidence, never through risk, so
+ * risk cannot turn the orchestrator into the implementation worker. Risk raises verification rigor
+ * (the route's riskFloor / rigor), not the tier ceiling or the effort. Effort is 'high' only with
+ * `complexityEvidence`. Unknown mode → {tier:null, effort:null, advisoryOnly:true}. Missing/unknown
+ * riskFloor → 'none'. Missing hostCapabilities → advisoryOnly:true (the route text is all the host
+ * gets when it cannot bind model and effort).
+ */
+function resolveModelTier({
+  executionMode = null,
+  riskFloor = null,
+  hostCapabilities = null,
+  complexityEvidence = false,
+} = {}) {
+  const baseTier = MODEL_TIER_BY_CONTRACT[executionMode] ?? null;
+  if (!baseTier) {
+    return { tier: null, effort: null, advisoryOnly: true };
+  }
+  const highRisk = riskFloor?.floor === 'high-risk';
+  const tier = highRisk && baseTier === 'lite' ? 'code' : baseTier;
+  return {
+    tier,
+    effort: complexityEvidence === true ? 'high' : MODEL_TIER_EFFORT[tier],
+    advisoryOnly: !(hostCapabilities?.canBindModel === true && hostCapabilities?.canBindEffort === true),
+  };
+}
+
+const CONTRACT_RISK_PROFILES = {
+  'tiny-fix': { riskLevel: 'minimal', contextPolicy: 'confirm-target-only' },
+  'local-fix': { riskLevel: 'local', contextPolicy: 'bounded-local' },
+  'local-build': { riskLevel: 'local', contextPolicy: 'bounded-with-related-files' },
+  'find-cause': { riskLevel: 'investigation', contextPolicy: 'trace-then-bounded-context' },
+  'shared-edit': { riskLevel: 'shared', contextPolicy: 'bounded-with-related-tests' },
+  'map-impact': { riskLevel: 'wide', contextPolicy: 'impact-map-first' },
+  'review-release': { riskLevel: 'release', contextPolicy: 'evidence-review-only' },
+};
+
+const CONFIG_EXCLUDED_KEYS = new Set(['modelTier', 'completionEvidence', 'mirrorConsistencyRequired']);
+
+/** The user-facing config subset of a contract: runtime-only bookkeeping keys stripped. */
+function stripContractForConfig(contract = {}) {
+  return Object.fromEntries(
+    Object.entries(contract).filter(([key]) => !CONFIG_EXCLUDED_KEYS.has(key))
+  );
+}
+
+function buildExecutionContract(executionMode = null) {
+  if (!executionMode) {
+    return null;
+  }
+  const contract = EXECUTION_CONTRACTS[executionMode];
+  if (!contract) {
+    return null;
+  }
+  return { ...contract, modelTier: MODEL_TIER_BY_CONTRACT[executionMode] };
+}
+
+/** Config-default shape: contracts without modelTier/completionEvidence/mirror keys. */
+function buildConfigContracts() {
+  return Object.fromEntries(
+    Object.entries(EXECUTION_CONTRACTS).map(([mode, contract]) => [mode, stripContractForConfig(contract)])
+  );
+}
+
+// v4 M1: version of the canonical ExecutionPlan (the execution contract after task semantics).
+const EXECUTION_PLAN_VERSION = 1;
+
+// Required evidence is DERIVED from the plan + route summary, never stored separately.
+// Logic moved verbatim from execution-ledger.mjs requiredEvidence().
+function planRequiredEvidence(plan, routeSummary = {}) {
+  routeSummary = routeSummary || {};
+  const contractEvidence = plan?.completionEvidence;
+  const required = Array.isArray(contractEvidence) && contractEvidence.length > 0
+    ? [...contractEvidence]
+    : [...(routeSummary.completionState?.missingEvidence || [])];
+  const contract = plan;
+  const operationOnly = contract?.taskKind === 'OPERATIONAL'
+    || (contract?.taskKind === 'CONFIGURATION' && contract.configurationScope === 'external');
+  // High riskEscalation re-verifies at Stop; stage 'shadow' is advisory-only; a
+  // missing/malformed stage fails closed (enforcing).
+  if (routeSummary.riskEscalation?.level === 'high' && routeSummary.riskEscalation?.stage !== 'shadow') {
+    required.push(operationOnly ? 'operation-verification' : 'verification-evidence');
+  }
+  // Verification-map recipe evidenceRequired[] joins verbatim; a `|` token is an anyOf list.
+  const recipeRequired = routeSummary.verificationRecipe?.evidenceRequired;
+  if (Array.isArray(recipeRequired)) {
+    for (const item of recipeRequired) {
+      if (typeof item === 'string' && item.trim()) required.push(item.trim());
+    }
+  }
+  return [...new Set(required)];
+}
+// END GENERATED EXECUTION CONTRACTS
   const STOPWORDS = new Set([
     'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
     'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
@@ -3800,84 +3989,8 @@ function applyTaskSemantics(contract, semantic) {
   }
 
   function executionModeRank(mode = '') {
-    const orderedModes = [
-      'tiny-fix',
-      'local-fix',
-      'local-build',
-      'find-cause',
-      'shared-edit',
-      'map-impact',
-      'review-release',
-    ];
-
-    const index = orderedModes.indexOf(mode);
-    return index >= 0 ? index : orderedModes.length;
-  }
-
-  function buildExecutionContract(executionMode = null) {
-    if (!executionMode) {
-      return null;
-    }
-
-    const contracts = {
-      'tiny-fix': {
-        maxReadPasses: 0,
-        maxContextPulls: 0,
-        verificationPolicy: 'minimal-or-targeted',
-        completionRule: 'never-claim-done-without-write',
-        delegationPolicy: 'disallow',
-        completionEvidence: ['write-evidence'],
-      },
-      'local-fix': {
-        maxReadPasses: 1,
-        maxContextPulls: 1,
-        verificationPolicy: 'targeted-if-covered',
-        completionRule: 'require-write',
-        delegationPolicy: 'disallow',
-        completionEvidence: ['write-evidence'],
-      },
-      'local-build': {
-        maxReadPasses: 2,
-        maxContextPulls: 1,
-        verificationPolicy: 'targeted-if-covered',
-        completionRule: 'require-write-and-verification',
-        delegationPolicy: 'disallow-by-default',
-        completionEvidence: ['write-evidence', 'verification-evidence'],
-      },
-      'find-cause': {
-        maxReadPassesBeforeReassess: 3,
-        verificationPolicy: 'root-cause-then-targeted',
-        completionRule: 'never-claim-fixed-without-write-and-verification',
-        delegationPolicy: 'allow-specialized-debug-lane',
-        completionEvidence: ['write-evidence', 'verification-evidence'],
-      },
-      'shared-edit': {
-        maxReadPasses: 2,
-        maxContextPulls: 2,
-        verificationPolicy: 'targeted-then-widen-on-risk',
-        completionRule: 'require-write-and-verification',
-        delegationPolicy: 'allow-qualified-sidecar',
-        completionEvidence: ['write-evidence', 'verification-evidence'],
-        mirrorConsistencyRequired: true,
-      },
-      'map-impact': {
-        maxReadPasses: 3,
-        maxContextPulls: 3,
-        verificationPolicy: 'impact-first-then-targeted-then-widen-on-risk',
-        completionRule: 'require-impact-evidence-before-edit-claim',
-        delegationPolicy: 'allow-impact-sidecar',
-        completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'],
-        mirrorConsistencyRequired: true,
-      },
-      'review-release': {
-        verificationPolicy: 'evidence-first',
-        completionRule: 'report-findings-not-implementation',
-        delegationPolicy: 'allow-review-sidecar',
-        completionEvidence: ['verification-evidence'],
-      },
-    };
-
-    return contracts[executionMode] ? { ...contracts[executionMode] } : null;
+    const index = EXECUTION_MODE_ORDER.indexOf(mode);
+    return index >= 0 ? index : EXECUTION_MODE_ORDER.length;
   }
 
   function buildApproachSelectorResult({
@@ -3890,36 +4003,7 @@ function applyTaskSemantics(contract, semantic) {
     }
 
     const executionContract = buildExecutionContract(executionMode);
-    const policyByMode = {
-      'tiny-fix': {
-        riskLevel: 'minimal',
-        contextPolicy: 'confirm-target-only',
-      },
-      'local-fix': {
-        riskLevel: 'local',
-        contextPolicy: 'bounded-local',
-      },
-      'local-build': {
-        riskLevel: 'local',
-        contextPolicy: 'bounded-with-related-files',
-      },
-      'find-cause': {
-        riskLevel: 'investigation',
-        contextPolicy: 'trace-then-bounded-context',
-      },
-      'shared-edit': {
-        riskLevel: 'shared',
-        contextPolicy: 'bounded-with-related-tests',
-      },
-      'map-impact': {
-        riskLevel: 'wide',
-        contextPolicy: 'impact-map-first',
-      },
-      'review-release': {
-        riskLevel: 'release',
-        contextPolicy: 'evidence-review-only',
-      },
-    };
+    const policyByMode = CONTRACT_RISK_PROFILES;
     const selectedPolicy = policyByMode[executionMode] ?? {
       riskLevel: 'local',
       contextPolicy: 'bounded-local',

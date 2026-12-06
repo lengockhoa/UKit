@@ -3,33 +3,60 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+// Embeds canonical runtime modules into skill-router.sh as generated blocks, so the hook's
+// fallback copies are byte-derived from one source (v4 M1: no hand-kept twins).
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const canonicalPath = path.join(root, 'template_project/.claude/ukit/index/publication-intent.mjs');
 const hookPath = path.join(root, 'template_project/.claude/hooks/skill-router.sh');
-const start = '// BEGIN GENERATED SEMANTIC ENGINE';
-const end = '// END GENERATED SEMANTIC ENGINE';
-const current = fs.readFileSync(canonicalPath, 'utf8');
-const versionPattern = /export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1(?::[a-f0-9]{64})?';/;
-if (!versionPattern.test(current)) throw new Error('Semantic engine version anchor missing');
-const normalized = current.replace(versionPattern, "export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:CONTENT_HASH';");
-const contentHash = crypto.createHash('sha256').update(normalized).digest('hex');
-const canonical = current.replace(versionPattern, `export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:${contentHash}';`);
-const hash = crypto.createHash('sha256').update(canonical).digest('hex');
-const imports = [...canonical.matchAll(/^import (.+) from '([^']+)';$/gm)];
-if (imports.some((match) => match[1] !== 'crypto' || match[2] !== 'node:crypto')) throw new Error('Unregistered semantic engine dependency');
-const body = canonical.replace(/^import crypto from 'node:crypto';\n/m, '').replace(/^export /gm, '').trimEnd();
-const generated = `${start} sha256=${hash}\n${body}\n${end}`;
 const hook = fs.readFileSync(hookPath, 'utf8');
-const a = hook.indexOf(start);
-const b = hook.indexOf(end, a);
-if (a < 0 || b < a) throw new Error('Semantic engine generation anchors missing');
-const next = hook.slice(0, a) + generated + hook.slice(b + end.length);
+let next = hook;
+const canonicalWrites = [];
+
+function embed({ file, start, end, allowedImports, version }) {
+  const canonicalPath = path.join(root, file);
+  const current = fs.readFileSync(canonicalPath, 'utf8');
+  let canonical = current;
+  if (version) {
+    if (!version.test(current)) throw new Error(`${file}: version anchor missing`);
+    const normalized = current.replace(version, "export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:CONTENT_HASH';");
+    const contentHash = crypto.createHash('sha256').update(normalized).digest('hex');
+    canonical = current.replace(version, `export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:${contentHash}';`);
+  }
+  const hash = crypto.createHash('sha256').update(canonical).digest('hex');
+  const imports = [...canonical.matchAll(/^import (.+) from '([^']+)';$/gm)];
+  if (imports.some((match) => !allowedImports.some(([name, spec]) => match[1] === name && match[2] === spec))) {
+    throw new Error(`${file}: unregistered dependency`);
+  }
+  let body = canonical;
+  for (const [name, spec] of allowedImports) body = body.replace(new RegExp(`^import ${name} from '${spec}';\\n`, 'm'), '');
+  body = body.replace(/^export /gm, '').trimEnd();
+  const generated = `${start} sha256=${hash}\n${body}\n${end}`;
+  const a = next.indexOf(start);
+  const b = next.indexOf(end, a);
+  if (a < 0 || b < a) throw new Error(`${file}: generation anchors missing`);
+  next = next.slice(0, a) + generated + next.slice(b + end.length);
+  if (canonical !== current) canonicalWrites.push([canonicalPath, canonical]);
+}
+
+embed({
+  file: 'template_project/.claude/ukit/index/publication-intent.mjs',
+  start: '// BEGIN GENERATED SEMANTIC ENGINE',
+  end: '// END GENERATED SEMANTIC ENGINE',
+  allowedImports: [['crypto', 'node:crypto']],
+  version: /export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1(?::[a-f0-9]{64})?';/,
+});
+embed({
+  file: 'template_project/.claude/ukit/index/execution-contracts.mjs',
+  start: '// BEGIN GENERATED EXECUTION CONTRACTS',
+  end: '// END GENERATED EXECUTION CONTRACTS',
+  allowedImports: [],
+});
+
 if (process.argv.includes('--check')) {
-  if (canonical !== current || next !== hook) {
-    process.stderr.write('Generated semantic engine drift: run node scripts/install/generate-semantic-engine.mjs\n');
+  if (canonicalWrites.length || next !== hook) {
+    process.stderr.write('Generated hook block drift: run node scripts/install/generate-semantic-engine.mjs\n');
     process.exitCode = 1;
   }
 } else {
-  if (canonical !== current) fs.writeFileSync(canonicalPath, canonical);
+  for (const [p, content] of canonicalWrites) fs.writeFileSync(p, content);
   if (next !== hook) fs.writeFileSync(hookPath, next);
 }
