@@ -77,3 +77,24 @@ Linux binaries (2026-12-06) were built with `cargo build --release --locked` in 
 | query:path | 273 | 210 |
 
 Output parity: 0 mismatches (index hashes and query output). RSS: not recorded; `bench-e2e.mjs` does not measure it.
+
+## Output compaction (`compressHookPayload`) - measured exception, not wired
+
+Owner requirement: native output processing only where it wins on the full consumer path. Investigation (2026-12-06, `node scripts/native/bench-output.mjs --runs 3 --sizes 0.03,0.15,1,5,20`, Apple M4 / macOS arm64 / Node v22, a full test suite ran concurrently so absolute numbers are noisy). Each case is a fresh child process and temp project root, timing `compressHookPayload` end to end; peak RSS is the child's `maxRSS`.
+
+**Finding 1 - the hot spot was a JS inefficiency, not the algorithm.** A CPU profile of a 20 MB vitest log showed ~45% of time in `shortenProjectRootSegments`, which rebuilt root variants and two RegExps for every line, plus per-line array spreads in the classifier predicates and a full reverse copy of the lines for the tail scan. Fixed in JS (`output-compression.mjs`: per-root compiled regex cache, per-profile concatenated pattern cache, reverse index loop with the cheap tail test first). Output is unchanged: a before/after run of the original and new module over 30 generated cases (3 log kinds x 2 sizes x 5 commands, incl. stderr and project-root paths) gave 30/30 identical; existing compression suites pass (103 tests).
+
+| case | MB | JS before ms | JS after ms | peak RSS MB |
+|---|---|---|---|---|
+| vitest | 1 | 112 | 67 | 105 |
+| vitest | 5 | 484 | 199 | 200 |
+| vitest | 20 | 1961 | 766 | 598 |
+| diff | 20 | 1843 | 629 | 446 |
+| build | 20 | 1611 | 542 | 343 |
+| any kind | 0.03-0.15 | - | 12-37 | 51-60 |
+
+(Before-numbers are the first run of the same bench on the unmodified module; the native column was the same code path then, since no native op exists.)
+
+**Finding 2 - native is not justified on the realistic path.** Hook inputs are the host's Bash tool output, which the host already caps at roughly 30-150 KB; at that size the whole call is 12-37 ms, mostly Node start-up and module import, so the compaction core is a few ms. Native would add request JSON stringify (~58 ms at 20 MB, ~15 ms at 5 MB), a pipe copy and a process spawn (~2 ms), and cannot remove the cost of the surrounding JS (prompt-cache key hashing, history, tee, GC of the input strings that exist in the hook process anyway, so RSS does not drop). Upper bound at 20 MB: the classify/dedupe core is ~420 of ~770 ms, so a best-case native op could save under ~0.35 s on an input size the host never delivers. Matching the JS byte-for-byte would also require re-implementing JS regex `\b`/case-insensitive Unicode semantics, `toLowerCase`, `compressLine` and `estimateTokenCount` in Rust (no `regex` crate is vendored offline), a long-term duplicated algorithm, against the owner rule.
+
+**Not measured:** a native `compact` op was not built, so there is no native-vs-JS timing; the exclusion rests on the bound above, not on a measured native loss. Revisit only if a consumer feeds multi-MB outputs through this path (the bench script is ready to compare). No Rust, prebuild, manifest or capability change was made; the other targets need no re-run for this item.
