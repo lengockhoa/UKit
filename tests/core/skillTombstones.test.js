@@ -5,6 +5,9 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { pruneObsoleteManagedPaths } from '../../src/core/runInstallPipeline.js';
 import { retiredSkillForPath, resolveRetiredSkillName } from '../../src/core/skillTombstones.js';
+import { readFileSync } from 'node:fs';
+import { normalizeSkillList } from '../../template_project/.claude/ukit/index/lib/skill-tombstones.mjs';
+import { ROUTE_CATALOG } from '../../template_project/.claude/ukit/index/route-catalog.mjs';
 
 let root;
 let warn;
@@ -77,5 +80,34 @@ describe('skill tombstones', () => {
     const again = await run(files);
     expect(again.removed).toBe(0);
     expect(again.keptModified).toEqual([]);
+  });
+});
+
+describe('router alias for retired skills', () => {
+  const table = JSON.parse(readFileSync(new URL('../../template_project/.claude/ukit/index/lib/skill-tombstones.json', import.meta.url), 'utf8')).skills;
+  const retired = Object.keys(table);
+
+  it.each(retired)('resolves retired %s to its tombstone replacement', (name) => {
+    expect(resolveRetiredSkillName(name)).toBe(table[name].replacement);
+    expect(retired).not.toContain(table[name].replacement);
+  });
+
+  it('leaves live, unknown and non-string names untouched', () => {
+    expect(resolveRetiredSkillName('uiux')).toBe('uiux');
+    expect(resolveRetiredSkillName('constructor')).toBe('constructor');
+    expect(resolveRetiredSkillName(undefined)).toBeUndefined();
+  });
+
+  it('routing catalog ids and paths emit no retired name', () => {
+    for (const e of ROUTE_CATALOG) {
+      expect(retired).not.toContain(e.id);
+      expect(retired.some((r) => e.path.includes(`/skills/${r}/`))).toBe(false);
+    }
+  });
+
+  it('route memory carrying retired names yields replacements, deduplicated', () => {
+    const out = normalizeSkillList([{ id: 'root-cause-tracing', x: 1 }, { id: 'systematic-debugging' }, { id: 'frontend-design' }, 'pdf-processing', { id: 'code-review' }]);
+    expect(out).toEqual([{ id: 'systematic-debugging', x: 1 }, { id: 'uiux' }, 'pdf-processing-pro', { id: 'code-review' }]);
+    expect(normalizeSkillList(undefined)).toBeUndefined();
   });
 });

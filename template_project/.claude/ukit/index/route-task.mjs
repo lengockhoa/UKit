@@ -19,6 +19,7 @@ import {
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
 import { ROUTE_CATALOG } from './route-catalog.mjs';
+import { normalizeSkillList } from './lib/skill-tombstones.mjs';
 import { buildTierLane, classifyModelTier, resolveMainTier } from './tier-lane.mjs';
 // Public surface unchanged for tests and callers that import the lane helpers from the route CLI.
 export { buildTierLane, classifyModelTier, resolveMainTier };
@@ -1379,7 +1380,7 @@ async function main() {
       if (error.code !== 'ENOENT') throw new Error('existing session route unavailable');
     }
   }
-  const persistedPreviousState = await readJson(sharedStatePath, {});
+  const persistedPreviousState = normalizeRetiredSkillState(await readJson(sharedStatePath, {}));
   // BL-017 (SPEC FR-005): detached hook-path shadow pass — skill-router.sh
   // spawns this fire-and-forget per emitted route. Self-deadline so a wedged
   // import/read can never leave an orphan (same watchdog posture as the hook).
@@ -1397,7 +1398,7 @@ async function main() {
   const previousStateOwnershipBlocked = hasRouteStateOwner(persistedPreviousState)
     && !isRouteStateCompatible(persistedPreviousState, sessionId);
   const sessionSidecar = previousStateOwnershipBlocked && sessionId
-    ? await readJson(path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {})
+    ? normalizeRetiredSkillState(await readJson(path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {}))
     : {};
   const candidatePreviousState = previousStateOwnershipBlocked
     ? (isRouteStateCompatible(sessionSidecar, sessionId) && sessionSidecar.sessionId === sessionId ? sessionSidecar : {})
@@ -6529,8 +6530,15 @@ function compactRouteCacheState(sharedState = {}) {
   return compactState;
 }
 
+// Route memory written by an older UKit may name a retired skill; map it to its tombstone replacement.
+function normalizeRetiredSkillState(state) {
+  return state && typeof state === 'object' && Array.isArray(state.activeSkills)
+    ? { ...state, activeSkills: normalizeSkillList(state.activeSkills) }
+    : state;
+}
+
 function compactActiveSkills(activeSkills = []) {
-  return activeSkills.map((item) => ({
+  return normalizeSkillList(activeSkills).map((item) => ({
     id: item.id,
   }));
 }
