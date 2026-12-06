@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { loadGraph, mutateGraph, persistGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
-import { appendEvent } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { appendEvent, appendEvents, writeSnapshot } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 afterEach(cleanRoots);
 const texts = (g) => Object.values(g.state.reqs).map((r) => r.text).join('\n');
@@ -37,6 +37,23 @@ describe('persistGraph lost update', () => {
     expect(texts(r)).toMatch(/CSV export/);
     expect(texts(r)).toMatch(/pagination/);
     expect(Object.keys(r.state.reqs).length).toBeGreaterThanOrEqual(2);
+  });
+  it('a writer that loads between a rival\'s event append and its snapshot write keeps its requirement', async () => {
+    const c = await setup('sA');
+    const at = { projectRoot: c.projectRoot, missionId: c.missionId };
+    // A: events land under the lock, graph.json is written later (the persistGraph gap).
+    const a = await loadGraph(at);
+    a.applyPrompt({ promptId: 'P-a', text: 'Add a CSV export button to the reports page.' });
+    const ra = await appendEvents(c.projectRoot, c.missionId, a.drainEvents());
+    for (const e of ra.events) a.state.lastSeq = Math.max(a.state.lastSeq, e.seq);
+    // B: a full mutateGraph inside the gap, from the same stale snapshot counters.
+    const b = await mutateGraph(at, (h) => { h.applyPrompt({ promptId: 'P-b', text: 'Add pagination to the audit table.' }); });
+    expect(b.ok).toBe(true);
+    expect(b.persisted.events).toBeGreaterThan(0);
+    writeSnapshot(c.projectRoot, c.missionId, a.snapshot()); // A's late snapshot overwrites B's
+    const r = await loadGraph(at);
+    expect(texts(r)).toMatch(/CSV export/);
+    expect(texts(r)).toMatch(/pagination/);
   });
   it('legacy persistGraph stays unconditional and reports ok', async () => {
     const c = await setup('sA');

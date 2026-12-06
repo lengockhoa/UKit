@@ -34,6 +34,7 @@ import {
   appendEvents, appendJsonlSync, missionDir, readEvents, readSnapshot, writeSnapshot,
 } from './store.mjs';
 import { bindFiles, candidateOf } from './evidence.mjs';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -104,7 +105,11 @@ export function createGraph(snap) {
     }
     s.rev += 1;
   }
-  const emit = (kind, data) => { reduce(kind, data); pending.push({ kind, data, dedupeKey: `${(s.counters.ev += 1)}:${kind}` }); };
+  // The dedupe key carries a per-graph nonce: counters.ev comes from graph.json only, so two writers that loaded the
+  // same snapshot (or one that loaded between another's append and its snapshot write) would mint equal keys and
+  // the store would drop the second writer's events as duplicates. Retries of the same drained event keep its key.
+  const nonce = crypto.randomBytes(6).toString('hex');
+  const emit = (kind, data) => { reduce(kind, data); pending.push({ kind, data, dedupeKey: `${(s.counters.ev += 1)}:${nonce}:${kind}` }); };
 
   const g = {
     state: s,
@@ -444,7 +449,9 @@ export async function mutateGraph({ projectRoot, missionId } = {}, fn, { attempt
     const seq = g.state.lastSeq;
     value = await fn(g);
     if (shouldPersist && !shouldPersist(value, g)) return { ok: true, value, graph: g, persisted: null };
-    p = await persistGraph(g, i < attempts ? { projectRoot, missionId, expectGraphSeq: seq } : { projectRoot, missionId });
+    const last = i >= attempts;
+    p = await persistGraph(g, last ? { projectRoot, missionId } : { projectRoot, missionId, expectGraphSeq: seq });
+    if (last && i > 1) p = { ...p, forced: true }; // unconditional after repeated conflicts: a colliding id may be dropped
     if (!p.conflict) break;
   }
   return { ok: Boolean(p?.ok), value, graph: g, persisted: p };
