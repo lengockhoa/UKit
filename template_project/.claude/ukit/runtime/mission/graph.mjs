@@ -18,7 +18,8 @@
 //   addRequirement({promptId,text,kind,priority,workstream,parent,scope}) / addTask({reqIds,title,workstream,paths,parent,outcome})
 //   addAc({taskId,reqId,text}) / addEdge({from,to,type,promptId}) (edges: DEPENDS_ON BLOCKS IMPLEMENTS RELATES_TO MODIFIES SUPERSEDES REGRESSES VERIFIED_BY)
 //   setTaskStatus(taskId, status, {owner,paths}) -- 'verified' is REJECTED here; the only road to verified is recordEvidence.
-//   recordEvidence(acId, {kind:'receipt'|'test'|'commit', ref, gitRev?, ts?}) -> bool   (kind+ref required)
+//   recordEvidence(acId, {kind:'receipt'|'test'|'commit'|'review', ref, gitRev?, ts?, missionId?, files?, candidate?}) -> bool   (kind+ref required)
+//     binds mission+candidate+file hashes; foreign missionId rejected (g.lastRejection='foreign-mission'); same kind+ref twice credits once
 //        AC -> verified; task -> verified once all its ACs are verified.
 //   readySet() -> task[]   topological: pending/ready/invalidated, all DEPENDS_ON deps verified, no BLOCKS from unverified tasks, no blocker.
 //   invalidateByPaths(paths) -> taskIds   only verified/done_unverified tasks whose paths overlap are invalidated (their ACs go stale).
@@ -32,13 +33,14 @@ import { classifyKind, classifyPrompt, isRestrictionReq } from './classify.mjs';
 import {
   appendEvents, appendJsonlSync, missionDir, readEvents, readSnapshot, writeSnapshot,
 } from './store.mjs';
+import { bindFiles, candidateOf } from './evidence.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
 export const EDGE_TYPES = ['DEPENDS_ON', 'BLOCKS', 'IMPLEMENTS', 'RELATES_TO', 'MODIFIES', 'SUPERSEDES', 'REGRESSES', 'VERIFIED_BY'];
 const SETTABLE = new Set(['pending', 'ready', 'in_progress', 'blocked', 'done_unverified', 'invalidated', 'cancelled']);
 const READY_FROM = new Set(['pending', 'ready', 'invalidated']);
-const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit']);
+const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit', 'review']);
 const BIND_LRU = 2000;
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
 // R8-6: questions and pure prohibitions are restrictions (checkpoint `restrictions`), never work to verify.
@@ -188,8 +190,22 @@ export function createGraph(snap) {
     recordEvidence(acId, evidence = {}) {
       try {
         const ac = s.acs[acId];
+        g.lastRejection = null;
         if (!ac || !EVIDENCE_KINDS.has(evidence.kind) || !evidence.ref) return false;
-        emit('ac.update', { id: acId, evidence: { kind: evidence.kind, ref: String(evidence.ref), gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now() } });
+        // Foreign receipt: evidence minted under another mission never verifies an AC here.
+        if (evidence.missionId && g.missionId && evidence.missionId !== g.missionId) { g.lastRejection = 'foreign-mission'; return false; }
+        const ref = String(evidence.ref);
+        // Replay: same kind+ref on this AC credits once.
+        if ((ac.evidence || []).some((e) => e.kind === evidence.kind && e.ref === ref)) return true;
+        const mid = evidence.missionId || g.missionId || null;
+        const root = g.projectRoot;
+        const bound = evidence.files && root ? bindFiles(root, evidence.files) : null;
+        const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now() };
+        if (mid) rec.missionId = mid;
+        const cand = evidence.candidate || (root && bound ? candidateOf(root) : null);
+        if (cand) rec.candidate = cand;
+        if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
+        emit('ac.update', { id: acId, evidence: rec });
         const t = s.tasks[ac.taskId];
         if (t && (t.acIds || []).every((id) => s.acs[id]?.status === 'verified')) emit('task.update', { id: t.id, patch: { status: 'verified', ts: Date.now() } });
         return true;
@@ -378,6 +394,7 @@ export async function loadGraph({ projectRoot, missionId } = {}) {
   try {
     const snap = readSnapshot(projectRoot, missionId);
     const g = createGraph(snap);
+    g.missionId = missionId || null; g.projectRoot = projectRoot || null;
     try {
       const b = JSON.parse(fs.readFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), 'utf8'));
       for (const [iid, v] of Object.entries(b)) g.apply('bind', { iid, taskId: v.taskId, reqIds: v.reqIds });

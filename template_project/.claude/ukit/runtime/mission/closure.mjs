@@ -7,6 +7,7 @@
 //   (readPromptText complete) AND its text carries no redacted region ([REDACTED:..]). Requirements carry a source span
 //   {promptId,start,end} when the extractor located the sentence: refusal then = overlap with a [REDACTED:..] marker in the stored
 //   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
+import { staleFiles } from './evidence.mjs';
 import { isLiveReq, loadGraph } from './graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
@@ -21,7 +22,22 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     if (!mid) return rep;
     rep.missionId = mid;
     const g = await loadGraph({ projectRoot, missionId: mid });
+    // Per-file invalidation: an AC whose evidence covers a file that changed since is not verified.
+    const staleAcs = new Map();
+    for (const ac of Object.values(g.state.acs)) {
+      const evs = ac.evidence || [];
+      if (ac.status !== 'verified' || !evs.length) continue;
+      const fresh = evs.some((e) => !e.files?.length || !staleFiles(projectRoot, e).length);
+      if (!fresh) staleAcs.set(ac.id, [...new Set(evs.flatMap((e) => staleFiles(projectRoot, e)))]);
+      else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
+    }
     const missing = new Set(g.isComplete().missing);
+    const staleOf = new Map();
+    for (const [acId, files] of staleAcs) {
+      const reqId = g.state.acs[acId].reqId || g.state.tasks[g.state.acs[acId].taskId]?.reqIds?.[0];
+      if (reqId) { missing.add(reqId); staleOf.set(reqId, [...(staleOf.get(reqId) || []), ...files]); }
+    }
+    rep.stale = [];
     const reqs = Object.values(g.state.reqs).filter(isLiveReq);
     rep.requirements.total = reqs.length;
     const promptCache = new Map();
@@ -34,6 +50,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       return promptCache.get(pid);
     };
     for (const r of reqs) {
+      if (staleOf.has(r.id)) { rep.stale.push({ id: r.id, files: [...new Set(staleOf.get(r.id))] }); continue; }
       if (missing.has(r.id)) {
         rep.unverified.push({ id: r.id, reason: g.tasksForReq(r.id).some((t) => t.status !== 'cancelled') ? 'unverified-ac' : 'no-task' });
         continue;
@@ -56,6 +73,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     rep.blockers = (readPlan(projectRoot, mid)?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
     if (!rep.requirements.total) rep.items.push('no requirements recorded');
     for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : 'no verified AC evidence'}`);
+    for (const x of rep.stale) rep.items.push(`${x.id}: stale evidence (${x.files.join(', ')})`);
     for (const x of rep.refused) rep.items.push(`${x.id}: refused (${x.reason}, ${x.promptId})`);
     for (const j of rep.openJobs) rep.items.push(`open job ${j.id}`);
     if (rep.ownerStop) rep.items.push(`standing owner STOP (${rep.ownerStop.promptId})`);
