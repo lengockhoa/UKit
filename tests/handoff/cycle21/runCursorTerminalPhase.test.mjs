@@ -72,12 +72,17 @@ await bindHandoffRun({ projectRoot: ${JSON.stringify(sandbox)}, sessionId: ${JSO
   assert.equal(bind.status, 0, `owner binding failed: ${bind.stderr}`);
 }
 
+// Hooks whose .sh wrapper was retired run through the test-only hook-cli stand-in (same env contract).
+const HOOK_CLI_DIR = path.join(worktreeRoot, 'tests', 'helpers', 'hook-cli');
+
 function runHook(sandbox, hookName, payload, { timeoutMs = 20_000 } = {}) {
+  const cli = path.join(HOOK_CLI_DIR, hookName.replace(/\.sh$/, '.mjs'));
+  const retired = hookName.endsWith('.sh') && !fs.existsSync(path.join(HOOKS_DIR, hookName)) && fs.existsSync(cli);
   const hookPath = path.join(sandbox, '.claude', 'hooks', hookName);
-  fs.copyFileSync(path.join(HOOKS_DIR, hookName), hookPath);
-  const result = spawnSync('bash', [hookPath], {
+  if (!retired) fs.copyFileSync(path.join(HOOKS_DIR, hookName), hookPath);
+  const result = spawnSync(retired ? process.execPath : 'bash', [retired ? cli : hookPath], {
     cwd: sandbox,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_TEST_CLAUDE_DIR: path.join(sandbox, '.claude') },
     input: JSON.stringify(payload),
     encoding: 'utf8',
     timeout: timeoutMs,

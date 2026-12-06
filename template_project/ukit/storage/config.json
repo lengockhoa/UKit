@@ -265,7 +265,9 @@
         "code",
         "smart"
       ],
-      "cap": "smart"
+      "cap": "smart",
+      "leaseAttempts": 3,
+      "leaseTtlMs": 1800000
     }
   },
   "codeIntel": {
