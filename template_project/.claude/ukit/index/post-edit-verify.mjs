@@ -174,6 +174,32 @@ async function appendPostEditEntry(manifestPath, entry) {
   await fs.appendFile(manifestPath, `${JSON.stringify(entry)}\n`, 'utf8');
 }
 
+// Test selection for the edited file comes from the SAME function verification-plan uses
+// (selectTestsViaUve -> uve.planWithUve): one source of truth, no duplicated logic.
+// Hook-path budget: bounded by UKIT_POST_EDIT_SELECTION_MS (default 2500ms, always below the 8s
+// hook timeout and the self-deadline); on timeout/error it degrades to the previous behaviour
+// (no selection) and says why.
+const SELECTION_BUDGET_MS = 2500;
+export async function selectTestsForEdit(projectRoot, relativePath) {
+  const envBudget = Number.parseInt(process.env.UKIT_POST_EDIT_SELECTION_MS || '', 10);
+  const budget = Number.isFinite(envBudget) && envBudget > 0 ? envBudget : SELECTION_BUDGET_MS;
+  let timer;
+  try {
+    const { selectTestsViaUve } = await import('./verification-plan.mjs');
+    const sel = await Promise.race([
+      selectTestsViaUve({ rootDir: projectRoot, changed: [relativePath], timeoutMs: Math.max(250, budget - 500) }),
+      new Promise((resolve) => { timer = setTimeout(() => resolve({ timeout: true }), budget); }),
+    ]);
+    if (sel.timeout) return { ok: false, tests: [], authority: 'conservative-fallback', reason: `selection-timeout-${budget}ms` };
+    if (!sel.ok) return { ok: false, tests: [], authority: 'conservative-fallback', reason: 'index-unavailable' };
+    return { ok: true, tests: sel.tests, authority: sel.authority };
+  } catch (error) {
+    return { ok: false, tests: [], authority: 'conservative-fallback', reason: `selection-error: ${error?.message || error}` };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {} } = {}) {
   const config = await readRuntimeSafePatchConfig(projectRoot);
   if (config.enabled === false || config.backupEnabled === false) return { status: 'disabled' };
@@ -220,9 +246,11 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
     status,
   };
   await appendPostEditEntry(latest.manifestPath, postEntry);
+  const testSelection = await selectTestsForEdit(projectRoot, resolved.relative);
 
   return {
     ...postEntry,
+    testSelection,
     message: status === 'blocked' || status === 'advisory'
       ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}.`
       : `OK: '${resolved.relative}' delta changedLines=${delta.changedLines}, hunks=${delta.hunkCount}.`,
