@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { cloneTree } from '../helpers/fastFixture.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,7 +60,13 @@ const delegate = (t, input, toolName = 'Agent') => ({ session_id: 's1', transcri
 
 // Real local repo with an initial docs commit, a bare origin, and main pushed
 // with upstream tracking — so the guard's outgoing verification has true data.
-function initRepo() {
+function initRepo(base = tmp) {
+  const saved = tmp;
+  tmp = base;
+  try { buildRepo(); } finally { tmp = saved; }
+}
+
+function buildRepo() {
   tmp.repo = path.join(tmp.root, 'repo');
   tmp.remote = path.join(tmp.root, 'origin.git');
   fs.mkdirSync(tmp.repo, { recursive: true });
@@ -94,9 +101,22 @@ function authAuditRows() {
   return fs.readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 }
 
+// Built once per file; every test gets a copy-on-write clone. Absolute paths git recorded
+// (remote url) are rewritten textually, so no per-test git spawn is needed.
+let golden;
+beforeAll(() => {
+  golden = { root: fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-owner-git-golden-'))) };
+  initRepo(golden);
+});
+afterAll(() => fs.rmSync(golden.root, { recursive: true, force: true }));
+
 beforeEach(() => {
   tmp = { root: fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-owner-git-'))) };
-  initRepo();
+  cloneTree(golden.root, tmp.root);
+  tmp.repo = path.join(tmp.root, 'repo');
+  tmp.remote = path.join(tmp.root, 'origin.git');
+  const cfg = path.join(tmp.repo, '.git', 'config');
+  fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').split(path.join(golden.root, 'origin.git')).join(tmp.remote));
 });
 
 afterEach(() => {

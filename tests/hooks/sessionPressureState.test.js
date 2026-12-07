@@ -34,12 +34,12 @@ async function writeRawPressure(value) {
 
 // Producer that writes a complete SessionStart payload but never sends EOF —
 // the hook's staged-input bound (UKIT_HOOK_STAGE_MS) must cut the wait.
-function runResetHookHeldStdin(payload, holdMs = 15_000) {
+function runResetHookHeldStdin(payload, holdMs = 15_000, extraEnv = {}) {
   return new Promise((resolve) => {
     const started = Date.now();
     const child = spawn(RESET_HOOK, [], {
       cwd: tmpDir,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, ...extraEnv },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let stdout = '';
@@ -260,7 +260,7 @@ describe('session-scoped compact-pressure (P1: SessionStart must not wipe siblin
     const stale = new Date(Date.now() - 60_000);
     await fs.utimes(lockPath, stale, stale);
 
-    runResetHook(JSON.stringify({ session_id: 'session-a' }));
+    runResetHook(JSON.stringify({ session_id: 'session-a' }), { UKIT_PRESSURE_LOCK_WAIT_MS: '300' });
 
     expect(JSON.parse(await fs.readFile(path.join(lockPath, 'owner'), 'utf8'))).toEqual(owner);
   }, 10_000);
@@ -282,7 +282,7 @@ describe('session-scoped compact-pressure (P1: SessionStart must not wipe siblin
     // Fresh mtime: the stale-reclaim path must not fire, so the hook waits the
     // full 5s bound and then must NOT fall through to an unlocked mutation.
 
-    const stdout = runResetHook(JSON.stringify({ session_id: 'session-b' }));
+    const stdout = runResetHook(JSON.stringify({ session_id: 'session-b' }), { UKIT_PRESSURE_LOCK_WAIT_MS: '300' });
 
     // Fail closed: session-b survives the reset attempt, session-a is untouched,
     // and the held lock is left exactly as the owner wrote it.
@@ -309,6 +309,7 @@ describe('session-scoped compact-pressure (P1: SessionStart must not wipe siblin
 
     runResetHook(JSON.stringify({ session_id: 'session-b' }), {
       UKIT_PRESSURE_RESET_FORCE: '1',
+      UKIT_PRESSURE_LOCK_WAIT_MS: '300',
     });
 
     const raw = await readRawPressure();
@@ -324,6 +325,8 @@ describe('session-scoped compact-pressure (P1: SessionStart must not wipe siblin
 
     const result = await runResetHookHeldStdin(
       JSON.stringify({ session_id: 'session-a' }),
+      15_000,
+      { UKIT_HOOK_STAGE_MS: '300' },
     );
 
     expect(result.code).toBe(0);
