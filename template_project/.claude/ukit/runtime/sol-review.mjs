@@ -1063,7 +1063,25 @@ function spawnCodex(args, spawnImpl, env) {
 }
 
 // ---------- runReview ----------
-export async function runReview({ projectRoot, sessionId, phase, planText, fingerprint, counter = null, question = '', evidenceText = '', spawn = nodeSpawn, now = () => Date.now() }) {
+export async function runReview(opts) {
+  // V5-19: fail-open span (sol:plan / sol:final) around the whole review call; never changes the result or throws.
+  let span = null;
+  try {
+    const { startSpan } = await import('./hook-span.mjs');
+    const ph = ['plan', 'final'].includes(opts?.phase) ? opts.phase : 'review';
+    span = await startSpan(opts.projectRoot, opts.sessionId, `sol:${ph}`, { event: 'sol' });
+  } catch { /* telemetry only */ }
+  let status = 'error';
+  try {
+    const res = await runReviewInner(opts);
+    status = res?.status || 'ok';
+    return res;
+  } finally {
+    try { await span?.end(status); } catch { /* telemetry only */ }
+  }
+}
+
+async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerprint, counter = null, question = '', evidenceText = '', spawn = nodeSpawn, now = () => Date.now() }) {
   const cfg = readSolReviewConfig(projectRoot);
   let s0 = readSolState(projectRoot, sessionId);
   let taskId = s0?.activeTaskId;
