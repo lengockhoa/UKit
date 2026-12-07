@@ -186,6 +186,17 @@ async function scenarioConcurrent(base, o) { // (d)
     postRaceWarmRead: { cold: final.result.cold, wallMs: final.wallMs }, evidenceHonest: rs.every((r) => evidenceHonest(r.result)) };
 }
 
+async function scenarioDeadLock(base, o) { // (e) req 667: lock left by a SIGKILLed owner (dead pid, this host)
+  const q = makeProject(base, o.files);
+  await runImpact(o.engine, o.bin, q);
+  const dead = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' });
+  fs.writeFileSync(path.join(cacheDir(q), `checkpoint-${PID}.lock`), JSON.stringify({ pid: Number(dead.stdout), host: os.hostname(), token: 'dead', at: Date.now() }));
+  fs.writeFileSync(path.join(q.root, 'src/m0.js'), 'changed'); // force a commit so the lock matters
+  const rec = await recover({ engine: o.engine, bin: o.bin, q });
+  const after = checkState(q);
+  return { scenario: 'dead-owner-lock-reclaim', filesCount: o.files, recovery: { wallMs: rec.wallMs, attempts: rec.attempts, commit: rec.result.commit, maxRssMB: rec.maxRssMB }, consistent: after.ok, problems: after.problems.slice(0, 3), strayAfter: after.stray };
+}
+
 // ---- main --------------------------------------------------------------------------------------------------------
 if (process.argv[1] && path.resolve(process.argv[1]) === HERE) {
   const argv = process.argv.slice(2); const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -201,7 +212,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === HERE) {
   try {
     for (const engine of engines) {
       const o = { files, writers, engine, bin: nativeBin }; const runs = [];
-      for (const [name, fn] of [['kill', scenarioKill], ['delete', scenarioDelete], ['corrupt', scenarioCorrupt], ['concurrent', scenarioConcurrent]]) {
+      for (const [name, fn] of [['kill', scenarioKill], ['delete', scenarioDelete], ['corrupt', scenarioCorrupt], ['concurrent', scenarioConcurrent], ['deadlock', scenarioDeadLock]]) {
         const base = path.join(tmpRoot, `${engine}-${name}`); fs.mkdirSync(base, { recursive: true });
         try { runs.push(await fn(base, o)); } catch (e) { runs.push({ scenario: name, error: String(e.message ?? e) }); }
       }

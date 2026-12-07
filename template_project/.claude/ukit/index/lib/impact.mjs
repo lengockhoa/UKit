@@ -5,6 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 
 export const CHECKPOINT_SCHEMA = 2;
 const PRODUCER = 'ukit-core-impact';
@@ -85,11 +87,44 @@ const ageMs = (p) => { try { return Math.max(0, Date.now() - fs.statSync(p).mtim
 function readGeneration(dir, project) {
   try { return Number(JSON.parse(fs.readFileSync(pointerPath(dir, project), 'utf8')).graphRevision) || 0; } catch { return 0; }
 }
+/** Process start token (pid-reuse guard). linux: boot id + /proc starttime; darwin/bsd: `ps lstart`; null when unknowable (win32). */
+export function processStartToken(pid) {
+  try {
+    if (process.platform === 'linux') {
+      const st = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const f = st.slice(st.lastIndexOf(')') + 2).split(' ');
+      let boot = ''; try { boot = fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); } catch { /* */ }
+      return `${boot}:${f[19]}`;
+    }
+    if (process.platform !== 'win32') {
+      const r = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000 });
+      const t = r.status === 0 ? r.stdout.trim() : '';
+      return t || null;
+    }
+  } catch { /* unknowable */ }
+  return null;
+}
+const OWN_TOKEN = () => processStartToken(process.pid);
+
+/**
+ * Req 667: a lock is reclaimed at once only when its owner is provably gone: same host, pid gives ESRCH, or the pid is alive
+ * but its start token differs from the recorded one (pid reuse). Unknown / alive / other host / legacy (no host) => age timeout.
+ */
+export function lockOwnerProvablyDead(lp) {
+  let rec; try { rec = JSON.parse(fs.readFileSync(lp, 'utf8')); } catch { return false; }
+  if (!rec || !Number.isInteger(rec.pid) || rec.pid <= 0 || rec.host !== os.hostname()) return false;
+  try { process.kill(rec.pid, 0); } catch (e) { return e?.code === 'ESRCH'; }
+  if (!rec.token) return false;
+  const cur = processStartToken(rec.pid);
+  return cur !== null && cur !== rec.token;
+}
+
 function acquireLock(dir, project) {
   const lp = path.join(cacheDir(dir), `checkpoint-${project}.lock`);
+  const body = JSON.stringify({ pid: process.pid, host: os.hostname(), token: OWN_TOKEN(), at: Date.now() });
   for (let i = 0; i < 40; i++) {
-    try { const fd = fs.openSync(lp, 'wx'); fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() })); fs.closeSync(fd); return lp; } catch {
-      if (ageMs(lp) > LOCK_STALE_MS) { try { fs.unlinkSync(lp); } catch { /* raced */ } } else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    try { const fd = fs.openSync(lp, 'wx'); fs.writeSync(fd, body); fs.closeSync(fd); return lp; } catch {
+      if (ageMs(lp) > LOCK_STALE_MS || lockOwnerProvablyDead(lp)) { try { fs.unlinkSync(lp); } catch { /* raced */ } } else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
   return null;

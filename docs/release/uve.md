@@ -49,7 +49,8 @@ spawn to exit. RSS: JS = recovery process; native = peak of the `ukit-native` ch
 
 | scenario | JS twin | native |
 |---|---|---|
-| (a) SIGKILL 6 writer process groups mid-update, then recover | 197 ms, 78.7 MB, consistent, warm (not cold) | 138 ms, 21 MB, consistent, warm |
+| (a) SIGKILL 6 writer process groups mid-update, then recover | 202 ms, 81.5 MB, consistent, warm (not cold) | 141 ms, 20 MB, consistent, warm |
+| (e) dead-owner lock left behind | 204 ms (reclaimed at once) | 10.01 s (native not yet ported, timeout) |
 | (b) delete whole `cache/` then rebuild | 199 ms (warm read 190 ms), generation back to 1 | 133 ms (warm 129 ms), generation 1 |
 | (c) corrupt checkpoint: truncated / garbage pointer, segment bit flip, segment deleted | all 4 detected (`checkpoint-corrupt`, `segment-digest-mismatch`, `segment-missing`), full rebuild 189-234 ms | all 4 detected, 120-152 ms, 18-19 MB |
 | (d) 6 recoverers + 6 mutating writers racing from a corrupt pointer | 1426 ms wall, 6 superseded / 0 committed, generation 3, consistent | 1217 ms, 5 superseded / 1 committed, generation 4, consistent |
@@ -58,14 +59,21 @@ spawn to exit. RSS: JS = recovery process; native = peak of the `ukit-native` ch
 writer could have written), no pass/fail fields in the segment, no stray lock/tmp. Cold rebuild is not slower than a warm read (see kernel decision doc).
 Recovery never produced a `provenUnaffected` entry or test results (`evidence = {testResults:null, source:'graph-state-only'}`) in any run.
 
-Observed in (a): a SIGKILLed owner can leave `checkpoint-<id>.lock` (and a `.tmp`). In the 5000-file run the kill left none; in a separate 300-file native
-run (`recovery-stale-lock-native-2026-12-07.json`) it left a lock and recovery waited 10.35 s (7 attempts) until the 10 s stale-lock timeout broke it.
-That is the worst-case time to recover after a kill; the leftover is timing-dependent, and an orphan `.tmp` is not cleaned by recovery (harmless, unreferenced).
-`recovery-small-2026-12-07.json` is the 300-file run (30 ms both engines).
+Stale owner lock (req 667). Before the fix, a SIGKILLed owner's `checkpoint-<id>.lock` made recovery wait for the 10 s age timeout
+(measured 10.35 s, 7 attempts, native, 300 files: `recovery-stale-lock-native-2026-12-07.json`, kept as the "before" artifact). The lock now records
+`{pid, host, token, at}` (token = linux boot id + `/proc` starttime, darwin `ps -o lstart`; none on win32). The JS twin reclaims at once when the owner is
+provably dead: same host and `process.kill(pid,0)` gives ESRCH, or the pid is alive but its start token differs (pid reuse). Unknown / alive / other host /
+legacy lock without host => the 10 s age timeout stays as fallback. Scenario (e) (`dead-owner-lock-reclaim`, dead pid, 5000 files, same raw artifact):
+**JS twin 204 ms (1 attempt), native 10.01 s (6 attempts)**. The native Rust kernel (`native/crates/ukit-core/src/impact.rs`, `OwnerLock::acquire`) owns its own
+lock path and has NOT been changed: no Rust toolchain (`cargo`/`rustc`) is available on this host, and the shipped prebuilds cannot be rebuilt. Until it is ported
+(same record fields + `kill(pid,0)` ESRCH + token check), native recovery after a kill that leaves a lock still costs up to ~10 s. Locks written by the native
+kernel (no host/token) are still read correctly by the JS twin and fall back to the timeout. The leftover lock is timing-dependent: in the 5000-file kill run none was
+left. An orphan `.tmp` is not cleaned by recovery (harmless, unreferenced). `recovery-small-2026-12-07.json` is the 300-file run.
 
 **What "full system restart" is here: simulated.** SIGKILL of every writer process group (no flush/atexit) followed by a brand-new recovery process.
 The OS file cache was NOT dropped on this host (`sudo -n purge` needs a password; recorded as `fsCache.dropped=false`), so recovery numbers are warm-page-cache.
 Not simulated: reboot, power loss / lost un-fsynced writes, disk errors, other OSes (Windows/Linux unverified). Single machine, single run.
+Lock-owner tests: `tests/native/impactLockOwner.test.js` (5 cases: dead pid < 1 s, live owner not stolen, no token / other host / legacy fall back, pid-reuse token mismatch).
 Regression tests: `tests/native/impactRecovery.test.js` (14 cases: corruption kinds, cache deletion, dead-owner lock, no pass/fail evidence, racing/killed writers; both engines).
 
 ## Open gaps
