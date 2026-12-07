@@ -55,7 +55,7 @@ Combined is **not** better than dependency-distance alone; keep the deterministi
 
 ## Shared-core change slower than full run: investigation (2026-12-08)
 
-Raw data: `docs/release/uve-evidence/scale-shared-core-2026-12-08.json`; script `scripts/bench/uve-shared-core.mjs`. Same machine/vitest as above. Variants alternate per repetition: full (`vitest run`), selected (4996/2499/1249 test files passed as argv, as the original bench did), chunked (4 sequential argv chunks), pattern (single `tests/` filter, 50k only).
+Raw data: `docs/release/uve-evidence/scale-shared-core-2026-12-08.json`; script `scripts/bench/uve-shared-core.mjs`. Same machine/vitest as above. Variants alternate per repetition: full (`vitest run`), selected (4996/2499/1247 test files passed as argv, as the original bench did), chunked (4 sequential argv chunks), pattern (single `tests/` filter, 50k only).
 
 | cases | reps | full wall s (median) | selected wall s | chunked wall s | CPU s full / selected |
 |---|---|---|---|---|---|
