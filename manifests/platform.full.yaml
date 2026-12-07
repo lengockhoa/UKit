@@ -2111,6 +2111,72 @@ items:
     packs:
       - core
 
+  - id: ukit-index-uve-preflight
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-preflight.mjs
+    targetPath: .claude/ukit/index/uve-preflight.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-rank
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-rank.mjs
+    targetPath: .claude/ukit/index/uve-rank.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-semantic
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-semantic.mjs
+    targetPath: .claude/ukit/index/uve-semantic.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-slots
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-slots.mjs
+    targetPath: .claude/ukit/index/uve-slots.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-worker-hygiene
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-worker-hygiene.mjs
+    targetPath: .claude/ukit/index/uve-worker-hygiene.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-worker-protocol
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-worker-protocol.mjs
+    targetPath: .claude/ukit/index/uve-worker-protocol.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-impact-lib
     type: config
     sourceTemplate: .claude/ukit/index/lib/impact.mjs
