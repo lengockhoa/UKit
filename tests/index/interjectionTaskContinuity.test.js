@@ -3,11 +3,12 @@
 //  (1) an owner message with no order of its own (question / complaint / note) sent while work is in flight;
 //  (2) the agent re-running route-task.mjs with its own paraphrase inside a hook-owned turn.
 // A genuinely new order still gets strict ownership (no evidence carried).
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { cloneTree } from '../helpers/fastFixture.js';
 import { recordExecutionReceipt, readExecutionLedger, evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
 const ROOT = path.resolve('.');
@@ -16,15 +17,19 @@ const CLI = path.join(ROOT, 'template_project/.claude/ukit/index/route-task.mjs'
 const SID = 'interject-sess';
 let tmp; let n = 0;
 
-beforeEach(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-interject-'));
-  fs.mkdirSync(path.join(tmp, '.claude/skills/debugging-toolkit'), { recursive: true });
-  fs.writeFileSync(path.join(tmp, '.claude/skills/debugging-toolkit/SKILL.md'), '# d\n');
-  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit/runtime'), path.join(tmp, '.claude/ukit/runtime'), { recursive: true });
-  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit/index'), path.join(tmp, '.claude/ukit/index'), { recursive: true });
-  fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
-  fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 1;\n');
+// Setup is identical for every test: build it once, then clone per test (copy-on-write where supported).
+let snap;
+beforeAll(() => {
+  snap = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-interject-snap-'));
+  fs.mkdirSync(path.join(snap, '.claude/skills/debugging-toolkit'), { recursive: true });
+  fs.writeFileSync(path.join(snap, '.claude/skills/debugging-toolkit/SKILL.md'), '# d\n');
+  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit/runtime'), path.join(snap, '.claude/ukit/runtime'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit/index'), path.join(snap, '.claude/ukit/index'), { recursive: true });
+  fs.mkdirSync(path.join(snap, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(snap, 'src/a.js'), 'export const a = 1;\n');
 });
+afterAll(() => fs.rmSync(snap, { recursive: true, force: true }));
+beforeEach(() => { tmp = cloneTree(snap, fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-interject-'))); });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const env = () => ({ ...process.env, CLAUDE_PROJECT_DIR: tmp, UKIT_HOOK_DEADLINE_MS: '20000', HOME: path.join(tmp, '.h'), USERPROFILE: path.join(tmp, '.h') });
