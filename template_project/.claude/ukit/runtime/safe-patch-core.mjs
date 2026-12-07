@@ -135,8 +135,8 @@ function listedLinkedWorktrees(projectRoot) {
   }
 }
 
-export function readBoundWorktree(projectRoot) {
-  return readWorktreeBinding(projectRoot).worktree;
+export function readBoundWorktree(projectRoot, cwd) {
+  return readWorktreeBinding(projectRoot, cwd).worktree;
 }
 
 function missionStartMs(root) {
@@ -214,12 +214,19 @@ export function inferSessionWorktree(projectRoot, cwd = process.cwd()) {
   }
 }
 
-function inferUnboundWorktree(root) {
-  const own = inferSessionWorktree(root);
+// Session cwd: the hook payload's own `cwd` (Claude Code and the omp bridge forward it; the omp
+// bridge runs hook children with cwd = project root, so process.cwd() is NOT the session cwd there).
+// Absent/invalid -> process.cwd() (Codex is CLI-only, process cwd is the session cwd).
+function sessionCwd(cwd) {
+  return typeof cwd === 'string' && path.isAbsolute(cwd) ? cwd : process.cwd();
+}
+
+function inferUnboundWorktree(root, cwd) {
+  const own = inferSessionWorktree(root, sessionCwd(cwd));
   return own ? { worktree: own, source: 'session', reason: 'session-in-linked-worktree' } : inferAdhocWorktree(root);
 }
 
-export function readWorktreeBinding(projectRoot) {
+export function readWorktreeBinding(projectRoot, cwd) {
   // Primary binding: the task allocation intent written by allocateTaskWorktree
   // (.ukit/storage/runs/worktree-allocations/<cycle>-<TASK>.json, relativePath under the root).
   // Exactly one allocation = a bound task; several = unbound (ambiguous, never guessed).
@@ -231,7 +238,7 @@ export function readWorktreeBinding(projectRoot) {
     try { cursor = fsSync.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8'); } catch { /* no handoff run */ }
     let intents = [];
     try { intents = fsSync.readdirSync(dir).filter((f) => f.endsWith('.json')); } catch { /* none */ }
-    if (!cursor || !intents.length) return inferUnboundWorktree(root);
+    if (!cursor || !intents.length) return inferUnboundWorktree(root, cwd);
     // Intents are never deleted (recovery debt), so only the live run's cycle counts: a finished or
     // blocked run, or an intent left from an older cycle, must not keep binding later work.
     const phase = /^Phase:[ \t]*(\S+)/m.exec(cursor)?.[1];
