@@ -8,6 +8,10 @@ import crypto from 'node:crypto';
 
 export const CHECKPOINT_SCHEMA = 2;
 const PRODUCER = 'ukit-core-impact';
+export const KEEP_GENERATIONS = 3;
+const LOCK_STALE_MS = 10_000;
+const LEASE_TTL_MS = 10 * 60_000;
+const GC_GRACE_MS = 60_000;
 const EXTS = ['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.mts', '.cts', '.json', '.vue', '.svelte'];
 const CODE_EXTS = new Set(['js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'mts', 'cts', 'vue', 'svelte', 'py', 'rs', 'go', 'json', 'yml', 'yaml', 'toml', 'sh']);
 const CONFIG_NAMES = new Set(['package.json', 'yarn.lock', 'package-lock.json', 'pnpm-lock.yaml', 'npm-shrinkwrap.json', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum', 'pyproject.toml', 'requirements.txt', 'Pipfile.lock', 'poetry.lock', '.babelrc']);
@@ -77,7 +81,34 @@ function writeSynced(file, body) {
 }
 function syncDir(d) { try { const fd = fs.openSync(d, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } } catch { /* best effort (win32) */ } }
 
-function saveCheckpoint(dir, project, v, rev, entries, producerVersion) {
+const ageMs = (p) => { try { return Date.now() - fs.statSync(p).mtimeMs; } catch { return Infinity; } };
+function readGeneration(dir, project) {
+  try { return Number(JSON.parse(fs.readFileSync(pointerPath(dir, project), 'utf8')).graphRevision) || 0; } catch { return 0; }
+}
+function acquireLock(dir, project) {
+  const lp = path.join(cacheDir(dir), `checkpoint-${project}.lock`);
+  for (let i = 0; i < 40; i++) {
+    try { const fd = fs.openSync(lp, 'wx'); fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() })); fs.closeSync(fd); return lp; } catch {
+      if (ageMs(lp) > LOCK_STALE_MS) { try { fs.unlinkSync(lp); } catch { /* raced */ } } else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+  return null;
+}
+
+/** Reader pin: GC keeps the pointed-to segment until the lease file is removed or expires. */
+export function pinCheckpoint(dir, project) {
+  try {
+    const p = JSON.parse(fs.readFileSync(pointerPath(dir, project), 'utf8'));
+    const ld = path.join(cacheDir(dir), 'leases');
+    fs.mkdirSync(ld, { recursive: true });
+    const lp = path.join(ld, `${project}.${process.pid}.${Date.now()}.json`);
+    fs.writeFileSync(lp, JSON.stringify({ segmentSha256: p.segmentSha256, at: Date.now() }));
+    return lp;
+  } catch { return null; }
+}
+
+// Compare-and-swap commit on the generation under an owner lock; a loser discards its work.
+function saveCheckpoint(dir, project, v, baseGen, entries, producerVersion) {
   const segDir = path.join(cacheDir(dir), 'segments');
   fs.mkdirSync(segDir, { recursive: true });
   const keyed = {};
@@ -94,31 +125,53 @@ function saveCheckpoint(dir, project, v, rev, entries, producerVersion) {
     try { fs.renameSync(tmp, sp); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* */ } throw e; }
     syncDir(segDir);
   }
-  const pointer = Buffer.from(JSON.stringify({
-    schema: CHECKPOINT_SCHEMA, producer: PRODUCER, producerVersion, projectId: project, graphRevision: rev,
-    snapshotId: v.snapshotId, parserVersion: v.parserVersion, policyVersion: v.policyVersion,
-    segment: `segments/${digest}.json`, segmentSha256: digest,
-  }));
-  const tmp = path.join(cacheDir(dir), `checkpoint-${project}.${uniq}.tmp`);
-  writeSynced(tmp, pointer);
-  try { fs.renameSync(tmp, pointerPath(dir, project)); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* */ } throw e; }
-  syncDir(cacheDir(dir));
+  const lock = acquireLock(dir, project);
+  if (!lock) return { commit: 'locked' };
+  try {
+    if (readGeneration(dir, project) !== baseGen) return { commit: 'superseded' };
+    let history = [];
+    try { history = JSON.parse(fs.readFileSync(pointerPath(dir, project), 'utf8')).segmentHistory ?? []; } catch { /* none */ }
+    history = [digest, ...history.filter((d) => d !== digest)].slice(0, KEEP_GENERATIONS);
+    const rev = baseGen + 1;
+    const pointer = Buffer.from(JSON.stringify({
+      schema: CHECKPOINT_SCHEMA, producer: PRODUCER, producerVersion, projectId: project, graphRevision: rev,
+      snapshotId: v.snapshotId, parserVersion: v.parserVersion, policyVersion: v.policyVersion,
+      segment: `segments/${digest}.json`, segmentSha256: digest, segmentHistory: history,
+    }));
+    const tmp = path.join(cacheDir(dir), `checkpoint-${project}.${uniq}.tmp`);
+    writeSynced(tmp, pointer);
+    try { fs.renameSync(tmp, pointerPath(dir, project)); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* */ } throw e; }
+    syncDir(cacheDir(dir));
+    return { commit: 'committed', rev };
+  } finally { try { fs.unlinkSync(lock); } catch { /* */ } }
 }
 
-/** Remove segments no pointer references. Only ever walks `<stateDir>/cache`. */
-export function gcImpactCache(dir) {
+/** Remove unreferenced segments; keeps current + history generations, leased and young ones. Cache dir only. */
+export function gcImpactCache(dir, graceMs = GC_GRACE_MS) {
   const cd = cacheDir(dir);
   const live = new Set();
   let names = [];
   try { names = fs.readdirSync(cd); } catch { return 0; }
   for (const n of names) {
     if (!n.startsWith('checkpoint-') || !n.endsWith('.json')) continue;
-    try { live.add(`${JSON.parse(fs.readFileSync(path.join(cd, n), 'utf8')).segmentSha256}.json`); } catch { /* */ }
+    try {
+      const p = JSON.parse(fs.readFileSync(path.join(cd, n), 'utf8'));
+      live.add(`${p.segmentSha256}.json`);
+      for (const d of p.segmentHistory ?? []) live.add(`${d}.json`);
+    } catch { /* */ }
   }
+  try {
+    for (const n of fs.readdirSync(path.join(cd, 'leases'))) {
+      const lp = path.join(cd, 'leases', n);
+      if (ageMs(lp) > LEASE_TTL_MS) { try { fs.unlinkSync(lp); } catch { /* */ } continue; }
+      try { live.add(`${JSON.parse(fs.readFileSync(lp, 'utf8')).segmentSha256}.json`); } catch { /* */ }
+    }
+  } catch { /* no leases */ }
   let removed = 0;
   try {
     for (const n of fs.readdirSync(path.join(cd, 'segments'))) {
-      if (!live.has(n)) { try { fs.unlinkSync(path.join(cd, 'segments', n)); removed += 1; } catch { /* */ } }
+      const sp = path.join(cd, 'segments', n);
+      if (!live.has(n) && ageMs(sp) >= graceMs) { try { fs.unlinkSync(sp); removed += 1; } catch { /* */ } }
     }
   } catch { /* none */ }
   return removed;
@@ -145,7 +198,7 @@ export function computeImpact(req, { producerVersion = '0.1.0' } = {}) {
   const stateDir = req.stateDir;
   const { loaded, reason: coldReason } = loadCheckpoint(stateDir, projectId, versions);
   const prev = loaded?.entries ?? new Map();
-  const prevRev = loaded?.graphRevision ?? 0;
+  const baseGen = readGeneration(stateDir, projectId);
   const cold = prev.size === 0;
 
   const nodes = new Set();
@@ -230,7 +283,7 @@ export function computeImpact(req, { producerVersion = '0.1.0' } = {}) {
     if (affected.has(from) || cands.some((c) => seeds.has(c))) reasons.add(`unresolved-edge:${from}`);
   }
   for (const s of seeds) {
-    if (current.has(s) && !isTestPath(s) && CODE_EXTS.has(ext(base(s))) && !graphNodes.has(s) && !reverse.has(s)) reasons.add(`unindexed-change:${s}`);
+    if (!isTestPath(s) && !graphNodes.has(s) && !reverse.has(s)) reasons.add(`unindexed-change:${s}`);
   }
 
   const testSet = new Set();
@@ -242,22 +295,29 @@ export function computeImpact(req, { producerVersion = '0.1.0' } = {}) {
     for (const t of direct.get(a) ?? []) if (current.has(t)) affectedTests.add(t);
   }
 
-  let persisted = false; let graphRevision = prevRev;
+  let persisted = false; let graphRevision = baseGen; let commit = 'skipped';
   if (req.persist !== false) {
-    graphRevision = prevRev + 1;
-    try { saveCheckpoint(stateDir, projectId, versions, graphRevision, current, producerVersion); persisted = true; } catch { reasons.add('state-write-failed'); }
+    try {
+      const c = saveCheckpoint(stateDir, projectId, versions, baseGen, current, producerVersion);
+      commit = c.commit;
+      if (c.commit === 'committed') { persisted = true; graphRevision = c.rev; } else graphRevision = readGeneration(stateDir, projectId);
+    } catch { commit = 'error'; reasons.add('state-write-failed'); }
     if (req.gc) gcImpactCache(stateDir);
   }
-  const uncertain = reasons.size > 0;
+  // Single selection authority is the native op. The JS fallback never proves anything
+  // unaffected: it reports the closure and demands the full run.
+  const uncertain = true;
   return {
     ok: true, projectId, cold,
     changes: {
       new: sortedArr(created), deleted: sortedArr(deleted), modified: sortedArr(modified),
       renamed: renamed.map(([from, to]) => ({ from, to })),
     },
-    uncertain, reasons: sortedArr(reasons),
-    plan: { kind: 'candidate-plan', fullRequired: uncertain, affectedTests: sortedArr(affectedTests) },
-    persisted,
+    uncertain, reasons: sortedArr([...reasons, ...(reasons.size ? [] : ['js-fallback-no-authority'])]),
+    nativeUncertain: reasons.size > 0,
+    plan: { kind: 'candidate-plan', fullRequired: true, affectedTests: sortedArr(affectedTests) },
+    authority: 'js-fallback-conservative', provenUnaffected: [], evidence: { testResults: null, source: 'graph-state-only' },
+    persisted, commit,
     state: { schema: CHECKPOINT_SCHEMA, graphRevision, snapshotId: versions.snapshotId, parserVersion: versions.parserVersion, policyVersion: versions.policyVersion },
     metrics: { cacheHits, recomputed: seeds.size, fanOut: affected.size, ms: Date.now() - started },
   };

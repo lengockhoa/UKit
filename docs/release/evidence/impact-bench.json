@@ -1,0 +1,112 @@
+{
+  "generatedAt": "2026-12-07T05:33:51.903Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 10,
+    "node": "v22.22.1"
+  },
+  "bin": "ukit-native",
+  "initAndIpc": {
+    "handshakeSpawnMs": {
+      "median": 5.06,
+      "min": 2.51,
+      "n": 20
+    },
+    "impactTinyWarmMs": {
+      "first": 37.64,
+      "median": 20.01,
+      "n": 30
+    },
+    "peakRssMB": 3.4
+  },
+  "scale": [
+    {
+      "tests": 10000,
+      "nodes": 12000,
+      "edges": 34000,
+      "requestMB": 2.4,
+      "native": {
+        "coldMs": 1248.94,
+        "coldRssMB": 88.1,
+        "warmMedianMs": 907,
+        "warmRssMB": 90.9,
+        "oneChangeMs": 1635.97,
+        "oneChangeAffectedTests": 10000,
+        "oneChangeFanOut": 12000,
+        "kernelMsReported": 1310
+      },
+      "jsTwin": {
+        "coldMs": 1.18,
+        "warmMs": 0.02
+      },
+      "recovery": {
+        "coldRebuildMs": 1248.94,
+        "warmLoadMs": 907,
+        "ratio": 1.38
+      }
+    },
+    {
+      "tests": 50000,
+      "nodes": 60000,
+      "edges": 170000,
+      "requestMB": 12.4,
+      "native": {
+        "coldMs": 6688.78,
+        "coldRssMB": 442.9,
+        "warmMedianMs": 6973.17,
+        "warmRssMB": 464.1,
+        "oneChangeMs": 7416.98,
+        "oneChangeAffectedTests": 50000,
+        "oneChangeFanOut": 60000,
+        "kernelMsReported": 4910
+      },
+      "jsTwin": {
+        "coldMs": 2.17,
+        "warmMs": 0.04
+      },
+      "recovery": {
+        "coldRebuildMs": 6688.78,
+        "warmLoadMs": 6973.17,
+        "ratio": 0.96
+      }
+    },
+    {
+      "tests": 100000,
+      "nodes": 120000,
+      "edges": 340000,
+      "requestMB": 25,
+      "native": {
+        "coldMs": 18783.76,
+        "coldRssMB": 876,
+        "warmMedianMs": 22705.04,
+        "warmRssMB": 891.2,
+        "oneChangeMs": 21046.14,
+        "oneChangeAffectedTests": 100000,
+        "oneChangeFanOut": 120000,
+        "kernelMsReported": 13269
+      },
+      "jsTwin": {
+        "coldMs": 1.49,
+        "warmMs": 0.03
+      },
+      "recovery": {
+        "coldRebuildMs": 18783.76,
+        "warmLoadMs": 22705.04,
+        "ratio": 0.83
+      }
+    }
+  ],
+  "realRepo": {
+    "edges": 10055,
+    "files": 1682,
+    "testsMapEntries": 666,
+    "coldMs": 295.49,
+    "coldRssMB": 30.9,
+    "warmMedianMs": 112.7,
+    "warmUncertain": false,
+    "warmReasonsSample": [],
+    "warmReasonCount": 0,
+    "jsTwinWarmMs": 0.01
+  }
+}

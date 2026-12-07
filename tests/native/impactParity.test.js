@@ -25,7 +25,10 @@ const files = (root) => {
   const out = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.name === '.state') continue; const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out.push(path.relative(root, p).split(path.sep).join('/')); } };
   walk(root); return out;
 };
-const strip = (r) => { const { metrics, ...rest } = r; return rest; };
+// JS twin is conservative by design (R-0e9bb591): compare the closure/classification/reasons, not the selection verdict.
+const unc = (r) => r.nativeUncertain ?? r.uncertain;
+const full = (r) => (r.nativeUncertain ?? r.plan.fullRequired);
+const strip = (r) => ({ cold: r.cold, changes: r.changes, affected: r.plan.affectedTests, uncertain: unc(r), reasons: r.reasons.filter((x) => x !== 'js-fallback-no-authority'), state: r.state });
 
 const engines = {
   js: async (req) => computeImpact(req),
@@ -45,11 +48,11 @@ for (const [name, run] of Object.entries(engines)) {
     it('cold -> warm -> modified through a cycle, with early cutoff', async () => {
       const f = fixture();
       let r = await call(f);
-      expect(r.cold).toBe(true); expect(r.plan.fullRequired).toBe(true);
-      r = await call(f); expect(r.uncertain).toBe(false); expect(r.plan.affectedTests).toEqual([]);
+      expect(r.cold).toBe(true); expect(full(r)).toBe(true);
+      r = await call(f); expect(unc(r)).toBe(false); expect(r.plan.affectedTests).toEqual([]);
       w(f.root, 'src/b.js', 'b2');
       r = await call(f);
-      expect(r.changes.modified).toEqual(['src/b.js']); expect(r.plan.affectedTests).toEqual(['tests/a.test.js']); expect(r.uncertain).toBe(false);
+      expect(r.changes.modified).toEqual(['src/b.js']); expect(r.plan.affectedTests).toEqual(['tests/a.test.js']); expect(unc(r)).toBe(false);
       w(f.root, 'src/b.js', 'b2');
       r = await call(f); expect(r.plan.affectedTests).toEqual([]); expect(r.metrics.recomputed).toBe(0);
     });
@@ -66,7 +69,7 @@ for (const [name, run] of Object.entries(engines)) {
       f.edges.push(imp('src/b.js', '../package.json'));
       await call(f); w(f.root, 'package.json', '{"x":1}');
       let r = await call(f);
-      expect(r.plan.fullRequired).toBe(true); expect(r.reasons).toContain('config-change:package.json');
+      expect(full(r)).toBe(true); expect(r.reasons).toContain('config-change:package.json');
       w(f.root, 'src/c.js', 'c2'); f.edges.push(imp('src/b.js', './x/${n}', { kind: 'dynamic-import', dynamic: true }));
       r = await call(f); expect(r.reasons.some((x) => x.startsWith('dynamic-edge'))).toBe(true);
     });
@@ -94,7 +97,8 @@ for (const [name, run] of Object.entries(engines)) {
       let r = await call(f); expect(r.cold).toBe(false); expect(r.state.graphRevision).toBe(2);
       fs.mkdirSync(path.join(f.state, 'history')); fs.writeFileSync(path.join(f.state, 'history/h.json'), 'keep');
       w(f.root, 'src/c.js', 'c3'); await call(f);
-      expect(gcImpactCache(f.state)).toBeGreaterThanOrEqual(1);
+      fs.writeFileSync(path.join(f.state, 'cache/segments/orphan.json'), '{}');
+      expect(gcImpactCache(f.state, 0)).toBeGreaterThanOrEqual(1);
       expect(fs.readFileSync(path.join(f.state, 'history/h.json'), 'utf8')).toBe('keep');
       r = await call(f); expect(r.cold).toBe(false);
     });
@@ -102,7 +106,22 @@ for (const [name, run] of Object.entries(engines)) {
       const f = fixture(); await call(f);
       const moved = mk(); for (const x of files(f.root)) w(moved, x, fs.readFileSync(path.join(f.root, x)));
       const r = await run({ root: moved, projectId: 'p', stateDir: f.state, edges: f.edges, files: files(moved) });
-      expect(r.cold).toBe(false); expect(r.uncertain).toBe(false); expect(r.changes.modified).toEqual([]);
+      expect(r.cold).toBe(false); expect(unc(r)).toBe(false); expect(r.changes.modified).toEqual([]);
+    });
+    it('conservative authority: only native may carry provenUnaffected', async () => {
+      const f = fixture(); const tm = [{ sourceFile: 'src/c.js', tests: ['tests/c.test.js'] }, { sourceFile: 'src/a.js', tests: ['tests/a.test.js'] }];
+      await call(f, { testsMap: tm }); w(f.root, 'src/c.js', 'c2');
+      const r = await call(f, { testsMap: tm });
+      if (name === 'js') { expect(r.authority).toBe('js-fallback-conservative'); expect(r.provenUnaffected).toEqual([]); expect(r.plan.fullRequired).toBe(true); }
+      else { expect(r.authority).toBe('native'); expect(r.provenUnaffected).toEqual(['tests/a.test.js']); }
+      expect(r.plan.affectedTests).toEqual(['tests/c.test.js']); expect(r.evidence.testResults).toBeNull();
+    });
+    it('body change propagates to all transitive dependents (no API-based cutoff); unindexed change is uncertain', async () => {
+      const f = fixture(); f.edges.push(imp('src/c.js', './b'));
+      await call(f); w(f.root, 'src/b.js', 'b-different-body');
+      let r = await call(f); expect(r.plan.affectedTests).toEqual(['tests/a.test.js', 'tests/c.test.js']);
+      w(f.root, 'tests/fixtures/data.txt', 'x'); await call(f, { files: [...files(f.root)] }); w(f.root, 'tests/fixtures/data.txt', 'y');
+      r = await call(f); expect(r.reasons).toContain('unindexed-change:tests/fixtures/data.txt'); expect(full(r)).toBe(true);
     });
     it('rejects an unsafe projectId', async () => {
       const f = fixture();

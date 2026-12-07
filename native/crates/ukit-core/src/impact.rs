@@ -233,6 +233,79 @@ pub struct Versions {
     pub policy_version: String,
 }
 
+/// Generations of segments kept alive by GC besides leases (reader pins).
+pub const KEEP_GENERATIONS: usize = 3;
+const LOCK_STALE_MS: u128 = 10_000;
+const LEASE_TTL_MS: u128 = 10 * 60_000;
+const GC_GRACE_MS: u128 = 60_000;
+
+fn now_ms() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
+}
+
+fn age_ms(p: &Path) -> u128 {
+    fs::metadata(p)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| std::time::SystemTime::now().duration_since(t).ok())
+        .map(|d| d.as_millis())
+        .unwrap_or(u128::MAX)
+}
+
+/// Generation of the pointer on disk regardless of its validity for this
+/// reader (0 when absent/unreadable). Base of the compare-and-swap.
+fn read_generation(dir: &Path, project: &str) -> u64 {
+    fs::read(pointer_path(dir, project))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .and_then(|v| v.get("graphRevision").and_then(|x| x.as_u64()))
+        .unwrap_or(0)
+}
+
+/// Owner lock (O_EXCL create). Stale locks (crashed owner) are broken by age.
+struct OwnerLock(std::path::PathBuf);
+
+impl OwnerLock {
+    fn acquire(dir: &Path, project: &str) -> Option<OwnerLock> {
+        let path = cache_dir(dir).join(format!("checkpoint-{project}.lock"));
+        for _ in 0..40 {
+            match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+                Ok(mut f) => {
+                    use std::io::Write;
+                    let _ = write!(f, "{{\"pid\":{},\"at\":{}}}", std::process::id(), now_ms());
+                    return Some(OwnerLock(path));
+                }
+                Err(_) => {
+                    if age_ms(&path) > LOCK_STALE_MS {
+                        let _ = fs::remove_file(&path);
+                    } else {
+                        std::thread::sleep(std::time::Duration::from_millis(25));
+                    }
+                }
+            }
+        }
+        None
+    }
+}
+
+impl Drop for OwnerLock {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+/// Reader pin: GC keeps the segment the current pointer references until the
+/// lease is released (or its TTL expires). Returns the lease file path.
+pub fn pin_checkpoint(dir: &Path, project: &str) -> Option<std::path::PathBuf> {
+    let v: Value = serde_json::from_slice(&fs::read(pointer_path(dir, project)).ok()?).ok()?;
+    let digest = v.get("segmentSha256")?.as_str()?.to_string();
+    let ld = cache_dir(dir).join("leases");
+    fs::create_dir_all(&ld).ok()?;
+    let p = ld.join(format!("{project}.{}.{}.json", std::process::id(), now_ms()));
+    fs::write(&p, serde_json::to_vec(&json!({"segmentSha256": digest, "at": now_ms()})).ok()?).ok()?;
+    Some(p)
+}
+
 pub struct Loaded {
     pub entries: BTreeMap<String, String>,
     pub graph_revision: u64,
@@ -292,10 +365,18 @@ fn sync_dir(dir: &Path) {
     }
 }
 
-/// Content-addressed segment first, then the per-project pointer: tmp + fsync
-/// + rename. A crash between the two leaves the previous pointer (last good
-/// checkpoint) intact; the orphan segment is harmless and GC-able.
-fn save_checkpoint(dir: &Path, project: &str, v: &Versions, rev: u64, entries: &BTreeMap<String, String>) -> std::io::Result<()> {
+pub enum Commit {
+    Committed(u64),
+    Superseded,
+    Locked,
+}
+
+/// Content-addressed segment first, then the per-project pointer under the
+/// owner lock with compare-and-swap on the generation: a writer whose base
+/// generation is no longer current discards its work (`Superseded`) and never
+/// overwrites a newer checkpoint. Pointer replace = tmp + fsync + rename, so a
+/// crash leaves the previous pointer (last good checkpoint) intact.
+fn save_checkpoint(dir: &Path, project: &str, v: &Versions, base_gen: u64, entries: &BTreeMap<String, String>) -> std::io::Result<Commit> {
     let seg_dir = cache_dir(dir).join("segments");
     fs::create_dir_all(&seg_dir)?;
     let keyed: BTreeMap<String, &String> = entries.iter().map(|(p, h)| (manifest_key(project, p), h)).collect();
@@ -314,11 +395,26 @@ fn save_checkpoint(dir: &Path, project: &str, v: &Versions, rev: u64, entries: &
         })?;
         sync_dir(&seg_dir);
     }
+    let Some(_lock) = OwnerLock::acquire(dir, project) else {
+        return Ok(Commit::Locked);
+    };
+    if read_generation(dir, project) != base_gen {
+        return Ok(Commit::Superseded);
+    }
+    let mut history: Vec<String> = fs::read(pointer_path(dir, project))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .and_then(|v| v.get("segmentHistory").and_then(|h| h.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()))
+        .unwrap_or_default();
+    history.retain(|d| d != &digest);
+    history.insert(0, digest.clone());
+    history.truncate(KEEP_GENERATIONS);
+    let rev = base_gen + 1;
     let pointer = serde_json::to_vec(&json!({
         "schema": CHECKPOINT_SCHEMA, "producer": PRODUCER, "producerVersion": env!("CARGO_PKG_VERSION"),
         "projectId": project, "graphRevision": rev, "snapshotId": v.snapshot_id,
         "parserVersion": v.parser_version, "policyVersion": v.policy_version,
-        "segment": format!("segments/{digest}.json"), "segmentSha256": digest,
+        "segment": format!("segments/{digest}.json"), "segmentSha256": digest, "segmentHistory": history,
     }))?;
     let pp = pointer_path(dir, project);
     let tmp = cache_dir(dir).join(format!("checkpoint-{project}.{uniq}.tmp"));
@@ -327,12 +423,18 @@ fn save_checkpoint(dir: &Path, project: &str, v: &Versions, rev: u64, entries: &
         let _ = fs::remove_file(&tmp);
     })?;
     sync_dir(&cache_dir(dir));
-    Ok(())
+    Ok(Commit::Committed(rev))
 }
 
-/// Remove cache segments no pointer references (and stale tmp files). Only
-/// ever walks `<stateDir>/cache`; the history store is never touched.
+/// Remove cache segments that are unreferenced: keeps the current and last
+/// KEEP_GENERATIONS-1 segments of every pointer, every segment pinned by an
+/// unexpired reader lease, and anything younger than `grace_ms` (a writer may
+/// be between segment and pointer). Only ever walks `<stateDir>/cache`.
 pub fn gc_cache(dir: &Path) -> usize {
+    gc_cache_with(dir, GC_GRACE_MS)
+}
+
+pub fn gc_cache_with(dir: &Path, grace_ms: u128) -> usize {
     let cd = cache_dir(dir);
     let mut live: HashSet<String> = HashSet::new();
     if let Ok(rd) = fs::read_dir(&cd) {
@@ -343,6 +445,22 @@ pub fn gc_cache(dir: &Path) -> usize {
                     if let Some(d) = v.get("segmentSha256").and_then(|x| x.as_str()) {
                         live.insert(format!("{d}.json"));
                     }
+                    if let Some(h) = v.get("segmentHistory").and_then(|x| x.as_array()) {
+                        live.extend(h.iter().filter_map(|x| x.as_str()).map(|d| format!("{d}.json")));
+                    }
+                }
+            }
+        }
+    }
+    if let Ok(rd) = fs::read_dir(cd.join("leases")) {
+        for e in rd.flatten() {
+            if age_ms(&e.path()) > LEASE_TTL_MS {
+                let _ = fs::remove_file(e.path());
+                continue;
+            }
+            if let Ok(v) = serde_json::from_slice::<Value>(&fs::read(e.path()).unwrap_or_default()) {
+                if let Some(d) = v.get("segmentSha256").and_then(|x| x.as_str()) {
+                    live.insert(format!("{d}.json"));
                 }
             }
         }
@@ -351,7 +469,7 @@ pub fn gc_cache(dir: &Path) -> usize {
     if let Ok(rd) = fs::read_dir(cd.join("segments")) {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().to_string();
-            if !live.contains(&n) && fs::remove_file(e.path()).is_ok() {
+            if !live.contains(&n) && age_ms(&e.path()) >= grace_ms && fs::remove_file(e.path()).is_ok() {
                 removed += 1;
             }
         }
@@ -428,7 +546,7 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
         policy_version: req.policy_version.clone(),
     };
     let (loaded, cold_reason) = load_checkpoint(state_dir, &req.project_id, &versions);
-    let prev_rev = loaded.as_ref().map(|l| l.graph_revision).unwrap_or(0);
+    let base_gen = read_generation(state_dir, &req.project_id);
     let prev: BTreeMap<String, String> = loaded.map(|l| l.entries).unwrap_or_default();
     let cold = prev.is_empty();
 
@@ -596,13 +714,9 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
         }
     }
     for s in &seeds {
-        let base = basename(s);
-        if current.contains_key(s)
-            && !is_test_path(s)
-            && has_ext(base, CODE_EXTS)
-            && !graph_nodes.contains(s)
-            && !reverse.contains_key(s)
-        {
+        // Fixtures, generators, data, docs: a change with no graph evidence
+        // is never proof of non-impact.
+        if !is_test_path(s) && !graph_nodes.contains(s) && !reverse.contains_key(s) {
             reasons.insert(format!("unindexed-change:{s}"));
         }
     }
@@ -628,14 +742,39 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
         }
     }
 
+    let uncertain_now = !reasons.is_empty();
+    let proven_unaffected: Vec<String> = if uncertain_now {
+        Vec::new()
+    } else {
+        let mut all: BTreeSet<String> = BTreeSet::new();
+        for t in &test_set {
+            if current.contains_key(*t) {
+                all.insert((*t).to_string());
+            }
+        }
+        all.difference(&affected_tests).cloned().collect()
+    };
+
     // Persist (checkpoint pointer replaced atomically, after all work succeeded).
     let mut persisted = false;
-    let mut graph_revision = prev_rev;
+    let mut graph_revision = base_gen;
+    let mut commit = "skipped";
     if req.persist {
-        graph_revision = prev_rev + 1;
-        persisted = save_checkpoint(state_dir, &req.project_id, &versions, graph_revision, &current).is_ok();
-        if !persisted {
-            reasons.insert("state-write-failed".to_string());
+        match save_checkpoint(state_dir, &req.project_id, &versions, base_gen, &current) {
+            Ok(Commit::Committed(rev)) => {
+                persisted = true;
+                graph_revision = rev;
+                commit = "committed";
+            }
+            Ok(Commit::Superseded) => {
+                commit = "superseded"; // newer checkpoint won; ours is discarded
+                graph_revision = read_generation(state_dir, &req.project_id);
+            }
+            Ok(Commit::Locked) => commit = "locked",
+            Err(_) => {
+                commit = "error";
+                reasons.insert("state-write-failed".to_string());
+            }
         }
         if req.gc {
             gc_cache(state_dir);
@@ -666,6 +805,10 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
             "affectedTests": affected_tests.iter().collect::<Vec<_>>(),
         },
         "persisted": persisted,
+        "commit": commit,
+        "authority": "native",
+        "provenUnaffected": proven_unaffected,
+        "evidence": { "testResults": null, "source": "graph-state-only" },
         "state": {
             "schema": CHECKPOINT_SCHEMA, "graphRevision": graph_revision, "snapshotId": req.snapshot_id,
             "parserVersion": req.parser_version, "policyVersion": req.policy_version,
@@ -845,9 +988,14 @@ mod tests {
         let r = impact(&mk("2"), &Ctx { cancel: &cancel, emit: &emit });
         assert!(r["reasons"].to_string().contains("version-changed"));
         // GC removes orphans only inside cache; history untouched
+        for i in 0..KEEP_GENERATIONS + 1 {
+            w(&root, "src/c.js", &format!("gc{i}"));
+            impact(&mk("2"), &Ctx { cancel: &cancel, emit: &emit });
+        }
+        fs::write(cache_dir(&state).join("segments/orphan.json"), "{}").unwrap();
         fs::create_dir_all(state.join("history")).unwrap();
         fs::write(state.join("history/h.json"), "keep").unwrap();
-        assert!(gc_cache(&state) >= 1);
+        assert!(gc_cache_with(&state, 0) >= 1);
         assert_eq!(fs::read(state.join("history/h.json")).unwrap(), b"keep");
         assert_eq!(impact(&mk("2"), &Ctx { cancel: &cancel, emit: &emit })["cold"], false);
     }
@@ -883,5 +1031,64 @@ mod tests {
         });
         let r = run(&root, &state, "p", edges, vec![]);
         assert_eq!(r["cold"], false, "{r}");
+    }
+
+    #[test]
+    fn cas_loser_never_overwrites_newer_checkpoint() {
+        let (root, state, edges) = fixture("cas");
+        run(&root, &state, "p", edges.clone(), vec![]); // gen 1
+        let v = Versions::default();
+        let mut e = BTreeMap::new();
+        e.insert("x.js".to_string(), "aa".to_string());
+        // stale writer based on generation 0 loses; pointer stays at gen 1
+        assert!(matches!(save_checkpoint(&state, "p", &v, 0, &e).unwrap(), Commit::Superseded));
+        assert_eq!(read_generation(&state, "p"), 1);
+        assert!(matches!(save_checkpoint(&state, "p", &v, 1, &e).unwrap(), Commit::Committed(2)));
+        let r = run(&root, &state, "p", edges, vec![]);
+        assert_eq!(r["state"]["graphRevision"], 3);
+    }
+
+    #[test]
+    fn gc_keeps_pinned_and_recent_generations() {
+        let (root, state, edges) = fixture("lease");
+        run(&root, &state, "p", edges.clone(), vec![]);
+        let lease = pin_checkpoint(&state, "p").unwrap();
+        let pinned: Value = serde_json::from_slice(&fs::read(&lease).unwrap()).unwrap();
+        let d = pinned["segmentSha256"].as_str().unwrap().to_string();
+        for i in 0..(KEEP_GENERATIONS + 2) {
+            w(&root, "src/c.js", &format!("c{i}"));
+            run(&root, &state, "p", edges.clone(), vec![]);
+        }
+        let seg = segment_path(&state, &d);
+        gc_cache_with(&state, 0);
+        assert!(seg.exists(), "pinned segment must survive GC");
+        let n = fs::read_dir(cache_dir(&state).join("segments")).unwrap().count();
+        assert_eq!(n, KEEP_GENERATIONS + 1); // history + pinned
+        fs::remove_file(&lease).unwrap();
+        gc_cache_with(&state, 0);
+        assert!(!seg.exists());
+        assert_eq!(run(&root, &state, "p", edges, vec![])["cold"], false);
+    }
+
+    #[test]
+    fn plan_never_fabricates_evidence_and_proof_needs_certainty() {
+        let (root, state, edges) = fixture("proof");
+        let tm = vec![json!({"sourceFile":"src/c.js","tests":["tests/c.test.js"]}), json!({"sourceFile":"src/a.js","tests":["tests/a.test.js"]})];
+        let r = run(&root, &state, "p", edges.clone(), tm.clone());
+        assert_eq!(r["provenUnaffected"], json!([])); // cold => uncertain
+        assert!(r["evidence"]["testResults"].is_null());
+        w(&root, "src/c.js", "c2");
+        let r = run(&root, &state, "p", edges.clone(), tm.clone());
+        assert_eq!(r["authority"], "native");
+        assert_eq!(r["provenUnaffected"], json!(["tests/a.test.js"]));
+        // unindexed fixture change => uncertain => nothing proven
+        w(&root, "tests/fixtures/data.txt", "x");
+        run(&root, &state, "p", edges.clone(), tm.clone());
+        w(&root, "tests/fixtures/data.txt", "y");
+        let mut files2: Vec<String> = vec!["tests/fixtures/data.txt".into()];
+        files2.push("src/a.js".into());
+        let r = run(&root, &state, "p", edges, tm);
+        assert_eq!(r["provenUnaffected"], json!([]));
+        let _ = files2;
     }
 }
