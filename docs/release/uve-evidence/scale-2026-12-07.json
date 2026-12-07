@@ -1,0 +1,1006 @@
+{
+  "date": "2026-12-07",
+  "machine": {
+    "model": "Mac16,10",
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memGB": 24,
+    "node": "v22.22.1",
+    "vitest": "2.1.9",
+    "os": "Darwin 24.2.0"
+  },
+  "casesPerFile": 20,
+  "fullMax": 100000,
+  "results": [
+    {
+      "totalCases": 1000,
+      "testFiles": 50,
+      "modules": 55,
+      "importEdges": 280,
+      "generateMs": 11,
+      "discovery": {
+        "measured": true,
+        "wallMs": 154,
+        "cpuS": 0.17,
+        "peakRssMB": 97,
+        "status": 0,
+        "method": "vitest list --filesOnly"
+      },
+      "importsJsonLoadMs": 0.08,
+      "coldFullSuite": {
+        "measured": true,
+        "wallMs": 1820,
+        "cpuS": 10.14,
+        "peakRssMB": 136,
+        "status": 0,
+        "timedOut": false
+      },
+      "scenarios": {
+        "warm-unchanged": {
+          "changed": [],
+          "selectedFiles": 0,
+          "selectedCases": 0,
+          "selectionMsMedian": 0.016,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "note": "nothing selected; zero execution"
+          }
+        },
+        "small-change": {
+          "changed": [
+            "src/l5/m0.js"
+          ],
+          "selectedFiles": 2,
+          "selectedCases": 40,
+          "selectionMsMedian": 0.017,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 368,
+            "cpuS": 1.25,
+            "peakRssMB": 113,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "module-level-change": {
+          "changed": [
+            "src/l3/m0.js"
+          ],
+          "selectedFiles": 19,
+          "selectedCases": 380,
+          "selectionMsMedian": 0.021,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 918,
+            "cpuS": 4.53,
+            "peakRssMB": 118,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "shared-core-change": {
+          "changed": [
+            "src/core/util0.js"
+          ],
+          "selectedFiles": 50,
+          "selectedCases": 1000,
+          "selectionMsMedian": 0.037,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 1608,
+            "cpuS": 9.86,
+            "peakRssMB": 137,
+            "status": 0,
+            "timedOut": false
+          }
+        }
+      },
+      "e2e": {
+        "measured": true,
+        "discoveryVitestListMs": 240.36,
+        "coldFullScanMs": 4.41,
+        "filesScanned": 127,
+        "scenarios": {
+          "cold": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 2.66,
+            "incrementalScanMs": 0.52,
+            "selectionMs": 0.08,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 243.1,
+            "perRunEndToEndMs_incremental": 241,
+            "note": "cold here = first scan with no manifest is the fullScan below; see coldFullScanMs"
+          },
+          "warm-unchanged": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 2.52,
+            "incrementalScanMs": 0.48,
+            "selectionMs": 0.03,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 242.9,
+            "perRunEndToEndMs_incremental": 240.9
+          },
+          "small-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 2.21,
+            "incrementalScanMs": 0.54,
+            "selectionMs": 0.04,
+            "selectedFiles": 2,
+            "perRunEndToEndMs_fullScan": 242.6,
+            "perRunEndToEndMs_incremental": 240.9
+          },
+          "module-level-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 2.75,
+            "incrementalScanMs": 0.44,
+            "selectionMs": 0.04,
+            "selectedFiles": 19,
+            "perRunEndToEndMs_fullScan": 243.2,
+            "perRunEndToEndMs_incremental": 240.8
+          },
+          "shared-core-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 1.93,
+            "incrementalScanMs": 0.51,
+            "selectionMs": 0.06,
+            "selectedFiles": 50,
+            "perRunEndToEndMs_fullScan": 242.4,
+            "perRunEndToEndMs_incremental": 240.9
+          },
+          "config-lockfile-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 1.88,
+            "incrementalScanMs": 1.42,
+            "selectionMs": 0.34,
+            "selectedFiles": 50,
+            "perRunEndToEndMs_fullScan": 242.6,
+            "perRunEndToEndMs_incremental": 242.1,
+            "note": "config/lockfile change = global trigger, all tests selected (conservative rule)"
+          }
+        },
+        "finding": "discovery (vitest list) and the full hash scan are linear in file count each run; incremental stat manifest still walks/stats every file (linear but ~stat-only constant) and rehashes only changed files."
+      }
+    },
+    {
+      "totalCases": 5000,
+      "testFiles": 250,
+      "modules": 165,
+      "importEdges": 1186,
+      "generateMs": 30,
+      "discovery": {
+        "measured": true,
+        "wallMs": 173,
+        "cpuS": 0.18,
+        "peakRssMB": 97,
+        "status": 0,
+        "method": "vitest list --filesOnly"
+      },
+      "importsJsonLoadMs": 0.2,
+      "coldFullSuite": {
+        "measured": true,
+        "wallMs": 7926,
+        "cpuS": 48.92,
+        "peakRssMB": 163,
+        "status": 0,
+        "timedOut": false
+      },
+      "scenarios": {
+        "warm-unchanged": {
+          "changed": [],
+          "selectedFiles": 0,
+          "selectedCases": 0,
+          "selectionMsMedian": 0.139,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "note": "nothing selected; zero execution"
+          }
+        },
+        "small-change": {
+          "changed": [
+            "src/l5/m0.js"
+          ],
+          "selectedFiles": 2,
+          "selectedCases": 40,
+          "selectionMsMedian": 0.074,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 493,
+            "cpuS": 1.41,
+            "peakRssMB": 111,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "module-level-change": {
+          "changed": [
+            "src/l3/m0.js"
+          ],
+          "selectedFiles": 57,
+          "selectedCases": 1140,
+          "selectionMsMedian": 0.029,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 2477,
+            "cpuS": 12.65,
+            "peakRssMB": 136,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "shared-core-change": {
+          "changed": [
+            "src/core/util0.js"
+          ],
+          "selectedFiles": 249,
+          "selectedCases": 4980,
+          "selectionMsMedian": 0.082,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 8596,
+            "cpuS": 49.23,
+            "peakRssMB": 162,
+            "status": 0,
+            "timedOut": false
+          }
+        }
+      },
+      "e2e": {
+        "measured": true,
+        "discoveryVitestListMs": 327.03,
+        "coldFullScanMs": 12.22,
+        "filesScanned": 437,
+        "scenarios": {
+          "cold": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 13.32,
+            "incrementalScanMs": 1.86,
+            "selectionMs": 0.09,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 340.4,
+            "perRunEndToEndMs_incremental": 329,
+            "note": "cold here = first scan with no manifest is the fullScan below; see coldFullScanMs"
+          },
+          "warm-unchanged": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 10.35,
+            "incrementalScanMs": 2.47,
+            "selectionMs": 0.06,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 337.4,
+            "perRunEndToEndMs_incremental": 329.6
+          },
+          "small-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 10.05,
+            "incrementalScanMs": 1.84,
+            "selectionMs": 0.09,
+            "selectedFiles": 2,
+            "perRunEndToEndMs_fullScan": 337.2,
+            "perRunEndToEndMs_incremental": 329
+          },
+          "module-level-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 8.73,
+            "incrementalScanMs": 1.74,
+            "selectionMs": 0.22,
+            "selectedFiles": 57,
+            "perRunEndToEndMs_fullScan": 336,
+            "perRunEndToEndMs_incremental": 329
+          },
+          "shared-core-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 9.84,
+            "incrementalScanMs": 3.34,
+            "selectionMs": 0.35,
+            "selectedFiles": 249,
+            "perRunEndToEndMs_fullScan": 337.2,
+            "perRunEndToEndMs_incremental": 330.7
+          },
+          "config-lockfile-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 9.31,
+            "incrementalScanMs": 1.41,
+            "selectionMs": 0.12,
+            "selectedFiles": 250,
+            "perRunEndToEndMs_fullScan": 336.5,
+            "perRunEndToEndMs_incremental": 328.6,
+            "note": "config/lockfile change = global trigger, all tests selected (conservative rule)"
+          }
+        },
+        "finding": "discovery (vitest list) and the full hash scan are linear in file count each run; incremental stat manifest still walks/stats every file (linear but ~stat-only constant) and rehashes only changed files."
+      }
+    },
+    {
+      "totalCases": 10000,
+      "testFiles": 500,
+      "modules": 320,
+      "importEdges": 2358,
+      "generateMs": 67,
+      "discovery": {
+        "measured": true,
+        "wallMs": 197,
+        "cpuS": 0.21,
+        "peakRssMB": 100,
+        "status": 0,
+        "method": "vitest list --filesOnly"
+      },
+      "importsJsonLoadMs": 0.29,
+      "coldFullSuite": {
+        "measured": true,
+        "wallMs": 21641,
+        "cpuS": 102.16,
+        "peakRssMB": 179,
+        "status": 0,
+        "timedOut": false
+      },
+      "scenarios": {
+        "warm-unchanged": {
+          "changed": [],
+          "selectedFiles": 0,
+          "selectedCases": 0,
+          "selectionMsMedian": 0.053,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "note": "nothing selected; zero execution"
+          }
+        },
+        "small-change": {
+          "changed": [
+            "src/l5/m0.js"
+          ],
+          "selectedFiles": 4,
+          "selectedCases": 80,
+          "selectionMsMedian": 0.046,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 549,
+            "cpuS": 1.94,
+            "peakRssMB": 114,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "module-level-change": {
+          "changed": [
+            "src/l3/m0.js"
+          ],
+          "selectedFiles": 41,
+          "selectedCases": 820,
+          "selectionMsMedian": 0.039,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 1972,
+            "cpuS": 9.54,
+            "peakRssMB": 139,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "shared-core-change": {
+          "changed": [
+            "src/core/util0.js"
+          ],
+          "selectedFiles": 497,
+          "selectedCases": 9940,
+          "selectionMsMedian": 0.174,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 15869,
+            "cpuS": 98.54,
+            "peakRssMB": 180,
+            "status": 0,
+            "timedOut": false
+          }
+        }
+      },
+      "e2e": {
+        "measured": true,
+        "discoveryVitestListMs": 214.86,
+        "coldFullScanMs": 21.43,
+        "filesScanned": 842,
+        "scenarios": {
+          "cold": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 13.79,
+            "incrementalScanMs": 4.3,
+            "selectionMs": 0.82,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 229.5,
+            "perRunEndToEndMs_incremental": 220,
+            "note": "cold here = first scan with no manifest is the fullScan below; see coldFullScanMs"
+          },
+          "warm-unchanged": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 17.31,
+            "incrementalScanMs": 4.49,
+            "selectionMs": 0.14,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 232.3,
+            "perRunEndToEndMs_incremental": 219.5
+          },
+          "small-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 15.04,
+            "incrementalScanMs": 2.93,
+            "selectionMs": 0.15,
+            "selectedFiles": 4,
+            "perRunEndToEndMs_fullScan": 230.1,
+            "perRunEndToEndMs_incremental": 217.9
+          },
+          "module-level-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 13.84,
+            "incrementalScanMs": 5.27,
+            "selectionMs": 0.07,
+            "selectedFiles": 41,
+            "perRunEndToEndMs_fullScan": 228.8,
+            "perRunEndToEndMs_incremental": 220.2
+          },
+          "shared-core-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 14.11,
+            "incrementalScanMs": 3.32,
+            "selectionMs": 0.21,
+            "selectedFiles": 497,
+            "perRunEndToEndMs_fullScan": 229.2,
+            "perRunEndToEndMs_incremental": 218.4
+          },
+          "config-lockfile-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 15.08,
+            "incrementalScanMs": 2.9,
+            "selectionMs": 0.22,
+            "selectedFiles": 500,
+            "perRunEndToEndMs_fullScan": 230.2,
+            "perRunEndToEndMs_incremental": 218,
+            "note": "config/lockfile change = global trigger, all tests selected (conservative rule)"
+          }
+        },
+        "finding": "discovery (vitest list) and the full hash scan are linear in file count each run; incremental stat manifest still walks/stats every file (linear but ~stat-only constant) and rehashes only changed files."
+      }
+    },
+    {
+      "totalCases": 25000,
+      "testFiles": 1250,
+      "modules": 790,
+      "importEdges": 5914,
+      "generateMs": 291,
+      "discovery": {
+        "measured": true,
+        "wallMs": 288,
+        "cpuS": 0.3,
+        "peakRssMB": 117,
+        "status": 0,
+        "method": "vitest list --filesOnly"
+      },
+      "importsJsonLoadMs": 2.73,
+      "coldFullSuite": {
+        "measured": true,
+        "wallMs": 76499,
+        "cpuS": 259.38,
+        "peakRssMB": 227,
+        "status": 0,
+        "timedOut": false
+      },
+      "scenarios": {
+        "warm-unchanged": {
+          "changed": [],
+          "selectedFiles": 0,
+          "selectedCases": 0,
+          "selectionMsMedian": 0.386,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "note": "nothing selected; zero execution"
+          }
+        },
+        "small-change": {
+          "changed": [
+            "src/l5/m0.js"
+          ],
+          "selectedFiles": 4,
+          "selectedCases": 80,
+          "selectionMsMedian": 0.307,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 739,
+            "cpuS": 2.16,
+            "peakRssMB": 128,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "module-level-change": {
+          "changed": [
+            "src/l3/m0.js"
+          ],
+          "selectedFiles": 13,
+          "selectedCases": 260,
+          "selectionMsMedian": 0.148,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 1331,
+            "cpuS": 4.21,
+            "peakRssMB": 126,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "shared-core-change": {
+          "changed": [
+            "src/core/util0.js"
+          ],
+          "selectedFiles": 1247,
+          "selectedCases": 24940,
+          "selectionMsMedian": 0.488,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 53872,
+            "cpuS": 258.55,
+            "peakRssMB": 237,
+            "status": 0,
+            "timedOut": false
+          }
+        }
+      },
+      "e2e": {
+        "measured": true,
+        "discoveryVitestListMs": 243.9,
+        "coldFullScanMs": 50.53,
+        "filesScanned": 2062,
+        "scenarios": {
+          "cold": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 49.25,
+            "incrementalScanMs": 6.01,
+            "selectionMs": 0.33,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 293.5,
+            "perRunEndToEndMs_incremental": 250.2,
+            "note": "cold here = first scan with no manifest is the fullScan below; see coldFullScanMs"
+          },
+          "warm-unchanged": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 32.48,
+            "incrementalScanMs": 11.61,
+            "selectionMs": 2.15,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 278.5,
+            "perRunEndToEndMs_incremental": 257.7
+          },
+          "small-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 40.74,
+            "incrementalScanMs": 12.05,
+            "selectionMs": 0.15,
+            "selectedFiles": 4,
+            "perRunEndToEndMs_fullScan": 284.8,
+            "perRunEndToEndMs_incremental": 256.1
+          },
+          "module-level-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 45.55,
+            "incrementalScanMs": 7.46,
+            "selectionMs": 0.15,
+            "selectedFiles": 13,
+            "perRunEndToEndMs_fullScan": 289.6,
+            "perRunEndToEndMs_incremental": 251.5
+          },
+          "shared-core-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 47.79,
+            "incrementalScanMs": 6.5,
+            "selectionMs": 2.15,
+            "selectedFiles": 1247,
+            "perRunEndToEndMs_fullScan": 293.8,
+            "perRunEndToEndMs_incremental": 252.6
+          },
+          "config-lockfile-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 41.9,
+            "incrementalScanMs": 6.71,
+            "selectionMs": 0.53,
+            "selectedFiles": 1250,
+            "perRunEndToEndMs_fullScan": 286.3,
+            "perRunEndToEndMs_incremental": 251.1,
+            "note": "config/lockfile change = global trigger, all tests selected (conservative rule)"
+          }
+        },
+        "finding": "discovery (vitest list) and the full hash scan are linear in file count each run; incremental stat manifest still walks/stats every file (linear but ~stat-only constant) and rehashes only changed files."
+      }
+    },
+    {
+      "totalCases": 50000,
+      "testFiles": 2500,
+      "modules": 1570,
+      "importEdges": 11810,
+      "generateMs": 641,
+      "discovery": {
+        "measured": true,
+        "wallMs": 607,
+        "cpuS": 0.35,
+        "peakRssMB": 112,
+        "status": 0,
+        "method": "vitest list --filesOnly"
+      },
+      "importsJsonLoadMs": 3.02,
+      "coldFullSuite": {
+        "measured": true,
+        "wallMs": 238826,
+        "cpuS": 538.9,
+        "peakRssMB": 295,
+        "status": 0,
+        "timedOut": false
+      },
+      "scenarios": {
+        "warm-unchanged": {
+          "changed": [],
+          "selectedFiles": 0,
+          "selectedCases": 0,
+          "selectionMsMedian": 1.131,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "note": "nothing selected; zero execution"
+          }
+        },
+        "small-change": {
+          "changed": [
+            "src/l5/m0.js"
+          ],
+          "selectedFiles": 8,
+          "selectedCases": 160,
+          "selectionMsMedian": 0.265,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 2575,
+            "cpuS": 3.31,
+            "peakRssMB": 126,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "module-level-change": {
+          "changed": [
+            "src/l3/m0.js"
+          ],
+          "selectedFiles": 66,
+          "selectedCases": 1320,
+          "selectionMsMedian": 0.311,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 7985,
+            "cpuS": 16.93,
+            "peakRssMB": 140,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "shared-core-change": {
+          "changed": [
+            "src/core/util0.js"
+          ],
+          "selectedFiles": 2499,
+          "selectedCases": 49980,
+          "selectionMsMedian": 1.748,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 222274,
+            "cpuS": 534.36,
+            "peakRssMB": 304,
+            "status": 0,
+            "timedOut": false
+          }
+        }
+      },
+      "e2e": {
+        "measured": true,
+        "discoveryVitestListMs": 309.09,
+        "coldFullScanMs": 104.17,
+        "filesScanned": 4092,
+        "scenarios": {
+          "cold": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 75.35,
+            "incrementalScanMs": 16.35,
+            "selectionMs": 0.6,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 385,
+            "perRunEndToEndMs_incremental": 326,
+            "note": "cold here = first scan with no manifest is the fullScan below; see coldFullScanMs"
+          },
+          "warm-unchanged": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 81.48,
+            "incrementalScanMs": 13.38,
+            "selectionMs": 0.28,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 390.8,
+            "perRunEndToEndMs_incremental": 322.7
+          },
+          "small-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 98.77,
+            "incrementalScanMs": 15.15,
+            "selectionMs": 0.29,
+            "selectedFiles": 8,
+            "perRunEndToEndMs_fullScan": 408.1,
+            "perRunEndToEndMs_incremental": 324.5
+          },
+          "module-level-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 80.51,
+            "incrementalScanMs": 15.4,
+            "selectionMs": 0.3,
+            "selectedFiles": 66,
+            "perRunEndToEndMs_fullScan": 389.9,
+            "perRunEndToEndMs_incremental": 324.8
+          },
+          "shared-core-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 87.31,
+            "incrementalScanMs": 14.27,
+            "selectionMs": 1.25,
+            "selectedFiles": 2499,
+            "perRunEndToEndMs_fullScan": 397.6,
+            "perRunEndToEndMs_incremental": 324.6
+          },
+          "config-lockfile-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 81.3,
+            "incrementalScanMs": 12.09,
+            "selectionMs": 1.18,
+            "selectedFiles": 2500,
+            "perRunEndToEndMs_fullScan": 391.6,
+            "perRunEndToEndMs_incremental": 322.4,
+            "note": "config/lockfile change = global trigger, all tests selected (conservative rule)"
+          }
+        },
+        "finding": "discovery (vitest list) and the full hash scan are linear in file count each run; incremental stat manifest still walks/stats every file (linear but ~stat-only constant) and rehashes only changed files."
+      }
+    },
+    {
+      "totalCases": 100000,
+      "testFiles": 5000,
+      "modules": 3130,
+      "importEdges": 23619,
+      "generateMs": 1737,
+      "discovery": {
+        "measured": true,
+        "wallMs": 816,
+        "cpuS": 0.46,
+        "peakRssMB": 137,
+        "status": 0,
+        "method": "vitest list --filesOnly"
+      },
+      "importsJsonLoadMs": 4.6,
+      "coldFullSuite": {
+        "measured": true,
+        "wallMs": 306957,
+        "cpuS": 983.21,
+        "peakRssMB": 479,
+        "status": 0,
+        "timedOut": false
+      },
+      "scenarios": {
+        "warm-unchanged": {
+          "changed": [],
+          "selectedFiles": 0,
+          "selectedCases": 0,
+          "selectionMsMedian": 1.138,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "note": "nothing selected; zero execution"
+          }
+        },
+        "small-change": {
+          "changed": [
+            "src/l5/m0.js"
+          ],
+          "selectedFiles": 2,
+          "selectedCases": 40,
+          "selectionMsMedian": 1.324,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 1829,
+            "cpuS": 2,
+            "peakRssMB": 142,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "module-level-change": {
+          "changed": [
+            "src/l3/m0.js"
+          ],
+          "selectedFiles": 3,
+          "selectedCases": 60,
+          "selectionMsMedian": 0.582,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 1605,
+            "cpuS": 2.09,
+            "peakRssMB": 148,
+            "status": 0,
+            "timedOut": false
+          }
+        },
+        "shared-core-change": {
+          "changed": [
+            "src/core/util0.js"
+          ],
+          "selectedFiles": 4996,
+          "selectedCases": 99920,
+          "selectionMsMedian": 5.281,
+          "selectionMeasured": true,
+          "exec": {
+            "measured": true,
+            "wallMs": 445943,
+            "cpuS": 1043.71,
+            "peakRssMB": 448,
+            "status": 0,
+            "timedOut": false
+          }
+        }
+      },
+      "e2e": {
+        "measured": true,
+        "discoveryVitestListMs": 283.01,
+        "coldFullScanMs": 159.85,
+        "filesScanned": 8152,
+        "scenarios": {
+          "cold": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 165.44,
+            "incrementalScanMs": 27.15,
+            "selectionMs": 1.1,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 449.6,
+            "perRunEndToEndMs_incremental": 311.3,
+            "note": "cold here = first scan with no manifest is the fullScan below; see coldFullScanMs"
+          },
+          "warm-unchanged": {
+            "measured": true,
+            "changedDetected": 0,
+            "rehashedIncremental": 0,
+            "fullScanMs": 192.88,
+            "incrementalScanMs": 26.67,
+            "selectionMs": 3,
+            "selectedFiles": 0,
+            "perRunEndToEndMs_fullScan": 478.9,
+            "perRunEndToEndMs_incremental": 312.7
+          },
+          "small-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 171.6,
+            "incrementalScanMs": 28.87,
+            "selectionMs": 0.61,
+            "selectedFiles": 2,
+            "perRunEndToEndMs_fullScan": 455.2,
+            "perRunEndToEndMs_incremental": 312.5
+          },
+          "module-level-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 169.26,
+            "incrementalScanMs": 26.06,
+            "selectionMs": 0.55,
+            "selectedFiles": 3,
+            "perRunEndToEndMs_fullScan": 452.8,
+            "perRunEndToEndMs_incremental": 309.6
+          },
+          "shared-core-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 157.91,
+            "incrementalScanMs": 31.05,
+            "selectionMs": 2.68,
+            "selectedFiles": 4996,
+            "perRunEndToEndMs_fullScan": 443.6,
+            "perRunEndToEndMs_incremental": 316.7
+          },
+          "config-lockfile-change": {
+            "measured": true,
+            "changedDetected": 1,
+            "rehashedIncremental": 1,
+            "fullScanMs": 149.42,
+            "incrementalScanMs": 24.97,
+            "selectionMs": 2.12,
+            "selectedFiles": 5000,
+            "perRunEndToEndMs_fullScan": 434.5,
+            "perRunEndToEndMs_incremental": 310.1,
+            "note": "config/lockfile change = global trigger, all tests selected (conservative rule)"
+          }
+        },
+        "finding": "discovery (vitest list) and the full hash scan are linear in file count each run; incremental stat manifest still walks/stats every file (linear but ~stat-only constant) and rehashes only changed files."
+      }
+    }
+  ]
+}
