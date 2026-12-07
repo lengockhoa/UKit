@@ -65,7 +65,7 @@ function isStandingConditionalDefect(text) {
 }
 const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b/i;
 const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b/i;
-const INTERMITTENT_RE = /\b(sometimes|intermittent|flaky|occasionally|random|sporadic|hangs?|hang|leak|in 5|one in \d+|about \d+ in \d+)\b/i;
+const INTERMITTENT_RE = /(?:\b(?:sometimes|intermittent|flaky|occasionally|random|sporadic|hangs?|hang|leak|in 5|one in \d+|about \d+ in \d+)\b|(?<![\p{L}\p{N}_])(?:thỉnh thoảng|đôi khi|treo|bị treo|không trả về)(?![\p{L}\p{N}_]))/iu;
 const TEST_HARNESS_RE = /\b(spec|test|tests|assertion)\b/i;
 const CONTRACT_SIGNAL_RE = /\b(oauth|sso|jwt|api|contract|schema|public|persistent|multi[- ]?(?:screen|file|step)|complex[- ]?state|auth\b|password|token|session|payment|billing|checkout|hard[- ]to[- ]reverse|irreversible|reset[- ]all|user[- ]data|destructive|delete all)\b/i;
 const MULTI_SURFACE_RE = /\b(across files|multi(?:ple)? files|multi[- ]?screen|several screens|end[- ]?to[- ]?end|wiring)\b/i;
@@ -73,9 +73,9 @@ const MULTI_SURFACE_RE = /\b(across files|multi(?:ple)? files|multi[- ]?screen|s
 // shipped surface is a feature ask wearing spike vocabulary — the disposable
 // signal does not apply. Confusable pair 5's feature-side veto.
 const WIRE_OR_SHIP_RE = /\b(?:wir(?:e|ed|ing)|integrat\w*|ship|deploy)\b(?:\s+[\w-]{1,20}){0,4}\s+into\b/i;
-const FORENSICS_TRIGGER_RE = /\b(hangs?|leaks?|cpuprofile|heap\s*(?:dump|snapshot|profile)|memory profile|dropped (?:a )?(?:cpu|heap|profile) artifact)\b/i;
+const FORENSICS_TRIGGER_RE = /\b(hangs?|leaks?|leaking|memory (?:keeps )?growing|cpuprofile|heap\s*(?:dump|snapshot|profile)|memory profile|dropped (?:a )?(?:cpu|heap|profile) artifact)\b/i;
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
-const DATA_MOVE_RE = /\b(schema|table|column|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?))\b/i;
+const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?))\b/i;
 const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
 const DECISION_TRIGGER_RE = /\b(should we|choose between|which is better|design fork|pick between|vs\b|versus\b)\b/i;
 const PROTOTYPE_TRIGGER_RE = /\b(spike|prototype|try (?:a|out|the)|proof[- ]of[- ]concept|poc\b|experiment with)\b/i;
@@ -218,7 +218,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     discriminator: (s) => (
       (s.contractSignal || s.multiSurface || (s.escalated && !s.sqlSchemaChange) || s.wiredShipAsk)
       || ((s.referenceTarget || s.cloneIntent || s.reuseFirst || s.delegationOrdered) && s.defectIdx === -1)
-    ) && !s.disposable && !s.releaseAsk,
+    ) && !s.disposable && !s.releaseAsk && !(s.defectIdx !== -1 && s.createIdx === -1),
   },
   {
     workGroup: 'bug-fix',
@@ -238,15 +238,15 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'investigation',
     playbookId: 'investigation',
     lanes: ['find-cause', 'map-impact'],
-    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|tại sao|như thế nào|thế nào/i],
+    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|như thế nào|thế nào/i],
     // confusable pair 4: explanation asked, no change requested.
-    discriminator: (s) => !s.changeRequested,
+    discriminator: (s) => !s.changeRequested && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)),
   },
   {
     workGroup: 'runtime-forensics',
     playbookId: 'runtime-forensics',
     lanes: ['find-cause'],
-    triggers: [/\bhangs?\b|\bleaks?\b|sometimes|intermittent|flaky|occasionally|about \d+ in \d+|\bin 5\b|cpuprofile|\bheap\b|dropped.*artifact/i],
+    triggers: [/\bhangs?\b|\bleaks?\b|\bleaking\b|memory (?:keeps )?growing|sometimes|thỉnh thoảng|đôi khi|(?<![\p{L}\p{N}_])treo(?![\p{L}\p{N}_])|intermittent|flaky|occasionally|about \d+ in \d+|\bin 5\b|cpuprofile|\bheap\b|dropped.*artifact/iu],
     // confusable pair 3: no deterministic repro — a named test-harness
     // failure IS a repro and stays bug-fix.
     discriminator: (s) => !s.testHarness,
@@ -350,7 +350,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     triggers: [/publish|ship it|release|bump (?:the )?version|cut a release|tag (?:the )?release|deploy/i],
     // confusable pair 8: the ask IS the ship chain — "add changelog entry"
     // stays small-feature.
-    discriminator: (s) => s.releaseAsk,
+    discriminator: (s) => s.releaseAsk && !s.questionAsk && !s.checkGatesRelease,
   },
   {
     // ARCH row 16: multi-task cycle / gated change → per-task playbook inside
@@ -412,6 +412,33 @@ function stripAdverbialThem(text) {
       if (/[.,;:!?]$/.test(prev) || THEM_ORDER_LEAD.has(prev.toLowerCase())) return match;
       return `${prev}${space}    `;
     });
+}
+
+// Lane-implied playbook when no table row claimed the prompt: the lane definition
+// (not the wording) names the work class — a local defect fix is bug-fix, a local
+// build is small-feature, a shared-surface change is feature-implementation, an
+// impact map of a data/platform change is migration, a root-cause hunt on a
+// defect symptom is bug-fix. Questions never take a fallback.
+const IMPACT_MIGRATION_RE = /\b(?:upgrade|migrat\w*|drop|convert|switch|move)\b|nâng|chuyển|(?:đổi|doi)\s+(?:format|định dạng|schema)/iu;
+const FAULT_SYMPTOM_RE = /\b(?:error|exception|crash\w*|fail\w*|timeouts?|broken)\b|lỗi|báo lỗi/iu;
+// Expected-behavior language ("should", "instead", "when/if", "before/after", "only", Vietnamese
+// nên/khi/bị/chặn/lại) marks a spec for existing behavior; a bare vague or delivery ask lacks it.
+const EXPECTED_BEHAVIOR_RE = /\b(?:should|must|instead|when|if|before|after|only|restrict|empty|null|undefined)\b|(?<![\p{L}\p{N}_])(?:nên|khi|chưa|bị|chặn|lại|trước khi|sau khi|chỉ)(?![\p{L}\p{N}_])/iu;
+function laneFallbackRow(s) {
+  // Only a concrete order qualifies: a fallback never fires on a question, a
+  // standing policy, a bare resume, or a prompt with no change/create verb.
+  if (s.questionAsk || s.explanationAsk || s.standingPolicy) return null;
+  // The local-fix lane is itself the order to change existing behavior ("make X do Y", "chặn lại").
+  if (s.executionMode !== 'local-fix' && !s.changeVerbOrCreate) return null;
+  const byGroup = (g) => PLAYBOOK_ROUTING_TABLE.find((row) => row.workGroup === g) ?? null;
+  switch (s.executionMode) {
+    case 'local-fix': return s.changeVerbOrCreate || EXPECTED_BEHAVIOR_RE.test(s.signalText) ? byGroup('bug-fix') : null;
+    case 'local-build': return s.createIdx !== -1 ? byGroup('small-feature') : null;
+    case 'shared-edit': return (s.changeRequested || s.createIdx !== -1) && !/\bmove\b/i.test(s.signalText) ? byGroup('feature-implementation') : null;
+    case 'map-impact': return byGroup(IMPACT_MIGRATION_RE.test(s.signalText) ? 'migration' : 'investigation');
+    case 'find-cause': return FAULT_SYMPTOM_RE.test(s.signalText) ? byGroup('bug-fix') : null;
+    default: return null;
+  }
 }
 
 async function buildRouteSignals({
@@ -495,6 +522,7 @@ async function buildRouteSignals({
       && !WIRE_OR_SHIP_RE.test(signalText),
     wiredShipAsk: WIRE_OR_SHIP_RE.test(signalText),
     releaseAsk: RELEASE_TRIGGER_RE.test(signalText),
+    checkGatesRelease: checkFirst && /(?:trước khi|truoc khi|before)\s+(?:[\w-]+\s+){0,2}(?:release|publish|ship|deploy|phát hành)/i.test(signalText),
     forensicsSignal: FORENSICS_TRIGGER_RE.test(signalText)
       || (INTERMITTENT_RE.test(signalText) && !TEST_HARNESS_RE.test(signalText)),
     testHarness: TEST_HARNESS_RE.test(signalText),
@@ -733,6 +761,10 @@ export async function resolvePlaybookId({
       ...(Array.isArray(escalationTriggers) ? escalationTriggers : []),
       ...deriveEscalationTriggers(floor),
     ])];
+    // A trivial lane (typo/label/constant) never carries a playbook ceremony.
+    if (lane === 'tiny-fix') {
+      return { playbookId: null, workGroup: null, lane, path: 'direct', fastPath: 'none', reason: 'trivial-lane' };
+    }
     const signals = await buildRouteSignals({
       signalText,
       rawPromptText: String(promptText || ''),
@@ -762,7 +794,8 @@ export async function resolvePlaybookId({
       && matchFirst(signalText, PERFORMANCE_ROW.triggers) !== -1
       && !signals.measurable
       && !signals.forensicsSignal;
-    if (matched.length === 0 && !unmeasuredSlowness) {
+    const laneFallback = matched.length === 0 && !unmeasuredSlowness ? laneFallbackRow(signals) : null;
+    if (matched.length === 0 && !unmeasuredSlowness && !laneFallback) {
       // BL-010: a real prompt that no row claims is still a direct-in-session
       // route (ARCH §Routing Decision Table Path column) — path: 'direct',
       // fastPath: 'none' rather than null so route state records it honestly.
@@ -779,7 +812,7 @@ export async function resolvePlaybookId({
         candidates: matched.map((row) => row.workGroup),
       };
     }
-    const row = unmeasuredSlowness ? INVESTIGATION_ROW : matched[0];
+    const row = unmeasuredSlowness ? INVESTIGATION_ROW : (laneFallback ?? matched[0]);
     const resolvedLane = row.lanes.includes(executionMode)
       ? executionMode
       : (row.lanes[0] ?? lane);
