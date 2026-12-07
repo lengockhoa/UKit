@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.1.9 - 2026-12-08
+
+### Release verification
+- Boundary test pins the adaptive heavy cap at exactly 0.6 load per core (2 lanes, strict `<`); acceptance matrix evidence now says "adaptive heavy cap 1-3 lanes" instead of the stale "capped at 2".
+- 5.1.8 was tagged and released on GitHub but never reached npm: its review transcript declared the final verdict twice, which the publish guard correctly refused. 5.1.9 ships the same change set plus these fixes.
+
 ## 5.1.8 - 2026-12-08
 
 ### Release verification

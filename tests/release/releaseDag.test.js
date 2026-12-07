@@ -121,6 +121,7 @@ describe('release DAG heavy-phase cap', () => {
     const base = { env: {}, cap: 4, cpus: 10, freeMemMb: 20000 };
     expect(adaptiveHeavyCap({ ...base, loadavg1: 1 })).toBe(3);
     expect(adaptiveHeavyCap({ ...base, loadavg1: 5 })).toBe(3); // 0.5/core < IDLE_PER_CORE
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 6 })).toBe(2); // exactly 0.6/core: strict < keeps 2 lanes
     expect(adaptiveHeavyCap({ ...base, loadavg1: 7 })).toBe(2);
     expect(adaptiveHeavyCap({ ...base, loadavg1: 10 })).toBe(1);
     expect(adaptiveHeavyCap({ ...base, loadavg1: 1, freeMemMb: 4000 })).toBe(2);
