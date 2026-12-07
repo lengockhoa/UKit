@@ -196,6 +196,45 @@ export async function runGold({
   };
 }
 
+// V5-17 stale set: replay each case's steps through the real store APIs (temp project, temp HOME,
+// persisted BM25 index warmed before the mutation) and score expectTop / expectAbsent on search().
+export async function runStale(goldPath = GOLD_PATH) {
+  const fsm = await import('node:fs');
+  const os = await import('node:os');
+  const imp = (rel) => import(pathToFileURL(path.join(REPO_ROOT, rel)).href);
+  const { resolveProjectIdentity } = await imp('src/core/memory/projectIdentity.js');
+  const { addRecord, updateRecord } = await imp('src/core/memory/storeV2.js');
+  const { forgetMemoryItem } = await imp('src/core/memory/store.js');
+  const { search } = await imp('src/core/memory/retrieval.js');
+  const cases = loadGold(goldPath).staleCases ?? [];
+  const rows = [];
+  for (const c of cases) {
+    const base = fsm.mkdtempSync(path.join(os.tmpdir(), 'ukit-stale-bench-'));
+    try {
+      const homeDir = path.join(base, 'home'); fsm.mkdirSync(homeDir);
+      const root = path.join(base, 'app'); fsm.mkdirSync(root);
+      fsm.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app' }));
+      const { projectId } = await resolveProjectIdentity(root, { homeDir });
+      const recall = async () => (await search(c.query, 'all', 8, { projectRoot: root, projectId, homeDir, now: 1 })).map((h) => h.id);
+      const refs = {};
+      for (const st of c.steps) {
+        if (st.op === 'add') {
+          refs[st.ref] = (await addRecord(root, { type: 'project_rule', scope: 'repo', text: st.text, createdBy: 'bench', projectId, ...(st.supersedes ? { supersedes: st.supersedes.map((r) => refs[r].id) } : {}) }, { homeDir })).id;
+        } else if (st.op === 'warm') await recall();
+        else if (st.op === 'forget') await forgetMemoryItem(root, refs[st.ref], { homeDir });
+        else if (st.op === 'update') await updateRecord(root, refs[st.ref], { text: st.text }, { homeDir });
+      }
+      const got = await recall();
+      const topOk = !c.expectTop || got[0] === refs[c.expectTop];
+      const absentOk = (c.expectAbsent ?? []).every((r) => !got.includes(refs[r]));
+      rows.push({ id: c.id, kind: c.kind, pass: topOk && absentOk, topOk, absentOk });
+    } catch (error) {
+      rows.push({ id: c.id, kind: c.kind, pass: false, error: String(error?.message ?? error) });
+    } finally { fsm.rmSync(base, { recursive: true, force: true }); }
+  }
+  return { cases: rows.length, passed: rows.filter((r) => r.pass).length, failing: rows.filter((r) => !r.pass).map((r) => r.id), rows };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const opts = { root: REPO_ROOT, mode: 'cli', out: null, label: '' };
@@ -212,6 +251,7 @@ async function main() {
     else { console.error(`Unknown argument: ${args[i]}`); process.exit(1); }
   }
   const report = { label: opts.label, ...(await runGold(opts)) };
+  report.stale = await runStale();
   const { details, ...summary } = report;
   console.log(JSON.stringify(summary, null, 2));
   if (opts.out) fs.writeFileSync(opts.out, `${JSON.stringify(report, null, 2)}\n`);
