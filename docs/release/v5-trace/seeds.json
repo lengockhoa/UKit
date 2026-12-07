@@ -1,0 +1,646 @@
+{
+ "note": "Range seeds for trace-master build. Sources: docs/release/v5-acceptance-matrix.md and the 2026-12-07 gap ledger sections 2-3. Theme-level evidence: nothing here is `done`.",
+ "seeds": [
+  {
+   "row": "V5-01",
+   "from": 1,
+   "to": 140,
+   "status": "partial",
+   "refs": [
+    "commit:17192651",
+    "commit:e6dda876",
+    "commit:cd9cf513",
+    "commit:17884762",
+    "test:tests/mission/masterIntake.test.js#journals a long file as the same side-file artifact"
+   ],
+   "gap": "theme-level evidence only; no per-requirement map of the real master was produced before this ledger"
+  },
+  {
+   "row": "V5-01",
+   "from": 141,
+   "to": 340,
+   "status": "partial",
+   "refs": [
+    "commit:93a98bd2",
+    "commit:5d66ec1a",
+    "commit:c360f227"
+   ],
+   "gap": "reworded text with <0.6 overlap gets no span; redacted text is not verbatim (by design)"
+  },
+  {
+   "row": "V5-01",
+   "from": 341,
+   "to": 420,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/masterR2Intake.test.js#advisory wording (EN and VI) is a suggestion restr"
+   ],
+   "gap": "A02/A03 exercised at component level only, not as a live restore with several active children"
+  },
+  {
+   "row": "V5-01",
+   "from": 421,
+   "to": 460,
+   "status": "partial",
+   "refs": [],
+   "gap": "no perf measurement of intake on the real master after 5.0.13"
+  },
+  {
+   "row": "V5-01",
+   "from": 461,
+   "to": 500,
+   "status": "partial",
+   "refs": [],
+   "gap": "5.1.0 shipped, but the integ511 span work is unshipped"
+  },
+  {
+   "row": "V5-02",
+   "from": 1,
+   "to": 340,
+   "status": "partial",
+   "refs": [
+    "commit:272f4537",
+    "commit:74ee1747",
+    "commit:f0245bf5"
+   ],
+   "gap": "Codex activation depends on the agent running `ukit mission dispatch start`"
+  },
+  {
+   "row": "V5-02",
+   "from": 341,
+   "to": 420,
+   "status": "partial",
+   "refs": [
+    "test:tests/e2e/journeys/v5Journey.test.js#first Agent dispatch creates exactly one Goal"
+   ],
+   "gap": "A05 and A22 have no named scenario test; no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 421,
+   "to": 500,
+   "status": "partial",
+   "refs": [],
+   "gap": "continuation-efficiency measurement (section 23) missing"
+  },
+  {
+   "row": "V5-03",
+   "from": 1,
+   "to": 340,
+   "status": "partial",
+   "refs": [
+    "commit:3534d512",
+    "test:tests/decision/autoDecision.test.js#only keys with safe reversible recommendations are"
+   ],
+   "gap": "slow gateway answer lands one prompt late; 23 keys advisory-only"
+  },
+  {
+   "row": "V5-03",
+   "from": 341,
+   "to": 420,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-heldout-review.md"
+   ],
+   "gap": "playbook held-out figure contaminated; A08 has no journey-level test"
+  },
+  {
+   "row": "V5-03",
+   "from": 421,
+   "to": 500,
+   "status": "open",
+   "refs": [],
+   "gap": "V5-14 simple-selection UX not measured in a live session"
+  },
+  {
+   "row": "V5-04",
+   "from": 1,
+   "to": 300,
+   "status": "partial",
+   "refs": [
+    "commit:2fc64d95",
+    "commit:eff60c5d",
+    "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied"
+   ],
+   "gap": "Codex native multi_agent not intercepted; omp batch shape inferred; heavy-work budget not tied to dispatch"
+  },
+  {
+   "row": "V5-04",
+   "from": 301,
+   "to": 420,
+   "status": "open",
+   "refs": [],
+   "gap": "no 1/4/8-worker fair comparison (n=4 max measured); A24 not executed"
+  },
+  {
+   "row": "V5-04",
+   "from": 421,
+   "to": 500,
+   "status": "partial",
+   "refs": [],
+   "gap": "scheduling/resource evidence report (section 22) missing"
+  },
+  {
+   "row": "V5-05",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:fec429a2",
+    "commit:38a79ee4",
+    "test:tests/core/directorLanes.test.js#defaults to claude-code with host-default"
+   ],
+   "gap": "lane is advisory (host owns the model); A12 across hosts and A33 not executed"
+  },
+  {
+   "row": "V5-06",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:2f73cab2",
+    "test:tests/mission/playbookAudit.test.js#playbook"
+   ],
+   "gap": "stem-match heuristic; no live omp/Codex run; A20/A26 not run as playbook journeys"
+  },
+  {
+   "row": "V5-07",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:f49f6ee5",
+    "commit:7d9650be",
+    "commit:2b036a5a"
+   ],
+   "gap": "no live A14 run (master + steering + finding on a real diff) recorded as evidence"
+  },
+  {
+   "row": "V5-08",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:4f7cfa0d",
+    "commit:81217736"
+   ],
+   "gap": "Codex jobs agent-declared (no host id); A33 not run against a real predecessor"
+  },
+  {
+   "row": "V5-09",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:0c837d87",
+    "commit:0eec3431",
+    "test:tests/mission/ownerStopEngines.test.js#refuses publish/commit intents and new jobs"
+   ],
+   "gap": "cannot kill host subagents/shells; Codex direct git commit/npm publish not refused; A33 and A19 not run live"
+  },
+  {
+   "row": "V5-10",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:57afa80e",
+    "commit:c360f227",
+    "test:tests/mission/closure.test.js#lists unverified and unmapped requirements"
+   ],
+   "gap": "closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"
+  },
+  {
+   "row": "V5-11",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:a9a45387"
+   ],
+   "gap": "Windows clean consumer not run; A33 not run on 5.1.0 -> candidate; 5.1.1 unpublished"
+  },
+  {
+   "row": "V5-13",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:1a8d118c",
+    "commit:5c624dca"
+   ],
+   "gap": "14 tests-only modules not dispositioned; A23 not run as a test; UVE added ~3.5k lines with no lean pass"
+  },
+  {
+   "row": "V5-14",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:3534d512",
+    "test:tests/decision/autoDecision.test.js#only keys with safe reversible recommendations are"
+   ],
+   "gap": "selection UX not measured live; held-out playbook figure contaminated"
+  },
+  {
+   "row": "V5-15",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:8ca38342",
+    "commit:98c71860",
+    "commit:25a0bbba"
+   ],
+   "gap": "main-checkout session with unprovable ad-hoc worktree stays unbound; A25 has no test"
+  },
+  {
+   "row": "V5-16",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:af7900e2",
+    "commit:5b5bbc2e",
+    "commit:97672b73"
+   ],
+   "gap": "Windows never executed; linux binaries not re-checked for the 5.1.1 rebuild; A27 native gain ~1.1x only"
+  },
+  {
+   "row": "V5-17",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:146543bf",
+    "commit:421cb324"
+   ],
+   "gap": "cold single-process gain small; A33 memory survival across a real update not shown"
+  },
+  {
+   "row": "V5-18",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:573d26e5",
+    "commit:d264ca45",
+    "commit:4b5dec4b"
+   ],
+   "gap": "no AST/grammar transforms; Rust not on the hot path"
+  },
+  {
+   "row": "V5-19",
+   "from": 1,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:031d4f64",
+    "commit:853f08bf",
+    "test:tests/observability/v5Telemetry.test.js#an unmeasured metric is no_data, never 0"
+   ],
+   "gap": "A31 with quota/approval delay not exercised; span overhead measured on a loaded host only"
+  },
+  {
+   "row": "UVE",
+   "from": 1,
+   "to": 20,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve.md"
+   ],
+   "gap": "selection gate closed; the core promise (skip proven-unaffected tests) is not active"
+  },
+  {
+   "row": "UVE",
+   "from": 21,
+   "to": 40,
+   "status": "partial",
+   "refs": [],
+   "gap": "baseline only in the Sol plan; no repo-shipped audit artifact"
+  },
+  {
+   "row": "UVE",
+   "from": 41,
+   "to": 60,
+   "status": "partial",
+   "refs": [
+    "doc:docs/design/UVE-KERNEL-DECISIONS.md"
+   ],
+   "gap": "Rust kernel is plan authority only; JS test-batches remains the execution controller"
+  },
+  {
+   "row": "UVE",
+   "from": 61,
+   "to": 80,
+   "status": "partial",
+   "refs": [
+    "commit:5b5bbc2e",
+    "test:tests/index/uve/uveNativeReal.test.js#cold state is uncertain (conservative)"
+   ],
+   "gap": "only darwin executed"
+  },
+  {
+   "row": "UVE",
+   "from": 81,
+   "to": 100,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveMidRunInvalidation.test.js#file edited between plan and record: no evidence"
+   ],
+   "gap": "no snapshot stress test"
+  },
+  {
+   "row": "UVE",
+   "from": 101,
+   "to": 120,
+   "status": "partial",
+   "refs": [
+    "test:tests/native/impactCheckpoint.test.js#generation increments by exactly one per commit"
+   ],
+   "gap": "Windows rename/lock semantics unverified"
+  },
+  {
+   "row": "UVE",
+   "from": 121,
+   "to": 140,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveTriggers.test.js#ordinary source is not a trigger"
+   ],
+   "gap": "import graph JS/TS only"
+  },
+  {
+   "row": "UVE",
+   "from": 141,
+   "to": 160,
+   "status": "open",
+   "refs": [],
+   "gap": "no runtime coverage collection or merge into the graph; fixture-init tracking absent"
+  },
+  {
+   "row": "UVE",
+   "from": 161,
+   "to": 180,
+   "status": "partial",
+   "refs": [],
+   "gap": "collection takes 57 s; no incremental/cached discovery"
+  },
+  {
+   "row": "UVE",
+   "from": 181,
+   "to": 200,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveSemanticLane.test.js#default OFF: decider never called"
+   ],
+   "gap": "no live eval; default off"
+  },
+  {
+   "row": "UVE",
+   "from": 201,
+   "to": 220,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-scale.md"
+   ],
+   "gap": "ML not adopted; eval label near-circular"
+  },
+  {
+   "row": "UVE",
+   "from": 221,
+   "to": 240,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uvePlanInvariant.test.js#transitive consumer is required, unrelated is unaf",
+    "test:tests/index/uve/uveAuthority.test.js#native certain: unaffected only when native proves"
+   ],
+   "gap": "proof gate never satisfied; v5/gate criteria unmerged"
+  },
+  {
+   "row": "UVE",
+   "from": 241,
+   "to": 260,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content",
+    "test:tests/index/uve/uveCachedSafety.test.js#a test linked to a changed file only via import cl"
+   ],
+   "gap": "cached reuse never happens in practice while the gate is closed"
+  },
+  {
+   "row": "UVE",
+   "from": 261,
+   "to": 280,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-coordinator.md"
+   ],
+   "gap": "bench shows cost, not benefit; per-worker CPU not measured"
+  },
+  {
+   "row": "UVE",
+   "from": 281,
+   "to": 300,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-isolation.md"
+   ],
+   "gap": "no declared network access; no per-action input/env contract beyond the allow-list"
+  },
+  {
+   "row": "UVE",
+   "from": 301,
+   "to": 320,
+   "status": "partial",
+   "refs": [],
+   "gap": "post-edit-verify does not call UVE; distinct-candidate coexistence untested under 2 agents"
+  },
+  {
+   "row": "UVE",
+   "from": 321,
+   "to": 340,
+   "status": "partial",
+   "refs": [
+    "commit:b029406e",
+    "test:tests/release/releaseDag.test.js#cheap deterministic gates have no dependencies"
+   ],
+   "gap": "wall-time win not shown on a green run"
+  },
+  {
+   "row": "UVE",
+   "from": 341,
+   "to": 360,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveEmptyInventory.test.js#is INCOMPLETE with a non-zero exit, never PASS"
+   ],
+   "gap": "no flaky detection/quarantine policy"
+  },
+  {
+   "row": "UVE",
+   "from": 361,
+   "to": 380,
+   "status": "partial",
+   "refs": [],
+   "gap": "only 3/6 shadow mutations caught by any test; 24-mutation harness not run to criteria"
+  },
+  {
+   "row": "UVE",
+   "from": 381,
+   "to": 400,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-scale.md"
+   ],
+   "gap": "shared-core change at 100k slower than cold full run, not investigated"
+  },
+  {
+   "row": "UVE",
+   "from": 401,
+   "to": 420,
+   "status": "partial",
+   "refs": [],
+   "gap": "no testmon evaluation; no non-JS graph; Windows/Linux execution host-limited"
+  },
+  {
+   "row": "UVE",
+   "from": 421,
+   "to": 440,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content"
+   ],
+   "gap": "no UVE threat model; no tamper/path-escape suite for evidence/gate files"
+  },
+  {
+   "row": "UVE",
+   "from": 441,
+   "to": 460,
+   "status": "partial",
+   "refs": [],
+   "gap": "no lean pass over UVE modules; upgrade from 5.0.x state not tested in migration-check"
+  },
+  {
+   "row": "UVE",
+   "from": 461,
+   "to": 480,
+   "status": "open",
+   "refs": [],
+   "gap": "461 (fresh npm install activates native) and 465 (100k-test index memory) not verified as acceptance"
+  },
+  {
+   "row": "UVE",
+   "from": 481,
+   "to": 500,
+   "status": "open",
+   "refs": [],
+   "gap": "final repo-wide review of capability 21 not done"
+  },
+  {
+   "row": "UVE",
+   "from": 501,
+   "to": 530,
+   "status": "partial",
+   "refs": [
+    "doc:docs/design/UVE-KERNEL-DECISIONS.md"
+   ],
+   "gap": "kernel is not the execution controller; warm coordinator rejected by measurement"
+  },
+  {
+   "row": "UVE",
+   "from": 531,
+   "to": 560,
+   "status": "partial",
+   "refs": [],
+   "gap": "warm path not sub-linear; typed keys only for files"
+  },
+  {
+   "row": "UVE",
+   "from": 561,
+   "to": 590,
+   "status": "partial",
+   "refs": [],
+   "gap": "JS/TS-only graph; dynamic/fixture edges become uncertain"
+  },
+  {
+   "row": "UVE",
+   "from": 591,
+   "to": 620,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-isolation.md"
+   ],
+   "gap": "protocol JS-side only; native impact has no cancel-ack frame"
+  },
+  {
+   "row": "UVE",
+   "from": 621,
+   "to": 650,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-isolation.md"
+   ],
+   "gap": "reuse not wired into runSuite; v5/pworker unmerged"
+  },
+  {
+   "row": "UVE",
+   "from": 651,
+   "to": 680,
+   "status": "partial",
+   "refs": [
+    "commit:3c4f69da",
+    "commit:75ca7254",
+    "test:tests/native/impactLockOwner.test.js#dead pid on this host is reclaimed in under 1 s",
+    "test:tests/native/impactRecovery.test.js#deleting the whole disposable cache rebuilds from"
+   ],
+   "gap": "simulated restart only; no power-loss test; non-darwin unverified"
+  },
+  {
+   "row": "UVE",
+   "from": 681,
+   "to": 710,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-coordinator.md"
+   ],
+   "gap": "no contention benefit shown; cgroup/Windows paths injected only"
+  },
+  {
+   "row": "UVE",
+   "from": 711,
+   "to": 740,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-semantic.md"
+   ],
+   "gap": "740 requires a live independent eval: not run"
+  },
+  {
+   "row": "UVE",
+   "from": 741,
+   "to": 770,
+   "status": "partial",
+   "refs": [],
+   "gap": "741 has no upgrade test; 765 not enforced in code/manifest"
+  },
+  {
+   "row": "UVE",
+   "from": 771,
+   "to": 800,
+   "status": "open",
+   "refs": [],
+   "gap": "775/780/790/795/800 benches and completion claim not done"
+  },
+  {
+   "row": "UVE-P2",
+   "from": 1,
+   "to": 9999,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve.md"
+   ],
+   "gap": "unnumbered Part 2 (sections 0-30) covered theme-wise by the UVE rows; section 29 Vietnamese final report and section 28 acceptance scenarios not produced"
+  }
+ ]
+}

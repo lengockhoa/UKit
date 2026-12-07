@@ -1,0 +1,297 @@
+#!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// Per-requirement trace ledger for the owner masters (V5-01..V5-20 row masters + UVE #21 001-800).
+//
+//   build  --prompts-dir <dir> [--transcript <jsonl> --uve-lines <n,n> --uve-part2-line <n>] [--out <dir>]
+//          Parses every captured master into one row file <out>/<row>.json: {row, id, text-sha, status,
+//          evidence[], gap} per requirement. Raw master text is never written: only a sha256 prefix of the
+//          normalised requirement text, plus the master's own short title. Evidence and status come from
+//          <out>/seeds.json (range seeds), so regeneration is deterministic.
+//   verify [--out <dir>] [--root <repo>]   Re-resolves every evidence ref mechanically; exit 1 on any failure.
+//   summary [--out <dir>] [--check]        Writes (or with --check compares) the generated summary md.
+//
+// Status rules (conservative): `done` only if the requirement cites >=1 commit that exists in git or >=1
+// test file + test name that exists in that file, and every cited ref resolves; otherwise a `done` seed is
+// downgraded to `partial` with a gap note. `partial`/`open` always carry a gap.
+// Ref syntax: `commit:<sha>` | `test:<path>#<test name substring>` | `file:<path>` | `doc:<path>`.
+// Row files hold a `refs` table (key -> ref string); a requirement's `evidence` lists keys of that table.
+
+export const STATUSES = ['done', 'partial', 'open'];
+export const TEXT_SHA_LEN = 16;
+export const DEFAULT_OUT = 'docs/release/v5-trace';
+export const SUMMARY_FILE = 'docs/release/v5-trace-summary.md';
+export const MISSING_ROWS = {
+  'V5-12': 'per-row master not found in the mission prompts or transcript (only the register row exists); owner to resend',
+  'V5-20': 'per-row master not found in the mission prompts or transcript (only the register row exists); owner to resend',
+};
+const ROW_MISSING_TITLE = { 'V5-12': 'Measured speed (register only)', 'V5-20': 'Language policy (register only)' };
+
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+export const textSha = (text) => sha(text.replace(/\s+/g, ' ').trim()).slice(0, TEXT_SHA_LEN);
+const REQ_LINE = /^\s*(?:<pasted_content[^>]*>\s*)?(\d{3})\.\s+(\S.*)$/;
+const WRAPPER = /^\s*<\/?pasted_content[^>]*>\s*$/;
+
+function titleOf(text) {
+  for (const raw of text.split('\n')) {
+    const line = raw.replace(/<\/?pasted_content[^>]*>/g, '').trim();
+    if (line) return line.replace(/^\/[\w:-]+\s*\/?\s*/, '').slice(0, 100);
+  }
+  return '';
+}
+
+/** Parse one master text into requirements. Numbered ("001. ...") when it has them, else line-numbered (L001). */
+export function parseMaster(text) {
+  const reqs = []; const warnings = []; const seen = new Set();
+  const lines = text.split(/\r?\n/);
+  for (const line of lines) {
+    const m = REQ_LINE.exec(line);
+    if (!m) continue;
+    if (seen.has(m[1])) { warnings.push(`duplicate id ${m[1]} ignored`); continue; }
+    seen.add(m[1]); reqs.push({ id: m[1], text: m[2] });
+  }
+  if (reqs.length >= 50) return { kind: 'numbered', reqs, warnings };
+  const plain = lines.filter((l) => l.trim() && !WRAPPER.test(l));
+  return { kind: 'line', reqs: plain.map((l, i) => ({ id: `L${String(i + 1).padStart(3, '0')}`, text: l.replace(/<\/?pasted_content[^>]*>/g, '') })), warnings };
+}
+
+function rowOfText(text) {
+  const head = text.slice(0, 600);
+  const v = /V5-(\d{2})\b/.exec(head);
+  if (v) return `V5-${v[1]}`;
+  if (/Capability\s*#?\s*21/i.test(head)) return 'UVE';
+  return null;
+}
+
+const ordinal = (id) => parseInt(id.replace(/^L/, ''), 10);
+
+/** Apply range seeds in order (later seed wins on overlap). Returns the requirement records for a row. */
+export function applySeeds(row, parsed, seeds, resolveRef) {
+  const mine = seeds.filter((s) => s.row === row);
+  const refs = {}; const refKey = new Map();
+  const keyFor = (r) => { if (!refKey.has(r)) { const k = `r${refKey.size + 1}`; refKey.set(r, k); refs[k] = r; } return refKey.get(r); };
+  const requirements = parsed.reqs.map((q) => {
+    let seed = null;
+    for (const s of mine) if (ordinal(q.id) >= (s.from ?? 1) && ordinal(q.id) <= (s.to ?? Infinity)) seed = s;
+    const base = { id: q.id, textSha: textSha(q.text) };
+    if (!seed) return { ...base, status: 'open', evidence: [], gap: 'no per-requirement evidence recorded' };
+    const evidence = (seed.refs ?? []).map(keyFor);
+    let status = STATUSES.includes(seed.status) ? seed.status : 'open';
+    let gap = seed.gap ?? '';
+    if (status === 'done' && !doneEligible(seed.refs ?? [], resolveRef)) {
+      status = 'partial'; gap = `done not accepted: no resolvable commit/test evidence${gap ? `; ${gap}` : ''}`;
+    }
+    if (status !== 'done' && !gap) gap = 'gap not described';
+    return { ...base, status, evidence, gap: status === 'done' ? '' : gap };
+  });
+  return { requirements, refs };
+}
+
+function doneEligible(refList, resolveRef) {
+  if (!refList.length) return false;
+  let strong = false;
+  for (const r of refList) {
+    const res = resolveRef(r);
+    if (!res.ok) return false;
+    if (res.strong) strong = true;
+  }
+  return strong;
+}
+
+/** Mechanical ref resolution. strong = commit or named test (counts toward `done`). */
+export function makeResolver(root) {
+  const cache = new Map();
+  const run = (ref) => {
+    const i = ref.indexOf(':');
+    const kind = ref.slice(0, i); const rest = ref.slice(i + 1);
+    if (kind === 'commit') {
+      if (!/^[0-9a-f]{7,40}$/.test(rest)) return { ok: false, reason: 'malformed sha' };
+      try { execFileSync('git', ['cat-file', '-e', `${rest}^{commit}`], { cwd: root, stdio: 'ignore' }); return { ok: true, strong: true }; } catch { return { ok: false, reason: 'commit not in git' }; }
+    }
+    if (kind === 'test') {
+      const [p, ...n] = rest.split('#'); const name = n.join('#');
+      const abs = path.resolve(root, p);
+      if (!name) return { ok: false, reason: 'test ref needs #name' };
+      if (!abs.startsWith(path.resolve(root) + path.sep) || !existsSync(abs)) return { ok: false, reason: 'test file missing' };
+      return readFileSync(abs, 'utf8').includes(name) ? { ok: true, strong: true } : { ok: false, reason: 'test name not in file' };
+    }
+    if (kind === 'file' || kind === 'doc') {
+      const abs = path.resolve(root, rest);
+      return abs.startsWith(path.resolve(root) + path.sep) && existsSync(abs) ? { ok: true, strong: false } : { ok: false, reason: `${kind} missing` };
+    }
+    return { ok: false, reason: 'unknown ref kind' };
+  };
+  return (ref) => { if (!cache.has(ref)) cache.set(ref, run(ref)); return cache.get(ref); };
+}
+
+export function totalsOf(requirements) {
+  const t = { total: requirements.length, done: 0, partial: 0, open: 0 };
+  for (const r of requirements) t[r.status] += 1;
+  return t;
+}
+
+export function serializeRow(row) {
+  const { requirements, refs, ...head } = row;
+  const lines = requirements.map((r) => `    ${JSON.stringify(r)}`).join(',\n');
+  return `${JSON.stringify({ ...head, refs }, null, 2).replace(/\n}$/, '')},\n  "requirements": [\n${lines}\n  ]\n}\n`;
+}
+
+export function readRows(out) {
+  return readdirSync(out).filter((f) => /^(V5-\d\d|UVE[\w-]*)\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(path.join(out, f), 'utf8')));
+}
+
+function readTranscriptArgs(file, lineNo) {
+  const line = readFileSync(file, 'utf8').split('\n')[lineNo - 1];
+  const rec = JSON.parse(line);
+  let c = rec?.message?.content;
+  if (typeof c !== 'string') c = JSON.stringify(c);
+  const m = /<command-args>([\s\S]*?)(<\/command-args>|$)/.exec(c);
+  return m ? m[1] : c;
+}
+
+/** Collect master texts keyed by row: [{row, ref, text}] */
+export function collectMasters({ promptsDir, transcript, uveLines = [], uvePart2Line }) {
+  const found = []; const warnings = [];
+  if (promptsDir) {
+    for (const f of readdirSync(promptsDir).filter((x) => /^P-\d+\.txt$/.test(x)).sort()) {
+      const text = readFileSync(path.join(promptsDir, f), 'utf8');
+      const row = rowOfText(text);
+      if (row) found.push({ row, ref: f.replace(/\.txt$/, ''), text });
+    }
+  }
+  if (transcript) {
+    for (const n of uveLines) found.push({ row: 'UVE', ref: `transcript-line-${n}`, text: readTranscriptArgs(transcript, n) });
+    if (uvePart2Line) found.push({ row: 'UVE-P2', ref: `transcript-line-${uvePart2Line}`, text: readTranscriptArgs(transcript, uvePart2Line) });
+  }
+  const byRow = new Map();
+  for (const m of found) {
+    if (!byRow.has(m.row)) byRow.set(m.row, []);
+    const list = byRow.get(m.row);
+    const dup = list.find((x) => sha(x.text) === sha(m.text));
+    if (dup) { dup.alsoCaptured = [...(dup.alsoCaptured ?? []), m.ref]; continue; }
+    list.push(m);
+  }
+  return { byRow, warnings };
+}
+
+export function buildRows({ byRow, seeds, root }) {
+  const resolve = makeResolver(root);
+  const rows = [];
+  for (const [row, list] of byRow) {
+    const multi = row === 'UVE';
+    const merged = { kind: 'numbered', reqs: [], warnings: [] }; const seen = new Set();
+    const sources = [];
+    for (const m of list) {
+      const p = parseMaster(m.text);
+      if (multi) p.kind = 'numbered';
+      merged.kind = p.kind;
+      for (const q of p.reqs) { if (seen.has(q.id)) { merged.warnings.push(`duplicate id ${q.id} across captures ignored`); continue; } seen.add(q.id); merged.reqs.push(q); }
+      merged.warnings.push(...p.warnings);
+      sources.push({ ref: m.ref, sha256: sha(m.text), bytes: Buffer.byteLength(m.text), requirements: p.reqs.length, ...(m.alsoCaptured ? { identicalCaptures: m.alsoCaptured } : {}) });
+    }
+    merged.reqs.sort((a, b) => a.id.localeCompare(b.id));
+    const { requirements, refs } = applySeeds(row, merged, seeds, resolve);
+    rows.push({ row, title: titleOf(list[0].text), idScheme: merged.kind === 'numbered' ? 'numbered (NNN)' : 'line-numbered (LNNN, non-blank line ordinal)', sources, warnings: [...new Set(merged.warnings)], missingInput: null, refs, requirements });
+  }
+  for (const [row, why] of Object.entries(MISSING_ROWS)) {
+    if (!rows.some((r) => r.row === row)) rows.push({ row, title: ROW_MISSING_TITLE[row], idScheme: 'n/a', sources: [], warnings: [], missingInput: why, refs: {}, requirements: [] });
+  }
+  return rows.sort((a, b) => a.row.localeCompare(b.row));
+}
+
+/** Verify committed row files. Returns {errors[], totals}. */
+export function verifyRows(rows, root) {
+  const resolve = makeResolver(root); const errors = [];
+  for (const row of rows) {
+    if (row.missingInput && row.requirements.length) errors.push(`${row.row}: missingInput row must not carry requirements`);
+    const ids = new Set();
+    for (const q of row.requirements) {
+      const where = `${row.row}/${q.id}`;
+      if (ids.has(q.id)) errors.push(`${where}: duplicate id`); ids.add(q.id);
+      if (!/^[0-9a-f]{16}$/.test(q.textSha ?? '')) errors.push(`${where}: bad text-sha`);
+      if (!STATUSES.includes(q.status)) { errors.push(`${where}: bad status ${q.status}`); continue; }
+      const list = [];
+      for (const k of q.evidence ?? []) { if (!row.refs?.[k]) errors.push(`${where}: unknown evidence key ${k}`); else list.push(row.refs[k]); }
+      let strong = false;
+      for (const r of list) { const res = resolve(r); if (!res.ok) errors.push(`${where}: ${r} does not resolve (${res.reason})`); else if (res.strong) strong = true; }
+      if (q.status === 'done' && !strong) errors.push(`${where}: done without a resolvable commit or named test`);
+      if (q.status !== 'done' && !String(q.gap ?? '').trim()) errors.push(`${where}: ${q.status} without a gap note`);
+    }
+  }
+  const all = rows.flatMap((r) => r.requirements);
+  return { errors, totals: totalsOf(all) };
+}
+
+export function renderSummary(rows) {
+  const L = ['# v5 per-requirement trace — summary', '',
+    'Generated by `node scripts/release/trace-master.mjs summary` from `docs/release/v5-trace/*.json`; do not edit by hand.',
+    'Every requirement has `{row, id, text-sha, status, evidence[], gap}` in its row file. `done` is only possible with a commit that exists in git',
+    'or a named test that exists in its file; `node scripts/release/trace-master.mjs verify` re-resolves every ref. Raw master text is not stored in the repo',
+    '(text-sha prefix + the master\'s own short title only). Theme-level judgements seeded from `docs/release/v5-acceptance-matrix.md` and the gap ledger stay `partial`/`open` until a requirement cites its own evidence.', '',
+    '| Row | Master | Id scheme | Requirements | done | partial | open |', '|---|---|---|---:|---:|---:|---:|'];
+  const sum = { total: 0, done: 0, partial: 0, open: 0 };
+  for (const r of rows) {
+    const t = totalsOf(r.requirements);
+    for (const k of Object.keys(sum)) sum[k] += t[k];
+    const src = r.missingInput ? '**MISSING INPUT**' : r.sources.map((s) => s.ref).join(', ');
+    L.push(`| ${r.row} | ${src} | ${r.idScheme} | ${t.total} | ${t.done} | ${t.partial} | ${t.open} |`);
+  }
+  L.push(`| **Total** | | | ${sum.total} | ${sum.done} | ${sum.partial} | ${sum.open} |`, '');
+  const missing = rows.filter((r) => r.missingInput);
+  if (missing.length) {
+    L.push('## Missing input', '');
+    for (const r of missing) L.push(`- **${r.row}** (${r.title}): ${r.missingInput}.`);
+    L.push('');
+  }
+  const warn = rows.filter((r) => r.warnings?.length);
+  if (warn.length) { L.push('## Parse warnings', ''); for (const r of warn) L.push(`- ${r.row}: ${r.warnings.join('; ')}`); L.push(''); }
+  L.push('Rows V5-09..V5-19 (and UVE part 2) carry no printed requirement numbers; their ids are non-blank line ordinals and seed ranges for them are row-wide.', '');
+  return L.join('\n');
+}
+
+function parseArgs(argv) {
+  const a = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i].startsWith('--')) { const k = argv[i].slice(2); const nxt = argv[i + 1]; if (nxt === undefined || nxt.startsWith('--')) a[k] = true; else { a[k] = nxt; i++; } } else a._.push(argv[i]);
+  }
+  return a;
+}
+
+export function main(argv, cwd = process.cwd()) {
+  const a = parseArgs(argv); const cmd = a._[0];
+  const root = path.resolve(a.root ?? cwd); const out = path.resolve(root, a.out ?? DEFAULT_OUT);
+  const summaryPath = path.resolve(root, a.summary ?? SUMMARY_FILE);
+  if (cmd === 'build') {
+    if (!a['prompts-dir']) { console.error('build needs --prompts-dir'); return 2; }
+    const seeds = JSON.parse(readFileSync(path.join(out, 'seeds.json'), 'utf8')).seeds;
+    const { byRow } = collectMasters({ promptsDir: a['prompts-dir'], transcript: a.transcript, uveLines: a['uve-lines'] ? String(a['uve-lines']).split(',').map(Number) : [], uvePart2Line: a['uve-part2-line'] ? Number(a['uve-part2-line']) : undefined });
+    const rows = buildRows({ byRow, seeds, root });
+    mkdirSync(out, { recursive: true });
+    for (const r of rows) writeFileSync(path.join(out, `${r.row}.json`), serializeRow(r));
+    writeFileSync(summaryPath, renderSummary(rows));
+    console.log(`built ${rows.length} rows, ${rows.reduce((n, r) => n + r.requirements.length, 0)} requirements`);
+    return 0;
+  }
+  if (cmd === 'verify') {
+    const rows = readRows(out); const { errors, totals } = verifyRows(rows, root);
+    const stale = existsSync(summaryPath) ? readFileSync(summaryPath, 'utf8') !== renderSummary(rows) : true;
+    if (stale) errors.push(`${path.relative(root, summaryPath)} is missing or stale (run summary)`);
+    for (const e of errors.slice(0, 40)) console.error(`FAIL ${e}`);
+    console.log(`${errors.length ? 'FAIL' : 'PASS'} trace: ${totals.total} requirements, done ${totals.done}, partial ${totals.partial}, open ${totals.open}, ${errors.length} errors`);
+    return errors.length ? 1 : 0;
+  }
+  if (cmd === 'summary') {
+    const text = renderSummary(readRows(out));
+    if (a.check) return existsSync(summaryPath) && readFileSync(summaryPath, 'utf8') === text ? 0 : 1;
+    mkdirSync(path.dirname(summaryPath), { recursive: true }); writeFileSync(summaryPath, text); return 0;
+  }
+  console.error('usage: trace-master.mjs build|verify|summary [options]');
+  return 2;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main(process.argv.slice(2));
+void fileURLToPath;

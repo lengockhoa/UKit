@@ -1,0 +1,12 @@
+{
+  "row": "V5-20",
+  "title": "Language policy (register only)",
+  "idScheme": "n/a",
+  "sources": [],
+  "warnings": [],
+  "missingInput": "per-row master not found in the mission prompts or transcript (only the register row exists); owner to resend",
+  "refs": {},
+  "requirements": [
+
+  ]
+}
