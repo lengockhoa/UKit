@@ -142,12 +142,14 @@ describe('release DAG heavy-phase cap', () => {
   });
   it('a function cap that rises mid-run starts held phases without waiting for a finish', async () => {
     const steps = Array.from({ length: 3 }, (_, i) => ({ label: `Core test suite ${i}` }));
-    let cap = 1; let live = 0; let peak = 0;
+    let cap = 1; let firstDone = false; const startedBeforeFirstDone = [];
     setTimeout(() => { cap = 3; }, 20);
     await runDag({ steps, edges: steps.map(() => []), cap: 4, pollMs: 5, heavyCap: () => cap, execute: async (i) => {
-      live += 1; peak = Math.max(peak, live); await sleep(i === 0 ? 200 : 10); live -= 1; return true;
+      if (i !== 0 && !firstDone) startedBeforeFirstDone.push(i);
+      await sleep(i === 0 ? 200 : 10); if (i === 0) firstDone = true; return true;
     } });
-    expect(peak).toBeGreaterThanOrEqual(2);
+    // Without the periodic re-check, phases 1-2 would only start after phase 0 finishes.
+    expect(startedBeforeFirstDone.sort()).toEqual([1, 2]);
   });
   it('runDag passes the running heavy count to a function heavyCap', async () => {
     const steps = Array.from({ length: 3 }, (_, i) => ({ label: `Core test suite ${i}` }));

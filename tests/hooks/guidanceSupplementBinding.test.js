@@ -76,7 +76,7 @@ const VN_GUIDANCE_SHORT = 'Nếu cần update nhiều thì lên 3.5 luôn nhé';
 const EN_GUIDANCE = 'Owner version guidance only: if this change is large, 3.5.0 is allowed; otherwise use the next patch. This does not authorize breaking changes and does not replace the current task or its verification. Do not publish this fixture.';
 
 // Semantics, not latency: concurrent routes under gate load may overrun the 3000 ms router self-deadline.
-const route = (input) => spawnAsync(HOOK, [], { cwd: R(), env: { ...process.env, CLAUDE_PROJECT_DIR: R(), UKIT_HOOK_DEADLINE_MS: '15000' }, input: JSON.stringify(input), encoding: 'utf8' });
+const route = (input) => spawnAsync(HOOK, [], { cwd: R(), env: { ...process.env, CLAUDE_PROJECT_DIR: R(), UKIT_HOOK_DEADLINE_MS: '15000' }, timeout: 20000, input: JSON.stringify(input), encoding: 'utf8' });
 const shared = () => JSON.parse(fs.readFileSync(path.join(R(), '.claude/ukit/skill-router-state.json'), 'utf8'));
 
 afterAll(() => disposeGoldens());
