@@ -29,6 +29,9 @@ export function printMissionHelp(log = console.log) {
   log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
+  log('  dispatch start <id> "<brief>" [--background] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
+  log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
+  log('  job start <id> "<command>" | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex)');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
   log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref]');
@@ -139,7 +142,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -227,6 +230,49 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (r.ok) { log(`[UKit] mission reply-check: ${r.playbook} Reply contract covered.`); return; }
       log(safe(`[UKit] mission reply-check: ${r.playbook} reply lacks ${r.missing.join('; ')} — include it or say n/a.`));
       process.exitCode = 1;
+      return;
+    }
+
+    if (sub === 'dispatch' || sub === 'job') {
+      // V5-02/04/08/20 on Codex (no tool hooks): the same runtime steps the Claude/omp hooks call, driven from the CLI.
+      const rest = argv.slice(1);
+      const bg = flag(rest, '--background') === true;
+      const agent = flag(rest, '--agent'); const model = flag(rest, '--model');
+      const [op, id, ...words] = rest;
+      const STATUS = ['completed', 'failed', 'killed'];
+      if (!['start', 'end'].includes(op) || !id) { fail(`${sub} start|end <id> ...`); return; }
+      const [hooks, goalMod] = await Promise.all([load(projectRoot, 'hooks.mjs'), load(projectRoot, 'goal.mjs')]);
+      if (!hooks?.dispatchStep || !goalMod?.dispatchEnd) { fail(`${sub} runtime unavailable (run \`ukit install\`).`); return; }
+      if (op === 'end') {
+        const status = words[0] || 'completed';
+        if (!STATUS.includes(status)) { fail(`unknown status ${status} (expected ${STATUS.join('|')}).`); return; }
+        if (!missionId) { fail(`${sub} end needs an active mission.`); return; }
+        const r = sub === 'dispatch'
+          ? await goalMod.dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true })
+          : await goalMod.jobEnd({ projectRoot, missionId, sessionKey, taskId: id, status });
+        if (!r?.ok) { fail(`${sub} ${id} end failed (${r?.reason || 'error'}).`); return; }
+        log(`[UKit] mission: ${sub} ${id} ${r.skipped ? `not open (${r.skipped})` : r.duplicate ? 'already ended' : status}.`);
+        return;
+      }
+      const text = words.join(' ').trim();
+      if (!text) { fail(`${sub} start needs a ${sub === 'dispatch' ? 'brief' : 'command'}.`); return; }
+      if (sub === 'job') {
+        if (!missionId) { fail('job start needs an active mission (capture the prompt first).'); return; }
+        const r = await goalMod.jobStart({ projectRoot, missionId, sessionKey, engine: 'codex', taskId: id, command: text });
+        if (!r?.ok) { fail(`job ${id} start failed (${r?.reason || 'error'}).`); return; }
+        log(r.skipped ? `[UKit] mission: job ${id} not attached (${r.skipped}; a goal starts at the first dispatch).` : `[UKit] mission: job ${id} ${r.duplicate ? 'already open' : 'started'} on goal ${r.goalId}.`);
+        return;
+      }
+      // Host tool-use ids are unique; CLI ids are chosen by the agent. A reused id of an ENDED dispatch (e.g. one refused over
+      // the cap) would be deduped as a replay and never run, so it is refused here instead of being reported as admitted.
+      const prev = missionId ? goalMod.goalStatus(projectRoot, missionId, sessionKey)?.dispatches.find((d) => d.toolUseId === id) : null;
+      if (prev && prev.status !== 'running') { fail(`dispatch id ${id} was already used (${prev.status}); start it with a new id.`); return; }
+      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: 'codex', tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof model === 'string' ? { model } : {}) } } });
+      if (!res?.ok) { fail(`dispatch ${id} not recorded (${res?.reason || 'error'}).`); return; }
+      const v = res.verdict || {};
+      if (v.permissionDecision === 'deny') { log(safe(`[UKit] mission: dispatch ${id} REFUSED - ${v.permissionDecisionReason} Do not spawn it.`)); process.exitCode = 1; return; }
+      log(`[UKit] mission: dispatch ${id} on goal ${res.goalId}${res.activated ? ' (goal activated)' : ''}${bg ? `, background job ${res.jobStarted ? 'started' : 'not started'}` : ''}; run \`ukit mission dispatch end ${id}\` when it finishes.`);
+      if (v.additionalContext) log(safe(v.additionalContext));
       return;
     }
 
