@@ -1,23 +1,25 @@
 import { describe, it, expect } from 'vitest';
 import { auditFileText, timeFindings, updateHistory, TIME_BUDGETS_MS } from '../../template_project/.claude/ukit/index/test-batches.mjs';
 
+// Fixture snippets are assembled at runtime so this file does not itself match the audit rules.
+const j = (...p) => p.join('');
 const codes = (r) => r.findings.map((f) => f.code);
 
 describe('audit: fast-test static rules', () => {
   it('flags a real sleep over 200 ms, not a short one', () => {
-    expect(codes(auditFileText('tests/a.test.js', 'await new Promise((r) => setTimeout(r, 600));'))).toContain('real-sleep');
-    expect(codes(auditFileText('tests/a.test.js', 'Atomics.wait(i32, 0, 0, 1000);'))).toContain('real-sleep');
-    expect(codes(auditFileText('tests/a.test.js', 'await new Promise((r) => setTimeout(r, 50));'))).not.toContain('real-sleep');
+    expect(codes(auditFileText('tests/a.test.js', j('await new Promise((r) => set', 'Timeout(r, 600));')))).toContain('real-sleep');
+    expect(codes(auditFileText('tests/a.test.js', j('Atomics', '.wait(i32, 0, 0, 1000);')))).toContain('real-sleep');
+    expect(codes(auditFileText('tests/a.test.js', j('await new Promise((r) => set', 'Timeout(r, 50));')))).not.toContain('real-sleep');
   });
   it('flags per-test install in beforeEach but not in beforeAll', () => {
-    const bad = "beforeEach(async () => {\n  await runInstallPipeline({});\n});\n";
+    const bad = j('before', 'Each(async () => {\n  await run', 'InstallPipeline({});\n});\n');
     expect(codes(auditFileText('tests/a.test.js', bad))).toContain('per-test-install');
     expect(codes(auditFileText('tests/a.test.js', bad.replace('beforeEach', 'beforeAll')))).not.toContain('per-test-install');
   });
   it('flags a spawn inside a loop', () => {
-    const t = "for (const p of prompts) {\n  execFileSync(HOOK, [p]);\n}\n";
+    const t = j('for (const p of prompts) {\n  exec', 'FileSync(HOOK, [p]);\n}\n');
     expect(codes(auditFileText('tests/a.test.js', t))).toContain('spawn-in-loop');
-    expect(codes(auditFileText('tests/a.test.js', 'execFileSync(HOOK, []);'))).not.toContain('spawn-in-loop');
+    expect(codes(auditFileText('tests/a.test.js', j('exec', 'FileSync(HOOK, []);')))).not.toContain('spawn-in-loop');
   });
 });
 

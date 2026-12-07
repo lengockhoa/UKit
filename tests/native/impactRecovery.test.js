@@ -69,8 +69,10 @@ describe('concurrent recovery under writers (real processes)', () => {
   it('SIGKILL of a writer mid-loop leaves a readable state that recovery settles', async () => {
     const q = setup(); computeImpact(q);
     const c = spawn(process.execPath, [path.resolve('scripts/bench/uve-recovery.mjs'), '--worker', 'writer', JSON.stringify({ engine: 'js', q, mutate: 'm0.js', tag: 'k' })], { stdio: 'ignore' });
-    await new Promise((s) => setTimeout(s, 300)); c.kill('SIGKILL'); await new Promise((s) => c.on('close', s));
     const lp = path.join(cd(q), 'checkpoint-bench.lock');
+    // Condition-based: kill once the writer is demonstrably mid-loop (holds its lock), bounded at 5 s.
+    for (let i = 0; i < 100 && !fs.existsSync(lp); i += 1) await new Promise((s) => setTimeout(s, 50));
+    c.kill('SIGKILL'); await new Promise((s) => c.on('close', s));
     if (fs.existsSync(lp)) { const old = new Date(Date.now() - 60_000); fs.utimesSync(lp, old, old); }
     const r = computeImpact(q); expect(['committed', 'superseded']).toContain(r.commit); expect(evidenceHonest(r)).toBe(true);
     expect(checkState(q).ok).toBe(true);
