@@ -64,7 +64,7 @@ function isStandingConditionalDefect(text) {
   const raw = String(text || '');
   return STANDING_CONDITIONAL_RE.test(raw) && !DEFECT_TRIGGER_RE.test(raw.replace(STANDING_CONDITIONAL_RE, ' '));
 }
-const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b/i;
+const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b|kiểm tra|rà soát/iu;
 const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b/i;
 const INTERMITTENT_RE = /(?:\b(?:sometimes|intermittent|flaky|occasionally|random|sporadic|hangs?|hang|leak|in 5|one in \d+|about \d+ in \d+)\b|(?<![\p{L}\p{N}_])(?:thỉnh thoảng|đôi khi|treo|bị treo|không trả về)(?![\p{L}\p{N}_]))/iu;
 const TEST_HARNESS_RE = /\b(spec|test|tests|assertion)\b/i;
@@ -250,7 +250,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     triggers: [/\bhangs?\b|\bleaks?\b|\bleaking\b|memory (?:keeps )?growing|sometimes|thỉnh thoảng|đôi khi|(?<![\p{L}\p{N}_])treo(?![\p{L}\p{N}_])|intermittent|flaky|occasionally|about \d+ in \d+|\bin 5\b|cpuprofile|\bheap\b|dropped.*artifact/iu],
     // confusable pair 3: no deterministic repro — a named test-harness
     // failure IS a repro and stays bug-fix.
-    discriminator: (s) => !s.testHarness,
+    discriminator: (s) => !s.testHarness && !s.questionAsk,
   },
   {
     workGroup: 'refactor',
@@ -421,19 +421,24 @@ function stripAdverbialThem(text) {
 // impact map of a data/platform change is migration, a root-cause hunt on a
 // defect symptom is bug-fix. Questions never take a fallback.
 const IMPACT_MIGRATION_RE = /\b(?:upgrade|migrat\w*|drop|convert|switch|move)\b|nâng|chuyển|(?:đổi|doi)\s+(?:format|định dạng|schema)/iu;
-const FAULT_SYMPTOM_RE = /\b(?:error|exception|crash\w*|fail\w*|timeouts?|broken)\b|lỗi|báo lỗi/iu;
+const FAULT_SYMPTOM_RE = /\b(?:error|exception|throws?|crash\w*|fail\w*|timeouts?|broken)\b|lỗi|báo lỗi/iu;
 // Expected-behavior language ("should", "instead", "when/if", "before/after", "only", Vietnamese
 // nên/khi/bị/chặn/lại) marks a spec for existing behavior; a bare vague or delivery ask lacks it.
 const EXPECTED_BEHAVIOR_RE = /\b(?:should|must|instead|when|if|before|after|only|restrict|empty|null|undefined)\b|(?<![\p{L}\p{N}_])(?:nên|khi|chưa|bị|chặn|lại|trước khi|sau khi|chỉ)(?![\p{L}\p{N}_])/iu;
+// Local-fix defect signal from expected-behavior wording: drops the policy/preference words
+// (instead, only, when, if, after) that also appear in plain change orders.
+const LOCAL_FIX_BEHAVIOR_RE = /\b(?:should|must|before|restrict|empty|null|undefined)\b|(?<![\p{L}\p{N}_])(?:nên|khi|chưa|bị|chặn|lại|trước khi|sau khi)(?![\p{L}\p{N}_])/iu;
 function laneFallbackRow(s) {
   // Only a concrete order qualifies: a fallback never fires on a question, a
   // standing policy, a bare resume, or a prompt with no change/create verb.
   if (s.questionAsk || s.explanationAsk || s.standingPolicy) return null;
+  // Standing-policy wording ("always/never/from now on …") is a rule, not a defect or task.
+  if (/\b(?:always|never|from now on|going forward)\b|luôn luôn|không bao giờ/iu.test(s.signalText)) return null;
   // The local-fix lane is itself the order to change existing behavior ("make X do Y", "chặn lại").
   if (s.executionMode !== 'local-fix' && !s.changeVerbOrCreate) return null;
   const byGroup = (g) => PLAYBOOK_ROUTING_TABLE.find((row) => row.workGroup === g) ?? null;
   switch (s.executionMode) {
-    case 'local-fix': return s.changeVerbOrCreate || EXPECTED_BEHAVIOR_RE.test(s.signalText) ? byGroup('bug-fix') : null;
+    case 'local-fix': return s.defectIdx !== -1 || FAULT_SYMPTOM_RE.test(s.signalText) || LOCAL_FIX_BEHAVIOR_RE.test(s.signalText) ? byGroup('bug-fix') : null;
     case 'local-build': return s.createIdx !== -1 ? byGroup('small-feature') : null;
     case 'shared-edit': return (s.changeRequested || s.createIdx !== -1) && !/\bmove\b/i.test(s.signalText) ? byGroup('feature-implementation') : null;
     case 'map-impact': return byGroup(IMPACT_MIGRATION_RE.test(s.signalText) ? 'migration' : 'investigation');
@@ -763,7 +768,7 @@ export async function resolvePlaybookId({
       ...deriveEscalationTriggers(floor),
     ])];
     // A trivial lane (typo/label/constant) never carries a playbook ceremony.
-    if (lane === 'tiny-fix') {
+    if (lane === 'tiny-fix' && mergedTriggers.length === 0) {
       return { playbookId: null, workGroup: null, lane, path: 'direct', fastPath: 'none', reason: 'trivial-lane' };
     }
     const signals = await buildRouteSignals({

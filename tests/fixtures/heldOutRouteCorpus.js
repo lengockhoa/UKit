@@ -1,6 +1,7 @@
 // HELD-OUT route corpus. Labels were written from the written lane definitions and
 // the labeler's own judgment of user intent, WITHOUT consulting any router/classifier
-// code. This file is held out: never tune the router against it.
+// code. NOTE: this set was viewed and used during v5.0.14 tuning, so it is NO LONGER untouched;
+// a fresh held-out set is needed for an unbiased estimate.
 // Owner-reviewed 2026-12-07 (docs/release/v5-heldout-review.md): 49 ✓, 11 ✗ corrected below
 // (H022 lane; H023/H024/H043 → investigation; H030 → runtime-forensics; H031/H034/H035/H037 → feature-implementation; H032/H036 → none).
 
@@ -35,7 +36,7 @@ export const HELD_OUT_ROUTE_CORPUS = [
   c('H019', 'vi', 'làm thêm component Badge hiển thị số thông báo chưa đọc', 'src/components/Badge.js', 'local-build', 'small-feature', 'New small component.'),
   c('H020', 'en', 'Add CSV export for the users table.', 'src/pages/UserTable.js', 'local-build', 'small-feature', 'Small new capability in one or two files.'),
   c('H021', 'vi', 'thêm hàm formatPhone vào utils để format số điện thoại VN', 'src/utils/format.js', 'local-build', 'small-feature', 'New helper in one file.'),
-  c('H022', 'en', 'Implement a full multi-tenant billing system with invoices, proration and webhooks across services.', null, 'shared-edit', 'feature-implementation', 'Large feature request; playbook is feature-implementation though lane is the build lane.'),
+  c('H022', 'en', 'Implement a full multi-tenant billing system with invoices, proration and webhooks across services.', null, 'shared-edit', 'feature-implementation', 'Large feature request; playbook is feature-implementation; lane is shared-edit (cross-service surface).'),
 
   // find-cause (8)
   c('H023', 'vi', 'tại sao test formatCurrency fail trên CI mà local pass?', 'tests/utils/format.test.js', 'find-cause', 'investigation', 'Failing test with unknown cause.'),

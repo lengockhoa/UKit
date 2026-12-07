@@ -5,7 +5,7 @@ All notable changes to UKit are documented here.
 ## 5.0.14 - 2026-12-07
 
 - Bare `/sol-review` now works in Claude Code: install writes `.claude/commands/sol-review.md` (same template as `/ukit:sol-review`); typing `/sol-review` previously gave "Unknown command" (V5-01).
-- Playbook selection: tiny-fix lane gets no playbook; a concrete change order nobody claims falls back to the lane's playbook (local-fix → bug-fix, local-build create → small-feature, shared-edit → feature-implementation, map-impact → migration/investigation); wider investigation/forensics triggers; questions and pre-release checks never route to `release`. Owner-reviewed held-out corpus: playbook 46.7% → 83.3%, lane 91.7% unchanged (V5-03/V5-14).
+- Playbook selection: tiny-fix lane gets no playbook; a concrete change order nobody claims falls back to the lane's playbook (local-fix → bug-fix, local-build create → small-feature, shared-edit → feature-implementation, map-impact → migration/investigation); wider investigation/forensics triggers; questions and pre-release checks never route to `release`. Owner-reviewed held-out corpus: playbook 46.7% → 83.3%, lane 91.7% unchanged (V5-03/V5-14). Caveat: the 46.7% → 83.3% figure was measured after tuning against that set, so it is not an untouched estimate; a fresh held-out set is needed. After the review fixes (local-fix fallback now requires a defect signal) the same set scores 80.0%.
 - Held-out route labels reviewed by the owner (49 confirmed, 11 corrected) (V5-03/V5-14).
 - omp: background bash jobs end from the observed `async-result` completion notice (`message_end`, `details.jobs[]`) (V5-08).
 - Decision registry: every advisory-only key carries an `advisoryReason`; the registry validator rejects one without it (V5-03).
