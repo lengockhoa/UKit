@@ -1,28 +1,78 @@
-//! Thin CLI transport for ukit-core: one JSON request on stdin (or
-//! `--handshake`), one JSON response on stdout. Exit 0 when the response is
-//! `ok`, 2 for a typed error. No algorithm lives here.
+//! Thin CLI transport for ukit-core. v1: one JSON request on stdin (EOF ends
+//! it) or `--handshake`, one JSON response on stdout. v2: the request is the
+//! first newline-terminated JSON line; the process then emits optional NDJSON
+//! `{"type":"progress"}` frames and one final `{"type":"result"}` frame. While
+//! it runs a `{"type":"cancel"}` line on stdin cancels it (status `cancelled`).
+//! Exit 0 when the response is `ok`, 2 otherwise. No algorithm lives here.
 
-use std::io::{Read, Write};
+use std::io::{BufRead, Read, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+
+use ukit_core::impact::Ctx;
+use ukit_core::protocol::{error, MAX_REQUEST_BYTES};
+
+fn read_request(stdin: &mut std::io::StdinLock) -> Result<Vec<u8>, serde_json::Value> {
+    let limit = MAX_REQUEST_BYTES as u64 + 1;
+    let mut buf = Vec::new();
+    if let Err(e) = stdin.by_ref().take(limit).read_until(b'\n', &mut buf) {
+        return Err(error("io", format!("stdin: {e}")));
+    }
+    // A v1 request is a single JSON document (possibly multi-line): when the
+    // first line is not complete JSON, keep reading to EOF.
+    if serde_json::from_slice::<serde_json::Value>(&buf).is_err() && (buf.len() as u64) < limit {
+        let rest = limit - buf.len() as u64;
+        if let Err(e) = stdin.by_ref().take(rest).read_to_end(&mut buf) {
+            return Err(error("io", format!("stdin: {e}")));
+        }
+    }
+    if buf.len() > MAX_REQUEST_BYTES {
+        return Err(error("payload-too-large", format!("request exceeds {MAX_REQUEST_BYTES} bytes")));
+    }
+    Ok(buf)
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let out = Mutex::new(std::io::stdout());
+    let cancel: &'static AtomicBool = Box::leak(Box::new(AtomicBool::new(false)));
     let response = if args.iter().any(|a| a == "--handshake") {
         ukit_core::protocol::handshake()
     } else {
-        let mut raw = Vec::new();
-        if let Err(e) = std::io::stdin().read_to_end(&mut raw) {
-            ukit_core::protocol::error("io", format!("stdin: {e}"))
-        } else {
-            ukit_core::handle_request(&raw)
+        let mut stdin = std::io::stdin().lock();
+        match read_request(&mut stdin) {
+            Err(e) => e,
+            Ok(raw) => {
+                let is_v2 = serde_json::from_slice::<serde_json::Value>(&raw)
+                    .ok()
+                    .map_or(false, |v| v.get("v").is_some());
+                if is_v2 {
+                    std::thread::spawn(move || {
+                        let stdin = std::io::stdin();
+                        for line in stdin.lock().lines() {
+                            let Ok(line) = line else { break };
+                            if line.contains("\"cancel\"") {
+                                cancel.store(true, Ordering::Relaxed);
+                                break;
+                            }
+                        }
+                    });
+                }
+                let emit = |frame: serde_json::Value| {
+                    if let Ok(mut o) = out.lock() {
+                        let _ = serde_json::to_writer(&mut *o, &frame);
+                        let _ = o.write_all(b"\n");
+                        let _ = o.flush();
+                    }
+                };
+                ukit_core::handle_request_ctx(&raw, &Ctx { cancel, emit: &emit })
+            }
         }
     };
-    let ok = response
-        .get("ok")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
-    let mut out = std::io::stdout().lock();
-    let _ = serde_json::to_writer(&mut out, &response);
-    let _ = out.write_all(b"\n");
-    let _ = out.flush();
+    let ok = response.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    let mut o = out.lock().unwrap();
+    let _ = serde_json::to_writer(&mut *o, &response);
+    let _ = o.write_all(b"\n");
+    let _ = o.flush();
     std::process::exit(if ok { 0 } else { 2 });
 }

@@ -1,0 +1,887 @@
+//! `impact`: candidate-bound impact plan. Given the project's import edges and
+//! source->tests map, a content-identity manifest (sha256 per file, persisted
+//! atomically in a state dir, keys prefixed by projectId) and the files on
+//! disk, classify changes (new/deleted/modified/renamed), walk the reverse
+//! dependency graph iteratively (cycle-safe) and report the affected tests.
+//!
+//! This op never decides to skip anything: missing edges never prove
+//! non-impact, so every doubt (cold state, config/lockfile change, dynamic or
+//! unresolved edge, unindexed code change) sets `uncertain` and `fullRequired`.
+//! The JS accounting layer consumes the plan. `impact.mjs` is the JS twin of
+//! this algorithm; both must produce identical plans (parity tests).
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::fs;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Instant;
+
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use crate::discover::{hash_file, is_contained};
+use crate::hash::safe_relative;
+use crate::protocol::error;
+
+const MAX_NODES: usize = 400_000;
+
+pub struct Ctx<'a> {
+    pub cancel: &'a AtomicBool,
+    pub emit: &'a (dyn Fn(Value) + Sync),
+}
+
+#[derive(Deserialize, Clone)]
+pub struct Edge {
+    pub from: String,
+    pub to: String,
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub dynamic: bool,
+}
+
+#[derive(Deserialize)]
+pub struct TestsEntry {
+    #[serde(rename = "sourceFile")]
+    pub source_file: String,
+    #[serde(default)]
+    pub tests: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImpactRequest {
+    pub root: String,
+    pub project_id: String,
+    pub state_dir: String,
+    #[serde(default)]
+    pub changed: Vec<String>,
+    #[serde(default)]
+    pub edges: Option<Vec<Edge>>,
+    #[serde(default)]
+    pub edges_path: Option<String>,
+    #[serde(default)]
+    pub tests_map: Option<Vec<TestsEntry>>,
+    #[serde(default)]
+    pub tests_map_path: Option<String>,
+    #[serde(default)]
+    pub files: Vec<String>,
+    #[serde(default = "yes")]
+    pub persist: bool,
+    #[serde(default)]
+    pub snapshot_id: String,
+    #[serde(default)]
+    pub parser_version: String,
+    #[serde(default)]
+    pub policy_version: String,
+    #[serde(default)]
+    pub gc: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+const EXTS: &[&str] = &[
+    ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".mts", ".cts", ".json", ".vue", ".svelte",
+];
+const CODE_EXTS: &[&str] = &[
+    "js", "mjs", "cjs", "ts", "tsx", "jsx", "mts", "cts", "vue", "svelte", "py", "rs", "go", "json",
+    "yml", "yaml", "toml", "sh",
+];
+const CONFIG_NAMES: &[&str] = &[
+    "package.json",
+    "yarn.lock",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "npm-shrinkwrap.json",
+    "Cargo.toml",
+    "Cargo.lock",
+    "go.mod",
+    "go.sum",
+    "pyproject.toml",
+    "requirements.txt",
+    "Pipfile.lock",
+    "poetry.lock",
+    ".babelrc",
+];
+
+fn basename(p: &str) -> &str {
+    p.rsplit('/').next().unwrap_or(p)
+}
+
+fn is_config(p: &str) -> bool {
+    let b = basename(p);
+    CONFIG_NAMES.contains(&b)
+        || (b.starts_with("tsconfig") && b.ends_with(".json"))
+        || (b.starts_with("jsconfig") && b.ends_with(".json"))
+        || ["vitest.config.", "vite.config.", "jest.config.", "babel.config."]
+            .iter()
+            .any(|pre| b.starts_with(pre))
+}
+
+fn is_test_path(p: &str) -> bool {
+    let b = basename(p);
+    let dir_hit = p
+        .split('/')
+        .rev()
+        .skip(1)
+        .any(|s| s == "tests" || s == "test" || s == "__tests__");
+    let name_hit = b.contains(".test.") || b.contains(".spec.") || b.starts_with("test_") || b.ends_with("_test.py") || b.ends_with("_test.go");
+    (dir_hit || name_hit) && has_ext(b, CODE_EXTS)
+}
+
+fn has_ext(b: &str, list: &[&str]) -> bool {
+    match b.rsplit_once('.') {
+        Some((_, e)) => list.contains(&e),
+        None => false,
+    }
+}
+
+fn normalize(base: &str) -> Option<String> {
+    let mut out: Vec<&str> = Vec::new();
+    for seg in base.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                out.pop()?;
+            }
+            s => out.push(s),
+        }
+    }
+    Some(out.join("/"))
+}
+
+fn candidates(from: &str, spec: &str) -> Option<Vec<String>> {
+    let joined = if let Some(rest) = spec.strip_prefix('/') {
+        rest.to_string()
+    } else {
+        let dir = from.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+        format!("{dir}/{spec}")
+    };
+    let base = normalize(&joined)?;
+    let mut out = vec![base.clone()];
+    for e in EXTS {
+        out.push(format!("{base}{e}"));
+    }
+    for e in EXTS {
+        out.push(format!("{base}/index{e}"));
+    }
+    Some(out)
+}
+
+fn read_json(path: &str) -> Result<Value, String> {
+    let raw = fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    serde_json::from_slice(&raw).map_err(|e| format!("{path}: {e}"))
+}
+
+fn load_edges(req: &ImpactRequest) -> Result<Vec<Edge>, String> {
+    if let Some(e) = &req.edges {
+        return Ok(e.clone());
+    }
+    if let Some(p) = &req.edges_path {
+        let v = read_json(p)?;
+        let items = v.get("items").cloned().unwrap_or(v);
+        return serde_json::from_value(items).map_err(|e| format!("{p}: {e}"));
+    }
+    Ok(Vec::new())
+}
+
+fn load_tests_map(req: &ImpactRequest) -> Result<Vec<TestsEntry>, String> {
+    if let Some(e) = &req.tests_map {
+        return Ok(e.iter().map(|t| TestsEntry { source_file: t.source_file.clone(), tests: t.tests.clone() }).collect());
+    }
+    if let Some(p) = &req.tests_map_path {
+        let v = read_json(p)?;
+        let items = v.get("items").cloned().unwrap_or(v);
+        return serde_json::from_value(items).map_err(|e| format!("{p}: {e}"));
+    }
+    Ok(Vec::new())
+}
+
+fn manifest_key(project: &str, path: &str) -> String {
+    format!("{project}:{path}")
+}
+
+pub const CHECKPOINT_SCHEMA: u64 = 2;
+pub const PRODUCER: &str = "ukit-core-impact";
+/// Disposable cache lives under `<stateDir>/cache`; the test-history store
+/// (`<stateDir>/history`) is a sibling that GC never touches.
+pub const CACHE_SUBDIR: &str = "cache";
+
+fn cache_dir(dir: &Path) -> std::path::PathBuf {
+    dir.join(CACHE_SUBDIR)
+}
+
+fn pointer_path(dir: &Path, project: &str) -> std::path::PathBuf {
+    cache_dir(dir).join(format!("checkpoint-{project}.json"))
+}
+
+fn segment_path(dir: &Path, digest: &str) -> std::path::PathBuf {
+    cache_dir(dir).join("segments").join(format!("{digest}.json"))
+}
+
+fn sha_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[derive(Default, Clone)]
+pub struct Versions {
+    pub snapshot_id: String,
+    pub parser_version: String,
+    pub policy_version: String,
+}
+
+pub struct Loaded {
+    pub entries: BTreeMap<String, String>,
+    pub graph_revision: u64,
+}
+
+/// Stable versioned JSON checkpoint. Any problem (missing, truncated, digest
+/// mismatch, foreign schema, parser/policy version change) is a cold start
+/// with a reason, never an error. Entries are keyed `<projectId>:<relpath>`;
+/// identity is project-relative path + content hash, never an absolute path.
+fn load_checkpoint(dir: &Path, project: &str, v: &Versions) -> (Option<Loaded>, Option<&'static str>) {
+    let Ok(raw) = fs::read(pointer_path(dir, project)) else {
+        return (None, None);
+    };
+    let Ok(p) = serde_json::from_slice::<Value>(&raw) else {
+        return (None, Some("checkpoint-corrupt"));
+    };
+    if p.get("schema").and_then(|s| s.as_u64()) != Some(CHECKPOINT_SCHEMA) {
+        return (None, Some("schema-incompatible"));
+    }
+    let str_of = |k: &str| p.get(k).and_then(|x| x.as_str()).unwrap_or("");
+    if str_of("parserVersion") != v.parser_version || str_of("policyVersion") != v.policy_version {
+        return (None, Some("version-changed"));
+    }
+    let digest = str_of("segmentSha256").to_string();
+    let Ok(seg) = fs::read(segment_path(dir, &digest)) else {
+        return (None, Some("segment-missing"));
+    };
+    if sha_hex(&seg) != digest {
+        return (None, Some("segment-digest-mismatch"));
+    }
+    let Ok(sv) = serde_json::from_slice::<Value>(&seg) else {
+        return (None, Some("segment-corrupt"));
+    };
+    let prefix = format!("{project}:");
+    let mut entries = BTreeMap::new();
+    if let Some(m) = sv.get("entries").and_then(|e| e.as_object()) {
+        for (k, val) in m {
+            if let (Some(rel), Some(h)) = (k.strip_prefix(&prefix), val.as_str()) {
+                entries.insert(rel.to_string(), h.to_string());
+            }
+        }
+    }
+    let rev = p.get("graphRevision").and_then(|x| x.as_u64()).unwrap_or(0);
+    (Some(Loaded { entries, graph_revision: rev }), None)
+}
+
+fn write_synced(path: &Path, body: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut f = fs::File::create(path)?;
+    f.write_all(body)?;
+    f.sync_all()
+}
+
+fn sync_dir(dir: &Path) {
+    if let Ok(d) = fs::File::open(dir) {
+        let _ = d.sync_all();
+    }
+}
+
+/// Content-addressed segment first, then the per-project pointer: tmp + fsync
+/// + rename. A crash between the two leaves the previous pointer (last good
+/// checkpoint) intact; the orphan segment is harmless and GC-able.
+fn save_checkpoint(dir: &Path, project: &str, v: &Versions, rev: u64, entries: &BTreeMap<String, String>) -> std::io::Result<()> {
+    let seg_dir = cache_dir(dir).join("segments");
+    fs::create_dir_all(&seg_dir)?;
+    let keyed: BTreeMap<String, &String> = entries.iter().map(|(p, h)| (manifest_key(project, p), h)).collect();
+    let seg = serde_json::to_vec(&json!({
+        "schema": CHECKPOINT_SCHEMA, "producer": PRODUCER, "producerVersion": env!("CARGO_PKG_VERSION"),
+        "entries": keyed,
+    }))?;
+    let digest = sha_hex(&seg);
+    let uniq = format!("{}.{:?}", std::process::id(), std::thread::current().id()).replace(['(', ')'], "");
+    let sp = segment_path(dir, &digest);
+    if fs::read(&sp).map_or(true, |b| sha_hex(&b) != digest) {
+        let tmp = seg_dir.join(format!("{digest}.{uniq}.tmp"));
+        write_synced(&tmp, &seg)?;
+        fs::rename(&tmp, &sp).inspect_err(|_| {
+            let _ = fs::remove_file(&tmp);
+        })?;
+        sync_dir(&seg_dir);
+    }
+    let pointer = serde_json::to_vec(&json!({
+        "schema": CHECKPOINT_SCHEMA, "producer": PRODUCER, "producerVersion": env!("CARGO_PKG_VERSION"),
+        "projectId": project, "graphRevision": rev, "snapshotId": v.snapshot_id,
+        "parserVersion": v.parser_version, "policyVersion": v.policy_version,
+        "segment": format!("segments/{digest}.json"), "segmentSha256": digest,
+    }))?;
+    let pp = pointer_path(dir, project);
+    let tmp = cache_dir(dir).join(format!("checkpoint-{project}.{uniq}.tmp"));
+    write_synced(&tmp, &pointer)?;
+    fs::rename(&tmp, &pp).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })?;
+    sync_dir(&cache_dir(dir));
+    Ok(())
+}
+
+/// Remove cache segments no pointer references (and stale tmp files). Only
+/// ever walks `<stateDir>/cache`; the history store is never touched.
+pub fn gc_cache(dir: &Path) -> usize {
+    let cd = cache_dir(dir);
+    let mut live: HashSet<String> = HashSet::new();
+    if let Ok(rd) = fs::read_dir(&cd) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with("checkpoint-") && n.ends_with(".json") {
+                if let Ok(v) = serde_json::from_slice::<Value>(&fs::read(e.path()).unwrap_or_default()) {
+                    if let Some(d) = v.get("segmentSha256").and_then(|x| x.as_str()) {
+                        live.insert(format!("{d}.json"));
+                    }
+                }
+            }
+        }
+    }
+    let mut removed = 0;
+    if let Ok(rd) = fs::read_dir(cd.join("segments")) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if !live.contains(&n) && fs::remove_file(e.path()).is_ok() {
+                removed += 1;
+            }
+        }
+    }
+    removed
+}
+
+enum Disk {
+    Hash(String),
+    Absent,
+    Escape,
+}
+
+fn hash_all(root_real: &Path, paths: &[String], ctx: &Ctx) -> Option<Vec<Disk>> {
+    let next = AtomicUsize::new(0);
+    let slots: Vec<std::sync::Mutex<Option<Disk>>> = paths.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).min(8);
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                if ctx.cancel.load(Ordering::Relaxed) {
+                    return;
+                }
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                if i >= paths.len() {
+                    return;
+                }
+                let rel = &paths[i];
+                let d = if !safe_relative(rel) {
+                    Disk::Escape
+                } else {
+                    match fs::canonicalize(root_real.join(rel)) {
+                        Err(_) => Disk::Absent,
+                        Ok(real) if !is_contained(root_real, &real) => Disk::Escape,
+                        Ok(real) if !real.is_file() => Disk::Absent,
+                        Ok(real) => match hash_file(&real) {
+                            Some(h) => Disk::Hash(h),
+                            None => Disk::Escape,
+                        },
+                    }
+                };
+                *slots[i].lock().unwrap() = Some(d);
+            });
+        }
+    });
+    if ctx.cancel.load(Ordering::Relaxed) {
+        return None;
+    }
+    Some(slots.into_iter().map(|m| m.into_inner().unwrap().unwrap_or(Disk::Absent)).collect())
+}
+
+pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
+    let started = Instant::now();
+    if req.project_id.is_empty()
+        || !req.project_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-')
+    {
+        return error("bad-request", "projectId must match [A-Za-z0-9._-]+");
+    }
+    let Ok(root_real) = fs::canonicalize(&req.root) else {
+        return error("root-unavailable", format!("cannot resolve root: {}", req.root));
+    };
+    let edges = match load_edges(req) {
+        Ok(e) => e,
+        Err(m) => return error("graph", m),
+    };
+    let tests_map = match load_tests_map(req) {
+        Ok(e) => e,
+        Err(m) => return error("graph", m),
+    };
+    let state_dir = Path::new(&req.state_dir);
+    let versions = Versions {
+        snapshot_id: req.snapshot_id.clone(),
+        parser_version: req.parser_version.clone(),
+        policy_version: req.policy_version.clone(),
+    };
+    let (loaded, cold_reason) = load_checkpoint(state_dir, &req.project_id, &versions);
+    let prev_rev = loaded.as_ref().map(|l| l.graph_revision).unwrap_or(0);
+    let prev: BTreeMap<String, String> = loaded.map(|l| l.entries).unwrap_or_default();
+    let cold = prev.is_empty();
+
+    // Node universe.
+    let mut nodes: BTreeSet<String> = BTreeSet::new();
+    for e in &edges {
+        nodes.insert(e.from.clone());
+    }
+    for t in &tests_map {
+        nodes.insert(t.source_file.clone());
+        nodes.extend(t.tests.iter().cloned());
+    }
+    nodes.extend(req.changed.iter().cloned());
+    nodes.extend(req.files.iter().cloned());
+    if nodes.len() > MAX_NODES {
+        return error("payload-too-large", format!("too many nodes: {} > {MAX_NODES}", nodes.len()));
+    }
+    // Edge targets already given as project paths count as known.
+    let mut known: HashSet<String> = nodes.iter().cloned().collect();
+    known.extend(prev.keys().cloned());
+
+    // Resolve edges.
+    let mut reverse: HashMap<String, Vec<String>> = HashMap::new();
+    let mut graph_nodes: HashSet<String> = HashSet::new();
+    let mut dynamic_edges: Vec<String> = Vec::new();
+    let mut unresolved: Vec<(String, Vec<String>)> = Vec::new();
+    for e in &edges {
+        graph_nodes.insert(e.from.clone());
+        let literal = !e.to.is_empty() && !e.to.contains("${") && !e.to.contains('*');
+        if e.dynamic || e.kind.as_deref() == Some("dynamic") || !literal {
+            dynamic_edges.push(e.from.clone());
+            continue;
+        }
+        if !(e.to.starts_with('.') || e.to.starts_with('/')) {
+            if known.contains(&e.to) {
+                graph_nodes.insert(e.to.clone());
+                reverse.entry(e.to.clone()).or_default().push(e.from.clone());
+            }
+            continue; // bare specifier (package/builtin): external
+        }
+        let Some(cands) = candidates(&e.from, &e.to) else {
+            unresolved.push((e.from.clone(), Vec::new()));
+            continue;
+        };
+        match cands.iter().find(|c| known.contains(*c)) {
+            Some(hit) => {
+                graph_nodes.insert(hit.clone());
+                reverse.entry(hit.clone()).or_default().push(e.from.clone());
+            }
+            None => unresolved.push((e.from.clone(), cands)),
+        }
+    }
+    for t in &tests_map {
+        graph_nodes.insert(t.source_file.clone());
+    }
+
+    // Hash current disk state for nodes plus everything previously tracked.
+    let mut to_hash: Vec<String> = nodes.iter().cloned().collect();
+    for p in prev.keys() {
+        if !nodes.contains(p) {
+            to_hash.push(p.clone());
+        }
+    }
+    to_hash.sort();
+    to_hash.dedup();
+    (ctx.emit)(json!({"type":"progress","phase":"hash","total":to_hash.len()}));
+    let Some(disk) = hash_all(&root_real, &to_hash, ctx) else {
+        return json!({"ok": false, "cancelled": true});
+    };
+    let mut current: BTreeMap<String, String> = BTreeMap::new();
+    let mut reasons: BTreeSet<String> = BTreeSet::new();
+    for (p, d) in to_hash.iter().zip(disk) {
+        match d {
+            Disk::Hash(h) => {
+                current.insert(p.clone(), h);
+            }
+            Disk::Escape => {
+                reasons.insert(format!("unreadable-path:{p}"));
+            }
+            Disk::Absent => {}
+        }
+    }
+
+    // Classify (content identity only; `changed` hints are cut off when hash is unchanged).
+    let mut modified = Vec::new();
+    let mut new_files = Vec::new();
+    let mut deleted = Vec::new();
+    let mut cache_hits = 0usize;
+    if !cold {
+        for (p, h) in &current {
+            match prev.get(p) {
+                Some(old) if old == h => cache_hits += 1,
+                Some(_) => modified.push(p.clone()),
+                None => new_files.push(p.clone()),
+            }
+        }
+        for p in prev.keys() {
+            if !current.contains_key(p) {
+                deleted.push(p.clone());
+            }
+        }
+    } else {
+        reasons.insert("cold-state".to_string());
+        if let Some(r) = cold_reason {
+            reasons.insert(format!("cold-reason:{r}"));
+        }
+    }
+    let mut renamed: Vec<(String, String)> = Vec::new();
+    let mut del_by_hash: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for d in &deleted {
+        del_by_hash.entry(prev[d].as_str()).or_default().push(d.clone());
+    }
+    let mut keep_new = Vec::new();
+    for n in &new_files {
+        let h = current[n].as_str();
+        match del_by_hash.get_mut(h).filter(|v| !v.is_empty()) {
+            Some(v) => renamed.push((v.remove(0), n.clone())),
+            None => keep_new.push(n.clone()),
+        }
+    }
+    let renamed_from: HashSet<&String> = renamed.iter().map(|(f, _)| f).collect();
+    let deleted: Vec<String> = deleted.into_iter().filter(|d| !renamed_from.contains(d)).collect();
+    let new_files = keep_new;
+    renamed.sort();
+
+    let mut seeds: BTreeSet<String> = BTreeSet::new();
+    seeds.extend(modified.iter().cloned());
+    seeds.extend(new_files.iter().cloned());
+    seeds.extend(deleted.iter().cloned());
+    for (f, t) in &renamed {
+        seeds.insert(f.clone());
+        seeds.insert(t.clone());
+    }
+    for s in &seeds {
+        if is_config(s) {
+            reasons.insert(format!("config-change:{s}"));
+        }
+    }
+
+    // Iterative reverse closure (visited set => cycle-safe).
+    let mut affected: HashSet<String> = seeds.iter().cloned().collect();
+    let mut stack: Vec<String> = seeds.iter().cloned().collect();
+    let mut steps = 0usize;
+    while let Some(n) = stack.pop() {
+        steps += 1;
+        if steps % 4096 == 0 && ctx.cancel.load(Ordering::Relaxed) {
+            return json!({"ok": false, "cancelled": true});
+        }
+        if let Some(parents) = reverse.get(&n) {
+            for p in parents {
+                if affected.insert(p.clone()) {
+                    stack.push(p.clone());
+                }
+            }
+        }
+    }
+
+    // Uncertainty.
+    if !seeds.is_empty() && !dynamic_edges.is_empty() {
+        reasons.insert(format!("dynamic-edge:{}", dynamic_edges.iter().min().unwrap()));
+    }
+    for (from, cands) in &unresolved {
+        if affected.contains(from) || cands.iter().any(|c| seeds.contains(c)) {
+            reasons.insert(format!("unresolved-edge:{from}"));
+        }
+    }
+    for s in &seeds {
+        let base = basename(s);
+        if current.contains_key(s)
+            && !is_test_path(s)
+            && has_ext(base, CODE_EXTS)
+            && !graph_nodes.contains(s)
+            && !reverse.contains_key(s)
+        {
+            reasons.insert(format!("unindexed-change:{s}"));
+        }
+    }
+
+    // Tests.
+    let mut test_set: HashSet<&str> = HashSet::new();
+    let mut direct: HashMap<&str, &Vec<String>> = HashMap::new();
+    for t in &tests_map {
+        test_set.extend(t.tests.iter().map(|s| s.as_str()));
+        direct.insert(t.source_file.as_str(), &t.tests);
+    }
+    let mut affected_tests: BTreeSet<String> = BTreeSet::new();
+    for a in &affected {
+        if current.contains_key(a) && (test_set.contains(a.as_str()) || is_test_path(a)) {
+            affected_tests.insert(a.clone());
+        }
+        if let Some(ts) = direct.get(a.as_str()) {
+            for t in ts.iter() {
+                if current.contains_key(t) {
+                    affected_tests.insert(t.clone());
+                }
+            }
+        }
+    }
+
+    // Persist (checkpoint pointer replaced atomically, after all work succeeded).
+    let mut persisted = false;
+    let mut graph_revision = prev_rev;
+    if req.persist {
+        graph_revision = prev_rev + 1;
+        persisted = save_checkpoint(state_dir, &req.project_id, &versions, graph_revision, &current).is_ok();
+        if !persisted {
+            reasons.insert("state-write-failed".to_string());
+        }
+        if req.gc {
+            gc_cache(state_dir);
+        }
+    }
+
+    let uncertain = !reasons.is_empty();
+    let sorted = |v: &Vec<String>| {
+        let mut v = v.clone();
+        v.sort();
+        v
+    };
+    json!({
+        "ok": true,
+        "projectId": req.project_id,
+        "cold": cold,
+        "changes": {
+            "new": sorted(&new_files),
+            "deleted": sorted(&deleted),
+            "modified": sorted(&modified),
+            "renamed": renamed.iter().map(|(f, t)| json!({"from": f, "to": t})).collect::<Vec<_>>(),
+        },
+        "uncertain": uncertain,
+        "reasons": reasons.iter().collect::<Vec<_>>(),
+        "plan": {
+            "kind": "candidate-plan",
+            "fullRequired": uncertain,
+            "affectedTests": affected_tests.iter().collect::<Vec<_>>(),
+        },
+        "persisted": persisted,
+        "state": {
+            "schema": CHECKPOINT_SCHEMA, "graphRevision": graph_revision, "snapshotId": req.snapshot_id,
+            "parserVersion": req.parser_version, "policyVersion": req.policy_version,
+        },
+        "metrics": {
+            "cacheHits": cache_hits,
+            "recomputed": seeds.len(),
+            "fanOut": affected.len(),
+            "ms": started.elapsed().as_millis() as u64,
+        },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("ukit-impact-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    fn w(root: &Path, rel: &str, body: &str) {
+        let p = root.join(rel);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, body).unwrap();
+    }
+
+    fn edge(f: &str, t: &str) -> Value {
+        json!({"from": f, "to": t, "kind": "import"})
+    }
+
+    fn run(root: &Path, state: &Path, project: &str, edges: Vec<Value>, tests: Vec<Value>) -> Value {
+        let cancel = AtomicBool::new(false);
+        let emit = |_v: Value| {};
+        let mut files = Vec::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(d) = stack.pop() {
+            for e in fs::read_dir(&d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    if p.file_name().unwrap() != ".state" {
+                        stack.push(p);
+                    }
+                } else {
+                    files.push(p.strip_prefix(root).unwrap().to_string_lossy().to_string());
+                }
+            }
+        }
+        let req: ImpactRequest = serde_json::from_value(json!({
+            "root": root, "projectId": project, "stateDir": state,
+            "edges": edges, "testsMap": tests, "files": files,
+        }))
+        .unwrap();
+        impact(&req, &Ctx { cancel: &cancel, emit: &emit })
+    }
+
+    fn fixture(tag: &str) -> (PathBuf, PathBuf, Vec<Value>) {
+        let root = tmp(tag);
+        let state = root.join(".state");
+        w(&root, "src/a.js", "a");
+        w(&root, "src/b.js", "b");
+        w(&root, "src/c.js", "c");
+        w(&root, "tests/a.test.js", "ta");
+        w(&root, "tests/c.test.js", "tc");
+        let edges = vec![
+            edge("src/a.js", "./b"),
+            edge("src/b.js", "./a"), // cycle a<->b
+            edge("tests/a.test.js", "../src/a.js"),
+            edge("tests/c.test.js", "../src/c.js"),
+            edge("src/a.js", "node:fs"),
+        ];
+        let _ = fs::create_dir_all(&state);
+        (root, state, edges)
+    }
+
+    fn tests_of(v: &Value) -> Vec<String> {
+        v["plan"]["affectedTests"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()
+    }
+
+    #[test]
+    fn cold_then_warm_cycle_and_cutoff() {
+        let (root, state, edges) = fixture("cold");
+        let r = run(&root, &state, "p", edges.clone(), vec![]);
+        assert_eq!(r["cold"], true);
+        assert_eq!(r["plan"]["fullRequired"], true);
+        let r = run(&root, &state, "p", edges.clone(), vec![]);
+        assert_eq!(r["uncertain"], false, "{r}");
+        assert!(tests_of(&r).is_empty());
+        w(&root, "src/b.js", "b2");
+        let r = run(&root, &state, "p", edges.clone(), vec![]);
+        assert_eq!(r["changes"]["modified"], json!(["src/b.js"]));
+        assert_eq!(tests_of(&r), vec!["tests/a.test.js"]); // via cycle b->a->test
+        assert_eq!(r["uncertain"], false);
+        // same-content rewrite: early cutoff
+        w(&root, "src/b.js", "b2");
+        let r = run(&root, &state, "p", edges, vec![]);
+        assert!(tests_of(&r).is_empty());
+        assert_eq!(r["metrics"]["recomputed"], 0);
+    }
+
+    #[test]
+    fn rename_delete_and_config() {
+        let (root, state, edges) = fixture("ren");
+        run(&root, &state, "p", edges.clone(), vec![]);
+        fs::rename(root.join("src/c.js"), root.join("src/c2.js")).unwrap();
+        let r = run(&root, &state, "p", edges.clone(), vec![]);
+        assert_eq!(r["changes"]["renamed"], json!([{"from":"src/c.js","to":"src/c2.js"}]));
+        assert_eq!(tests_of(&r), vec!["tests/c.test.js"]);
+        fs::remove_file(root.join("src/a.js")).unwrap();
+        let r = run(&root, &state, "p", edges.clone(), vec![]);
+        assert_eq!(r["changes"]["deleted"], json!(["src/a.js"]));
+        assert_eq!(tests_of(&r), vec!["tests/a.test.js"]);
+        w(&root, "package.json", "{}");
+        let mut e2 = edges;
+        e2.push(edge("src/b.js", "../package.json"));
+        run(&root, &state, "p", e2.clone(), vec![]);
+        w(&root, "package.json", "{\"x\":1}");
+        let r = run(&root, &state, "p", e2, vec![]);
+        assert_eq!(r["plan"]["fullRequired"], true);
+        assert!(r["reasons"].to_string().contains("config-change:package.json"));
+    }
+
+    #[test]
+    fn dynamic_unresolved_and_isolation_and_corrupt() {
+        let (root, state, mut edges) = fixture("dyn");
+        run(&root, &state, "p", edges.clone(), vec![]);
+        run(&root, &state, "q", edges.clone(), vec![]);
+        w(&root, "src/c.js", "c2");
+        // project q's baseline is untouched by p's writes; both see the change
+        let r = run(&root, &state, "q", edges.clone(), vec![]);
+        assert_eq!(r["changes"]["modified"], json!(["src/c.js"]));
+        edges.push(json!({"from":"src/b.js","to":"./x/${n}","kind":"dynamic-import","dynamic":true}));
+        let r = run(&root, &state, "p", edges.clone(), vec![]);
+        assert_eq!(r["uncertain"], true);
+        assert!(r["reasons"].to_string().contains("dynamic-edge"));
+        // corrupt state => cold rebuild, no error
+        fs::write(pointer_path(&state, "p"), "{not json").unwrap();
+        let r = run(&root, &state, "p", edges, vec![]);
+        assert_eq!(r["ok"], true);
+        assert_eq!(r["cold"], true);
+        assert_eq!(r["plan"]["fullRequired"], true);
+    }
+
+    #[test]
+    fn bad_project_id_rejected() {
+        let (root, state, edges) = fixture("bad");
+        let r = run(&root, &state, "a:b", edges, vec![]);
+        assert_eq!(r["error"]["code"], "bad-request");
+    }
+
+    #[test]
+    fn crash_mid_write_digest_mismatch_version_and_gc() {
+        let (root, state, edges) = fixture("crash");
+        run(&root, &state, "p", edges.clone(), vec![]);
+        // truncated tmp left by a crashed writer never matters
+        fs::write(cache_dir(&state).join("checkpoint-p.123.tmp"), "{\"sch").unwrap();
+        let r = run(&root, &state, "p", edges.clone(), vec![]);
+        assert_eq!(r["cold"], false);
+        assert_eq!(r["state"]["graphRevision"], 2);
+        // tampered segment => digest mismatch => cold
+        let seg = fs::read_dir(cache_dir(&state).join("segments")).unwrap().flatten().find(|e| e.path().extension().map_or(false, |x| x == "json")).unwrap().path();
+        fs::write(&seg, "{}").unwrap();
+        let r = run(&root, &state, "p", edges.clone(), vec![]);
+        assert_eq!(r["cold"], true);
+        assert!(r["reasons"].to_string().contains("segment-digest-mismatch"));
+        // parser version change => cold, reason named
+        let cancel = AtomicBool::new(false);
+        let emit = |_v: Value| {};
+        let mk = |pv: &str| -> ImpactRequest {
+            serde_json::from_value(json!({"root": root, "projectId": "p", "stateDir": state, "edges": edges, "parserVersion": pv})).unwrap()
+        };
+        impact(&mk("1"), &Ctx { cancel: &cancel, emit: &emit });
+        let r = impact(&mk("2"), &Ctx { cancel: &cancel, emit: &emit });
+        assert!(r["reasons"].to_string().contains("version-changed"));
+        // GC removes orphans only inside cache; history untouched
+        fs::create_dir_all(state.join("history")).unwrap();
+        fs::write(state.join("history/h.json"), "keep").unwrap();
+        assert!(gc_cache(&state) >= 1);
+        assert_eq!(fs::read(state.join("history/h.json")).unwrap(), b"keep");
+        assert_eq!(impact(&mk("2"), &Ctx { cancel: &cancel, emit: &emit })["cold"], false);
+    }
+
+    #[test]
+    fn path_move_keeps_reuse() {
+        let (root, state, edges) = fixture("move");
+        run(&root, &state, "p", edges.clone(), vec![]);
+        let moved = tmp("move2");
+        for f in ["src/a.js", "src/b.js", "src/c.js", "tests/a.test.js", "tests/c.test.js"] {
+            w(&moved, f, &fs::read_to_string(root.join(f)).unwrap());
+        }
+        let r = run(&moved, &state, "p", edges, vec![]);
+        assert_eq!(r["cold"], false);
+        assert_eq!(r["uncertain"], false, "{r}");
+        assert!(r["changes"]["modified"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn concurrent_writers_never_tear() {
+        let (root, state, edges) = fixture("conc");
+        run(&root, &state, "p", edges.clone(), vec![]);
+        std::thread::scope(|s| {
+            for i in 0..4 {
+                let (root, state, edges) = (&root, &state, edges.clone());
+                s.spawn(move || {
+                    for _ in 0..10 {
+                        let r = run(root, state, "p", edges.clone(), vec![]);
+                        assert_eq!(r["ok"], true, "writer {i}");
+                    }
+                });
+            }
+        });
+        let r = run(&root, &state, "p", edges, vec![]);
+        assert_eq!(r["cold"], false, "{r}");
+    }
+}
