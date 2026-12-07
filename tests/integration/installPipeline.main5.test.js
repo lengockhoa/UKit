@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -17,7 +18,9 @@ const PACKAGE_ROOT = path.resolve(
 );
 const execFileAsync = promisify(execFile);
 
-let tmpDir;
+// Each case owns its own tmp dir (AsyncLocalStorage) so cases can run concurrently.
+const dirStore = new AsyncLocalStorage();
+const currentDir = () => dirStore.getStore();
 
 function computeStructuredRouteFingerprint(state) {
   const payload = {
@@ -47,24 +50,23 @@ function computeStructuredRouteFingerprint(state) {
   return `routefp-v3:${digest}`;
 }
 
-beforeEach(async () => {
-  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-integ-install-'));
-});
-
-afterEach(async () => {
-  await fs.rm(tmpDir, { recursive: true, force: true });
-});
+function itc(name, fn) {
+  it.concurrent(name, async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-integ-install-'));
+    try { await dirStore.run(dir, fn); } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  });
+}
 
 function pathConfig() {
   return {
-    projectRoot: tmpDir,
+    projectRoot: currentDir(),
     templatesRoot: path.join(PACKAGE_ROOT, 'template_project'),
     manifestPath: path.join(PACKAGE_ROOT, 'manifests', 'platform.full.yaml'),
-    installMetaPath: path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json'),
+    installMetaPath: path.join(currentDir(), '.claude', 'ukit', '.ukit', 'install.json'),
     // Mirrors buildPathConfig (src/core/paths.js): production always supplies a
     // backup root, so the suite exercises overwrite_with_backup and the
     // C92-C-02 prune-backup lane rather than the refusal fallback.
-    backupRoot: path.join(tmpDir, '.claude', 'ukit', '.ukit', 'backups'),
+    backupRoot: path.join(currentDir(), '.claude', 'ukit', '.ukit', 'backups'),
   };
 }
 
@@ -74,7 +76,7 @@ async function installOnce(tools) {
   const extra = tools
     ? { selectedAdapterItemIds: toSelectedAdapterItemIds(resolveOptionalToolKeys(tools)) }
     : {};
-  if (!(await installFromGolden(tmpDir, variant, extra))) {
+  if (!(await installFromGolden(currentDir(), variant, extra))) {
     await runInstallPipeline({ packageVersion: '0.1.0-test', pathConfig: pathConfig(), dryRun: false, ...extra });
   }
 }
@@ -83,30 +85,30 @@ afterAll(() => disposeGoldens());
 
 describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
 
-  it('keeps the installed index mirror fresh after file moves even when the code file count stays the same', async () => {
+  itc('keeps the installed index mirror fresh after file moves even when the code file count stays the same', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'components'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'components', 'Foo.js'),
+      path.join(currentDir(), 'src', 'components', 'Foo.js'),
       `export function Foo() { return 'component'; }\n`,
       'utf8',
     );
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
-    await fs.rm(path.join(tmpDir, 'src', 'components'), { recursive: true, force: true });
-    await fs.mkdir(path.join(tmpDir, 'src', 'composables'), { recursive: true });
+    await fs.rm(path.join(currentDir(), 'src', 'components'), { recursive: true, force: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'composables'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'composables', 'useFoo.js'),
+      path.join(currentDir(), 'src', 'composables', 'useFoo.js'),
       `export function useFoo() { return 'composable'; }\n`,
       'utf8',
     );
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const archetypes = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'archetypes.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.cache', 'index', 'archetypes.json'), 'utf8'),
     );
 
     expect(archetypes.items).toEqual([
@@ -114,26 +116,26 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
     ]);
   });
 
-  it('ships the hotspot parser fixes in the installed index mirror for tsx bracket routes', async () => {
+  itc('ships the hotspot parser fixes in the installed index mirror for tsx bracket routes', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src', 'routes'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'routes'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'docs'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'routes', '[id].tsx'),
+      path.join(currentDir(), 'src', 'routes', '[id].tsx'),
       `export function Route() { return true; }\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'docs', 'BUG_INDEX.md'),
+      path.join(currentDir(), 'docs', 'BUG_INDEX.md'),
       '# BUG INDEX\n- Files changed: src/routes/[id].tsx\n',
       'utf8',
     );
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const hotspots = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'hotspots.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.cache', 'index', 'hotspots.json'), 'utf8'),
     );
 
     expect(hotspots.items).toContainEqual({
@@ -142,18 +144,18 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
     });
   });
 
-  it('ships dynamic import relation parsing in the installed index mirror', async () => {
+  itc('ships dynamic import relation parsing in the installed index mirror', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'src', 'pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'components'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'pages'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'components', 'LazyCard.js'),
+      path.join(currentDir(), 'src', 'components', 'LazyCard.js'),
       `export function LazyCard() { return true; }\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'pages', 'AdminHome.js'),
+      path.join(currentDir(), 'src', 'pages', 'AdminHome.js'),
       [
         'export async function AdminHome() {',
         "  const mod = await import('../components/LazyCard.js');",
@@ -164,13 +166,13 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       'utf8',
     );
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const imports = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'imports.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.cache', 'index', 'imports.json'), 'utf8'),
     );
     const relations = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'relations.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.cache', 'index', 'relations.json'), 'utf8'),
     );
 
     expect(imports.items).toContainEqual({
@@ -183,34 +185,34 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
     ).toContain('src/components/LazyCard.js');
   });
 
-  it('ships extensionless jsx/tsx import resolution in the installed index mirror', async () => {
+  itc('ships extensionless jsx/tsx import resolution in the installed index mirror', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src', 'components', 'cards'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'src', 'components', 'forms'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'src', 'pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'components', 'cards'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'components', 'forms'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'pages'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'components', 'NavShell.jsx'),
+      path.join(currentDir(), 'src', 'components', 'NavShell.jsx'),
       `export function NavShell() { return null; }\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'components', 'Pane.tsx'),
+      path.join(currentDir(), 'src', 'components', 'Pane.tsx'),
       `export function Pane() { return null; }\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'components', 'cards', 'index.jsx'),
+      path.join(currentDir(), 'src', 'components', 'cards', 'index.jsx'),
       `export function CardGrid() { return null; }\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'components', 'forms', 'index.tsx'),
+      path.join(currentDir(), 'src', 'components', 'forms', 'index.tsx'),
       `export function FormPanel() { return null; }\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'pages', 'Home.jsx'),
+      path.join(currentDir(), 'src', 'pages', 'Home.jsx'),
       [
         "import { NavShell } from '../components/NavShell';",
         "import { Pane } from '../components/Pane';",
@@ -224,10 +226,10 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       'utf8',
     );
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const relations = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'relations.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.cache', 'index', 'relations.json'), 'utf8'),
     );
 
     expect(
@@ -240,30 +242,30 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
     ]));
   });
 
-  it('ships immediate stale detection plus co-located .mjs/.cjs test handling in the installed index mirror', async () => {
+  itc('ships immediate stale detection plus co-located .mjs/.cjs test handling in the installed index mirror', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src', 'core'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'core'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'core', 'fileOps.js'),
+      path.join(currentDir(), 'src', 'core', 'fileOps.js'),
       `export async function writeFileAtomic(filePath, content) {\n  return content;\n}\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'core', 'fileOps.test.mjs'),
+      path.join(currentDir(), 'src', 'core', 'fileOps.test.mjs'),
       `import { writeFileAtomic } from './fileOps.js';\ntest('writeFileAtomic works', async () => {\n  await writeFileAtomic('a', 'b');\n});\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'core', 'fileOps.spec.cjs'),
+      path.join(currentDir(), 'src', 'core', 'fileOps.spec.cjs'),
       `const { writeFileAtomic } = require('./fileOps.js');\ntest('writeFileAtomic works in cjs', async () => {\n  await writeFileAtomic('a', 'b');\n});\n`,
       'utf8',
     );
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const testsMap = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'tests-map.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.cache', 'index', 'tests-map.json'), 'utf8'),
     );
     expect(testsMap.items.find((item) => item.sourceFile === 'src/core/fileOps.js')?.tests ?? []).toEqual([
       'src/core/fileOps.spec.cjs',
@@ -273,7 +275,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
     const { stdout: queryStdout } = await execFileAsync(
       'node',
       ['.claude/ukit/index/query-index.mjs', 'writeFileAtomic', '--limit', '10'],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(queryStdout).toContain('src/core/fileOps.js');
     expect(queryStdout).not.toMatch(/\n\d+\.\s+src\/core\/fileOps\.test\.mjs\b/);
@@ -281,7 +283,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
 
     await new Promise((resolve) => setTimeout(resolve, 20));
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'core', 'fileOps.js'),
+      path.join(currentDir(), 'src', 'core', 'fileOps.js'),
       `export async function writeFileAtomic(filePath, content) {\n  return String(content).toUpperCase();\n}\n`,
       'utf8',
     );
@@ -300,67 +302,67 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
           'console.log(stale ? "true" : "false");',
         ].join('\n'),
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(staleStdout.trim()).toBe('true');
   });
 
-  it('ships symlinked source-file indexing in the installed index mirror', async () => {
+  itc('ships symlinked source-file indexing in the installed index mirror', async () => {
     await installOnce();
 
     try {
-      await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
-      await fs.mkdir(path.join(tmpDir, 'shared'), { recursive: true });
+      await fs.mkdir(path.join(currentDir(), 'src'), { recursive: true });
+      await fs.mkdir(path.join(currentDir(), 'shared'), { recursive: true });
       await fs.writeFile(
-        path.join(tmpDir, 'shared', 'shared.js'),
+        path.join(currentDir(), 'shared', 'shared.js'),
         `export async function writeFileAtomic(filePath, content) {\n  return content;\n}\n`,
         'utf8',
       );
       // TASK-021: discovery only indexes a symlinked file when its real path
       // stays inside the project root, so the alias target must live in-root.
       await fs.symlink(
-        path.join(tmpDir, 'shared', 'shared.js'),
-        path.join(tmpDir, 'src', 'fileOps.js'),
+        path.join(currentDir(), 'shared', 'shared.js'),
+        path.join(currentDir(), 'src', 'fileOps.js'),
       );
 
-      await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+      await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
       const files = JSON.parse(
-        await fs.readFile(path.join(tmpDir, '.cache', 'index', 'files.json'), 'utf8'),
+        await fs.readFile(path.join(currentDir(), '.cache', 'index', 'files.json'), 'utf8'),
       );
       expect(files.items.map((item) => item.filePath)).toContain('src/fileOps.js');
 
       const { stdout } = await execFileAsync(
         'node',
         ['.claude/ukit/index/query-index.mjs', 'writeFileAtomic', '--limit', '10'],
-        { cwd: tmpDir },
+        { cwd: currentDir() },
       );
       expect(stdout).toContain('src/fileOps.js');
     } finally {
-      await fs.rm(path.join(tmpDir, 'shared'), { recursive: true, force: true });
+      await fs.rm(path.join(currentDir(), 'shared'), { recursive: true, force: true });
     }
   });
 
-  it('ships specs-root test handling in the installed index mirror', async () => {
+  itc('ships specs-root test handling in the installed index mirror', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src', 'pages'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'specs', 'pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'specs', 'pages'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'pages', 'LoginFlow.js'),
+      path.join(currentDir(), 'src', 'pages', 'LoginFlow.js'),
       `export function LoginFlow() { return true; }\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'specs', 'pages', 'LoginFlow.js'),
+      path.join(currentDir(), 'specs', 'pages', 'LoginFlow.js'),
       `import { LoginFlow } from '../../src/pages/LoginFlow.js';\ntest('LoginFlow', () => expect(LoginFlow()).toBe(true));\n`,
       'utf8',
     );
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const testsMap = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'tests-map.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.cache', 'index', 'tests-map.json'), 'utf8'),
     );
     expect(testsMap.items.find((item) => item.sourceFile === 'src/pages/LoginFlow.js')?.tests ?? []).toEqual([
       'specs/pages/LoginFlow.js',
@@ -369,7 +371,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
     const { stdout: featureStdout } = await execFileAsync(
       'node',
       ['.claude/ukit/index/query-index.mjs', 'LoginFlow page', '--limit', '10'],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(featureStdout).toContain('src/pages/LoginFlow.js');
     expect(featureStdout).not.toMatch(/\n\d+\.\s+specs\/pages\/LoginFlow\.js\b/);
@@ -377,31 +379,31 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
     const { stdout: testStdout } = await execFileAsync(
       'node',
       ['.claude/ukit/index/query-index.mjs', 'LoginFlow spec', '--limit', '10'],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(testStdout).toContain('specs/pages/LoginFlow.js');
   });
 
-  it('ships root test-lane handling in the installed index mirror', async () => {
+  itc('ships root test-lane handling in the installed index mirror', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src', 'pages'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'test', 'pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'test', 'pages'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'pages', 'LoginFlow.js'),
+      path.join(currentDir(), 'src', 'pages', 'LoginFlow.js'),
       `export function LoginFlow() { return true; }\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'test', 'pages', 'LoginFlow.js'),
+      path.join(currentDir(), 'test', 'pages', 'LoginFlow.js'),
       `import { LoginFlow } from '../../src/pages/LoginFlow.js';\ntest('LoginFlow', () => expect(LoginFlow()).toBe(true));\n`,
       'utf8',
     );
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const testsMap = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'tests-map.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.cache', 'index', 'tests-map.json'), 'utf8'),
     );
     expect(testsMap.items.find((item) => item.sourceFile === 'src/pages/LoginFlow.js')?.tests ?? []).toEqual([
       'test/pages/LoginFlow.js',
@@ -410,7 +412,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
     const { stdout: featureStdout } = await execFileAsync(
       'node',
       ['.claude/ukit/index/query-index.mjs', 'LoginFlow page', '--limit', '10'],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(featureStdout).toContain('src/pages/LoginFlow.js');
     expect(featureStdout).not.toMatch(/\n\d+\.\s+test\/pages\/LoginFlow\.js\b/);
@@ -418,15 +420,15 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
     const { stdout: testStdout } = await execFileAsync(
       'node',
       ['.claude/ukit/index/query-index.mjs', 'LoginFlow test', '--limit', '10'],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(testStdout).toContain('test/pages/LoginFlow.js');
   });
 
-  it('tolerates corrupt installed query artifacts without crashing the shipped query-index helper', async () => {
-    await fs.mkdir(path.join(tmpDir, 'src', 'core'), { recursive: true });
+  itc('tolerates corrupt installed query artifacts without crashing the shipped query-index helper', async () => {
+    await fs.mkdir(path.join(currentDir(), 'src', 'core'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'core', 'fileOps.js'),
+      path.join(currentDir(), 'src', 'core', 'fileOps.js'),
       `export function writeFileAtomic() { return true; }\n`,
       'utf8',
     );
@@ -437,21 +439,21 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       dryRun: false,
     });
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
-    await fs.writeFile(path.join(tmpDir, '.cache', 'index', 'files.json'), '{not-json', 'utf8');
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
+    await fs.writeFile(path.join(currentDir(), '.cache', 'index', 'files.json'), '{not-json', 'utf8');
 
     const { stdout } = await execFileAsync(
       'node',
       ['.claude/ukit/index/query-index.mjs', 'writeFileAtomic'],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
 
     expect(stdout).toContain('[ukit:index:query] no matches');
   });
 
-  it('auto-routes installed webapp-testing, debugging-toolkit, and research skills from natural prompt + target signals', async () => {
+  itc('auto-routes installed webapp-testing, debugging-toolkit, and research skills from natural prompt + target signals', async () => {
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'research-demo',
         packageManager: 'yarn@1.22.22',
@@ -461,21 +463,21 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       }, null, 2),
       'utf8',
     );
-    await fs.mkdir(path.join(tmpDir, 'e2e'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'src', 'core'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'e2e'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'core'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'components'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'e2e', 'checkout.spec.ts'),
+      path.join(currentDir(), 'e2e', 'checkout.spec.ts'),
       `test('checkout', async () => {});\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'core', 'session.js'),
+      path.join(currentDir(), 'src', 'core', 'session.js'),
       `export function createSession() { return true; }\n`,
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'components', 'App.jsx'),
+      path.join(currentDir(), 'src', 'components', 'App.jsx'),
       `export function App() { return null; }\n`,
       'utf8',
     );
@@ -486,7 +488,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       dryRun: false,
     });
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const { stdout: webappStdout } = await execFileAsync(
       'node',
@@ -498,7 +500,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(webappStdout).toContain('webapp-testing');
 
@@ -512,7 +514,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(rootCauseStdout).toContain('debugging-toolkit');
 
@@ -526,14 +528,14 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(researchStdout).toContain('research');
   });
 
-  it('auto-routes installed sql optimization, uiux design, and static canvas design skills from explicit prompts', async () => {
+  itc('auto-routes installed sql optimization, uiux design, and static canvas design skills from explicit prompts', async () => {
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'design-sql-demo',
         packageManager: 'yarn@1.22.22',
@@ -544,15 +546,15 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       }, null, 2),
       'utf8',
     );
-    await fs.mkdir(path.join(tmpDir, 'SQL', 'reporting'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'src', 'pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'SQL', 'reporting'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src', 'pages'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'SQL', 'reporting', 'slow_orders.sql'),
+      path.join(currentDir(), 'SQL', 'reporting', 'slow_orders.sql'),
       'select * from orders;\n',
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'src', 'pages', 'LandingPage.jsx'),
+      path.join(currentDir(), 'src', 'pages', 'LandingPage.jsx'),
       `export function LandingPage() { return null; }\n`,
       'utf8',
     );
@@ -563,7 +565,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       dryRun: false,
     });
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const { stdout: sqlStdout } = await execFileAsync(
       'node',
@@ -575,7 +577,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(sqlStdout).toContain('sql-optimization-patterns');
     expect(sqlStdout).toContain('postgres');
@@ -590,7 +592,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(frontendStdout).toContain('uiux');
     expect(frontendStdout).toContain('frontend');
@@ -603,35 +605,35 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(canvasStdout).toContain('canvas-design');
   });
 
-  it('auto-routes installed executing-plans, file-organizer, pdf, and pptx from explicit task prompts', async () => {
+  itc('auto-routes installed executing-plans, file-organizer, pdf, and pptx from explicit task prompts', async () => {
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'ops-docs-demo',
         packageManager: 'yarn@1.22.22',
       }, null, 2),
       'utf8',
     );
-    await fs.mkdir(path.join(tmpDir, 'plans'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'incoming'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'slides'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'plans'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'incoming'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'slides'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'plans', 'checkout-rollout.md'),
+      path.join(currentDir(), 'plans', 'checkout-rollout.md'),
       '# Checkout rollout plan\n',
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'incoming', 'application.pdf'),
+      path.join(currentDir(), 'incoming', 'application.pdf'),
       'fake pdf bytes\n',
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'slides', 'quarterly-review.pptx'),
+      path.join(currentDir(), 'slides', 'quarterly-review.pptx'),
       'fake pptx bytes\n',
       'utf8',
     );
@@ -642,7 +644,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       dryRun: false,
     });
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const { stdout: plansStdout } = await execFileAsync(
       'node',
@@ -654,12 +656,12 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(plansStdout).toContain('executing-plans');
     expect(plansStdout).toContain('delegate: subagent-driven-development');
     const plansState = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
     expect(plansState.routeSummary.delegateHint).toBe('subagent-driven-development');
 
@@ -671,7 +673,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(organizerStdout).toContain('file-organizer');
 
@@ -685,13 +687,13 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(pdfStdout).toContain('pdf');
     expect(pdfStdout).not.toContain('next: read-skill-instructions');
     expect(pdfStdout).not.toContain('helper: resolve-context.mjs');
     const pdfState = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
     expect(pdfState.routeSummary.nextActionType).toBe('read-skill-instructions');
     expect(pdfState.routeSummary.helperHint).toBeNull();
@@ -707,29 +709,29 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(pptxStdout).toContain('pptx');
   });
 
-  it('auto-routes installed pdf-processing-pro and sharing-skills from explicit specialist prompts', async () => {
+  itc('auto-routes installed pdf-processing-pro and sharing-skills from explicit specialist prompts', async () => {
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'specialist-demo',
         packageManager: 'yarn@1.22.22',
       }, null, 2),
       'utf8',
     );
-    await fs.mkdir(path.join(tmpDir, 'incoming'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, '.claude', 'skills', 'my-skill'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'incoming'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), '.claude', 'skills', 'my-skill'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'incoming', 'scanned-invoices.pdf'),
+      path.join(currentDir(), 'incoming', 'scanned-invoices.pdf'),
       'fake scanned pdf bytes\n',
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, '.claude', 'skills', 'my-skill', 'SKILL.md'),
+      path.join(currentDir(), '.claude', 'skills', 'my-skill', 'SKILL.md'),
       '# My skill\n',
       'utf8',
     );
@@ -740,7 +742,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       dryRun: false,
     });
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const { stdout: pdfProStdout } = await execFileAsync(
       'node',
@@ -752,14 +754,14 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(pdfProStdout).toContain('pdf-processing-pro');
     expect(pdfProStdout).toContain('pdf');
     expect(pdfProStdout).not.toContain('next: read-skill-instructions');
     expect(pdfProStdout).not.toContain('helper: resolve-context.mjs');
     const pdfProState = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
     expect(pdfProState.routeSummary.nextActionType).toBe('read-skill-instructions');
     expect(pdfProState).not.toHaveProperty('helpers');
@@ -774,23 +776,23 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     expect(sharingStdout).toContain('sharing-skills');
   });
 
-  it('routes standalone specialist prompts without forcing index build or helper-cache writes', async () => {
+  itc('routes standalone specialist prompts without forcing index build or helper-cache writes', async () => {
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'standalone-specialist-demo',
         packageManager: 'yarn@1.22.22',
       }, null, 2),
       'utf8',
     );
-    await fs.mkdir(path.join(tmpDir, 'incoming'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'incoming'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'incoming', 'application.pdf'),
+      path.join(currentDir(), 'incoming', 'application.pdf'),
       'fake pdf bytes\n',
       'utf8',
     );
@@ -801,9 +803,9 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       dryRun: false,
     });
 
-    expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.cache', 'index', 'files.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
 
     const { stdout } = await execFileAsync(
       'node',
@@ -815,20 +817,20 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
 
     expect(stdout).toContain('pdf');
     expect(stdout).not.toContain('next: read-skill-instructions');
     expect(stdout).not.toContain('helper: resolve-context.mjs');
-    expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.cache', 'index', 'files.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
   });
 
-  it('does not auto-route installed pdf skill for debug prompts that only mention a PDF-only parameter error', async () => {
+  itc('does not auto-route installed pdf skill for debug prompts that only mention a PDF-only parameter error', async () => {
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'pdf-debug-routing-demo',
         packageManager: 'yarn@1.22.22',
@@ -842,7 +844,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       dryRun: false,
     });
 
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: currentDir() });
 
     const { stdout } = await execFileAsync(
       'node',
@@ -852,19 +854,19 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
 
     expect(stdout).toContain('debugging-toolkit');
     const routeState = JSON.parse(
-      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+      await fs.readFile(path.join(currentDir(), '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
     expect(routeState.activeSkills.map((item) => item.id)).toEqual(['debugging-toolkit']);
   });
 
-  it('routes docker compose specialist prompts without forcing index build or helper-cache writes', async () => {
+  itc('routes docker compose specialist prompts without forcing index build or helper-cache writes', async () => {
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'docker-compose-specialist-demo',
         packageManager: 'yarn@1.22.22',
@@ -872,7 +874,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'compose.yaml'),
+      path.join(currentDir(), 'compose.yaml'),
       'services:\n  web:\n    build: .\n',
       'utf8',
     );
@@ -883,9 +885,9 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       dryRun: false,
     });
 
-    expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.cache', 'index', 'files.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
 
     const { stdout } = await execFileAsync(
       'node',
@@ -897,24 +899,24 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
 
     expect(stdout).toContain('docker-packaging');
     expect(stdout).not.toContain('next: read-skill-instructions');
     expect(stdout).not.toContain('helper: resolve-context.mjs');
-    expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.cache', 'index', 'files.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(currentDir(), '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
   });
 
-  it('reuses the same routed snapshot on repeated route-task calls without recomputing indexed context', async () => {
+  itc('reuses the same routed snapshot on repeated route-task calls without recomputing indexed context', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'tests/pages'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'demo-project',
         packageManager: 'yarn@1.22.22',
@@ -926,12 +928,12 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       }, null, 2),
       'utf8',
     );
-    await fs.writeFile(path.join(tmpDir, 'src/pages/AdminHome.js'), `export function AdminHome() { return true; }\n`, 'utf8');
-    await fs.writeFile(path.join(tmpDir, 'tests/pages/AdminHome.test.js'), `test('AdminHome', () => expect(true).toBe(true));\n`, 'utf8');
+    await fs.writeFile(path.join(currentDir(), 'src/pages/AdminHome.js'), `export function AdminHome() { return true; }\n`, 'utf8');
+    await fs.writeFile(path.join(currentDir(), 'tests/pages/AdminHome.test.js'), `test('AdminHome', () => expect(true).toBe(true));\n`, 'utf8');
 
-    const resolveCountPath = path.join(tmpDir, 'resolve-count.txt');
+    const resolveCountPath = path.join(currentDir(), 'resolve-count.txt');
     await fs.writeFile(
-      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      path.join(currentDir(), '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
       `
 import fs from 'node:fs/promises';
 
@@ -978,7 +980,7 @@ export async function getIndexArtifactGeneratedAt() {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
     await execFileAsync(
       'node',
@@ -990,19 +992,19 @@ export async function getIndexArtifactGeneratedAt() {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
 
     expect(await fs.readFile(resolveCountPath, 'utf8')).toBe('1');
   });
 
-  it('does not rewrite route-cache on an immediate same-request route-task reuse', async () => {
+  itc('does not rewrite route-cache on an immediate same-request route-task reuse', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'tests/pages'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'demo-project',
         packageManager: 'yarn@1.22.22',
@@ -1014,13 +1016,13 @@ export async function getIndexArtifactGeneratedAt() {
       }, null, 2),
       'utf8',
     );
-    await fs.writeFile(path.join(tmpDir, 'src/pages/AdminHome.js'), `export function AdminHome() { return true; }\n`, 'utf8');
-    await fs.writeFile(path.join(tmpDir, 'tests/pages/AdminHome.test.js'), `test('AdminHome', () => expect(true).toBe(true));\n`, 'utf8');
+    await fs.writeFile(path.join(currentDir(), 'src/pages/AdminHome.js'), `export function AdminHome() { return true; }\n`, 'utf8');
+    await fs.writeFile(path.join(currentDir(), 'tests/pages/AdminHome.test.js'), `test('AdminHome', () => expect(true).toBe(true));\n`, 'utf8');
 
-    const writeCountPath = path.join(tmpDir, 'route-cache-write-count.txt');
+    const writeCountPath = path.join(currentDir(), 'route-cache-write-count.txt');
     await fs.writeFile(writeCountPath, '0', 'utf8');
 
-    const preloadPath = path.join(tmpDir, 'count-route-cache-write.cjs');
+    const preloadPath = path.join(currentDir(), 'count-route-cache-write.cjs');
     await fs.writeFile(
       preloadPath,
       `
@@ -1049,7 +1051,7 @@ syncBuiltinESMExports();
     );
 
     await fs.writeFile(
-      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      path.join(currentDir(), '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
       `
 export async function resolveContext({ targetFile, taskType }) {
   return {
@@ -1089,19 +1091,19 @@ export async function getIndexArtifactGeneratedAt() {
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ` : ''}--require=${preloadPath}`,
     };
 
-    await execFileAsync('node', routeArgs, { cwd: tmpDir, env });
-    await execFileAsync('node', routeArgs, { cwd: tmpDir, env });
+    await execFileAsync('node', routeArgs, { cwd: currentDir(), env });
+    await execFileAsync('node', routeArgs, { cwd: currentDir(), env });
 
     expect(await fs.readFile(writeCountPath, 'utf8')).toBe('1');
   });
 
-  it('reuses route policy while persisting a fresh task identity on an identical new request', async () => {
+  itc('reuses route policy while persisting a fresh task identity on an identical new request', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'tests/pages'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'demo-project',
         packageManager: 'yarn@1.22.22',
@@ -1113,13 +1115,13 @@ export async function getIndexArtifactGeneratedAt() {
       }, null, 2),
       'utf8',
     );
-    await fs.writeFile(path.join(tmpDir, 'src/pages/AdminHome.js'), `export function AdminHome() { return true; }\n`, 'utf8');
-    await fs.writeFile(path.join(tmpDir, 'tests/pages/AdminHome.test.js'), `test('AdminHome', () => expect(true).toBe(true));\n`, 'utf8');
+    await fs.writeFile(path.join(currentDir(), 'src/pages/AdminHome.js'), `export function AdminHome() { return true; }\n`, 'utf8');
+    await fs.writeFile(path.join(currentDir(), 'tests/pages/AdminHome.test.js'), `test('AdminHome', () => expect(true).toBe(true));\n`, 'utf8');
 
-    const writeCountPath = path.join(tmpDir, 'shared-state-write-count.txt');
+    const writeCountPath = path.join(currentDir(), 'shared-state-write-count.txt');
     await fs.writeFile(writeCountPath, '0', 'utf8');
 
-    const preloadPath = path.join(tmpDir, 'count-shared-state-write.cjs');
+    const preloadPath = path.join(currentDir(), 'count-shared-state-write.cjs');
     await fs.writeFile(
       preloadPath,
       `
@@ -1163,7 +1165,7 @@ syncBuiltinESMExports();
     );
 
     await fs.writeFile(
-      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      path.join(currentDir(), '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
       `
 export async function resolveContext({ targetFile, taskType }) {
   return {
@@ -1202,23 +1204,23 @@ export async function getIndexArtifactGeneratedAt() {
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ` : ''}--require=${preloadPath}`,
     };
 
-    await execFileAsync('node', routeArgs, { cwd: tmpDir, env });
-    const first = JSON.parse(await fs.readFile(path.join(tmpDir, '.claude/ukit/skill-router-state.json'), 'utf8'));
-    await execFileAsync('node', routeArgs, { cwd: tmpDir, env });
-    const second = JSON.parse(await fs.readFile(path.join(tmpDir, '.claude/ukit/skill-router-state.json'), 'utf8'));
+    await execFileAsync('node', routeArgs, { cwd: currentDir(), env });
+    const first = JSON.parse(await fs.readFile(path.join(currentDir(), '.claude/ukit/skill-router-state.json'), 'utf8'));
+    await execFileAsync('node', routeArgs, { cwd: currentDir(), env });
+    const second = JSON.parse(await fs.readFile(path.join(currentDir(), '.claude/ukit/skill-router-state.json'), 'utf8'));
 
     expect(await fs.readFile(writeCountPath, 'utf8')).toBe('2');
     expect(second.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(second.routeSummary).toEqual(first.routeSummary);
   });
 
-  it('seeds resolve-context and verify-context helper caches from a fresh route-task computation', async () => {
+  itc('seeds resolve-context and verify-context helper caches from a fresh route-task computation', async () => {
     await installOnce();
 
-    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(currentDir(), 'tests/pages'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'package.json'),
+      path.join(currentDir(), 'package.json'),
       JSON.stringify({
         name: 'demo-project',
         packageManager: 'yarn@1.22.22',
@@ -1229,12 +1231,12 @@ export async function getIndexArtifactGeneratedAt() {
       }, null, 2),
       'utf8',
     );
-    await fs.writeFile(path.join(tmpDir, 'src/pages/AdminHome.js'), `export function AdminHome() { return true; }\n`, 'utf8');
-    await fs.writeFile(path.join(tmpDir, 'tests/pages/AdminHome.test.js'), `test('AdminHome', () => expect(true).toBe(true));\n`, 'utf8');
+    await fs.writeFile(path.join(currentDir(), 'src/pages/AdminHome.js'), `export function AdminHome() { return true; }\n`, 'utf8');
+    await fs.writeFile(path.join(currentDir(), 'tests/pages/AdminHome.test.js'), `test('AdminHome', () => expect(true).toBe(true));\n`, 'utf8');
 
-    const resolveCountPath = path.join(tmpDir, 'route-seeded-helper-count.txt');
+    const resolveCountPath = path.join(currentDir(), 'route-seeded-helper-count.txt');
     await fs.writeFile(
-      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      path.join(currentDir(), '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
       `
 import fs from 'node:fs/promises';
 
@@ -1289,7 +1291,7 @@ export async function getIndexArtifactGeneratedAt() {
         '--adapter',
         'codex',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
 
     await execFileAsync(
@@ -1302,7 +1304,7 @@ export async function getIndexArtifactGeneratedAt() {
         '--type',
         'simple',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
 
     await execFileAsync(
@@ -1315,7 +1317,7 @@ export async function getIndexArtifactGeneratedAt() {
         '--type',
         'simple',
       ],
-      { cwd: tmpDir },
+      { cwd: currentDir() },
     );
 
     expect(await fs.readFile(resolveCountPath, 'utf8')).toBe('1');
