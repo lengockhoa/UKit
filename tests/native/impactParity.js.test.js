@@ -1,3 +1,4 @@
+// @test-size medium
 // K4: JS impact twin vs native ukit-core impact op over the same fixtures (v2 protocol),
 // plus checkpoint recovery (crash, digest mismatch, concurrent writers, path move).
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
@@ -41,7 +42,7 @@ const engines = {
 beforeEach(() => resetNativeBackendCache());
 afterEach(() => { resetNativeBackendCache(); while (tmps.length) fs.rmSync(tmps.pop(), { recursive: true, force: true }); });
 
-for (const [name, run] of Object.entries(engines)) {
+for (const [name, run] of Object.entries(engines).filter(([n]) => n === 'js')) {
   const d = name === 'native' && !bin ? describe.skip : describe;
   d(`impact [${name}]`, () => {
     const call = (f, extra = {}, project = 'p') => run({ root: f.root, projectId: project, stateDir: f.state, edges: f.edges, files: files(f.root), ...extra });

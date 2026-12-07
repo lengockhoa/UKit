@@ -20,6 +20,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, adapterManifest } from './test-batches-adapters.mjs';
+import { declaredSize } from './test-speed-audit.mjs';
 import * as uve from './uve.mjs';
 import { DEFAULT_RECYCLE, shouldRecycle } from './uve-worker-hygiene.mjs';
 
@@ -150,13 +151,26 @@ export function chooseFramework(root, explicit) {
 
 // ---------------------------------------------------------------- inventory / classification / planning
 
-// Category from path conventions only (cheap, deterministic). Projects override with config.categories:
-// { "app-heavy": ["tests/api/"], "e2e": ["tests/browser/"] } — prefix matches win over the heuristic.
-export function classifyFile(file, config = {}) {
+// Declared size (`// @test-size small|medium|large`, same header test-speed-audit.mjs reads) -> category. One size
+// system: small=unit, medium=integration, large=app-heavy (a path that says e2e stays e2e). Numbers live in
+// BUDGETS / TIME_BUDGETS_MS (mirrored by the SKILL.md "Sizes and budgets" table).
+export const SIZE_CATEGORY = Object.freeze({ small: 'unit', medium: 'integration', large: 'app-heavy' });
+
+// Precedence: config.categories prefix > declared @test-size header (pass the file text) > path heuristic.
+// Projects override with config.categories: { "app-heavy": ["tests/api/"], "e2e": ["tests/browser/"] }.
+export function classifyFile(file, config = {}, text = null) {
   const f = toPosix(file).toLowerCase();
   for (const [cat, prefixes] of Object.entries(config.categories ?? {})) {
     if ((prefixes ?? []).some((p) => f.startsWith(toPosix(p).toLowerCase()))) return cat;
   }
+  const size = text == null ? null : declaredSize(text);
+  const pathCat = pathCategory(f);
+  if (size === 'large') return pathCat === 'e2e' ? 'e2e' : 'app-heavy';
+  if (size) return SIZE_CATEGORY[size];
+  return pathCat;
+}
+
+function pathCategory(f) {
   if (/(^|\/)(e2e|playwright|cypress|browser)(\/|[._-])/.test(f)) return 'e2e';
   if (/(^|\/)(api|routes?|endpoints?|apps?|server|views)(\/|[._-])/.test(f)) return 'app-heavy';
   if (/(^|\/)(integration|it)(\/|[._-])/.test(f)) return 'integration';
@@ -930,9 +944,14 @@ export function pythonFixtures(text) {
   return out;
 }
 
+// Blank the body of plain template literals (no `${}` interpolation), keeping newlines so line numbers stay valid.
+export function maskTemplateLiterals(text) {
+  return text.replace(/`(?:[^`\\$]|\\[\s\S]|\$(?!\{))*`/g, (m) => `\`${m.slice(1, -1).replace(/[^\n]/g, ' ')}\``);
+}
+
 export function auditFileText(file, text, { cases = null, budgets = BUDGETS, config = {} } = {}) {
   const lang = /\.py$/.test(file) ? 'py' : 'js';
-  const category = classifyFile(file, config);
+  const category = classifyFile(file, config, text);
   const findings = [];
   const add = (code, line, message) => findings.push({ file, line, code, message });
   const count = cases ?? estimateCases(text, lang);
@@ -957,10 +976,13 @@ export function auditFileText(file, text, { cases = null, budgets = BUDGETS, con
       const m = bigWait.exec(l); const ms = m ? Number((m[1] ?? m[2]).replace(/_/g, '')) : 0;
       if (ms > 200) add('real-sleep', i + 1, `real wait of ${ms} ms — use fake timers or a condition/event-based wait (poll a predicate, await the event)`);
     });
-    const hook = /\bbeforeEach\s*\(([\s\S]*?)\n\}\);/.exec(text);
-    if (hook && /runInstallPipeline|['"`]install['"`]\s*[,\]]|cpSync\([^)]*template_project|fs\.cp\([^)]*template_project/.test(hook[1])) add('per-test-install', text.slice(0, hook.index).split('\n').length, 'beforeEach runs an install / template copy for every test — hoist to beforeAll and clone a prepared snapshot per test');
-    const loopSpawn = /\b(?:for|while)\s*\([^\n]*\)\s*\{[^{}]*\b(?:execFileSync|spawnSync|execSync)\s*\(/.exec(text);
-    if (loopSpawn) add('spawn-in-loop', text.slice(0, loopSpawn.index).split('\n').length, 'process spawn inside a loop — run the bulk in-process and keep a small sampled spawn subset, or use test.each');
+    // Source held in a template literal (fixture text fed to a scanner, preload scripts) never runs as part of the file:
+    // mask it for the structural checks below so only executed code is judged. Line numbers are preserved.
+    const code = maskTemplateLiterals(text);
+    const hook = /\bbeforeEach\s*\(([\s\S]*?)\n\}\);/.exec(code);
+    if (hook && /runInstallPipeline|['"`]install['"`]\s*[,\]]|cpSync\([^)]*template_project|fs\.cp\([^)]*template_project/.test(hook[1])) add('per-test-install', code.slice(0, hook.index).split('\n').length, 'beforeEach runs an install / template copy for every test — hoist to beforeAll and clone a prepared snapshot per test');
+    const loopSpawn = /\b(?:for|while)\s*\([^\n]*\)\s*\{[^{}]*\b(?:execFileSync|spawnSync|execSync)\s*\(/.exec(code);
+    if (loopSpawn) add('spawn-in-loop', code.slice(0, loopSpawn.index).split('\n').length, 'process spawn inside a loop — run the bulk in-process and keep a small sampled spawn subset, or use test.each');
   }
   text.split('\n').forEach((l, i) => {
     if (REAL_PATH_RE.test(l)) add('real-path', i + 1, 'hardcoded absolute user path in a test — use a temp dir (tmp_path / mkdtemp) wired through app config');

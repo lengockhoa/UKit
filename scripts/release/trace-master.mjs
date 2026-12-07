@@ -110,7 +110,7 @@ export function makeResolver(root) {
     const kind = ref.slice(0, i); const rest = ref.slice(i + 1);
     if (kind === 'commit') {
       if (!/^[0-9a-f]{7,40}$/.test(rest)) return { ok: false, reason: 'malformed sha' };
-      try { execFileSync('git', ['cat-file', '-e', `${rest}^{commit}`], { cwd: root, stdio: 'ignore' }); return { ok: true, strong: true }; } catch { return { ok: false, reason: 'commit not in git' }; }
+      try { execFileSync('git', ['cat-file', '-e', `${rest}^{commit}`], { cwd: root, stdio: 'ignore', timeout: 15000 }); return { ok: true, strong: true }; } catch { return { ok: false, reason: 'commit not in git' }; }
     }
     if (kind === 'test') {
       const [p, ...n] = rest.split('#'); const name = n.join('#');

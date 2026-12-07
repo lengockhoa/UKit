@@ -1,3 +1,4 @@
+// @test-size medium
 // Req 667: verify lock ownership before reclaiming. Dead same-host owner => immediate reclaim; everything else => age timeout.
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';

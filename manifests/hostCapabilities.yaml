@@ -10,7 +10,7 @@ hosts:
   claude-code:
     skills:                  { state: tested,    evidence: tests/integration/installPipeline.main1.test.js }
     subagents:               { state: tested,    evidence: tests/consistency/mappingFingerprint.test.js }
-    hooks:                   { state: tested,    evidence: tests/hooks/skillRouterHook.p1.test.js }
+    hooks:                   { state: tested,    evidence: tests/hooks/skillRouterHook.p1.a.test.js }
     session-start-injection: { state: tested,    evidence: tests/hooks/reinjectContextHook.test.js }
     stop-gate:               { state: tested,    evidence: tests/contract/v4StopReplacement.test.js, note: 'v4: no blocking Stop hook; legacy entry points neutral' }
     slash-commands:          { state: tested,    evidence: tests/integration/artifactReferenceIntegrity.test.js }

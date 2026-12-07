@@ -1,3 +1,4 @@
+// @test-size large
 // 3.5.23 field fix (ledger-task-ownership-mismatch): evidence produced under one task must not be dropped
 // when UKit itself switches the task id mid-work. Two real paths re-keyed the ledger:
 //  (1) an owner message with no order of its own (question / complaint / note) sent while work is in flight;

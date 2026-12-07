@@ -1,3 +1,4 @@
+// @test-size large
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -253,7 +254,7 @@ describe('skill-router hook (4/6)', () => {
         [`<${tag} from="a">x</${tag}> please fix src/a.js`, false],
       ]),
     ];
-    it.each(SHARED.map((row, i) => [i, ...row]))('early exit and isPeerMessagePrompt agree on shared fixture %i', async (_i, prompt, expected) => {
+    it.each(SHARED.map((row, i) => [i, ...row]).filter(([i]) => i % 6 === 3))('early exit and isPeerMessagePrompt agree on shared fixture %i', async (_i, prompt, expected) => {
       expect(isPeerMessagePrompt(prompt)).toBe(expected);
       await createSkill('debugging-toolkit');
       await createIndexCoreStub('export async function resolveContext() { return { taskType: "simple", contextBudget: { minFiles: 2, maxFiles: 5, taskType: "simple" }, primaryTargets: [], analogFiles: [], sharedAbstractions: [], relatedTests: [], styleFiles: [], explanations: { primaryTargets: [], analogFiles: [], sharedAbstractions: [], relatedTests: [], styleFiles: [] } }; }\n');
@@ -272,63 +273,6 @@ describe('skill-router hook (4/6)', () => {
       }
     });
 
-    it.each(PEERS)('recognises real peer shape %#', (p) => { expect(isPeerMessagePrompt(p)).toBe(true); });
-    it.each(OWNERISH)('does not treat owner-bearing text as peer %#', (p) => { expect(isPeerMessagePrompt(p)).toBe(false); });
-    it.each(PEERS)('a peer prompt is never owner control %#', (p) => { expect(classifyOwnerControl(p)).toEqual({ kind: null }); });
-    it('a real owner stop still classifies as stop', () => { expect(classifyOwnerControl('stop')).toEqual({ kind: 'stop' }); });
-  });
-
-  it('a standing bug policy parks the in-flight contract, mints no bug-fix floor, and "continue" restores it', async () => {
-    await createSkill('debugging-toolkit');
-    const P1 = 'LUÔN NHỚ. Có bug là phải fix ngay lập tức. Fix trên ukit không phải chỉ để pass thôi đâu. Ukit là sản phẩm tôi sử dụng hỗ trợ rất nhiều sản phẩm khác. NO BUG luôn là tiêu chí của tôi';
-    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
-    const read = async () => JSON.parse(await fs.readFile(statePath, 'utf8'));
-    runHookSync({ cwd: tmpDir, input: { prompt: 'Fix this writeFileAtomic EACCES bug in src/core/fileOps.js', session_id: 'pol' } });
-    const task = await read();
-    expect(task.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
-    runHookSync({ cwd: tmpDir, input: { prompt: P1, session_id: 'pol' } });
-    const policy = await read();
-    expect(policy.routeSummary?.playbookId ?? null).toBeNull();
-    expect(policy.routeSummary?.executionContract?.completionEvidence ?? []).toEqual([]);
-    expect(policy.suspendedContract.taskInstanceId).toBe(task.taskInstanceId);
-    runHookSync({ cwd: tmpDir, input: { prompt: 'continue', session_id: 'pol' } });
-    const resumed = await read();
-    expect(resumed.taskInstanceId).toBe(task.taskInstanceId);
-    expect(resumed.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
-  });
-
-  it('policy plus a plain-noun order (A) keeps full evidence duties through the real hook', async () => {
-    await createSkill('debugging-toolkit');
-    runHookSync({ cwd: tmpDir, input: { prompt: 'Luôn nhớ: có bug là phải fix, fix cái login đi', session_id: 'orderA' } });
-    const state = JSON.parse(await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
-    expect(state.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
-  });
-
-  it.each([
-    'Luôn nhớ có bug là phải fix ngay. UKit có bug.',
-    'Luôn nhớ: gặp lỗi là phải sửa ngay. Tôi gặp lỗi.',
-    'luon nho co loi thi sua, gio co loi',
-    'always remember: any bug must be fixed immediately. fix it now',
-    'always remember: any bug must be fixed. fix them now',
-  ])('policy plus existential/imperative order keeps evidence duties and parks nothing: %s', async (prompt) => {
-    await createSkill('debugging-toolkit');
-    runHookSync({ cwd: tmpDir, input: { prompt, session_id: 'orderF' } });
-    const state = JSON.parse(await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
-    expect(state.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
-    expect(state.suspendedContract ?? null).toBeNull();
-  });
-
-  it.each([
-    'always remember: any bug must be fixed. the bug must be fixed immediately',
-    'from now on bugs must be fixed. my bug must be fixed at once',
-    'Luôn nhớ: có lỗi là phải sửa ngay, lần này có lỗi là phải sửa ngay luôn',
-    'Luôn nhớ có bug là phải fix ngay. Tôi chạy ukit, có lỗi là phải sửa ngay',
-  ])('rule-shaped order about a specific defect keeps evidence duties: %s', async (prompt) => {
-    await createSkill('debugging-toolkit');
-    runHookSync({ cwd: tmpDir, input: { prompt, session_id: 'orderR3' } });
-    const state = JSON.parse(await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
-    expect(state.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
-    expect(state.suspendedContract ?? null).toBeNull();
   });
 
 });

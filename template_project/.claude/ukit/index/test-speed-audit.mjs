@@ -121,7 +121,7 @@ export function scanSource(rel, src, lang) {
   const violations = sizeViolations(size, counts, flags);
   if (violations.length) flags.push('size-violation');
   const { declared, eachBlocks } = countCases(src, lang);
-  const category = categorize(rel, s, lang); const budget = BUDGETS[category];
+  const category = size ? ({ small: 'unit', medium: 'integration', large: categorize(rel, s, lang) === 'e2e' ? 'e2e' : 'app-heavy' })[size] : categorize(rel, s, lang); const budget = BUDGETS[category]; // declared size wins (same map as test-batches.mjs SIZE_CATEGORY)
   if (declared > budget) flags.push('oversized');
   if (declared === 0) flags.push('no-cases'); // script-style file: runs at import/collection, asserts nothing the runner counts
   return { lang, category, budget, size, sizeViolations: violations, cases: declared, eachBlocks, lines: src.split('\n').length, counts, flags };

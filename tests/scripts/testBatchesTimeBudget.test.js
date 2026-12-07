@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { auditFileText, timeFindings, updateHistory, TIME_BUDGETS_MS } from '../../template_project/.claude/ukit/index/test-batches.mjs';
+import { auditFileText, classifyFile, maskTemplateLiterals, timeFindings, updateHistory, TIME_BUDGETS_MS } from '../../template_project/.claude/ukit/index/test-batches.mjs';
 
 // Fixture snippets are assembled at runtime so this file does not itself match the audit rules.
 const j = (...p) => p.join('');
@@ -48,5 +48,35 @@ describe('audit: per-file wall-time ratchet', () => {
     for (let i = 0; i < 10; i += 1) h = updateHistory(h, [{ complete: true, files: ['a.test.js'], fileMs: { 'a.test.js': 100 + i } }]);
     expect(h.files['a.test.js'].msRuns).toHaveLength(7);
     expect(h.files['a.test.js'].ms).toBe(109);
+  });
+});
+
+describe('audit: declared @test-size is the single size system', () => {
+  const sized = (size) => `// @test-size ${size}\n`;
+  it('maps small->unit, medium->integration, large->app-heavy; path stays the fallback', () => {
+    expect(classifyFile('tests/hooks/a.test.js', {}, sized('small'))).toBe('unit');
+    expect(classifyFile('tests/hooks/a.test.js', {}, sized('medium'))).toBe('integration');
+    expect(classifyFile('tests/hooks/a.test.js', {}, sized('large'))).toBe('app-heavy');
+    expect(classifyFile('tests/e2e/a.test.js', {}, sized('large'))).toBe('e2e');
+    expect(classifyFile('tests/hooks/a.test.js', {}, 'no header')).toBe('unit');
+    expect(classifyFile('tests/integration/a.test.js')).toBe('integration');
+    expect(classifyFile('tests/hooks/a.test.js', { categories: { e2e: ['tests/hooks/'] } }, sized('small'))).toBe('e2e');
+  });
+  it('applies the declared size to case and time budgets', () => {
+    const many = (n) => Array.from({ length: n }, (_, i) => `it('c${i}', () => {});`).join('\n');
+    expect(codes(auditFileText('tests/a.test.js', many(41)))).toContain('file-over-budget');
+    expect(codes(auditFileText('tests/a.test.js', sized('medium') + many(20)))).not.toContain('file-over-budget');
+    expect(codes(auditFileText('tests/a.test.js', sized('medium') + many(21)))).toContain('file-over-budget');
+    expect(codes(auditFileText('tests/a.test.js', sized('large') + many(11)))).toContain('file-over-budget');
+    const r = auditFileText('tests/a.test.js', sized('medium') + many(2));
+    const entry = { ms: 6000, msRuns: [6000] };
+    expect(timeFindings('tests/a.test.js', r.category, entry).map((f) => f.code)).not.toContain('file-over-time-budget');
+    expect(timeFindings('tests/a.test.js', 'unit', entry).map((f) => f.code)).toContain('file-over-time-budget');
+  });
+  it('ignores spawn/install text held in a template literal but still flags executed code', () => {
+    const fixture = j('it("a", () => scan(`for (const x of y) {\n  exec', 'FileSync(a);\n}`));\n');
+    expect(codes(auditFileText('tests/a.test.js', fixture))).not.toContain('spawn-in-loop');
+    expect(maskTemplateLiterals('a`x\ny`b').split('\n').length).toBe(2);
+    expect(codes(auditFileText('tests/a.test.js', j('for (const p of ps) {\n  exec', 'FileSync(HOOK, [p]);\n}\n')))).toContain('spawn-in-loop');
   });
 });

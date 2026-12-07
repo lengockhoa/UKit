@@ -1,3 +1,4 @@
+// @test-size large
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -6,9 +7,7 @@ import crypto from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-
 import { classifyOwnerControl, isPeerMessagePrompt } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
-
 const PROJECT_ROOT = path.resolve(process.cwd());
 const SKILL_ROUTER_HOOK = path.join(
   PROJECT_ROOT,
@@ -33,9 +32,7 @@ const ROUTE_CATALOG_TEMPLATE = path.join(
   'index',
   'route-catalog.mjs',
 );
-
 let tmpDir;
-
 function computeStructuredRouteFingerprint(state) {
   const payload = {
     skills: (state.activeSkills ?? []).map((item) => item.id),
@@ -71,7 +68,6 @@ function computeStructuredRouteFingerprint(state) {
     .digest('base64url');
   return `routefp-v3:${digest}`;
 }
-
 function runHookSync({ cwd, input, env = {} }) {
   return execFileSync(SKILL_ROUTER_HOOK, [], {
     cwd,
@@ -85,7 +81,6 @@ function runHookSync({ cwd, input, env = {} }) {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 }
-
 function runHookSyncWithTimeout({ cwd, input, timeout, env = {} }) {
   return execFileSync(SKILL_ROUTER_HOOK, [], {
     cwd,
@@ -100,13 +95,11 @@ function runHookSyncWithTimeout({ cwd, input, timeout, env = {} }) {
     timeout,
   });
 }
-
 async function createSkill(skillName) {
   const skillDir = path.join(tmpDir, '.claude', 'skills', skillName);
   await fs.mkdir(skillDir, { recursive: true });
   await fs.writeFile(path.join(skillDir, 'SKILL.md'), `# ${skillName}\n`, 'utf8');
 }
-
 async function createIndexCoreStub(contents) {
   const libDir = path.join(tmpDir, '.claude', 'ukit', 'index', 'lib');
   const indexDir = path.join(tmpDir, '.claude', 'ukit', 'index');
@@ -127,7 +120,6 @@ async function createIndexCoreStub(contents) {
     path.join(runtimeDir, 'async-lock.mjs'),
   );
 }
-
 async function seedSharedMemory({
   projectId = 'demo-project',
   projectDecision = 'Use PostgreSQL',
@@ -178,7 +170,6 @@ async function seedSharedMemory({
     'utf8',
   );
 }
-
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-skill-router-'));
   await fs.mkdir(path.join(tmpDir, '.claude', 'skills'), { recursive: true });
@@ -199,11 +190,9 @@ beforeEach(async () => {
     await fs.copyFile(path.join(path.dirname(CACHE_UTILS_TEMPLATE), '..', 'runtime', name), path.join(runtimeDir, name));
   }
 });
-
 afterEach(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });
 });
-
 describe('skill-router hook (5/6)', () => {
   // /.claude/ is gitignored: clean checkouts and worktrees have no live install
   // to compare, so the drift check applies only where one exists.
@@ -213,7 +202,6 @@ describe('skill-router hook (5/6)', () => {
   // on decisions.tsv without ever blocking route output, and feature packets
   // stay bounded (codes/counters only, never prompt text).
   const UKIT_TEMPLATE_DIR = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit');
-
   // The shared resolver imports lib/index-core + the session-history
   // extractor, which pulls runtime/ token-utils + async-lock — exactly the
   // shipped install tree. Fixtures mirror a real install wholesale rather
@@ -225,8 +213,7 @@ describe('skill-router hook (5/6)', () => {
       { recursive: true },
     );
   }
-
-  async function writeDecisionConfig(overrides = {}) {
+async function writeDecisionConfig(overrides = {}) {
     await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, '.ukit', 'storage', 'config.json'),
@@ -234,8 +221,7 @@ describe('skill-router hook (5/6)', () => {
       'utf8',
     );
   }
-
-  async function waitForDecisionsRows(predicate, deadlineMs = 15_000) {
+async function waitForDecisionsRows(predicate, deadlineMs = 15_000) {
     const tsvPath = path.join(tmpDir, '.ukit', 'storage', 'decisions.tsv');
     const started = Date.now();
     while (Date.now() - started < deadlineMs) {
@@ -251,124 +237,6 @@ describe('skill-router hook (5/6)', () => {
     }
     return null;
   }
-
-  it.each([
-    'Always remember any bug must be fixed. 修复登录页面',
-    'Always remember any bug must be fixed. Почини логин',
-    'Luôn nhớ có bug là phải fix. Từ giờ chạy ukit',
-    'Luôn nhớ có bug là phải fix. Luôn nhớ lần này là phải fix ngay',
-    'Từ giờ chạy ukit, có bug là phải fix ngay',
-    'Luôn nhớ có bug là phải fix. Từ giờ tôi chạy ukit là phải fix ngay',
-    'Luôn nhớ có bug là phải fix. Quy tắc của tôi lần này là phải fix ngay',
-    'Luôn nhớ có bug là phải fix. Đè luôn nhé',
-    'Luôn nhớ có bug là phải fix. Lắp ngay nhé',
-    'Luôn nhớ có bug là phải fix. Hoàn toàn ngay',
-    'Luon nho co bug la phai fix. Va ngay',
-    'Luon nho co bug la phai fix ngay. Nen ngay',
-  ])('closed-grammar order keeps evidence duties through the real hook: %s', async (prompt) => {
-    await createSkill('debugging-toolkit');
-    runHookSync({ cwd: tmpDir, input: { prompt, session_id: 'orderR4' } });
-    const state = JSON.parse(await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
-    expect(state.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
-    expect(state.suspendedContract ?? null).toBeNull();
-  });
-
-  it('a concrete bug order still routes with full evidence duties', async () => {
-    await createSkill('debugging-toolkit');
-    runHookSync({ cwd: tmpDir, input: { prompt: 'Luôn nhớ: có bug ở login thì fix ngay', session_id: 'real' } });
-    const state = JSON.parse(await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
-    expect(state.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
-  });
-
-  it.skipIf(!existsSync(LIVE_SKILL_ROUTER))('keeps the live and template skill-router hooks byte-identical', async () => {
-    const liveHook = LIVE_SKILL_ROUTER;
-    expect(await fs.readFile(liveHook, 'utf8')).toBe(await fs.readFile(SKILL_ROUTER_HOOK, 'utf8'));
-  });
-
-  it('does not carry a prior session route into a new session', async () => {
-    await createSkill('debugging-toolkit');
-    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
-    await fs.mkdir(path.dirname(statePath), { recursive: true });
-    await fs.writeFile(
-      statePath,
-      JSON.stringify({
-        sessionId: 'session-a',
-        requestKey: 'old-request-key',
-        source: 'skill-router',
-        routingContext: { lastExplicitUserPromptText: 'fix the old bug' },
-        routeSummary: {
-          line: 'task=local-fix',
-          executionMode: 'local-fix',
-          executionContract: { completionEvidence: ['write-evidence'] },
-        },
-      }, null, 2) + '\\n',
-      'utf8',
-    );
-
-    runHookSync({
-      cwd: tmpDir,
-      input: {
-        prompt: 'hello there',
-        session_id: 'session-b',
-      },
-    });
-
-    const state = JSON.parse(await fs.readFile(statePath, 'utf8'));
-    expect(state.sessionId).toBe('session-b');
-    expect(state).not.toHaveProperty('routeSummary');
-    expect(state).not.toHaveProperty('requestKey');
-  });
-
-  it('does not rewrite the main route state when the tool call comes from a subagent', async () => {
-    await createSkill('debugging-toolkit');
-    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
-    await fs.mkdir(path.dirname(statePath), { recursive: true });
-    await fs.writeFile(
-      statePath,
-      JSON.stringify({
-        requestKey: 'main-request-key',
-        source: 'skill-router',
-        routingContext: { lastExplicitUserPromptText: 'fix the login bug', taskType: 'non-trivial' },
-        routeSummary: { line: 'task=non-trivial', executionMode: 'shared-edit' },
-      }, null, 2) + '\n',
-      'utf8',
-    );
-    const before = await fs.readFile(statePath, 'utf8');
-
-    // Sidechain tool calls carry agent_id/agent_type (documented marker for "inside a
-    // subagent"). A subagent's Edit must not re-key or re-classify the MAIN request's
-    // route: that churn changed completionEvidence mid-request and made the main Stop
-    // gate demand the wrong evidence.
-    runHookSync({
-      cwd: tmpDir,
-      input: {
-        hook_event_name: 'PreToolUse',
-        tool_name: 'Edit',
-        tool_input: { file_path: 'src/other/file.js' },
-        agent_id: 'agent-sidechain-1',
-        agent_type: 'bug-debugger',
-      },
-    });
-
-    expect(await fs.readFile(statePath, 'utf8')).toBe(before);
-
-    // Control: the same tool call WITHOUT the sidechain markers still gets processed by
-    // the router — since 2.3.0 a no-route result carries the previous route forward
-    // instead of wiping requestKey, so the observable contrast with the sidechain case
-    // is that the state file is rewritten at all (fresh fingerprint/ts), not which key it lands on.
-    runHookSync({
-      cwd: tmpDir,
-      input: {
-        hook_event_name: 'PreToolUse',
-        tool_name: 'Edit',
-        tool_input: { file_path: 'src/other/file.js' },
-      },
-    });
-
-    const after = await fs.readFile(statePath, 'utf8');
-    expect(after).not.toBe(before);
-  });
-
   // TASK-027 CTX-01/CTX-04: the injected previous-context block is persisted and re-injected
   // by the PreCompact hook, so its ordering must be a deterministic function of the LOGICAL
   // memory set — never of a volatile field like updatedAt/endedAt. Before the fix the
@@ -446,8 +314,7 @@ describe('skill-router hook (5/6)', () => {
     expect(second.previousContext?.selectedIds).toEqual(first.previousContext?.selectedIds);
     expect(second.previousContext?.line).toBe(first.previousContext?.line);
   });
-
-  it('hook-path shadow emission: decisions.tsv receipts appended, route output unblocked (case 1)', async () => {
+it('hook-path shadow emission: decisions.tsv receipts appended, route output unblocked (case 1)', async () => {
     const markerPath = path.join(tmpDir, 'adapter-called.marker');
     const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
     await fs.writeFile(
@@ -492,8 +359,7 @@ describe('skill-router hook (5/6)', () => {
     expect(marker).toContain('called');
     // Hook output still emitted the route — the shadow never blocks it.
   }, 30_000);
-
-  it('default config (stage default, routeShadow not opted in): zero shadow calls and no decisions rows', async () => {
+it('default config (stage default, routeShadow not opted in): zero shadow calls and no decisions rows', async () => {
     const markerPath = path.join(tmpDir, 'adapter-called.marker');
     const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
     await fs.writeFile(
@@ -521,8 +387,7 @@ describe('skill-router hook (5/6)', () => {
     const rows = await waitForDecisionsRows((r) => r.length >= 2, 500);
     expect(rows === null || rows.slice(1).every((l) => !l.includes('route-shadow'))).toBe(true);
   }, 30_000);
-
-  it('feature packets stay bounded: no prompt text in decisions.tsv (case 5)', async () => {
+it('feature packets stay bounded: no prompt text in decisions.tsv (case 5)', async () => {
     const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
     await fs.writeFile(
       fakeCli,
@@ -549,8 +414,7 @@ describe('skill-router hook (5/6)', () => {
     const dataRows = rows.slice(1);
     expect(dataRows.every((line) => /keys=[a-z0-9.,\-]+/i.test(line))).toBe(true);
   }, 30_000);
-
-  it('route corpus in-process: every one of 100 prompts reaches the decision adapter once and lands a receipt batch (case 1, bulk)', async () => {
+it('route corpus in-process: every one of 100 prompts reaches the decision adapter once and lands a receipt batch (case 1, bulk)', async () => {
     const { runRouteDecisionShadow } = await import(pathToFileURL(path.join(UKIT_TEMPLATE_DIR, 'index', 'route-task.mjs')).href);
     const corpus = Array.from(
       { length: 100 },
@@ -572,8 +436,7 @@ describe('skill-router hook (5/6)', () => {
     expect(spawns).toBe(corpus.length);
     expect(batches.size).toBeGreaterThanOrEqual(Math.ceil(corpus.length * 0.9));
   }, 60_000);
-
-  it('hook-path coverage on a route corpus: ≥90% receipts, detached latency (case 1)', async () => {
+it('hook-path coverage on a route corpus: ≥90% receipts, detached latency (case 1)', async () => {
     const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
     await fs.writeFile(
       fakeCli,
@@ -680,5 +543,4 @@ describe('skill-router hook (5/6)', () => {
     // vitest timeout is not an assertion; keep it above the worst case so heavy
     // load ends in an assertion result, never a bare timeout.
   }, 600_000);
-
 });

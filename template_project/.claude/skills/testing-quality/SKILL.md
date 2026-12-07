@@ -98,6 +98,10 @@ Every other doc links here; never restate these numbers elsewhere. Size = the re
 | medium | localhost, temp fs, at most 2 boundary spawns, a real local DB | integration | 20 | 10 s | 5 s |
 | large | anything, but tagged | app-heavy / e2e | 10 | 30 s | 30 s |
 
+**One size system.** `test-batches.mjs audit` and `test-speed-audit.mjs` both read the declared header first: small = unit, medium = integration, large = app-heavy (a path under `e2e/`, `playwright/`, `cypress/`, `browser/` stays e2e). Path heuristics apply only to a file with no header, and a `config.categories` prefix wins over both. Declare the size the file honestly: a file that spawns real hook processes is medium (at most 2 boundary spawns) or large, not small. Never label a file larger just to escape a budget when its time is setup or sleeps that can be removed, convert it (`references/fast-tests.md`) and keep it small.
+
+**Split rule.** A file over its size's case budget is split by behaviour into focused files that each stay at or under it, with the same total case count (compare `vitest list` before and after, parametrize rows included). A split file is a new file for the audit, so its parts are enforced, not legacy. Copy shared setup into each part, never loosen a budget.
+
 Case counts are parametrize-expanded. Time budgets match `test-batches.mjs audit` (`TIME_BUDGETS_MS`); per-test timeouts are the runner `testTimeout` to set. Both are advisory on legacy files and enforced on new or changed files.
 
 ## Hard Rules (any stack — MUST / NEVER)
