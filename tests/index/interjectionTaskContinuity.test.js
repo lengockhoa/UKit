@@ -95,6 +95,16 @@ describe('task id switches made by UKit keep the evidence already produced', () 
   }, 60000);
 
   it('allowlist: any order verb (or an unrecognised message) keeps strict ownership', async () => {
+    // doWork() once (1 hook spawn + receipts), then restore that exact tree before each prompt: the classifier lives
+    // inline in skill-router.sh (not an importable module), so the real hook still runs once per prompt, but the
+    // per-prompt setup spawn is gone.
+    await doWork();
+    const worked = cloneTree(tmp, fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-interject-worked-')));
+    const restoreWorked = () => {
+      for (const entry of fs.readdirSync(tmp)) fs.rmSync(path.join(tmp, entry), { recursive: true, force: true });
+      cloneTree(worked, tmp);
+    };
+    try {
     for (const prompt of ['revert that change', 'undo it', 'rollback src/a.js', 'set a to 3', 'bump version',
       'migrate the db', 'reset hard', 'also handle the null case', 'please also cover src/b.js',
       'ok, now delete src/a.js', 'can you undo it?', 'team đang chờ bản mới', 'sửa lại giúp tôi nhé', 'xoá file đó đi',
@@ -120,10 +130,11 @@ describe('task id switches made by UKit keep the evidence already produced', () 
       'cho xong nào', 'sao bạn không báo cho team',
       // round-7: English suggestion forms
       'how about a gate for this hook?', 'what about a gate for it?', 'ok, how about a gate for this hook?', 'how about it?']) {
-      await doWork(); // fresh live task each time, so every prompt is judged against a ledger it could link to
+      restoreWorked(); // fresh live task each time (restored from the post-doWork snapshot, same paths), so every prompt is judged against a ledger it could link to
       expect(hook(prompt).predecessor, prompt).toBeUndefined();
       expect((await gate()).diagnostics.rejectedEvidence, prompt).toContain('ledger-task-ownership-mismatch');
     }
+    } finally { fs.rmSync(worked, { recursive: true, force: true }); }
   }, 120000);
 
   it('allowlist: plain questions and acknowledgements link the live task', async () => {
