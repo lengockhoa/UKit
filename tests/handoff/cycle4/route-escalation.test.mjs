@@ -156,7 +156,10 @@ function runAtRepeatCount(fixture, repeatCount, extraArgs = []) {
 
 // --- Fixtures (one per contract tier we need); continuation pair discovered at runtime ------
 const FIND_CAUSE_CODE = {
-  prompt: 'root cause the flaky timeout across the runtime adapters',
+  // "bug" routes to debugging-toolkit, which a default install ships. Without a matched skill the
+  // router falls through to `next: inspect-structure` (systematic-debugging is not installed by
+  // default), which is outside the rescue/safety next actions this suite asserts.
+  prompt: 'root cause the flaky timeout bug across the runtime adapters',
   args: [],
   expectedModelTier: 'code',
 };

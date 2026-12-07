@@ -404,6 +404,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     seedsReal.push(f);
   }
   const seeds = new Map(); // seed file -> why
+  let bases = new Map();
   for (const f of seedsReal) seeds.set(f, `changed ${f}`);
 
   // Non-literal dynamic import / require in a changed file: it may load anything.
@@ -414,7 +415,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   if (seeds.size) {
     // Nodes the edge model cannot fully see: they may load a changed file without an edge, so their dependents are not provable.
     const codeNodes = [...graph.nodes].filter((n) => CODE_EXT.has(path.extname(n)));
-    const bases = new Map(seedsReal.map((f) => [f, path.posix.basename(f)]));
+    bases = new Map(seedsReal.map((f) => [f, path.posix.basename(f)]));
     for (const n of codeNodes) {
       if (seeds.has(n)) continue;
       const t = text(n);
@@ -444,6 +445,11 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       const seed = chain[chain.length - 1];
       const why = chain.length === 1 ? `is itself: ${seeds.get(seed)}` : `imports (transitively) ${seed}: ${chain.join(' -> ')}; ${seeds.get(seed)}`;
       const key = evidenceKey(f, graph, hasher, shared);
+      // The evidence key hashes only the import closure: a link through text/dynamic/unresolved/tests-map seeds is invisible to it.
+      const stripSpec = (t) => t.replace(/(from\s*|import\s*\(?\s*|require\s*\(\s*)(['"`])[^'"`\n]*\2/g, '');
+      const nonClosure = [...forwardClosure(graph, f)].find((n) => seeds.has(n) && !seedsReal.includes(n)
+        && !(seeds.get(n).startsWith('references "') && ![...bases.values()].some((b) => stripSpec(text(n)).includes(b)))); // a basename seen only inside import specifiers is a plain closure edge
+      if (nonClosure) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: linked via non-import-closure seed (${seeds.get(nonClosure)})`], key }; continue; }
       const ev = key ? readEvidence(root, key, { log: evidenceLog }) : { ok: false };
       files[f] = ev.ok ? { status: 'cached', reasons: [`valid evidence ${key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], key } : { status: 'required', reasons: [why], key };
       continue;
@@ -570,8 +576,8 @@ export function selectExecution(plan, gate) {
   const required = [...(plan.order ?? []).filter((f) => reqSet.has(f)), ...[...reqSet].filter((f) => !(plan.order ?? []).includes(f)).sort()]; // dependency-distance order (rank): reorder only
   const unaffected = Object.keys(plan.files).filter((f) => plan.files[f].status === 'unaffected');
   const cached = Object.keys(plan.files).filter((f) => plan.files[f].status === 'cached');
-  // Gate closed (default): the unaffected set still runs; the plan only reports what it WOULD have skipped.
-  const execute = gate.open ? required : [...required, ...unaffected.sort()];
+  // Gate closed (default): the full set runs (required + cached + unaffected); the plan only reports what it WOULD have skipped.
+  const execute = gate.open ? required : [...required, ...[...cached, ...unaffected].sort()];
   return { execute, wouldSkip: unaffected, cached, gateOpen: gate.open, gateReason: gate.reason, skipped: gate.open ? unaffected : [] };
 }
 
