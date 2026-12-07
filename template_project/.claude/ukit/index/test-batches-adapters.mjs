@@ -353,8 +353,11 @@ const vitest = {
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--reporter=json', `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...ctx.extra], env: {} };
+    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--reporter=json', `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...ctx.extra], env: {} };
   },
+  // Persistent worker: ONE forked worker runs every file of the batch with module/global state shared (no isolate).
+  // Only used for batches the planner marked `reuse`; the runner verifies hygiene and falls back to a fresh process.
+  reuseArgs: ['--pool=forks', '--poolOptions.forks.singleFork', '--poolOptions.forks.isolate=false'],
   parseReport(ctx, files, report) {
     const text = readText(report);
     if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no JSON report written' };

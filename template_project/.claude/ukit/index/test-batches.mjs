@@ -21,6 +21,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, adapterManifest } from './test-batches-adapters.mjs';
 import * as uve from './uve.mjs';
+import { DEFAULT_RECYCLE, shouldRecycle } from './uve-worker-hygiene.mjs';
 
 export { ADAPTERS, adapterManifest };
 export const DEFAULTS = Object.freeze({
@@ -33,6 +34,9 @@ export const DEFAULTS = Object.freeze({
   targetBatchMb: 1536,
   keepRuns: 5,
   guardMaxEntries: 20_000,
+  // Defaults chosen by measurement (docs/release/uve-isolation.md, evidence/uve-persistent-affinity-bench.json).
+  persistentWorkers: false,
+  fixtureAffinity: false,
 });
 
 // Starting design budgets (cases per file / cases per batch). Defaults, not physical limits:
@@ -53,7 +57,7 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 export function parseArgs(argv) {
   const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false, since: null,
     batchCases: null, batchFiles: null, workers: null, heavyMb: null, timeoutMs: null, file: null, python: null,
-    resourceWarnings: false, splitOversized: false, explain: null, criticalFreeMb: null, extra: [], errors: [] };
+    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, explain: null, criticalFreeMb: null, extra: [], errors: [] };
   const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -79,6 +83,10 @@ export function parseArgs(argv) {
       case '--python': out.python = next(); break;
       case '--resource-warnings': out.resourceWarnings = true; break;
       case '--split-oversized': out.splitOversized = true; break;
+      case '--persistent-workers': out.persistentWorkers = true; break;
+      case '--no-persistent-workers': out.persistentWorkers = false; break;
+      case '--fixture-affinity': out.fixtureAffinity = true; break;
+      case '--no-fixture-affinity': out.fixtureAffinity = false; break;
       default: out.errors.push(`unknown argument: ${a}`);
     }
   }
@@ -209,7 +217,44 @@ function splitOversizedFiles(inventory, info, budgets = BUDGETS) {
   return split;
 }
 
-export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb, workers = 1, splitOversized = false } = {}) {
+
+// ---------------------------------------------------------------- fixture affinity + global-state risk
+
+// Static, deterministic scan: which shared helper/fixture/setup modules does a test file import, and does it touch
+// process-global state (cwd, env, globals, listeners, ports, module mocks)? Files sharing the same config scope and
+// helper set are scheduled together; files with global-state risk are never grouped with others in a reused worker.
+const RISK_RE = /process\.chdir|vi\.stubGlobal|vi\.stubEnv|vi\.resetModules|vi\.mock\(|process\.on(?:ce)?\(|process\.env(?:\.[A-Za-z_]\w*|\[[^\]]+\])\s*=[^=]|globalThis\.[A-Za-z_]\w*\s*=[^=]|\.listen\(/;
+const IMPORT_RE = /(?:from\s+|import\s*\(\s*|require\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+const HELPER_RE = /(?:^|\/)(?:helpers?|fixtures?|setup)(?:\/|\.|$)|(?:^|\/)helpers\.[cm]?js$/;
+const CONFIG_NAMES = ['vitest.config.js', 'vitest.config.mjs', 'vitest.config.ts', 'vitest.config.mts', 'vite.config.js', 'vite.config.ts', 'jest.config.js', 'jest.config.cjs', 'jest.config.mjs', 'pytest.ini', 'pyproject.toml', 'conftest.py'];
+
+export function fileAffinity(root, file, text = null, configCache = new Map()) {
+  const src = text ?? (() => { try { return fs.readFileSync(path.join(root, file), 'utf8'); } catch { return ''; } })();
+  const helpers = new Set();
+  for (const m of src.matchAll(IMPORT_RE)) {
+    const resolved = toPosix(path.posix.normalize(path.posix.join(path.posix.dirname(toPosix(file)), m[1])));
+    if (HELPER_RE.test(resolved)) helpers.add(resolved);
+  }
+  // Nearest config scope (a vitest project/config or conftest directory), cached per directory.
+  const scopeOf = (dir) => {
+    if (configCache.has(dir)) return configCache.get(dir);
+    let found = null;
+    if (CONFIG_NAMES.some((n) => exists(root, path.posix.join(dir === '.' ? '' : dir, n)))) found = dir;
+    else if (dir !== '.' && dir !== '') found = scopeOf(path.posix.dirname(dir));
+    configCache.set(dir, found);
+    return found;
+  };
+  const scope = scopeOf(path.posix.dirname(toPosix(file))) ?? '.';
+  const dirs = [...helpers].map((h) => path.posix.dirname(h)).sort();
+  return { key: `${scope}|${[...helpers].sort().join(',')}`, scope, helpers: [...helpers].sort(), dirs, risky: RISK_RE.test(src) };
+}
+
+export function buildAffinity(root, files) {
+  const cache = new Map();
+  return new Map(files.map((f) => [f, fileAffinity(root, f, null, cache)]));
+}
+
+export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb, workers = 1, splitOversized = false, affinity = null, persistent = false } = {}) {
   const W = Number.isInteger(workers) && workers > 1 ? workers : 1;
   const batches = [];
   const allInfo = inventory.files.map((file) => {
@@ -227,7 +272,8 @@ export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batch
   const splitFiles = new Set(splitBatches.map((b) => b.files[0]));
   const info = allInfo.filter((f) => !splitFiles.has(f.file));
   batches.push(...splitBatches.map((b) => (W > 1 ? { ...b, workers: 1 } : b)));
-  const isSolo = (f) => f.category === 'e2e' || (f.knownMb != null && f.knownMb >= targetBatchMb / 2);
+  const riskySolo = (f) => persistent && affinity?.get(f.file)?.risky === true;
+  const isSolo = (f) => riskySolo(f) || f.category === 'e2e' || (f.knownMb != null && f.knownMb >= targetBatchMb / 2);
   const soloBatch = (f) => ({ files: [f.file], cases: f.cases, categories: [f.category], memMb: f.knownMb, solo: true, ...(W > 1 ? { workers: 1 } : {}) });
   const newBatch = (f) => ({ files: [], cases: f.cases == null ? null : 0, categories: [], memMb: null, solo: false, ms: 0, mems: [] });
   // workers=1 keeps the historical rule (sum of every known peak); workers>1 predicts the peak as the sum of the
@@ -246,7 +292,7 @@ export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batch
   const finish = (b) => { const { ms, mems, ...rest } = b; return W > 1 ? { ...rest, workers: Math.min(W, b.files.length), ...(ms > 0 ? { estMs: ms } : {}) } : rest; };
   const cap = batchFiles * W;
   const known = info.filter((f) => !isSolo(f) && f.ms != null);
-  if (W > 1 && known.length) {
+  if (W > 1 && known.length && !affinity) {
     // Duration-aware packing. Batches run one after another, so a batch costs ~max(longest file, sum/W).
     // Sorting by duration (longest first) and filling each batch with similar-length files lets the long
     // files run CONCURRENTLY in one batch instead of each one becoming its own sequential tail.
@@ -271,13 +317,20 @@ export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batch
   }
   let cur = null;
   const close = () => { if (cur && cur.files.length) batches.push(finish(cur)); cur = null; };
-  for (const f of info) {
+  // Affinity: stable sort by (risky, key, file) so files sharing a setup/fixture are adjacent, and close the batch when the key changes.
+  const ordered = affinity ? [...info].sort((x, y) => {
+    const ax = affinity.get(x.file); const ay = affinity.get(y.file);
+    return (ax?.risky === true) - (ay?.risky === true) || ((ax?.key ?? '') < (ay?.key ?? '') ? -1 : (ax?.key ?? '') > (ay?.key ?? '') ? 1 : 0) || (x.file < y.file ? -1 : 1);
+  }) : info;
+  let curKey = null;
+  for (const f of ordered) {
     if (isSolo(f)) { close(); batches.push(soloBatch(f)); continue; }
-    if (!cur || !fits(cur, f, cap)) { close(); cur = newBatch(f); }
+    const k = affinity ? `${affinity.get(f.file)?.risky === true}|${affinity.get(f.file)?.key ?? ''}` : null;
+    if (!cur || !fits(cur, f, cap) || (affinity && k !== curKey)) { close(); cur = newBatch(f); curKey = k; if (affinity) cur.affinityKey = affinity.get(f.file)?.key ?? ''; }
     add(cur, f);
   }
   close();
-  return batches.map((b, i) => ({ index: i + 1, ...b }));
+  return batches.map((b, i) => ({ index: i + 1, ...b, ...(persistent && !b.solo && !b.selectors ? { reuse: true } : {}) }));
 }
 
 // Plan invariant: every inventory file appears in exactly one whole-file batch, OR (split files) every one of
@@ -485,9 +538,12 @@ export async function waitForMemory({ criticalFreeMb, maxWaitMs, pollMs, probe =
 // every batch runs in a fresh process unless the adapter explicitly declares reuseSafe AND measured evidence
 // (docs/release/evidence/uve-isolation-bench.json, passed in by the caller) shows reuse is faster with no
 // order dependence. Unknown adapters and missing evidence mean fresh process. `reasons` explains the choice.
-export function isolationPolicy(framework, { evidence = null } = {}) {
+export function isolationPolicy(framework, { evidence = null, persistent = false } = {}) {
   const m = adapterManifest(framework);
   const reasons = [];
+  // Explicit config opt-in (`persistentWorkers`): reuse is allowed only for adapters that implement it, and every
+  // reused batch is still gated at run time by the hygiene/contamination check with a fresh-process fallback.
+  if (persistent && m && ADAPTERS[framework]?.reuseArgs) return { mode: 'persistent-reuse', reasons: ['config persistentWorkers=true; per-batch hygiene gate + fresh-process fallback on contamination'] };
   if (!m) return { mode: 'fresh-process-batch', reasons: [`no capability manifest for ${framework}: unknown isolation, fresh process`] };
   if (m.isolation.reuseSafe !== true) reasons.push(`manifest reuseSafe=false (${m.isolation.reason})`);
   const ev = evidence?.decision;
@@ -625,6 +681,8 @@ export function makeContext(args, root) {
     batchCases: args.batchCases ?? config.batchCases ?? null,
     workers: (() => { const w = args.workers ?? config.workers ?? 1; return Number.isInteger(w) && w >= 1 ? w : 1; })(),
     criticalFreeMb: args.criticalFreeMb ?? config.criticalFreeMb ?? DEFAULTS.criticalFreeMb,
+    persistentWorkers: args.persistentWorkers ?? (typeof config.persistentWorkers === 'boolean' ? config.persistentWorkers : DEFAULTS.persistentWorkers),
+    fixtureAffinity: args.fixtureAffinity ?? (typeof config.fixtureAffinity === 'boolean' ? config.fixtureAffinity : DEFAULTS.fixtureAffinity),
     guard: [...(config.guard ?? []), ...args.guard],
   };
 }
@@ -673,7 +731,8 @@ function discoverAndPlan(ctx, adapter) {
   }
   const inventory = buildInventory(discovered);
   const history = readHistory(ctx.storage);
-  const batches = planBatches(inventory, { batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true });
+  const batches = planBatches(inventory, { batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true,
+    ...(ctx.fixtureAffinity || ctx.persistentWorkers ? { affinity: buildAffinity(ctx.root, inventory.files) } : {}), persistent: Boolean(ctx.persistentWorkers && adapter.reuseArgs) });
   const check = verifyPlan(inventory, batches);
   if (check.missing.length || check.duplicated.length || check.extra.length) return { error: `internal plan invariant broken: ${JSON.stringify(check)}`, version: discovered.version };
   return { inventory, batches, version: discovered.version, oversized: oversizedFiles(inventory, resolveBudgets(ctx.config), ctx.config) };
@@ -697,6 +756,27 @@ export async function runSuite(ctx, framework, deps = {}) {
   } finally { slot.release(); }
 }
 
+// Persistent-worker gate. A batch the planner marked `reuse` runs with state shared between its files. Reuse is only
+// trusted when the outcome is clean (complete, every file reported, nothing failed). Anything else is treated as
+// possible contamination: the batch is re-run in a fresh process (authoritative result), and when the fresh run is
+// cleaner than the reused one the worker is retired (`dirty`) so every later batch runs fresh too (shouldRecycle).
+const batchClean = (r) => r.complete && r.fileErrors.length === 0 && r.silentFiles.length === 0 && r.results.every((x) => x.outcome !== 'failed' && x.outcome !== 'error');
+const failCount = (r) => r.results.filter((x) => x.outcome === 'failed' || x.outcome === 'error').length + r.fileErrors.length + (r.complete ? 0 : 1);
+export async function runWithReuseGate(ctx, adapter, batch, worker, deps = {}) {
+  const run = deps.runBatch ?? runBatch;
+  const decision = worker ? shouldRecycle({ busy: false, dirty: worker.dirty, actions: worker.actions, rssMb: worker.rssMb ?? null }, DEFAULT_RECYCLE) : { recycle: true };
+  if (!ctx.persistentWorkers || !batch.reuse || !adapter.reuseArgs || !worker || decision.recycle) return run(ctx, adapter, batch);
+  const reused = await run({ ...ctx, reuse: true }, adapter, batch);
+  worker.reusedBatches += 1; worker.actions += batch.files.length;
+  worker.rssMb = toMb(reused.peakRss);
+  if (batchClean(reused)) return reused;
+  const fresh = await run({ ...ctx, reuse: false }, adapter, { ...batch, index: batch.index });
+  const contaminated = failCount(fresh) < failCount(reused);
+  if (contaminated) worker.dirty = true;
+  worker.fallbacks.push({ index: batch.index, reason: contaminated ? 'contamination: fresh process is cleaner than reused worker' : 'reused batch not clean; fresh process confirms the same outcome', reusedFailures: failCount(reused), freshFailures: failCount(fresh) });
+  return fresh;
+}
+
 async function runSuiteInner(ctx, framework, deps = {}) {
   const adapter = ADAPTERS[framework];
   const startedAt = new Date().toISOString();
@@ -705,21 +785,23 @@ async function runSuiteInner(ctx, framework, deps = {}) {
     return { runId: ctx.runId, framework, frameworkVersion: planned.version ?? null, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
   }
   const { inventory, batches } = planned;
-  const policy = isolationPolicy(framework);
+  const policy = isolationPolicy(framework, { persistent: Boolean(ctx.persistentWorkers) });
   fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, isolationPolicy: policy, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.selectors ? { selectors: b.selectors, split: b.split } : {}), ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
   const guard = ctx.guard.length ? createGuard(ctx.root, ctx.guard) : null;
   const batchResults = [];
+  const worker = { actions: 0, dirty: false, fallbacks: [], reusedBatches: 0 };
   let deferred = null;
   for (const batch of batches) {
     const mem = await (deps.waitForMemory ?? waitForMemory)({ criticalFreeMb: ctx.criticalFreeMb, maxWaitMs: DEFAULTS.lowMemWaitMs, pollMs: DEFAULTS.lowMemPollMs });
     if (!mem.ok) { deferred = `available memory ${mem.freeMb} MB stayed below ${ctx.criticalFreeMb} MB for ${Math.round(mem.waitedMs / 1000)} s before batch ${batch.index}; remaining batches not started — free memory and rerun`; break; }
-    const result = await (deps.runBatch ?? runBatch)(ctx, adapter, batch);
+    const result = await runWithReuseGate(ctx, adapter, batch, worker, deps);
     batchResults.push(result);
     deps.onBatch?.(result, batches.length);
   }
   const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers });
   summary.oversized = planned.oversized;
   summary.isolationPolicy = policy;
+  if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty };
   summary.fileResults = uve.fileResultsOf(batchResults);
   if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
   summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, silentFiles: b.silentFiles }));
