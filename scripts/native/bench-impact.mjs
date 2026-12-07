@@ -19,7 +19,8 @@ if (!bin) { console.error('no native binary'); process.exit(1); }
 function runNative(req, stdinLine) {
   const timeArgs = process.platform === 'darwin' ? ['-l'] : ['-v'];
   const t0 = process.hrtime.bigint();
-  const r = spawnSync('/usr/bin/time', [...timeArgs, bin], { input: stdinLine, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = spawnSync('/usr/bin/time', [...timeArgs, bin], { input: stdinLine, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 600_000 });
+  if (r.error || r.signal || r.status == null) throw new Error(`native bench run failed: ${r.error?.message ?? r.signal}`);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   const m = process.platform === 'darwin' ? /(\d+)\s+maximum resident set size/.exec(r.stderr) : /Maximum resident set size \(kbytes\): (\d+)/.exec(r.stderr);
   const rss = m ? (process.platform === 'darwin' ? Number(m[1]) : Number(m[1]) * 1024) : null;
@@ -55,7 +56,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bench-impact-'));
   const root = path.join(tmp, 'tiny'); fs.mkdirSync(root);
   const s = synth(root, 20);
   const payload = { root, stateDir: path.join(root, '.state'), edges: s.edges, files: s.files };
-  const hs = []; for (let i = 0; i < 20; i++) { const t0 = process.hrtime.bigint(); spawnSync(bin, ['--handshake']); hs.push(Number(process.hrtime.bigint() - t0) / 1e6); }
+  const hs = []; for (let i = 0; i < 20; i++) { const t0 = process.hrtime.bigint(); spawnSync(bin, ['--handshake'], { timeout: 60_000 }); hs.push(Number(process.hrtime.bigint() - t0) / 1e6); }
   const calls = []; let rss = 0;
   for (let i = 0; i < 30; i++) { const r = runNative(payload, v2(payload)); calls.push(r.ms); rss = Math.max(rss, r.rssMB ?? 0); }
   result.initAndIpc = { handshakeSpawnMs: { median: round(median(hs)), min: round(Math.min(...hs)), n: hs.length }, impactTinyWarmMs: { first: round(calls[0]), median: round(median(calls)), n: calls.length }, peakRssMB: rss };

@@ -12,7 +12,7 @@ import { rank } from '../../template_project/.claude/ukit/index/uve-rank.mjs';
 
 const CODE = /\.(m?js|cjs|ts)$/;
 const TEST = /(^|\/)tests?\/.*\.test\.(m?js|cjs|ts)$|\.test\.(m?js|cjs|ts)$/;
-const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 });
+const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 60_000 });
 
 export function resolveSpec(from, spec, has) {
   if (!spec.startsWith('.')) return null;
@@ -29,7 +29,8 @@ export function parseImports(from, src, has) {
 // Read blobs of all code files at a commit through one cat-file --batch.
 function snapshot(cwd, commit) {
   const files = git(cwd, ['ls-tree', '-r', '--long', commit]).split('\n').filter(Boolean).map((l) => { const [meta, p] = l.split('\t'); const [, , sha, size] = meta.split(/\s+/); return { p, sha, size: +size }; }).filter((f) => CODE.test(f.p) && f.size < 400000);
-  const r = spawnSync('git', ['cat-file', '--batch'], { cwd, input: files.map((f) => f.sha).join('\n') + '\n', maxBuffer: 1 << 29 });
+  const r = spawnSync('git', ['cat-file', '--batch'], { cwd, input: files.map((f) => f.sha).join('\n') + '\n', maxBuffer: 1 << 29, timeout: 300_000 });
+  if (r.error || r.signal || r.status !== 0 || !r.stdout) throw new Error(`git cat-file --batch failed: ${r.error?.message ?? r.signal ?? `exit ${r.status}`}`);
   const buf = r.stdout; let off = 0; const content = new Map();
   for (const f of files) {
     const nl = buf.indexOf(10, off); const sz = +buf.slice(off, nl).toString().split(' ')[2];

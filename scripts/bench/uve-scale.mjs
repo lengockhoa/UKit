@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const BASE = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/uve-scale';
+const BASE = process.env.UVE_SCALE_BASE || path.join(os.tmpdir(), 'ukit-uve-scale');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SIZES = arg('--sizes', '1000,5000,10000,25000,50000,100000').split(',').map(Number);
 const FULL_MAX = Number(arg('--full-max', '10000'));
@@ -107,7 +107,7 @@ const cpuS = (t) => (t.userS ?? 0) + (t.sysS ?? 0);
 
 function main() {
   const date = new Date().toISOString().slice(0, 10);
-  const machine = { model: execFileSync('sysctl', ['-n', 'hw.model'], { encoding: 'utf8' }).trim(), cpu: execFileSync('sysctl', ['-n', 'machdep.cpu.brand_string'], { encoding: 'utf8' }).trim(), cores: os.cpus().length, memGB: Math.round(os.totalmem() / 2 ** 30), node: process.version, vitest: JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules/vitest/package.json'), 'utf8')).version, os: `${os.type()} ${os.release()}` };
+  const machine = { model: execFileSync('sysctl', ['-n', 'hw.model'], { encoding: 'utf8', timeout: 60_000 }).trim(), cpu: execFileSync('sysctl', ['-n', 'machdep.cpu.brand_string'], { encoding: 'utf8', timeout: 60_000 }).trim(), cores: os.cpus().length, memGB: Math.round(os.totalmem() / 2 ** 30), node: process.version, vitest: JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules/vitest/package.json'), 'utf8')).version, os: `${os.type()} ${os.release()}` };
   const results = [];
   for (const total of SIZES) {
     const dir = path.join(BASE, `p${total}`);
@@ -183,7 +183,7 @@ function e2e() {
     const dir = path.join(BASE, `p${r.totalCases}`);
     const gen = generate(dir, r.totalCases);
     const imports = JSON.parse(fs.readFileSync(path.join(dir, '.cache/index/imports.json'), 'utf8'));
-    const [, discMs] = ms(() => spawnSync(VITEST, ['list', '--filesOnly', '--config', 'vitest.config.js'], { cwd: dir, maxBuffer: 1 << 28 }));
+    const [, discMs] = ms(() => spawnSync(VITEST, ['list', '--filesOnly', '--config', 'vitest.config.js'], { cwd: dir, maxBuffer: 1 << 28, timeout: 1_800_000 }));
     const [manifest, fullMs] = ms(() => fullScan(dir));
     const edit = (f) => { const p = path.join(dir, f); const t = new Date(Date.now() + 5000); fs.appendFileSync(p, '\n// edit\n'); fs.utimesSync(p, t, t); };
     const scenarios = {};

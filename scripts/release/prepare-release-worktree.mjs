@@ -48,9 +48,9 @@ export function parseArgs(argv, cwd = process.cwd()) {
 }
 
 function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { stdio: opts.quiet ? 'pipe' : 'inherit', encoding: 'utf8', ...opts });
+  const r = spawnSync(cmd, args, { stdio: opts.quiet ? 'pipe' : 'inherit', encoding: 'utf8', timeout: 1_200_000, ...opts });
   if (r.status !== 0 && !opts.allowFail) {
-    throw new Error(`${cmd} ${args.join(' ')} failed (exit ${r.status})${r.stderr ? `\n${r.stderr}` : ''}`);
+    throw new Error(`${cmd} ${args.join(' ')} failed (${r.error ? r.error.message : r.signal ? `signal ${r.signal}` : `exit ${r.status}`})${r.stderr ? `\n${r.stderr}` : ''}`);
   }
   return r;
 }

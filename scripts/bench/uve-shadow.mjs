@@ -7,13 +7,14 @@
 //   node scripts/bench/uve-shadow.mjs --scratch <dir outside /tmp> [--dirs tests/core,tests/index] [--only <n,n>] [--write-gate]
 // The scratch dir is a git worktree of HEAD (created if absent, node_modules symlinked); every mutation is reverted.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (n, d = null) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : d; };
-const scratch = path.resolve(arg('--scratch', '/Volumes/KHOA_EXTENAL/ukit-release-tmp/uve-shadow-wt'));
+const scratch = path.resolve(arg('--scratch', path.join(os.tmpdir(), 'ukit-uve-shadow-wt')));
 const DIRS = (arg('--dirs', 'tests/core,tests/index,tests/cli,tests/consistency')).split(',');
 const only = arg('--only') ? new Set(arg('--only').split(',').map(Number)) : null;
 const outFile = arg('--out', path.join(REPO, 'docs', 'release', 'uve-evidence', `shadow-${new Date().toISOString().slice(0, 10)}.json`));
@@ -29,13 +30,13 @@ export const MUTATIONS = [
   { id: 6, kind: 'test-config-edit', file: 'vitest.config.js', from: "UKIT_BLOCK_BREAKER: '0'", to: "UKIT_BLOCK_BREAKER: '1'" },
 ];
 
-const sh = (cmd, args, o = {}) => spawnSync(cmd, args, { cwd: scratch, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, ...o });
+const sh = (cmd, args, o = {}) => spawnSync(cmd, args, { cwd: scratch, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: 1_800_000, ...o });
 const toPosix = (p) => p.split(path.sep).join('/');
 
 function ensureScratch() {
   if (!fs.existsSync(path.join(scratch, '.git'))) {
-    const r = spawnSync('git', ['worktree', 'add', '--detach', scratch, 'HEAD'], { cwd: REPO, encoding: 'utf8' });
-    if (r.status !== 0) throw new Error(`git worktree add failed: ${r.stderr}`);
+    const r = spawnSync('git', ['worktree', 'add', '--detach', scratch, 'HEAD'], { cwd: REPO, encoding: 'utf8', timeout: 60_000 });
+    if (r.status !== 0) throw new Error(`git worktree add failed: ${r.error?.message ?? r.signal ?? ''} ${r.stderr}`);
   }
   const nm = path.join(scratch, 'node_modules');
   if (!fs.existsSync(nm)) fs.symlinkSync(path.join(REPO, 'node_modules'), nm);

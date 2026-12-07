@@ -83,7 +83,11 @@ describe('.mjs twin parity with src/', () => {
       'permission-usage.json',
       'permission-audit.log',
     ]);
+    // Installer-generated: the host's prebuilt native binary + its manifest are copied from the
+    // package `prebuilds/` (src/native/prebuilds.js installNativePrebuild), never from the template.
+    const isInstallerGenerated = (rel) => /^native\/(manifest\.json|ukit-native(\.exe)?)$/.test(rel.split(path.sep).join('/'));
     const isRuntimeState = (rel) =>
+      isInstallerGenerated(rel) ||
       runtimeStateFiles.has(rel) ||
       rel.endsWith('-cache.json') ||
       rel.includes('.lock/') ||
