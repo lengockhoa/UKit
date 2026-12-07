@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { dispatchStart, dispatchEnd, foldCached } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { startSpan, resolveGoalContext } from '../../template_project/.claude/ukit/runtime/hook-span.mjs';
 import { telemetryDirFor } from '../../template_project/.claude/ukit/runtime/hook-telemetry.mjs';
+import { buildTimeline, renderTimeline } from '../../src/core/observability/support/timeline.js';
 
 const dirs = [];
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'v519s-')); dirs.push(d); return d; };
@@ -34,6 +35,16 @@ describe('dispatch span (V5-19)', () => {
     expect(r.elapsedMs).toBeGreaterThanOrEqual(40);
     expect(r.traceId).toMatch(/^trace-/);
     expect(r).not.toHaveProperty('parentSpanId');
+  });
+  it('timeline shows the dispatch span as work, never in hook step p50/p95', async () => {
+    const root = tmp(); seed(root);
+    await dispatchStart({ projectRoot: root, missionId: MID, sessionKey: 's1', toolUseId: 't1', subagentType: 'reviewer', now: Date.now() - 5000 });
+    await dispatchEnd({ projectRoot: root, missionId: MID, toolUseId: 't1', status: 'completed', sessionKey: 's1' });
+    const tl = buildTimeline({ projectRoot: root });
+    const [t] = tl.traces;
+    expect(t.hooks.some((h) => h.work && h.hook === 'dispatch:reviewer')).toBe(true);
+    expect(t.summary.stepP50Ms).toBeNull();
+    expect(renderTimeline(tl)).toMatch(/ work +dispatch\/Agent dispatch:reviewer /);
   });
   it('a duplicate dispatchEnd does not emit a second span', async () => {
     const root = tmp(); seed(root);
