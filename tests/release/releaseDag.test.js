@@ -228,14 +228,15 @@ describe('verify-release DAG run evidence', () => {
   it('a phase finishing after the run failed is discarded, never merged into phases', () => {
     const { root, bin } = fixture();
     // render fails fast while a sibling cheap gate is still running and exits 0 later.
-    fakeTool(bin, 'yarn', 'case "$*" in *docs:render*) exit 9;; *skill:audit*) trap "" TERM; sleep 0.6; exit 0;; esac\nexit 0');
+    fakeTool(bin, 'yarn', 'case "$*" in *docs:render*) exit 9;; *dead-code*) trap "" TERM; sleep 0.6; exit 0;; esac\nexit 0');
     fakeTool(bin, 'npm', 'exit 0');
     const { r, run } = verify(root, bin);
     expect(r.status).toBe(9);
     expect(run.result).toBe('failed');
+    // Dead-code check starts in the first cheap wave alongside render (cheap-first order).
     const merged = run.phases.map((p) => p.label);
-    expect(merged.some((l) => l.startsWith('Skill audit'))).toBe(false);
-    expect((run.discardedPhases ?? []).some((p) => p.label.startsWith('Skill audit'))).toBe(true);
+    expect(merged.some((l) => l.startsWith('Dead-code check'))).toBe(false);
+    expect((run.discardedPhases ?? []).some((p) => p.label.startsWith('Dead-code check'))).toBe(true);
   });
   it('refuses PASS and says why when the tree mutates mid-run', () => {
     const { root, bin } = fixture();
