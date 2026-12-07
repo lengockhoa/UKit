@@ -67,7 +67,7 @@ export function instrument(requestBatch, now = () => performance.now()) {
 }
 
 /** Req 719 on the live path: append a fabricated id and a remove action to the real model answer. */
-export function withInjectedFabrications(decide) {
+export function withFabricatedSuggestions(decide) {
   return async (req) => {
     const r = await decide(req);
     if (!r || !Array.isArray(r.answers)) return r;
@@ -89,7 +89,7 @@ async function runLive(variant, passes) {
     const { wrapped, calls } = instrument(requestBatch);
     const t0 = performance.now();
     const mk = () => createContractDecide(wrapped, opts);
-    const r = await evaluate({ variant, decideFor: () => (guard ? withInjectedFabrications(mk()) : mk()) });
+    const r = await evaluate({ variant, decideFor: () => (guard ? withFabricatedSuggestions(mk()) : mk()) });
     const ms = calls.map((c) => c.ms);
     out.push({ pass: i + 1, guardInjected: guard, observedModels: [...new Set(calls.map((c) => c.observedModel))],
       recall: r.recall, precision: r.precision, callCount: calls.length, wallMs: Math.round(performance.now() - t0),
@@ -130,7 +130,7 @@ async function main() {
     const live = await evaluate({ decideFor: () => createContractDecide(wrapped, opts) });
     const wallMs = Math.round(performance.now() - t0);
     const guardCalls = instrument(requestBatch);
-    const guard = await evaluate({ decideFor: () => withInjectedFabrications(createContractDecide(guardCalls.wrapped, opts)) });
+    const guard = await evaluate({ decideFor: () => withFabricatedSuggestions(createContractDecide(guardCalls.wrapped, opts)) });
     const ms = calls.map((c) => c.ms);
     const models = [...new Set(calls.map((c) => c.observedModel))];
     out.live = { baseUrlHost: new URL(process.env.UKIT_DECISION_BASE_URL).host, requestedAlias: 'unic-decision',

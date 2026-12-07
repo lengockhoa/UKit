@@ -110,8 +110,9 @@ export function main(argv) {
     run('node', ['.claude/ukit/index/refresh-index.mjs'], { cwd: dir, stdio: 'pipe' });
   }
   run('git', ['-C', dir, 'checkout', '--', 'docs/memory/topics'], { allowFail: true, stdio: 'pipe' });
-  step('preflight: npx vitest run tests/consistency');
-  const pre = run('npx', ['vitest', 'run', 'tests/consistency'], { cwd: dir, allowFail: true, stdio: 'pipe' });
+  // Cheap deterministic gates that otherwise fail minutes into release:verify (5.2.0: a new symbol name broke the index gold floor).
+  step('preflight: npx vitest run tests/consistency tests/bench/indexGold.test.js');
+  const pre = run('npx', ['vitest', 'run', 'tests/consistency', 'tests/bench/indexGold.test.js'], { cwd: dir, allowFail: true, stdio: 'pipe' });
   if (pre.status !== 0) {
     process.stdout.write(`${pre.stdout || ''}${pre.stderr || ''}`.split('\n').slice(-40).join('\n'));
     console.error(`\n[prepare-release-worktree] PREFLIGHT FAILED in ${dir} (ref ${sha.slice(0, 8)}). Fix before running release:verify.`);

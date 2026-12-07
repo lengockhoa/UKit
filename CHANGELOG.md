@@ -13,6 +13,7 @@ All notable changes to UKit are documented here.
 - Semantic lane live eval (req 740, `docs/release/uve-evidence/semantic-live-2026-12-08.json`, observed model `gpt-6-luna`): names-only prompt recall 0/5, same as deterministic; code-excerpt variant 5/5 in two passes (precision 5/5 and 5/7). Lane stays experimental and off by default (5 synthetic cases). `eval-semantic.mjs` now passes the home dir so the lane key is found, and gains `--out` and `--variant excerpts --merge`; `buildPrompt` accepts optional `testSnippets`/`maxSnippet`; test excerpts get the same absolute, `..` and root-escape checks as changed paths.
 
 ### Tests
+- `prepare-release-worktree.mjs` preflight also runs the index gold gate, so a ranking regression fails in about 20 s instead of minutes into `release:verify`. The semantic-eval helper was renamed `withFabricatedSuggestions` because its old name outranked the expected file for a gold query.
 - `test-batches.mjs` planner reads `// @test-size`: an app-heavy file takes 2 batch slots and the app-heavy case budget (ordering only; every file still runs once).
 - New regression tests: impact lock tombstone, sweep-by-name and release race (JS 6, Rust 5), post-edit selection timeout, size-aware batch planning (6), `maxSlots` memory source.
 

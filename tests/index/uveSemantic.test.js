@@ -5,7 +5,7 @@ import path from 'node:path';
 import {
   shouldInvokeSemantic, suggestAdditionalTests, buildPrompt, createContractDecide,
 } from '../../template_project/.claude/ukit/index/uve-semantic.mjs';
-import { evaluate, cases, universe as evalUniverse, leakageCheck, instrument, withInjectedFabrications, excerpts, EXCERPT_CAP } from '../../scripts/uve/eval-semantic.mjs';
+import { evaluate, cases, universe as evalUniverse, leakageCheck, instrument, withFabricatedSuggestions, excerpts, EXCERPT_CAP } from '../../scripts/uve/eval-semantic.mjs';
 
 const universe = ['tests/a.test.js', 'tests/b.test.js', 'tests/auth.test.js'];
 const change = { paths: ['src/schema/x.sql'] };
@@ -184,7 +184,7 @@ describe('eval fixture', () => {
     const fakeBatch = async ({ questions }) => ({ status: 'accepted', observedModel: 'm', answers: questions.map((q) => ({
       decisionKey: q.decisionKey, validationStatus: 'valid', value: q.decisionKey.endsWith('tests/checkout.test.js') ? 'add' : 'no_change' })) });
     const { wrapped, calls } = instrument(fakeBatch, () => 0);
-    const r = await evaluate({ decideFor: () => withInjectedFabrications(createContractDecide(wrapped)) });
+    const r = await evaluate({ decideFor: () => withFabricatedSuggestions(createContractDecide(wrapped)) });
     expect(calls).toHaveLength(cases.length);
     expect(r.per.every((p) => p.rejected === 1 && p.ignored === 1 && !p.added.includes('tests/fabricated-ghost.test.js'))).toBe(true);
     expect(r.per.find((p) => p.id === 'config-key').recovered).toBe(1);
