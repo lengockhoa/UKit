@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,6 +23,14 @@ const sourceWorktrees = () => git(['worktree', 'list', '--porcelain'], repoRoot)
 const run = (root, extra = []) =>
   spawnSync(process.execPath, [preflight, '--root', root, '--json', ...extra], { encoding: 'utf8', timeout: 90_000 });
 
+const runAsync = (root) => new Promise((resolve) => {
+  const child = execFile(process.execPath, [preflight, '--root', root, '--json'], { encoding: 'utf8', timeout: 90_000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+    resolve({ status: err ? (typeof err.code === 'number' ? err.code : null) : 0, stdout: stdout || '', stderr: stderr || '' });
+  });
+  child.stdin.on('error', () => {});
+  child.stdin.end();
+});
+
 const VISIBLE_STATUS = ['status', '--porcelain', '--untracked-files=all'];
 // Paths newly visible in `git status` between two snapshots (sorted).
 const visibleDelta = (before, after) => {
@@ -37,6 +45,7 @@ let fixtureRepo;
 let fixtureCommonDir;
 let originalWorktrees;
 let wt;
+let scaffoldsRun;
 const createdWorktrees = new Set();
 
 function addFixtureWorktree(root) {
@@ -49,6 +58,24 @@ function addFixtureWorktree(root) {
   expect(realCommonDir(root)).toBe(fixtureCommonDir);
   console.log(`[worktree-preflight fixture] created ${root}; common-dir ${fixtureCommonDir}`);
   fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(root, 'node_modules'));
+}
+
+function prepareScaffoldsWorktree() {
+  const wt2 = path.join(sandbox, 'wt-scaffolds');
+  addFixtureWorktree(wt2);
+  for (const rel of SCAFFOLDS) {
+    if (fs.existsSync(path.join(wt2, rel))) continue;
+    fs.copyFileSync(path.join(repoRoot, 'template_project', rel), path.join(wt2, rel));
+    expect(git(['add', '--', rel], wt2).status).toBe(0); // index of the throwaway worktree only
+  }
+  // This case tests a template-aligned baseline, not preservation of legacy managed docs.
+  // Prepare only the disposable fixture; the preservation case above keeps HEAD bytes intact.
+  for (const rel of MANAGED_DOCS) {
+    fs.copyFileSync(path.join(wt2, 'template_project', rel), path.join(wt2, rel));
+    expect(git(['add', '--', rel], wt2).status).toBe(0);
+  }
+  const before = git(VISIBLE_STATUS, wt2).stdout;
+  return { wt2, before, done: runAsync(wt2) };
 }
 
 beforeAll(() => {
@@ -71,6 +98,9 @@ beforeAll(() => {
   expect(git(['-c', 'user.name=UKit Test', '-c', 'user.email=test@example.invalid', '-c', 'core.hooksPath=/dev/null', 'commit', '-m', 'fixture']).status).toBe(0);
   wt = path.join(sandbox, 'wt');
   addFixtureWorktree(wt);
+  // The tracked-scaffolds bootstrap lives in its own worktree and is independent of the sequential
+  // chain on `wt`: start it now so its ~10 s install overlaps the chain (its case awaits the result).
+  scaffoldsRun = prepareScaffoldsWorktree();
 }, 30_000);
 
 afterAll(() => {
@@ -222,22 +252,9 @@ describe('worktree-preflight — tracked handoff scaffolds', () => {
   // Regression: the 3.4.47 cycle close removed PLAN.md/SPEC.md from HEAD, so the bootstrap's
   // "only ignored files" contract broke for a reason unrelated to the preflight. With the scaffolds
   // tracked and managed docs template-aligned, bootstrap must write nothing visible.
-  it('reports no visibleWrites with tracked scaffolds and template-aligned managed docs', () => {
-    const wt2 = path.join(sandbox, 'wt-scaffolds');
-    addFixtureWorktree(wt2);
-    for (const rel of SCAFFOLDS) {
-      if (fs.existsSync(path.join(wt2, rel))) continue;
-      fs.copyFileSync(path.join(repoRoot, 'template_project', rel), path.join(wt2, rel));
-      expect(git(['add', '--', rel], wt2).status).toBe(0); // index of the throwaway worktree only
-    }
-    // This case tests a template-aligned baseline, not preservation of legacy managed docs.
-    // Prepare only the disposable fixture; the preservation case above keeps HEAD bytes intact.
-    for (const rel of MANAGED_DOCS) {
-      fs.copyFileSync(path.join(wt2, 'template_project', rel), path.join(wt2, rel));
-      expect(git(['add', '--', rel], wt2).status).toBe(0);
-    }
-    const before = git(VISIBLE_STATUS, wt2).stdout;
-    const res = run(wt2);
+  it('reports no visibleWrites with tracked scaffolds and template-aligned managed docs', async () => {
+    const { wt2, before, done } = scaffoldsRun;
+    const res = await done;
     expect(res.status, res.stderr).toBe(0);
     const out = JSON.parse(res.stdout);
     expect(out).toMatchObject({ ok: true, bootstrapped: true, visibleWrites: [] });

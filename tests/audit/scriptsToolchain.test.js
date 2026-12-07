@@ -63,6 +63,16 @@ function fakeBin(dir, name, body) {
 
 // --- Case 1: verify-release bounded step list -------------------------------
 
+// The verifier fingerprints its cwd before/after every phase (git ls-files + hash of every file); the
+// step list, exit handling and reporting do not depend on the repo size, so run it in a tiny git repo.
+function smallRepo() {
+  const dir = mkTmp('ukit-t010-repo-');
+  fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"x","version":"0.0.0"}\n');
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  spawnSync('git', ['add', '.'], { cwd: dir });
+  return dir;
+}
+
 describe('verify-release step list (case 1)', () => {
   it('runs every step and reports pass when all children succeed', () => {
     const binDir = mkTmp('ukit-t010-bin-ok-');
@@ -70,6 +80,7 @@ describe('verify-release step list (case 1)', () => {
     fakeBin(binDir, 'npm', '#!/bin/sh\nexit 0\n');
 
     const result = run(VERIFY_RELEASE, [], {
+      cwd: smallRepo(),
       env: {
         ...process.env,
         PATH: `${binDir}:${process.env.PATH}`,
@@ -94,6 +105,7 @@ describe('verify-release step list (case 1)', () => {
     fakeBin(binDir, 'npm', '#!/bin/sh\nexit 0\n');
 
     const result = run(VERIFY_RELEASE, [], {
+      cwd: smallRepo(),
       env: {
         ...process.env,
         PATH: `${binDir}:${process.env.PATH}`,

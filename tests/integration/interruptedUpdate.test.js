@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -78,12 +78,18 @@ const hookCommands = (project) => Object.entries(JSON.parse(fs.readFileSync(path
 
 describe('interrupted update resumes to the uninterrupted state', { timeout: 300_000 }, () => {
   let reference; let refHome;
-  beforeEach(async () => {
+  // The uninterrupted reference is read-only for every case: build it once per file.
+  let refDirs = [];
+  beforeAll(async () => {
+    const quiet = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const quietWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     refHome = mk('ukit-intr-refhome-');
     reference = mkProject('ukit-intr-ref-');
+    refDirs = dirs.splice(0);
     seedV3(reference);
-    await run(reference, refHome);
+    try { await run(reference, refHome); } finally { quiet.mockRestore(); quietWarn.mockRestore(); }
   });
+  afterAll(() => { for (const d of refDirs) fs.rmSync(d, { recursive: true, force: true }); });
 
   it('reference run: prunes the retired skill, keeps user files, journal cleared', () => {
     expect(fs.existsSync(path.join(reference, OLD_SKILL))).toBe(false);
