@@ -1398,7 +1398,7 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
-    notes: UVE semantic (LLM) add-only suggestion lane: governance + offline eval; maintainer-only, not shipped to user projects
+    notes: UVE semantic (LLM) add-only suggestion lane - governance + offline eval; maintainer-only, not shipped to user projects
 
   - id: docs-release-v5-acceptance-matrix
     path: docs/release/v5-acceptance-matrix.md
