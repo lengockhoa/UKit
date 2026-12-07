@@ -51,3 +51,30 @@ export function createHookTrace(projectRoot, sessionId) {
     step: () => ({ ...base, spanId: `span-${crypto.randomBytes(6).toString('hex')}`, parentSpanId: chainSpanId }),
   };
 }
+
+/**
+ * Live span for a unit of work that is not a hook (e.g. an agent dispatch). Fail-open: any failure
+ * returns a no-op handle; `end()` appends one metadata-only row to the same per-session hook-latency
+ * file the timeline reads, stamped with the session+goal trace. `startedAt` lets a later process
+ * (the PostToolUse that ends a dispatch) close a span that began in an earlier one.
+ */
+export async function startSpan(projectRoot, sessionId, name, { startedAt = Date.now(), goalId = null, missionId = null, event = 'span', tool = null } = {}) {
+  const noop = { end: async () => false };
+  try {
+    const { recordHookTiming } = await import('./hook-telemetry.mjs');
+    const t = createHookTrace(projectRoot, sessionId);
+    const { parentSpanId: _p, ...own } = t.step();
+    const span = { ...own, ...(goalId ? { goalId: safeId(goalId) } : {}), ...(missionId && !own.missionId ? { missionId: safeId(missionId) } : {}) };
+    let ended = false;
+    return {
+      span,
+      end: async (outcome = 'ok') => {
+        if (ended) return false;
+        ended = true;
+        try {
+          return recordHookTiming({ sessionId, projectRoot, event, tool, hook: name, elapsedMs: Math.max(0, Date.now() - startedAt), outcome, span });
+        } catch { return false; }
+      },
+    };
+  } catch { return noop; }
+}

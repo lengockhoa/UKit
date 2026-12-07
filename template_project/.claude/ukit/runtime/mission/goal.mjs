@@ -17,6 +17,7 @@ import { appendEvent, appendEventsLocked, readEventsOfKinds, readEventsTail, rea
 import { listPrompts } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
+import { startSpan } from '../hook-span.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const GOAL_KIND_LIST = ['goal.activate', 'goal.close', 'goal.stop', 'goal.resume', 'dispatch', 'dispatch.end', 'dispatch.async', 'goal.job', 'goal.job.end', 'goal.work'];
@@ -238,6 +239,14 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     // A dispatch the owner's STOP asked to stop ends as cancelled even if the host reports it completed.
     const stopAsked = goalStatus(projectRoot, missionId, sessionKey ?? disp.sessionKey)?.dispatches.find((x) => x.toolUseId === tid)?.stopRequested === true;
     if (bg) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid });
+    // V5-19: close the dispatch span (start = the dispatch event's startedAt). Advisory: never changes the result.
+    try {
+      const sk = sessionKey ?? disp.sessionKey;
+      if (r.ok && !r.duplicate && sk != null) {
+        const sp = await startSpan(projectRoot, String(sk), `dispatch:${clean(disp.data.subagentType, 40) || 'agent'}`, { startedAt: Number(disp.data.startedAt) || Date.now(), goalId: disp.data.goalId, missionId, event: 'dispatch', tool: 'Agent' });
+        await sp.end(status);
+      }
+    } catch { /* telemetry is advisory */ }
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
 }
