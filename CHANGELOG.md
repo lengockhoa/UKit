@@ -4,6 +4,7 @@ All notable changes to UKit are documented here.
 
 ## 5.0.13 - 2026-12-07
 
+- `/ukit:sol-review`: a bare `@word` (scoped package, decorator, handle) that is not a project file stays goal text; only an explicit `--master` path blocks when unreadable. Bash commit-credit scope uses the payload `cwd` binding too (omp); in-root `..name` files are no longer refused (V5-01, V5-15).
 - Requirement source spans can cover 2–3 adjacent master sentences when a rewording spans them (V5-01).
 - Worktree binding follows the hook payload `cwd` (Claude Code, omp bridge) before `process.cwd()`; fixes omp where hooks run from the project root (V5-15).
 - Memory bench gold set gains 8 stale cases (supersede, forget, re-learn, edit) (V5-17).

@@ -185,8 +185,9 @@ export async function runHook(ctx) {
       // V5-01: a master file reference (--master <path> | @path) goes through the mission capture path (side file + sha256),
       // confined to the project root. The goal text is whatever else the owner typed (or a pointer to the file).
       const mref = args ? await masterRef(args) : null;
-      if (mref) {
-        const mf = mref.hooks.readMasterFile(root, mref.ref);
+      const mf = mref ? mref.hooks.readMasterFile(root, mref.ref) : null;
+      // A bare `@word` that is not a readable project file (scoped package, decorator, handle) stays plain goal text.
+      if (mref && (mf.ok || mref.explicit)) {
         if (!mf.ok) return block(env, event, `Không đọc được master file "${mref.ref}" (${mf.reason}); chỉ chấp nhận file nằm trong thư mục dự án.`);
         await mref.hooks.captureStep({ projectRoot: root, payload: { prompt: mf.text, session_id: sid, ukit_harness: 'claude' } });
         args = mref.rest || `Complete the master file ${mf.rel} (captured in full in the mission journal).`;

@@ -1434,7 +1434,7 @@ function bashWorkspaceScope(command, projectRoot, shellCwd) {
   if (!top || commonDir(target) !== sessionCommon) return { root: projectRoot, foreign: true };
   const topReal = real(top);
   if (!topReal || topReal === real(projectRoot)) return here;
-  const bound = readBoundWorktree(projectRoot);
+  const bound = readBoundWorktree(projectRoot, cwdDir);
   if (bound && topReal !== bound) return { root: projectRoot, foreign: true };
   return { root: topReal, foreign: false };
 }

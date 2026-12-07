@@ -93,16 +93,18 @@ async function stopStep({ projectRoot, missionId, sessionKey }) {
 export const MASTER_FILE_MAX = 4 * 1024 * 1024;
 export function parseMasterRef(args) {
   const a = String(args ?? '');
-  const m = /(?:^|\s)--master(?:=|\s+)("[^"]+"|'[^']+'|\S+)/.exec(a) || /(?:^|\s)@("[^"]+"|'[^']+'|[^\s"']+)/.exec(a);
+  const ex = /(?:^|\s)--master(?:=|\s+)("[^"]+"|'[^']+'|\S+)/.exec(a);
+  // `explicit`: --master was typed, so an unreadable file is an error. A bare `@word` may just be a package/decorator/handle.
+  const m = ex || /(?:^|\s)@("[^"]+"|'[^']+'|[^\s"']+)/.exec(a);
   if (!m) return null;
-  return { ref: m[1].replace(/^["']|["']$/g, ''), rest: (a.slice(0, m.index) + ' ' + a.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim() };
+  return { ref: m[1].replace(/^["']|["']$/g, ''), rest: (a.slice(0, m.index) + ' ' + a.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim(), explicit: Boolean(ex) };
 }
 export function readMasterFile(projectRoot, ref) {
   try {
     const root = fs.realpathSync(projectRoot);
     const real = fs.realpathSync(path.resolve(root, String(ref)));
     const rel = path.relative(root, real);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return { ok: false, reason: 'outside-project-root' };
+    if (!rel || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return { ok: false, reason: 'outside-project-root' };
     const st = fs.statSync(real);
     if (!st.isFile()) return { ok: false, reason: 'not-a-file' };
     if (st.size > MASTER_FILE_MAX) return { ok: false, reason: 'too-large' };

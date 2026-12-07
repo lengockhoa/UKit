@@ -13,11 +13,11 @@ const expand = (root, args) => gate.runHook({ projectRoot: root, env: { CLAUDE_P
 
 describe('parseMasterRef', () => {
   it.each([
-    ['--master docs/m.md finish it', 'docs/m.md', 'finish it'],
-    ['--master=docs/m.md', 'docs/m.md', ''],
-    ['do this @docs/m.md now', 'docs/m.md', 'do this now'],
-    ['--master "my dir/m.md"', 'my dir/m.md', ''],
-  ])('%s', (a, ref, rest) => { expect(parseMasterRef(a)).toEqual({ ref, rest }); });
+    ['--master docs/m.md finish it', 'docs/m.md', 'finish it', true],
+    ['--master=docs/m.md', 'docs/m.md', '', true],
+    ['do this @docs/m.md now', 'docs/m.md', 'do this now', false],
+    ['--master "my dir/m.md"', 'my dir/m.md', '', true],
+  ])('%s', (a, ref, rest, explicit) => { expect(parseMasterRef(a)).toEqual({ ref, rest, explicit }); });
   it('plain goal has no master ref', () => { expect(parseMasterRef('fix the login bug')).toBeNull(); });
 });
 
@@ -37,6 +37,8 @@ describe('readMasterFile', () => {
     fs.mkdirSync(path.join(c.projectRoot, 'd'));
     expect(readMasterFile(c.projectRoot, 'd').reason).toBe('not-a-file');
     expect(readMasterFile(c.projectRoot, 'missing.md').ok).toBe(false);
+    fs.writeFileSync(path.join(c.projectRoot, '..notes.md'), 'In-root dotdot name.');
+    expect(readMasterFile(c.projectRoot, '..notes.md')).toMatchObject({ ok: true, rel: '..notes.md' });
   });
 });
 
@@ -46,6 +48,18 @@ describe('sol-review expansion hook with a master ref', () => {
     const r = await expand(c.projectRoot, '--master /etc/hosts');
     expect(r.code).toBe(2);
     expect(r.stderr).toMatch(/outside-project-root/);
+  });
+  it.each(['upgrade @ngockhoale/ukit to latest', 'fix the @Override handling', 'ping @alice about it'])(
+    'a bare @word that is not a project file stays goal text, never a master-file block: %s', async (args) => {
+      const c = await setup();
+      const r = await expand(c.projectRoot, args);
+      expect(r.stderr || '').not.toMatch(/master file/);
+    });
+  it('an explicit --master that does not exist still blocks', async () => {
+    const c = await setup();
+    const r = await expand(c.projectRoot, '--master missing.md do it');
+    expect(r.code).toBe(2);
+    expect(r.stderr).toMatch(/missing\.md/);
   });
 });
 
