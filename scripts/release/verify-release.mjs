@@ -99,7 +99,7 @@ try {
 } catch { /* optional: without a probe the cap uses cpu count only */ }
 const cap = defaultConcurrency({ freeMemMb: memoryProbe() });
 const staticHeavyCap = heavyConcurrency({ cap });
-const heavyCap = () => adaptiveHeavyCap({ cap, freeMemMb: memoryProbe() });
+const heavyCap = ({ runningHeavy = 0 } = {}) => adaptiveHeavyCap({ cap, freeMemMb: memoryProbe(), runningHeavy });
 const MIN_FREE_MB = 800; // do not start another heavy phase while the machine is nearly out of memory
 const canStart = () => { const mb = memoryProbe(); return mb == null || mb >= MIN_FREE_MB; };
 try { foldPending(rootDir); } catch { /* timing history is a planning hint only */ }

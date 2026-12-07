@@ -129,6 +129,32 @@ describe('release DAG heavy-phase cap', () => {
     expect(adaptiveHeavyCap({ ...base, loadavg1: 1, cap: 1 })).toBe(1);
     expect(adaptiveHeavyCap({ ...base, loadavg1: 10, env: { UKIT_VERIFY_CONCURRENCY: '3' } })).toBe(3);
   });
+  it('adaptive cap discounts the load of the verifier\'s own running heavy phases (no self-throttling)', () => {
+    const base = { env: {}, cap: 4, cpus: 10, freeMemMb: 20000 };
+    // load 10 on 10 cores with one own phase running: external load 7 -> 0.7/core -> default 2, not 1
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 10, runningHeavy: 1 })).toBe(2);
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 10, runningHeavy: 0 })).toBe(1);
+    // genuine external load still steps down even with own phases running
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 13, runningHeavy: 1 })).toBe(1);
+    // memory pressure is never discounted
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 3, runningHeavy: 1, freeMemMb: 1000 })).toBe(1);
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 1, runningHeavy: -5 })).toBe(3);
+  });
+  it('a function cap that rises mid-run starts held phases without waiting for a finish', async () => {
+    const steps = Array.from({ length: 3 }, (_, i) => ({ label: `Core test suite ${i}` }));
+    let cap = 1; let live = 0; let peak = 0;
+    setTimeout(() => { cap = 3; }, 20);
+    await runDag({ steps, edges: steps.map(() => []), cap: 4, pollMs: 5, heavyCap: () => cap, execute: async (i) => {
+      live += 1; peak = Math.max(peak, live); await sleep(i === 0 ? 200 : 10); live -= 1; return true;
+    } });
+    expect(peak).toBeGreaterThanOrEqual(2);
+  });
+  it('runDag passes the running heavy count to a function heavyCap', async () => {
+    const steps = Array.from({ length: 3 }, (_, i) => ({ label: `Core test suite ${i}` }));
+    const seen = [];
+    await runDag({ steps, edges: steps.map(() => []), cap: 4, heavyCap: ({ runningHeavy }) => { seen.push(runningHeavy); return 2; }, execute: async () => { await sleep(5); return true; } });
+    expect(seen.slice(0, 2)).toEqual([0, 1]);
+  });
   it('heavyCap may be a function re-evaluated at each start (step-down never kills running phases)', async () => {
     const steps = Array.from({ length: 4 }, (_, i) => ({ label: `Core test suite ${i}` }));
     let live = 0; let peak = 0; let cap = 2; const caps = [];

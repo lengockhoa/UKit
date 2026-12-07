@@ -47,10 +47,16 @@ export function heavyConcurrency({ env = process.env, cap }) {
 // Adaptive heavy cap (re-evaluated before each heavy start): 2 by default, 3 only when the machine is clearly idle
 // (>= 8 cores, load per core < 0.35, plenty of free RAM); stepped down to 1 under load or memory pressure.
 // Never kills a running phase - it only gates new starts. Measured: 4 concurrent heavy suites oversubscribe.
-export function adaptiveHeavyCap({ env = process.env, cap, cpus = os.cpus().length, freeMemMb = null, loadavg1 = os.loadavg()[0] } = {}) {
+// The load signal is EXTERNAL load: loadavg also counts the verifier's own running heavy phases (each vitest
+// phase runs up to OWN_LOAD_PER_HEAVY workers), so their share is discounted. Without that, one running phase
+// pushed loadavg past the step-down threshold and the verifier throttled itself to serial (5.1.5: the handoff
+// lane ran alone for 108 s before any core batch could start).
+export const OWN_LOAD_PER_HEAVY = 3;
+export function adaptiveHeavyCap({ env = process.env, cap, cpus = os.cpus().length, freeMemMb = null, loadavg1 = os.loadavg()[0], runningHeavy = 0 } = {}) {
   const forced = Number(env.UKIT_VERIFY_CONCURRENCY);
   if (Number.isInteger(forced) && forced >= 1) return Math.min(forced, 16);
-  const perCore = cpus > 0 ? loadavg1 / cpus : 0;
+  const externalLoad = Math.max(0, loadavg1 - Math.max(0, runningHeavy) * OWN_LOAD_PER_HEAVY);
+  const perCore = cpus > 0 ? externalLoad / cpus : 0;
   let n = DEFAULT_HEAVY_CAP;
   if (cpus >= 8 && perCore < 0.35 && (freeMemMb == null || freeMemMb >= 6000)) n = 3;
   if (perCore > 0.9 || (freeMemMb != null && freeMemMb < 2500)) n = 1;
@@ -87,8 +93,11 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap =
   let running = 0;
   let runningHeavy = 0;
   const order = [];
+  let capRecheck = null; // one pending re-check while a ready heavy phase is held back only by the adaptive cap
   await new Promise((resolve) => {
     const pump = () => {
+      if (capRecheck) { clearTimeout(capRecheck); capRecheck = null; }
+      let heldByCap = false;
       if (!stopped()) {
         const ready = steps.map((_, i) => i)
           .filter((i) => state[i] === 'pending' && edges[i].every(depDone))
@@ -96,7 +105,7 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap =
         for (const i of ready) {
           const heavy = !isCheap(steps[i]);
           if (running >= cap) break;
-          if (heavy && runningHeavy >= (typeof heavyCap === 'function' ? heavyCap() : heavyCap)) continue;
+          if (heavy && runningHeavy >= (typeof heavyCap === 'function' ? heavyCap({ runningHeavy }) : heavyCap)) { heldByCap = heldByCap || typeof heavyCap === 'function'; continue; }
           if (running > 0 && !canStart()) { setTimeout(pump, pollMs).unref?.(); break; }
           state[i] = 'running'; running += 1; if (heavy) runningHeavy += 1; order.push(i);
           Promise.resolve().then(() => execute(i, controller.signal)).catch(() => false).then((ok) => {
@@ -107,6 +116,8 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap =
           });
         }
       }
+      // A function cap can rise while phases run (load drops): re-check instead of waiting for the next finish.
+      if (heldByCap && running > 0 && !stopped()) { capRecheck = setTimeout(pump, Math.max(pollMs, 1) * 10); capRecheck.unref?.(); }
       if (running === 0 && (stopped() || state.every((s) => s === 'passed' || s === 'failed'))) resolve();
     };
     pump();
