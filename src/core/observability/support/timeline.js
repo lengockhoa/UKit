@@ -7,6 +7,8 @@ import path from 'node:path';
 
 const MAX_FILES = 200;
 const MAX_ROWS_PER_FILE = 5000;
+// V5-19: hook-name prefixes of non-hook units of work recorded through startSpan.
+const WORK_PREFIXES = ['dispatch:', 'sol:'];
 const STALE_RUNNING_MS = 6 * 3600 * 1000; // same horizon as mission/goal.mjs STALE_RUNNING_MS
 
 // Running jobs/dispatches of a goal, read from the mission goal-fold snapshot. Anything unreadable -> none.
@@ -27,7 +29,7 @@ function readPending(projectRoot, goalId, now) {
         for (const [id, x] of Array.isArray(list) ? list : []) {
           const started = Number(x?.startedAt ?? x?.ts ?? 0);
           if (x?.status !== 'running') continue;
-          if (!started || now - started < STALE_RUNNING_MS) out.push({ kind, id: String(id), status: 'pending' });
+          if (!started || now - started < STALE_RUNNING_MS) out.push({ kind, id: String(id), status: 'pending', ...(kind === 'dispatch' && x?.subagentType ? { label: String(x.subagentType) } : {}) });
           else stale.push({ kind, id: String(id), status: 'stale', ageMin: Math.round((now - started) / 60000) });
         }
       }
@@ -90,8 +92,8 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
         spanId: r.spanId ?? null,
         parentSpanId: r.parentSpanId ?? null,
         chain: r.hook === 'hook-chain-runner',
-        // V5-19: a non-hook unit of work (startSpan, e.g. dispatch:<type>) — shown, never mixed into hook step stats.
-        work: typeof r.hook === 'string' && r.hook.startsWith('dispatch:'),
+        // V5-19: a non-hook unit of work (startSpan, e.g. dispatch:<type>, sol:advise) — shown, never mixed into hook step stats.
+        work: typeof r.hook === 'string' && WORK_PREFIXES.some((p) => r.hook.startsWith(p)),
       });
     }
   }
@@ -125,7 +127,7 @@ export function renderTimeline({ traces, tracesTotal }) {
     out.push(`## trace ${t.traceId}${t.goalId ? ` goal=${t.goalId}` : ''}${t.missionId ? ` mission=${t.missionId}` : ''} session=${t.session}`);
     const s = t.summary;
     out.push(`hooks=${s.hooks} failures=${s.failures} step p50=${s.stepP50Ms === null ? 'no_data' : `${s.stepP50Ms}ms`} p95=${s.stepP95Ms === null ? 'no_data' : `${s.stepP95Ms}ms`} total=${s.totalStepMs === null ? 'no_data' : `${s.totalStepMs}ms`}`);
-    for (const p of t.pending ?? []) out.push(`  pending ${p.kind} ${p.id}`);
+    for (const p of t.pending ?? []) out.push(`  pending ${p.kind} ${p.id}${p.label ? ` (${p.label})` : ''}`);
     for (const p of t.stale ?? []) out.push(`  stale ${p.kind} ${p.id} running ${p.ageMin}min with no end receipt — check the host task before any retry`);
     for (const h of t.hooks) {
       const when = h.ts ? new Date(h.ts).toISOString().slice(11, 23) : '??:??';

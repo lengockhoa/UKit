@@ -582,7 +582,24 @@ const redact = (text) => { const r = redactText(redactLine(text)); return scrub(
 const redactLine = (text) => { const ls = String(text || '').split('\n').filter((l) => l.trim()); return ls.find((l) => /error|fail|quota|rate.?limit|unauthori[sz]ed|denied|refused|not found/i.test(l)) || ls[0]; };
 export const redactText = (line) => String(line || '').replace(/\b(Bearer)\s+(\S+)/gi, (m, s, t) => (/[0-9=.]/.test(t) || t.length >= 20 ? `${s} [redacted]` : m)).replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]').replace(/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16})/g, '[redacted]').replace(URL_CRED_RE, '$1[redacted]').replace(/(Authorization\s*[:=]\s*).*$/i, '$1[redacted]').replace(/\bBasic\s+\S+/g, (m) => redactBearer(m, '[redacted]')).replace(/((?<![\w-])["']?(?:[\w-]*(?:api[_-]?key|token|password|passwd|secret|key))["']?\s*[=:]\s*)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\S*)/gi, '$1[redacted]').trim().slice(0, 200) || '';
 
-export async function runAdvise({
+export async function runAdvise(opts) {
+  // V5-19: fail-open span around the whole advise call; telemetry never changes the result or throws.
+  let span = null;
+  try {
+    const { startSpan } = await import('./hook-span.mjs');
+    span = await startSpan(opts.projectRoot, opts.sessionId, 'sol:advise', { event: 'sol' });
+  } catch { /* telemetry only */ }
+  let status = 'error';
+  try {
+    const res = await runAdviseInner(opts);
+    status = res?.status || 'ok';
+    return res;
+  } finally {
+    try { await span?.end(status); } catch { /* telemetry only */ }
+  }
+}
+
+async function runAdviseInner({
   projectRoot, sessionId, stage = 'implementation', question, files = [], evidenceText = '', planText = '',
   resolve = [], dismiss = [], note = '', env = process.env, spawn = nodeSpawn, ownerStop = null, verified = true, engine = 'claude',
 }) {
