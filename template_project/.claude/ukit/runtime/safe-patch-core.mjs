@@ -188,6 +188,37 @@ export function inferAdhocWorktree(projectRoot) {
   }
 }
 
+/**
+ * Lightweight self-binding: the session itself runs inside a linked worktree of THIS repository
+ * (cwd's git-common-dir differs from its git-dir, and its toplevel is listed by git for the
+ * project root) while a mission is active. Binds to that worktree's own root; main-checkout
+ * sessions, foreign repos, no mission and any git error stay unbound (fail-open).
+ */
+export function inferSessionWorktree(projectRoot, cwd = process.cwd()) {
+  try {
+    const root = fsSync.realpathSync(projectRoot);
+    if (missionStartMs(root) === null) return null;
+    const git = (args) => {
+      const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 800, stdio: ['ignore', 'pipe', 'ignore'] });
+      return r.error || r.status !== 0 ? null : String(r.stdout).trim();
+    };
+    const common = git(['rev-parse', '--git-common-dir']);
+    const gitDir = git(['rev-parse', '--git-dir']);
+    const top = git(['rev-parse', '--show-toplevel']);
+    if (!common || !gitDir || !top) return null;
+    if (fsSync.realpathSync(path.resolve(cwd, common)) === fsSync.realpathSync(path.resolve(cwd, gitDir))) return null;
+    const topReal = fsSync.realpathSync(top);
+    return listedLinkedWorktrees(root).includes(topReal) ? topReal : null;
+  } catch {
+    return null;
+  }
+}
+
+function inferUnboundWorktree(root) {
+  const own = inferSessionWorktree(root);
+  return own ? { worktree: own, source: 'session', reason: 'session-in-linked-worktree' } : inferAdhocWorktree(root);
+}
+
 export function readWorktreeBinding(projectRoot) {
   // Primary binding: the task allocation intent written by allocateTaskWorktree
   // (.ukit/storage/runs/worktree-allocations/<cycle>-<TASK>.json, relativePath under the root).
@@ -200,7 +231,7 @@ export function readWorktreeBinding(projectRoot) {
     try { cursor = fsSync.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8'); } catch { /* no handoff run */ }
     let intents = [];
     try { intents = fsSync.readdirSync(dir).filter((f) => f.endsWith('.json')); } catch { /* none */ }
-    if (!cursor || !intents.length) return inferAdhocWorktree(root);
+    if (!cursor || !intents.length) return inferUnboundWorktree(root);
     // Intents are never deleted (recovery debt), so only the live run's cycle counts: a finished or
     // blocked run, or an intent left from an older cycle, must not keep binding later work.
     const phase = /^Phase:[ \t]*(\S+)/m.exec(cursor)?.[1];
