@@ -35,21 +35,20 @@ const ids = async (q) => (await recall(q)).map((h) => h.id);
 const warm = async (q) => { await recall(q); expect(fs.existsSync(bm25IndexPath(root))).toBe(true); };
 
 const GOLD = []; // [query] of every stale case, replayed by the parity test
-const stale = { };
 
 describe('stale gold cases (current record wins, index == rebuild)', () => {
   it.each([
-    ['limit', 'upload size limit is ten megabytes for avatars', 'upload size limit is fifty megabytes for avatars', 'avatar upload size limit megabytes'],
-    ['region', 'primary database region is frankfurt for the ledger', 'primary database region is singapore for the ledger', 'ledger primary database region'],
-    ['cadence', 'nightly report cadence runs weekly on sundays', 'nightly report cadence runs daily at midnight', 'nightly report cadence'],
-  ])('supersede %s: current ranks first, superseded absent', async (key, oldText, newText, q) => {
+    ['upload size limit is ten megabytes for avatars', 'upload size limit is fifty megabytes for avatars', 'avatar upload size limit megabytes'],
+    ['primary database region is frankfurt for the ledger', 'primary database region is singapore for the ledger', 'ledger primary database region'],
+    ['nightly report cadence runs weekly on sundays', 'nightly report cadence runs daily at midnight', 'nightly report cadence'],
+  ])('supersede %s: current ranks first, superseded absent', async (oldText, newText, q) => {
     const old = await seed(oldText);
     await warm(q);
     const next = await seed(newText, { supersedes: [old.id] });
     const got = await ids(q);
     expect(got[0]).toBe(next.id);
     expect(got).not.toContain(old.id);
-    GOLD.push(q); stale[key] = { old: old.id, next: next.id };
+    GOLD.push(q);
   });
 
   it('supersede chain A -> B -> C returns only C', async () => {
