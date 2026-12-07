@@ -3,11 +3,12 @@
 // Both production writers run as real processes (skill-router.sh hook and route-task.mjs CLI) with the
 // deterministic fault/barrier preload tests/hooks/fixtures/routePublicationFault.cjs. Assertions are on
 // reader / Stop / provenance decisions, not only on JSON shape.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { cloneTree } from '../helpers/fastFixture.js';
 import { readRouteState } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { resolveCursorApplicability } from '../../template_project/.claude/ukit/runtime/handoff-provenance.mjs';
 
@@ -18,11 +19,18 @@ const PROMPT_A = 'Implement the export button in src/export.js';
 const PROMPT_B = 'Refactor the billing module in src/billing.js';
 
 let root;
+let golden;
+// One golden copy of the template tree per file; each case gets a copy-on-write clone instead of a full cp.
+beforeAll(async () => {
+  golden = await realpath(await mkdtemp(path.join(tmpdir(), 'ukit-route-matrix-golden-')));
+  await cp(path.resolve('template_project/.claude'), path.join(golden, '.claude'), { recursive: true });
+  await rm(path.join(golden, '.claude/ukit/skill-router-state.json'), { force: true });
+});
+afterAll(async () => { await rm(golden, { recursive: true, force: true }); });
 beforeEach(async () => {
   // realpath: runtime entrypoints compare import.meta.url with argv[1], which differs under macOS /var symlinks.
   root = await realpath(await mkdtemp(path.join(tmpdir(), 'ukit-route-matrix-')));
-  await cp(path.resolve('template_project/.claude'), path.join(root, '.claude'), { recursive: true });
-  await rm(path.join(root, '.claude/ukit/skill-router-state.json'), { force: true });
+  cloneTree(path.join(golden, '.claude'), path.join(root, '.claude'));
 });
 afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 

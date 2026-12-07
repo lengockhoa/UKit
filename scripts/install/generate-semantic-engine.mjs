@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-// Embeds canonical runtime modules into skill-router.sh as generated blocks, so the hook's
+// Embeds canonical runtime modules into skill-router-core.mjs as generated blocks, so the hook's
 // fallback copies are byte-derived from one source (v4 M1: no hand-kept twins).
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const hookPath = path.join(root, 'template_project/.claude/hooks/skill-router.sh');
+const hookPath = path.join(root, 'template_project/.claude/ukit/runtime/skill-router-core.mjs');
 const hook = fs.readFileSync(hookPath, 'utf8');
 let next = hook;
 const canonicalWrites = [];

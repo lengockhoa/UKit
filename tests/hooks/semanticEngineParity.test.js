@@ -23,7 +23,7 @@ it('uses exactly one semantic implementation: source and resolver re-export it; 
   expect(source).toBe(shipped);
   expect(applySource).toBe(applyShipped);
   expect(verifySource).toBe(verifyShipped);
-  const hook = fs.readFileSync('template_project/.claude/hooks/skill-router.sh', 'utf8');
+  const hook = fs.readFileSync('template_project/.claude/ukit/runtime/skill-router-core.mjs', 'utf8');
   expect(hook).not.toMatch(/function classifyTaskSemantics\(/);
   expect(hook).toContain("'publication-intent.mjs'");
 });
