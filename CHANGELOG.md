@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.1.11 - 2026-12-08
+
+### Tests
+- 11 more tests under `tests/scripts` resolve repo paths from their own file location (not `process.cwd()`); testing-quality skill now states the rule.
+
+### UVE evidence
+- 100k shared-core investigation (`scripts/bench/uve-shared-core.mjs`, `uve-evidence/scale-shared-core-2026-12-08.json`): the 446 s vs 307 s gap did not reproduce (100k full 133-140 s today). A real but smaller penalty remains when a near-full selection is passed to vitest as a file argv (+6% at 25k, +9% at 50k, +16-18% at 100k); a single directory pattern runs at full-suite speed. Bench-harness only: shipped UVE code never passes such a list.
+
 ## 5.1.10 - 2026-12-08
 
 ### Tests
