@@ -4,6 +4,9 @@ All notable changes to UKit are documented here.
 
 ## 5.0.13 - 2026-12-07
 
+- Sol review path (not only advise) reports `unavailable` + `unavailableReason` on reviewer failure streaks (V5-07).
+- End-to-end test: owner STOP survives bare acknowledgements through the real router + gate; explicit resume lifts it (V5-09).
+- Memory stale-gold cases: superseded/forgotten/edited entries never resurface; persisted index equals full rebuild (V5-17).
 - Sol advise reports a distinct `unavailable` status with `unavailableReason` (timeout / quota / auth / no-cli / error) instead of `failed`; exit code 3 and "NOT approval" unchanged (V5-07).
 - Mission evidence without file hashes now goes stale when the candidate changes, but stays fresh when the verified diff is committed unchanged (content compare against the recorded HEAD); closure reports `candidate-changed` (V5-08).
 - omp `bash` with `async: true` attaches as a mission job even when only the text ack (`Backgrounded as job bg_N`) is returned (V5-08).
