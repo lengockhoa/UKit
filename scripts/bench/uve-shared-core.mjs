@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // Controlled experiment: full cold run vs shared-core selected run (file list as argv), alternating, N reps.
-// Usage: node scripts/bench/uve-shared-core.mjs --sizes 25000,50000 --reps 3 [--variants full,selected,chunked] [--out file]
+// Usage: node scripts/bench/uve-shared-core.mjs --sizes 25000,50000 --reps 3 [--variants full,selected,pattern,chunked] [--out file]
+// macOS only (/usr/bin/time -l for peak RSS). Writes to the OS tmp dir by default so a re-run never overwrites the
+// committed evidence; the committed JSON merges several runs and adds the hand-recorded `machine`/`pattern50k` keys.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { generate, selectTests } from './uve-scale.mjs';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = process.env.UVE_SCALE_BASE || path.join(os.tmpdir(), 'ukit-uve-shared-core');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const SIZES = arg('--sizes', '25000,50000').split(',').map(Number);
 const REPS = Number(arg('--reps', '3'));
 const VARIANTS = arg('--variants', 'full,selected').split(',');
-const OUT = arg('--out', path.join(ROOT, 'docs/release/uve-evidence/scale-shared-core-2026-12-08.json'));
+const OUT = arg('--out', path.join(os.tmpdir(), 'uve-shared-core-result.json'));
 const VITEST = path.join(ROOT, 'node_modules/.bin/vitest');
 
 function timed(args, cwd) {
