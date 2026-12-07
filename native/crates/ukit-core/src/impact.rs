@@ -320,7 +320,7 @@ fn start_token(pid: u32) -> Option<String> {
         return Some(format!("{boot}:{start}"));
     }
     if cfg!(unix) {
-        let o = std::process::Command::new("ps").args(["-o", "lstart=", "-p", &pid.to_string()]).output().ok()?;
+        let o = std::process::Command::new("ps").args(["-o", "lstart=", "-p", &pid.to_string()]).env("LC_ALL", "C").env("LANG", "C").env("TZ", "UTC").output().ok()?; // fixed locale/TZ, identical to the JS twin
         let t = String::from_utf8_lossy(&o.stdout).trim().to_string();
         return if o.status.success() && !t.is_empty() { Some(t) } else { None };
     }

@@ -3,13 +3,13 @@
   "version": "5.1.1",
   "targets": {
     "darwin-arm64": {
-      "sha256": "17b3487580b57bc220e2ae92f46cb2e5fc90af63a085b245c7b911c6ef5f016f",
+      "sha256": "3b5f97d5e083fde9a68d306f7482fcb3bdaafdc0e8fba1edb603a3327e63efd3",
       "size": 702704,
       "triple": "aarch64-apple-darwin"
     },
     "darwin-x64": {
-      "sha256": "80061ad81c0632e3d81ef2b78cd6dcd0f7b13f3287ef34e9b95c43028c8150b6",
-      "size": 779080,
+      "sha256": "9cf1636d7880b45e27c47f9a6e935716e4cff7ebcb02525915f87db315794fac",
+      "size": 783176,
       "triple": "x86_64-apple-darwin"
     },
     "linux-x64-gnu": {
@@ -33,12 +33,12 @@
       "triple": "aarch64-unknown-linux-musl"
     },
     "win32-x64": {
-      "sha256": "a258a5cb3ed8108fd38cf88b7f803ecdcf1b2b6ff9aff5a0e695f38dbd2a6883",
+      "sha256": "2ce32b060e85d9eb0336b932b2d1f8d141ca034d54e88a7f09b344cd859c06c6",
       "size": 684032,
       "triple": "x86_64-pc-windows-msvc"
     },
     "win32-arm64": {
-      "sha256": "02c81b6913475016bf9c280b77268455b1f09b4b4b0f5631714c22f970655b45",
+      "sha256": "30dd7d8161796de645f3213db9c30c96394f51742cee12f4ae0c2c510dc83cb9",
       "size": 584192,
       "triple": "aarch64-pc-windows-msvc"
     }

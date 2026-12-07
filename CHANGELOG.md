@@ -11,7 +11,7 @@ All notable changes to UKit are documented here.
 - Hook stdin staging bound raised in the output-compression hook test to remove a load flake.
 
 ### UVE recovery
-- Impact owner lock records `{pid, host, token}`; a lock whose owner is provably dead on the same host (or whose pid was reused) is reclaimed immediately in both the JS twin and the native kernel (dead-owner recovery 10.0 s -> 145 ms native). Unknown, live, foreign-host and Windows owners keep the 10 s timeout. All 8 prebuilds rebuilt.
+- Impact owner lock records `{pid, host, token}`; a lock whose owner is provably dead on the same host (or whose pid was reused) is reclaimed immediately in both the JS twin and the native kernel (dead-owner recovery 10.0 s -> 145 ms native). Unknown, live and foreign-host owners keep the 10 s timeout; the macOS start token is read under `LC_ALL=C TZ=UTC` so engines with different locale/TZ agree. Windows has no pid-reuse token (native keeps the timeout; the JS twin reclaims only a provably dead pid). All 8 prebuilds rebuilt.
 - New recovery benchmark `scripts/bench/uve-recovery.mjs` (kill-all, cache delete, checkpoint corruption, concurrent recovery, dead-owner lock) with raw artifacts in `docs/release/uve-evidence/`.
 
 ### Mission

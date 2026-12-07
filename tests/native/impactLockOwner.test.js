@@ -16,7 +16,7 @@ const setup = () => {
 };
 const lockPath = (q) => path.join(q.stateDir, 'cache/checkpoint-p.lock');
 const writeLock = (q, rec) => fs.writeFileSync(lockPath(q), JSON.stringify({ at: Date.now(), ...rec }));
-const deadPid = () => { const r = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }); return Number(r.stdout); };
+const deadPid = () => { const r = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8', timeout: 30_000 }); return Number(r.stdout); };
 const timed = (q) => { const t0 = Date.now(); const r = computeImpact(q); return { r, ms: Date.now() - t0 }; };
 
 describe('owner-verified lock reclaim (JS twin)', () => {
@@ -43,5 +43,15 @@ describe('owner-verified lock reclaim (JS twin)', () => {
     fs.unlinkSync = (p, ...a) => { if (String(p) === lockPath(q)) seen = JSON.parse(fs.readFileSync(p, 'utf8')); return orig(p, ...a); };
     try { computeImpact(q); } finally { fs.unlinkSync = orig; }
     expect(seen).toMatchObject({ pid: process.pid, host: os.hostname() }); if (process.platform !== 'win32') expect(seen.token).toBeTruthy();
+  });
+  it.skipIf(process.platform === 'win32')('start token is independent of the caller locale and TZ (cross-engine agreement)', () => {
+    const base = processStartToken(process.pid);
+    const save = { TZ: process.env.TZ, LC_ALL: process.env.LC_ALL };
+    try {
+      process.env.TZ = 'Asia/Ho_Chi_Minh'; process.env.LC_ALL = 'de_DE.UTF-8';
+      expect(processStartToken(process.pid)).toBe(base);
+    } finally {
+      for (const [k, v] of Object.entries(save)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
   });
 });

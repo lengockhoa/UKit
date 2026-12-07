@@ -92,7 +92,7 @@ const cacheDir = (q) => path.join(q.stateDir, 'cache');
 const ptr = (q) => path.join(cacheDir(q), `checkpoint-${PID}.json`);
 
 function dropFsCache() {
-  if (process.platform === 'darwin') { const r = spawnSync('sudo', ['-n', 'purge'], { encoding: 'utf8' }); return r.status === 0 ? { dropped: true, method: 'sudo -n purge' } : { dropped: false, reason: 'purge needs password/root' }; }
+  if (process.platform === 'darwin') { const r = spawnSync('sudo', ['-n', 'purge'], { encoding: 'utf8', timeout: 30_000 }); return r.status === 0 ? { dropped: true, method: 'sudo -n purge' } : { dropped: false, reason: 'purge needs password/root' }; }
   if (process.platform === 'linux') { try { fs.writeFileSync('/proc/sys/vm/drop_caches', '3'); return { dropped: true, method: 'drop_caches' }; } catch { return { dropped: false, reason: 'drop_caches needs root' }; } }
   return { dropped: false, reason: `unsupported platform ${process.platform}` };
 }
@@ -189,7 +189,7 @@ async function scenarioConcurrent(base, o) { // (d)
 async function scenarioDeadLock(base, o) { // (e) req 667: lock left by a SIGKILLed owner (dead pid, this host)
   const q = makeProject(base, o.files);
   await runImpact(o.engine, o.bin, q);
-  const dead = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' });
+  const dead = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8', timeout: 30_000 });
   fs.writeFileSync(path.join(cacheDir(q), `checkpoint-${PID}.lock`), JSON.stringify({ pid: Number(dead.stdout), host: os.hostname(), token: 'dead', at: Date.now() }));
   fs.writeFileSync(path.join(q.root, 'src/m0.js'), 'changed'); // force a commit so the lock matters
   const rec = await recover({ engine: o.engine, bin: o.bin, q });

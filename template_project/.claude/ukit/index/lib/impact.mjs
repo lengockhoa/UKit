@@ -87,7 +87,7 @@ const ageMs = (p) => { try { return Math.max(0, Date.now() - fs.statSync(p).mtim
 function readGeneration(dir, project) {
   try { return Number(JSON.parse(fs.readFileSync(pointerPath(dir, project), 'utf8')).graphRevision) || 0; } catch { return 0; }
 }
-/** Process start token (pid-reuse guard). linux: boot id + /proc starttime; darwin/bsd: `ps lstart`; null when unknowable (win32). */
+/** Process start token (pid-reuse guard). linux: boot id + /proc starttime; darwin/bsd: `ps lstart` under LC_ALL=C TZ=UTC; null when unknowable (win32). */
 export function processStartToken(pid) {
   try {
     if (process.platform === 'linux') {
@@ -97,7 +97,7 @@ export function processStartToken(pid) {
       return `${boot}:${f[19]}`;
     }
     if (process.platform !== 'win32') {
-      const r = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000 });
+      const r = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000, env: { ...process.env, LC_ALL: 'C', LANG: 'C', TZ: 'UTC' } }); // fixed locale/TZ: both engines must read identical tokens
       const t = r.status === 0 ? r.stdout.trim() : '';
       return t || null;
     }
