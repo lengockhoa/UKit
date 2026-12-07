@@ -8,8 +8,8 @@ Plain-markdown reference for the `testing-quality` Hard Rules. Applies to Vue 2/
 
 ## Components (@vue/test-utils)
 - MUST test behaviour through props in, emitted events / rendered text out. NEVER assert on `wrapper.vm` private state or CSS class detail unless it is the contract.
-- `shallowMount` (or `mount` with `global.stubs`) for the logic of one component; full `mount` only when parent+child integration is the behaviour. Stub router/store/i18n with minimal real objects (`createTestingPinia({ stubActions: true })`, `createRouter({ history: createMemoryHistory() })`).
-- `await nextTick()` / `await wrapper.trigger()` / `await flushPromises()`; never `setTimeout` waits. Unmount in `afterEach` (`enableAutoUnmount(afterEach)`).
+- `mount` by default (real children, so integration bugs show). Stub only problem children (network, heavy deps, third-party widgets) with `global.stubs`; `shallowMount` only for a documented reason. Query by role/label/text (`getByRole`/`findByRole` from Testing Library, or `find('[aria-label=...]')`), not CSS class or `wrapper.vm`. Set up Pinia/router with real test instances (`createTestingPinia({ stubActions: true })`, `createRouter({ history: createMemoryHistory() })` passed in `global.plugins`).
+- `await wrapper.trigger(...)` / `await flushPromises()` / `await nextTick()`; never `setTimeout` waits. Unmount in `afterEach` (`enableAutoUnmount(afterEach)`).
 - One shared `factory(overrides)` per file building props/global options.
 - Snapshots: small and reviewed, never whole pages; prefer explicit assertions.
 

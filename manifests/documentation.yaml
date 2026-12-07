@@ -1311,6 +1311,18 @@ entries:
     archive_policy: never
     notes: C100 native CI matrix design (macOS/Windows/Linux); maintainer-only, not shipped to user projects
 
+  - id: docs-design-test-skill-research
+    path: docs/design/TEST-SKILL-RESEARCH.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/TEST-SKILL-RESEARCH.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: research and gap analysis behind the testing-quality improvement program (docs/plans/TEST-SKILL-PROGRAM.md); maintainer-only, not shipped to user projects
+
   - id: docs-design-memory-io-inventory
     path: docs/design/memory-io-inventory.md
     class: canonical

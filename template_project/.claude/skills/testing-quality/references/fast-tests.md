@@ -8,8 +8,8 @@ Slow suites are mostly a writing problem: the suite is wait-bound (spawns, insta
 2. **Shared snapshot fixtures.** Run `ukit install` / template copy / `git init` once per file (`beforeAll`) or once per run (a cached snapshot dir), then `cpSync` the snapshot per test, or reuse it read-only. Never install or init per test.
 3. **No real sleeps.** `vi.useFakeTimers()` (restore in `afterEach`) or wait on a condition/event/promise (`await once(child, 'exit')`, a ready file with a 5-10 ms poll and hard deadline). No `Atomics.wait`, `await new Promise(r => setTimeout(r, N))` as synchronization, and no unbounded polling loops. A negative check ("nothing happened") uses a fake clock or an injected short window, not a real 300 ms wait.
 4. **No env mutation without restore.** Prefer passing `env`/options to the function under test. If unavoidable: `vi.stubEnv` + `vi.unstubAllEnvs()` in `afterEach` (or save/restore in `afterEach`). Mutating `process.env` blocks the threads pool and leaks across files; point HOME/data dirs at a temp dir through options.
-5. **Size budgets.** Per file: unit 40, integration 20, app-heavy 10, e2e 10 cases (parametrize expanded). Split by behaviour; never drop coverage to fit.
-6. **Per-file time budget with ratchet.** Every file has a time budget; a change may lower it, never raise it without a recorded reason. Rule of thumb for new files: unit < 1 s, integration < 5 s, app-heavy < 10 s. Run `test-batches.mjs audit --changed`.
+5. **Size budgets.** Case budgets per file: see the "Sizes and budgets" table in `SKILL.md`. Split by behaviour; never drop coverage to fit.
+6. **Per-file time budget with ratchet.** Every file has a time budget; a change may lower it, never raise it without a recorded reason. Time budgets per size: see the "Sizes and budgets" table in `SKILL.md`. Run `test-batches.mjs audit --changed`.
 7. **Independence.** No shared mutable state, no order dependence; each test passes alone (fixture reuse must be read-only or reset per test).
 
 ## Conversion patterns

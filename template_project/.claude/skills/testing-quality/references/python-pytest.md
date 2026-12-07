@@ -22,7 +22,7 @@ Plain-markdown reference for the `testing-quality` Hard Rules. Applies to Flask/
 - Randomness: `random.seed`, `Faker.seed(0)`, inject `uuid4`; assert on sorted output.
 
 ## Parametrize and markers
-- `@pytest.mark.parametrize` counts per expanded case against the file budget (40/20/10/10). Give `ids=`. Do not parametrize over a spawned process.
+- `@pytest.mark.parametrize` counts per expanded case against the file budget ("Sizes and budgets" table in `SKILL.md`). Give `ids=`. Do not parametrize over a spawned process.
 - Markers `unit`, `integration`, `slow`, `e2e` registered in `pytest.ini` (`--strict-markers`). Quarantine: `@pytest.mark.quarantine(owner="x", until="2026-02-01", reason="...")` plus a conftest hook that fails after `until`; NEVER `--reruns`, `flaky`, or silent `xfail(strict=False)`.
 
 ## pytest-xdist readiness

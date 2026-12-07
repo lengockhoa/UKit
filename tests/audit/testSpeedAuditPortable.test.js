@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { scanSource, countCases, categorize, parseTimingText, loadTiming, buildInventory, renderMarkdown, renderSummary, detectFramework, discoverTests } from '../../template_project/.claude/ukit/index/test-speed-audit.mjs';
+import { scanSource, declaredSize, sizeViolations, countCases, categorize, parseTimingText, loadTiming, buildInventory, renderMarkdown, renderSummary, detectFramework, discoverTests } from '../../template_project/.claude/ukit/index/test-speed-audit.mjs';
 
 const TOOL = path.resolve(__dirname, '../../template_project/.claude/ukit/index/test-speed-audit.mjs');
 
@@ -82,6 +82,41 @@ describe('Python scan', () => {
     expect(scanSource('test_r.py', `def test_a():\n    random.random()\n`, 'py').flags).toContain('nondeterministic');
     expect(scanSource('test_r.py', `random.seed(1)\ndef test_a():\n    random.random()\n`, 'py').flags).not.toContain('nondeterministic');
     expect(scanSource('test_r.py', `def test_a():\n    datetime.now()\n`, 'py').flags).toContain('real-clock-unfrozen');
+  });
+});
+
+describe('@test-size declaration', () => {
+  it('reads the header comment in JS and Python, ignores it past the header', () => {
+    expect(declaredSize('// @test-size small\nit("a",()=>{});')).toBe('small');
+    expect(declaredSize('# @test-size medium\ndef test_a(): pass')).toBe('medium');
+    expect(declaredSize('/* @test-size large */\n')).toBe('large');
+    expect(declaredSize('\n'.repeat(25) + '// @test-size small')).toBeNull();
+    expect(declaredSize('it("a",()=>{}); // @test-size small')).toBeNull();
+  });
+  it('flags a small file that spawns, sleeps, uses the network or installs', () => {
+    const base = '// @test-size small\n';
+    expect(scanSource('a.test.js', base + `it('a',()=>{ spawnSync('x'); });`, 'js')).toMatchObject({ size: 'small', sizeViolations: ['spawn'] });
+    expect(scanSource('a.test.js', base + `vi.useFakeTimers(); await sleep(5);`, 'js').flags).toContain('size-violation');
+    expect(scanSource('a.test.js', base + `await fetch('https://x.io');`, 'js').sizeViolations).toContain('network');
+    expect(scanSource('test_a.py', '# @test-size small\nimport subprocess\ndef test_a():\n    subprocess.run(["x"])\n', 'py').sizeViolations).toEqual(['spawn']);
+    expect(scanSource('a.test.js', base + `execSync('yarn install');`, 'js').sizeViolations).toEqual(expect.arrayContaining(['install']));
+  });
+  it('allows two boundary spawns in a medium file but flags spawn in a loop or an install', () => {
+    const base = '// @test-size medium\n';
+    expect(scanSource('a.test.js', base + `it('a',()=>{ spawnSync('x'); spawnSync('y'); });`, 'js').flags).not.toContain('size-violation');
+    const loop = base + `it.each([1,2])('a',()=>{ spawnSync('a'); spawnSync('b'); spawnSync('c'); spawnSync('d'); });`;
+    expect(scanSource('a.test.js', loop, 'js').sizeViolations).toContain('spawn-loop');
+    expect(scanSource('a.test.js', base + `execSync('npm install');`, 'js').sizeViolations).toEqual(['install']);
+  });
+  it('never flags large or undeclared files', () => {
+    expect(scanSource('a.test.js', `// @test-size large\nspawnSync('x'); await sleep(5);`, 'js').flags).not.toContain('size-violation');
+    expect(scanSource('a.test.js', `spawnSync('x');`, 'js')).toMatchObject({ size: null, sizeViolations: [] });
+    expect(sizeViolations('small', { spawn: 0, sleep: 0, network: 0, install: 0 }, [])).toEqual([]);
+  });
+  it('lists violations in the markdown report', () => {
+    const row = { file: 'a.test.js', flags: ['size-violation'], size: 'small', sizeViolations: ['sleep'], cases: 1, category: 'unit', budget: 40, score: 4, ms: null, saveableMs: 0 };
+    const inv = { frameworks: [], totals: { files: 1, jsFiles: 1, pyFiles: 0, cases: 1, measuredFiles: 0, unmatchedTiming: 0, totalMs: 0, saveableMs: 0, flagCounts: { 'size-violation': 1 }, flagMs: { 'size-violation': 0 } }, rows: [row] };
+    expect(renderMarkdown(inv)).toContain('declared small, uses sleep');
   });
 });
 

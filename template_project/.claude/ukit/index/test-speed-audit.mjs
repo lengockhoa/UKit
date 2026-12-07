@@ -84,6 +84,21 @@ function perTestHeavySetup(s, lang) {
   return blocks.some((b) => HEAVY_SETUP.test(b));
 }
 
+// Declared size: header comment `// @test-size small|medium|large` (py: `# @test-size ...`) in the first 20 lines.
+const SIZE_RE = /^\s*(?:\/\/|#|\/\*+|\*)\s*@test-size\s+(small|medium|large)\b/;
+export function declaredSize(src) {
+  for (const line of src.split('\n', 20)) { const m = SIZE_RE.exec(line); if (m) return m[1]; }
+  return null;
+}
+
+// Resources used beyond what a declared size allows (small: no spawn/sleep/network/install; medium: no spawn in a loop, no install).
+export function sizeViolations(size, counts, flags) {
+  const out = [];
+  if (size === 'small') for (const id of ['spawn', 'sleep', 'network', 'install']) if (counts[id]) out.push(id);
+  if (size === 'medium') { if (flags.includes('spawn-loop')) out.push('spawn-loop'); if (counts.install) out.push('install'); }
+  return out;
+}
+
 export function scanSource(rel, src, lang) {
   const s = stripComments(src, lang);
   const counts = {}; const flags = [];
@@ -102,15 +117,18 @@ export function scanSource(rel, src, lang) {
     const full = (s.match(/(?<![\w.])mount\s*\(/g) || []).length; const shallow = (s.match(/shallowMount\s*\(/g) || []).length;
     if (full > 12 && !shallow && !/stubs\s*:/.test(s)) flags.push('vue-full-mount');
   }
+  const size = declaredSize(src);
+  const violations = sizeViolations(size, counts, flags);
+  if (violations.length) flags.push('size-violation');
   const { declared, eachBlocks } = countCases(src, lang);
   const category = categorize(rel, s, lang); const budget = BUDGETS[category];
   if (declared > budget) flags.push('oversized');
   if (declared === 0) flags.push('no-cases'); // script-style file: runs at import/collection, asserts nothing the runner counts
-  return { lang, category, budget, cases: declared, eachBlocks, lines: src.split('\n').length, counts, flags };
+  return { lang, category, budget, size, sizeViolations: violations, cases: declared, eachBlocks, lines: src.split('\n').length, counts, flags };
 }
 
-const FLAG_FACTOR = { 'per-test-setup': 0.6, 'spawn-loop': 0.4, 'network-unmocked': 0.3, 'db-no-rollback': 0.2, 'no-fake-timers': 0.2, 'nondeterministic': 0, 'real-clock-unfrozen': 0, 'env-no-restore': 0, 'vue-full-mount': 0.15, oversized: 0, 'no-cases': 0 };
-const STATIC_W = { spawn: 5, sleep: 6, polling: 3, install: 8, 'git-init': 4, 'template-copy': 2, network: 6, 'real-db': 4, 'env-mutation': 1, 'per-test-setup': 8, 'spawn-loop': 6, 'network-unmocked': 4, 'db-no-rollback': 3, 'no-fake-timers': 2, 'env-no-restore': 2, nondeterministic: 1, 'real-clock-unfrozen': 1, 'vue-full-mount': 1, oversized: 1, 'no-cases': 3 };
+const FLAG_FACTOR = { 'per-test-setup': 0.6, 'spawn-loop': 0.4, 'network-unmocked': 0.3, 'db-no-rollback': 0.2, 'no-fake-timers': 0.2, 'nondeterministic': 0, 'real-clock-unfrozen': 0, 'env-no-restore': 0, 'vue-full-mount': 0.15, oversized: 0, 'no-cases': 0, 'size-violation': 0 };
+const STATIC_W = { spawn: 5, sleep: 6, polling: 3, install: 8, 'git-init': 4, 'template-copy': 2, network: 6, 'real-db': 4, 'env-mutation': 1, 'per-test-setup': 8, 'spawn-loop': 6, 'network-unmocked': 4, 'db-no-rollback': 3, 'no-fake-timers': 2, 'env-no-restore': 2, nondeterministic: 1, 'real-clock-unfrozen': 1, 'vue-full-mount': 1, oversized: 1, 'no-cases': 3, 'size-violation': 4 };
 
 function factorFor(flags) {
   const f = [...PATTERNS.filter((p) => flags.includes(p.id)).map((p) => p.saveFactor), ...flags.map((x) => FLAG_FACTOR[x] || 0)];
@@ -251,6 +269,8 @@ export function renderMarkdown(inv, top = 30) {
   inv.rows.filter((r) => r.flags.length).slice(0, top).forEach((r, i) => L.push(`| ${i + 1} | ${r.file} | ${s(r.ms)} | ${s(r.saveableMs)} | ${r.score} | ${r.cases} | ${r.category}/${r.budget} | ${r.flags.join(', ')} |`));
   const fixes = [...new Set(inv.rows.flatMap((r) => r.flags))].map((id) => PATTERNS.find((p) => p.id === id)).filter(Boolean);
   if (fixes.length) { L.push('', '## Remedies', ''); for (const p of fixes) L.push(`- ${p.id}: ${p.fix}`); }
+  const sv = inv.rows.filter((r) => r.sizeViolations?.length);
+  if (sv.length) { L.push('', '## Size violations (declared @test-size vs detected resources)', ''); for (const r of sv.slice(0, top)) L.push(`- ${r.file}: declared ${r.size}, uses ${r.sizeViolations.join(', ')} - lower the resource use or declare a larger size`); }
   return L.join('\n') + '\n';
 }
 

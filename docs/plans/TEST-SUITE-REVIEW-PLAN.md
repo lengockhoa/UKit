@@ -2,7 +2,7 @@
 
 Owner directive: test slowness is largely a writing problem. This plan reviews the entire suite, in waves ordered by time saved. Hard rule: never delete tests, never weaken assertions.
 
-Inputs: `docs/release/test-speed-inventory.md` (regenerate: `node scripts/audit/test-speed-inventory.mjs --timing <report dir> --json inv.json --md docs/release/test-speed-inventory.md`), research `FULLSUITE-SPEED` (1074 files, 16.8k tests, wait-bound). Rules: `testing-quality/references/fast-tests.md`. Related, not duplicated: `docs/design/FAST-TESTS-GUIDE.md` and the per-file time-budget ratchet in `test-batches.mjs audit` (branch v5/wp16-fasttests, which converts the 8 slowest files first).
+Inputs: `docs/release/test-speed-inventory.md` (regenerate: `node scripts/audit/test-speed-inventory.mjs --timing <report dir> --json inv.json --md docs/release/test-speed-inventory.md`), research `FULLSUITE-SPEED` (1074 files, 16.8k tests, wait-bound). Rules: `testing-quality/references/fast-tests.md`. Continuous improvement program (P1-P4, metrics, status): `docs/plans/TEST-SKILL-PROGRAM.md`. Related, not duplicated: `docs/design/FAST-TESTS-GUIDE.md` and the per-file time-budget ratchet in `test-batches.mjs audit` (branch v5/wp16-fasttests, which converts the 8 slowest files first).
 
 ## Baseline (inventory, 1073 timed files, 3023 s)
 
@@ -18,7 +18,7 @@ Saveable is a heuristic (see script factors); real gains are measured per file b
 
 - **Wave 1 (top 20, ~47% time).** One file per task, hand-converted. Wave 1 includes the 8 files owned by wp16; those are skipped here and only verified against the ratchet. Target budget per file: <= 25% of current time, floor of 1 boundary e2e per hook.
 - **Wave 2 (files 21-100, ~28% time).** Batched by directory (hooks, cli, integration, index) with a common fixture helper per directory. Target: <= 40% of current time.
-- **Wave 3 (rest, by anti-pattern).** Grouped by flag instead of by file: (1) sleep/Atomics (68 files) - fake timers; (2) env-no-restore - stubEnv/options; (3) spawn-in-loop; (4) oversized - split by behaviour; (5) per-test git init/copy. Files with no flag and < 1 s are only re-measured. Target: no file above its category budget (unit < 1 s, integration < 5 s, app-heavy < 10 s) without a recorded exception.
+- **Wave 3 (rest, by anti-pattern).** Grouped by flag instead of by file: (1) sleep/Atomics (68 files) - fake timers; (2) env-no-restore - stubEnv/options; (3) spawn-in-loop; (4) oversized - split by behaviour; (5) per-test git init/copy. Files with no flag and < 1 s are only re-measured. Target: no file above its size's case or time budget (single table: `template_project/.claude/skills/testing-quality/SKILL.md` § Sizes and budgets) without a recorded exception.
 
 ## Conversion patterns (per anti-pattern)
 

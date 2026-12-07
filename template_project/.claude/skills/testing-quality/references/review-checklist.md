@@ -15,8 +15,13 @@ For `code-review` on test diffs and as the writer's self-check. Run `node .claud
 - [ ] spawn/subprocess/install/`git init`/template copy/schema create per test or in a loop/`each`/`parametrize`.
 - [ ] Real sleep/`Atomics.wait`/unbounded polling; no fake timers or condition wait.
 - [ ] Expensive setup could be module/session scoped (read-only) but is per test.
-- [ ] File over case budget (unit 40, integration 20, app-heavy 10, e2e 10, parametrize expanded) or over time budget; ratchet raised without reason.
-- [ ] Vue: full `mount` where `shallowMount`/stubs prove the same; wrapper not unmounted; waits via `setTimeout` instead of `nextTick`/`flushPromises`.
+- [ ] File over its case or time budget (table "Sizes and budgets" in `SKILL.md`) or exceeds the resources of its declared `@test-size`; ratchet raised without reason.
+- [ ] Vue: children stubbed without a reason (stub only problem children); queries by class/`wrapper.vm` instead of role/label; wrapper not unmounted; waits via `setTimeout` instead of `await trigger`/`nextTick`/`flushPromises`.
+- [ ] Test file has no `@test-size` header, or uses more than its declared size allows (`size-violation`).
+- [ ] Double ladder: mock/stub used where a real or fake would do; assertion on call counts instead of state; mock of a boundary you do not own; helper-heavy test that is not DAMP.
+- [ ] Real-DB test without a per-suite container/template and per-test rollback, or a DB test faked where SQL is the behaviour.
+- [ ] Playwright: `waitForTimeout`/fixed sleep instead of web-first `expect(locator)` assertions.
+- [ ] Pure parser/serializer/router logic with only a handful of examples and no property test, or a property test without a pinned seed.
 - [ ] No seed/frozen clock where output depends on random/time/ordering; unordered output asserted unsorted.
 
 ## Quality (P2/P3)
