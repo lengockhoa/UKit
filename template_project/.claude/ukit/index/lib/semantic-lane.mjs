@@ -86,7 +86,7 @@ export function embedConfig(env = process.env) {
   return embedConfigState(env).cfg;
 }
 
-function isSensitive(value) {
+export function isSensitive(value) {
   const segments = String(value ?? '').replace(/\\/g, '/').split('/');
   const base = segments[segments.length - 1] ?? '';
   return base.toLowerCase().startsWith('.env')

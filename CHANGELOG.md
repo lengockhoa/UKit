@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## Unreleased
+
+- UVE M3 (experimental, add-only): `uve-semantic.mjs` deterministic trigger + validated semantic test suggestions via the existing decision contract (fabricated ids rejected, remove ignored, security tests kept, unavailable -> deterministic), hypothesis cache with model id + context digest, hidden-dependency eval fixture/script; not production-ready until independent eval.
+
 ## 5.0.14 - 2026-12-07
 
 - Bare `/sol-review` now works in Claude Code: install writes `.claude/commands/sol-review.md` (same template as `/ukit:sol-review`); typing `/sol-review` previously gave "Unknown command" (V5-01).
