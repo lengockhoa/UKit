@@ -1041,8 +1041,8 @@ export async function uveChanged(ctx, args, framework, root) {
   const ch = uve.gitChangedFiles(root, { since: args.since });
   const runner = { name: framework, version: disc.version };
   let plan;
-  if (!ch.ok) plan = uve.buildPlan({ root, universe, changed: [], runner, index: { ok: false, reason: ch.reason } });
-  else plan = uve.buildPlan({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
+  if (!ch.ok) plan = await uve.planWithUve({ root, universe, changed: [], runner, index: { ok: false, reason: ch.reason } });
+  else plan = await uve.planWithUve({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
   const gate = uve.readGate(root);
   const selection = uve.selectExecution(plan, gate);
   const out = { framework, frameworkVersion: disc.version, plan, selection: { execute: selection.execute.length, wouldSkip: selection.wouldSkip.length, skipped: selection.skipped.length, cached: selection.cached.length, gateOpen: gate.open, gateReason: gate.reason } };
@@ -1058,6 +1058,8 @@ export async function uveChanged(ctx, args, framework, root) {
   for (const f of selection.execute) plan.files[f] = { ...plan.files[f], status: 'executed' };
   plan.counts = uve.assertInvariant(universe, plan.files);
   out.uveEvidence = uve.recordEvidence(root, plan, summary, rec.passed.filter((f) => uve.fileOk(summary.fileResults[f])), { runner });
+  // Warm the native checkpoint ("last verified state") only after a clean PASS on a tree that did not move during the run.
+  if (rec.verdict === 'PASS' && !out.uveEvidence.invalidated?.length && uve.planStillCurrent(root, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
   return { ...out, runId: summary.runId, runDir: '', counts: summary.counts, failedIds: summary.failedIds, verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
 }
 

@@ -3,8 +3,8 @@ import { DECISION_REGISTRY, createDecisionRegistry, validateRegistry } from '../
 
 describe('advisory-only decision keys are explicit', () => {
   const advisory = DECISION_REGISTRY.filter((e) => e.applyClass === 'advisory');
-  it('23 keys are advisory and each declares advisoryReason', () => {
-    expect(advisory).toHaveLength(23);
+  it('24 keys are advisory and each declares advisoryReason', () => {
+    expect(advisory).toHaveLength(24);
     for (const e of advisory) expect(e.advisoryReason.length).toBeGreaterThan(10);
   });
   it('apply keys carry no advisoryReason requirement and registry is valid', () => {

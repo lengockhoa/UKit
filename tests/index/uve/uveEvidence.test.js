@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildPlan, buildGraph, createHasher, sharedInputs, evidenceKey, writeEvidence, readEvidence, evidenceDir, projectId, pruneEvidence, integrityOf, recordEvidence, UVE_SCHEMA, ENV_ALLOWLIST } from '../../../template_project/.claude/ukit/index/uve.mjs';
-import { makeProject, universeOf, BASIC } from '../../helpers/uveFixture.mjs';
+import { buildPlan as buildPlanRaw, buildGraph, createHasher, sharedInputs, evidenceKey, writeEvidence, readEvidence, evidenceDir, projectId, pruneEvidence, integrityOf, recordEvidence, UVE_SCHEMA, ENV_ALLOWLIST } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { makeProject, universeOf, BASIC, withNative } from '../../helpers/uveFixture.mjs';
+const buildPlan = withNative(buildPlanRaw);
 
 const projects = [];
 const mk = (files = BASIC) => { const p = makeProject(files); projects.push(p); return p; };

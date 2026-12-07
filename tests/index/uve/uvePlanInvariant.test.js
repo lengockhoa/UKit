@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { buildPlan, assertInvariant, applyRanker, countStatuses } from '../../../template_project/.claude/ukit/index/uve.mjs';
-import { makeProject, universeOf, BASIC } from '../../helpers/uveFixture.mjs';
+import { buildPlan as buildPlanRaw, assertInvariant, applyRanker, countStatuses } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { makeProject, universeOf, BASIC, withNative } from '../../helpers/uveFixture.mjs';
+const buildPlan = withNative(buildPlanRaw);
 
 const projects = [];
 const mk = (files = BASIC, o) => { const p = makeProject(files, o); projects.push(p); return p; };

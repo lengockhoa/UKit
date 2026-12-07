@@ -854,6 +854,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // module imports and which is re-included by the ordered entry after this negation
     // (see APPROVED_PACK_REINCLUSIONS).
     '!scripts/bench/**',
+    // UVE maintainer-only benchmarks/probes (bench-impact imports tests/ helpers; salsa-probe is a Rust probe)
+    '!scripts/uve/**',
+    '!scripts/native/bench-*.mjs',
+    '!scripts/native/salsa-probe/**',
     // Round4 size recovery: repo-only maintainer tooling (generator for the embedded router engine,
     // release progress reporter, dev benchmarks/stall capture). No shipped src/bin/runtime import;
     // referenced only by repo tests, package.json dev scripts and docs.
