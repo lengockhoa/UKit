@@ -1364,6 +1364,18 @@ entries:
     archive_policy: never
     notes: UKit v5 Lean Code audit - deleted dead modules with caller evidence (V5-13); maintainer-only, not shipped to user projects
 
+  - id: docs-release-v5-heldout-review
+    path: docs/release/v5-heldout-review.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-heldout-review.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 held-out label review sheet for the intent-kind auto decision (V5-03 / V5-14); owner marks each item; maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-speed
     path: docs/release/v5-speed.md
     class: canonical
