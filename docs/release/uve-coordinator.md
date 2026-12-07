@@ -40,5 +40,11 @@ Measured (darwin/arm64, 10 cpus, one run): uncontrolled wall 497/474/506 ms; coo
 - **Per-project completion: improved.** Median p50 drops 38% (N=2), 32% (N=3), 49% (N=4) because half the projects finish early instead of all finishing last.
 - **Peak RSS sum: reduced** about 30% at N=3 and 47% at N=4 (bounded by the slot cap).
 - **Stability: no failures or timeouts in either mode, and memory pressure stayed `normal` throughout (min free about 8 GB of 24).** The contention here never approached exhaustion, so the claim "coordinator prevents OOM/thrash" is still NOT demonstrated; only the bounded-RSS mechanism is. The free-memory minima are not clearly different between modes (noise from other processes).
-- No tuning applied; no product code changed. A possible tuning (not implemented, not measured): smaller poll interval / event-based wakeup to trim the N=2 overhead.
+- No tuning applied in that run. A possible tuning (not implemented, not measured): smaller poll interval / event-based wakeup to trim the N=2 overhead.
+
+### 5.2.x follow-up: N=2 cause (hypothesis, fix not yet measured)
+- Raw `runs[].queuedMs` in `evidence/uve-coordinator-contention.json`: at N=2 coordinated, the second project queued 9859 ms (rep 0) and 11458 ms (rep 1), 127 ms in rep 2. With an effective cap of 2 it should not queue at all, so poll latency (100 ms) cannot explain the gap.
+- Cause (hypothesis): the bench passes no `--cap`, so each runner computes `maxSlots()` itself, and the memory term used `os.freemem()`. On macOS that excludes inactive/purgeable pages and read about 950 MB on this idle 24 GB machine (`vm_stat` about 9200 MB at the same time), which gives cap 1. The parent process recorded `effectiveSlotCap: 2`, so the doc's "cap 2" did not match what the runners used in 2 of 3 reps.
+- Change: `maxSlots()` now takes its memory term from the same reader as admission (`readMemory()`: vm_stat / cgroup), falling back to `os.freemem()`, and the env override never probes. Unit test: `tests/index/uveSlots.test.js`.
+- NOT measured: a rerun of the contention bench overlapped with another worker's full-suite load and was discarded. The N=2 numbers above stay the 5.1.10 measurement until a clean rerun replaces them.
 - Limits: macOS only, one machine, 3 reps, shared dev machine; Linux cgroup and Windows paths remain unverified; an exhaustion scenario (workload larger than RAM) was not run.

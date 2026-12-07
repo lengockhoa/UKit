@@ -127,7 +127,9 @@ function ownerProvablyDeadFromRaw(raw) {
  * Atomic stale-lock reclaim (no check-then-unlink-by-path race). Decide on a snapshot of the lock, rename the lock to a
  * unique tombstone (pid+random; only one reclaimer can win the rename), re-read the tombstone and delete it only when it
  * still holds the snapshot we judged dead/stale. Otherwise it is a different (possibly live) owner's lock: link it back
- * when the lock path is free, else leave the tombstone; the reclaim failed and the caller retries acquire.
+ * when the lock path is free; the tombstone is always removed (crash leftovers are swept on acquire once older than the
+ * staleness window). The reclaim failed and the caller retries acquire. The owner releases via `releaseLock` (rename +
+ * compare), never unlink-by-path, so a reclaimed-then-reacquired lock of a newer owner survives the old owner's cleanup.
  * `hooks.beforeRename` exists for the interleaving regression test only.
  */
 export function reclaimLock(lp, hooks = {}) {
@@ -137,16 +139,49 @@ export function reclaimLock(lp, hooks = {}) {
   const tomb = `${lp}.reclaim.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
   try { fs.renameSync(lp, tomb); } catch { return false; }
   let now = null; try { now = fs.readFileSync(tomb, 'utf8'); } catch { /* vanished */ }
-  if (now === snap) { try { fs.unlinkSync(tomb); } catch { /* */ } return true; }
-  try { fs.linkSync(tomb, lp); fs.unlinkSync(tomb); } catch { /* lock path taken: leave the tombstone */ }
+  if (now === snap) { try { fs.unlinkSync(tomb); } catch { /* swept later */ } return true; }
+  handBack(lp, tomb);
+  return false;
+}
+
+/** Return a tombstoned lock to `lp` when the path is free; the tombstone is always removed (no leak). */
+function handBack(lp, tomb) {
+  try { fs.linkSync(tomb, lp); } catch { /* lock path taken by a newer owner: the displaced record is dropped */ }
+  try { fs.unlinkSync(tomb); } catch { /* swept later */ }
+}
+
+/** Remove `<lock>.reclaim.*` tombstones older than the lock staleness window (leftovers of crashed reclaimers). */
+export function sweepTombstones(lp, staleMs = LOCK_STALE_MS) {
+  const d = path.dirname(lp); const prefix = `${path.basename(lp)}.reclaim.`;
+  let names = []; try { names = fs.readdirSync(d); } catch { return 0; }
+  let n = 0;
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    const p = path.join(d, name);
+    if (ageMs(p) > staleMs) { try { fs.unlinkSync(p); n++; } catch { /* raced */ } }
+  }
+  return n;
+}
+
+/**
+ * Owner release without unlink-by-path: rename the lock to a tombstone, delete it only when it still holds our record;
+ * otherwise it was reclaimed and re-acquired by a newer owner, so hand it back untouched.
+ */
+export function releaseLock(lp, body) {
+  const tomb = `${lp}.reclaim.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
+  try { fs.renameSync(lp, tomb); } catch { return false; }
+  let now = null; try { now = fs.readFileSync(tomb, 'utf8'); } catch { /* swept */ }
+  if (now === body) { try { fs.unlinkSync(tomb); } catch { /* swept later */ } return true; }
+  if (now !== null) handBack(lp, tomb); else { try { fs.unlinkSync(tomb); } catch { /* */ } }
   return false;
 }
 
 function acquireLock(dir, project) {
   const lp = path.join(cacheDir(dir), `checkpoint-${project}.lock`);
   const body = JSON.stringify({ pid: process.pid, host: os.hostname(), token: OWN_TOKEN(), at: Date.now() });
+  sweepTombstones(lp);
   for (let i = 0; i < 40; i++) {
-    try { const fd = fs.openSync(lp, 'wx'); fs.writeSync(fd, body); fs.closeSync(fd); return lp; } catch {
+    try { const fd = fs.openSync(lp, 'wx'); fs.writeSync(fd, body); fs.closeSync(fd); return { lp, body }; } catch {
       if (!reclaimLock(lp)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
@@ -201,7 +236,7 @@ function saveCheckpoint(dir, project, v, baseGen, entries, producerVersion) {
     try { fs.renameSync(tmp, pointerPath(dir, project)); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* */ } throw e; }
     syncDir(cacheDir(dir));
     return { commit: 'committed', rev };
-  } finally { try { fs.unlinkSync(lock); } catch { /* */ } }
+  } finally { releaseLock(lock.lp, lock.body); }
 }
 
 /** Remove unreferenced segments; keeps current + history generations, leased and young ones. Cache dir only. */

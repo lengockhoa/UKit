@@ -22,9 +22,13 @@ export function slotsDir(env = process.env) {
   return env.UKIT_UVE_SLOTS_DIR || path.join(os.homedir(), '.ukit', 'uve', 'slots');
 }
 
-export function maxSlots({ env = process.env, cpus = os.cpus().length, freeMb = Math.round(os.freemem() / 1048576), perSlotMb = 2048 } = {}) {
+// The memory term uses the same reader as admission (readMemory: vm_stat on macOS, cgroup on Linux). os.freemem()
+// on macOS excludes inactive/purgeable pages (often < 1 GB on an idle 24 GB machine), which silently forced cap 1 and
+// made the cap flip between processes (5.1.10 contention run: N=2 under cap 2 still queued 9.9 s / 11.5 s in 2 of 3 reps).
+export function maxSlots({ env = process.env, cpus = os.cpus().length, freeMb = null, perSlotMb = 2048, memory = () => readMemory() } = {}) {
   const fromEnv = Number.parseInt(env.UKIT_UVE_MAX_SLOTS, 10);
   if (Number.isFinite(fromEnv) && fromEnv >= 1) return fromEnv;
+  if (freeMb == null) { try { freeMb = memory().availableMb; } catch { freeMb = Math.round(os.freemem() / 1048576); } }
   const byCpu = Math.max(1, Math.floor(cpus / 4));
   const byMem = Math.max(1, Math.floor(freeMb / perSlotMb));
   return Math.min(byCpu, byMem);

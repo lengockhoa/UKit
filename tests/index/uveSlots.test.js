@@ -21,6 +21,17 @@ describe('uve-slots', () => {
     expect(maxSlots({ env: {}, cpus: 16, freeMb: 100 })).toBe(1);
   });
 
+  it('max slots memory term uses the admission memory reader (vm_stat/cgroup), not os.freemem', () => {
+    // macOS os.freemem excludes inactive pages; an idle 24 GB machine reported ~950 MB and collapsed the cap to 1.
+    expect(maxSlots({ env: {}, cpus: 10, memory: () => ({ availableMb: 9232, source: 'vm_stat', pressure: 'normal' }) })).toBe(2);
+    expect(maxSlots({ env: {}, cpus: 16, memory: () => ({ availableMb: 3000, source: 'cgroup-v2', pressure: 'normal' }) })).toBe(1);
+    expect(maxSlots({ env: {}, cpus: 10, freeMb: 950, memory: () => ({ availableMb: 9232 }) })).toBe(1); // explicit freeMb wins
+    let probed = false;
+    expect(maxSlots({ env: { UKIT_UVE_MAX_SLOTS: '3' }, memory: () => { probed = true; return { availableMb: 1 }; } })).toBe(3);
+    expect(probed).toBe(false); // env override never probes memory
+    expect(maxSlots({ env: {}, cpus: 10, memory: () => { throw new Error('no vm_stat'); } })).toBeGreaterThanOrEqual(1);
+  });
+
   it('writes pid/startedAt/project/host/token', async () => {
     const a = await acquireSlot(opts({ project: 'p1' }));
     const info = JSON.parse(fs.readFileSync(a.file, 'utf8'));

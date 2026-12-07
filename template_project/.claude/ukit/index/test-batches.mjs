@@ -161,15 +161,40 @@ export const SIZE_CATEGORY = Object.freeze({ small: 'unit', medium: 'integration
 // Precedence: config.categories prefix > declared @test-size header (pass the file text) > path heuristic.
 // Projects override with config.categories: { "app-heavy": ["tests/api/"], "e2e": ["tests/browser/"] }.
 export function classifyFile(file, config = {}, text = null) {
+  return categoryFor(file, config, text == null ? null : declaredSize(text));
+}
+
+// Same precedence as classifyFile, from an already-read declared size (planner path: headers read once per file).
+export function categoryFor(file, config = {}, size = null) {
   const f = toPosix(file).toLowerCase();
   for (const [cat, prefixes] of Object.entries(config.categories ?? {})) {
     if ((prefixes ?? []).some((p) => f.startsWith(toPosix(p).toLowerCase()))) return cat;
   }
-  const size = text == null ? null : declaredSize(text);
   const pathCat = pathCategory(f);
   if (size === 'large') return pathCat === 'e2e' ? 'e2e' : 'app-heavy';
   if (size) return SIZE_CATEGORY[size];
   return pathCat;
+}
+
+// Planner weights (file slots in a batch; duration multiplier when no history). Ordering/grouping only: every file
+// still runs exactly once and the PASS/FAIL verdict is unchanged. e2e is always solo.
+export const CATEGORY_WEIGHT = Object.freeze({ unit: 1, integration: 1, 'app-heavy': 2, e2e: 4 });
+const weightOf = (cat) => CATEGORY_WEIGHT[cat] ?? 1;
+
+// Declared `@test-size` per file (header lives in the first 20 lines; reading the first 4 KB is enough). Missing or
+// unreadable files map to null (path heuristic). Adapters stay unchanged: this works for every framework's file list.
+export function readDeclaredSizes(root, files) {
+  const out = new Map();
+  const buf = Buffer.alloc(4096);
+  for (const file of files) {
+    let size = null;
+    try {
+      const fd = fs.openSync(path.join(root, file), 'r');
+      try { const n = fs.readSync(fd, buf, 0, buf.length, 0); size = declaredSize(buf.toString('utf8', 0, n)); } finally { fs.closeSync(fd); }
+    } catch { /* unreadable: path heuristic */ }
+    if (size) out.set(file, size);
+  }
+  return out;
 }
 
 function pathCategory(f) {
@@ -205,12 +230,12 @@ export function buildInventory(discovered) {
 // isolatedPeakMb is recorded ONLY from single-file batches or detect-leaks — a multi-file batch peak is
 // never attributed to its members.
 // Files whose COLLECTED case count exceeds their category's per-file budget (advisory; never changes a verdict).
-export function oversizedFiles(inventory, budgets = BUDGETS, config = {}) {
+export function oversizedFiles(inventory, budgets = BUDGETS, config = {}, sizes = null) {
   const out = [];
   for (const file of inventory.files) {
     const cases = inventory.caseCounts.get(file);
     if (cases == null) continue;
-    const category = classifyFile(file, config);
+    const category = categoryFor(file, config, sizes?.get(file) ?? null);
     const budget = budgets[category]?.file ?? BUDGETS.unit.file;
     if (cases > budget) out.push({ file, category, cases, budget, exception: config.exceptions?.[file] ?? null });
   }
@@ -280,11 +305,11 @@ export function buildAffinity(root, files) {
   return new Map(files.map((f) => [f, fileAffinity(root, f, null, cache)]));
 }
 
-function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb, workers = 1, splitOversized = false, affinity = null, persistent = false } = {}) {
+function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb, workers = 1, splitOversized = false, affinity = null, persistent = false, sizes = null } = {}) {
   const W = Number.isInteger(workers) && workers > 1 ? workers : 1;
   const batches = [];
   const allInfo = inventory.files.map((file) => {
-    const category = classifyFile(file, config);
+    const category = categoryFor(file, config, sizes?.get(file) ?? null);
     const hist = history.files?.[file];
     return {
       file, category, cases: inventory.caseCounts.get(file),
@@ -301,21 +326,23 @@ function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCas
   const riskySolo = (f) => persistent && affinity?.get(f.file)?.risky === true;
   const isSolo = (f) => riskySolo(f) || f.category === 'e2e' || (f.knownMb != null && f.knownMb >= targetBatchMb / 2);
   const soloBatch = (f) => ({ files: [f.file], cases: f.cases, categories: [f.category], memMb: f.knownMb, solo: true, ...(W > 1 ? { workers: 1 } : {}) });
-  const newBatch = (f) => ({ files: [], cases: f.cases == null ? null : 0, categories: [], memMb: null, solo: false, ms: 0, mems: [] });
+  const newBatch = (f) => ({ files: [], cases: f.cases == null ? null : 0, categories: [], memMb: null, solo: false, ms: 0, mems: [], slots: 0 });
   // workers=1 keeps the historical rule (sum of every known peak); workers>1 predicts the peak as the sum of the
   // `workers` largest known peaks, because only that many files execute concurrently.
   const predictedMb = (mems) => (W === 1 ? mems.reduce((x, y) => x + y, 0) : [...mems].sort((x, y) => y - x).slice(0, W).reduce((x, y) => x + y, 0));
-  const fits = (cur, f, cap) => cur.files.length < cap
+  // File slots: an app-heavy file takes CATEGORY_WEIGHT slots of the batch file cap (a lone file always fits).
+  const fits = (cur, f, cap) => (cur.files.length === 0 || cur.slots + weightOf(f.category) <= cap)
     && (f.cases == null || cur.cases == null || cur.cases + f.cases <= f.caseCap || cur.files.length === 0)
     && (f.knownMb == null || predictedMb([...cur.mems, f.knownMb]) <= targetBatchMb);
   const add = (cur, f) => {
     cur.files.push(f.file);
+    cur.slots += weightOf(f.category);
     if (cur.cases != null && f.cases != null) cur.cases += f.cases; else cur.cases = null;
     if (!cur.categories.includes(f.category)) cur.categories.push(f.category);
     if (f.knownMb != null) { cur.mems.push(f.knownMb); cur.memMb = (cur.memMb ?? 0) + f.knownMb; }
     cur.ms += f.ms ?? 0;
   };
-  const finish = (b) => { const { ms, mems, ...rest } = b; return W > 1 ? { ...rest, workers: Math.min(W, b.files.length), ...(ms > 0 ? { estMs: ms } : {}) } : rest; };
+  const finish = (b) => { const { ms, mems, slots, ...rest } = b; return W > 1 ? { ...rest, workers: Math.min(W, b.files.length), ...(ms > 0 ? { estMs: ms } : {}) } : rest; };
   const cap = batchFiles * W;
   const known = info.filter((f) => !isSolo(f) && f.ms != null);
   if (W > 1 && known.length && !affinity) {
@@ -326,7 +353,7 @@ function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCas
     const pool = info.filter((f) => !isSolo(f));
     const sorted = known.map((f) => f.ms).sort((x, y) => x - y);
     const median = sorted[Math.floor(sorted.length / 2)];
-    const byMs = pool.map((f) => ({ ...f, ms: f.ms ?? median }))
+    const byMs = pool.map((f) => ({ ...f, ms: f.ms ?? median * weightOf(f.category) }))
       .sort((x, y) => y.ms - x.ms || (x.file < y.file ? -1 : 1));
     for (const f of info) if (isSolo(f)) batches.push(soloBatch(f));
     let cur = null;
@@ -828,15 +855,16 @@ function discoverAndPlan(ctx, adapter) {
     if (Array.isArray(discovered.tests)) discovered.tests = discovered.tests.filter((t) => keep.has(toPosix(t.file)));
   }
   const inventory = buildInventory(discovered);
+  const sizes = readDeclaredSizes(ctx.root, inventory.files);
   const history = readHistory(ctx.storage);
   const devChanged = gitChangedFiles(ctx.root);
   const newFiles = gitNewFiles(ctx.root);
-  const batches = planBatches(inventory, { focus: ctx.focus, devChanged, newFiles, batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true,
+  const batches = planBatches(inventory, { focus: ctx.focus, devChanged, newFiles, batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, sizes, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true,
     ...(ctx.fixtureAffinity || ctx.persistentWorkers ? { affinity: buildAffinity(ctx.root, inventory.files) } : {}), persistent: Boolean(ctx.persistentWorkers && adapter.reuseArgs) });
   const check = verifyPlan(inventory, batches);
   if (check.missing.length || check.duplicated.length || check.extra.length) return { error: `internal plan invariant broken: ${JSON.stringify(check)}`, version: discovered.version };
   const failFirst = failFirstSummary(batches, priorityTiers(inventory.files, { history, focus: ctx.focus, devChanged, newFiles }));
-  return { inventory, batches, failFirst, version: discovered.version, oversized: oversizedFiles(inventory, resolveBudgets(ctx.config), ctx.config) };
+  return { inventory, batches, failFirst, version: discovered.version, oversized: oversizedFiles(inventory, resolveBudgets(ctx.config), ctx.config, sizes) };
 }
 
 // ---------------------------------------------------------------- modes
