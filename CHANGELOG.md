@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.1.7 - 2026-12-08
+
+### Release verification
+- Core test suite split into 5 batches (was 4): with three adaptive heavy lanes, handoff + 4 batches left a second ~200 s wave on two lanes while the third idled. Same file set; every file still runs exactly once.
+
+### Tests
+- 5.1.6 review minors: held-phase re-check assertion tightened; guidanceSupplementBinding route spawns get an execFile timeout.
+
 ## 5.1.6 - 2026-12-08
 
 ### Release verification
