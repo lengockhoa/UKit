@@ -866,9 +866,10 @@ describe('verify-release persists per-phase native-exit evidence', () => {
     const evidence = result.stdout.match(/run evidence ([^\n]+)/)[1];
     roots.push(evidence);
     const run = JSON.parse(fs.readFileSync(path.join(evidence, 'result.json'), 'utf8'));
-    expect(run.phases).toHaveLength(1);
-    expect(run.phases[0].label).toBe(releaseSteps[0].label);
-    expect(run.phases[0].candidateBefore).toBe(run.candidate);
-    expect(run.phases[0].candidateAfter).not.toBe(run.candidate);
+    // DAG: sibling cheap phases may have finished too; the offending phase must be recorded.
+    const offending = run.phases.find((phase) => phase.label === releaseSteps[0].label);
+    expect(offending).toBeTruthy();
+    expect(offending.candidateBefore).toBe(run.candidate);
+    expect(offending.candidateAfter).not.toBe(run.candidate);
   });
 });

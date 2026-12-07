@@ -1,0 +1,191 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { buildEdges, defaultConcurrency, runDag } from '../../scripts/release/release-dag.mjs';
+import { releaseSteps } from '../../scripts/release/release-steps.mjs';
+
+const VERIFIER = path.resolve('scripts/release/verify-release.mjs');
+const GUARD = path.resolve('scripts/release/publish-guard-core.mjs');
+const roots = [];
+afterEach(() => { for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true }); });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const labelIndex = (prefix) => releaseSteps.findIndex((s) => s.label.startsWith(prefix));
+
+describe('release DAG edges', () => {
+  const edges = buildEdges(releaseSteps);
+  const cheap = ['Rendered instructions', 'Live documentation', 'Skill audit', 'Consistency suite', 'Doc contracts'].map(labelIndex);
+
+  it('cheap deterministic gates have no dependencies', () => {
+    for (const i of cheap) expect(edges[i]).toEqual([]);
+  });
+  it('every heavy phase waits for the whole cheap stage', () => {
+    releaseSteps.forEach((_, i) => {
+      if (!cheap.includes(i)) expect([...edges[i]].sort()).toEqual([...cheap].sort());
+    });
+  });
+  it('covers every official phase and never references itself', () => {
+    expect(edges).toHaveLength(releaseSteps.length);
+    edges.forEach((deps, i) => expect(deps).not.toContain(i));
+  });
+});
+
+describe('release DAG concurrency cap', () => {
+  it('uses min(cpu/2, mem/1500) clamped 1..4', () => {
+    expect(defaultConcurrency({ env: {}, cpus: 16, freeMemMb: 100000 })).toBe(4);
+    expect(defaultConcurrency({ env: {}, cpus: 8, freeMemMb: 100000 })).toBe(4);
+    expect(defaultConcurrency({ env: {}, cpus: 6, freeMemMb: 100000 })).toBe(3);
+    expect(defaultConcurrency({ env: {}, cpus: 16, freeMemMb: 3100 })).toBe(2);
+    expect(defaultConcurrency({ env: {}, cpus: 16, freeMemMb: 10 })).toBe(1);
+    expect(defaultConcurrency({ env: {}, cpus: 1, freeMemMb: null })).toBe(1);
+  });
+  it('honours UKIT_VERIFY_CONCURRENCY and ignores invalid values', () => {
+    expect(defaultConcurrency({ env: { UKIT_VERIFY_CONCURRENCY: '2' }, cpus: 16, freeMemMb: 100000 })).toBe(2);
+    expect(defaultConcurrency({ env: { UKIT_VERIFY_CONCURRENCY: 'x' }, cpus: 16, freeMemMb: 100000 })).toBe(4);
+  });
+  it('never runs more than cap phases at once and respects edges', async () => {
+    const steps = Array.from({ length: 8 }, (_, i) => ({ label: `Core test suite ${i}` }));
+    const edges = steps.map((_, i) => (i === 7 ? [0, 1] : []));
+    let live = 0; let peak = 0; const finished = new Set(); let depsOk = true;
+    const out = await runDag({ steps, edges, cap: 3, execute: async (i) => {
+      if (i === 7 && !(finished.has(0) && finished.has(1))) depsOk = false;
+      live += 1; peak = Math.max(peak, live); await sleep(15); live -= 1; finished.add(i); return true;
+    } });
+    expect(peak).toBe(3);
+    expect(depsOk).toBe(true);
+    expect(out.failed).toBeNull();
+    expect(out.skipped).toEqual([]);
+  });
+  it('cap 1 is strictly sequential', async () => {
+    const steps = Array.from({ length: 4 }, (_, i) => ({ label: `x${i}` }));
+    let live = 0; let peak = 0;
+    await runDag({ steps, cap: 1, edges: steps.map(() => []), execute: async () => { live += 1; peak = Math.max(peak, live); await sleep(5); live -= 1; return true; } });
+    expect(peak).toBe(1);
+  });
+  it('defers starts while canStart is false (memory pressure) but keeps one phase going', async () => {
+    const steps = Array.from({ length: 3 }, (_, i) => ({ label: `x${i}` }));
+    let live = 0; let peak = 0;
+    await runDag({ steps, cap: 3, pollMs: 5, edges: steps.map(() => []), canStart: () => false, execute: async () => { live += 1; peak = Math.max(peak, live); await sleep(5); live -= 1; return true; } });
+    expect(peak).toBe(1);
+  });
+});
+
+describe('release DAG failure handling', () => {
+  it('stops scheduling after the first failure, aborts running phases and reports skipped ones', async () => {
+    const steps = Array.from({ length: 5 }, (_, i) => ({ label: `s${i}` }));
+    const edges = [[], [], [0, 1], [2], [3]];
+    let aborted = false;
+    const started = [];
+    const out = await runDag({ steps, edges, cap: 2, execute: async (i, signal) => {
+      started.push(i);
+      if (i === 0) { await sleep(10); return false; }
+      await new Promise((r) => { signal.addEventListener('abort', () => { aborted = true; r(); }); setTimeout(r, 500); });
+      return true;
+    } });
+    expect(out.failed).toBe(0);
+    expect(aborted).toBe(true);
+    expect(started).toEqual([0, 1]);
+    expect(out.skipped).toEqual([2, 3, 4]);
+  });
+  it('a thrown executor counts as failure', async () => {
+    const out = await runDag({ steps: [{ label: 'a' }], edges: [[]], cap: 1, execute: async () => { throw new Error('boom'); } });
+    expect(out.failed).toBe(0);
+  });
+});
+
+function fixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-dag-'));
+  roots.push(root);
+  fs.writeFileSync(path.join(root, 'package.json'), `${JSON.stringify({ name: 'ukit-fixture', version: '3.4.72' })}\n`);
+  execFileSync('git', ['init', '-q', root]);
+  execFileSync('git', ['-C', root, 'add', 'package.json']);
+  const bin = path.join(root, 'fake-bin');
+  fs.mkdirSync(bin);
+  return { root, bin };
+}
+function fakeTool(bin, name, body) { fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`); fs.chmodSync(path.join(bin, name), 0o755); }
+function verify(root, bin, env = {}) {
+  const r = spawnSync(process.execPath, [VERIFIER], { cwd: root, encoding: 'utf8', timeout: 60_000, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, UKIT_VERIFY_CONCURRENCY: '4', ...env } });
+  const evidence = r.stdout.match(/run evidence ([^\n]+)/)?.[1].trim();
+  if (evidence) roots.push(evidence);
+  return { r, evidence, run: evidence ? JSON.parse(fs.readFileSync(path.join(evidence, 'result.json'), 'utf8')) : null };
+}
+const guardOut = (root, resultPath) => { const r = spawnSync(process.execPath, [GUARD, '--verify-result', resultPath, '--review-receipt', path.join(root, 'none.json')], { cwd: root, encoding: 'utf8', timeout: 20_000 }); return `${r.stdout}${r.stderr}`; };
+
+describe('verify-release DAG run evidence', () => {
+  it('runs phases concurrently, records canonical order with timestamps and per-phase logs', () => {
+    const { root, bin } = fixture();
+    fakeTool(bin, 'yarn', 'echo "log of $*"; sleep 0.3; exit 0');
+    fakeTool(bin, 'npm', 'exit 0');
+    const { r, run, evidence } = verify(root, bin);
+    expect(r.status).toBe(0);
+    expect(run.phases.map((p) => p.label)).toEqual(releaseSteps.map((s) => s.label));
+    run.phases.forEach((p, i) => {
+      expect(Date.parse(p.startedAt)).toBeLessThanOrEqual(Date.parse(p.finishedAt));
+      expect(fs.readFileSync(path.join(evidence, `phase-${i}.log`), 'utf8')).toBeDefined();
+    });
+    // heavy phases overlap in time: some pair of phases is running at the same moment
+    const spans = run.phases.map((p) => [Date.parse(p.startedAt), Date.parse(p.finishedAt)]);
+    const overlap = spans.some((x, i) => spans.some((y, j) => i !== j && x[0] < y[1] && y[0] < x[1] && x[0] !== x[1]));
+    expect(overlap).toBe(true);
+    run.phases.forEach((p) => { expect(p.candidate).toBe(run.candidate); expect(p.candidateBefore).toBe(run.candidate); expect(p.candidateAfter).toBe(run.candidate); });
+    expect(r.stdout).toMatch(/START .*Handoff isolated lane/);
+    expect(r.stdout).toMatch(/FINISH .*Artifact smoke/);
+  });
+  it('publish-guard accepts the DAG result.json phase binding; a missing phase is refused', () => {
+    const { root, bin } = fixture();
+    fakeTool(bin, 'yarn', 'exit 0'); fakeTool(bin, 'npm', 'exit 0');
+    const { r, run, evidence } = verify(root, bin);
+    expect(r.status).toBe(0);
+    const resultPath = path.join(evidence, 'result.json');
+    const ok = guardOut(root, resultPath);
+    expect(ok).not.toMatch(/phase evidence|official verifier phase|native exit 0|candidate drift/);
+    expect(ok).toContain('review receipt not found'); // got past the whole verification-evidence stage
+    const missing = path.join(evidence, 'missing.json');
+    fs.writeFileSync(missing, JSON.stringify({ ...run, phases: run.phases.slice(0, -1) }));
+    expect(guardOut(root, missing)).toContain('phase evidence incomplete');
+    const swapped = path.join(evidence, 'swapped.json');
+    const phases = run.phases.slice(); [phases[0], phases[1]] = [phases[1], phases[0]];
+    fs.writeFileSync(swapped, JSON.stringify({ ...run, phases }));
+    expect(guardOut(root, swapped)).toContain('not bound to the real step list');
+  });
+  it('first failure stops new phases, prints the failing log tail and never passes', () => {
+    const { root, bin } = fixture();
+    fakeTool(bin, 'yarn', 'case "$*" in *liveStateDocs*) echo "LIVE-DOC-BOOM"; exit 7;; esac\ncase "$*" in *docs:render*) exit 0;; esac\nsleep 0.3; exit 0');
+    fakeTool(bin, 'npm', 'exit 0');
+    const { r, run } = verify(root, bin);
+    expect(r.status).toBe(7);
+    expect(r.stderr).toContain('FAILED at step: Live documentation preflight');
+    expect(r.stderr).toContain('LIVE-DOC-BOOM');
+    expect(r.stdout).not.toContain('All release checks passed');
+    for (const heavy of ['Core test suite', 'Handoff isolated lane', 'Artifact smoke', 'Test design audit', 'Local package dry-run']) {
+      expect(r.stdout).not.toMatch(new RegExp(`START .*${heavy}`));
+    }
+    expect(run.result).toBe('failed');
+    expect(run.phases.length).toBeLessThan(releaseSteps.length);
+  });
+  it('a phase finishing after the run failed is discarded, never merged into phases', () => {
+    const { root, bin } = fixture();
+    // render fails fast while a sibling cheap gate is still running and exits 0 later.
+    fakeTool(bin, 'yarn', 'case "$*" in *docs:render*) exit 9;; *skill:audit*) trap "" TERM; sleep 0.6; exit 0;; esac\nexit 0');
+    fakeTool(bin, 'npm', 'exit 0');
+    const { r, run } = verify(root, bin);
+    expect(r.status).toBe(9);
+    expect(run.result).toBe('failed');
+    const merged = run.phases.map((p) => p.label);
+    expect(merged.some((l) => l.startsWith('Skill audit'))).toBe(false);
+    expect((run.discardedPhases ?? []).some((p) => p.label.startsWith('Skill audit'))).toBe(true);
+  });
+  it('refuses PASS and says why when the tree mutates mid-run', () => {
+    const { root, bin } = fixture();
+    fakeTool(bin, 'yarn', 'case "$*" in *consistency/docContracts*) printf x >> package.json;; esac\nexit 0');
+    fakeTool(bin, 'npm', 'exit 0');
+    const { r, run } = verify(root, bin);
+    expect(r.status).toBe(1);
+    expect(r.stdout + r.stderr).toContain('candidate changed');
+    expect(r.stdout).not.toContain('All release checks passed');
+    expect(run.result).toBe('failed');
+  });
+});
