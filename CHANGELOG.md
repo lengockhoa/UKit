@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 5.1.5 - 2026-12-08
+
+### Release verification
+- The test-design audit no longer gates the heavy phases (it still runs and still fails the verify), and with `--changed` it collects only the changed test files instead of importing every test file (about 62 s on the 5.1.4 gate, measured 5 s in a loaded run).
+- Adaptive heavy-phase cap: 2 by default, 3 on an idle machine (8+ cores, load per core under 0.35, 6 GB free), 1 under load or memory pressure; re-evaluated before each heavy start and never kills a running phase. `UKIT_VERIFY_CONCURRENCY` overrides.
+
+### Tests
+- Dogfood wave 3 of the `testing-quality` improve-suite workflow, covering about 50 of the slowest files: golden install or git seed per file with a clone per case, concurrent async spawns (stdin EPIPE handled), in-process skill-router cases with real-spawn boundary samples kept, and behaviour splits. Examples, measured alone: guidanceSupplementBinding 178→34 s, laneParity 34→8 s, uveCliRun 26→6 s, progressQuestionRouting 25→3 s, createScopeGuard 20→7 s, hookInputBounds 14→2 s, installPipeline.main4/main5 13→4 s, scriptsToolchain 17→3 s. Case counts unchanged; no test deleted, skipped or loosened.
+
+### Hooks
+- The `skill-router.sh` inline router is now `runtime/skill-router-core.mjs` (same output; the hook calls the module), so routing tests can run in-process.
+
 ## 5.1.4 - 2026-12-07
 
 ### Tests
