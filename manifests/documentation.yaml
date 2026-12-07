@@ -1400,6 +1400,18 @@ entries:
     archive_policy: never
     notes: UVE semantic (LLM) add-only suggestion lane - governance + offline eval; maintainer-only, not shipped to user projects
 
+  - id: docs-release-uve
+    path: docs/release/uve.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/uve.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE core ledger design, shadow selected-vs-full results and timings; maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-acceptance-matrix
     path: docs/release/v5-acceptance-matrix.md
     class: canonical
