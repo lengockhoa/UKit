@@ -52,3 +52,13 @@ See the pilot report in the commit message / task report. Honest note: measureme
 | interjectionTaskContinuity | 7 -> 7 | 41.3 s -> 34.0 s | allowlist test 35.7 s -> 24.8 s |
 | skillRouterHook.test.js -> 6 files `skillRouterHook.p1..p6` | 158 -> 159 (+1 in-process 100-prompt corpus) | 103.4 s -> 33.1 s serial | corpus test 45.8 s -> ~7 s |
 Notes: installPipeline gains are modest per file (88 of 149 tests use `installFromGolden`; the golden install is paid once per file, 7+ files). The main benefit is balance: the 149-case file became 11 files that parallelise. skillRouterHook is the real win (the corpus spawn loop, 200 hook spawns, was cut to 24 + one in-process 100-prompt pass). interjection: the classifier is inline in skill-router.sh (no importable function), so the spawned hook per prompt stays; only the per-prompt `doWork()` spawn was replaced by a snapshot restore.
+
+### Wave-1 item 3 (median of 3 serial runs, same machine)
+| file | cases before -> after | wall before -> after | result |
+|---|---|---|---|
+| handoffProvenance | 36 -> 36 | 61.7 s -> 16.3 s | converted: golden `.claude` clone (`cloneTree`) per test; four `setTimeout(10500)` replaced by back-dating leftover `.lock`/`.reclaim-*` mtimes |
+| releaseCompletionEvidence | 63 -> 63 | 46.0 s -> 28.7 s | converted: repo + bare remote + routed prompt built once, cloned per test, origin URL repointed |
+| nativePublicationRouting | 90 -> 90 | 32.8 s -> 32.6 s (1 run) | reverted: time is the ~90 spawned router hooks, setup is not the cost |
+| telemetryAuditRouting | 42 -> 42 | 14.1 s -> 14.8 s (1 run) | reverted: time is the 42 spawned router hooks (one per prompt, two with `prior`) |
+Mutation proof: releaseCompletionEvidence fails when the tag/candidate check in `releasePublicationMissing` is disabled (1 test fails). handoffProvenance fails 15 tests when `resolveCursorApplicability` returns NOT_OWNED instead of OWNED.
+Honest caveat: handoffProvenance still passes with the 10.5 s wait removed entirely (also before the change was verified by mutating LOCK_STALE_MS, which did not fail it), so the waits were not load-bearing; the back-dating keeps the stated state. releaseCompletionEvidence stays above the 40-case unit budget (45 static estimate): legacy advisory, split deferred.

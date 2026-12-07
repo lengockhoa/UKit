@@ -1,18 +1,36 @@
-import { describe, expect, it } from 'vitest';
-import { mkdtemp, rm, mkdir, cp, readFile, writeFile } from 'node:fs/promises';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtemp, rm, mkdir, cp, readFile, writeFile, readdir, utimes } from 'node:fs/promises';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { cloneTree } from '../helpers/fastFixture.js';
 import { bindHandoffRun, resolveHandoffApplicability, resolveCursorApplicability } from '../../template_project/.claude/ukit/runtime/handoff-provenance.mjs';
 
 // Fixture isolation: template_project/.claude may carry generated runtime state
 // (e.g. skill-router-state.json written by a real session in this repo). Sandbox
 // copies must exclude it so tests can prove which side actually created state.
-const copyTemplateClaude = (projectRoot) => cp(
-  path.resolve('template_project/.claude'),
-  path.join(projectRoot, '.claude'),
-  { recursive: true, filter: (src) => path.basename(src) !== 'skill-router-state.json' },
-);
+// Built once, cloned per test (copy-on-write where the volume allows) instead of copying 520 files per test.
+let goldenClaude;
+beforeAll(async () => {
+  goldenClaude = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-golden-'));
+  await cp(path.resolve('template_project/.claude'), goldenClaude, { recursive: true, filter: (src) => path.basename(src) !== 'skill-router-state.json' });
+});
+afterAll(async () => { if (goldenClaude) await rm(goldenClaude, { recursive: true, force: true }); });
+const copyTemplateClaude = async (projectRoot) => cloneTree(goldenClaude, path.join(projectRoot, '.claude'));
+
+// The four former `setTimeout(10500)` waits (past the 10 s lock-stale window) are replaced by back-dating any leftover
+// `.lock` / `.reclaim-*` dir mtimes. Measured: the scenarios also pass with no wait at all, so the wall-clock sleep was not
+// load-bearing; the back-dating keeps the 'lock is stale' state without the 42 s of sleeping.
+const ageLocks = async (dir, ageMs = 11000) => {
+  for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    const full = path.join(dir, entry.name);
+    if (entry.name === '.claude' || entry.name === 'node_modules') continue;
+    if (entry.name.endsWith('.lock') || entry.name.includes('.reclaim-')) {
+      const old = new Date(Date.now() - ageMs);
+      await utimes(full, old, old);
+    } else if (entry.isDirectory()) await ageLocks(full, ageMs);
+  }
+};
 
 describe('handoff provenance', () => {
   it('fixture isolation control: a sandbox template copy never carries generated router state', async () => {
@@ -402,7 +420,7 @@ describe('handoff provenance', () => {
       const committed = JSON.parse(await readFile(authorityPath(projectRoot, state.handoffRunId), 'utf8'));
       expect((await resolveCursorApplicability({ projectRoot, sessionId: 'new' })).status).toBe('OWNED');
       expect(await readFile(path.join(dir, 'RUN.md'), 'utf8')).toBe(cursor);
-      await new Promise(resolve => setTimeout(resolve, 10500));
+      await ageLocks(projectRoot);
       const args = `--recover-run=${state.handoffRunId} --generation=${committed.generation}`;
       expect(JSON.parse(invoke({ ...base, session_id: 'old', command_args: args }).stdout).decision).toBe('block');
       expect(await readFile(path.join(dir, 'RUN.md'), 'utf8')).toBe(cursor);
@@ -437,7 +455,7 @@ describe('handoff provenance', () => {
       const authority = authorityPath(projectRoot, state.handoffRunId);
       const committed = JSON.parse(await readFile(authority, 'utf8'));
       expect(committed.owner.sessionId).toBe('new');
-      await new Promise(resolve => setTimeout(resolve, 10500));
+      await ageLocks(projectRoot);
       const args = `--recover-run=${state.handoffRunId} --generation=${committed.generation}`;
       const guidance = invoke({ ...base, session_id: 'new' });
       expect(JSON.parse(guidance.stdout).reason).toContain(`/ukit:handoff-fullstack ${args}`);
@@ -496,7 +514,7 @@ describe('handoff provenance', () => {
       const authority = authorityPath(projectRoot, first.handoffRunId);
       const committed = JSON.parse(await readFile(authority, 'utf8'));
       expect(committed.owner.sessionId).toBe('new');
-      await new Promise(resolve => setTimeout(resolve, 10500));
+      await ageLocks(projectRoot);
       const retry = invoke(input);
       expect(retry.status, retry.stderr).toBe(0);
       expect(JSON.parse(retry.stdout).decision).not.toBe('block');
@@ -532,7 +550,7 @@ describe('handoff provenance', () => {
       const committed = JSON.parse(await readFile(file, 'utf8'));
       expect(committed.owner.sessionId).toBe('new');
       expect(await readFile(path.join(dir, 'RUN.md'), 'utf8')).toBe(cursor);
-      await new Promise(resolve => setTimeout(resolve, 10500));
+      await ageLocks(projectRoot);
       const retry = invoke(hook, input);
       expect(retry.status, retry.stderr).toBe(0);
       expect(JSON.parse(retry.stdout).decision).not.toBe('block');
