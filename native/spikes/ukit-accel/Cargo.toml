@@ -1,0 +1,19 @@
+[package]
+name = "ukit-accel"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Spike: GPU (wgpu) vs CPU reverse-reachability closure for the UVE kernel. Not shipped."
+
+# Standalone: keeps the shipping native/ workspace untouched.
+[workspace]
+
+[dependencies]
+wgpu = "25"
+pollster = "0.4"
+rayon = "1"
+bytemuck = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
