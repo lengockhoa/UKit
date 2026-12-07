@@ -18,7 +18,7 @@ describe('prepare-release-worktree args', () => {
     expect(isUnderTmp('/private/tmp/x')).toBe(true);
   });
   it('accepts a normal dir and defaults source to cwd', () => {
-    const r = parseArgs(['--ref', 'abc', '--dir', path.join(os.homedir(), 'ukit-rel-x')], '/repo');
+    const r = parseArgs(['--ref', 'abc', '--dir', '/Volumes/ukit-rel-x'], '/repo');
     expect(r.source).toBe('/repo');
     expect(r.ref).toBe('abc');
   });
