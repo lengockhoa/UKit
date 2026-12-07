@@ -1302,6 +1302,21 @@ items:
     packs:
       - core
 
+  # Bare `/sol-review` alias (Claude Code only resolves project commands under their own namespace: commands/ukit/x.md is
+  # /ukit:x). Same sourceTemplate as command-sol-review = one canonical body; the UserPromptExpansion gate accepts both names.
+  - id: command-sol-review-alias
+    type: command
+    sourceTemplate: .claude/commands/ukit/sol-review.md
+    targetPath: .claude/commands/sol-review.md
+    requires:
+      - ukit-runtime-scripts
+      - hook-sol-review-gate-module
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: command-handoff-fullstack
     type: command
     sourceTemplate: .claude/commands/ukit/handoff-fullstack.md
