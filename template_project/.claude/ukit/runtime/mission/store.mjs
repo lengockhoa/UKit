@@ -8,6 +8,7 @@
 //   readActive(projectRoot) -> object
 //   appendJsonlSync(base, obj, {maxBytes}) -> bool          append+fsync, rotates base.jsonl -> base.NNNN.jsonl at 4 MiB
 //   readJsonl(base) -> object[]                             all segments in order; torn/corrupt lines skipped
+//   rechunkOversizedSegments(base,{maxBytes}) / maintainMissionLocked(root,mid) / needsRechunk(base)  split pre-cap huge segments
 //   repairTornTail(base) -> bool                            truncates a partial last line of the live segment
 //   claimPromptId(projectRoot, mid) -> "P-n"                lock-free, unique (O_EXCL claim files)
 //   withMissionLock(projectRoot, mid, fn, {deadlineMs=600}) -> {ok, value} | {ok:false, reason}
@@ -110,6 +111,117 @@ export function appendJsonlSync(base, obj, { maxBytes = SEGMENT_MAX_BYTES, raw =
     try { fs.writeSync(fd, `${raw ? obj : JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     return true;
   } catch { return false; }
+}
+
+// ---- Re-chunking of oversized EXISTING segments (written before the 4 MiB cap existed) ----
+// Numbering: segments are base.NNNN.jsonl sorted by name and `rotate` takes index = count, so the set must stay
+// contiguous. Splitting segment i into k chunks therefore shifts every later rotated segment up by k-1 (renames only).
+// Crash safety: (1) chunks are streamed to `base.rechunk-N.tmp` and fsynced (invisible to readers: not *.NNNN.jsonl);
+// (2) an intent marker `base.rechunk.json` listing every rename {from,to} is written atomically; (3) the renames run in
+// DESCENDING target order (a target is never an unmoved source), each idempotent (missing `from` = already done);
+// (4) marker removed. Any later call finishes a leftover marker (roll-forward) or drops orphan tmps (no marker =
+// nothing was swapped; originals untouched). Callers hold the mission lock that serialises mission writers; a segment
+// whose size/mtime changed between split and swap aborts the run before the marker is written.
+const segName = (base, i) => `${base}.${String(i).padStart(4, '0')}.jsonl`;
+const markerFile = (base) => `${base}.rechunk.json`;
+const tmpNames = (base) => { try { return fs.readdirSync(path.dirname(base)).filter((n) => n.startsWith(`${path.basename(base)}.rechunk-`) && n.endsWith('.tmp')).map((n) => path.join(path.dirname(base), n)); } catch { return []; } };
+
+function fsyncDir(dir) { try { const fd = fs.openSync(dir, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } } catch { /* best effort (Windows) */ } }
+
+function writeMarker(base, ops) {
+  const mf = markerFile(base); const tmp = `${mf}.tmp`;
+  const fd = fs.openSync(tmp, 'w');
+  try { fs.writeSync(fd, JSON.stringify({ v: 1, ops })); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, mf);
+}
+
+function finishSwap(base) {
+  const mf = markerFile(base);
+  let m; try { m = JSON.parse(fs.readFileSync(mf, 'utf8')); } catch { return false; }
+  // Ops run in descending target order, so done ops form a prefix. The marker is rewritten (atomic) with the remaining
+  // ops after EACH rename: re-running a done op could otherwise move a later op's freshly written target again.
+  const ops = m.ops || [];
+  for (let i = 0; i < ops.length; i += 1) {
+    const from = path.join(path.dirname(base), ops[i].from); const to = path.join(path.dirname(base), ops[i].to);
+    if (from !== to && fs.existsSync(from)) fs.renameSync(from, to);
+    if (i + 1 < ops.length) writeMarker(base, ops.slice(i + 1));
+  }
+  fsyncDir(path.dirname(base));
+  fs.unlinkSync(mf);
+  return true;
+}
+
+// Stat-only: is there anything to do for this base (leftover marker/tmps, or a segment above the cap)?
+export function needsRechunk(base, { maxBytes = SEGMENT_MAX_BYTES } = {}) {
+  try {
+    if (fs.existsSync(markerFile(base)) || tmpNames(base).length) return true;
+    return segmentFiles(base).some((f) => fs.statSync(f).size > maxBytes);
+  } catch { return false; }
+}
+
+// Splits one file into chunk files (line boundaries, byte-exact, a line larger than maxBytes stays alone).
+function splitToTmp(file, base, maxBytes, counter) {
+  const chunks = []; const fd = fs.openSync(file, 'r');
+  let out = null; let outSize = 0; let carry = Buffer.alloc(0);
+  const open = () => { const name = `${base}.rechunk-${counter.n++}.tmp`; out = { name, fd: fs.openSync(name, 'w') }; outSize = 0; chunks.push(name); };
+  const close = () => { if (out) { fs.fsyncSync(out.fd); fs.closeSync(out.fd); out = null; } };
+  const put = (buf) => { if (out && outSize > 0 && outSize + buf.length > maxBytes) close(); if (!out) open(); fs.writeSync(out.fd, buf); outSize += buf.length; };
+  try {
+    const block = Buffer.alloc(1024 * 1024); let n;
+    while ((n = fs.readSync(fd, block, 0, block.length, null)) > 0) {
+      let buf = carry.length ? Buffer.concat([carry, block.subarray(0, n)]) : Buffer.from(block.subarray(0, n));
+      let start = 0; let nl;
+      while ((nl = buf.indexOf(0x0a, start)) >= 0) { put(buf.subarray(start, nl + 1)); start = nl + 1; }
+      carry = buf.subarray(start);
+    }
+    if (carry.length) put(carry); // torn tail without newline, kept as-is
+  } finally { fs.closeSync(fd); close(); }
+  return chunks;
+}
+
+export function rechunkOversizedSegments(base, { maxBytes = SEGMENT_MAX_BYTES } = {}) {
+  const res = { changed: false, split: 0, recovered: false };
+  try {
+    if (fs.existsSync(markerFile(base))) { finishSwap(base); res.recovered = true; res.changed = true; }
+    else for (const t of tmpNames(base)) { try { fs.unlinkSync(t); res.recovered = true; } catch { /* ignore */ } }
+    if (!Number.isFinite(maxBytes) || maxBytes < 1) return res;
+    const live = `${base}.jsonl`;
+    try { if (fs.statSync(live).size > maxBytes) { rotate(base); res.changed = true; } } catch { /* no live */ }
+    const dir = path.dirname(base);
+    const segs = segmentFiles(base).filter((f) => f !== live);
+    const stats = segs.map((f) => fs.statSync(f));
+    if (!stats.some((st) => st.size > maxBytes)) return res;
+    const counter = { n: 0 }; const plan = []; // plan[i] = old name or array of tmp chunk names
+    let total = 0;
+    for (let i = 0; i < segs.length; i += 1) {
+      if (stats[i].size > maxBytes) { const ch = splitToTmp(segs[i], base, maxBytes, counter); plan.push(ch); total += ch.length; res.split += 1; } else { plan.push(segs[i]); total += 1; }
+    }
+    if (total > 9999) { for (const t of tmpNames(base)) fs.unlinkSync(t); res.split = 0; return res; }
+    fsyncDir(dir);
+    // Changed underneath us (an unlocked writer appended to a rotated file): abandon, originals untouched.
+    for (let i = 0; i < segs.length; i += 1) { const st = fs.statSync(segs[i]); if (st.size !== stats[i].size || st.mtimeMs !== stats[i].mtimeMs) { for (const t of tmpNames(base)) fs.unlinkSync(t); res.split = 0; return res; } }
+    const ops = []; let k = 0;
+    for (const item of plan) for (const from of (Array.isArray(item) ? item : [item])) { ops.push({ from: path.basename(from), to: path.basename(segName(base, k)) }); k += 1; }
+    ops.reverse(); // descending target order
+    writeMarker(base, ops); fsyncDir(dir);
+    finishSwap(base);
+    res.changed = true;
+  } catch { /* fail safe: a leftover marker/tmps is resolved by the next call */ }
+  return res;
+}
+
+const MAINT_BASES = ['events', 'journal', 'graph-archive'];
+// Sync, caller holds the mission lock. Stat-only when nothing is oversized.
+export function maintainMissionLocked(projectRoot, mid, opts = {}) {
+  const out = [];
+  try {
+    const dir = missionDir(projectRoot, mid);
+    for (const b of MAINT_BASES) {
+      const base = path.join(dir, b);
+      if (needsRechunk(base, opts)) { const r = rechunkOversizedSegments(base, opts); if (r.changed || r.split) out.push({ base: b, ...r }); }
+    }
+  } catch { /* fail safe */ }
+  return out;
 }
 
 export function readJsonl(base) {

@@ -15,7 +15,7 @@ import { loadGraph } from './graph.mjs';
 import { listPrompts } from './journal.mjs';
 import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
-import { missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
+import { maintainMissionLocked, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
 import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
 import { goalStatus, renderGoal } from './goal.mjs';
@@ -40,6 +40,7 @@ function identityMismatches({ active, missionId, sessionKey, git, cp, projectRoo
 
 export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
   try {
+    maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
     const g = await loadGraph({ projectRoot, missionId });
     const active = readActive(projectRoot);
     const cp = latestCheckpoint(projectRoot, missionId);
