@@ -24,7 +24,7 @@ Plain-markdown reference for the `testing-quality` Hard Rules. Applies to Vue 2/
 - Env: `vi.stubEnv('X','1')` + `vi.unstubAllEnvs()` in `afterEach`; never assign `process.env.X` bare. Set `TZ=UTC` in the runner config.
 
 ## Speed
-- vitest: `--reporter=json --outputFile=report.json` to measure; `isolate: false` only when files do not mutate globals; `test.concurrent` only for fully independent async cases.
+- vitest: `--reporter=json --outputFile=report.json` to measure; `isolate: false` only when files do not mutate globals; `test.concurrent` only for fully independent async cases. Converting `execFileSync` to async `execFile`/`spawn` for concurrency: add `child.stdin.on('error', () => {})` before writing stdin — a child that exits without reading stdin raises an uncaught EPIPE that fails the run even when every test passed.
 - jest: `--json --outputFile=report.json`, `--maxWorkers=50%`, `--shard` in CI, `@swc/jest` instead of babel-jest where config allows, `--detectOpenHandles` for leaks.
 - Heavy module graph imported by every file: mock it or import the leaf module, not the barrel `index.js`.
 
