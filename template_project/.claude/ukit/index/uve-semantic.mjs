@@ -78,7 +78,12 @@ export function buildPrompt({ change = {}, universe = [], symbols = [], snippets
   for (const id of uniIds) {
     const text = testSnippets?.[id];
     if (typeof text !== 'string') continue;
-    if (isSensitive(norm(id))) { withheld.push(id.split('/').pop()); continue; }
+    const tp = norm(id);
+    if (path.isAbsolute(tp) || tp.split('/').includes('..') || isSensitive(tp)) { withheld.push(tp.split('/').pop()); continue; }
+    if (root) {
+      const abs = path.resolve(root, tp);
+      if (abs !== root && !abs.startsWith(root + path.sep)) { withheld.push('(outside-root)'); continue; }
+    }
     if (scanText(text).hasSecret) { withheld.push(`${id}#secret`); continue; }
     testExcerpts[id] = text.slice(0, Math.min(maxSnippet, MAX_SNIPPET));
   }

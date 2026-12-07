@@ -123,4 +123,20 @@ describe('tombstone cleanup and owner release (JS twin of impact.rs)', () => {
     expect(fs.existsSync(old)).toBe(false); expect(fs.existsSync(young)).toBe(true); expect(fs.existsSync(unrelated)).toBe(true);
     expect(sweepTombstones(lp, 0)).toBe(1); expect(fs.existsSync(young)).toBe(false);
   });
+  it('named tombstones age by the creation time in their name, not the mtime inherited through rename', () => {
+    const q = setup(); const lp = lockPath(q);
+    const fresh = `${lp}.reclaim.7.${Date.now()}.aa`; const old = `${lp}.reclaim.7.${Date.now() - 15_000}.bb`;
+    fs.writeFileSync(fresh, '{}'); fs.writeFileSync(old, '{}');
+    age(fresh, 15_000); // a just-renamed stale lock keeps its old mtime
+    expect(sweepTombstones(lp)).toBe(1);
+    expect(fs.existsSync(fresh)).toBe(true); expect(fs.existsSync(old)).toBe(false);
+  });
+  it('release of a lock that is not ours leaves it untouched (no rename)', () => {
+    const q = setup(); const lp = lockPath(q);
+    const newer = JSON.stringify({ who: 'newer' }); fs.writeFileSync(lp, newer);
+    const ino = fs.statSync(lp).ino; const orig = fs.renameSync; let renamed = 0;
+    fs.renameSync = (...a) => { renamed++; return orig(...a); };
+    try { expect(releaseLock(lp, JSON.stringify({ who: 'old' }))).toBe(false); } finally { fs.renameSync = orig; }
+    expect(renamed).toBe(0); expect(fs.readFileSync(lp, 'utf8')).toBe(newer); expect(fs.statSync(lp).ino).toBe(ino); expect(tombs(q)).toEqual([]);
+  });
 });

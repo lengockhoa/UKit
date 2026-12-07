@@ -129,14 +129,15 @@ function ownerProvablyDeadFromRaw(raw) {
  * still holds the snapshot we judged dead/stale. Otherwise it is a different (possibly live) owner's lock: link it back
  * when the lock path is free; the tombstone is always removed (crash leftovers are swept on acquire once older than the
  * staleness window). The reclaim failed and the caller retries acquire. The owner releases via `releaseLock` (rename +
- * compare), never unlink-by-path, so a reclaimed-then-reacquired lock of a newer owner survives the old owner's cleanup.
+ * compare), never unlink-by-path, so a reclaimed-then-reacquired lock of a newer owner survives the old owner's cleanup
+ * (residual read-to-rename window narrowed, not closed; the generation CAS still guards writes).
  * `hooks.beforeRename` exists for the interleaving regression test only.
  */
 export function reclaimLock(lp, hooks = {}) {
   let snap; try { snap = fs.readFileSync(lp, 'utf8'); } catch { return false; }
   if (!(ageMs(lp) > LOCK_STALE_MS || ownerProvablyDeadFromRaw(snap))) return false;
   hooks.beforeRename?.();
-  const tomb = `${lp}.reclaim.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
+  const tomb = tombPath(lp);
   try { fs.renameSync(lp, tomb); } catch { return false; }
   let now = null; try { now = fs.readFileSync(tomb, 'utf8'); } catch { /* vanished */ }
   if (now === snap) { try { fs.unlinkSync(tomb); } catch { /* swept later */ } return true; }
@@ -150,6 +151,19 @@ function handBack(lp, tomb) {
   try { fs.unlinkSync(tomb); } catch { /* swept later */ }
 }
 
+/**
+ * Tombstone name `<lock>.reclaim.<pid>.<createdMs>.<rand>`. The creation time is in the name because rename keeps the
+ * lock's mtime: a just-renamed stale lock would otherwise look old and could be swept while its reclaimer still reads it.
+ */
+function tombPath(lp) { return `${lp}.reclaim.${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString('hex')}`; }
+
+/** Age of a tombstone from the creation time in its name; mtime only for names without one (older formats). */
+function tombAgeMs(p, name, prefix) {
+  const parts = name.slice(prefix.length).split('.');
+  if (parts.length >= 3 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) return Date.now() - Number(parts[1]);
+  return ageMs(p);
+}
+
 /** Remove `<lock>.reclaim.*` tombstones older than the lock staleness window (leftovers of crashed reclaimers). */
 export function sweepTombstones(lp, staleMs = LOCK_STALE_MS) {
   const d = path.dirname(lp); const prefix = `${path.basename(lp)}.reclaim.`;
@@ -158,17 +172,20 @@ export function sweepTombstones(lp, staleMs = LOCK_STALE_MS) {
   for (const name of names) {
     if (!name.startsWith(prefix)) continue;
     const p = path.join(d, name);
-    if (ageMs(p) > staleMs) { try { fs.unlinkSync(p); n++; } catch { /* raced */ } }
+    if (tombAgeMs(p, name, prefix) > staleMs) { try { fs.unlinkSync(p); n++; } catch { /* raced */ } }
   }
   return n;
 }
 
 /**
- * Owner release without unlink-by-path: rename the lock to a tombstone, delete it only when it still holds our record;
- * otherwise it was reclaimed and re-acquired by a newer owner, so hand it back untouched.
+ * Owner release without unlink-by-path. A lock that does not hold our record (reclaimed and re-acquired by a newer
+ * owner) is left untouched. Otherwise rename it to a tombstone and delete it only when it still holds our record; if a
+ * newer owner swapped it in between the read and the rename, hand it back. That residual window is narrowed, not
+ * closed; the checkpoint generation CAS is what prevents corrupt writes.
  */
 export function releaseLock(lp, body) {
-  const tomb = `${lp}.reclaim.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
+  try { if (fs.readFileSync(lp, 'utf8') !== body) return false; } catch { return false; }
+  const tomb = tombPath(lp);
   try { fs.renameSync(lp, tomb); } catch { return false; }
   let now = null; try { now = fs.readFileSync(tomb, 'utf8'); } catch { /* swept */ }
   if (now === body) { try { fs.unlinkSync(tomb); } catch { /* swept later */ } return true; }

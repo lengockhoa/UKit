@@ -170,6 +170,13 @@ describe('eval fixture', () => {
     expect(p.withheld).toContain('tests/b.test.js#secret');
     expect(buildPrompt({ change, universe, symbols: [] }).statePacket).not.toHaveProperty('testExcerpts');
   });
+  it('test excerpts get the same absolute, .. and root-escape checks as changed paths', () => {
+    const uni = ['/etc/a.test.js', 'tests/../../x.test.js', 'tests/ok.test.js'];
+    const ts = Object.fromEntries(uni.map((id) => [id, 'import x']));
+    const p = buildPrompt({ change, universe: uni, symbols: [], testSnippets: ts, root: '/repo' });
+    expect(Object.keys(p.statePacket.testExcerpts || {})).toEqual(['tests/ok.test.js']);
+    expect(p.withheld).toEqual(expect.arrayContaining(['a.test.js', 'x.test.js']));
+  });
   it('live guard wrapper: fabricated id rejected, remove ignored, hidden id still added (req 719)', async () => {
     const fakeBatch = async ({ questions }) => ({ status: 'accepted', observedModel: 'm', answers: questions.map((q) => ({
       decisionKey: q.decisionKey, validationStatus: 'valid', value: q.decisionKey.endsWith('tests/checkout.test.js') ? 'add' : 'no_change' })) });

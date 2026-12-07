@@ -396,11 +396,24 @@ fn reclaim_lock(path: &Path, before_rename: impl FnOnce()) -> bool {
     false
 }
 
+/// Tombstone name `<lock>.reclaim.<pid>.<createdMs>.<seq>` (twin of `tombPath`). The creation time is in the name because
+/// rename keeps the lock's mtime: a just-renamed stale lock would otherwise look old and be swept mid-reclaim.
 fn tomb_path(path: &Path) -> std::path::PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let mut name = path.as_os_str().to_os_string();
-    name.push(format!(".reclaim.{}.{nanos:x}{:x}", std::process::id(), TOMB_SEQ.fetch_add(1, Ordering::Relaxed)));
+    name.push(format!(".reclaim.{}.{}.{:x}", std::process::id(), now_ms(), TOMB_SEQ.fetch_add(1, Ordering::Relaxed)));
     std::path::PathBuf::from(name)
+}
+
+/// Age of a tombstone from the creation time in its name; mtime only for names without one (twin of `tombAgeMs`).
+fn tomb_age_ms(p: &Path, rest: &str) -> u128 {
+    let parts: Vec<&str> = rest.split('.').collect();
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if parts.len() >= 3 && digits(parts[0]) && digits(parts[1]) {
+        if let Ok(created) = parts[1].parse::<u128>() {
+            return now_ms().saturating_sub(created);
+        }
+    }
+    age_ms(p)
 }
 
 /// Return a tombstoned lock to `path` when it is free; the tombstone is always removed (twin of `handBack`).
@@ -416,20 +429,23 @@ fn sweep_tombstones(path: &Path, stale_ms: u128) -> usize {
     let Ok(rd) = fs::read_dir(dir) else { return 0 };
     let mut n = 0;
     for e in rd.flatten() {
-        if !e.file_name().to_string_lossy().starts_with(&prefix) {
-            continue;
-        }
+        let fname = e.file_name().to_string_lossy().into_owned();
+        let Some(rest) = fname.strip_prefix(&prefix) else { continue };
         let p = e.path();
-        if age_ms(&p) > stale_ms && fs::remove_file(&p).is_ok() {
+        if tomb_age_ms(&p, rest) > stale_ms && fs::remove_file(&p).is_ok() {
             n += 1;
         }
     }
     n
 }
 
-/// Owner release without unlink-by-path (twin of `releaseLock`): rename to a tombstone, delete only when it still holds
-/// our record; otherwise a newer owner reclaimed and re-acquired it, so hand it back untouched.
+/// Owner release without unlink-by-path (twin of `releaseLock`). A lock that does not hold our record is left untouched;
+/// otherwise rename to a tombstone, delete only when it still holds our record, else hand it back. The read-to-rename
+/// window is narrowed, not closed; the generation CAS still prevents corrupt writes.
 fn release_lock(path: &Path, body: &[u8]) -> bool {
+    if fs::read(path).ok().as_deref() != Some(body) {
+        return false;
+    }
     let tomb = tomb_path(path);
     if fs::rename(path, &tomb).is_err() {
         return false;
@@ -1191,6 +1207,37 @@ mod tests {
             assert!(young.exists());
             assert!(unrelated.exists());
             drop(l);
+        }
+
+        #[test]
+        fn sweep_ages_named_tombstones_by_creation_time_not_inherited_mtime() {
+            // rename keeps the stale lock's old mtime: a just-created tombstone must not be swept mid-reclaim
+            let d = lock_dir("sweepname");
+            let lp = lock_file(&d);
+            let fresh = tomb_path(&lp);
+            fs::write(&fresh, "{}").unwrap();
+            set_old(&fresh, (LOCK_STALE_MS as u64) + 5_000);
+            let created = now_ms() - LOCK_STALE_MS - 5_000;
+            let old = PathBuf::from(format!("{}.reclaim.7.{created}.1", lp.display()));
+            fs::write(&old, "{}").unwrap(); // fresh mtime, old creation time in the name
+            assert_eq!(sweep_tombstones(&lp, LOCK_STALE_MS), 1);
+            assert!(fresh.exists());
+            assert!(!old.exists());
+        }
+
+        #[test]
+        fn release_of_a_foreign_lock_does_not_touch_it() {
+            let d = lock_dir("relforeign");
+            let lp = lock_file(&d);
+            let newer = json!({"who": "newer"}).to_string();
+            fs::write(&lp, &newer).unwrap();
+            #[cfg(unix)]
+            let ino = std::os::unix::fs::MetadataExt::ino(&fs::metadata(&lp).unwrap());
+            assert!(!release_lock(&lp, b"{\"who\":\"old\"}"));
+            assert_eq!(fs::read_to_string(&lp).unwrap(), newer);
+            #[cfg(unix)]
+            assert_eq!(std::os::unix::fs::MetadataExt::ino(&fs::metadata(&lp).unwrap()), ino);
+            assert_eq!(tomb_count(&lp), 0);
         }
     }
 
