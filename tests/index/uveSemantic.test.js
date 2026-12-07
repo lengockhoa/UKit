@@ -5,7 +5,7 @@ import path from 'node:path';
 import {
   shouldInvokeSemantic, suggestAdditionalTests, buildPrompt, createContractDecide,
 } from '../../template_project/.claude/ukit/index/uve-semantic.mjs';
-import { evaluate, cases, universe as evalUniverse, leakageCheck, instrument, withInjectedFabrications } from '../../scripts/uve/eval-semantic.mjs';
+import { evaluate, cases, universe as evalUniverse, leakageCheck, instrument, withInjectedFabrications, excerpts, EXCERPT_CAP } from '../../scripts/uve/eval-semantic.mjs';
 
 const universe = ['tests/a.test.js', 'tests/b.test.js', 'tests/auth.test.js'];
 const change = { paths: ['src/schema/x.sql'] };
@@ -153,6 +153,22 @@ describe('eval fixture', () => {
     const rows = leakageCheck();
     expect(rows).toHaveLength(cases.length);
     expect(rows.every((r) => r.leaked === false && r.testsIsFullUniverse && !r.whyLeaked)).toBe(true);
+  });
+  it('excerpt variant prompts carry no answer leakage and uniform test heads (req 732)', () => {
+    const rows = leakageCheck('excerpts');
+    expect(rows.every((r) => r.leaked === false && r.testHeadsUniform)).toBe(true);
+    expect(Object.keys(excerpts.tests).sort()).toEqual([...evalUniverse].sort());
+    for (const c of cases) expect(JSON.stringify(excerpts).includes(c.why)).toBe(false);
+  });
+  it('buildPrompt caps test heads, drops ids outside the universe and secret-bearing heads', () => {
+    const ghToken = `ghp_${'a'.repeat(36)}`;
+    const p = buildPrompt({ change, universe, symbols: [], maxSnippet: EXCERPT_CAP, testSnippets: {
+      'tests/a.test.js': 'x'.repeat(5000), 'tests/ghost.test.js': 'import x', 'tests/b.test.js': `const k = "${ghToken}";` } });
+    expect(p.statePacket.testExcerpts['tests/a.test.js']).toHaveLength(EXCERPT_CAP);
+    expect(p.statePacket.testExcerpts['tests/ghost.test.js']).toBeUndefined();
+    expect(p.statePacket.testExcerpts['tests/b.test.js']).toBeUndefined();
+    expect(p.withheld).toContain('tests/b.test.js#secret');
+    expect(buildPrompt({ change, universe, symbols: [] }).statePacket).not.toHaveProperty('testExcerpts');
   });
   it('live guard wrapper: fabricated id rejected, remove ignored, hidden id still added (req 719)', async () => {
     const fakeBatch = async ({ questions }) => ({ status: 'accepted', observedModel: 'm', answers: questions.map((q) => ({

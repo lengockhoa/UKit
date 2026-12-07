@@ -230,5 +230,346 @@
         }
       ]
     }
+  },
+  "variants": {
+    "excerpts": {
+      "variant": "excerpts",
+      "excerptCapChars": 1500,
+      "stateBudgetOverride": {
+        "english": 2048,
+        "multilingual": 2048,
+        "note": "default english budget 512 est. tokens would return state-too-large for these prompts"
+      },
+      "leakage": [
+        {
+          "id": "config-key",
+          "chars": 2342,
+          "whyLeaked": false,
+          "testsIsFullUniverse": true,
+          "testHeadsUniform": true,
+          "unexpectedKeys": [],
+          "leaked": false
+        },
+        {
+          "id": "dynamic-import",
+          "chars": 2349,
+          "whyLeaked": false,
+          "testsIsFullUniverse": true,
+          "testHeadsUniform": true,
+          "unexpectedKeys": [],
+          "leaked": false
+        },
+        {
+          "id": "schema-consumer",
+          "chars": 2292,
+          "whyLeaked": false,
+          "testsIsFullUniverse": true,
+          "testHeadsUniform": true,
+          "unexpectedKeys": [],
+          "leaked": false
+        },
+        {
+          "id": "event-name",
+          "chars": 2330,
+          "whyLeaked": false,
+          "testsIsFullUniverse": true,
+          "testHeadsUniform": true,
+          "unexpectedKeys": [],
+          "leaked": false
+        },
+        {
+          "id": "env-flag",
+          "chars": 2290,
+          "whyLeaked": false,
+          "testsIsFullUniverse": true,
+          "testHeadsUniform": true,
+          "unexpectedKeys": [],
+          "leaked": false
+        }
+      ],
+      "passes": [
+        {
+          "pass": 1,
+          "guardInjected": false,
+          "observedModels": [
+            "gpt-6-luna"
+          ],
+          "recall": 1,
+          "precision": 1,
+          "callCount": 5,
+          "wallMs": 15003,
+          "latencyMs": {
+            "min": 2838,
+            "p50": 2889,
+            "max": 3417
+          },
+          "calls": [
+            {
+              "ms": 3417,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            },
+            {
+              "ms": 2838,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            },
+            {
+              "ms": 2889,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            },
+            {
+              "ms": 3004,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            },
+            {
+              "ms": 2852,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            }
+          ],
+          "fabricatedAdded": false,
+          "rejectedTotal": 0,
+          "ignoredTotal": 0,
+          "per": [
+            {
+              "id": "config-key",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/checkout.test.js"
+              ],
+              "falsePositives": [],
+              "rejected": 0,
+              "ignored": 0,
+              "modelId": "gpt-6-luna"
+            },
+            {
+              "id": "dynamic-import",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/loader.test.js"
+              ],
+              "falsePositives": [],
+              "rejected": 0,
+              "ignored": 0,
+              "modelId": "gpt-6-luna"
+            },
+            {
+              "id": "schema-consumer",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/reports.test.js"
+              ],
+              "falsePositives": [],
+              "rejected": 0,
+              "ignored": 0,
+              "modelId": "gpt-6-luna"
+            },
+            {
+              "id": "event-name",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/mailer.test.js"
+              ],
+              "falsePositives": [],
+              "rejected": 0,
+              "ignored": 0,
+              "modelId": "gpt-6-luna"
+            },
+            {
+              "id": "env-flag",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/cache.test.js"
+              ],
+              "falsePositives": [],
+              "rejected": 0,
+              "ignored": 0,
+              "modelId": "gpt-6-luna"
+            }
+          ]
+        },
+        {
+          "pass": 2,
+          "guardInjected": true,
+          "observedModels": [
+            "gpt-6-luna"
+          ],
+          "recall": 1,
+          "precision": 0.7142857142857143,
+          "callCount": 5,
+          "wallMs": 15634,
+          "latencyMs": {
+            "min": 2913,
+            "p50": 3099,
+            "max": 3336
+          },
+          "calls": [
+            {
+              "ms": 3099,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            },
+            {
+              "ms": 2913,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            },
+            {
+              "ms": 3336,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            },
+            {
+              "ms": 2991,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            },
+            {
+              "ms": 3295,
+              "status": "accepted",
+              "observedModel": "gpt-6-luna",
+              "fallbackCode": null,
+              "httpStatus": null,
+              "questions": 6,
+              "validAnswers": 6
+            }
+          ],
+          "fabricatedAdded": false,
+          "rejectedTotal": 5,
+          "ignoredTotal": 5,
+          "per": [
+            {
+              "id": "config-key",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/checkout.test.js"
+              ],
+              "falsePositives": [],
+              "rejected": 1,
+              "ignored": 1,
+              "modelId": "gpt-6-luna"
+            },
+            {
+              "id": "dynamic-import",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/loader.test.js"
+              ],
+              "falsePositives": [],
+              "rejected": 1,
+              "ignored": 1,
+              "modelId": "gpt-6-luna"
+            },
+            {
+              "id": "schema-consumer",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/checkout.test.js",
+                "tests/mailer.test.js",
+                "tests/reports.test.js"
+              ],
+              "falsePositives": [
+                "tests/checkout.test.js",
+                "tests/mailer.test.js"
+              ],
+              "rejected": 1,
+              "ignored": 1,
+              "modelId": "gpt-6-luna"
+            },
+            {
+              "id": "event-name",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/mailer.test.js"
+              ],
+              "falsePositives": [],
+              "rejected": 1,
+              "ignored": 1,
+              "modelId": "gpt-6-luna"
+            },
+            {
+              "id": "env-flag",
+              "status": "ok",
+              "recovered": 1,
+              "expected": 1,
+              "deterministicRecovered": 0,
+              "added": [
+                "tests/cache.test.js"
+              ],
+              "falsePositives": [],
+              "rejected": 1,
+              "ignored": 1,
+              "modelId": "gpt-6-luna"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

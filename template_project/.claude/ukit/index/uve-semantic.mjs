@@ -52,7 +52,7 @@ function normUniverse(universe) {
 }
 
 /** Authorized, non-sensitive paths only; snippets with detected secrets are dropped. */
-export function buildPrompt({ change = {}, universe = [], symbols = [], snippets = {}, root = null } = {}) {
+export function buildPrompt({ change = {}, universe = [], symbols = [], snippets = {}, testSnippets = {}, root = null, maxSnippet = MAX_SNIPPET } = {}) {
   const paths = [];
   const withheld = [];
   for (const raw of toList(change.paths)) {
@@ -70,13 +70,24 @@ export function buildPrompt({ change = {}, universe = [], symbols = [], snippets
     const text = snippets?.[p];
     if (typeof text !== 'string') continue;
     if (scanText(text).hasSecret) { withheld.push(`${p}#secret`); continue; }
-    excerpts[p] = text.slice(0, MAX_SNIPPET);
+    excerpts[p] = text.slice(0, Math.min(maxSnippet, MAX_SNIPPET));
+  }
+  // Optional heads of candidate test files (same filters); only ids in the universe, never sensitive paths.
+  const uniIds = [...normUniverse(universe).keys()];
+  const testExcerpts = {};
+  for (const id of uniIds) {
+    const text = testSnippets?.[id];
+    if (typeof text !== 'string') continue;
+    if (isSensitive(norm(id))) { withheld.push(id.split('/').pop()); continue; }
+    if (scanText(text).hasSecret) { withheld.push(`${id}#secret`); continue; }
+    testExcerpts[id] = text.slice(0, Math.min(maxSnippet, MAX_SNIPPET));
   }
   const statePacket = {
     stateVersion: 1, boundary: 'uve-semantic',
     paths, symbols: toList(symbols).sort(), excerpts,
-    tests: [...normUniverse(universe).keys()].sort(),
+    tests: [...uniIds].sort(),
   };
+  if (Object.keys(testExcerpts).length) statePacket.testExcerpts = testExcerpts; // absent key keeps old digests
   const text = JSON.stringify(statePacket);
   return { statePacket, text, withheld, contextDigest: sha256(text) };
 }
@@ -113,7 +124,7 @@ function suggestionsOf(res) {
  * {decisionKey, statePacket, deadlineMs}. Any throw/timeout/invalid => unavailable, added [].
  */
 export async function suggestAdditionalTests({
-  change = {}, universe = [], symbols = [], decide, snippets = {}, root = null,
+  change = {}, universe = [], symbols = [], decide, snippets = {}, testSnippets = {}, maxSnippet = MAX_SNIPPET, root = null,
   storePath = null, deadlineMs = 15000, force = false, provenUnaffected = [], selected = [], now = () => new Date().toISOString(),
 } = {}) {
   const uni = normUniverse(universe);
@@ -129,7 +140,7 @@ export async function suggestAdditionalTests({
   if (!trigger.invoke && !force) return { ...base, status: 'skipped', uncertain: [] };
   if (typeof decide !== 'function') return { ...base, status: 'unavailable', uncertain: uncertainOf([]) };
 
-  const prompt = buildPrompt({ change, universe, symbols, snippets, root });
+  const prompt = buildPrompt({ change, universe, symbols, snippets, testSnippets, maxSnippet, root });
   const store = storePath ? readStore(storePath) : null;
   const hit = store?.byDigest[prompt.contextDigest];
   if (hit) {

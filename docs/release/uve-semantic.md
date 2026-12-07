@@ -11,7 +11,7 @@ Module: `template_project/.claude/ukit/index/uve-semantic.mjs`.
 - Prompt: only relative in-root paths; sensitive files (existing `isSensitive` policy) and snippets with detected secrets (existing `sensitive-value-scanner`) are withheld.
 - Transport: existing decision contract only (`createContractDecide` over `unic-decision.mjs` `requestBatch`); remote inference, no local model.
 
-Eval: `node scripts/uve/eval-semantic.mjs [--out <file>]` over `tests/fixtures/uve-semantic/` (5 hidden-dependency cases, universe of 6 tests). The fake-oracle number measures plumbing only. The live eval runs only when `UKIT_DECISION_BASE_URL` is set; otherwise it reports "live eval not run".
+Eval: `node scripts/uve/eval-semantic.mjs [--out <file>]` (names-only) and `--variant excerpts --merge <artifact>` (code-excerpt variant, 2 live passes) over `tests/fixtures/uve-semantic/` (5 hidden-dependency cases, universe of 6 tests). The fake-oracle number measures plumbing only. The live eval runs only when `UKIT_DECISION_BASE_URL` is set; otherwise it reports "live eval not run".
 
 ## Live eval 2026-12-08 (req 740)
 
@@ -31,4 +31,28 @@ Raw artifact: `docs/release/uve-evidence/semantic-live-2026-12-08.json` (no secr
 - Guard (req 719) exercised on the live path: a fabricated id and a `remove` action were appended to every real answer set; 5/5 fabricated ids rejected, 5/5 removes ignored, no fabricated id added. Covered offline by `tests/index/uveSemantic.test.js`.
 - Leakage (req 732): for all 5 cases the prompt holds only paths, symbols and the full sorted universe (same for every case); the case rationale (`why`) and the answer are not in it (`leakage` block in the artifact).
 
-Verdict: live recall only matches the deterministic baseline (both 0) and adds false positives, so it does not help. The semantic lane **stays EXPERIMENTAL and off by default**. Limits: 5 cases is a tiny set; the prompt has no code excerpts (`snippets` empty), so the model sees only file names and symbols, which is probably too little to find string-keyed couplings (hypothesis, not tested); the deterministic baseline is the stub "static imports see none of these couplings", not a run of the real selector.
+Names-only verdict: live recall only matches the deterministic baseline (both 0) and adds false positives, so it does not help.
+
+### Variant: code excerpts (same artifact, `variants.excerpts`)
+
+Tests the hypothesis above. The prompt adds the changed region of the changed file and the head/imports of every universe test, capped at 1500 chars per file (`tests/fixtures/uve-semantic/excerpts.json`, via the new `buildPrompt` `testSnippets`/`maxSnippet` options; same sensitive-path and secret filters). No case rationale and no labels. Prompts are about 2.3k chars, which is over the default english state budget (512 estimated tokens), so the eval raised `maxStateTokens` to 2048 for this run only; the shipped default would reject these prompts as `state-too-large`.
+
+| case | deterministic | pass 1 | pass 2 | pass 2 extra adds |
+|---|---|---|---|---|
+| config-key | 0/1 | 1/1 | 1/1 | none |
+| dynamic-import | 0/1 | 1/1 | 1/1 | none |
+| schema-consumer | 0/1 | 1/1 | 1/1 | tests/checkout.test.js, tests/mailer.test.js |
+| event-name | 0/1 | 1/1 | 1/1 | none |
+| env-flag | 0/1 | 1/1 | 1/1 | none |
+
+- Recall: pass 1 5/5, pass 2 5/5 (deterministic 0/5). Precision: pass 1 5/5, pass 2 5/7 (2 false positives).
+- Calls: 5 per pass, all `accepted`, observed model `gpt-6-luna`; latency p50 2889 ms (min 2838 / max 3417) and 3099 ms (min 2913 / max 3336); wall 15003 / 15634 ms.
+- Guard (req 719), pass 2: 5/5 fabricated ids rejected, 5/5 removes ignored, no fabricated id added.
+- Leakage (req 732): 0/5 leaked; test heads are the same for every case and cover the whole universe; no `why` text appears in the excerpts (checked by `tests/index/uveSemantic.test.js`).
+
+Verdict: with excerpts, live recall beats the deterministic baseline on this set (5/5 vs 0/5 in both passes), so the hypothesis held here. The lane still **stays EXPERIMENTAL and off by default**:
+- 5 cases is far too small to estimate real recall.
+- The excerpts are synthetic and written by someone who knew the answers. Each test head happens to contain the coupling string (`checkout.mode`, `total_cents`, `order.paid`, `CACHE_V2`, `loadPlugin('pdf')`), which makes the cases easy. The real head of a file may not show the coupling.
+- Excerpt prompts need a larger state budget than the shipped default.
+- False positives appeared in pass 2.
+- The deterministic baseline is a stub, not a run of the real selector.

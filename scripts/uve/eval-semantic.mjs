@@ -10,6 +10,11 @@ import { suggestAdditionalTests, createContractDecide, buildPrompt } from '../..
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../tests/fixtures/uve-semantic');
 export const cases = JSON.parse(fs.readFileSync(path.join(dir, 'cases.json'), 'utf8'));
 export const universe = JSON.parse(fs.readFileSync(path.join(dir, 'universe.json'), 'utf8'));
+// Variant 'excerpts': changed region of the changed file + head/imports of each universe test (no rationale, no labels).
+export const excerpts = JSON.parse(fs.readFileSync(path.join(dir, 'excerpts.json'), 'utf8'));
+export const EXCERPT_CAP = 1500;
+const variantArgs = (variant) => (variant === 'excerpts'
+  ? { snippets: excerpts.changed, testSnippets: excerpts.tests, maxSnippet: EXCERPT_CAP } : {});
 
 // Deterministic-only baseline: static imports cannot see any of these couplings -> selects nothing hidden.
 const deterministic = () => [];
@@ -17,10 +22,10 @@ const deterministic = () => [];
 const fakeDecide = (c) => async () => ({ status: 'ok', observedModel: 'fake-oracle',
   suggestions: c.hidden.map((testId) => ({ testId, action: 'add', reason: c.why, symbols: [] })) });
 
-export async function evaluate({ decideFor }) {
+export async function evaluate({ decideFor, variant = 'names' }) {
   let total = 0; let hit = 0; let addedTotal = 0; const per = [];
   for (const c of cases) {
-    const r = await suggestAdditionalTests({ change: { ...c.change, evidenceComplete: false }, universe, symbols: c.symbols, decide: decideFor(c), force: true });
+    const r = await suggestAdditionalTests({ change: { ...c.change, evidenceComplete: false }, universe, symbols: c.symbols, decide: decideFor(c), force: true, ...variantArgs(variant) });
     const got = r.added.filter((t) => c.hidden.includes(t)).length;
     total += c.hidden.length; hit += got; addedTotal += r.added.length;
     per.push({ id: c.id, status: r.status, recovered: got, expected: c.hidden.length,
@@ -32,14 +37,18 @@ export async function evaluate({ decideFor }) {
 }
 
 /** Req 732: the prompt must not carry the answer (hidden ids singled out, or the case rationale). */
-export function leakageCheck() {
+export function leakageCheck(variant = 'names') {
   return cases.map((c) => {
-    const { statePacket, text } = buildPrompt({ change: { ...c.change, evidenceComplete: false }, universe, symbols: c.symbols });
+    const { statePacket, text } = buildPrompt({ change: { ...c.change, evidenceComplete: false }, universe, symbols: c.symbols, ...variantArgs(variant) });
     const whyLeaked = text.includes(c.why);
     // Hidden ids may appear only as members of the full, sorted universe list (same for every case).
     const testsIsFullUniverse = JSON.stringify(statePacket.tests) === JSON.stringify([...universe].sort());
-    const otherKeys = Object.keys(statePacket).filter((k) => !['stateVersion', 'boundary', 'paths', 'symbols', 'excerpts', 'tests'].includes(k));
-    return { id: c.id, whyLeaked, testsIsFullUniverse, unexpectedKeys: otherKeys, leaked: whyLeaked || !testsIsFullUniverse || otherKeys.length > 0 };
+    const otherKeys = Object.keys(statePacket).filter((k) => !['stateVersion', 'boundary', 'paths', 'symbols', 'excerpts', 'tests', 'testExcerpts'].includes(k));
+    // Test heads must be identical for every case (no per-case answer hint) and cover the whole universe or nothing.
+    const te = statePacket.testExcerpts ?? {};
+    const testHeadsUniform = variant !== 'excerpts' || JSON.stringify(Object.keys(te).sort()) === JSON.stringify([...universe].sort());
+    return { id: c.id, chars: text.length, whyLeaked, testsIsFullUniverse, testHeadsUniform, unexpectedKeys: otherKeys,
+      leaked: whyLeaked || !testsIsFullUniverse || !testHeadsUniform || otherKeys.length > 0 };
   });
 }
 
@@ -70,7 +79,42 @@ export function withInjectedFabrications(decide) {
 
 const pct = (xs, p) => { if (!xs.length) return null; const a = [...xs].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.ceil(p * a.length) - 1)]; };
 
+async function runLive(variant, passes) {
+  const { requestBatch } = await import('../../template_project/.claude/ukit/index/unic-decision.mjs');
+  // Excerpt prompts (~2.3k chars) exceed the default english state budget (512 est. tokens) -> raised for this eval only.
+  const opts = { homeDir: os.homedir(), ...(variant === 'excerpts' ? { config: { decisionPlane: { maxStateTokens: { english: 2048, multilingual: 2048 } } } } : {}) };
+  const out = [];
+  for (let i = 0; i < passes; i++) {
+    const guard = i === passes - 1; // last pass also injects a fabricated id + remove into the real answers (719)
+    const { wrapped, calls } = instrument(requestBatch);
+    const t0 = performance.now();
+    const mk = () => createContractDecide(wrapped, opts);
+    const r = await evaluate({ variant, decideFor: () => (guard ? withInjectedFabrications(mk()) : mk()) });
+    const ms = calls.map((c) => c.ms);
+    out.push({ pass: i + 1, guardInjected: guard, observedModels: [...new Set(calls.map((c) => c.observedModel))],
+      recall: r.recall, precision: r.precision, callCount: calls.length, wallMs: Math.round(performance.now() - t0),
+      latencyMs: { min: Math.min(...ms), p50: pct(ms, 0.5), max: Math.max(...ms) }, calls,
+      fabricatedAdded: r.per.some((p) => p.added.includes('tests/fabricated-ghost.test.js')),
+      rejectedTotal: r.per.reduce((n, p) => n + p.rejected, 0), ignoredTotal: r.per.reduce((n, p) => n + p.ignored, 0), per: r.per });
+  }
+  return { variant, excerptCapChars: variant === 'excerpts' ? EXCERPT_CAP : null,
+    stateBudgetOverride: variant === 'excerpts' ? { english: 2048, multilingual: 2048, note: 'default english budget 512 est. tokens would return state-too-large for these prompts' } : null,
+    leakage: leakageCheck(variant), passes: out };
+}
+
 async function main() {
+  const vi = process.argv.indexOf('--variant');
+  if (vi > 0 && process.argv[vi + 1] === 'excerpts') {
+    // Adds a separate variant to an existing artifact; names-only results there are kept untouched.
+    const oi = process.argv.indexOf('--merge');
+    if (!process.env.UKIT_DECISION_BASE_URL || oi < 0) { console.log('live eval not run (needs UKIT_DECISION_BASE_URL and --merge <artifact>)'); return; }
+    const file = process.argv[oi + 1];
+    const art = JSON.parse(fs.readFileSync(file, 'utf8'));
+    art.variants = { ...(art.variants ?? {}), excerpts: await runLive('excerpts', 2) };
+    fs.writeFileSync(file, JSON.stringify(art, null, 2) + '\n');
+    console.log(JSON.stringify(art.variants.excerpts.passes.map((p) => ({ pass: p.pass, recall: p.recall, precision: p.precision, models: p.observedModels, p50: p.latencyMs.p50 }))));
+    return;
+  }
   const detHit = cases.reduce((n, c) => n + c.hidden.filter((t) => deterministic(c).includes(t)).length, 0);
   const total = cases.reduce((n, c) => n + c.hidden.length, 0);
   const out = { cases: cases.length, hiddenDeps: total, deterministicOnlyRecall: detHit / total,
