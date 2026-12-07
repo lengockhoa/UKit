@@ -3,8 +3,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { execFile, spawnSync } from 'node:child_process';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cloneTree } from '../helpers/fastFixture.js';
 import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -34,6 +35,13 @@ const pathConfig = () => ({
 const install = () => runInstallPipeline({ packageVersion: '0.0.0-test', pathConfig: pathConfig(), dryRun: false, homeDir: home });
 const readSettings = (name = 'settings.json') => JSON.parse(fs.readFileSync(path.join(project, '.claude', name), 'utf8'));
 const commands = (hooks, ev) => (hooks?.[ev] || []).flatMap((g) => (g.hooks || []).map((h) => h.command));
+const runAsync = (cmd, args, opts, input) => new Promise((resolve) => {
+  const child = execFile(cmd, args, { ...opts, encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+    resolve({ status: err ? (typeof err.code === 'number' ? err.code : null) : 0, stdout: stdout || '', stderr: stderr || '' });
+  });
+  child.stdin.on('error', () => {});
+  child.stdin.end(input);
+});
 const blocks = (r) => r.status === 2 || /"decision"\s*:\s*"block"|"continue"\s*:\s*false/.test(r.stdout || '');
 
 describe('installed project: legacy UKit Stop registration is migrated away', { timeout: 120_000 }, () => {
@@ -63,20 +71,33 @@ describe('installed project: legacy UKit Stop registration is migrated away', { 
 });
 
 describe('installed project: nothing UKit-managed blocks Stop', { timeout: 300_000 }, () => {
+  // One real install per describe; the read-only Stop-family case uses it directly, case E works on a clone.
+  let golden;
+  let goldenHome;
+  beforeAll(async () => {
+    golden = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stop-gold-')));
+    goldenHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stop-goldhome-')));
+    const cfg = pathConfig();
+    const swap = (v) => v.replace(project, golden);
+    await runInstallPipeline({ packageVersion: '0.0.0-test', pathConfig: { ...cfg, projectRoot: golden, installMetaPath: swap(cfg.installMetaPath), backupRoot: swap(cfg.backupRoot) }, dryRun: false, homeDir: goldenHome });
+  }, 120_000);
+  afterAll(() => {
+    fs.rmSync(golden, { recursive: true, force: true });
+    fs.rmSync(goldenHome, { recursive: true, force: true });
+  });
   it('every command registered on a Stop-family event after install exits non-blocking, and retired entry points settle neutrally', async () => {
-    await install();
-    const hooks = readSettings().hooks;
-    const env = { ...process.env, CLAUDE_PROJECT_DIR: project, HOME: home };
+    const hooks = JSON.parse(fs.readFileSync(path.join(golden, '.claude', 'settings.json'), 'utf8')).hooks;
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: golden, HOME: goldenHome };
     for (const ev of STOP_FAMILY) {
       for (const command of commands(hooks, ev)) {
-        const r = spawnSync('sh', ['-c', command], { cwd: project, env, encoding: 'utf8', timeout: 30000,
+        const r = spawnSync('sh', ['-c', command], { cwd: golden, env, encoding: 'utf8', timeout: 30000,
           input: JSON.stringify({ hook_event_name: ev, session_id: 's-stop', stop_hook_active: false, transcript_path: '/nonexistent' }) });
         expect(blocks(r), `${ev}: ${command}`).toBe(false);
       }
     }
     for (const hook of ['completion-gate.sh', 'task-watchdog.sh']) {
       for (const ev of ['Stop', 'SubagentStop']) {
-        const r = spawnSync('bash', [path.join(project, '.claude/hooks', hook)], { cwd: project, env, encoding: 'utf8', timeout: 30000,
+        const r = spawnSync('bash', [path.join(golden, '.claude/hooks', hook)], { cwd: golden, env, encoding: 'utf8', timeout: 30000,
           input: JSON.stringify({ hook_event_name: ev, session_id: 's-stop', stop_hook_active: false }) });
         expect(r.status, `${hook}/${ev}`).toBe(0);
         expect(r.stdout, `${hook}/${ev}`).toBe('');
@@ -85,7 +106,7 @@ describe('installed project: nothing UKit-managed blocks Stop', { timeout: 300_0
   });
 
   it('(E) every installed hook script fed a Stop/SubagentStop payload with pending mission + unverified work never blocks', async () => {
-    await install();
+    cloneTree(golden, project);
     const state = path.join(project, '.ukit/storage/cache/route-state');
     fs.mkdirSync(state, { recursive: true });
     fs.writeFileSync(path.join(state, 's-stop.json'), JSON.stringify({ sessionId: 's-stop', taskInstanceId: 't1', routeSummary: { executionMode: 'local-build', executionContract: { taskKind: 'implement', completionRule: 'verified-write' } } }));
@@ -93,11 +114,24 @@ describe('installed project: nothing UKit-managed blocks Stop', { timeout: 300_0
     const dir = path.join(project, '.claude/hooks');
     const scripts = fs.readdirSync(dir).filter((f) => /\.(sh|mjs)$/.test(f));
     expect(scripts.length).toBeGreaterThan(20);
+    const jobs = [];
     for (const f of scripts) for (const ev of ['Stop', 'SubagentStop']) {
       const input = JSON.stringify({ hook_event_name: ev, session_id: 's-stop', stop_hook_active: false, transcript_path: '/nonexistent', cwd: project });
-      const direct = spawnSync(f.endsWith('.sh') ? 'bash' : 'node', [path.join(dir, f)], { cwd: project, env, input, encoding: 'utf8', timeout: 30000 });
+      jobs.push([f, ev, input]);
+    }
+    const results = [];
+    for (let i = 0; i < jobs.length; i += 8) {
+      results.push(...await Promise.all(jobs.slice(i, i + 8).map(async ([f, ev, input]) => {
+        const opts = { cwd: project, env };
+        const [direct, chained] = await Promise.all([
+          runAsync(f.endsWith('.sh') ? 'bash' : 'node', [path.join(dir, f)], opts, input),
+          runAsync('node', [path.join(project, '.claude/ukit/runtime/hook-chain-runner.mjs'), '--emit-verdict', '-', `${path.join(dir, f)}:16`], opts, input),
+        ]);
+        return { f, ev, direct, chained };
+      })));
+    }
+    for (const { f, ev, direct, chained } of results) {
       expect(blocks(direct), `${f}/${ev} direct (status ${direct.status})`).toBe(false);
-      const chained = spawnSync('node', [path.join(project, '.claude/ukit/runtime/hook-chain-runner.mjs'), '--emit-verdict', '-', `${path.join(dir, f)}:16`], { cwd: project, env, input, encoding: 'utf8', timeout: 30000 });
       expect(blocks(chained), `${f}/${ev} chained (status ${chained.status})`).toBe(false);
     }
   });
