@@ -11,9 +11,9 @@ import nodeFs from 'node:fs';
 import nodeOs from 'node:os';
 import nodePath from 'node:path';
 
-const require = createRequire(import.meta.url);
+const defaultRequire = createRequire(import.meta.url);
 
-function runRouterBody(process, setTimeout) {
+function runRouterBody(process, setTimeout, require = defaultRequire) {
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -5742,7 +5742,11 @@ export async function runSkillRouter({ input = '', env = {}, projectRoot, stateF
   try {
     // The body ends in its own .catch (crash notice + exit 0); a normal fall-through never calls exit, so it is
     // detected by the returned promise settling.
-    const body = runRouterBody(shim, shimSetTimeout);
+    // os.homedir() must follow the per-call HOME (a real process gets it from its env; in-process it would
+    // otherwise read the host process's HOME).
+    const shimOs = { ...nodeOs, homedir: () => childEnv.HOME || nodeOs.homedir() };
+    const shimRequire = (id) => (id === 'os' || id === 'node:os' ? shimOs : defaultRequire(id));
+    const body = runRouterBody(shim, shimSetTimeout, shimRequire);
     await Promise.race([done, Promise.resolve(body).then(() => settle(0), () => settle(0))]);
   } finally {
     for (const timer of timers) globalThis.clearTimeout(timer);

@@ -1,4 +1,4 @@
-import { it, expect, beforeEach, afterEach } from 'vitest';
+import { it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,6 +7,8 @@ import { classifyTaskSemantics } from '../../src/core/executionContracts.js';
 import { classifyTaskSemantics as resolve } from '../../template_project/.claude/ukit/index/route-resolver.mjs';
 import { classifyTaskSemantics as installedResolve } from '../../.claude/ukit/index/route-resolver.mjs';
 import { reconcileStaleContract } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
+import { routeInProcess } from '../helpers/routerInProcess.js';
+import { cloneTree } from '../helpers/fastFixture.js';
 import { loadHookClassifier } from '../helpers/hookClassifier.mjs';
 
 const embedded = loadHookClassifier().classifyTaskSemantics;
@@ -14,11 +16,18 @@ const reviewer = fs.readFileSync('tests/fixtures/p1/round4-final-acceptance-revi
 const implementation = 'Implement the parser fix in src/parser.js and verify it.';
 const exactImplementation = fs.readFileSync('tests/fixtures/p1/round4-current-task-implementation-owner.txt', 'utf8');
 let root;
+let golden;
+// One golden project (template tree + package.json + git init) per file; every case clones it copy-on-write.
+beforeAll(() => {
+  golden = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-readonly-parity-golden-'));
+  fs.cpSync(path.resolve('template_project/.claude'), path.join(golden, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(golden, 'package.json'), JSON.stringify({ name: 'fixture-only', version: '1.0.0' }));
+  execFileSync('git', ['init', '-q'], { cwd: golden });
+});
+afterAll(() => fs.rmSync(golden, { recursive: true, force: true }));
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-readonly-parity-'));
-  fs.cpSync(path.resolve('template_project/.claude'), path.join(root, '.claude'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'fixture-only', version: '1.0.0' }));
-  execFileSync('git', ['init', '-q'], { cwd: root });
+  cloneTree(golden, root);
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 function hook(name, payload) {
@@ -30,23 +39,31 @@ function hook(name, payload) {
   expect(result.status).toBe(0);
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
-function route(prompt, session) {
+// Bulk routing runs the router in-process (the code skill-router.sh executes); routeSpawn is the real-process boundary.
+async function route(prompt, session) {
+  const r = await routeInProcess({ session_id: session, prompt }, { root });
+  expect(r.exitCode).toBe(0);
+  const native = { status: r.exitCode, stdout: r.stdout, stderr: r.stderr };
+  const state = JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json')));
+  return { native, state };
+}
+function routeSpawn(prompt, session) {
   const native = hook('skill-router.sh', { session_id: session, prompt });
   const state = JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json')));
   return { native, state };
 }
-it('retains the parked implementation semantic identity across status and Continue', () => {
-  const first = route(implementation, 'parked').state;
-  const status = route('status?', 'parked').state;
+it('retains the parked implementation semantic identity across status and Continue', async () => {
+  const first = (await route(implementation, 'parked')).state;
+  const status = (await route('status?', 'parked')).state;
   expect(status.suspendedContract.semanticIdentity).toEqual(first.semanticIdentity);
-  const resumed = route('Continue', 'parked').state;
+  const resumed = (await route('Continue', 'parked')).state;
   expect(resumed.semanticIdentity).toEqual(first.semanticIdentity);
   expect(resumed.taskInstanceId).toBe(first.taskInstanceId);
   expect(resumed.semanticDiagnostic?.status).not.toBe('invariant-violation');
 });
 
 it.each(['kind', 'evidence', 'verification'])('records invariant disagreement for %s but self-heals at Stop without blocking on it', async (field) => {
-  const routed = route(implementation, 'invariant');
+  const routed = await route(implementation, 'invariant');
   const state = routed.state;
   expect(state.semanticIdentity?.engineVersion).toBeTruthy();
   if (field === 'kind') {
@@ -60,7 +77,7 @@ it.each(['kind', 'evidence', 'verification'])('records invariant disagreement fo
   const reconciled = await reconcileStaleContract(root, state);
   expect(reconciled.semanticDiagnostic?.status).toBe('invariant-violation');
   fs.writeFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), JSON.stringify(state));
-  const resumed = route('Continue', 'invariant').state;
+  const resumed = (await route('Continue', 'invariant')).state;
   expect(resumed.semanticDiagnostic?.status).toBe('invariant-violation');
   expect(resumed.routeSummary.executionContract).toEqual(state.routeSummary.executionContract);
   expect(reconciled.routeSummary.executionContract).toEqual(state.routeSummary.executionContract);
@@ -73,12 +90,19 @@ it.each(['kind', 'evidence', 'verification'])('records invariant disagreement fo
   expect(native.stdout.trim()).toBe(''); // v4: Stop never blocks or emits advisories
 });
 
-it('Stop is neutral for an incomplete publication and for a new same-session task', () => {
-  route('Publish the package.', 'duplicate');
+it('boundary: the real skill-router.sh process routes a read-only review and an implementation', { boundary: true }, () => {
+  routeSpawn(reviewer, 'bnd');
+  expect(JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'))).routeSummary.executionContract.taskKind).toBe('READ_ONLY');
+  routeSpawn(implementation, 'bnd2');
+  expect(JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'))).routeSummary.executionContract.taskKind).toBe('CODE_IMPLEMENTATION');
+});
+
+it('Stop is neutral for an incomplete publication and for a new same-session task', async () => {
+  await route('Publish the package.', 'duplicate');
   for (let index = 0; index < 2; index += 1) {
     expect(hook('completion-gate.sh', { session_id: 'duplicate', hook_event_name: 'Stop', stop_hook_active: false }).stdout.trim()).toBe('');
   }
-  route(implementation, 'duplicate');
+  await route(implementation, 'duplicate');
   expect(hook('completion-gate.sh', { session_id: 'duplicate', hook_event_name: 'Stop', stop_hook_active: false }).stdout.trim()).toBe('');
 });
 
@@ -115,19 +139,19 @@ const cases = [
 ];
 it.each(cases)('%s', async (name, prompt, kind, previous, other, resume) => {
   const session = 'owned';
-  if (previous) route(previous, session);
-  const routed = route(prompt, session);
+  if (previous) await route(previous, session);
+  const routed = await route(prompt, session);
   const identity = routed.state.taskInstanceId;
   let foreign;
   if (other) {
-    const routedForeign = route(other, 'foreign');
+    const routedForeign = await route(other, 'foreign');
     const native = hook('completion-gate.sh', { session_id: 'foreign', hook_event_name: 'Stop', stop_hook_active: false });
     foreign = { ...routedForeign, native, stop: {} };
     expect(foreign.state.taskInstanceId).not.toBe(identity);
     expect(native.stdout.trim()).toBe(''); // v4: Stop never blocks
   }
   let resumed;
-  if (resume) resumed = route('Continue', session);
+  if (resume) resumed = await route('Continue', session);
   const reconciled = await reconcileStaleContract(root, routed.state);
   const nativeStop = hook('completion-gate.sh', { session_id: session, hook_event_name: 'Stop', stop_hook_active: false });
   const stop = nativeStop.stdout.trim() ? JSON.parse(nativeStop.stdout) : {};

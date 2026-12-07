@@ -10,6 +10,7 @@ import * as routeTask from '../../template_project/.claude/ukit/index/route-task
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'skill-router.sh');
+const HOOK_CORE = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'skill-router-core.mjs');
 const ROUTE_CATALOG = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-catalog.mjs');
 const ROUTE_TASK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
 const SKILL_NAMES = fsSync.readdirSync(path.join(PROJECT_ROOT, 'template_project', '.claude', 'skills'), { withFileTypes: true })
@@ -139,7 +140,7 @@ describe('classifyAdvisorRequest copy parity', () => {
   it('the shipped module and the hook copy are textually identical', async () => {
     // src/index/taskRouting.js re-exports the shipped route-task.mjs classifier (single source);
     // the remaining twin is the hook's inline copy.
-    const [mjs, sh] = await Promise.all([ROUTE_TASK, HOOK].map((file) => fs.readFile(file, 'utf8')));
+    const [mjs, sh] = await Promise.all([ROUTE_TASK, HOOK_CORE].map((file) => fs.readFile(file, 'utf8')));
     expect(extractBlock(sh)).toBe(extractBlock(mjs));
   });
 

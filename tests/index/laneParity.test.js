@@ -1,6 +1,6 @@
 // Parity: the execution-lane ladder lives in three copies — src/index/taskRouting.js (canonical),
 // template_project/.claude/ukit/index/route-task.mjs and the node heredoc inside
-// template_project/.claude/hooks/skill-router.sh (live: the hook executes it on every prompt).
+// template_project/.claude/ukit/runtime/skill-router-core.mjs (live: the hook executes it on every prompt).
 // Lane outputs must not diverge on the dev corpus, and the shared lane-signal block lives only in lane-signals.mjs.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ import { buildCodeIndex } from '../../src/index/buildIndex.js';
 import { deriveTaskRoute } from '../../src/index/taskRouting.js';
 import { LANE_DEV_CORPUS } from '../fixtures/laneDevCorpus.js';
 
-const HOOK = 'template_project/.claude/hooks/skill-router.sh';
+const HOOK = 'template_project/.claude/ukit/runtime/skill-router-core.mjs';
 const MIRROR = 'template_project/.claude/ukit/index/route-task.mjs';
 const SRC = 'src/index/taskRouting.js';
 

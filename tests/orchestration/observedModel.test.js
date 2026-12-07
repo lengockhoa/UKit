@@ -40,7 +40,7 @@ describe('observed model from transcript tail', () => {
     expect(src.normalizeHistorySignals({}).observedModel).toBeUndefined();
   });
   it('audit producers read observedModel, falling back to UNKNOWN', () => {
-    for (const f of ['template_project/.claude/ukit/index/route-task.mjs', 'template_project/.claude/hooks/skill-router.sh']) {
+    for (const f of ['template_project/.claude/ukit/index/route-task.mjs', 'template_project/.claude/ukit/runtime/skill-router-core.mjs']) {
       const s = fs.readFileSync(path.resolve(f), 'utf8');
       expect(s).toContain("effectiveModel: routeSummary?.historySignals?.observedModel || 'UNKNOWN'");
       expect(s).not.toMatch(/effectiveModel: 'UNKNOWN'/);

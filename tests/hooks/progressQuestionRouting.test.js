@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
+import { routeInProcess } from '../helpers/routerInProcess.js';
 import { evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { buildRouteSignalText as srcSignal } from '../../src/index/languageTools.js';
 import { buildRouteSignalText as coreSignal } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
@@ -20,7 +21,7 @@ const FIX = 'sửa lỗi trong src/router.js';
 let root;
 let home;
 let seq = 0;
-const route = (sid, prompt) => {
+const routeSpawn = (sid, prompt) => {
   const r = spawnSync(HOOK, [], {
     cwd: root,
     env: { ...process.env, HOME: home, CLAUDE_PROJECT_DIR: root },
@@ -32,8 +33,14 @@ const route = (sid, prompt) => {
   expect(r.status, `skill-router exit status (stderr: ${String(r.stderr).slice(0, 400)})`).toBe(0);
   return r;
 };
+// Bulk cases run the router in-process (the code skill-router.sh executes); routeSpawn is the real-process boundary.
+const route = async (sid, prompt) => {
+  const r = await routeInProcess({ session_id: sid, hook_event_name: 'UserPromptSubmit', cwd: root, prompt }, { root, home });
+  expect(r.exitCode, `skill-router exit status (stderr: ${r.stderr.slice(0, 400)})`).toBe(0);
+  return { status: r.exitCode, stdout: r.stdout, stderr: r.stderr };
+};
 const state = () => JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), 'utf8'));
-const probe = (prompt) => { seq += 1; route(`pq-${seq}`, prompt); return state(); };
+const probe = async (prompt) => { seq += 1; await route(`pq-${seq}`, prompt); return state(); };
 const evidence = (s) => s.routeSummary?.executionContract?.completionEvidence ?? [];
 const skills = (s) => (s.activeSkills ?? []).map((x) => x.id);
 
@@ -67,15 +74,15 @@ describe('B: progress questions are not orders', () => {
     'How is the progress on the build? Is it done yet?',
     'Any update on the fix?',
   ];
-  it.each([...new Set(rows)])('mutationOrder=false, no debt, no delivery skill: %s', (prompt) => {
-    const s = probe(prompt);
+  it.each([...new Set(rows)])('mutationOrder=false, no debt, no delivery skill: %s', async (prompt) => {
+    const s = await probe(prompt);
     expect(s.routingContext?.mutationOrder).toBe(false);
     expect(evidence(s)).toEqual([]);
     expect(skills(s)).not.toContain('delivery');
   });
 
-  it('the full owner prompt owes no write/verification evidence at the completion verdict', () => {
-    const s = probe(OWNER);
+  it('the full owner prompt owes no write/verification evidence at the completion verdict', async () => {
+    const s = await probe(OWNER);
     // Verdict function the Stop gate calls (the gate hook itself is not spawned in this fixture).
     const verdict = evaluateCompletion({ state: s, ledger: {}, cwd: root });
     expect(verdict.missingEvidence ?? []).not.toEqual(expect.arrayContaining(['write-evidence']));
@@ -118,8 +125,8 @@ describe('B: orders stay orders', () => {
     // Reviewer follow-up 4: không/chưa after the object does not turn the verb into a complement.
     'chạy test không lỗi',
     'tạo file chưa có test',
-  ])('mutationOrder=true with write+verification evidence: %s', (prompt) => {
-    const s = probe(prompt);
+  ])('mutationOrder=true with write+verification evidence: %s', async (prompt) => {
+    const s = await probe(prompt);
     expect(s.routingContext?.mutationOrder).toBe(true);
     expect(evidence(s)).toEqual(['write-evidence', 'verification-evidence']);
   });
@@ -130,30 +137,39 @@ describe('B: orders stay orders', () => {
     ['do the build now', true],
     ['can you do the update', true],
     ['do the fix', false],
-  ])('light verb keeps a contract: %s (mutationOrder=%s at 3.5.7)', (prompt, mo) => {
-    const s = probe(prompt);
+  ])('light verb keeps a contract: %s (mutationOrder=%s at 3.5.7)', async (prompt, mo) => {
+    const s = await probe(prompt);
     expect(s.routeSummary?.executionContract).toBeTruthy();
     expect(s.routingContext?.mutationOrder).toBe(mo);
   });
 
-  it('"triển khai tính năng mới cho router" still selects the delivery skill', () => {
-    expect(skills(probe('triển khai tính năng mới cho router'))).toContain('delivery');
+  it('boundary: the real skill-router.sh process classifies a progress question and an order', { boundary: true }, () => {
+    routeSpawn('pq-b1', OWNER);
+    expect(state().routingContext?.mutationOrder).toBe(false);
+    expect(evidence(state())).toEqual([]);
+    routeSpawn('pq-b2', 'Chạy test đi');
+    expect(state().routingContext?.mutationOrder).toBe(true);
+    expect(evidence(state())).toEqual(['write-evidence', 'verification-evidence']);
   });
 
-  it('"Nếu test fail thì sửa luôn": mutationOrder is false before and after 3.5.8 (unchanged, not asserted further)', () => {
-    expect(probe('Nếu test fail thì sửa luôn').routingContext?.mutationOrder).toBe(false);
+  it('"triển khai tính năng mới cho router" still selects the delivery skill', async () => {
+    expect(skills(await probe('triển khai tính năng mới cho router'))).toContain('delivery');
   });
 
-  it('"Nếu có lỗi thì sửa luôn rồi chạy lại test": mutationOrder is false before and after 3.5.8 (conditional-repair path, unchanged)', () => {
-    expect(probe('Nếu có lỗi thì sửa luôn rồi chạy lại test').routingContext?.mutationOrder).toBe(false);
+  it('"Nếu test fail thì sửa luôn": mutationOrder is false before and after 3.5.8 (unchanged, not asserted further)', async () => {
+    expect((await probe('Nếu test fail thì sửa luôn')).routingContext?.mutationOrder).toBe(false);
+  });
+
+  it('"Nếu có lỗi thì sửa luôn rồi chạy lại test": mutationOrder is false before and after 3.5.8 (conditional-repair path, unchanged)', async () => {
+    expect((await probe('Nếu có lỗi thì sửa luôn rồi chạy lại test')).routingContext?.mutationOrder).toBe(false);
   });
 });
 
 describe('A: embedded continuation', () => {
-  it('a conditional prompt keeps the live contract (same taskInstanceId, nothing parked)', () => {
-    route('A', FIX);
+  it('a conditional prompt keeps the live contract (same taskInstanceId, nothing parked)', async () => {
+    await route('A', FIX);
     const first = state();
-    route('A', 'Nếu có tiến triển thì tiếp tục làm, nếu vô nghĩa thì báo tôi');
+    await route('A', 'Nếu có tiến triển thì tiếp tục làm, nếu vô nghĩa thì báo tôi');
     const next = state();
     expect(next.taskInstanceId).toBe(first.taskInstanceId);
     expect(next.taskIdOrigin).toBe('continue');
@@ -161,28 +177,28 @@ describe('A: embedded continuation', () => {
     expect(next.routingContext.mutationOrder).toBe(true);
   });
 
-  it('sample 2 keeps the live contract and sets no suspendedContract', () => {
-    route('A', FIX);
+  it('sample 2 keeps the live contract and sets no suspendedContract', async () => {
+    await route('A', FIX);
     const first = state();
-    route('A', 'tiếp tục. không dừng, nhớ check cái idle cho tôi');
+    await route('A', 'tiếp tục. không dừng, nhớ check cái idle cho tôi');
     const next = state();
     expect(next.taskInstanceId).toBe(first.taskInstanceId);
     expect(next.suspendedContract).toBeUndefined();
   });
 
-  it('sample 2 with no contract mints no contract', () => {
-    route('A', 'tiếp tục. không dừng, nhớ check cái idle cho tôi');
+  it('sample 2 with no contract mints no contract', async () => {
+    await route('A', 'tiếp tục. không dừng, nhớ check cái idle cho tôi');
     const s = state();
     expect(s.taskIdOrigin).toBe('fresh');
     expect(evidence(s)).toEqual([]);
   });
 
-  it('an answer turn parks the contract and a later conditional prompt does NOT restore it', () => {
-    route('A', FIX);
+  it('an answer turn parks the contract and a later conditional prompt does NOT restore it', async () => {
+    await route('A', FIX);
     const first = state();
-    route('A', 'Giải thích giúp tôi router hoạt động thế nào?');
+    await route('A', 'Giải thích giúp tôi router hoạt động thế nào?');
     expect(state().suspendedContract?.taskInstanceId).toBe(first.taskInstanceId);
-    const r = route('A', 'Nếu có tiến triển thì tiếp tục');
+    const r = await route('A', 'Nếu có tiến triển thì tiếp tục');
     const s = state();
     // Intermittent under full-suite load (release:verify 3.7.3 batch 2: ['impact-evidence']); not reproducible
     // in isolation or under synthetic CPU load — the message carries enough state to root-cause the next hit.
@@ -196,10 +212,10 @@ describe('A: embedded continuation', () => {
     expect(evidence(s), diag).toEqual([]);
   });
 
-  it('"tiếp tục, rồi sửa X" is a fresh task', () => {
-    route('A', FIX);
+  it('"tiếp tục, rồi sửa X" is a fresh task', async () => {
+    await route('A', FIX);
     const first = state();
-    route('A', 'tiếp tục, rồi sửa src/other.js');
+    await route('A', 'tiếp tục, rồi sửa src/other.js');
     const s = state();
     expect(s.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(s.taskIdOrigin).toBe('fresh');
@@ -209,10 +225,10 @@ describe('A: embedded continuation', () => {
   it.each([
     'Nếu xong thì sửa hàm login rồi tiếp tục',
     'if it passes then fix the login handler and continue',
-  ])('an order in the conditional head mints a fresh task: %s', (prompt) => {
-    route('A', FIX);
+  ])('an order in the conditional head mints a fresh task: %s', async (prompt) => {
+    await route('A', FIX);
     const first = state();
-    route('A', prompt);
+    await route('A', prompt);
     const s = state();
     expect(s.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(s.taskIdOrigin).toBe('fresh');
@@ -224,10 +240,10 @@ describe('A: embedded continuation', () => {
     ['Nếu test pass thì push lên main rồi tiếp tục', 'push lên main'],
     ['if it passes then commit and continue', 'git commit'],
     ['nếu xong thì publish npm rồi làm tiếp', 'publish npm'],
-  ])('a publication/operation head mints a fresh task: %s', (prompt) => {
-    route('A', FIX);
+  ])('a publication/operation head mints a fresh task: %s', async (prompt) => {
+    await route('A', FIX);
     const first = state();
-    route('A', prompt);
+    await route('A', prompt);
     const s = state();
     expect(s.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(s.taskIdOrigin).toBe('fresh');
@@ -241,61 +257,61 @@ describe('A: embedded continuation', () => {
     ['tiếp tục. push lên main', 'push lên main'],
     ['tiếp tục, git push', 'git push'],
     ['nếu ok thì tiếp tục, push lên main', 'push lên main'],
-  ])('an operation clause beside a continuation mints a fresh task like its plain form: %s', (prompt, plain) => {
-    route('A', FIX);
+  ])('an operation clause beside a continuation mints a fresh task like its plain form: %s', async (prompt, plain) => {
+    await route('A', FIX);
     const first = state();
-    route('A', prompt);
+    await route('A', prompt);
     const s = state();
     expect(s.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(s.taskIdOrigin).toBe('fresh');
     const evidenceOf = evidence(s);
-    route('P', plain);
+    await route('P', plain);
     expect(evidenceOf).toEqual(evidence(state()));
     expect(evidenceOf).toEqual(['operation-verification']);
   });
 
   // One clause "continue + order": fresh task (never the old contract). Its classification differs from the plain
   // phrasing (write+verification, the continuation-prefixed code path), so only the fresh task is asserted.
-  it('"tiếp tục push lên main" (one clause) mints a fresh task and never rides the old contract', () => {
-    route('A', FIX);
+  it('"tiếp tục push lên main" (one clause) mints a fresh task and never rides the old contract', async () => {
+    await route('A', FIX);
     const first = state();
-    route('A', 'tiếp tục push lên main');
+    await route('A', 'tiếp tục push lên main');
     expect(state().taskInstanceId).not.toBe(first.taskInstanceId);
     expect(state().taskIdOrigin).toBe('fresh');
   });
 
-  it('a continuation clause with no order still continues the live contract', () => {
-    route('A', FIX);
+  it('a continuation clause with no order still continues the live contract', async () => {
+    await route('A', FIX);
     const first = state();
-    route('A', 'tiếp tục. không dừng, nhớ check cái idle cho tôi');
+    await route('A', 'tiếp tục. không dừng, nhớ check cái idle cho tôi');
     expect(state().taskInstanceId).toBe(first.taskInstanceId);
-    route('A', 'Nếu có tiến triển thì tiếp tục làm, nếu việc lặp đi lặp lại vô nghĩa thì phải báo tôi');
+    await route('A', 'Nếu có tiến triển thì tiếp tục làm, nếu việc lặp đi lặp lại vô nghĩa thì phải báo tôi');
     expect(state().taskInstanceId).toBe(first.taskInstanceId);
   });
 
-  it('a continuation-prefixed order ("Làm tiếp việc sửa hook, nếu còn lỗi thì sửa tiếp") is a fresh task that keeps its debt', () => {
-    route('A', FIX);
+  it('a continuation-prefixed order ("Làm tiếp việc sửa hook, nếu còn lỗi thì sửa tiếp") is a fresh task that keeps its debt', async () => {
+    await route('A', FIX);
     const first = state();
-    route('A', 'Làm tiếp việc sửa hook, nếu còn lỗi thì sửa tiếp');
+    await route('A', 'Làm tiếp việc sửa hook, nếu còn lỗi thì sửa tiếp');
     const s = state();
     expect(s.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(s.routingContext.mutationOrder).toBe(true);
     expect(evidence(s)).toEqual(['write-evidence', 'verification-evidence']);
   });
 
-  it('owner STOP wins over an embedded continuation', () => {
-    route('A', FIX);
-    route('A', 'dừng lại. Nếu có tiến triển thì tiếp tục');
+  it('owner STOP wins over an embedded continuation', async () => {
+    await route('A', FIX);
+    await route('A', 'dừng lại. Nếu có tiến triển thì tiếp tục');
     const s = state();
     expect(s.taskIdOrigin).not.toBe('continue');
     expect(s.ownerControl?.kind ?? s.ownerControl?.type).toBe('stop');
   });
 
-  it('a handoff-bound contract keeps its handoffRunId across an embedded continuation', () => {
-    route('A', FIX);
+  it('a handoff-bound contract keeps its handoffRunId across an embedded continuation', async () => {
+    await route('A', FIX);
     const bound = { ...state(), handoffRunId: 'run-test-1' };
     fs.writeFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), JSON.stringify(bound));
-    route('A', 'Nếu có tiến triển thì tiếp tục làm');
+    await route('A', 'Nếu có tiến triển thì tiếp tục làm');
     const s = state();
     expect(s.taskInstanceId).toBe(bound.taskInstanceId);
     expect(s.handoffRunId).toBe('run-test-1');
@@ -365,7 +381,7 @@ describe('Stop gate: the owner progress question after an in-flight fix', () => 
 // on one shared row set, so changing one copy alone goes red.
 describe('verb position rule: copies stay identical', () => {
   const COPIES = {
-    hook: 'template_project/.claude/hooks/skill-router.sh',
+    hook: 'template_project/.claude/ukit/runtime/skill-router-core.mjs',
     'route-task.mjs': 'template_project/.claude/ukit/index/route-task.mjs',
   };
   const extract = (file) => {
