@@ -2,6 +2,23 @@
 
 All notable changes to UKit are documented here.
 
+## 5.1.1 - 2026-12-07
+
+### Release verification speed
+- `release:verify` runs cheap gates first (test-design audit, new dead-code check, render, docs, skill audit) so cheap failures surface in seconds; 14 phases.
+- `--collect-all` / `UKIT_VERIFY_COLLECT_ALL=1` runs every phase and reports all failures in one pass; PASS still requires every phase to exit 0.
+- Core batches are planned by recorded per-file duration with last-failed and changed-since-tag files first; content hashes come from the Rust `hash` op (JS fallback); coverage union is asserted. Batch planning itself is still JS (no native scheduler op yet); no full-suite speedup is claimed.
+- Hook stdin staging bound raised in the output-compression hook test to remove a load flake.
+
+### UVE recovery
+- Impact owner lock records `{pid, host, token}`; a lock whose owner is provably dead on the same host (or whose pid was reused) is reclaimed immediately in both the JS twin and the native kernel (dead-owner recovery 10.0 s -> 145 ms native). Unknown, live, foreign-host and Windows owners keep the 10 s timeout. All 8 prebuilds rebuilt.
+- New recovery benchmark `scripts/bench/uve-recovery.mjs` (kill-all, cache delete, checkpoint corruption, concurrent recovery, dead-owner lock) with raw artifacts in `docs/release/uve-evidence/`.
+
+### Mission
+- `closureCheck` reports `status: 'stopped'` for a stopped goal or standing owner STOP.
+- Normalization `mapping[]` entries carry `srcSpan` offsets into the original source.
+- Approximate requirement spans use stemmed tokens; unprovable spans keep `span-unknown`.
+
 ## 5.1.0 - 2026-12-07
 
 - Mission journals: `rechunkOversizedSegments` splits pre-cap oversized segments (events/journal/graph-archive) on line boundaries, byte-exact and order-preserving; later segments are renumbered contiguously, swap is crash-safe (fsynced temp chunks + intent marker, roll-forward on next call). Runs stat-only on `mission restore` and via new `ukit mission maintain`.
