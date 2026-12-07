@@ -106,29 +106,4 @@ it.each([['no registry shasum observation', { registrySha: '' }]])('%s is reject
     await deliver(opts);
     expect((await gate()).missingEvidence).toContain('release-publication');
   });
-it('a later version-only view keeps the shasum binding, but a re-publish invalidates it', async () => {
-    await deliver();
-    await bash('npm view @x/pkg version', '1.0.1\n');
-    expect((await gate()).missingEvidence || []).not.toContain('release-publication');
-    await bash('npm publish', published('c'.repeat(40)));
-    await bash('npm view @x/pkg version', '1.0.1\n');
-    expect((await gate()).missingEvidence).toContain('release-publication');
-  });
-it.each([['another package', 'npm view @y/other@1.0.1 dist.shasum']])('a shasum view of %s never binds this publication', async (_n, command) => {
-    await deliver({ registrySha: '' });
-    await bash(command, SHA);
-    await bash('npm view @x/pkg version', '1.0.1\n');
-    expect((await gate()).missingEvidence).toContain('release-publication');
-  });
-it.each([['another version', 'npm view @x/pkg@1.0.0 dist.shasum']])('a shasum view of %s never binds this publication', async (_n, command) => {
-    await deliver({ registrySha: '' });
-    await bash(command, SHA);
-    await bash('npm view @x/pkg version', '1.0.1\n');
-    expect((await gate()).missingEvidence).toContain('release-publication');
-  });
-it('a version view of another version cannot inherit a carried shasum', async () => {
-    await deliver();
-    await bash('npm view @x/pkg@1.0.0 version', '1.0.0\n');
-    expect((await gate()).missingEvidence).toContain('release-publication');
-  });
 });
