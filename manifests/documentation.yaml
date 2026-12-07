@@ -1311,6 +1311,42 @@ entries:
     archive_policy: never
     notes: C100 native CI matrix design (macOS/Windows/Linux); maintainer-only, not shipped to user projects
 
+  - id: docs-design-test-skill-research
+    path: docs/design/TEST-SKILL-RESEARCH.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/TEST-SKILL-RESEARCH.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: research and gap analysis behind the testing-quality improvement program (docs/plans/TEST-SKILL-PROGRAM.md); maintainer-only, not shipped to user projects
+
+  - id: docs-design-test-skill-field-trial
+    path: docs/design/TEST-SKILL-FIELD-TRIAL.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/TEST-SKILL-FIELD-TRIAL.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: static field trial of test-speed-audit on other local projects; maintainer-only, not shipped to user projects
+
+  - id: docs-release-test-speed-inventory
+    path: docs/release/test-speed-inventory.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/test-speed-inventory.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [test:tests/audit/testSpeedInventory.test.js]
+    archive_policy: never
+    notes: per-file test time inventory and anti-pattern counts behind the test-suite review plan; maintainer-only, not shipped to user projects
+
   - id: docs-design-memory-io-inventory
     path: docs/design/memory-io-inventory.md
     class: canonical

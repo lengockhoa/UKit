@@ -16,7 +16,7 @@ fixtures: <what is built, scope, how it is torn down>
 isolation: <temp dirs / env set before app import; background jobs disabled>
 ```
 
-Starting budgets (defaults, override in `.ukit/storage/test-batches.json` → `budgets`):
+Starting case budgets (defaults, override in `.ukit/storage/test-batches.json` → `budgets`). Time and timeout budgets per size, and the single source of all numbers: the "Sizes and budgets" table in `SKILL.md` (this table is the batch planner's view of the same case budgets).
 
 | Category | max cases / file | max cases / batch |
 |---|---:|---:|
