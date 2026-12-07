@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { seedGitRepo } from '../helpers/gitSeed.js';
 
 const ROOT = path.resolve('.');
 const RTDIR = path.join(ROOT, 'template_project/.claude/ukit/runtime');
@@ -61,8 +62,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(tmp, 'bin/codex'), FAKE, { mode: 0o755 });
   fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 1;\n');
   fs.writeFileSync(path.join(tmp, '.gitignore'), 'fake/\nbin/\n.ukit/\n');
-  const g = (...x) => execFileSync('git', x, { cwd: tmp, stdio: 'ignore' });
-  g('init', '-q'); g('add', '.'); g('-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'i');
+  seedGitRepo(tmp);
   saved = { ...process.env };
   process.env.PATH = `${path.join(tmp, 'bin')}${path.delimiter}${saved.PATH}`;
   process.env.FAKE_DIR = fdir;

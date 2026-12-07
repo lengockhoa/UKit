@@ -1,12 +1,12 @@
 // The cached plan fold (plan-fold.json) must equal a full fold of the event log; `now`-derived fields stay read-time.
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { readPlan, foldPlan, _planFoldFile } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { appendEvent, readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
-afterEach(cleanRoots);
+afterAll(cleanRoots);
 const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 const file = (c) => _planFoldFile(c.projectRoot, c.missionId);
 const strip = (s) => { if (!s) return s; const { ownerStop, ...rest } = s; return JSON.parse(JSON.stringify(rest)); };
@@ -39,7 +39,7 @@ async function randomPlan(c, seed, n, onStep) {
   }
 }
 
-describe('cached plan fold equals full fold', () => {
+describe.concurrent('cached plan fold equals full fold', () => {
   it.each([1, 2, 3, 4, 5, 6])('randomized sequence, seed %i, checked while advancing', async (seed) => {
     const c = await setup('sA');
     await randomPlan(c, seed, 120, async (i) => { if (i % 6 === 0) expect(cached(c, 1e6)).toEqual(full(c, 1e6)); });

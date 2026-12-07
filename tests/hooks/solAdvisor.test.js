@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { seedGitRepo } from '../helpers/gitSeed.js';
 
 const ROOT = path.resolve('.');
 const RT = path.join(ROOT, 'template_project/.claude/ukit/runtime');
@@ -52,8 +53,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(tmp, 'src'));
   fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 1;\n');
   fs.writeFileSync(path.join(tmp, 'CLAUDE.md'), '# rules\n- Use yarn.\n');
-  const g = (...x) => execFileSync('git', x, { cwd: tmp, stdio: 'ignore' });
-  g('init', '-q'); g('add', '.'); g('-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'i');
+  seedGitRepo(tmp);
   saved = { ...process.env };
   process.env.PATH = `${path.join(tmp, 'bin')}${path.delimiter}${saved.PATH}`;
   log = path.join(os.tmpdir(), `ukit-soladv-log-${process.pid}-${Date.now()}.jsonl`);
