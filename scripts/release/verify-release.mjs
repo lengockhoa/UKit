@@ -7,6 +7,7 @@ import path from 'node:path';
 import { candidateFingerprint } from './candidate-state.mjs';
 import { engageFreeze } from './freeze.mjs';
 import { npmCacheDir, releaseSteps } from './release-steps.mjs';
+import { foldPending } from './core-plan.mjs';
 import { buildEdges, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
 
 const rootDir = process.cwd();
@@ -15,6 +16,8 @@ const STEP_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_STEP_TIMEOUT_MS) || 10 * 
 const REGISTRY_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_REGISTRY_TIMEOUT_MS) || 60 * 1000; // 1 min
 
 const postPublish = process.argv.includes('--post-publish');
+// Collect-all: run every phase to completion and report ALL failures (default: first failure aborts siblings).
+const collectAll = process.argv.includes('--collect-all') || process.env.UKIT_VERIFY_COLLECT_ALL === '1';
 
 if (postPublish) {
   const localVersion = JSON.parse(readFileSync(path.join(rootDir, 'package.json'), 'utf8')).version;
@@ -98,11 +101,12 @@ const cap = defaultConcurrency({ freeMemMb: memoryProbe() });
 const heavyCap = heavyConcurrency({ cap });
 const MIN_FREE_MB = 800; // do not start another heavy phase while the machine is nearly out of memory
 const canStart = () => { const mb = memoryProbe(); return mb == null || mb >= MIN_FREE_MB; };
+try { foldPending(rootDir); } catch { /* timing history is a planning hint only */ }
 const edges = buildEdges(steps);
 const results = new Array(steps.length).fill(null);
 const t0 = Date.now();
 const fmt = (ms) => `${(ms / 1000).toFixed(1)}s`;
-console.log(`[release:verify] DAG: ${steps.length} phases, concurrency cap ${cap} (heavy phases ${heavyCap}); per-phase logs in ${runDirectory}`);
+console.log(`[release:verify] DAG: ${steps.length} phases${collectAll ? ', collect-all (every phase runs; all failures reported)' : ''}, concurrency cap ${cap} (heavy phases ${heavyCap}); per-phase logs in ${runDirectory}`);
 const running = new Set();
 let firstFailure = null;
 const livePhase = () => { if (firstFailure !== null) return; run.phase = [...running].map((i) => steps[i].label).join(' | ') || null; };
@@ -122,7 +126,7 @@ async function executeStep(index, signal) {
   running.delete(index); livePhase();
   const ok = phaseResult.nativeExitCode === 0 && phaseResult.terminationReason === 'native-exit' && !phaseResult.signal;
   const entry = { label: step.label, ...phaseResult, startedAt, finishedAt, logFile, candidate, candidateBefore, candidateAfter };
-  if (firstFailure !== null) {
+  if (firstFailure !== null && !collectAll) {
     // Late or aborted sibling after the run already failed: its output is never merged into phases.
     run.discardedPhases = [...(run.discardedPhases ?? []), entry];
     persistRun();
@@ -132,7 +136,7 @@ async function executeStep(index, signal) {
   results[index] = entry;
   run.phases = results.filter(Boolean);
   run.phaseResult = phaseResult;
-  if (!ok) { firstFailure = index; run.phase = step.label; }
+  if (!ok) { if (firstFailure === null) { firstFailure = index; run.phase = step.label; } run.failedPhases = [...(run.failedPhases ?? []), step.label]; }
   persistRun();
   console.log(`[release:verify] ${ok ? 'FINISH' : 'FAILED'} [${index + 1}/${steps.length}] ${step.label} elapsed ${fmt(phaseResult.elapsedMs)} (+${fmt(Date.now() - t0)})`);
   if (!ok) {
@@ -144,8 +148,15 @@ async function executeStep(index, signal) {
   return ok;
 }
 
-const dag = await runDag({ steps, edges, cap, heavyCap, execute: executeStep, canStart });
+const dag = await runDag({ steps, edges, cap, heavyCap, execute: executeStep, canStart, collectAll });
+try { foldPending(rootDir); } catch { /* best effort */ }
 if (dag.failed !== null) {
+  run.result = 'failed';
+  persistRun();
+  if (collectAll) {
+    console.error(`[release:verify] FAILED: ${dag.failedAll.length} of ${steps.length} phase(s) failed:`);
+    for (const i of dag.failedAll) console.error(`[release:verify]   - [${i + 1}/${steps.length}] ${steps[i].label} (log ${path.join(runDirectory, `phase-${i}.log`)})`);
+  }
   // Let nothing be scheduled; runDag already waited for running phases (aborted via signal).
   const skippedLabels = dag.skipped.map((i) => steps[i].label);
   console.error(`[release:verify] FAILED at step: ${steps[dag.failed].label}${skippedLabels.length ? `; not run: ${skippedLabels.length} phase(s)` : ''}`);
@@ -153,7 +164,7 @@ if (dag.failed !== null) {
 }
 assertCandidate();
 run.phases = results; // canonical releaseSteps order, one entry per official phase
-if (run.phases.length !== steps.length || run.phases.some((p) => !p)) {
+if (run.phases.length !== steps.length || run.phases.some((p) => !p) || run.phases.some((p) => p.nativeExitCode !== 0 || p.signal)) {
   console.error('[release:verify] FAILED: a phase has no result; refusing PASS.');
   process.exit(1);
 }

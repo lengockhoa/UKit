@@ -16,7 +16,7 @@ const labelIndex = (prefix) => releaseSteps.findIndex((s) => s.label.startsWith(
 
 describe('release DAG edges', () => {
   const edges = buildEdges(releaseSteps);
-  const cheap = ['Rendered instructions', 'Live documentation', 'Skill audit', 'Consistency suite', 'Doc contracts'].map(labelIndex);
+  const cheap = ['Test design audit', 'Dead-code check', 'Rendered instructions', 'Live documentation', 'Skill audit', 'Consistency suite', 'Doc contracts'].map(labelIndex);
 
   it('cheap deterministic gates have no dependencies', () => {
     for (const i of cheap) expect(edges[i]).toEqual([]);
@@ -29,6 +29,31 @@ describe('release DAG edges', () => {
   it('covers every official phase and never references itself', () => {
     expect(edges).toHaveLength(releaseSteps.length);
     edges.forEach((deps, i) => expect(deps).not.toContain(i));
+  });
+});
+
+describe('release DAG ordering and collect-all', () => {
+  it('cheap repo-wide gates (test audit, dead-code) start before every heavy phase', () => {
+    const edges = buildEdges(releaseSteps);
+    for (const p of ['Test design audit', 'Dead-code check']) {
+      const i = labelIndex(p);
+      expect(i).toBeGreaterThanOrEqual(0);
+      expect(edges[i]).toEqual([]);
+      releaseSteps.forEach((s, j) => { if (s.label.startsWith('Core test suite')) expect(edges[j]).toContain(i); });
+    }
+  });
+  it('collect-all runs every phase, reports all failures, never reports a clean pass', async () => {
+    const steps = ['Rendered instructions a', 'Skill audit b', 'Core test suite c'].map((label) => ({ label }));
+    const ran = [];
+    const r = await runDag({ steps, cap: 2, collectAll: true, execute: async (i) => { ran.push(i); return i === 2; } });
+    expect(ran.sort()).toEqual([0, 1, 2]);
+    expect(r.failedAll.sort()).toEqual([0, 1]);
+    expect(r.skipped).toEqual([]);
+  });
+  it('default mode still stops scheduling after the first failure', async () => {
+    const steps = ['Rendered instructions a', 'Core test suite b'].map((label) => ({ label }));
+    const r = await runDag({ steps, cap: 1, execute: async () => false });
+    expect(r.skipped).toEqual([1]);
   });
 });
 
@@ -179,11 +204,26 @@ describe('verify-release DAG run evidence', () => {
     expect(r.stderr).toContain('FAILED at step: Live documentation preflight');
     expect(r.stderr).toContain('LIVE-DOC-BOOM');
     expect(r.stdout).not.toContain('All release checks passed');
-    for (const heavy of ['Core test suite', 'Handoff isolated lane', 'Artifact smoke', 'Test design audit', 'Local package dry-run']) {
+    for (const heavy of ['Core test suite', 'Handoff isolated lane', 'Artifact smoke', 'Local package dry-run']) {
       expect(r.stdout).not.toMatch(new RegExp(`START .*${heavy}`));
     }
     expect(run.result).toBe('failed');
     expect(run.phases.length).toBeLessThan(releaseSteps.length);
+  });
+  it('collect-all: every phase runs, all failures are listed, result.json is failed, exit non-zero', () => {
+    const { root, bin } = fixture();
+    fakeTool(bin, 'yarn', 'case "$*" in *liveStateDocs*) echo LIVE-BOOM; exit 7;; *skill:audit*) echo SKILL-BOOM; exit 5;; esac\nexit 0');
+    fakeTool(bin, 'npm', 'exit 0');
+    const { r, run } = verify(root, bin, { UKIT_VERIFY_COLLECT_ALL: '1' });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/2 of \d+ phase\(s\) failed/);
+    expect(r.stderr).toContain('Live documentation preflight');
+    expect(r.stderr).toContain('Skill audit');
+    expect(r.stdout).toMatch(/START .*Core test suite/);
+    expect(r.stdout).not.toContain('All release checks passed');
+    expect(run.result).toBe('failed');
+    expect(run.phases).toHaveLength(releaseSteps.length);
+    expect(run.failedPhases).toHaveLength(2);
   });
   it('a phase finishing after the run failed is discarded, never merged into phases', () => {
     const { root, bin } = fixture();

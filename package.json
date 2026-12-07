@@ -105,6 +105,7 @@
     "start": "node ./bin/ukit",
     "doctor": "node ./bin/ukit doctor",
     "dead-code": "node ./scripts/dev/dead-code-check.mjs",
+    "dead-code:strict": "node ./scripts/dev/dead-code-check.mjs --strict",
     "diff": "node ./bin/ukit diff",
     "index:build": "node ./scripts/index/build-index.mjs",
     "index:refresh": "node ./scripts/index/refresh-index.mjs",

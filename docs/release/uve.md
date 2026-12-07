@@ -46,3 +46,25 @@ A full-suite run time was not measured.
 ## Open gaps
 No gate written; larger seeded set needed. Index must be refreshed after each edit or everything is `required` (by design). Python/cargo adapters use the
 file universe but the import graph is JS/TS only, so non-JS projects fall to all-required. Plain `run` records receipts only, not a UVE plan.
+
+## 5.1.1 release:verify scheduling (measured 2026-12-07, worktree v5/sched, macOS, `node scripts/release/run-core-batch.mjs N 4`, run sequentially)
+
+Raw wall seconds per core batch. Every batch exited rc=1 in this worktree because of failures present at the base too
+(mirror byte-identity, doc contracts, render checks; the worktree is not a clean release candidate), and
+`--bail 5` ends a failing batch early, so these are NOT full-suite times and the test counts differ per run.
+
+| run | batch 1 | batch 2 | batch 3 | batch 4 | max |
+|---|---|---|---|---|---|
+| before (file-count round-robin) | 85 s | 14 s | 71 s | 41 s | 85 s |
+| after, cold history (size heuristic) | 56 s | 99 s | 71 s | 108 s | 108 s |
+| after, with recorded history | 20 s | 73 s | 99 s | 83 s | 99 s |
+
+Not demonstrated: a before/after comparison on a green full suite. The bail truncation hides the balance
+improvement, so no speedup is claimed. Re-measure on a clean candidate with `yarn release:verify`.
+Failing files seen before: 14 distinct; after: 13 distinct (the verify-release step-order test, fixed here, was one of them).
+
+Mechanics: `scripts/release/core-plan.mjs` (LPT balance by recorded per-file ms in `.cache/release-core/timing.json`;
+failed-last-run, then changed-since-last-tag or content-hash-drifted files first; hashing via the Rust `hash` op with JS
+fallback). The Rust kernel has no schedule op (`schedule` is only an error code), so planning is JS. Cheap gates (test
+design audit, dead-code, render, doc preflight, skill audit, doc contracts, consistency) start first. `--collect-all`
+(or `UKIT_VERIFY_COLLECT_ALL=1`) runs every phase and lists all failures; result.json stays `failed`.
