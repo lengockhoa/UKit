@@ -640,6 +640,15 @@ export function isReviewerUnavailable(reason) {
   const r = String(reason || '');
   return r === 'timeout' || r === 'spawn-error' || (/^exit-/.test(r) && UNAVAILABLE_RE.test(r));
 }
+// Same distinct codes as sol-advisor's unavailableCode: timeout|quota|auth|no-cli|error.
+export function reviewerUnavailableCode(reason) {
+  const r = String(reason || '');
+  if (r === 'timeout') return 'timeout';
+  if (r === 'spawn-error') return 'no-cli';
+  if (/quota|rate.?limit|\b429\b|insufficient_quota|too many requests/i.test(r)) return 'quota';
+  if (/unauthori[sz]ed|\bauth|not logged in|login/i.test(r)) return 'auth';
+  return 'error';
+}
 const UNAVAILABLE_NOTE = 'Sol unavailable — not an approval and not a block: continue the allowed work with your own verification and tell the owner Sol did not review.';
 
 // Informational only (advisor model, 3.7.8): Sol's verdict never grants or withholds permission to edit source.
@@ -1149,7 +1158,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
       }
     }
     if ((ph.failStreak || 0) >= 3 && ph.failKey === key) { early = ph.failUnavailable
-      ? { status: 'unavailable', reason: 'reviewer-unavailable: 3 consecutive failures', note: UNAVAILABLE_NOTE }
+      ? { status: 'unavailable', unavailableReason: reviewerUnavailableCode(t[phase]?.reviewerUnavailable?.reason), reason: 'reviewer-unavailable: 3 consecutive failures', note: UNAVAILABLE_NOTE }
       : { status: 'failed', reason: 'reviewer-unavailable: 3 consecutive failures — report it to the owner as a blocker; retry only after a change' }; return NOWRITE; }
     const { n: fresh } = applyCounters(ph, counters);
     const ids = ph.findings.length ? pendingCounters(ph) : [];
@@ -1176,7 +1185,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
     if (j) Object.assign(j, patch);
   });
 
-  const failRound = (patch) => { setJob(patch); mutate(projectRoot, sessionId, (s) => { const ph = s.tasks[taskId] && ensureLedger(s.tasks[taskId], phase); if (ph) { ph.failStreak = (ph.failStreak || 0) + 1; ph.failKey = key; ph.failUnavailable = isReviewerUnavailable(patch.reason); if (ph.failUnavailable) { const tk = s.tasks[taskId]; if (tk[phase]) tk[phase].reviewerUnavailable = { at: new Date().toISOString(), reason: String(patch.reason).slice(0, 200) }; } } }); return isReviewerUnavailable(patch.reason) ? { status: 'unavailable', reason: patch.reason, note: UNAVAILABLE_NOTE } : { status: patch.status, reason: patch.reason }; };
+  const failRound = (patch) => { setJob(patch); mutate(projectRoot, sessionId, (s) => { const ph = s.tasks[taskId] && ensureLedger(s.tasks[taskId], phase); if (ph) { ph.failStreak = (ph.failStreak || 0) + 1; ph.failKey = key; ph.failUnavailable = isReviewerUnavailable(patch.reason); if (ph.failUnavailable) { const tk = s.tasks[taskId]; if (tk[phase]) tk[phase].reviewerUnavailable = { at: new Date().toISOString(), reason: String(patch.reason).slice(0, 200) }; } } }); return isReviewerUnavailable(patch.reason) ? { status: 'unavailable', unavailableReason: reviewerUnavailableCode(patch.reason), reason: patch.reason, note: UNAVAILABLE_NOTE } : { status: patch.status, reason: patch.reason }; };
   let bundleDir = null;
   try {
     bundleDir = buildBundle({ projectRoot, phase, planText, approvedPlan, goalText, evidenceText });
@@ -1410,7 +1419,7 @@ async function main(argv) {
     try { evidenceText = fs.readFileSync(path.resolve(o['evidence-file']), 'utf8').replace(/^\uFEFF/, ''); } catch { return out({ status: 'usage', usage: '--evidence-file must be a readable file (test/command output)' }, 2); }
   }
   const r = await runReview({ projectRoot: root, sessionId: sid, phase: cmd, planText, fingerprint: o.fingerprint || null, counter, question: typeof o.question === 'string' ? o.question : '', evidenceText });
-  if (['done', 'failed', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: cmd, outcome: r.status === 'done' ? (r.outcome || r.verdict || 'done') : r.status, counts: countBy(r.findings, 'severity') });
+  if (['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: cmd, outcome: r.status === 'done' ? (r.outcome || r.verdict || 'done') : r.status, counts: countBy(r.findings, 'severity') });
   out(r, r.status === 'done' ? 0 : r.status === 'cancelled' ? 4 : r.status === 'usage' ? 2 : 3);
 }
 
