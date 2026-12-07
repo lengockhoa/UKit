@@ -20,7 +20,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createHookTrace } from './hook-span.mjs';
 
 // Installed trees are frequently reached through a symlink (macOS /var ->
 // /private/var, /tmp -> /private/tmp, versioned install dirs). Node realpathes
@@ -513,7 +512,7 @@ function resolveStageMs(startRef, elapsedMs) {
   return Math.min(raw, normalizeElapsedMs(elapsedMs) ?? raw);
 }
 
-function finishMain() {
+async function finishMain() {
   try {
     // process.uptime() covers this spawn itself so the row measures the hook,
     // not the telemetry process startup.
@@ -531,8 +530,10 @@ function finishMain() {
     const sessionId = process.env.UKIT_TEL_SESSION_ID || envelope.session_id;
     // V5-19: direct (non-chain) hooks join the same session+goal trace as chained
     // ones. No chain span exists here, so the step carries no parentSpanId.
+    // Lazy import: hook-telemetry.mjs must stay loadable alone (partial trees, recordHookTiming importers).
     let span;
     try {
+      const { createHookTrace } = await import('./hook-span.mjs');
       const { parentSpanId: _p, ...own } = createHookTrace(projectRoot || process.cwd(), sessionId).step();
       span = own;
     } catch { /* advisory — row stays untraced */ }
@@ -557,5 +558,5 @@ function finishMain() {
 }
 
 if (invokedAsMain()) {
-  if (process.argv[2] === '--finish') finishMain();
+  if (process.argv[2] === '--finish') await finishMain();
 }
