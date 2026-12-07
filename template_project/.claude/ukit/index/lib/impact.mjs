@@ -125,7 +125,7 @@ function ownerProvablyDeadFromRaw(raw) {
 
 /**
  * Atomic stale-lock reclaim (no check-then-unlink-by-path race). Decide on a snapshot of the lock, rename the lock to a
- * unique tombstone (pid+random; only one reclaimer can win the rename), re-read the tombstone and delete it only when it
+ * unique tombstone (pid + creation ms + random, see `tombPath`; only one reclaimer can win the rename), re-read the tombstone and delete it only when it
  * still holds the snapshot we judged dead/stale. Otherwise it is a different (possibly live) owner's lock: link it back
  * when the lock path is free; the tombstone is always removed (crash leftovers are swept on acquire once older than the
  * staleness window). The reclaim failed and the caller retries acquire. The owner releases via `releaseLock` (rename +

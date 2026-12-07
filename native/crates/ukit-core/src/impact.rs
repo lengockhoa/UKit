@@ -374,7 +374,7 @@ fn owner_provably_dead_from_raw(raw: &[u8]) -> bool {
 static TOMB_SEQ: AtomicUsize = AtomicUsize::new(0);
 
 /// Atomic stale-lock reclaim (twin of `reclaimLock` in lib/impact.mjs). Judge a snapshot, rename the lock to a unique
-/// tombstone (pid + nanos + seq; only one reclaimer wins the rename), re-read it and delete only when it still holds the
+/// tombstone (pid + creation ms + seq, see `tomb_path`; only one reclaimer wins the rename), re-read it and delete only when it still holds the
 /// judged snapshot. Otherwise it is another owner's lock: hard-link it back when the lock path is free; the tombstone is
 /// always removed (crash leftovers are swept on acquire once older than the staleness window). The reclaim failed and
 /// the caller retries acquire. `before_rename` is a test seam.
