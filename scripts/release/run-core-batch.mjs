@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import { runWithPolicy } from './flaky-policy.mjs';
-import { planBatches, readTiming, hashFiles, changedSinceLastTag, recordPending, sizeReader } from './core-plan.mjs';
+import { planBatches, parseFocus, readTiming, hashFiles, changedSinceLastTag, newTestFiles, recordPending, sizeReader } from './core-plan.mjs';
 
 // Runs batch <index> of <count> of the release core suite (everything `yarn test:release-core`
 // would run). The file list is computed at run time from vitest itself, so new tests are never
@@ -28,6 +28,15 @@ export async function partition(files, count, cwd = process.cwd()) {
   return planBatches(unique, count, { timing: readTiming(cwd), changed: changedSinceLastTag(cwd), hashes, sizeOf: sizeReader(cwd) }).batches;
 }
 
+// Priority prefix of batch <index> (failed files + area-mates in planned order); empty without failures.
+export async function partitionWithPriority(files, count, cwd = process.cwd()) {
+  const unique = [...new Set(files)];
+  const { hashes } = await hashFiles(cwd, unique);
+  const timing = readTiming(cwd);
+  const r = planBatches(unique, count, { timing, changed: changedSinceLastTag(cwd), added: newTestFiles(cwd, unique, timing), hashes, sizeOf: sizeReader(cwd), focus: parseFocus(process.env.UKIT_TEST_FOCUS) });
+  return { batches: r.batches, priorities: r.priorities, hot: r.hot };
+}
+
 // Guard: an empty batch would make `vitest run` receive no file filter and run the WHOLE suite;
 // a listed path missing on disk would match nothing (vitest filters are substrings) and could
 // silently run 0 tests. Both must fail the batch rather than pass or over-run.
@@ -46,7 +55,10 @@ async function main() {
   }
   const files = listCoreFiles();
   if (files.length === 0) { console.error('[core-batch] no test files listed'); process.exit(1); }
-  const batch = (await partition(files, count))[index - 1];
+  const plan = await partitionWithPriority(files, count);
+  const batch = plan.batches[index - 1];
+  const priority = plan.priorities[index - 1] ?? [];
+  if (priority.length) console.log(`[core-batch] fail-first: ${plan.hot.length} hot file(s); ${priority.length} run first in this batch`);
   try { assertBatchRunnable(batch); } catch (e) { console.error(`[core-batch] ${e.message}`); process.exit(1); }
   console.log(`[core-batch] ${index}/${count}: ${batch.length} of ${files.length} files`);
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'ukit-core-batch-'));
@@ -55,7 +67,7 @@ async function main() {
     try { rmSync(report, { force: true }); } catch { /* best effort */ }
     let done = false; let timedOut = false;
     const finish = (a) => { if (done) return; done = true; clearTimeout(watchdog); let text = null; try { text = readFileSync(report, 'utf8'); } catch { /* no report */ } resolve({ ...a, timedOut, report: text }); };
-    const child = spawn('yarn', ['vitest', 'run', ...batch, '--bail', '5', '--reporter=default', '--reporter=json', `--outputFile.json=${report}`], { stdio: 'inherit' });
+    const child = spawn('yarn', ['vitest', 'run', ...batch, '--bail', '5', '--reporter=default', '--reporter=json', `--outputFile.json=${report}`], { stdio: 'inherit', env: { ...process.env, UKIT_TEST_PRIORITY_FILES: JSON.stringify(priority) } });
     // Backstop watchdog (same budget as the verifier's per-step deadline; the verifier kills the whole tree first).
     const watchdog = setTimeout(() => { timedOut = true; try { child.kill('SIGKILL'); } catch { /* gone */ } }, Number(process.env.UKIT_VERIFY_STEP_TIMEOUT_MS) || 10 * 60 * 1000);
     watchdog.unref();

@@ -19,6 +19,7 @@ import os from 'node:os';
 const CHEAP_PREFIXES = [
   'Test design audit', 'Dead-code check', 'Rendered instructions', 'Live documentation preflight', 'Skill audit', 'Doc contracts', 'Consistency suite',
 ];
+// Fail-first: core batch 1 (index tie-break, first among "Core test suite") holds all hot files and starts in the first heavy wave.
 // Longest-first among ready heavy phases (measured 5.0.14: batches 165-259 s, handoff 131 s, ...).
 const PRIORITY_PREFIXES = [
   'Handoff isolated lane', 'Core test suite', 'Artifact smoke', 'Local package dry-run',

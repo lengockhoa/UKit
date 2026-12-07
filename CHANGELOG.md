@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## [Unreleased]
+
+### Tests
+- Fail-first ordering: tests that failed on the last run, `--focus`/`UKIT_TEST_FOCUS` areas, changed tests and their directory mates run first (release core batch 1 and shipped `test-batches.mjs`); order only, every file still runs once. New `test-batches --fail-fast` stops after the first failing batch (verdict FAIL, unrun files listed). Fixed the vitest sequencer ignoring the planned in-batch order for priority files.
+- New tests are ranked right after last-run failures. The fail-first order and dev loop (new tests → failing module → rerun → full confirmation run) are now a shipped rule in every installed project (CLAUDE.md, AGENTS.md, omp RULES) and in the `testing-quality` skill.
+
 ## 5.1.2 - 2026-12-07
 
 ### UVE

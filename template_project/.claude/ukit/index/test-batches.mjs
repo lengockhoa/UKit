@@ -65,7 +65,7 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 export function parseArgs(argv) {
   const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false, since: null,
     batchCases: null, batchFiles: null, workers: null, heavyMb: null, timeoutMs: null, file: null, python: null,
-    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, explain: null, criticalFreeMb: null, extra: [], errors: [] };
+    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, explain: null, criticalFreeMb: null, focus: [], failFast: false, extra: [], errors: [] };
   const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -79,6 +79,8 @@ export function parseArgs(argv) {
       case '--json': out.json = true; break;
       case '--guard': out.guard.push(next()); break;
       case '--changed': out.changed = true; break;
+      case '--focus': out.focus.push(next()); break;
+      case '--fail-fast': out.failFast = true; break;
       case '--explain': out.explain = argv[i + 1] && !argv[i + 1].startsWith('--') ? next() : true; break;
       case '--since': out.since = next(); break;
       case 'gate': if (out.mode === 'uve') { out.uveSub = 'gate'; break; } out.errors.push(`unknown argument: ${a}`); break;
@@ -278,7 +280,7 @@ export function buildAffinity(root, files) {
   return new Map(files.map((f) => [f, fileAffinity(root, f, null, cache)]));
 }
 
-export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb, workers = 1, splitOversized = false, affinity = null, persistent = false } = {}) {
+function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb, workers = 1, splitOversized = false, affinity = null, persistent = false } = {}) {
   const W = Number.isInteger(workers) && workers > 1 ? workers : 1;
   const batches = [];
   const allInfo = inventory.files.map((file) => {
@@ -357,6 +359,64 @@ export function planBatches(inventory, { batchFiles = DEFAULTS.batchFiles, batch
   return batches.map((b, i) => ({ index: i + 1, ...b, ...(persistent && !b.solo && !b.selectors ? { reuse: true } : {}) }));
 }
 
+// ---------------------------------------------------------------- fail-first / focus ordering
+// Priority tiers (ordering only - every file still runs exactly once):
+//  0 failed on the last run · 1 new test files (git added/untracked) · 2 focus (--focus / UKIT_TEST_FOCUS prefixes) · 3 dev area
+//  (changed test, or name contains the stem of a changed source) · 4 module-mates (same directory) of 0-3 · 5 rest.
+//  A module (directory) stays contiguous in the hot front.
+export const parseFocus = (raw) => String(raw ?? '').split(',').map((x) => x.trim().replace(/\\/g, '/').replace(/^\.\//, '')).filter(Boolean);
+const dirOf = (f) => path.posix.dirname(toPosix(f));
+const isTestPath = (f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f) || /(^|\/)test_[^/]*\.py$|_test\.(py|go|rs)$/.test(f) || /(^|\/)tests?\//.test(f);
+const stemOfPath = (f) => path.posix.basename(f).replace(/\.[^.]+$/, '');
+export function changedStems(changed) {
+  return [...new Set([...changed].filter((f) => !isTestPath(f)).map(stemOfPath).filter((x) => x.length >= 4 && !['index', 'main', 'utils', 'types', 'init'].includes(x)))];
+}
+// New (added vs HEAD or untracked) files; empty when not a git repo.
+export function gitNewFiles(root) {
+  try {
+    const a = gitLines(root, ['diff', '--diff-filter=A', '--name-only', '--relative', 'HEAD']) ?? [];
+    const b = gitLines(root, ['ls-files', '--others', '--exclude-standard']) ?? [];
+    return new Set([...a, ...b].map(toPosix));
+  } catch { return new Set(); }
+}
+// Changed files in the working tree (tracked diff vs HEAD + untracked); empty when not a git repo / git missing.
+export function gitChangedFiles(root) {
+  try {
+    const a = gitLines(root, ['diff', '--name-only', '--relative', 'HEAD']) ?? [];
+    const b = gitLines(root, ['ls-files', '--others', '--exclude-standard']) ?? [];
+    return new Set([...a, ...b].map(toPosix));
+  } catch { return new Set(); }
+}
+export function priorityTiers(files, { history = {}, focus = [], devChanged = new Set(), newFiles = new Set() } = {}) {
+  const failed = new Set(files.filter((f) => history.files?.[f]?.failed === true));
+  const inFocus = (f) => focus.some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`));
+  const stems = changedStems(devChanged);
+  const isDev = (f) => devChanged.has(f) || (isTestPath(f) && stems.some((x) => path.posix.basename(f).toLowerCase().includes(x.toLowerCase())));
+  const base = new Map(files.map((f) => [f, failed.has(f) ? 0 : newFiles.has(f) ? 1 : inFocus(f) ? 2 : isDev(f) ? 3 : 5]));
+  const areas = new Set([...base].filter(([, t]) => t < 5).map(([f]) => dirOf(f)));
+  return new Map([...base].map(([f, t]) => [f, t === 5 && areas.has(dirOf(f)) ? 4 : t]));
+}
+
+export function planBatches(inventory, opts = {}) {
+  const batches = planBatchesBase(inventory, opts);
+  const tiers = priorityTiers(inventory.files, { history: opts.history, focus: opts.focus, devChanged: opts.devChanged, newFiles: opts.newFiles });
+  if (![...tiers.values()].some((t) => t < 5)) return batches;
+  const tierOf = (f) => tiers.get(f) ?? 5;
+  const moduleBest = new Map();
+  for (const f of inventory.files) moduleBest.set(dirOf(f), Math.min(moduleBest.get(dirOf(f)) ?? 9, tierOf(f)));
+  // hot modules contiguous: by the module's best tier, then directory, then the file's own tier; the rest keep planned order
+  const fileKey = (f) => (tierOf(f) <= 4 ? [moduleBest.get(dirOf(f)), dirOf(f), tierOf(f)] : [9, '', 5]);
+  const cmp = (x, y) => { const a = fileKey(x); const b = fileKey(y); return a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) || a[2] - b[2]; };
+  const idFile = (b) => (b.selectors ? [b.split ?? b.files[0]] : b.files);
+  const ordered = batches.map((b) => (b.selectors || b.split ? b : { ...b, files: [...b.files].sort(cmp) }));
+  const best = (b) => Math.min(...idFile(b).map(tierOf));
+  return ordered.map((b, i) => ({ b, i })).sort((x, y) => best(x.b) - best(y.b) || x.i - y.i).map(({ b }, i) => ({ ...b, index: i + 1 }));
+}
+export function failFirstSummary(batches, tiers) {
+  const hot = [...tiers].filter(([, t]) => t < 5);
+  return hot.length ? `fail-first: ${hot.length} file(s) in ${new Set(hot.map(([f]) => dirOf(f))).size} area(s) moved to the front` : null;
+}
+
 // Plan invariant: every inventory file appears in exactly one whole-file batch, OR (split files) every one of
 // its ids appears in exactly one id-selector batch — never both, never missing, never twice.
 export function verifyPlan(inventory, batches) {
@@ -406,7 +466,7 @@ export function timeWrapper(platform = process.platform, fileExists = fs.existsS
 const OUTCOMES = ['passed', 'failed', 'error', 'skipped', 'xfailed', 'xpassed'];
 const OUTCOME_SEVERITY = { passed: 0, skipped: 1, xfailed: 1, xpassed: 2, failed: 3, error: 4 };
 
-export function aggregate({ inventory, batches, batchResults, guard = null, heavyMb = DEFAULTS.heavyMb, framework, version, runId, startedAt, finishedAt, deferred = null, workers = 1 }) {
+export function aggregate({ inventory, batches, batchResults, guard = null, heavyMb = DEFAULTS.heavyMb, framework, version, runId, startedAt, finishedAt, deferred = null, workers = 1, failFast = false }) {
   const counts = Object.fromEntries(OUTCOMES.map((o) => [o, 0]));
   const failedIds = [];
   const outcomeById = new Map();
@@ -461,6 +521,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
   const noInventory = inventory.files.length === 0;
   if (noInventory) warnings.push('inventory is empty: no test files were discovered (check the filter after `--` or the framework config) — nothing ran, so this is not a pass');
   if (unsafe.length) verdict = 'UNSAFE';
+  else if (failFast && notRun.length && (counts.failed || counts.error || fileErrors.length)) verdict = 'FAIL'; // fail-fast: stopped on a failure, never green
   else if (noInventory || incomplete.length || notRun.length || unaccounted.length || unaccountedFiles.length || deferred) verdict = 'INCOMPLETE';
   else if (counts.failed || counts.error || fileErrors.length) verdict = 'FAIL';
   else verdict = 'PASS';
@@ -472,6 +533,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
     counts, reported: outcomeById.size, failedIds, fileErrors, infraFailures, unaccounted, unaccountedFiles,
     maxBatchRssMb: toMb(maxRss), heavy, warnings, isolation: guard ? { guarded: guard.roots, changed: unsafe } : null,
     deferred, verdict, exitCode: EXIT[verdict],
+    ...(failFast && notRun.length ? { failFast: { stoppedAfterBatch: Math.max(0, ...batchResults.map((r) => r.index)), notRunBatches: notRun, notRunFiles: batches.filter((b) => notRun.includes(b.index)).flatMap((b) => b.files) } } : {}),
   };
 }
 
@@ -708,6 +770,8 @@ export function makeContext(args, root) {
     persistentWorkers: args.persistentWorkers ?? (typeof config.persistentWorkers === 'boolean' ? config.persistentWorkers : DEFAULTS.persistentWorkers),
     fixtureAffinity: args.fixtureAffinity ?? (typeof config.fixtureAffinity === 'boolean' ? config.fixtureAffinity : DEFAULTS.fixtureAffinity),
     guard: [...(config.guard ?? []), ...args.guard],
+    focus: parseFocus([...args.focus, ...(process.env.UKIT_TEST_FOCUS ? [process.env.UKIT_TEST_FOCUS] : [])].join(',')),
+    failFast: args.failFast === true,
   };
 }
 
@@ -723,6 +787,15 @@ export function updateHistory(history, batchResults) {
     if (!b.complete || !b.fileMs) continue;
     for (const [file, ms] of Object.entries(b.fileMs)) {
       if (b.files.includes(file) && Number.isFinite(ms)) next.files[file] = { ...(next.files[file] ?? {}), ms, msRuns: [...(next.files[file]?.msRuns ?? []), ms].slice(-HIST_RUNS), at: next.updatedAt };
+    }
+  }
+  for (const b of batchResults) { // failure flag: only complete batches are authoritative, others keep the previous flag
+    if (!b.complete) continue;
+    const bad = new Set((b.results ?? []).filter((r) => r.outcome === 'failed' || r.outcome === 'error').map((r) => String(r.id).split('::')[0]));
+    for (const fe of b.fileErrors ?? []) if (fe.file) bad.add(fe.file);
+    for (const file of b.files) {
+      if (b.split || b.selectors) { if (bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), failed: true }; continue; }
+      next.files[file] = { ...(next.files[file] ?? {}), failed: bad.has(file) };
     }
   }
   for (const b of batchResults) {
@@ -755,11 +828,14 @@ function discoverAndPlan(ctx, adapter) {
   }
   const inventory = buildInventory(discovered);
   const history = readHistory(ctx.storage);
-  const batches = planBatches(inventory, { batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true,
+  const devChanged = gitChangedFiles(ctx.root);
+  const newFiles = gitNewFiles(ctx.root);
+  const batches = planBatches(inventory, { focus: ctx.focus, devChanged, newFiles, batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true,
     ...(ctx.fixtureAffinity || ctx.persistentWorkers ? { affinity: buildAffinity(ctx.root, inventory.files) } : {}), persistent: Boolean(ctx.persistentWorkers && adapter.reuseArgs) });
   const check = verifyPlan(inventory, batches);
   if (check.missing.length || check.duplicated.length || check.extra.length) return { error: `internal plan invariant broken: ${JSON.stringify(check)}`, version: discovered.version };
-  return { inventory, batches, version: discovered.version, oversized: oversizedFiles(inventory, resolveBudgets(ctx.config), ctx.config) };
+  const failFirst = failFirstSummary(batches, priorityTiers(inventory.files, { history, focus: ctx.focus, devChanged, newFiles }));
+  return { inventory, batches, failFirst, version: discovered.version, oversized: oversizedFiles(inventory, resolveBudgets(ctx.config), ctx.config) };
 }
 
 // ---------------------------------------------------------------- modes
@@ -825,15 +901,18 @@ async function runSuiteInner(ctx, framework, deps = {}) {
   const batchResults = [];
   const worker = { actions: 0, dirty: false, fallbacks: [], reusedBatches: 0 };
   let deferred = null;
+  let failFastStopped = null;
   for (const batch of batches) {
     const mem = await (deps.waitForMemory ?? waitForMemory)({ criticalFreeMb: ctx.criticalFreeMb, maxWaitMs: DEFAULTS.lowMemWaitMs, pollMs: DEFAULTS.lowMemPollMs });
     if (!mem.ok) { deferred = `available memory ${mem.freeMb} MB stayed below ${ctx.criticalFreeMb} MB for ${Math.round(mem.waitedMs / 1000)} s before batch ${batch.index}; remaining batches not started — free memory and rerun`; break; }
     const result = await runWithReuseGate(ctx, adapter, batch, worker, deps);
     batchResults.push(result);
     deps.onBatch?.(result, batches.length);
+    if (ctx.failFast && !batchClean(result)) { failFastStopped = batch.index; break; }
   }
-  const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers });
+  const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers, failFast: ctx.failFast === true });
   summary.oversized = planned.oversized;
+  if (planned.failFirst) summary.failFirst = planned.failFirst;
   summary.isolationPolicy = policy;
   if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty };
   summary.fileResults = uve.fileResultsOf(batchResults);
@@ -1173,9 +1252,11 @@ export function renderSummary(s) {
   const c = s.counts;
   L.push(`[test-batches] ${s.verdict} ${s.framework}${s.frameworkVersion ? ` ${s.frameworkVersion}` : ''} run ${s.runId}`);
   L.push(`  inventory: ${s.inventory.files} files, ${s.inventory.tests ?? 'n/a (file-level)'} tests · reported ${s.reported}`);
-  L.push(`  batches: ${s.batches.completed}/${s.batches.planned} complete${s.batches.incomplete.length ? ` · incomplete #${s.batches.incomplete.join(',#')}` : ''}${s.batches.notRun.length ? ` · not run #${s.batches.notRun.join(',#')}` : ''}`);
+  L.push(`  batches: ${s.batches.completed}/${s.batches.planned} complete${s.batches.incomplete.length ? ` · incomplete #${s.batches.incomplete.join(',#')}` : ''}${s.batches.notRun.length ? ` · not run${s.failFast ? ' (fail-fast)' : ''} #${s.batches.notRun.join(',#')}` : ''}`);
+  if (s.failFast) L.push(`  fail-fast: stopped after batch ${s.failFast.stoppedAfterBatch}; ${s.failFast.notRunFiles.length} file(s) not run (fail-fast) - rerun without --fail-fast to confirm the rest`);
   L.push(`  passed ${c.passed} · failed ${c.failed} · error ${c.error} · skipped ${c.skipped} · xfailed ${c.xfailed} · xpassed ${c.xpassed}`);
   L.push(`  workers ${s.workers ?? 1}`);
+  if (s.failFirst) L.push(`  ${s.failFirst}`);
   L.push(`  duration ${Math.round((s.durationMs ?? 0) / 1000)} s · max batch RSS ${s.maxBatchRssMb ?? 'unknown'} MB`);
   for (const id of s.failedIds.slice(0, 50)) L.push(`  FAILED ${id}`);
   if (s.failedIds.length > 50) L.push(`  … ${s.failedIds.length - 50} more failed ids in summary.json`);

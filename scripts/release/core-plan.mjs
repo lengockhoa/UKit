@@ -8,8 +8,10 @@ import { HEAVY_FIRST } from './heavy-first.mjs';
 // Core-suite batch planner. Pure, deterministic given (files, timing history, changed set):
 //  - balance: longest-processing-time-first onto the lightest batch, using recorded per-file ms
 //    (unknown files get the median known ms, or a size-scaled guess when nothing is recorded);
-//  - order inside a batch: priority files first (failed on the last run, then changed since the last
-//    tag / content hash differs), then longest first, so a regression surfaces early;
+//  - fail-first: failed-last-run + explicit focus files and their module-mates always go to batch 1;
+//    new/dev-area files fill batch 1 up to a fair share and run first in whichever batch they land;
+//  - order inside a batch: failed, area-mate, then changed since the last
+//    tag / content hash differs, then longest first, so a regression surfaces early;
 //  - coverage: the union of the batches is exactly the input list (asserted, never assumed).
 // History lives under <root>/.cache/release-core/ (gitignored runtime cache, outside candidate bytes).
 // Batches only ever WRITE pending files; the verifier folds them into timing.json before planning, so
@@ -60,6 +62,26 @@ export async function hashFiles(root, files) {
   return { backend: 'js', hashes: Object.fromEntries(files.map((f) => [f, sha256File(root, f)])) };
 }
 
+// Test files added since the last tag (git) + untracked; empty without git.
+export function addedSinceLastTag(root) {
+  const run = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 30_000 });
+  const lines = (o) => o.split('\n').map((l) => l.trim()).filter(Boolean);
+  const out = new Set();
+  try { for (const f of lines(run(['ls-files', '--others', '--exclude-standard']))) out.add(f); } catch { /* no git */ }
+  try {
+    const tag = run(['describe', '--tags', '--abbrev=0']).trim();
+    for (const f of lines(run(['diff', '--diff-filter=A', '--name-only', tag]))) out.add(f);
+  } catch { /* no tag */ }
+  return out;
+}
+
+// New = added since the last tag / untracked, or never timed while a timing history exists.
+export function newTestFiles(root, files, timing) {
+  const out = addedSinceLastTag(root);
+  if (Object.keys(timing.files).length > 0) for (const f of files) if (!timing.files[f]) out.add(f);
+  return out;
+}
+
 export function changedSinceLastTag(root) {
   try {
     const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000 }).trim();
@@ -68,9 +90,16 @@ export function changedSinceLastTag(root) {
   } catch { return new Set(); }
 }
 
+export const parseFocus = (raw) => String(raw ?? '').split(',').map((x) => x.trim().replace(/\\/g, '/').replace(/^\.\//, '')).filter(Boolean);
+const matchesFocus = (f, focus) => focus.some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`));
+const isTestFile = (f) => /\.test\.[cm]?[jt]sx?$/.test(f) || /(^|\/)tests?\//.test(f);
+const stemOf = (f) => path.posix.basename(f).replace(/\.[^.]+$/, '');
+// Cheap source->test mapping: a changed non-test file's stem (>= 4 chars, not generic) appears in the test's basename.
+export const changedStems = (changed) => [...new Set([...changed].filter((f) => !isTestFile(f)).map(stemOf).filter((s) => s.length >= 4 && !['index', 'main', 'utils', 'types'].includes(s)))];
+const stemMatches = (f, stems) => isTestFile(f) && stems.some((s) => path.posix.basename(f).toLowerCase().includes(s.toLowerCase()));
 const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
-export function planBatches(files, count, { timing = { files: {} }, changed = new Set(), hashes = {}, sizeOf = () => 0 } = {}) {
+export function planBatches(files, count, { timing = { files: {} }, changed = new Set(), hashes = {}, sizeOf = () => 0, focus = [], added = new Set() } = {}) {
   const unique = [...new Set(files)].sort();
   const known = unique.map((f) => timing.files[f]?.ms).filter((m) => Number.isFinite(m));
   const med = median(known);
@@ -82,19 +111,49 @@ export function planBatches(files, count, { timing = { files: {} }, changed = ne
     return 1 + sizeOf(f) / 1000 + (h === -1 ? 0 : (HEAVY_FIRST.length - h) * 1000); // no history: size, heavy-first hints
   };
   const hashChanged = (f) => hashes[f] != null && timing.files[f]?.hash != null && hashes[f] !== timing.files[f].hash;
-  const tier = (f) => (timing.files[f]?.failed ? 0 : (changed.has(f) || hashChanged(f)) ? 1 : 2);
-  const order = [...unique].sort((a, b) => estimate(b) - estimate(a) || (a < b ? -1 : 1));
+  // Priority tiers (order only; every file still runs once): 0 failed last run, 1 new test files
+  // (`added`: added since tag, or absent from a non-empty timing history - computed by newTestFiles()), 2 focus (explicit prefixes), 3 dev area
+  // (changed since tag / content changed / tests whose stem matches a changed source), 4 module-mates
+  // (same directory) of tiers 0-3, 5 rest. Hot modules stay contiguous: ordered by their best tier.
+  const failed = new Set(unique.filter((f) => timing.files[f]?.failed));
+  const fresh = new Set(unique.filter((f) => !failed.has(f) && added.has(f)));
+  const focused = new Set(unique.filter((f) => !failed.has(f) && !fresh.has(f) && matchesFocus(f, focus)));
+  const stems = changedStems(changed);
+  const dev = new Set(unique.filter((f) => !failed.has(f) && !fresh.has(f) && !focused.has(f)
+    && (changed.has(f) || hashChanged(f) || stemMatches(f, stems))));
+  const dirOf = (f) => path.posix.dirname(f);
+  const areas = new Set([...failed, ...fresh, ...focused, ...dev].map(dirOf));
+  const tier = (f) => (failed.has(f) ? 0 : fresh.has(f) ? 1 : focused.has(f) ? 2 : dev.has(f) ? 3 : areas.has(dirOf(f)) ? 4 : 5);
+  const moduleBest = new Map();
+  for (const f of unique) moduleBest.set(dirOf(f), Math.min(moduleBest.get(dirOf(f)) ?? 9, tier(f)));
+  const byLongest = (a, b) => estimate(b) - estimate(a) || (a < b ? -1 : 1);
+  const byTier = (a, b) => (tier(a) <= 4 || tier(b) <= 4
+    ? (moduleBest.get(dirOf(a)) - moduleBest.get(dirOf(b)) || (dirOf(a) < dirOf(b) ? -1 : dirOf(a) > dirOf(b) ? 1 : 0) || tier(a) - tier(b) || byLongest(a, b))
+    : byLongest(a, b));
+  const hot = unique.filter((f) => tier(f) <= 4).sort(byTier);
   const batches = Array.from({ length: count }, () => ({ files: [], load: 0 }));
-  for (const f of order) {
+  // Files that failed last run, explicit focus files, and their module-mates always go to batch 1. New/dev files and
+  // their mates fill batch 1 up to a fair share; overflow is balanced into the other batches, where byTier still runs
+  // them first. Forcing every new test (dozens after a big release) into batch 1 would lengthen the critical path.
+  const strongAreas = new Set([...failed, ...focused].map(dirOf));
+  const total = unique.reduce((n, f) => n + estimate(f), 0);
+  const placed = new Set();
+  for (const f of hot) {
+    const mustPlace = tier(f) === 0 || tier(f) === 2 || (tier(f) === 4 && strongAreas.has(dirOf(f)));
+    if (!mustPlace && batches[0].load >= total / count) continue;
+    batches[0].files.push(f); batches[0].load += estimate(f); placed.add(f);
+  }
+  for (const f of unique.filter((x) => !placed.has(x)).sort(byLongest)) {
     const target = batches.reduce((m, b) => (b.load < m.load ? b : m), batches[0]); // first lightest: deterministic
     target.files.push(f); target.load += estimate(f);
   }
-  const out = batches.map((b) => b.files.sort((a, c) => tier(a) - tier(c) || estimate(c) - estimate(a) || (a < c ? -1 : 1)));
+  const out = batches.map((b) => b.files.sort(byTier));
+  const priorities = out.map((b) => b.filter((f) => tier(f) <= 4)); // hot prefix in planned order
   const union = out.flat();
   if (union.length !== unique.length || new Set(union).size !== unique.length || !unique.every((f) => union.includes(f))) {
     throw new Error('core batch partition does not cover the full test file list');
   }
-  return { batches: out, loads: batches.map((b) => b.load), estimate };
+  return { batches: out, loads: batches.map((b) => b.load), estimate, hot, priorities };
 }
 
 export function sizeReader(root) {
