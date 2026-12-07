@@ -273,11 +273,7 @@ describe('install pipeline integration (1/7)', { timeout: 60_000 }, () => {
 
   it('writes install metadata', async () => {
     const pc = pathConfig();
-    await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pc,
-      dryRun: false,
-    });
+    await installOnce();
 
     const metaExists = await fileExists(pc.installMetaPath);
     expect(metaExists).toBe(true);
@@ -290,11 +286,7 @@ describe('install pipeline integration (1/7)', { timeout: 60_000 }, () => {
 
   it('does not track skip-strategy docs and local settings as uninstall-owned files', async () => {
     const pc = pathConfig();
-    await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pc,
-      dryRun: false,
-    });
+    await installOnce();
 
     const meta = JSON.parse(await fs.readFile(pc.installMetaPath, 'utf8'));
     const trackedPaths = new Set(
@@ -441,11 +433,7 @@ describe('install pipeline integration (1/7)', { timeout: 60_000 }, () => {
 
   it('does not install frontend skills for core-only project', async () => {
     // Don't create package.json with frontend deps -- so detectedPacks = ['core'] only
-    const result = await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pathConfig(),
-      dryRun: false,
-    });
+    await installOnce();
 
     // Frontend skills should NOT exist
     const frontendSkillExists = await fileExists(
@@ -466,11 +454,7 @@ describe('install pipeline integration (1/7)', { timeout: 60_000 }, () => {
   });
 
   it('installs core agent set (feature + bug + UKit small-task maintainer)', async () => {
-    const result = await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pathConfig(),
-      dryRun: false,
-    });
+    await installOnce();
 
     const featureContent = await fs.readFile(
       path.join(tmpDir, '.claude', 'agents', 'feature-implementer.md'),
@@ -513,11 +497,7 @@ describe('install pipeline integration (1/7)', { timeout: 60_000 }, () => {
   });
 
   it('installs consolidated skills and ignores legacy/optional ones in core profile', async () => {
-    const result = await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pathConfig(),
-      dryRun: false,
-    });
+    await installOnce();
 
     // Consolidated skills should exist
     expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'debugging-toolkit', 'SKILL.md'))).toBe(true);
