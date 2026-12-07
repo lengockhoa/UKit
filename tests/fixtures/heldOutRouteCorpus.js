@@ -1,6 +1,8 @@
 // HELD-OUT route corpus. Labels were written from the written lane definitions and
 // the labeler's own judgment of user intent, WITHOUT consulting any router/classifier
 // code. This file is held out: never tune the router against it.
+// Owner-reviewed 2026-12-07 (docs/release/v5-heldout-review.md): 49 ✓, 11 ✗ corrected below
+// (H022 lane; H023/H024/H043 → investigation; H030 → runtime-forensics; H031/H034/H035/H037 → feature-implementation; H032/H036 → none).
 
 const c = (id, lang, prompt, targetFile, expectedMode, expectedPlaybook, labelRationale) => ({
   id, lang, prompt, targetFile, expectedMode, expectedPlaybook, labelRationale,
@@ -33,26 +35,26 @@ export const HELD_OUT_ROUTE_CORPUS = [
   c('H019', 'vi', 'làm thêm component Badge hiển thị số thông báo chưa đọc', 'src/components/Badge.js', 'local-build', 'small-feature', 'New small component.'),
   c('H020', 'en', 'Add CSV export for the users table.', 'src/pages/UserTable.js', 'local-build', 'small-feature', 'Small new capability in one or two files.'),
   c('H021', 'vi', 'thêm hàm formatPhone vào utils để format số điện thoại VN', 'src/utils/format.js', 'local-build', 'small-feature', 'New helper in one file.'),
-  c('H022', 'en', 'Implement a full multi-tenant billing system with invoices, proration and webhooks across services.', null, 'local-build', 'feature-implementation', 'Large feature request; playbook is feature-implementation though lane is the build lane.'),
+  c('H022', 'en', 'Implement a full multi-tenant billing system with invoices, proration and webhooks across services.', null, 'shared-edit', 'feature-implementation', 'Large feature request; playbook is feature-implementation though lane is the build lane.'),
 
   // find-cause (8)
-  c('H023', 'vi', 'tại sao test formatCurrency fail trên CI mà local pass?', 'tests/utils/format.test.js', 'find-cause', 'bug-fix', 'Failing test with unknown cause.'),
-  c('H024', 'en', 'The app crashes with "Cannot read properties of undefined (reading id)" after login. Find out why.', 'src/api/auth/login.js', 'find-cause', 'bug-fix', 'Crash with unknown cause.'),
+  c('H023', 'vi', 'tại sao test formatCurrency fail trên CI mà local pass?', 'tests/utils/format.test.js', 'find-cause', 'investigation', 'Failing test with unknown cause.'),
+  c('H024', 'en', 'The app crashes with "Cannot read properties of undefined (reading id)" after login. Find out why.', 'src/api/auth/login.js', 'find-cause', 'investigation', 'Crash with unknown cause.'),
   c('H025', 'vi', 'test e2e checkout thỉnh thoảng timeout, không biết do đâu', 'tests/e2e/checkout.spec.js', 'find-cause', 'bug-fix', 'Flaky test, cause unknown.'),
   c('H026', 'en', 'The Node process memory keeps growing in production over hours; figure out what is leaking.', null, 'find-cause', 'runtime-forensics', 'Live leak with unknown cause.'),
   c('H027', 'vi', 'server bị treo sau vài giờ chạy, request không trả về, điều tra giúp', 'src/server.js', 'find-cause', 'runtime-forensics', 'Live hang with unknown root cause.'),
   c('H028', 'en', 'Dashboard page takes 9 seconds to load according to the profiler; why is it so slow?', 'src/pages/AdminHome.js', 'find-cause', 'performance', 'Measured slowness needing cause discovery.'),
   c('H029', 'vi', 'tự nhiên build báo lỗi "Unexpected token" ở file này, chưa rõ nguyên nhân', 'src/utils/format.js', 'find-cause', 'bug-fix', 'Error with unknown cause.'),
-  c('H030', 'en', 'Why does the session cookie sometimes come back empty after refresh?', 'src/api/auth/session.js', 'find-cause', 'bug-fix', 'Intermittent behavior, cause unknown.'),
+  c('H030', 'en', 'Why does the session cookie sometimes come back empty after refresh?', 'src/api/auth/session.js', 'find-cause', 'runtime-forensics', 'Intermittent behavior, cause unknown.'),
 
   // shared-edit (8)
-  c('H031', 'en', 'Change the skill-router hook so it skips prompts shorter than 3 words.', '.claude/hooks/skill-router.sh', 'shared-edit', 'small-feature', 'Hook is shared runtime even though the change looks small.'),
-  c('H032', 'vi', 'sửa nhanh một dòng trong runInstallPipeline để bỏ qua bước copy docs', 'src/core/runInstallPipeline.js', 'shared-edit', 'bug-fix', 'Looks local but installer pipeline is shared and critical.'),
+  c('H031', 'en', 'Change the skill-router hook so it skips prompts shorter than 3 words.', '.claude/hooks/skill-router.sh', 'shared-edit', 'feature-implementation', 'Hook is shared runtime even though the change looks small.'),
+  c('H032', 'vi', 'sửa nhanh một dòng trong runInstallPipeline để bỏ qua bước copy docs', 'src/core/runInstallPipeline.js', 'shared-edit', null, 'Looks local but installer pipeline is shared and critical.'),
   c('H033', 'en', 'Fix the off-by-one in applyPlan when the plan has zero steps.', 'src/core/applyPlan.js', 'shared-edit', 'bug-fix', 'Core shared module that other parts depend on.'),
-  c('H034', 'vi', 'thêm check token hết hạn vào middleware login', 'src/api/auth/login.js', 'shared-edit', 'small-feature', 'Auth change is risky and shared.'),
-  c('H035', 'en', 'Make route-task treat docs-only prompts as informational.', 'template_project/.claude/ukit/index/route-task.mjs', 'shared-edit', 'small-feature', 'Router behavior change affects everything downstream.'),
-  c('H036', 'vi', 'đổi timeout mặc định trong shared config từ 30s lên 60s', 'src/config/defaults.js', 'shared-edit', 'small-feature', 'Shared config consumed by many modules.'),
-  c('H037', 'en', 'Update the pre-commit hook to also run the lint step.', '.claude/hooks/pre-commit.sh', 'shared-edit', 'small-feature', 'Hook shared by every contributor workflow.'),
+  c('H034', 'vi', 'thêm check token hết hạn vào middleware login', 'src/api/auth/login.js', 'shared-edit', 'feature-implementation', 'Auth change is risky and shared.'),
+  c('H035', 'en', 'Make route-task treat docs-only prompts as informational.', 'template_project/.claude/ukit/index/route-task.mjs', 'shared-edit', 'feature-implementation', 'Router behavior change affects everything downstream.'),
+  c('H036', 'vi', 'đổi timeout mặc định trong shared config từ 30s lên 60s', 'src/config/defaults.js', 'shared-edit', null, 'Shared config consumed by many modules.'),
+  c('H037', 'en', 'Update the pre-commit hook to also run the lint step.', '.claude/hooks/pre-commit.sh', 'shared-edit', 'feature-implementation', 'Hook shared by every contributor workflow.'),
   c('H038', 'vi', 'sửa lỗi installer ghi đè file CLAUDE.md của user khi update', 'src/core/runInstallPipeline.js', 'shared-edit', 'bug-fix', 'Known defect in the shared installer.'),
 
   // map-impact (7)
@@ -60,7 +62,7 @@ export const HELD_OUT_ROUTE_CORPUS = [
   c('H040', 'vi', 'trước khi drop bảng sessions, liệt kê giúp những chỗ nào đang dùng nó', 'src/db/migrations/002_drop_sessions.sql', 'map-impact', 'migration', 'Schema change impact analysis.'),
   c('H041', 'en', 'Plan the upgrade from React 17 to 18 and list what could break.', 'package.json', 'map-impact', 'migration', 'Dependency upgrade plan, analysis-first.'),
   c('H042', 'vi', 'nếu đổi format config sang YAML thì ảnh hưởng những module nào?', 'src/config/defaults.js', 'map-impact', 'migration', 'Impact discovery for a format change.'),
-  c('H043', 'en', 'Which callers will be affected if applyPlan starts returning a Promise?', 'src/core/applyPlan.js', 'map-impact', 'refactor', 'Impact mapping before a signature change.'),
+  c('H043', 'en', 'Which callers will be affected if applyPlan starts returning a Promise?', 'src/core/applyPlan.js', 'map-impact', 'investigation', 'Impact mapping before a signature change.'),
   c('H044', 'vi', 'muốn nâng Node 18 lên 22, cần kiểm tra những gì trong repo này?', 'package.json', 'map-impact', 'migration', 'Runtime upgrade planning.'),
   c('H045', 'en', 'Move user ids from integer to UUID: map out the tables and services involved.', 'src/db/migrations/002_drop_sessions.sql', 'map-impact', 'migration', 'Data/schema move needing impact analysis.'),
 
