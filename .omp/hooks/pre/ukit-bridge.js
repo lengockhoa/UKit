@@ -87,6 +87,10 @@ export const HOOK_EVENT_MAP = {
   // V5-06: mission-capture checks the session's last reply against the active playbook's Reply contract (advisory).
   session_stop: ['session-episode.sh', 'mission-capture.mjs'],
 };
+// V5-08 (observed live, omp 18.20.0): a background job's completion is a `message_end` custom message
+// (customType 'async-result'), never a tool_result. omp-only lane (no Claude settings.json counterpart, so it
+// stays out of HOOK_EVENT_MAP's settings mirror); runMessageEnd forwards only those messages to mission-capture.
+export const OMP_JOB_NOTICE_SCRIPTS = ['mission-capture.mjs'];
 
 const TOOL_NAME_MAP = {
   read: 'Read',
@@ -1410,6 +1414,28 @@ export async function runSessionStop(pi, event, { projectRoot, context: extensio
   return undefined;
 }
 
+// V5-08: omp delivers a finished background job as `message_end` with message
+// {role:'custom', customType:'async-result', details:{jobs:[{jobId,type,status,label,durationMs}]}}
+// (fixture tests/fixtures/omp/async-result-notice.json). Every other message_end returns before any work.
+export function ompAsyncResultJobs(event) {
+  const m = event?.message;
+  if (!m || m.role !== 'custom' || m.customType !== 'async-result') return [];
+  const jobs = m.details?.jobs;
+  return Array.isArray(jobs) ? jobs.filter((j) => j && typeof j.jobId === 'string' && j.jobId).slice(0, 32) : [];
+}
+export async function runMessageEnd(pi, event, { projectRoot, context: extensionContext = {} } = {}) {
+  try {
+    const jobs = ompAsyncResultJobs(event);
+    if (!jobs.length) return undefined;
+    const payload = buildHookPayload('Notification', runtimeMetadata(event, extensionContext));
+    payload.ukit_omp_jobs = jobs.map((j) => ({ jobId: j.jobId, type: j.type, status: j.status }));
+    await runScriptChain(pi, OMP_JOB_NOTICE_SCRIPTS, payload, { projectRoot });
+  } catch (error) {
+    pi?.logger?.warn?.(`[UKit] message_end job notice failed open: ${error?.message || error}`);
+  }
+  return undefined;
+}
+
 // ── Context rescue (WP-R4): omp `auto_compaction_end` ──
 // Registered only when the pi API advertises the event. On a failed compaction (or willRetry:false) classify,
 // record COMPACT_FAILED, and request ONE ctx.compact() per rescue epoch. Everything is feature-detected and
@@ -1485,6 +1511,7 @@ export default function hook(pi) {
   pi.on('session_switch', (event, context) => runSessionSwitch(pi, event, { projectRoot, context }));
   pi.on('session_compact', (event, context) => runSessionCompact(pi, event, { projectRoot, context }));
   pi.on('session_stop', (event, context) => runSessionStop(pi, event, { projectRoot, context }));
+  pi.on('message_end', (event, context) => runMessageEnd(pi, event, { projectRoot, context }));
   if (piSupportsEvent(pi, 'auto_compaction_end')) {
     pi.on('auto_compaction_end', (event, context) => runAutoCompactionEnd(pi, event, { projectRoot, context }));
   }

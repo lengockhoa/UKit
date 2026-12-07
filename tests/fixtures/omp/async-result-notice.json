@@ -1,0 +1,67 @@
+{
+  "_source": "Live omp 18.20.0 (`omp -p --wait-async --hook dump.js --tools bash`), 2026-12-07. Captured verbatim from the extension API: the launch ack is a tool_result event; the completion notice is NOT a tool_result — it is a message_end event carrying a custom message (customType async-result). No tool_result/tool_call/before_agent_start fires for the completion. Secrets: none present (no provider payload/usage captured).",
+  "omp_version": "18.20.0",
+  "launch_tool_result": {
+    "type": "tool_result",
+    "toolName": "bash",
+    "toolCallId": "call_8eeceb95af36458d8cf0a249f4ece313|fc_02eb4036a8d3517a016b1619fd8e8887d098881dd72cf17782",
+    "input": {
+      "command": "sleep 2; echo z08done",
+      "timeout": 300,
+      "cwd": "/tmp/z08omp",
+      "pty": false,
+      "async": true,
+      "name": "",
+      "ready": {
+        "log": "",
+        "port": 0,
+        "host": "",
+        "timeout": 0
+      }
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Backgrounded as job bg_1 (killed once it has run 300s in total; `timeout: 0` disables the deadline); its output is injected into the conversation as a follow-up the moment it finishes. Do NOT poll for it (no `sleep`, `ps`, `pgrep`, `top`, `pidwait`, log tailing): every poll is a wasted turn. Do other work, or end your reply and wait to be woken."
+      }
+    ],
+    "details": {
+      "async": {
+        "state": "running",
+        "jobId": "bg_1",
+        "type": "bash"
+      },
+      "timeoutSeconds": 300,
+      "cwd": "/tmp/z08omp"
+    },
+    "isError": false
+  },
+  "completion_message_end": {
+    "type": "message_end",
+    "message": {
+      "role": "custom",
+      "customType": "async-result",
+      "content": "<system-notice>\nBackground job bg_1 (sleep 2; echo z08done) has completed.\nResume your work using the result below.\nz08done\nWall time: 2.05 seconds\n</system-notice>",
+      "display": true,
+      "attribution": "agent",
+      "details": {
+        "meta": {
+          "source": {
+            "type": "report",
+            "value": "background job delivery"
+          }
+        },
+        "jobs": [
+          {
+            "jobId": "bg_1",
+            "type": "bash",
+            "status": "completed",
+            "label": "sleep 2; echo z08done",
+            "durationMs": 2055
+          }
+        ]
+      },
+      "timestamp": 1796610565813
+    }
+  }
+}
