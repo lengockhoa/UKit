@@ -13,7 +13,8 @@ import os from 'node:os';
 //    vitest processes do not share state.
 //  - Handoff lane copies the checkout at start-up; to avoid copying while another phase writes into
 //    the tree, it has the top priority (starts in the first heavy wave) and the cheap stage has
-//    finished by then (edge: every heavy phase waits for the whole cheap stage).
+//    finished by then (edge: every heavy phase waits for the cheap stage, except the off-critical-path
+//    Test design audit, which still gates PASS).
 //  - Test design audit shells out to git (read only) - independent.
 // Cheap repo-wide gates: listed in the order they are meant to start (fastest feedback first).
 const CHEAP_PREFIXES = [
