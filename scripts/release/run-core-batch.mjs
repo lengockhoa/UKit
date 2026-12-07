@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
+import { runWithPolicy } from './flaky-policy.mjs';
 import { planBatches, readTiming, hashFiles, changedSinceLastTag, recordPending, sizeReader } from './core-plan.mjs';
 
 // Runs batch <index> of <count> of the release core suite (everything `yarn test:release-core`
@@ -50,24 +51,29 @@ async function main() {
   console.log(`[core-batch] ${index}/${count}: ${batch.length} of ${files.length} files`);
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'ukit-core-batch-'));
   const report = path.join(tmp, 'report.json');
-  const child = spawn('yarn', ['vitest', 'run', ...batch, '--bail', '5', '--reporter=default', '--reporter=json', `--outputFile.json=${report}`], { stdio: 'inherit' });
-  // Backstop watchdog (same budget as the verifier's per-step deadline; the verifier kills the whole tree first).
-  const watchdog = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* gone */ } }, Number(process.env.UKIT_VERIFY_STEP_TIMEOUT_MS) || 10 * 60 * 1000);
-  watchdog.unref();
-  child.on('exit', async (code, signal) => {
-    try { // timing evidence only: never affects the verdict
-      const entries = {};
-      const { hashes } = await hashFiles(process.cwd(), batch);
-      for (const r of JSON.parse(readFileSync(report, 'utf8')).testResults ?? []) {
-        const rel = path.relative(process.cwd(), r.name).replace(/\\/g, '/');
-        if (batch.includes(rel)) entries[rel] = { ms: Math.max(0, Math.round((r.endTime ?? 0) - (r.startTime ?? 0))), failed: r.status === 'failed', hash: hashes[rel] };
-      }
-      if (Object.keys(entries).length) recordPending(process.cwd(), `${index}of${count}`, entries);
-    } catch { /* no report (killed/bail before write) */ }
-    try { rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ }
-    process.exit(code ?? (signal ? 1 : 0));
+  const runOnce = () => new Promise((resolve) => {
+    try { rmSync(report, { force: true }); } catch { /* best effort */ }
+    let done = false; let timedOut = false;
+    const finish = (a) => { if (done) return; done = true; clearTimeout(watchdog); let text = null; try { text = readFileSync(report, 'utf8'); } catch { /* no report */ } resolve({ ...a, timedOut, report: text }); };
+    const child = spawn('yarn', ['vitest', 'run', ...batch, '--bail', '5', '--reporter=default', '--reporter=json', `--outputFile.json=${report}`], { stdio: 'inherit' });
+    // Backstop watchdog (same budget as the verifier's per-step deadline; the verifier kills the whole tree first).
+    const watchdog = setTimeout(() => { timedOut = true; try { child.kill('SIGKILL'); } catch { /* gone */ } }, Number(process.env.UKIT_VERIFY_STEP_TIMEOUT_MS) || 10 * 60 * 1000);
+    watchdog.unref();
+    child.on('exit', (code, signal) => finish({ code, signal }));
+    child.on('error', (spawnError) => finish({ spawnError }));
   });
-  child.on('error', () => process.exit(1));
+  const result = await runWithPolicy(runOnce, { cwd: process.cwd(), label: `core-batch ${index}/${count}` });
+  try { // timing evidence only: never affects the verdict
+    const entries = {};
+    const { hashes } = await hashFiles(process.cwd(), batch);
+    for (const r of JSON.parse(readFileSync(report, 'utf8')).testResults ?? []) {
+      const rel = path.relative(process.cwd(), r.name).replace(/\\/g, '/');
+      if (batch.includes(rel)) entries[rel] = { ms: Math.max(0, Math.round((r.endTime ?? 0) - (r.startTime ?? 0))), failed: r.status === 'failed', hash: hashes[rel] };
+    }
+    if (Object.keys(entries).length) recordPending(process.cwd(), `${index}of${count}`, entries);
+  } catch { /* no report (killed/bail before write) */ }
+  try { rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ }
+  process.exit(result.ok ? 0 : (result.final.kind === 'pass' ? 0 : 1));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(path.resolve(process.argv[1]))).href) await main();
