@@ -277,7 +277,7 @@ export async function deriveVerificationPlan({
 // Ask the canonical UVE plan which tests the primary targets require, nearest dependents first.
 // Tests that are required only because the plan could not prove them unaffected (no dependency path) are not
 // "related": they are covered by the broad fallback command added when authority is conservative.
-async function selectTestsViaUve({ rootDir, changed, uvePlan }) {
+export async function selectTestsViaUve({ rootDir, changed, uvePlan, timeoutMs = 8000 }) {
   try {
     let plan = uvePlan;
     if (plan === undefined) {
@@ -285,7 +285,7 @@ async function selectTestsViaUve({ rootDir, changed, uvePlan }) {
       const idx = uve.loadIndex(rootDir);
       if (!idx.ok || !changed.length) return { ok: false };
       const universe = idx.files.map((f) => f.filePath).filter(isTestLikeFile);
-      plan = await uve.planWithUve({ root: rootDir, universe, changed, index: idx, nativeOptions: { timeoutMs: 8000 } });
+      plan = await uve.planWithUve({ root: rootDir, universe, changed, index: idx, nativeOptions: { timeoutMs } });
     }
     if (!plan?.files) return { ok: false };
     const direct = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required' && plan.files[f].reasons.some((r) => /^(is itself|imports \(transitively\)|test file changed|tests-map)/.test(r) || /^changed /.test(r))));
