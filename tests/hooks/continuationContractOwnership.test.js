@@ -34,7 +34,10 @@ function mkRoute() {
   const tmp = cloneTree(golden, fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-cont-')));
   dirs.push(tmp);
   return (prompt, sessionId = 'S1') => new Promise((resolve, reject) => {
-    const child = execFile(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp }, encoding: 'utf8' }, (err) => {
+    // This suite pins continuation ownership semantics, not latency: concurrent cases under release-gate load can
+    // overrun the router's 3000 ms self-deadline (exit 0 before the route is published, so the next prompt mints a
+    // new task). Same headroom as historicalSemanticMetamorphic / nativePublicationRouting.
+    const child = execFile(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp, UKIT_HOOK_DEADLINE_MS: '15000' }, timeout: 20000, encoding: 'utf8' }, (err) => {
       if (err) return reject(err);
       resolve(JSON.parse(fs.readFileSync(path.join(tmp, '.claude', 'ukit', 'skill-router-state.json'), 'utf8')));
     });

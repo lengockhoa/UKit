@@ -8,6 +8,9 @@ All notable changes to UKit are documented here.
 - Adaptive heavy-phase cap now discounts the verifier's own running phases from the load average (3 per running heavy phase); in 5.1.5 the handoff lane's own workers pushed load past the step-down threshold and core batches 1-2 waited until +125 s. Memory pressure is never discounted.
 - A heavy phase held back only by the adaptive cap re-checks the cap periodically instead of waiting for the next phase to finish.
 
+### Tests
+- Concurrent real skill-router spawns that assert semantics (continuationContractOwnership, completionContractLifecycle, guidanceSupplementBinding) get router deadline headroom (UKIT_HOOK_DEADLINE_MS=15000); under three parallel heavy phases the 3000 ms self-deadline could fire before the route was published. testing-quality js-vue documents the rule.
+
 ## 5.1.5 - 2026-12-08
 
 ### Release verification
