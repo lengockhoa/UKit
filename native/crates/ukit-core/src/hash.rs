@@ -40,10 +40,18 @@ pub(crate) fn safe_relative(rel: &str) -> bool {
     if rel.is_empty() || rel.contains('\0') || rel.contains('\\') {
         return false;
     }
-    Path::new(rel).components().all(|c| matches!(c, Component::Normal(_)))
+    Path::new(rel)
+        .components()
+        .all(|c| matches!(c, Component::Normal(_)))
 }
 
-fn result(path: &str, size: u64, mtime_ms: i64, sha: Option<String>, reason: Option<&str>) -> Value {
+fn result(
+    path: &str,
+    size: u64,
+    mtime_ms: i64,
+    sha: Option<String>,
+    reason: Option<&str>,
+) -> Value {
     let mut v = json!({ "path": path, "size": size, "mtimeMs": mtime_ms, "sha256": sha });
     if let Some(r) = reason {
         v["reason"] = json!(r);
@@ -59,7 +67,9 @@ fn hash_one(root: &Path, root_real: &Path, rel: &str, max_bytes: u64) -> Value {
     // symlink_metadata first so a dangling link is `missing`, not an error.
     let meta = match fs::metadata(&abs) {
         Ok(m) => m,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return result(rel, 0, -1, None, Some("missing")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return result(rel, 0, -1, None, Some("missing"))
+        }
         Err(_) => return result(rel, 0, -1, None, Some("unreadable")),
     };
     if !meta.is_file() {
@@ -88,16 +98,27 @@ fn hash_one(root: &Path, root_real: &Path, rel: &str, max_bytes: u64) -> Value {
 
 pub fn hash(req: &HashRequest) -> Value {
     if req.files.len() > MAX_FILES {
-        return error("bad-request", format!("too many files: {} > {MAX_FILES}", req.files.len()));
+        return error(
+            "bad-request",
+            format!("too many files: {} > {MAX_FILES}", req.files.len()),
+        );
     }
     let root = Path::new(&req.root);
     let Ok(root_real) = fs::canonicalize(root) else {
-        return error("root-unavailable", format!("cannot resolve root: {}", req.root));
+        return error(
+            "root-unavailable",
+            format!("cannot resolve root: {}", req.root),
+        );
     };
     let max_bytes = req.max_bytes.min(MAX_BYTES_CEILING);
     let threads = req
         .threads
-        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8))
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+                .min(8)
+        })
         .clamp(1, 16)
         .min(req.files.len().max(1));
 
@@ -133,24 +154,46 @@ mod tests {
     }
 
     fn req(root: &Path, files: &[&str], max: u64) -> HashRequest {
-        HashRequest { root: root.to_string_lossy().into(), files: files.iter().map(|s| s.to_string()).collect(), max_bytes: max, threads: Some(2) }
+        HashRequest {
+            root: root.to_string_lossy().into(),
+            files: files.iter().map(|s| s.to_string()).collect(),
+            max_bytes: max,
+            threads: Some(2),
+        }
     }
 
     fn by_path<'a>(v: &'a Value, p: &str) -> &'a Value {
-        v["files"].as_array().unwrap().iter().find(|f| f["path"] == p).unwrap()
+        v["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["path"] == p)
+            .unwrap()
     }
 
     #[test]
     fn hashes_match_sha256_incl_empty_and_unicode_and_keep_order() {
         let d = tmpdir("ok");
-        fs::File::create(d.join("a.js")).unwrap().write_all(b"hello").unwrap();
+        fs::File::create(d.join("a.js"))
+            .unwrap()
+            .write_all(b"hello")
+            .unwrap();
         fs::File::create(d.join("empty.js")).unwrap();
         fs::create_dir_all(d.join("dir")).unwrap();
-        fs::File::create(d.join("dir/tệp.md")).unwrap().write_all("xin chào".as_bytes()).unwrap();
+        fs::File::create(d.join("dir/tệp.md"))
+            .unwrap()
+            .write_all("xin chào".as_bytes())
+            .unwrap();
         let v = hash(&req(&d, &["dir/tệp.md", "a.js", "empty.js"], 1024));
         assert_eq!(v["files"][0]["path"], "dir/tệp.md");
-        assert_eq!(by_path(&v, "a.js")["sha256"], "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824");
-        assert_eq!(by_path(&v, "empty.js")["sha256"], "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+        assert_eq!(
+            by_path(&v, "a.js")["sha256"],
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
+        assert_eq!(
+            by_path(&v, "empty.js")["sha256"],
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
         let expect = Sha256::digest("xin chào".as_bytes());
         let hex: String = expect.iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(by_path(&v, "dir/tệp.md")["sha256"], hex.as_str());
@@ -160,10 +203,33 @@ mod tests {
     #[test]
     fn too_large_missing_not_file_and_invalid_paths_have_reasons() {
         let d = tmpdir("reasons");
-        fs::File::create(d.join("big.js")).unwrap().write_all(&[b'x'; 100]).unwrap();
+        fs::File::create(d.join("big.js"))
+            .unwrap()
+            .write_all(&[b'x'; 100])
+            .unwrap();
         fs::create_dir_all(d.join("sub")).unwrap();
-        let v = hash(&req(&d, &["big.js", "nope.js", "sub", "../x", "/etc/passwd", "a/../b", ""], 50));
-        for (p, reason) in [("big.js", "too-large"), ("nope.js", "missing"), ("sub", "not-file"), ("../x", "invalid-path"), ("/etc/passwd", "invalid-path"), ("a/../b", "invalid-path"), ("", "invalid-path")] {
+        let v = hash(&req(
+            &d,
+            &[
+                "big.js",
+                "nope.js",
+                "sub",
+                "../x",
+                "/etc/passwd",
+                "a/../b",
+                "",
+            ],
+            50,
+        ));
+        for (p, reason) in [
+            ("big.js", "too-large"),
+            ("nope.js", "missing"),
+            ("sub", "not-file"),
+            ("../x", "invalid-path"),
+            ("/etc/passwd", "invalid-path"),
+            ("a/../b", "invalid-path"),
+            ("", "invalid-path"),
+        ] {
             let f = by_path(&v, p);
             assert!(f["sha256"].is_null(), "{p}");
             assert_eq!(f["reason"], reason, "{p}");
@@ -176,8 +242,14 @@ mod tests {
     fn symlink_escaping_root_is_not_read_but_inner_symlink_is() {
         let d = tmpdir("link");
         let outside = tmpdir("link-out");
-        fs::File::create(outside.join("secret.js")).unwrap().write_all(b"secret").unwrap();
-        fs::File::create(d.join("real.js")).unwrap().write_all(b"hello").unwrap();
+        fs::File::create(outside.join("secret.js"))
+            .unwrap()
+            .write_all(b"secret")
+            .unwrap();
+        fs::File::create(d.join("real.js"))
+            .unwrap()
+            .write_all(b"hello")
+            .unwrap();
         std::os::unix::fs::symlink(outside.join("secret.js"), d.join("esc.js")).unwrap();
         std::os::unix::fs::symlink(d.join("real.js"), d.join("inner.js")).unwrap();
         std::os::unix::fs::symlink(d.join("gone.js"), d.join("dangling.js")).unwrap();
@@ -194,8 +266,16 @@ mod tests {
         let v = hash(&req(&d.join("nope"), &["a.js"], 10));
         assert_eq!(v["error"]["code"], "root-unavailable");
         let many: Vec<String> = (0..=MAX_FILES).map(|i| format!("f{i}.js")).collect();
-        let r = HashRequest { root: d.to_string_lossy().into(), files: many, max_bytes: 10, threads: None };
+        let r = HashRequest {
+            root: d.to_string_lossy().into(),
+            files: many,
+            max_bytes: 10,
+            threads: None,
+        };
         assert_eq!(hash(&r)["error"]["code"], "bad-request");
-        assert_eq!(hash(&req(&d, &[], 10))["files"].as_array().unwrap().len(), 0);
+        assert_eq!(
+            hash(&req(&d, &[], 10))["files"].as_array().unwrap().len(),
+            0
+        );
     }
 }

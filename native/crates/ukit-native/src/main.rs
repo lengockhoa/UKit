@@ -16,7 +16,10 @@ fn main() {
             ukit_core::handle_request(&raw)
         }
     };
-    let ok = response.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    let ok = response
+        .get("ok")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let mut out = std::io::stdout().lock();
     let _ = serde_json::to_writer(&mut out, &response);
     let _ = out.write_all(b"\n");

@@ -58,7 +58,9 @@ struct Budget {
 
 impl Budget {
     fn remaining(&self) -> Option<Duration> {
-        self.deadline.checked_sub(self.started.elapsed()).filter(|d| !d.is_zero())
+        self.deadline
+            .checked_sub(self.started.elapsed())
+            .filter(|d| !d.is_zero())
     }
     fn expired(&self) -> bool {
         self.remaining().is_none()
@@ -74,7 +76,9 @@ impl Policy {
     fn wants_file(&self, rel: &str) -> bool {
         let name = rel.rsplit('/').next().unwrap_or(rel);
         match name.rfind('.') {
-            Some(i) if i > 0 || name.len() > 1 => self.extensions.contains(&name[i..].to_ascii_lowercase()),
+            Some(i) if i > 0 || name.len() > 1 => {
+                self.extensions.contains(&name[i..].to_ascii_lowercase())
+            }
             _ => false,
         }
     }
@@ -89,19 +93,30 @@ struct Entry {
 }
 
 pub fn discover(req: &DiscoverRequest) -> Value {
-    let budget = Budget { started: Instant::now(), deadline: Duration::from_millis(req.deadline_ms.max(1)) };
+    let budget = Budget {
+        started: Instant::now(),
+        deadline: Duration::from_millis(req.deadline_ms.max(1)),
+    };
     let root = PathBuf::from(&req.root);
     let root_real = match fs::canonicalize(&root) {
         Ok(p) => p,
         Err(e) => return error("root-unavailable", format!("{}: {e}", req.root)),
     };
     let policy = Policy {
-        extensions: req.extensions.iter().map(|e| e.to_ascii_lowercase()).collect(),
+        extensions: req
+            .extensions
+            .iter()
+            .map(|e| e.to_ascii_lowercase())
+            .collect(),
         excluded: req.excluded_dirs.iter().cloned().collect(),
     };
 
     let mut source = "git";
-    let candidates = if req.no_git { None } else { git_candidates(&root, &policy, &budget) };
+    let candidates = if req.no_git {
+        None
+    } else {
+        git_candidates(&root, &policy, &budget)
+    };
     let listed = match candidates {
         Some(list) => list,
         None => {
@@ -119,9 +134,21 @@ pub fn discover(req: &DiscoverRequest) -> Value {
 
     let threads = req
         .threads
-        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4))
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+        })
         .clamp(1, 16);
-    let entries = match stat_and_hash(&root, &root_real, listed, req.hash, req.max_hash_bytes, threads, &budget) {
+    let entries = match stat_and_hash(
+        &root,
+        &root_real,
+        listed,
+        req.hash,
+        req.max_hash_bytes,
+        threads,
+        &budget,
+    ) {
         Some(e) => e,
         None => return timeout_error("stat-hash", &budget),
     };
@@ -161,7 +188,13 @@ fn round1(v: f64) -> f64 {
 }
 
 fn timeout_error(phase: &str, budget: &Budget) -> Value {
-    let mut v = error("timeout", format!("discovery deadline {}ms exceeded in {phase}", budget.deadline.as_millis()));
+    let mut v = error(
+        "timeout",
+        format!(
+            "discovery deadline {}ms exceeded in {phase}",
+            budget.deadline.as_millis()
+        ),
+    );
     v["error"]["phase"] = json!(phase);
     v
 }
@@ -171,14 +204,24 @@ fn timeout_error(phase: &str, budget: &Budget) -> Value {
 /// contract as the JS `collectGitTrackedFiles`.
 fn git_candidates(root: &Path, policy: &Policy, budget: &Budget) -> Option<Vec<String>> {
     let tracked = run_git(root, &["ls-files", "-z"], budget)?;
-    let untracked = run_git(root, &["ls-files", "-z", "--others", "--exclude-standard"], budget).unwrap_or_default();
+    let untracked = run_git(
+        root,
+        &["ls-files", "-z", "--others", "--exclude-standard"],
+        budget,
+    )
+    .unwrap_or_default();
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    for raw in tracked.split(|b| *b == 0).chain(untracked.split(|b| *b == 0)) {
+    for raw in tracked
+        .split(|b| *b == 0)
+        .chain(untracked.split(|b| *b == 0))
+    {
         if raw.is_empty() {
             continue;
         }
-        let Ok(rel) = std::str::from_utf8(raw) else { continue };
+        let Ok(rel) = std::str::from_utf8(raw) else {
+            continue;
+        };
         if !seen.insert(rel.to_string()) {
             continue;
         }
@@ -243,7 +286,12 @@ fn should_skip_dir(policy: &Policy, name: &str) -> bool {
 /// Contained walk used when git is unavailable. Symlinked directories are
 /// followed only when their real path stays inside the root; each real
 /// directory is visited once (cycle-safe).
-fn walk_candidates(root: &Path, root_real: &Path, policy: &Policy, budget: &Budget) -> Result<Vec<String>, &'static str> {
+fn walk_candidates(
+    root: &Path,
+    root_real: &Path,
+    policy: &Policy,
+    budget: &Budget,
+) -> Result<Vec<String>, &'static str> {
     let mut out = Vec::new();
     let mut visited: HashSet<PathBuf> = HashSet::new();
     let mut stack: Vec<(PathBuf, String)> = vec![(root.to_path_buf(), String::new())];
@@ -251,17 +299,27 @@ fn walk_candidates(root: &Path, root_real: &Path, policy: &Policy, budget: &Budg
         if budget.expired() {
             return Err("walk");
         }
-        let Ok(real) = fs::canonicalize(&dir) else { continue };
+        let Ok(real) = fs::canonicalize(&dir) else {
+            continue;
+        };
         if real != root_real && !is_contained(root_real, &real) {
             continue;
         }
         if !visited.insert(real) {
             continue;
         }
-        let Ok(read) = fs::read_dir(&dir) else { continue };
+        let Ok(read) = fs::read_dir(&dir) else {
+            continue;
+        };
         for item in read.flatten() {
-            let Ok(name) = item.file_name().into_string() else { continue };
-            let rel = if rel_dir.is_empty() { name.clone() } else { format!("{rel_dir}/{name}") };
+            let Ok(name) = item.file_name().into_string() else {
+                continue;
+            };
+            let rel = if rel_dir.is_empty() {
+                name.clone()
+            } else {
+                format!("{rel_dir}/{name}")
+            };
             let Ok(ft) = item.file_type() else { continue };
             if ft.is_dir() {
                 if !should_skip_dir(policy, &name) {
@@ -327,10 +385,23 @@ fn stat_and_hash(
     if timed_out.load(Ordering::Relaxed) {
         return None;
     }
-    Some(results.into_inner().unwrap().into_iter().flatten().collect())
+    Some(
+        results
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .flatten()
+            .collect(),
+    )
 }
 
-fn stat_one(root: &Path, root_real: &Path, rel: &str, hash: bool, max_hash_bytes: u64) -> Option<Entry> {
+fn stat_one(
+    root: &Path,
+    root_real: &Path,
+    rel: &str,
+    hash: bool,
+    max_hash_bytes: u64,
+) -> Option<Entry> {
     let abs = root.join(rel);
     let meta = fs::metadata(&abs).ok()?; // follows symlinks, like fs.stat
     if !meta.is_file() {
@@ -347,8 +418,17 @@ fn stat_one(root: &Path, root_real: &Path, rel: &str, hash: bool, max_hash_bytes
         .map(|d| d.as_millis() as i64)
         .unwrap_or(-1);
     let size = meta.len();
-    let sha256 = if hash && size <= max_hash_bytes { hash_file(&abs) } else { None };
-    Some(Entry { rel: rel.to_string(), mtime_ms, size, sha256 })
+    let sha256 = if hash && size <= max_hash_bytes {
+        hash_file(&abs)
+    } else {
+        None
+    };
+    Some(Entry {
+        rel: rel.to_string(),
+        mtime_ms,
+        size,
+        sha256,
+    })
 }
 
 pub(crate) fn hash_file(path: &Path) -> Option<String> {
@@ -381,7 +461,11 @@ mod tests {
     use std::io::Write;
 
     fn tmpdir(tag: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("ukit-core-{tag}-{}-{}", std::process::id(), Instant::now().elapsed().as_nanos()));
+        let p = std::env::temp_dir().join(format!(
+            "ukit-core-{tag}-{}-{}",
+            std::process::id(),
+            Instant::now().elapsed().as_nanos()
+        ));
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p
@@ -389,7 +473,10 @@ mod tests {
 
     fn write(p: &Path, s: &str) {
         fs::create_dir_all(p.parent().unwrap()).unwrap();
-        fs::File::create(p).unwrap().write_all(s.as_bytes()).unwrap();
+        fs::File::create(p)
+            .unwrap()
+            .write_all(s.as_bytes())
+            .unwrap();
     }
 
     fn req(root: &Path) -> DiscoverRequest {
@@ -406,7 +493,12 @@ mod tests {
     }
 
     fn paths(v: &Value) -> Vec<String> {
-        let mut p: Vec<String> = v["files"].as_array().unwrap().iter().map(|f| f["path"].as_str().unwrap().to_string()).collect();
+        let mut p: Vec<String> = v["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["path"].as_str().unwrap().to_string())
+            .collect();
         p.sort();
         p
     }
@@ -433,7 +525,10 @@ mod tests {
         let v = discover(&req(&d));
         let files = v["files"].as_array().unwrap();
         let a = files.iter().find(|f| f["path"] == "a.js").unwrap();
-        assert_eq!(a["sha256"], "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            a["sha256"],
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         let big = files.iter().find(|f| f["path"] == "big.js").unwrap();
         assert!(big["sha256"].is_null());
         assert_eq!(v["stats"]["hashSkipped"], 1);
@@ -448,7 +543,12 @@ mod tests {
         let before = discover(&req(&d))["files"][0]["sha256"].clone();
         let mtime = fs::metadata(&f).unwrap().modified().unwrap();
         write(&f, "bbbb");
-        fs::File::options().write(true).open(&f).unwrap().set_modified(mtime).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&f)
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
         let after = discover(&req(&d));
         assert_eq!(after["files"][0]["size"], 4);
         assert_ne!(after["files"][0]["sha256"], before);
@@ -473,7 +573,12 @@ mod tests {
     #[test]
     fn git_listing_includes_untracked_and_skips_ignored() {
         let d = tmpdir("git");
-        let ok = Command::new("git").args(["init", "-q"]).current_dir(&d).status().map(|s| s.success()).unwrap_or(false);
+        let ok = Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&d)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
         if !ok {
             return; // git unavailable on this runner: the walk tests cover discovery
         }
@@ -494,9 +599,21 @@ mod tests {
     fn expired_deadline_is_typed_timeout_not_partial_success() {
         let d = tmpdir("deadline");
         write(&d.join("a.js"), "a");
-        let budget = Budget { started: Instant::now() - Duration::from_millis(5), deadline: Duration::from_millis(1) };
+        let budget = Budget {
+            started: Instant::now() - Duration::from_millis(5),
+            deadline: Duration::from_millis(1),
+        };
         assert!(budget.expired());
-        assert!(walk_candidates(&d, &fs::canonicalize(&d).unwrap(), &Policy { extensions: HashSet::new(), excluded: HashSet::new() }, &budget).is_err());
+        assert!(walk_candidates(
+            &d,
+            &fs::canonicalize(&d).unwrap(),
+            &Policy {
+                extensions: HashSet::new(),
+                excluded: HashSet::new()
+            },
+            &budget
+        )
+        .is_err());
         fs::remove_dir_all(&d).unwrap();
     }
 

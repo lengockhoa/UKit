@@ -38,8 +38,14 @@ fn default_max_bytes() -> u64 {
 fn is_js_space(c: char) -> bool {
     matches!(
         c,
-        '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}'
-            | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}'
+        '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200A}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202F}'
+                | '\u{205F}'
+                | '\u{3000}'
+                | '\u{FEFF}'
     )
 }
 
@@ -47,7 +53,9 @@ fn is_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-const KEYWORDS: &[&str] = &["return", "throw", "case", "delete", "typeof", "void", "new", "in", "of", "yield", "await"];
+const KEYWORDS: &[&str] = &[
+    "return", "throw", "case", "delete", "typeof", "void", "new", "in", "of", "yield", "await",
+];
 
 /// JS `isRegexLiteralStart(prefix)`: empty, ends with an operator/opener, or
 /// ends with a keyword that has no word character before it.
@@ -60,7 +68,9 @@ fn is_regex_literal_start(prefix: &str) -> bool {
         return true;
     }
     KEYWORDS.iter().any(|k| {
-        trimmed.strip_suffix(k).is_some_and(|before| before.chars().next_back().map_or(true, |c| !is_word(c)))
+        trimmed
+            .strip_suffix(k)
+            .is_some_and(|before| before.chars().next_back().map_or(true, |c| !is_word(c)))
     })
 }
 
@@ -106,7 +116,10 @@ pub fn strip_comments(content: &str) -> String {
             _ => {}
         }
         result.push(ch);
-        if matches!(state, State::Single | State::Double | State::Template | State::Regex) {
+        if matches!(
+            state,
+            State::Single | State::Double | State::Template | State::Regex
+        ) {
             if escaped {
                 escaped = false;
             } else if ch == '\\' {
@@ -179,16 +192,27 @@ fn strip_one(root: &Path, root_real: &Path, rel: &str, max_bytes: u64) -> Value 
 
 pub fn strip(req: &StripRequest) -> Value {
     if req.files.len() > MAX_FILES {
-        return error("bad-request", format!("too many files: {} > {MAX_FILES}", req.files.len()));
+        return error(
+            "bad-request",
+            format!("too many files: {} > {MAX_FILES}", req.files.len()),
+        );
     }
     let root = Path::new(&req.root);
     let Ok(root_real) = fs::canonicalize(root) else {
-        return error("root-unavailable", format!("cannot resolve root: {}", req.root));
+        return error(
+            "root-unavailable",
+            format!("cannot resolve root: {}", req.root),
+        );
     };
     let max_bytes = req.max_bytes.min(MAX_BYTES_CEILING);
     let threads = req
         .threads
-        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8))
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+                .min(8)
+        })
         .clamp(1, 16)
         .min(req.files.len().max(1));
     let next = AtomicUsize::new(0);
@@ -215,8 +239,14 @@ mod tests {
     #[test]
     fn strips_comments_but_keeps_literals() {
         assert_eq!(strip_comments("a // x\nb /* y */ c"), "a \nb  c");
-        assert_eq!(strip_comments("'// no' \"/* no */\" `// no ${x /* c */}`"), "'// no' \"/* no */\" `// no ${x /* c */}`");
-        assert_eq!(strip_comments("x = /\\/\\/[/]/g; // c\n"), "x = /\\/\\/[/]/g; \n");
+        assert_eq!(
+            strip_comments("'// no' \"/* no */\" `// no ${x /* c */}`"),
+            "'// no' \"/* no */\" `// no ${x /* c */}`"
+        );
+        assert_eq!(
+            strip_comments("x = /\\/\\/[/]/g; // c\n"),
+            "x = /\\/\\/[/]/g; \n"
+        );
         assert_eq!(strip_comments("a / b // c"), "a / b ");
     }
 

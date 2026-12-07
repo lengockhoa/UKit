@@ -23,7 +23,7 @@ export const INDEX_ARTIFACTS = {
 // function-expression consts, class 'method' rows and TS interface/enum/type ('type') rows.
 // v12: file records and the source fingerprint carry a content sha256, so an
 // edit that keeps size and mtime is no longer served from a stale index.
-export const INDEX_SCHEMA_VERSION = 12;
+export const INDEX_SCHEMA_VERSION = 13;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;

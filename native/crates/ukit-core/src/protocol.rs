@@ -31,7 +31,12 @@ pub fn handshake() -> Value {
 }
 
 fn target_triple() -> String {
-    format!("{}-{}-{}", std::env::consts::ARCH, std::env::consts::OS, target_env())
+    format!(
+        "{}-{}-{}",
+        std::env::consts::ARCH,
+        std::env::consts::OS,
+        target_env()
+    )
 }
 
 fn target_env() -> &'static str {
@@ -59,7 +64,10 @@ pub fn handle_request(raw: &[u8]) -> Value {
     };
     if let Some(p) = envelope.protocol {
         if p != PROTOCOL_VERSION {
-            return error("protocol-mismatch", format!("request protocol {p}, native {PROTOCOL_VERSION}"));
+            return error(
+                "protocol-mismatch",
+                format!("request protocol {p}, native {PROTOCOL_VERSION}"),
+            );
         }
     }
     match envelope.op.as_str() {
