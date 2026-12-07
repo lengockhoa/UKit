@@ -38,7 +38,20 @@ function hookExec(script, options) {
   return execFileSync(launch.command || 'bash', launch.args, options);
 }
 
-function runHook(payload, { projectRoot } = {}) {
+// 0x80000004 (STATUS_SINGLE_STEP) is an abnormal termination of the x64-emulated Git Bash on
+// Windows-on-ARM runners (seen once in CI run 47720238862 at 687ms, 66 sibling spawns fine). It
+// is a spawn-level crash, never a verdict (hook verdicts are 0/2), so retry only that signature.
+const WIN_EMULATION_CRASH = 0x80000004;
+
+function runHook(payload, opts = {}) {
+  let result = runHookOnce(payload, opts);
+  for (let i = 0; i < 2 && process.platform === 'win32' && result.status === WIN_EMULATION_CRASH; i += 1) {
+    result = runHookOnce(payload, opts);
+  }
+  return result;
+}
+
+function runHookOnce(payload, { projectRoot } = {}) {
   const input = JSON.stringify(payload);
   const env = { ...process.env };
   if (projectRoot) env.CLAUDE_PROJECT_DIR = projectRoot;
