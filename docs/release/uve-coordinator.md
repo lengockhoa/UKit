@@ -22,3 +22,23 @@ Measured (darwin/arm64, 10 cpus, one run): uncontrolled wall 497/474/506 ms; coo
 - `peakFreeMemDrop` uses `os.freemem` sampling on macOS, which is noisy and reported 0 for several uncontrolled runs; do not read it as evidence. Single runs, no statistics, machine was shared.
 - Linux cgroup and Windows paths are unit-tested with injected readers/fixtures only: execution UNVERIFIED on those OSes.
 - Cooperative: only processes that call the coordinator are limited.
+
+## Contention experiment (real vitest workloads)
+`node scripts/uve/bench-coordinator.mjs --contention --reps 3 --cases 6000` -> `docs/release/evidence/uve-coordinator-contention.json` (raw per-run numbers + machine info). N = 2/3/4 independent projects, each a 6000-case synthetic project (generator from `scripts/bench/uve-scale.mjs`), `vitest run` with default workers, all started at once. Uncontrolled = all run immediately; coordinated = each project admitted through `acquireSlot` (cap 2 = `maxSlots()` on this 10-core / 24 GB Apple M4, darwin 24.2, node 22.22.1). 3 repetitions per cell (order alternated per rep, one warm-up run discarded), median [min-max]. Samples every 250 ms. "free min" = minimum `readMemory().availableMb`; "RSS sum" = peak summed RSS of all descendants of the project runners.
+
+| N | mode | makespan s | p50 completion s | p95 completion s | free-mem min MB | peak RSS sum MB | fail/timeout |
+|---|------|-----------|------------------|------------------|-----------------|-----------------|--------------|
+| 2 | uncontrolled | 18.6 [17.7-18.8] | 18.6 | 18.6 [17.7-18.8] | 10187 [min 9112] | 1931 (max 1944) | 0/0 |
+| 2 | coordinated | 20.2 [17.3-22.2] | 11.5 | 20.2 [17.3-22.2] | 9530 [min 8103] | 1024 (max 1974) | 0/0 |
+| 3 | uncontrolled | 26.7 [26.1-29.4] | 26.6 | 26.7 [26.1-29.4] | 9892 [min 8427] | 2869 (max 2894) | 0/0 |
+| 3 | coordinated | 26.7 [26.4-30.4] | 18.0 | 26.7 [26.4-30.4] | 10118 [min 9598] | 1986 (max 2005) | 0/0 |
+| 4 | uncontrolled | 35.8 [35.3-36.9] | 35.6 | 35.8 [35.3-36.9] | 9422 [min 8189] | 3825 (max 3835) | 0/0 |
+| 4 | coordinated | 35.8 [35.7-48.9] | 18.3 | 35.8 [35.7-48.9] | 9912 [min 8102] | 2031 (max 2034) | 0/0 |
+
+### Conclusion (honest)
+- **Makespan: preserved at N=3/4 (medians within 0.2%), about 8% worse at N=2 (median), with a wider spread (max 22 s vs 18.8 s; one N=4 run 48.9 s, likely shared-machine noise, not reproduced in the other 2 reps).** Workloads are CPU bound, so serialising to 2 slots cannot raise total throughput on a 10-core machine; the polling admission (100 ms) adds a small cost.
+- **Per-project completion: improved.** Median p50 drops 38% (N=2), 32% (N=3), 49% (N=4) because half the projects finish early instead of all finishing last.
+- **Peak RSS sum: reduced** about 30% at N=3 and 47% at N=4 (bounded by the slot cap).
+- **Stability: no failures or timeouts in either mode, and memory pressure stayed `normal` throughout (min free about 8 GB of 24).** The contention here never approached exhaustion, so the claim "coordinator prevents OOM/thrash" is still NOT demonstrated; only the bounded-RSS mechanism is. The free-memory minima are not clearly different between modes (noise from other processes).
+- No tuning applied; no product code changed. A possible tuning (not implemented, not measured): smaller poll interval / event-based wakeup to trim the N=2 overhead.
+- Limits: macOS only, one machine, 3 reps, shared dev machine; Linux cgroup and Windows paths remain unverified; an exhaustion scenario (workload larger than RAM) was not run.
