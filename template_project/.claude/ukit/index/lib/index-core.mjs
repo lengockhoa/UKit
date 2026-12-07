@@ -5,6 +5,7 @@ import { createReadStream } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
+import { extractPolyglotImports, resolvePolyglotImports } from './polyglot-imports.mjs';
 import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticCacheSignature } from './semantic-lane.mjs';
 // native.mjs is optional like edit-graph.mjs: a partial install without it must
 // keep the JS discovery path instead of losing the whole index core.
@@ -483,7 +484,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 
   const codeFiles = fileRecords.filter((f) => CODE_EXTENSIONS.has(f.ext));
   const symbols = [];
-  const imports = [];
+  let imports = [];
   const calls = [];
   const reusableCodeFiles = [];
   let filesToParse = [];
@@ -548,6 +549,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
         imports: [
           ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
           ...extractSupplementalImports(filePath, content),
+          ...extractPolyglotImports(filePath, content),
         ],
         calls: extractFunctionCalls(filePath, scriptContent),
       };
@@ -602,6 +604,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   const archetypes = canReuseArchetypes
     ? previousArchetypesArtifact.items
     : classifyArchetypes(fileRecords, symbols);
+  imports = resolvePolyglotImports(imports, new Set(codeFiles.map((f) => f.filePath)), { rootDir: absoluteRoot });
   const needsAliasContext = importsNeedAliasContext(imports);
   const canReuseGraphArtifactsCandidate = canReusePrevious
     && filesToParse.length === 0
@@ -1140,7 +1143,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   );
   const parsedArtifactsChanged = parsedFiles.length > 0 || codeIdentitiesChanged;
   const symbols = [];
-  const imports = [];
+  let imports = [];
   const calls = [];
   let reusedCodeFileCount = 0;
 
@@ -1170,6 +1173,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
           imports: [
             ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
             ...extractSupplementalImports(filePath, content),
+            ...extractPolyglotImports(filePath, content),
           ],
           calls: extractFunctionCalls(filePath, scriptContent),
         };
@@ -1216,6 +1220,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     && archetypesArtifact.items.every((item) => currentCodePaths.has(item?.filePath));
   const archetypeItems = canReuseArchetypes ? archetypesArtifact.items : archetypes;
 
+  imports = resolvePolyglotImports(imports, new Set(codeFiles.map((f) => f.filePath)), { rootDir: absoluteRoot });
   const needsAliasContext = importsNeedAliasContext(imports);
   const importAliasState = needsAliasContext
     ? await loadImportAliasContextState({ rootDir: absoluteRoot })
