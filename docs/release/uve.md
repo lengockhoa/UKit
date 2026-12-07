@@ -49,26 +49,28 @@ spawn to exit. RSS: JS = recovery process; native = peak of the `ukit-native` ch
 
 | scenario | JS twin | native |
 |---|---|---|
-| (a) SIGKILL 6 writer process groups mid-update, then recover | 202 ms, 81.5 MB, consistent, warm (not cold) | 141 ms, 20 MB, consistent, warm |
-| (e) dead-owner lock left behind | 204 ms (reclaimed at once) | 10.01 s (native not yet ported, timeout) |
-| (b) delete whole `cache/` then rebuild | 199 ms (warm read 190 ms), generation back to 1 | 133 ms (warm 129 ms), generation 1 |
-| (c) corrupt checkpoint: truncated / garbage pointer, segment bit flip, segment deleted | all 4 detected (`checkpoint-corrupt`, `segment-digest-mismatch`, `segment-missing`), full rebuild 189-234 ms | all 4 detected, 120-152 ms, 18-19 MB |
-| (d) 6 recoverers + 6 mutating writers racing from a corrupt pointer | 1426 ms wall, 6 superseded / 0 committed, generation 3, consistent | 1217 ms, 5 superseded / 1 committed, generation 4, consistent |
+| (a) SIGKILL 6 writer process groups mid-update, then recover | 206 ms, 83 MB, consistent, warm (not cold) | 131 ms, 21.5 MB, consistent, warm |
+| (e) dead-owner lock left behind | 181 ms (reclaimed at once) | 145 ms (reclaimed at once) |
+| (b) delete whole `cache/` then rebuild | 202 ms, generation back to 1 | 134 ms, generation 1 |
+| (c) corrupt checkpoint: truncated / garbage pointer, segment bit flip, segment deleted | all 4 detected (`checkpoint-corrupt`, `segment-digest-mismatch`, `segment-missing`), full rebuild 180-194 ms | all 4 detected, 103-132 ms |
+| (d) 6 recoverers + 6 mutating writers racing from a corrupt pointer | 1701 ms wall, 5 superseded / 1 committed, consistent | 1410 ms, 5 superseded / 1 committed, consistent |
 
 "Consistent" = `checkState`: pointer parses, generation >= 1, segment digest matches, every entry hash equals the file on disk (in (d): one of the values a
 writer could have written), no pass/fail fields in the segment, no stray lock/tmp. Cold rebuild is not slower than a warm read (see kernel decision doc).
 Recovery never produced a `provenUnaffected` entry or test results (`evidence = {testResults:null, source:'graph-state-only'}`) in any run.
 
 Stale owner lock (req 667). Before the fix, a SIGKILLed owner's `checkpoint-<id>.lock` made recovery wait for the 10 s age timeout
-(measured 10.35 s, 7 attempts, native, 300 files: `recovery-stale-lock-native-2026-12-07.json`, kept as the "before" artifact). The lock now records
-`{pid, host, token, at}` (token = linux boot id + `/proc` starttime, darwin `ps -o lstart`; none on win32). The JS twin reclaims at once when the owner is
-provably dead: same host and `process.kill(pid,0)` gives ESRCH, or the pid is alive but its start token differs (pid reuse). Unknown / alive / other host /
-legacy lock without host => the 10 s age timeout stays as fallback. Scenario (e) (`dead-owner-lock-reclaim`, dead pid, 5000 files, same raw artifact):
-**JS twin 204 ms (1 attempt), native 10.01 s (6 attempts)**. The native Rust kernel (`native/crates/ukit-core/src/impact.rs`, `OwnerLock::acquire`) owns its own
-lock path and has NOT been changed: no Rust toolchain (`cargo`/`rustc`) is available on this host, and the shipped prebuilds cannot be rebuilt. Until it is ported
-(same record fields + `kill(pid,0)` ESRCH + token check), native recovery after a kill that leaves a lock still costs up to ~10 s. Locks written by the native
-kernel (no host/token) are still read correctly by the JS twin and fall back to the timeout. The leftover lock is timing-dependent: in the 5000-file kill run none was
-left. An orphan `.tmp` is not cleaned by recovery (harmless, unreferenced). `recovery-small-2026-12-07.json` is the 300-file run.
+(measured 10.35 s, 7 attempts, native, 300 files: `recovery-stale-lock-native-2026-12-07.json`, kept as the "before" artifact; the interim JS-only run
+also measured native at 10.01 s). The lock now records `{pid, host, token, at}` in both engines, readable by each other (token = linux boot id + `/proc`
+starttime, unix other `ps -o lstart`; no token / no probe on win32). A lock is reclaimed at once only when its owner is provably gone: same host and
+`kill(pid,0)` gives ESRCH, or the pid is alive but its start token differs (pid reuse). Unknown / alive / other host / legacy lock without host / win32 => the
+10 s age timeout stays as fallback. Native (`OwnerLock::acquire` in `native/crates/ukit-core/src/impact.rs`) probes via `extern "C" kill/gethostname`
+(libc was not a direct dependency; no new crate added) and has 5 Rust unit tests (`impact::tests::lock_owner`); full `cargo test --locked` passes (33 tests).
+Scenario (e) (`dead-owner-lock-reclaim`, dead pid, 5000 files, same raw artifact): **JS twin 181 ms, native 145 ms, 1 attempt each** (native was 10.01 s before the port).
+The darwin-arm64 prebuild was rebuilt with `build-all-local.mjs --only darwin-arm64` + `collect-prebuilds.mjs --from` (manifest digest and SHA256SUMS rewritten by that script,
+`--verify` clean). The other 7 prebuilds were NOT rebuilt and still contain the old lock code (darwin-x64 needs an x64 macOS/Apple SDK; linux/win targets
+need zigbuild/xwin runs not performed here), so on those platforms native keeps the 10 s fallback until `build-all-local` runs for them. The leftover lock is timing-dependent:
+in the 5000-file kill run none was left. An orphan `.tmp` is not cleaned by recovery (harmless, unreferenced). `recovery-small-2026-12-07.json` is the 300-file run.
 
 **What "full system restart" is here: simulated.** SIGKILL of every writer process group (no flush/atexit) followed by a brand-new recovery process.
 The OS file cache was NOT dropped on this host (`sudo -n purge` needs a password; recorded as `fsCache.dropped=false`), so recovery numbers are warm-page-cache.

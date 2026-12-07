@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T08:23:38.307Z",
+  "generatedAt": "2026-12-07T08:27:35.507Z",
   "host": {
     "platform": "darwin",
     "arch": "arm64",
@@ -14,7 +14,7 @@
         "scenario": "kill-all-then-recover",
         "filesCount": 5000,
         "writers": 6,
-        "killMs": 5.4,
+        "killMs": 5,
         "leftoverBeforeRecovery": [],
         "fsCache": {
           "dropped": false,
@@ -25,10 +25,10 @@
           "problems": []
         },
         "recovery": {
-          "wallMs": 201.707958,
+          "wallMs": 205.687583,
           "attempts": 1,
-          "maxRssMB": 81.5,
-          "cpuMs": 242.8,
+          "maxRssMB": 83,
+          "cpuMs": 270.9,
           "cold": false,
           "commit": "committed",
           "reasons": []
@@ -43,11 +43,11 @@
         "scenario": "delete-cache-then-rebuild",
         "filesCount": 5000,
         "segmentsDeleted": 1,
-        "warmWallMs": 211.359458,
+        "warmWallMs": 198.839083,
         "recovery": {
-          "wallMs": 210.972709,
-          "maxRssMB": 70.8,
-          "cpuMs": 265.3,
+          "wallMs": 202.452459,
+          "maxRssMB": 73.3,
+          "cpuMs": 259.4,
           "cold": true,
           "commit": "committed",
           "generation": 1
@@ -64,8 +64,8 @@
             "corruption": "pointer-truncated",
             "detected": true,
             "reason": "cold-reason:checkpoint-corrupt",
-            "wallMs": 171.839625,
-            "maxRssMB": 71.8,
+            "wallMs": 180.479167,
+            "maxRssMB": 72.9,
             "commit": "committed",
             "provenUnaffected": 0,
             "rebuiltConsistent": true,
@@ -76,7 +76,7 @@
             "corruption": "pointer-garbage",
             "detected": true,
             "reason": "cold-reason:checkpoint-corrupt",
-            "wallMs": 170.473417,
+            "wallMs": 188.722458,
             "maxRssMB": 72.5,
             "commit": "committed",
             "provenUnaffected": 0,
@@ -88,8 +88,8 @@
             "corruption": "segment-bitflip",
             "detected": true,
             "reason": "cold-reason:segment-digest-mismatch",
-            "wallMs": 180.201167,
-            "maxRssMB": 72.7,
+            "wallMs": 193.775042,
+            "maxRssMB": 74.6,
             "commit": "committed",
             "provenUnaffected": 0,
             "rebuiltConsistent": true,
@@ -100,8 +100,8 @@
             "corruption": "segment-deleted",
             "detected": true,
             "reason": "cold-reason:segment-missing",
-            "wallMs": 175.21875,
-            "maxRssMB": 71.1,
+            "wallMs": 182.57225,
+            "maxRssMB": 74.8,
             "commit": "committed",
             "provenUnaffected": 0,
             "rebuiltConsistent": true,
@@ -115,20 +115,20 @@
         "filesCount": 5000,
         "recoverers": 6,
         "mutators": 6,
-        "wallMs": 1474.5,
+        "wallMs": 1700.5,
         "commitCounts": {
           "superseded": 5,
           "committed": 1
         },
         "maxRssMBPerProc": 75.1,
-        "sumCpuMs": 2880.2,
+        "sumCpuMs": 2675.6,
         "generationAfter": 3,
         "transactionallyConsistent": true,
         "problems": [],
         "strayAfter": [],
         "postRaceWarmRead": {
           "cold": false,
-          "wallMs": 161.351459
+          "wallMs": 172.198417
         },
         "evidenceHonest": true
       },
@@ -136,10 +136,10 @@
         "scenario": "dead-owner-lock-reclaim",
         "filesCount": 5000,
         "recovery": {
-          "wallMs": 203.75,
+          "wallMs": 181.090541,
           "attempts": 1,
           "commit": "committed",
-          "maxRssMB": 80.7
+          "maxRssMB": 79.2
         },
         "consistent": true,
         "problems": [],
@@ -151,8 +151,10 @@
         "scenario": "kill-all-then-recover",
         "filesCount": 5000,
         "writers": 6,
-        "killMs": 3.5,
-        "leftoverBeforeRecovery": [],
+        "killMs": 4.3,
+        "leftoverBeforeRecovery": [
+          "checkpoint-bench.lock"
+        ],
         "fsCache": {
           "dropped": false,
           "reason": "purge needs password/root"
@@ -162,17 +164,17 @@
           "problems": []
         },
         "recovery": {
-          "wallMs": 140.682166,
+          "wallMs": 130.992833,
           "attempts": 1,
-          "maxRssMB": 20,
-          "cpuMs": 22.8,
+          "maxRssMB": 21.5,
+          "cpuMs": 25.3,
           "cold": false,
           "commit": "committed",
           "reasons": []
         },
         "consistent": true,
         "problems": [],
-        "generation": 3,
+        "generation": 4,
         "strayAfter": [],
         "evidenceHonest": true
       },
@@ -180,10 +182,10 @@
         "scenario": "delete-cache-then-rebuild",
         "filesCount": 5000,
         "segmentsDeleted": 1,
-        "warmWallMs": 124.01875,
+        "warmWallMs": 120.308125,
         "recovery": {
-          "wallMs": 154.841333,
-          "maxRssMB": 19.2,
+          "wallMs": 134.39975,
+          "maxRssMB": 18.7,
           "cpuMs": 24.1,
           "cold": true,
           "commit": "committed",
@@ -201,8 +203,8 @@
             "corruption": "pointer-truncated",
             "detected": true,
             "reason": "cold-reason:checkpoint-corrupt",
-            "wallMs": 121.793625,
-            "maxRssMB": 19.3,
+            "wallMs": 102.919417,
+            "maxRssMB": 20,
             "commit": "committed",
             "provenUnaffected": 0,
             "rebuiltConsistent": true,
@@ -213,8 +215,8 @@
             "corruption": "pointer-garbage",
             "detected": true,
             "reason": "cold-reason:checkpoint-corrupt",
-            "wallMs": 121.158708,
-            "maxRssMB": 19.1,
+            "wallMs": 103.247417,
+            "maxRssMB": 19.3,
             "commit": "committed",
             "provenUnaffected": 0,
             "rebuiltConsistent": true,
@@ -225,8 +227,8 @@
             "corruption": "segment-bitflip",
             "detected": true,
             "reason": "cold-reason:segment-digest-mismatch",
-            "wallMs": 133.094584,
-            "maxRssMB": 18.9,
+            "wallMs": 131.619458,
+            "maxRssMB": 19.2,
             "commit": "committed",
             "provenUnaffected": 0,
             "rebuiltConsistent": true,
@@ -237,8 +239,8 @@
             "corruption": "segment-deleted",
             "detected": true,
             "reason": "cold-reason:segment-missing",
-            "wallMs": 134.920958,
-            "maxRssMB": 18.9,
+            "wallMs": 126.084458,
+            "maxRssMB": 18.2,
             "commit": "committed",
             "provenUnaffected": 0,
             "rebuiltConsistent": true,
@@ -252,20 +254,20 @@
         "filesCount": 5000,
         "recoverers": 6,
         "mutators": 6,
-        "wallMs": 1578.1,
+        "wallMs": 1410.4,
         "commitCounts": {
           "superseded": 5,
           "committed": 1
         },
-        "maxRssMBPerProc": 21.2,
-        "sumCpuMs": 182.5,
-        "generationAfter": 3,
+        "maxRssMBPerProc": 22.7,
+        "sumCpuMs": 180.7,
+        "generationAfter": 4,
         "transactionallyConsistent": true,
         "problems": [],
         "strayAfter": [],
         "postRaceWarmRead": {
           "cold": false,
-          "wallMs": 105.764375
+          "wallMs": 139.879667
         },
         "evidenceHonest": true
       },
@@ -273,10 +275,10 @@
         "scenario": "dead-owner-lock-reclaim",
         "filesCount": 5000,
         "recovery": {
-          "wallMs": 10011.806542,
-          "attempts": 6,
+          "wallMs": 144.679625,
+          "attempts": 1,
           "commit": "committed",
-          "maxRssMB": 21.1
+          "maxRssMB": 21
         },
         "consistent": true,
         "problems": [],

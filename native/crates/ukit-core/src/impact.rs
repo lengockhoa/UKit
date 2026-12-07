@@ -262,21 +262,106 @@ fn read_generation(dir: &Path, project: &str) -> u64 {
         .unwrap_or(0)
 }
 
-/// Owner lock (O_EXCL create). Stale locks (crashed owner) are broken by age.
+/// Owner lock (O_EXCL create). Record `{pid, host, token, at}` (same as the JS twin, both directions).
+/// A lock is reclaimed at once only when its owner is provably gone (req 667): same host and `kill(pid,0)` gives
+/// ESRCH, or the pid is alive but its start token differs (pid reuse). Unknown / alive / other host / legacy
+/// record (no host) / unprobeable platform => the age timeout stays as the fallback.
 struct OwnerLock(std::path::PathBuf);
+
+#[cfg(unix)]
+extern "C" {
+    fn kill(pid: i32, sig: i32) -> i32;
+    fn gethostname(name: *mut u8, len: usize) -> i32;
+}
+
+#[cfg(unix)]
+fn host_name() -> String {
+    let mut buf = [0u8; 256];
+    // SAFETY: buffer is valid for 256 bytes; gethostname NUL-terminates or truncates.
+    if unsafe { gethostname(buf.as_mut_ptr(), buf.len() - 1) } != 0 {
+        return String::new();
+    }
+    let n = buf.iter().position(|&b| b == 0).unwrap_or(buf.len() - 1);
+    String::from_utf8_lossy(&buf[..n]).into_owned()
+}
+#[cfg(not(unix))]
+fn host_name() -> String {
+    std::env::var("COMPUTERNAME").unwrap_or_default()
+}
+
+/// Some(true)=alive (or exists but not ours), Some(false)=ESRCH, None=cannot tell.
+#[cfg(unix)]
+fn pid_alive(pid: u32) -> Option<bool> {
+    if pid == 0 || pid > i32::MAX as u32 {
+        return None;
+    }
+    // SAFETY: signal 0 only probes existence.
+    if unsafe { kill(pid as i32, 0) } == 0 {
+        return Some(true);
+    }
+    match std::io::Error::last_os_error().raw_os_error() {
+        Some(3) => Some(false), // ESRCH on linux and macOS
+        Some(_) => Some(true),  // EPERM: exists
+        None => None,
+    }
+}
+#[cfg(not(unix))]
+fn pid_alive(_pid: u32) -> Option<bool> {
+    None
+}
+
+/// Process start token (pid-reuse guard); formats match the JS twin. None when unknowable.
+fn start_token(pid: u32) -> Option<String> {
+    if cfg!(target_os = "linux") {
+        let st = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        let rest = &st[st.rfind(')')? + 2..];
+        let start = rest.split(' ').nth(19)?;
+        let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id").map(|b| b.trim().to_string()).unwrap_or_default();
+        return Some(format!("{boot}:{start}"));
+    }
+    if cfg!(unix) {
+        let o = std::process::Command::new("ps").args(["-o", "lstart=", "-p", &pid.to_string()]).output().ok()?;
+        let t = String::from_utf8_lossy(&o.stdout).trim().to_string();
+        return if o.status.success() && !t.is_empty() { Some(t) } else { None };
+    }
+    None
+}
+
+fn lock_owner_provably_dead(path: &Path) -> bool {
+    let Some(rec) = fs::read(path).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return false };
+    let Some(pid) = rec.get("pid").and_then(|v| v.as_u64()).filter(|p| *p > 0 && *p <= u32::MAX as u64) else { return false };
+    if rec.get("host").and_then(|v| v.as_str()) != Some(host_name().as_str()) {
+        return false;
+    }
+    match pid_alive(pid as u32) {
+        Some(false) => true,
+        Some(true) => match (rec.get("token").and_then(|v| v.as_str()), start_token(pid as u32)) {
+            (Some(rec_tok), Some(cur)) if !rec_tok.is_empty() => rec_tok != cur,
+            _ => false,
+        },
+        None => false,
+    }
+}
 
 impl OwnerLock {
     fn acquire(dir: &Path, project: &str) -> Option<OwnerLock> {
         let path = cache_dir(dir).join(format!("checkpoint-{project}.lock"));
+        let record = json!({
+            "pid": std::process::id(),
+            "host": host_name(),
+            "token": start_token(std::process::id()),
+            "at": now_ms() as u64,
+        })
+        .to_string();
         for _ in 0..40 {
             match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(mut f) => {
                     use std::io::Write;
-                    let _ = write!(f, "{{\"pid\":{},\"at\":{}}}", std::process::id(), now_ms());
+                    let _ = f.write_all(record.as_bytes());
                     return Some(OwnerLock(path));
                 }
                 Err(_) => {
-                    if age_ms(&path) > LOCK_STALE_MS {
+                    if age_ms(&path) > LOCK_STALE_MS || lock_owner_provably_dead(&path) {
                         let _ = fs::remove_file(&path);
                     } else {
                         std::thread::sleep(std::time::Duration::from_millis(25));
@@ -832,6 +917,81 @@ mod tests {
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    #[cfg(unix)]
+    mod lock_owner {
+        use super::*;
+
+        fn lock_dir(tag: &str) -> PathBuf {
+            let d = tmp(tag);
+            fs::create_dir_all(cache_dir(&d)).unwrap();
+            d
+        }
+        fn lock_file(d: &Path) -> PathBuf {
+            cache_dir(d).join("checkpoint-p.lock")
+        }
+        fn dead_pid() -> u32 {
+            let mut c = std::process::Command::new("true").spawn().unwrap();
+            let pid = c.id();
+            c.wait().unwrap();
+            pid
+        }
+
+        #[test]
+        fn dead_pid_same_host_is_reclaimed_immediately() {
+            let d = lock_dir("dead");
+            fs::write(lock_file(&d), json!({"pid": dead_pid(), "host": host_name(), "token": "x", "at": now_ms() as u64}).to_string()).unwrap();
+            let t0 = std::time::Instant::now();
+            let l = OwnerLock::acquire(&d, "p");
+            assert!(l.is_some());
+            assert!(t0.elapsed().as_millis() < 1000);
+        }
+
+        #[test]
+        fn live_owner_with_matching_token_is_not_stolen() {
+            let d = lock_dir("live");
+            let me = std::process::id();
+            fs::write(lock_file(&d), json!({"pid": me, "host": host_name(), "token": start_token(me), "at": now_ms() as u64}).to_string()).unwrap();
+            assert!(!lock_owner_provably_dead(&lock_file(&d)));
+        }
+
+        #[test]
+        fn pid_reuse_token_mismatch_is_reclaimed() {
+            let d = lock_dir("reuse");
+            let me = std::process::id();
+            assert!(start_token(me).is_some());
+            fs::write(lock_file(&d), json!({"pid": me, "host": host_name(), "token": "a-previous-process", "at": now_ms() as u64}).to_string()).unwrap();
+            assert!(lock_owner_provably_dead(&lock_file(&d)));
+        }
+
+        #[test]
+        fn other_host_legacy_or_tokenless_records_fall_back_to_timeout() {
+            let d = lock_dir("fallback");
+            let me = std::process::id();
+            for rec in [
+                json!({"pid": dead_pid(), "host": "some-other-host", "token": "x"}),
+                json!({"pid": dead_pid(), "at": 1}), // legacy: no host
+                json!({"pid": me, "host": host_name()}), // alive, no token
+            ] {
+                fs::write(lock_file(&d), rec.to_string()).unwrap();
+                assert!(!lock_owner_provably_dead(&lock_file(&d)));
+            }
+            fs::write(lock_file(&d), "{garbage").unwrap();
+            assert!(!lock_owner_provably_dead(&lock_file(&d)));
+        }
+
+        #[test]
+        fn written_record_has_pid_host_token() {
+            let d = lock_dir("record");
+            let l = OwnerLock::acquire(&d, "p").unwrap();
+            let v: Value = serde_json::from_slice(&fs::read(lock_file(&d)).unwrap()).unwrap();
+            assert_eq!(v["pid"].as_u64(), Some(std::process::id() as u64));
+            assert_eq!(v["host"].as_str(), Some(host_name().as_str()));
+            assert!(v["token"].is_string());
+            drop(l);
+            assert!(!lock_file(&d).exists());
+        }
     }
 
     fn w(root: &Path, rel: &str, body: &str) {
