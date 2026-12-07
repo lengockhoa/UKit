@@ -1,6 +1,6 @@
 ---
 name: testing-quality
-description: Quality-driven testing methodology combining Test-Driven Development (TDD) principles with common anti-pattern prevention - enforces test-first implementation and clean, reliable test practices. Also use when writing or planning tests (small focused files, fixture teardown, isolated test data) and when running a full or large test suite, or when tests are slow, swap, or grow in RAM (memory-safe sequential batches).
+description: Quality-driven testing methodology combining Test-Driven Development (TDD) principles with common anti-pattern prevention - enforces test-first implementation and clean, reliable test practices. Also use when writing or planning tests (small focused files, fixture teardown, isolated test data) and when running a full or large test suite, or when tests are slow, swap, or grow in RAM (memory-safe sequential batches). Also use for slow or fast-by-design tests: spawn, install, sleep, env and time budgets.
 ---
 
 # Testing Quality & TDD
@@ -88,6 +88,16 @@ Applies whenever a task adds or changes tests — a feature, a regression fix, a
 3. **Isolate data before import.** Point data, DB, log and telemetry paths to a temp dir *before* the app module is imported. Disable schedulers, sweeps and auto-fetch. App code reads paths from config at call time, not at import. Tests never touch real project data, real auth/system DBs or shared logs.
 4. **Tests stay independent.** No shared mutable state, no order dependence, and each test passes when run alone.
 
+## Fast By Design (mandatory)
+
+Slow tests are a writing problem. Full rules, conversion patterns, proof and measuring: `references/fast-tests.md`.
+
+- In-process over spawn (<=2 boundary e2e per hook/command); never spawn in loops or `it.each`.
+- Shared snapshot fixture (`beforeAll` + copy) instead of per-test `ukit install` / template copy / `git init`.
+- Fake timers or condition waits instead of real sleeps/`Atomics.wait`; no unbounded polling.
+- No `process.env` mutation without restore; prefer passing env/options.
+- Per-file time budget that only ratchets down; converting a slow file keeps case count and assertions (mutation-check it, median of 3 before/after).
+
 Check your work: `node .claude/ukit/index/test-batches.mjs audit --changed`. It enforces budgets and fixture teardown on **new** test files only. Legacy files are reported, never rewritten, deleted or excluded.
 
 ## Memory-Safe Full Suite
@@ -128,4 +138,5 @@ Before marking work complete:
 - [ ] Mocks mirror real API structure
 - [ ] New test files within the case budget (or a recorded exception); app/client fixtures torn down
 - [ ] Test paths/env isolated before app import; no real data touched
+- [ ] No per-test spawn/install/git init, no real sleeps, env restored (`references/fast-tests.md`)
 - [ ] Full-suite claims backed by a `test-batches.mjs run` verdict of `PASS` (not "the last batch passed")
