@@ -1,11 +1,13 @@
 import { spawn, execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdtempSync, openSync, closeSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { candidateFingerprint } from './candidate-state.mjs';
 import { engageFreeze } from './freeze.mjs';
 import { npmCacheDir, releaseSteps } from './release-steps.mjs';
+import { buildEdges, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
 
 const rootDir = process.cwd();
 
@@ -72,6 +74,11 @@ process.on('exit', (code) => {
   run.finishedAt = new Date().toISOString();
   persistRun();
 });
+function candidateDrifted() {
+  if (candidateFingerprint(rootDir) === candidate) return false;
+  console.error('[release:verify] FAILED: candidate changed during verification; no PASS applies to the current bytes.');
+  return true;
+}
 function assertCandidate() {
   if (candidateFingerprint(rootDir) !== candidate) {
     console.error('[release:verify] FAILED: candidate changed during verification; no PASS applies to the current bytes.');
@@ -79,37 +86,86 @@ function assertCandidate() {
   }
 }
 
-for (const step of steps) {
-  assertCandidate();
-  run.phase = step.label;
-  run.phaseStartedAt = new Date().toISOString();
-  run.phaseResult = null;
-  step.env = { ...step.env, UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${steps.indexOf(step)}-progress.json`) };
-  const candidateBefore = candidateFingerprint(rootDir);
-  persistRun();
-  console.log(`\n[release:verify] ${step.label}`);
-  console.log(`[release:verify] > ${step.command} ${step.args.join(' ')}`);
+// Hook point: a release-worktree preflight (scripts/release/prepare-release-worktree.mjs, lives on
+// branch v5/relprep) would run here, before the candidate is frozen into phases. Not integrated at this base.
 
-  const exitCode = await runStep(step);
+let memoryProbe = () => null;
+try {
+  const tb = await import(pathToFileURL(path.join(rootDir, 'template_project/.claude/ukit/index/test-batches.mjs')).href);
+  memoryProbe = tb.availableMemoryMb;
+} catch { /* optional: without a probe the cap uses cpu count only */ }
+const cap = defaultConcurrency({ freeMemMb: memoryProbe() });
+const heavyCap = heavyConcurrency({ cap });
+const MIN_FREE_MB = 800; // do not start another heavy phase while the machine is nearly out of memory
+const canStart = () => { const mb = memoryProbe(); return mb == null || mb >= MIN_FREE_MB; };
+const edges = buildEdges(steps);
+const results = new Array(steps.length).fill(null);
+const t0 = Date.now();
+const fmt = (ms) => `${(ms / 1000).toFixed(1)}s`;
+console.log(`[release:verify] DAG: ${steps.length} phases, concurrency cap ${cap} (heavy phases ${heavyCap}); per-phase logs in ${runDirectory}`);
+const running = new Set();
+let firstFailure = null;
+const livePhase = () => { if (firstFailure !== null) return; run.phase = [...running].map((i) => steps[i].label).join(' | ') || null; };
+
+async function executeStep(index, signal) {
+  const step = steps[index];
+  if (candidateDrifted()) return false; // never start a phase on changed bytes; running siblings still get recorded
+  const logFile = path.join(runDirectory, `phase-${index}.log`);
+  const env = { ...step.env, UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
+  const candidateBefore = candidateFingerprint(rootDir);
+  const startedAt = new Date().toISOString();
+  running.add(index); livePhase(); persistRun();
+  console.log(`[release:verify] START  [${index + 1}/${steps.length}] ${step.label} (+${fmt(Date.now() - t0)}) > ${step.command} ${step.args.join(' ')}`);
+  const phaseResult = await runStep({ ...step, env }, logFile, signal);
   const candidateAfter = candidateFingerprint(rootDir);
-  run.phases.push({
-    label: step.label,
-    ...run.phaseResult,
-    candidateBefore,
-    candidateAfter,
-  });
-  persistRun();
-  assertCandidate();
-  if (exitCode !== 0) {
-    console.error(`[release:verify] FAILED at step: ${step.label}`);
-    process.exit(exitCode ?? 1);
+  const finishedAt = new Date().toISOString();
+  running.delete(index); livePhase();
+  const ok = phaseResult.nativeExitCode === 0 && phaseResult.terminationReason === 'native-exit' && !phaseResult.signal;
+  const entry = { label: step.label, ...phaseResult, startedAt, finishedAt, logFile, candidate, candidateBefore, candidateAfter };
+  if (firstFailure !== null) {
+    // Late or aborted sibling after the run already failed: its output is never merged into phases.
+    run.discardedPhases = [...(run.discardedPhases ?? []), entry];
+    persistRun();
+    console.error(`[release:verify] DISCARDED [${index + 1}/${steps.length}] ${step.label} (finished after the run failed; not merged)`);
+    return false;
   }
+  results[index] = entry;
+  run.phases = results.filter(Boolean);
+  run.phaseResult = phaseResult;
+  if (!ok) { firstFailure = index; run.phase = step.label; }
+  persistRun();
+  console.log(`[release:verify] ${ok ? 'FINISH' : 'FAILED'} [${index + 1}/${steps.length}] ${step.label} elapsed ${fmt(phaseResult.elapsedMs)} (+${fmt(Date.now() - t0)})`);
+  if (!ok) {
+    let tail = '';
+    try { tail = readFileSync(logFile, 'utf8').split('\n').slice(-60).join('\n'); } catch { /* no log */ }
+    console.error(`[release:verify] --- log tail: ${logFile} ---\n${tail}\n[release:verify] --- end log tail ---`);
+  }
+  if (ok && candidateDrifted()) { if (firstFailure === null) { firstFailure = index; run.phase = step.label; } return false; }
+  return ok;
 }
 
+const dag = await runDag({ steps, edges, cap, heavyCap, execute: executeStep, canStart });
+if (dag.failed !== null) {
+  // Let nothing be scheduled; runDag already waited for running phases (aborted via signal).
+  const skippedLabels = dag.skipped.map((i) => steps[i].label);
+  console.error(`[release:verify] FAILED at step: ${steps[dag.failed].label}${skippedLabels.length ? `; not run: ${skippedLabels.length} phase(s)` : ''}`);
+  process.exit(results[dag.failed]?.nativeExitCode || 1);
+}
 assertCandidate();
+run.phases = results; // canonical releaseSteps order, one entry per official phase
+if (run.phases.length !== steps.length || run.phases.some((p) => !p)) {
+  console.error('[release:verify] FAILED: a phase has no result; refusing PASS.');
+  process.exit(1);
+}
+const mismatched = run.phases.filter((p) => p.candidate !== candidate || p.candidateBefore !== candidate || p.candidateAfter !== candidate);
+if (mismatched.length) {
+  console.error(`[release:verify] FAILED: ${mismatched.length} phase(s) did not run against the frozen candidate (${mismatched.map((p) => p.label).join('; ')}); refusing PASS.`);
+  process.exit(1);
+}
+run.phase = null;
 run.result = 'passed';
 persistRun();
-console.log('\n[release:verify] All release checks passed.');
+console.log(`\n[release:verify] All release checks passed in ${fmt(Date.now() - t0)}.`);
 
 function spawnBounded(command, args, opts, timeoutMs) {
   const child = spawn(command, args, { ...opts, detached: true });
@@ -135,28 +191,30 @@ function spawnBounded(command, args, opts, timeoutMs) {
   return child;
 }
 
-function runStep({ command, args, env }) {
+function runStep({ command, args, env }, logFile, signal) {
   return new Promise((resolve) => {
+    const started = Date.now();
+    const logFd = openSync(logFile, 'w');
     const child = spawnBounded(command, args, {
       cwd: rootDir,
       env,
-      stdio: 'inherit',
+      stdio: ['ignore', logFd, logFd],
     }, STEP_TIMEOUT_MS);
+    let aborted = false;
+    const onAbort = () => { aborted = true; try { process.kill(-child.pid, 'SIGTERM'); } catch { /* gone */ } };
+    if (signal?.aborted) onAbort(); else signal?.addEventListener('abort', onAbort, { once: true });
+    const done = (result) => { try { closeSync(logFd); } catch { /* closed */ } signal?.removeEventListener('abort', onAbort); resolve(result); };
 
-    child.on('exit', (code, signal) => {
-      run.phaseResult = { pid: child.pid, nativeExitCode: code, signal,
-        terminationReason: child.ukitTimedOut ? 'phase-deadline' : signal ? 'signal' : 'native-exit',
-        elapsedMs: Date.now() - Date.parse(run.phaseStartedAt) };
-      persistRun();
+    child.on('exit', (code, sig) => {
       if (child.ukitTimedOut) {
         console.error(`[release:verify] step timed out after ${STEP_TIMEOUT_MS}ms — child killed; phase progress: ${env.UKIT_VERIFY_PROGRESS_FILE}`);
       }
-      resolve(child.ukitTimedOut ? 1 : (code ?? 1));
+      done({ pid: child.pid, nativeExitCode: code, signal: sig,
+        terminationReason: child.ukitTimedOut ? 'phase-deadline' : aborted ? 'aborted-after-sibling-failure' : sig ? 'signal' : 'native-exit',
+        elapsedMs: Date.now() - started });
     });
     child.on('error', (error) => {
-      run.phaseResult = { pid: child.pid ?? null, nativeExitCode: null, terminationReason: 'spawn-error', error: error.message };
-      persistRun();
-      resolve(1);
+      done({ pid: child.pid ?? null, nativeExitCode: null, signal: null, terminationReason: 'spawn-error', error: error.message, elapsedMs: Date.now() - started });
     });
   });
 }
