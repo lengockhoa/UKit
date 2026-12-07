@@ -585,7 +585,7 @@ function orderRequired(plan, graph) {
 export async function resolveImpact({ root, changed, index, nativeImpactImpl = nativeImpact, options = {}, persist = false }) {
   if (!index?.ok) return null;
   try {
-    const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap: index.testsMap, files: index.files.map((f) => f.filePath), persist, snapshotId: index.meta.generatedAt };
+    const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap: index.testsMap, files: index.files.map((f) => f.filePath).filter((f) => !isGeneratedPath(f)), persist, snapshotId: index.meta.generatedAt };
     const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
     if (r?.backend === 'native' && r.ok !== false) {
       const { runNativeOp } = await import('./lib/native.mjs');

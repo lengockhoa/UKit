@@ -64,14 +64,15 @@ for (const [name, run] of Object.entries(engines)) {
       fs.rmSync(path.join(f.root, 'src/a.js'));
       r = await call(f); expect(r.changes.deleted).toEqual(['src/a.js']); expect(r.plan.affectedTests).toEqual(['tests/a.test.js']);
     });
-    it('dynamic edge and config change force full', async () => {
+    it('config change forces full; a dynamic edge is scoped to its owner (no whole-suite escalation)', async () => {
       const f = fixture(); w(f.root, 'package.json', '{}');
       f.edges.push(imp('src/b.js', '../package.json'));
       await call(f); w(f.root, 'package.json', '{"x":1}');
       let r = await call(f);
       expect(full(r)).toBe(true); expect(r.reasons).toContain('config-change:package.json');
       w(f.root, 'src/c.js', 'c2'); f.edges.push(imp('src/b.js', './x/${n}', { kind: 'dynamic-import', dynamic: true }));
-      r = await call(f); expect(r.reasons.some((x) => x.startsWith('dynamic-edge'))).toBe(true);
+      r = await call(f); expect(r.reasons.some((x) => x.startsWith('dynamic-edge'))).toBe(false);
+      expect(r.plan.affectedTests).toContain('tests/a.test.js'); // src/b.js owns the dynamic edge and is conservatively affected
     });
     it('projects never collide in one state dir', async () => {
       const f = fixture(); await call(f, {}, 'p'); await call(f, {}, 'q');
