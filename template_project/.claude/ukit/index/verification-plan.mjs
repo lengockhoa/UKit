@@ -292,6 +292,9 @@ async function selectTestsViaUve({ rootDir, changed, uvePlan }) {
     const direct = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required' && plan.files[f].reasons.some((r) => /^(is itself|imports \(transitively\)|test file changed|tests-map)/.test(r) || /^changed /.test(r))));
     const ordered = (plan.order ?? []).filter((f) => plan.files[f]?.status === 'required');
     const tests = ordered.filter((f) => direct.has(f) || plan.files[f].reasons.some((r) => / -> |is itself|test file changed/.test(r)));
+    // Cached dependents still depend on the change (and run when the gate is closed): list them after the required ones.
+    const cachedDependents = Object.keys(plan.files).filter((f) => plan.files[f].status === 'cached' && plan.files[f].reasons.some((r) => /^(is itself|imports \(transitively\))/.test(r) || / -> /.test(r))).sort();
+    tests.push(...cachedDependents);
     return { ok: true, tests: unique(tests), authority: plan.authority ?? 'conservative-fallback', plan };
   } catch { return { ok: false }; }
 }

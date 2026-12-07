@@ -23,6 +23,17 @@ describe('verification-plan takes test selection from the uve plan', () => {
     const plan = await deriveVerificationPlan({ rootDir: p.root, targetFile: 'src/leaf.js', taskType: 'simple', contextResult: { primaryTargets: ['src/leaf.js'], relatedTests: ['tests/legacy.test.js'] } });
     expect(plan.reasons).toContain('uve:index-unavailable'); expect(plan.commands).toContain('npm test -- tests/legacy.test.js');
   });
+  it('cached direct dependents stay related tests (after required ones)', async () => {
+    const p = proj();
+    const up = fakePlan(['tests/a.test.js']);
+    up.files['tests/z.test.js'] = { status: 'cached', reasons: ['valid evidence abc (run r1)', 'imports (transitively) src/leaf.js: tests/z.test.js -> src/leaf.js'] };
+    up.files['tests/u.test.js'] = { status: 'unaffected', reasons: ['no path'] };
+    const plan = await deriveVerificationPlan({ rootDir: p.root, targetFile: 'src/leaf.js', taskType: 'simple', contextResult: { primaryTargets: ['src/leaf.js'], relatedTests: [] }, uvePlan: up });
+    const all = plan.commands.concat(plan.fallbackCommands).join(' ');
+    expect(plan.commands[0]).toBe('npm test -- tests/a.test.js');
+    expect(all).toContain('tests/z.test.js');
+    expect(all).not.toContain('tests/u.test.js');
+  });
   it('uve plan with no direct dependents routes no targeted tests but keeps a non-empty floor', async () => {
     const p = proj();
     const plan = await deriveVerificationPlan({ rootDir: p.root, targetFile: 'src/other.js', taskType: 'simple', contextResult: { primaryTargets: ['src/other.js'], relatedTests: [] }, uvePlan: { files: {}, order: [], authority: 'conservative-fallback' } });
