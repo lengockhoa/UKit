@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -23,20 +24,19 @@ function runHook(opts) {
   }
 }
 
+// The hook stages stdin under a 2 s production bound (UKIT_HOOK_STAGE_MS, left at its default here). Feeding the
+// payload through a pipe made the test depend on the parent node process being scheduled in time under load (the
+// hook then printed its documented "stalled during stdin staging" degrade message, or nothing). A regular-file stdin is
+// complete before the hook starts, so staging never waits on the producer and the outcome is deterministic.
 function runHookRaw({ cwd, input }) {
-  return execFileSync(OUTPUT_HOOK, [], {
-    cwd,
-    env: {
-      ...process.env,
-      CLAUDE_PROJECT_DIR: cwd,
-      // Under parallel release load the 2s stdin staging bound can expire before the background reader
-      // copies the payload (hook then prints nothing). The test feeds stdin synchronously, so widen the bound.
-      UKIT_HOOK_STAGE_MS: process.env.UKIT_HOOK_STAGE_MS ?? '15000',
-    },
-    input,
-    encoding: 'utf8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
+  const inFile = path.join(cwd, '.hook-input.json');
+  fsSync.writeFileSync(inFile, input);
+  const fd = fsSync.openSync(inFile, 'r');
+  try {
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: cwd };
+    delete env.UKIT_HOOK_STAGE_MS;
+    return execFileSync(OUTPUT_HOOK, [], { cwd, env, encoding: 'utf8', stdio: [fd, 'pipe', 'pipe'] });
+  } finally { fsSync.closeSync(fd); }
 }
 
 beforeEach(async () => {

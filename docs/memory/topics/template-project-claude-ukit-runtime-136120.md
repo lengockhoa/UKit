@@ -1,18 +1,18 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=7dbc255b0f13e7e88b20171aa92d94190f2de73f files=83 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=037e642f314e502926bc145cd8c67657b78ffb60 files=83 -->
 
 Generated skeleton for `template_project/.claude/ukit/runtime` (83 files, built 2026-12-07). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
-- `template_project/.claude/ukit/runtime/mission/plan.mjs`: Mission plan state (durable multi-step continuation). Contract: One canonical representation: typed events appended to <mid>/events.jsonl through store.appendEvent; readPlan() folds
 - `template_project/.claude/ukit/runtime/mission/store.mjs`: Mission store (WP1). Contract, for other workers: Root: <projectRoot>/.ukit/storage/mission/ ; per mission: <mid>/{journal*.jsonl,events*.jsonl, graph.json,meta.json,pending.jsonl,claims/...
+- `template_project/.claude/ukit/runtime/mission/plan.mjs`: Mission plan state (durable multi-step continuation). Contract: One canonical representation: typed events appended to <mid>/events.jsonl through store.appendEvent; readPlan() folds
 - `template_project/.claude/ukit/runtime/resumable-run.mjs`: TASK-006 (C52 M04.1, SPEC §5 FR-012..FR-014): the compact resumable run record (C10). One versioned, bounded, redacted record per taskId persisted under `.ukit/storage/runs/<safeTaskId>.j...
 - `template_project/.claude/ukit/runtime/memory-recall.mjs`: Memory recall engine (release 3.5.1) - the ONE ranking implementation used by the CLI (src/core/memory/retrieval.js, memoryHit.js) and, through the byte-identical shipped mirror template_...
 
 ## Key files
 - `template_project/.claude/ukit/runtime/execution-ledger.mjs` exports appendDecision, appendDecisionReceipt, buildPlaybookTrace, checkpointPredecessorLink, emitTerminalOutcome, evaluateCompletion; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, endJob, foldPlan, intendMutation; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/store.mjs` exports appendEvent, appendEvents, appendEventsLocked, appendJsonlSync, claimPromptId, drainSpool; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, endJob, foldPlan, intendMutation; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` exports acquireTaskClaim, archiveCycleSnapshot, archiveSnapshotTaskTerminal, countActiveTaskClaims, delegatedClaimOwner, delegatedClaimTargets; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/compact-threshold.mjs` exports buildCompactPressureState, buildCompactThresholds, buildThresholdCompactPlan, detectLatestCompactBoundaryAt, isHardCapExceeded, readCompactPressureState; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/memory-recall.mjs` exports collapseTwins, demoteByValidity, docTermStats, docTokens, dropSuperseded, expandMemorySources; imported by 5+ file(s)
@@ -34,7 +34,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (83 files, built 
 - `template_project/.claude/ukit/runtime/memory-recall.mjs` used by `src/core/memory/recallEngine.js`, `template_project/.claude/hooks/edit-hint.mjs`, `template_project/.claude/ukit/index/route-task.mjs`
 - `template_project/.claude/ukit/runtime/mission/hooks.mjs` used by `template_project/.claude/hooks/sol-review-gate.mjs`, `tests/mission/language.test.js`, `tests/mission/masterFileRef.test.js` (+2)
 - `template_project/.claude/ukit/runtime/safe-patch-core.mjs` used by `template_project/.claude/ukit/index/anchor-search.mjs`, `template_project/.claude/ukit/index/post-edit-verify.mjs`, `template_project/.claude/ukit/index/pre-edit-backup.mjs` (+2)
-- `template_project/.claude/ukit/runtime/mission/goal.mjs` used by `tests/core/observability/hookTraceTimeline.test.js`, `tests/mission/closure.test.js`
+- `template_project/.claude/ukit/runtime/mission/goal.mjs` used by `tests/cli/missionDispatch.test.js`, `tests/core/observability/hookTraceTimeline.test.js`
 
 ## Mirrors and tests
 - mirror: `template_project/.claude/ukit/runtime/compact-threshold.mjs` -> `src/core/compact/threshold.js`
@@ -42,7 +42,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (83 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (211): `tests/audit/decisionPlane.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/cli/codeCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, `tests/cli/mission.test.js`, ...
+- tests (213): `tests/audit/decisionPlane.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/cli/codeCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, `tests/cli/mission.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
