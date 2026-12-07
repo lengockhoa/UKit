@@ -48,6 +48,13 @@ export const BUDGETS = Object.freeze({
   e2e: Object.freeze({ file: 10, batch: 10 }),
 });
 
+// Per-file wall-time budgets (ms) by category. Ratchet: NEW/changed files over budget FAIL; existing files
+// may not get slower than their recorded history median (+ TIME_TOLERANCE). Override per project in
+// .ukit/storage/test-batches.json -> { "timeBudgetsMs": { "unit": 3000 } }.
+export const TIME_BUDGETS_MS = Object.freeze({ unit: 2000, integration: 10_000, 'app-heavy': 30_000, e2e: 30_000 });
+export const TIME_TOLERANCE = Object.freeze({ ratio: 0.5, absMs: 500, minRuns: 2 }); // load noise allowance
+const HIST_RUNS = 7;
+
 export const EXIT = Object.freeze({ PASS: 0, FAIL: 1, INCOMPLETE: 2, UNSAFE: 3 });
 const MODES = new Set(['plan', 'run', 'audit', 'detect-leaks', 'uve']);
 const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
@@ -701,12 +708,12 @@ export function updateHistory(history, batchResults) {
   for (const b of batchResults) {
     if (!b.complete || !b.fileMs) continue;
     for (const [file, ms] of Object.entries(b.fileMs)) {
-      if (b.files.includes(file) && Number.isFinite(ms)) next.files[file] = { ...(next.files[file] ?? {}), ms, at: next.updatedAt };
+      if (b.files.includes(file) && Number.isFinite(ms)) next.files[file] = { ...(next.files[file] ?? {}), ms, msRuns: [...(next.files[file]?.msRuns ?? []), ms].slice(-HIST_RUNS), at: next.updatedAt };
     }
   }
   for (const b of batchResults) {
     if (b.complete && b.files.length === 1 && !b.split && b.peakRss != null) {
-      next.files[b.files[0]] = { isolatedPeakMb: toMb(b.peakRss), ms: b.durationMs, at: next.updatedAt };
+      next.files[b.files[0]] = { ...(next.files[b.files[0]] ?? {}), isolatedPeakMb: toMb(b.peakRss), ms: b.durationMs, at: next.updatedAt };
     }
   }
   return next;
@@ -944,11 +951,40 @@ export function auditFileText(file, text, { cases = null, budgets = BUDGETS, con
     const line = text.split('\n').findIndex((l) => /\bbefore(Each|All)\s*\(/.test(l)) + 1;
     add('fixture-no-teardown', line, 'setup creates a server/app/browser/DB client but the file has no afterEach/afterAll — close it, stop timers, and await shutdown');
   }
+  if (lang === 'js') {
+    const bigWait = /(?:setTimeout\s*\(\s*(?:\w+|\([^)]*\)\s*=>\s*\w+(?:\([^)]*\))?|[^,()]+)\s*,\s*(\d[\d_]*)|Atomics\.wait\s*\([^)]*,\s*(\d[\d_]*)\s*\))/;
+    text.split('\n').forEach((l, i) => {
+      const m = bigWait.exec(l); const ms = m ? Number((m[1] ?? m[2]).replace(/_/g, '')) : 0;
+      if (ms > 200) add('real-sleep', i + 1, `real wait of ${ms} ms — use fake timers or a condition/event-based wait (poll a predicate, await the event)`);
+    });
+    const hook = /\bbeforeEach\s*\(([\s\S]*?)\n\}\);/.exec(text);
+    if (hook && /runInstallPipeline|['"`]install['"`]\s*[,\]]|cpSync\([^)]*template_project|fs\.cp\([^)]*template_project/.test(hook[1])) add('per-test-install', text.slice(0, hook.index).split('\n').length, 'beforeEach runs an install / template copy for every test — hoist to beforeAll and clone a prepared snapshot per test');
+    const loopSpawn = /\b(?:for|while)\s*\([^\n]*\)\s*\{[^{}]*\b(?:execFileSync|spawnSync|execSync)\s*\(/.exec(text);
+    if (loopSpawn) add('spawn-in-loop', text.slice(0, loopSpawn.index).split('\n').length, 'process spawn inside a loop — run the bulk in-process and keep a small sampled spawn subset, or use test.each');
+  }
   text.split('\n').forEach((l, i) => {
     if (REAL_PATH_RE.test(l)) add('real-path', i + 1, 'hardcoded absolute user path in a test — use a temp dir (tmp_path / mkdtemp) wired through app config');
     if (lang === 'js' && /\bsetInterval\s*\(/.test(l) && !/clearInterval|\.unref\(\)/.test(text)) add('timer-leak', i + 1, 'setInterval without clearInterval/unref keeps the worker alive and retains closures');
   });
   return { file, category, cases: count, casesSource: cases == null ? 'static-estimate' : 'collected', findings };
+}
+
+const median = (a) => { const v = [...a].sort((x, y) => x - y); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
+
+// Pure: wall-time findings for one file from history { ms, msRuns }. `enforced` = new/changed file.
+export function timeFindings(file, category, entry, { config = {} } = {}) {
+  if (!entry || !Number.isFinite(entry.ms)) return [];
+  const out = [];
+  const budget = config.timeBudgetsMs?.[category] ?? TIME_BUDGETS_MS[category] ?? TIME_BUDGETS_MS.unit;
+  const runs = Array.isArray(entry.msRuns) ? entry.msRuns : [];
+  const base = runs.slice(0, -1); // the latest run is the one being judged
+  const cur = runs.length ? median(runs.slice(-3)) : entry.ms; // median of newest <=3 runs damps load spikes
+  if (cur > budget) out.push({ file, line: 1, code: 'file-over-time-budget', message: `${Math.round(cur)} ms > ${category} time budget ${budget} ms/file — hoist setup, drop real waits, go in-process (docs/design/FAST-TESTS-GUIDE.md)` });
+  if (base.length >= TIME_TOLERANCE.minRuns) {
+    const ref = median(base);
+    if (cur > ref * (1 + TIME_TOLERANCE.ratio) + TIME_TOLERANCE.absMs) out.push({ file, line: 1, code: 'file-time-regression', message: `${Math.round(cur)} ms vs history median ${Math.round(ref)} ms (+${Math.round(TIME_TOLERANCE.ratio * 100)}% +${TIME_TOLERANCE.absMs} ms tolerance) — the file got slower` });
+  }
+  return out;
 }
 
 const SCAN_SKIP = new Set(['node_modules', '.git', '.venv', 'venv', '.tox', '.ukit', '.claude', '.codex', '.omp', 'dist', 'build', '__pycache__', '.cache', 'coverage']);
@@ -1007,19 +1043,25 @@ export function auditProject(ctx, framework, { changedOnly = false, discover = t
   if (changedOnly) files = files.filter((f) => git.newFiles.has(f) || git.modified.has(f));
   const budgets = resolveBudgets(ctx.config);
   const exceptions = ctx.config.exceptions ?? {};
+  const history = readHistory(ctx.storage);
   const reports = [];
   for (const f of files) {
     let text = ''; try { text = fs.readFileSync(path.join(ctx.root, f), 'utf8'); } catch { continue; }
     const r = auditFileText(f, text, { cases: caseCounts.get(f) ?? null, budgets, config: ctx.config });
-    r.status = git.newFiles.has(f) ? 'new' : 'legacy';
+    r.findings.push(...timeFindings(f, r.category, history.files?.[f], { config: ctx.config }));
+    r.status = git.newFiles.has(f) ? 'new' : (git.modified.has(f) ? 'changed' : 'legacy');
     r.exception = exceptions[f] ?? null;
     reports.push(r);
   }
-  const errors = reports.filter((r) => r.status === 'new' && !r.exception).flatMap((r) => r.findings);
-  const warnings = reports.filter((r) => r.status !== 'new' || r.exception).flatMap((r) => r.findings);
+  // New files: every finding enforced. Changed files: the over-time-budget rule too. Any file (even legacy):
+  // a slowdown against its own history median is enforced (the ratchet); legacy over-budget stays advisory.
+  const enforced = (r, f) => !r.exception && (r.status === 'new' || f.code === 'file-time-regression'
+    || (r.status === 'changed' && f.code === 'file-over-time-budget'));
+  const errors = reports.flatMap((r) => r.findings.filter((f) => enforced(r, f)));
+  const warnings = reports.flatMap((r) => r.findings.filter((f) => !enforced(r, f)));
   return {
     framework, files: reports.length, errors, warnings,
-    budgets, verdict: errors.length ? 'FAIL' : 'PASS', exitCode: errors.length ? EXIT.FAIL : EXIT.PASS,
+    budgets, timeBudgetsMs: { ...TIME_BUDGETS_MS, ...(ctx.config.timeBudgetsMs ?? {}) }, verdict: errors.length ? 'FAIL' : 'PASS', exitCode: errors.length ? EXIT.FAIL : EXIT.PASS,
     note: 'Only NEW test files are enforced; legacy findings are reported for refactoring and never deleted, rewritten or excluded. Exceptions: .ukit/storage/test-batches.json → exceptions { "<file>": "<reason>" }.',
   };
 }

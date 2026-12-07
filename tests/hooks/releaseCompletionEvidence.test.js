@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cloneTree } from '../helpers/fastFixture.js';
 import { recordExecutionReceipt, readExecutionLedger, evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
 // Release completion (R01-R08, R13): real router + native Bash receipts + real git repo/remote.
@@ -19,10 +20,13 @@ let tmp; let bare; let state; let n;
 const g = (...a) => execFileSync('git', a, { cwd: tmp, encoding: 'utf8' }).trim();
 const head = () => g('rev-parse', 'HEAD');
 
-beforeEach(() => {
-  n = 0;
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-rel-'));
-  bare = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bare-'));
+// Release fixture (repo + bare remote + tag + first routed prompt) built once; each test gets a copy-on-write clone
+// with the remote URL repointed at its own bare clone. The routed prompt (one hook spawn) is part of the golden state.
+let goldenTmp; let goldenBare;
+beforeAll(() => {
+  goldenTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-rel-golden-'));
+  goldenBare = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bare-golden-'));
+  tmp = goldenTmp; bare = goldenBare;
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
   fs.mkdirSync(path.join(tmp, '.claude', 'ukit', 'index'), { recursive: true });
   fs.mkdirSync(path.join(tmp, '.claude', 'skills'), { recursive: true });
@@ -37,6 +41,13 @@ beforeEach(() => {
   g('push', '-q', '-u', 'origin', 'main'); g('tag', 'v1.0.1'); g('push', '-q', 'origin', 'v1.0.1');
   execFileSync(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp, HOME: path.join(tmp, ".home-empty"), USERPROFILE: path.join(tmp, ".home-empty") },
     input: JSON.stringify({ session_id: SID, prompt: PROMPT }), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+});
+afterAll(() => { fs.rmSync(goldenTmp, { recursive: true, force: true }); fs.rmSync(goldenBare, { recursive: true, force: true }); });
+beforeEach(() => {
+  n = 0;
+  tmp = cloneTree(goldenTmp, fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-rel-')));
+  bare = cloneTree(goldenBare, fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bare-')));
+  g('remote', 'set-url', 'origin', bare);
   state = JSON.parse(fs.readFileSync(path.join(tmp, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
 });
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(bare, { recursive: true, force: true }); });
