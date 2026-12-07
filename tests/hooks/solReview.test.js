@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { seedGitRepo } from '../helpers/gitSeed.js';
 
 const ROOT = path.resolve('.');
 const RT = path.join(ROOT, 'template_project/.claude/ukit/runtime/sol-review.mjs');
@@ -48,8 +49,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(tmp, 'bin/codex'), FAKE, { mode: 0o755 });
   fs.mkdirSync(path.join(tmp, 'src'));
   fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 1;\n');
-  const g = (...x) => execFileSync('git', x, { cwd: tmp, stdio: 'ignore' });
-  g('init', '-q'); g('add', '.'); g('-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'i');
+  seedGitRepo(tmp);
   fs.mkdirSync(path.join(tmp, 'codexhome'));
   fs.writeFileSync(path.join(tmp, 'codexhome/config.toml'), '[models.unic-sol]\nx = 1\n');
   saved = { ...process.env };

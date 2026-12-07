@@ -164,6 +164,21 @@ export async function runBench({ window = DEFAULT_WINDOW, coMinCount = 2, togeth
   const tgs = Object.fromEntries(mins.map((n) => [n, [newTg(), newTg(), newTg()]])); // all, older half, newer half
   // Oldest replayed commit first so the sliding window only ever moves forward in time.
   const chrono = [...commits].reverse();
+  // The per-commit git reads (parent tree, touched blob shas) do not depend on the model state: prefetch them
+  // through a bounded pool so the replay is not serialised on git round-trips. Scoring below stays in order.
+  const prefetch = new Map();
+  {
+    const todo = chrono.filter((c) => at.has(c.sha) && c.changes.some((x) => x.status === 'M' && CODE.has(path.posix.extname(x.path)) && !isLikelyTestFilePath(x.path)));
+    let next = 0;
+    await Promise.all(Array.from({ length: 8 }, async () => {
+      while (next < todo.length) {
+        const c = todo[next++];
+        const touched = c.changes.filter((x) => x.status !== 'D').map((x) => x.path);
+        const [entries, after] = await Promise.all([treeEntries(c.parent), blobShas(c.sha, touched)]);
+        prefetch.set(c.sha, { entries, after });
+      }
+    }));
+  }
   for (const [ci, c] of chrono.entries()) {
     if (!at.has(c.sha)) continue;
     slideTo(at.get(c.sha));
@@ -171,7 +186,7 @@ export async function runBench({ window = DEFAULT_WINDOW, coMinCount = 2, togeth
     const sources = c.changes.filter((x) => x.status === 'M' && CODE.has(path.posix.extname(x.path)) && !isLikelyTestFilePath(x.path));
     if (!sources.length) continue;
     m.commits += 1;
-    const entries = await treeEntries(c.parent);
+    const { entries, after } = prefetch.get(c.sha);
     const parentPaths = new Set(entries.map((e) => e.path));
     const testPaths = new Set([...parentPaths].filter((p) => isTestSource(p)));
     const testEntries = entries.filter((e) => testPaths.has(e.path) && e.size <= 512 * 1024);
@@ -182,7 +197,6 @@ export async function runBench({ window = DEFAULT_WINDOW, coMinCount = 2, togeth
     for (const g of groups) for (const p of g) groupOf.set(p, g);
     const touched = c.changes.filter((x) => x.status !== 'D').map((x) => x.path);
     const shas = new Map(touched.map((p, i) => [p, i]));
-    const after = await blobShas(c.sha, touched);
     const coTests = new Set(c.changes.filter((x) => x.status === 'M' && testPaths.has(x.path)).map((x) => x.path));
     const modified = new Set(c.changes.filter((x) => x.status === 'M').map((x) => x.path));
     const predicted = Object.fromEntries(Object.keys(variants).map((n) => [n, new Set()]));

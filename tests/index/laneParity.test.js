@@ -4,7 +4,8 @@
 // Lane outputs must not diverge on the dev corpus, and the shared lane-signal block lives only in lane-signals.mjs.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { cloneTree } from '../helpers/fastFixture.js';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -84,20 +85,36 @@ describe('execution-lane parity', () => {
         await fsp.mkdir(path.dirname(path.join(hookRoot, rel)), { recursive: true });
         await fsp.writeFile(path.join(hookRoot, rel), rel.endsWith('.json') ? '{}\n' : 'export default true;\n');
       }
+      // One golden root, one cheap clone per prompt (the hook writes its route state inside the project), bounded
+      // async pool so the real hook spawns overlap instead of running 45 in series.
+      const runOne = async (e) => {
+        const root = cloneTree(hookRoot, `${hookRoot}-run-${e.id}`);
+        try {
+          const child = execFile(path.join(root, '.claude', 'hooks', 'skill-router.sh'), [], {
+            cwd: root,
+            env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+            encoding: 'utf8',
+          }, () => {});
+          const done = new Promise((resolve, reject) => { child.on('error', reject); child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`hook exit ${code} for ${e.id}`)))); });
+          child.stdin.on('error', () => {});
+          child.stdin.end(JSON.stringify({ prompt: e.prompt, session_id: `lane-${e.id}`, tool_input: e.targetFile ? { file_path: e.targetFile } : {} }));
+          await done;
+          const state = JSON.parse(await fsp.readFile(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+          return { e, hookMode: state.routingContext?.executionMode ?? null };
+        } finally {
+          await fsp.rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 });
+        }
+      };
+      const results = new Array(LANE_DEV_CORPUS.length);
+      let next = 0;
+      await Promise.all(Array.from({ length: 6 }, async () => {
+        while (next < LANE_DEV_CORPUS.length) { const i = next++; results[i] = await runOne(LANE_DEV_CORPUS[i]); }
+      }));
       const diffs = [];
       let compared = 0;
-      for (const e of LANE_DEV_CORPUS) {
-        execFileSync(path.join(hookRoot, '.claude', 'hooks', 'skill-router.sh'), [], {
-          cwd: hookRoot,
-          env: { ...process.env, CLAUDE_PROJECT_DIR: hookRoot },
-          input: JSON.stringify({ prompt: e.prompt, session_id: `lane-${e.id}`, tool_input: e.targetFile ? { file_path: e.targetFile } : {} }),
-          encoding: 'utf8',
-          stdio: ['pipe', 'pipe', 'pipe'],
-        });
-        const state = JSON.parse(await fsp.readFile(path.join(hookRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+      for (const { e, hookMode } of results) {
         // The hook publishes a ladder-derived lane only when skill selection matched; otherwise it writes a
         // 'local-build' default that is not the ladder's verdict. Compare the computed lane only.
-        const hookMode = state.routingContext?.executionMode ?? null;
         if (hookMode === null) continue;
         compared += 1;
         const canonical = await deriveTaskRoute({ rootDir: tmpDir, promptText: e.prompt, targetFile: e.targetFile, commandNamespace: '.claude' });

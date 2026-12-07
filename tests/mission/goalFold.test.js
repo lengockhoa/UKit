@@ -1,12 +1,12 @@
 // V5-02: the cached goal fold (goal-fold.json) must equal a full fold of the event log.
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { goalStatus, foldCached, _foldFullForTest } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { appendEvent, appendEvents, readEvents, readEventsTail, missionDir } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
-afterEach(cleanRoots);
+afterAll(cleanRoots);
 const file = (c) => path.join(missionDir(c.projectRoot, c.missionId), 'goal-fold.json');
 const full = (c, key) => _foldFullForTest(readEvents(c.projectRoot, c.missionId), key);
 
@@ -36,7 +36,7 @@ async function randomEvents(c, seed, n, onStep) {
   }
 }
 
-describe('cached goal fold equals full fold', () => {
+describe.concurrent('cached goal fold equals full fold', () => {
   it.each([1, 2, 3, 4, 5, 6])('randomized sequence, seed %i, checked while advancing', async (seed) => {
     const c = await setup('sA');
     await randomEvents(c, seed, 150, async (i) => {
