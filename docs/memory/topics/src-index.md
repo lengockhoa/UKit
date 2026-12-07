@@ -1,5 +1,5 @@
 # Topic: src/index
-<!-- ukit-topic dir=src/index fingerprint=9becfbaf71918524a3b1c5be44eef34b661aad3b files=24 -->
+<!-- ukit-topic dir=src/index fingerprint=6982aaba9ebf31ca38fffe0eb5be9e1b42c06942 files=24 -->
 
 Generated skeleton for `src/index` (24 files, built 2026-12-07). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -33,7 +33,7 @@ Generated skeleton for `src/index` (24 files, built 2026-12-07). Facts below com
 - `src/index/queryIndex.js` used by `scripts/bench/embed-retrieval-eval.mjs`, `scripts/bench/outline-savings.mjs`, `scripts/index/query-index.mjs` (+2)
 - `src/index/verificationMap.js` used by `src/cli/commands/doctor.js`, `tests/consistency/receiptSatisfactionParity.test.js`, `tests/consistency/verificationMapParity.test.js` (+2)
 - `src/index/languageTools.js` used by `tests/hooks/progressQuestionRouting.test.js`, `tests/index/projectIntelligenceRouting.test.js`, `tests/index/queryVocabularyExpansion.test.js` (+1)
-- `src/index/playbookRegistry.js` used by `src/cli/commands/mission.js`, `tests/consistency/registryParity.test.js`, `tests/hooks/verificationGuardPlaybook.test.js` (+1)
+- `src/index/playbookRegistry.js` used by `src/cli/commands/mission.js`, `tests/consistency/playbookDeliveryBudget.test.js`, `tests/consistency/registryParity.test.js` (+1)
 - `src/index/impactCatalog.js` used by `tests/consistency/routeResolverParity.test.js`, `tests/index/impactCatalog.test.js`, `tests/index/v3RouteCorpus.test.js`
 
 ## Mirrors and tests
