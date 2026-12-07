@@ -5,6 +5,7 @@ All notable changes to UKit are documented here.
 ## Unreleased
 
 - Playbook lane fallback: defect/symptom wording ("always produces an empty file", "returns 500", "không lưu được") now routes to bug-fix on the local-fix lane; standing-policy early return no longer swallows it.
+- UVE coordinator (`uve-slots.mjs`): lease records with pid + process start-time ownership checks, fair cross-project admission (FIFO + bounded priority boost + aging), memory-pressure admission (macOS vm_stat, Linux cgroup v2/v1; Linux/Windows unverified), per-batch RSS telemetry, exclusive resource leases, queued-cancel, queued/exec/contention metrics, and `scripts/uve/bench-coordinator.mjs`.
 
 ## 5.0.14 - 2026-12-07
 

@@ -658,6 +658,22 @@ function discoverAndPlan(ctx, adapter) {
 // ---------------------------------------------------------------- modes
 
 export async function runSuite(ctx, framework, deps = {}) {
+  if (process.env.UKIT_UVE_SLOTS === '0' || deps.slots === false) return runSuiteInner(ctx, framework, deps);
+  const { acquireSlot, predictMemMb, recordRss } = await import('./uve-slots.mjs');
+  const rssKey = `${ctx.root}|${framework}`;
+  const slot = await (deps.acquireSlot ?? acquireSlot)({ project: ctx.root, memEstimateMb: predictMemMb(rssKey), timeoutMs: Number(process.env.UKIT_UVE_SLOT_TIMEOUT_MS) || 600_000 });
+  if (!slot.ok) {
+    return { runId: ctx.runId, framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: slot.detail, busy: true };
+  }
+  try {
+    const out = await runSuiteInner(ctx, framework, deps);
+    const peak = Math.max(0, ...(out.batchDetail ?? []).map((b) => b.peakMb ?? 0));
+    if (peak > 0) recordRss(rssKey, peak);
+    return out;
+  } finally { slot.release(); }
+}
+
+async function runSuiteInner(ctx, framework, deps = {}) {
   const adapter = ADAPTERS[framework];
   const startedAt = new Date().toISOString();
   const planned = discoverAndPlan(ctx, adapter);
