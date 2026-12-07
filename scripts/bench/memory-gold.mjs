@@ -219,7 +219,7 @@ export async function runStale(goldPath = GOLD_PATH) {
       const refs = {};
       for (const st of c.steps) {
         if (st.op === 'add') {
-          refs[st.ref] = (await addRecord(root, { type: 'project_rule', scope: 'repo', text: st.text, createdBy: 'bench', projectId, ...(st.supersedes ? { supersedes: st.supersedes.map((r) => refs[r].id) } : {}) }, { homeDir })).id;
+          refs[st.ref] = (await addRecord(root, { type: 'project_rule', scope: 'repo', text: st.text, createdBy: 'bench', projectId, ...(st.supersedes ? { supersedes: st.supersedes.map((r) => refs[r]) } : {}) }, { homeDir })).id;
         } else if (st.op === 'warm') await recall();
         else if (st.op === 'forget') await forgetMemoryItem(root, refs[st.ref], { homeDir });
         else if (st.op === 'update') await updateRecord(root, refs[st.ref], { text: st.text }, { homeDir });
