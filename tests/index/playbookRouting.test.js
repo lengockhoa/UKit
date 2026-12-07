@@ -186,6 +186,8 @@ describe('hook path emission parity (case 6)', () => {
     );
     // route-resolver.mjs statically imports lib/native.mjs (ExecutionPlan native capability).
     await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'native.mjs'), path.join(indexDir, 'lib', 'native.mjs'));
+    // native.mjs statically imports lib/impact.mjs (UVE conservative impact twin).
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'impact.mjs'), path.join(indexDir, 'lib', 'impact.mjs'));
     // index-core.mjs → runtime/token-utils.mjs → async-lock.mjs chain.
     const runtimeDir = path.join(root, '.claude', 'ukit', 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });
@@ -431,6 +433,7 @@ describe('small-feature fast path end-to-end (BL-010)', () => {
       path.join(indexDir, 'lib', 'semantic-lane.mjs'),
     );
     await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'native.mjs'), path.join(indexDir, 'lib', 'native.mjs'));
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'impact.mjs'), path.join(indexDir, 'lib', 'impact.mjs'));
     const runtimeDir = path.join(hookRoot, '.claude', 'ukit', 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });
     for (const file of ['token-utils.mjs', 'async-lock.mjs', 'handoff-intent.mjs']) {
