@@ -64,7 +64,7 @@ const RE = {
   priority: /\b(?:urgent|asap|critical|highest priority|high priority|top priority|priority|first|uu tien|gap|truoc tien)\b/,
   prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b/,
   // V5-01: advisory wording. A suggestion stays context until the owner adopts it (a later imperative prompt).
-  suggestion: /^(?:(?:you|we|i|one|it)\s+)?(?:(?:could|might|may)\b(?!\s+(?:you|u|we|i)\b)|consider|optionally|alternatively|suggest\w*|for example|for instance|e\.?g\b|can ?nhac|goi y|co the (?:dung|can nhac|thu)|phuong an (?:khac|thay the)|vi du)|\b(?:may|might) want to\b|\b(?:could|can) optionally\b|\bone (?:alternative|option|idea)\b|\b(?:alternative|option) (?:is|would be)\b|\b(?:we|i) (?:suggest|recommend)\b|\bnen can nhac\b|\bgoi y\b|\bphuong an (?:khac|thay the)\b/,
+  suggestion: /^(?:(?:you|we|i|one|it|ban)\s+)?(?:(?:could|might|may)\b(?!\s+(?:you|u|we|i)\b)|consider|optionally|alternatively|suggest\w*|for example|for instance|e\.?g\b|can ?nhac|goi y|co the (?:d?uung|dung|can nhac|thu)|phuong an (?:khac|thay the)|vi du)|\b(?:may|might) want to\b|\b(?:could|can) optionally\b|\bone (?:alternative|option|idea)\b|\b(?:alternative|option) (?:is|would be)\b|\b(?:we|i) (?:suggest|recommend)\b|\bnen can nhac\b|\bgoi y\b|\bphuong an (?:khac|thay the)\b/,
   mandatory: /\b(?:must|shall|required?|phai|bat buoc)\b/,
   constraint: /\b(?:must|always|only|should|required?|phai|chi|bat buoc|need to|needs to)\b/,
   test: /\b(?:tests?|testing|coverage|spec|specs|e2e|kiem thu|unit)\b/,
@@ -154,6 +154,25 @@ function splitSegments(text) {
   return out;
 }
 
+// V5-01 r3: an advisory clause INSIDE a requirement sentence ("Use the cache, ideally with a 5 min TTL") is recorded as
+// a suggestion attached to that requirement; the main clause stays work. Backtick literals are masked so code never triggers.
+const ADVISORY_CLAUSE = /(?:^|[\s,;:(—–-])(?:ideally|optionally|preferably|if possible|if you can|nice to have|nếu được|nếu có thể|tốt nhất là|tốt nhất|nên là|lý tưởng là|không bắt buộc|(?<=[,;:(—–-]\s{0,2})có thể|(?<=[,;:(—–-]\s{0,2})tuỳ chọn)(?![\p{L}])/iu;
+const ADVISORY_AFTER_MUST = /(?:must|shall|required?|phải|bắt buộc)\s+$/iu;
+export function advisoryClause(segment) {
+  try {
+    const raw = String(segment ?? '').normalize('NFC');
+    const masked = raw.replace(/`[^`]*`/g, (m) => ' '.repeat(m.length));
+    const m = ADVISORY_CLAUSE.exec(masked);
+    if (!m) return null;
+    const cueAt = m.index + m[0].search(/[\p{L}]/u);
+    if (cueAt <= 0) return null; // leading cue = whole-sentence suggestion kind
+    if (ADVISORY_AFTER_MUST.test(masked.slice(0, cueAt))) return null; // "must optionally ..." is nonsense, not an advisory
+    const head = masked.slice(0, cueAt).replace(/[\s,;:(—–-]+$/, '');
+    if (head.length < 3) return null;
+    return raw.slice(cueAt).replace(/[)\s]+$/, '').trim() || null;
+  } catch { return null; }
+}
+
 export function extractRequirements(text) {
   try {
     const src = String(text ?? '');
@@ -161,7 +180,10 @@ export function extractRequirements(text) {
       text: seg, kind: kindOf(seg),
       priority: RE.priority.test(foldText(seg)) ? 'high' : 'normal',
       files: cleanFiles(seg.match(FILE_RE)),
-    }));
+    })).map((r) => {
+      const adv = r.kind === 'suggestion' || r.kind === 'question' || r.kind === 'prohibition' ? null : advisoryClause(r.text);
+      return adv ? { ...r, suggestions: [adv] } : r;
+    });
     return {
       requirements,
       constraints: requirements.filter((r) => r.kind === 'constraint').map((r) => r.text),

@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
-import { classifyKind, isRestrictionReq } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
+import { classifyKind, extractRequirements, isRestrictionReq } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 import { loadGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { renderRestore } from '../../template_project/.claude/ukit/runtime/mission/restore.mjs';
@@ -99,6 +99,51 @@ describe('long master appendix intake', () => {
     expect(t.text).toBe(master);
     expect(getPrompt(c.projectRoot, c.missionId, rec.promptId).fullSha256).toBe(rec.fullSha256);
   });
+});
+
+describe('mid-sentence advisory clause (V5-01 r3)', () => {
+  it.each([
+    ['Use the cache layer, ideally with a TTL of 5 min', 'ideally with a TTL of 5 min'],
+    ['Add retries — optionally exponential backoff', 'optionally exponential backoff'],
+    ['Add retries, preferably with jitter', 'preferably with jitter'],
+    ['Write the export, if possible as streaming', 'if possible as streaming'],
+    ['Dùng lớp cache, tốt nhất là TTL 5 phút', 'tốt nhất là TTL 5 phút'],
+    ['Thêm retry, nếu được thì dùng backoff luỹ thừa', 'nếu được thì dùng backoff luỹ thừa'],
+    ['Thêm retry, có thể dùng jitter', 'có thể dùng jitter'],
+  ])('%s keeps the mandatory clause and attaches a suggestion', (text, adv) => {
+    const { requirements: [r] } = extractRequirements(text);
+    expect(r.kind).not.toBe('suggestion');
+    expect(isRestrictionReq(r.kind, r.text)).toBe(false);
+    expect(r.suggestions).toEqual([adv]);
+  });
+  it('no false positives: must optionally, backtick literals, plain sentences', () => {
+    for (const t of ['The gate must optionally retry', 'Set `ideally` to true in config.json', 'Use the `if possible` flag', 'Add the cache layer with a TTL of 5 min']) {
+      expect(extractRequirements(t).requirements[0].suggestions).toBeUndefined();
+    }
+  });
+  it('through the capture hook the requirement keeps its task and carries the suggestion', async () => {
+    const c = await setup();
+    await submit(c, 'Use the cache layer, ideally with a TTL of 5 min.');
+    const g = await loadGraph(c);
+    const [r] = Object.values(g.state.reqs);
+    expect(r.kind).not.toBe('suggestion');
+    expect(r.suggestions).toEqual(['ideally with a TTL of 5 min']);
+    expect(Object.values(g.state.tasks).some((t) => (t.reqIds || []).includes(r.id))).toBe(true);
+  });
+});
+
+describe('optional technique marker (V5-06)', () => {
+  it.each(['You may use Redis for the cache', 'You may use a queue for the retries', 'Bạn có thể dùng Redis để cache'])(
+    '"%s" is context, not a mandatory requirement or AC', async (text) => {
+      expect(classifyKind(text)).toBe('suggestion');
+      const c = await setup();
+      await submit(c, `Build the importer. ${text}.`);
+      const g = await loadGraph(c);
+      const opt = Object.values(g.state.reqs).find((r) => /Redis|queue/.test(r.text));
+      expect(opt.kind).toBe('suggestion');
+      expect(Object.values(g.state.tasks).some((t) => (t.reqIds || []).includes(opt.id))).toBe(false);
+      expect(Object.values(g.state.acs || {}).some((a) => a.reqId === opt.id)).toBe(false);
+    });
 });
 
 describe('language policy r2 (V5-20)', () => {

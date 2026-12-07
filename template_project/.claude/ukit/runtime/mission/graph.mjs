@@ -313,6 +313,7 @@ export function createGraph(snap) {
           const req = g.addRequirement({ promptId: pid, text: c.text, kind, priority: c.priority, workstream: ws, parent, span });
           if (!req) continue;
           reqIds.push(req.id);
+          if (c.suggestions?.length && kind !== 'suggestion') emit('req.update', { id: req.id, patch: { suggestions: c.suggestions } });
           if (isRestriction(kind, c.text)) { reduce('req.update', { id: req.id, patch: { status: 'active' } }); continue; }
           const task = g.addTask({ reqIds: [req.id], title: c.text, workstream: ws, paths: c.files });
           const ac = task && g.addAc({ taskId: task.id, reqId: req.id });
