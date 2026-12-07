@@ -2,6 +2,20 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.0 - 2026-12-08
+
+### Native
+- All 8 prebuilds rebuilt locally from current sources with the CI flags (darwin cargo, linux cargo-zigbuild with the glibc 2.17 floor, win32 cargo-xwin). darwin-arm64 and darwin-x64 handshakes executed; linux and win32 binaries built, not executed.
+- Impact lock (JS and Rust, same behaviour): a failed reclaim always deletes its `.reclaim.*` tombstone; the owner releases by renaming the lock aside and deleting it only if it still holds its own record, so an old owner can no longer delete a newer owner's lock; that lock's tombstones older than the 10 s staleness window are swept on acquire.
+
+### UVE
+- Coordinator `maxSlots()` reads free memory from the same reader as admission (`vm_stat` on macOS, cgroup on Linux) instead of `os.freemem()`, which read about 950 MB on an idle 24 GB Mac and dropped runners to cap 1. Hypothesised cause of the ~8% N=2 makespan gap; the fix is not yet re-measured.
+- Semantic lane live eval (req 740, `docs/release/uve-evidence/semantic-live-2026-12-08.json`, observed model `gpt-6-luna`): names-only prompt recall 0/5, same as deterministic; code-excerpt variant 5/5 in two passes (precision 5/5 and 5/7). Lane stays experimental and off by default (5 synthetic cases). `eval-semantic.mjs` now passes the home dir so the lane key is found, and gains `--out` and `--variant excerpts --merge`; `buildPrompt` accepts optional `testSnippets`/`maxSnippet`.
+
+### Tests
+- `test-batches.mjs` planner reads `// @test-size`: an app-heavy file takes 2 batch slots and the app-heavy case budget (ordering only; every file still runs once).
+- New regression tests: impact lock tombstone and release race (JS 3, Rust 3), post-edit selection timeout, size-aware batch planning (6), `maxSlots` memory source.
+
 ## 5.1.11 - 2026-12-08
 
 ### Tests
