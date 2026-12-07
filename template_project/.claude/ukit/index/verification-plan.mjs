@@ -68,6 +68,7 @@ export async function deriveVerificationPlan({
   skillIds = [],
   autonomyLevel = 'balanced',
   resolveContext = defaultResolveContext,
+  uvePlan = undefined, // injectable (tests); default: computed by uve.planWithUve - the ONE test-selection source
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const resolvedContext = contextResult ?? await resolveContext({
@@ -90,7 +91,7 @@ export async function deriveVerificationPlan({
     autonomyLevel,
   });
 
-  const cachedPlan = getRecentCacheEntry(VERIFICATION_PLAN_CACHE, verificationPlanCacheKey);
+  const cachedPlan = uvePlan === undefined ? getRecentCacheEntry(VERIFICATION_PLAN_CACHE, verificationPlanCacheKey) : null;
   if (cachedPlan) {
     return cachedPlan;
   }
@@ -109,17 +110,22 @@ export async function deriveVerificationPlan({
       ...(context.primaryTargets ?? []),
       ...(targetFile ? [targetFile] : []),
     ]);
-    const relatedTests = unique([
-      ...(context.relatedTests ?? []),
-      ...(targetFile && isTestLikeFile(targetFile) ? [targetFile] : []),
-    ]);
+    // Test selection comes from the canonical UVE plan (native-impact authority, dependency-distance order).
+    // Only when no index exists (no plan possible) do the context-declared tests stand in, and that is recorded.
+    const uveSel = await selectTestsViaUve({ rootDir: absoluteRoot, changed: [...primaryTargets], uvePlan });
+    const relatedTests = uveSel.ok
+      ? uveSel.tests
+      : unique([
+        ...(context.relatedTests ?? []),
+        ...(targetFile && isTestLikeFile(targetFile) ? [targetFile] : []),
+      ]);
     const commands = [];
     const fallbackCommands = [];
     const reasons = [];
     const notes = [];
     const docsOnly = primaryTargets.length > 0
       && primaryTargets.every((filePath) => filePath.startsWith('docs/'));
-    const impactTests = unique(impactContext?.recommendedTestFiles ?? []);
+    const impactTests = uveSel.ok ? [] : unique(impactContext?.recommendedTestFiles ?? []);
     const impactRisk = Boolean(
       impactContext?.requiresImpactCheck
       || (impactContext?.riskLabels ?? []).length > 0,
@@ -141,6 +147,10 @@ export async function deriveVerificationPlan({
 
       notes.push('Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.');
     } else {
+      if (uveSel.ok) {
+        reasons.push(`uve:${uveSel.authority}`);
+        if (uveSel.authority !== 'native-impact' && scripts.test) fallbackCommands.push(buildScriptCommand(packageManager, 'test'));
+      } else reasons.push('uve:index-unavailable');
       if (relatedTests.length > 0) {
         mode = 'targeted-tests-first';
         reasons.push('relatedTests');
@@ -264,6 +274,27 @@ export async function deriveVerificationPlan({
     MAX_VERIFICATION_PLAN_CACHE_ENTRIES,
   );
   return planPromise;
+}
+
+// Ask the canonical UVE plan which tests the primary targets require, nearest dependents first.
+// Tests that are required only because the plan could not prove them unaffected (no dependency path) are not
+// "related": they are covered by the broad fallback command added when authority is conservative.
+async function selectTestsViaUve({ rootDir, changed, uvePlan }) {
+  try {
+    let plan = uvePlan;
+    if (plan === undefined) {
+      const uve = await import('./uve.mjs');
+      const idx = uve.loadIndex(rootDir);
+      if (!idx.ok || !changed.length) return { ok: false };
+      const universe = idx.files.map((f) => f.filePath).filter(isTestLikeFile);
+      plan = await uve.planWithUve({ root: rootDir, universe, changed, index: idx, nativeOptions: { timeoutMs: 8000 } });
+    }
+    if (!plan?.files) return { ok: false };
+    const direct = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required' && plan.files[f].reasons.some((r) => /^(is itself|imports \(transitively\)|test file changed|tests-map)/.test(r) || /^changed /.test(r))));
+    const ordered = (plan.order ?? []).filter((f) => plan.files[f]?.status === 'required');
+    const tests = ordered.filter((f) => direct.has(f) || plan.files[f].reasons.some((r) => / -> |is itself|test file changed/.test(r)));
+    return { ok: true, tests: unique(tests), authority: plan.authority ?? 'conservative-fallback', plan };
+  } catch { return { ok: false }; }
 }
 
 function summarizeContext(contextResult) {

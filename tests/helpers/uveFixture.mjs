@@ -45,3 +45,8 @@ export const BASIC = {
   'tests/c.test.js': "import { other } from '../src/other.js';\n",
   'tests/d.test.js': '// standalone\n',
 };
+
+// A native-authority impact answer that proves every listed test unaffected (the JS closure may still demand more).
+export const nativeProvesAll = (universe, extra = {}) => ({ ok: true, backend: 'native', authority: 'native', uncertain: false, reasons: [], plan: { kind: 'candidate-plan', fullRequired: false, affectedTests: [] }, provenUnaffected: [...universe], producerVersion: '0.0.0-test', protocol: 2, ...extra });
+// buildPlan with a native stub that vouches for the whole universe (tests of the closure/accounting logic).
+export const withNative = (buildPlan) => (args) => buildPlan({ impact: nativeProvesAll(args.universe), ...args });

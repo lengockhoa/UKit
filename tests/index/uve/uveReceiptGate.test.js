@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { reconcileReceipt, fileResultsOf, fileOk, selectExecution, writeGate, readGate, gatePath, buildPlan, rulesHash, integrityOf, renderPlan, explainFile } from '../../../template_project/.claude/ukit/index/uve.mjs';
-import { makeProject, universeOf, BASIC } from '../../helpers/uveFixture.mjs';
+import { reconcileReceipt, fileResultsOf, fileOk, selectExecution, writeGate, readGate, gatePath, buildPlan as buildPlanRaw, rulesHash, integrityOf, renderPlan, explainFile } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { makeProject, universeOf, BASIC, withNative } from '../../helpers/uveFixture.mjs';
+const buildPlan = withNative(buildPlanRaw);
 
 const projects = [];
 const mk = () => { const p = makeProject(BASIC); projects.push(p); return p; };

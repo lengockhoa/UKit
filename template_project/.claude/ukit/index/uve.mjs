@@ -3,7 +3,7 @@
 //
 // SAFETY INVARIANT: every discovered test FILE gets exactly one status and the counts sum to the universe:
 //   executed   run this time          cached     valid reusable evidence (UVE-written receipt, integrity checked)
-//   unaffected proven by the import-closure model          required   must run (includes everything unknown)
+//   unaffected proven by the NATIVE impact op (never by the JS closure)   required   must run (includes everything unknown)
 // A ranker/LLM can only ADD to `required`. Anything that cannot be proven falls to `required` (never dropped).
 // Plan statuses are required|cached|unaffected; `executed` replaces `required` once the run happened.
 import fs from 'node:fs';
@@ -11,6 +11,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { rank } from './uve-rank.mjs';
+import { nativeImpact } from './lib/native.mjs';
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
@@ -324,7 +326,7 @@ export function assertInvariant(universe, files) {
  * buildPlan({ root, universe, changed, ... }) - pure with respect to the repo (reads files, writes nothing).
  * universe: test file paths from the runner's own listing (closed inventory). changed: repo-relative paths.
  */
-export function buildPlan({ root, universe, changed, base = 'HEAD', head = null, runner = {}, index = undefined, lastEnv = undefined, evidenceLog = [] }) {
+export function buildPlan({ root, universe, changed, base = 'HEAD', head = null, runner = {}, index = undefined, lastEnv = undefined, evidenceLog = [], impact = null }) {
   universe = [...new Set(universe.map(toPosix))].sort();
   const allChanged = [...new Set(changed.map(toPosix))].sort();
   changed = allChanged.filter((f) => !isGeneratedPath(f));
@@ -332,22 +334,42 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const U = new Set(universe);
   const hasher = createHasher(root);
   const candidate = sha256(canonical({ head, base, changed: changed.map((f) => [f, hasher.file(f)]) })).slice(0, 16);
-  const plan = { schema: UVE_SCHEMA, candidate, head, base, changed, ignoredGenerated, universe: universe.length, forcedAll: null, index: null, files: {}, counts: null, ranker: { added: [], ignoredRemovals: [] } };
+  const auth = classifyImpact(impact, changed);
+  const plan = { schema: UVE_SCHEMA, candidate, head, base, changed, ignoredGenerated, universe: universe.length, forcedAll: null, index: null, files: {}, counts: null, ranker: { added: [], ignoredRemovals: [] },
+    authority: auth.native && !auth.uncertain ? 'native-impact' : 'conservative-fallback',
+    native: { producerVersion: auth.producerVersion, backend: auth.backend, protocol: auth.protocol, uncertain: auth.uncertain, why: auth.why, reasons: auth.reasons }, semantic: { status: 'skipped', reason: 'not-run' }, order: [] };
+  // The native request is kept for the post-run checkpoint commit, but never serialised into plan JSON.
+  if (impact?.request) Object.defineProperty(plan, 'impactRequest', { value: impact.request, enumerable: false });
+  let planIdx = null; let planGraph = null;
+  // Only the native op may prove a test unaffected. The JS closure result is kept as an advisory jsHint.
+  const unaffected = (f, why) => (auth.native && !auth.uncertain && auth.proven.has(f)
+    ? { status: 'unaffected', reasons: [`native-impact proven unaffected (producer ${auth.producerVersion ?? 'unknown'})`, why], jsHint: 'unaffected' }
+    : { status: 'required', reasons: [auth.why === 'native-unavailable' ? 'native-unavailable' : 'uncertain', auth.native && !auth.uncertain ? 'not proven unaffected by native-impact' : (auth.detail ?? 'native impact cannot prove it'), why], jsHint: 'unaffected' });
   const finish = (files, forced = null) => {
-    plan.files = files; plan.forcedAll = forced; plan.counts = assertInvariant(universe, files); return plan;
+    if (planIdx?.ok) {
+      // Freeze the planned evidence key of everything that may run: recordEvidence re-hashes at record time and compares.
+      const hasher2 = createHasher(root);
+      const shared2 = sharedInputs(root, hasher2, runner);
+      for (const f of Object.keys(files)) if (files[f].key === undefined) files[f].key = evidenceKey(f, planGraph ?? (planGraph = buildGraph(root, planIdx)), hasher2, shared2);
+    }
+    plan.keysFrozen = Boolean(planIdx?.ok);
+    plan.files = files; plan.forcedAll = forced; plan.counts = assertInvariant(universe, files);
+    plan.order = orderRequired(plan, planIdx?.ok ? (planGraph ?? (planGraph = buildGraph(root, planIdx))) : null);
+    return plan;
   };
   const all = (...reasons) => finish(forceAll(universe, reasons), reasons);
 
   const idx = index === undefined ? loadIndex(root) : index;
   plan.index = idx.ok ? { generatedAt: idx.meta.generatedAt, files: idx.files.length, edges: idx.imports.length } : { ok: false, reason: idx.reason };
   if (!idx.ok) return all(`index-unavailable: ${idx.reason}`);
+  planIdx = idx;
 
   // Node version / platform change since the last UVE run invalidates every assumption.
   const env = envFingerprint();
   if (lastEnv === undefined) lastEnv = readJson(path.join(root, '.ukit', 'storage', 'uve', 'env.json'));
   if (lastEnv && canonical(lastEnv) !== canonical(env)) return all(`environment-changed: ${canonical(lastEnv)} -> ${canonical(env)}`);
 
-  const graph = buildGraph(root, idx);
+  const graph = planGraph = buildGraph(root, idx);
   const indexed = new Set(idx.files.map((f) => f.filePath));
   const indexSha = new Map(idx.files.map((f) => [f.filePath, f.sha256]));
   const inReg = (f) => U.has(f);
@@ -357,7 +379,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
 
   if (!changed.length) {
     const files = {};
-    for (const f of universe) files[f] = unindexed.includes(f) ? { status: 'required', reasons: ['not-in-index (discovered by runner, unknown to the index)'] } : { status: 'unaffected', reasons: ['no changed files'] };
+    for (const f of universe) files[f] = unindexed.includes(f) ? { status: 'required', reasons: ['not-in-index (discovered by runner, unknown to the index)'] } : unaffected(f, 'no changed files');
     return finish(files);
   }
 
@@ -425,9 +447,105 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       files[f] = ev.ok ? { status: 'cached', reasons: [`valid evidence ${key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], key } : { status: 'required', reasons: [why], key };
       continue;
     }
-    files[f] = { status: 'unaffected', reasons: [`no import path to changed file(s) ${seedsReal.join(', ') || '(only leaf tests changed)'}; no text/dynamic/unresolved link`] };
+    files[f] = unaffected(f, `no import path to changed file(s) ${seedsReal.join(', ') || '(only leaf tests changed)'}; no text/dynamic/unresolved link`);
   }
   return finish(files);
+}
+
+// ---------------------------------------------------------------- selection authority (native impact op)
+
+// Only a native-authority, certain answer may prove a test unaffected. Everything else is conservative.
+function classifyImpact(impact, changed) {
+  const base = { native: false, uncertain: true, proven: new Set(), producerVersion: null, backend: impact?.backend ?? null, protocol: null, why: 'native-unavailable', detail: null, reasons: [] };
+  if (!impact) return { ...base, detail: 'no native impact result supplied' };
+  const info = { producerVersion: impact.producerVersion ?? null, backend: impact.backend ?? null, protocol: impact.protocol ?? null };
+  if (impact.ok === false || impact.backend !== 'native' || impact.authority !== 'native') {
+    return { ...base, ...info, detail: impact.reason ?? impact.error?.message ?? (impact.authority ?? 'js-fallback-conservative') };
+  }
+  const reasons = Array.isArray(impact.reasons) ? impact.reasons : [];
+  if (impact.uncertain !== false || impact.plan?.fullRequired !== false) {
+    return { ...base, ...info, native: true, why: 'uncertain', detail: `native impact uncertain: ${reasons.slice(0, 3).join(', ') || 'fullRequired'}`, reasons };
+  }
+  return { ...base, ...info, native: true, uncertain: false, why: null, proven: new Set(Array.isArray(impact.provenUnaffected) ? impact.provenUnaffected : []), reasons };
+}
+
+// Reorders only: the required set is never changed by ranking.
+function orderRequired(plan, graph) {
+  const required = Object.keys(plan.files).filter((f) => plan.files[f].status === 'required').sort();
+  const items = [];
+  for (const [from, tos] of graph?.fwd ?? []) for (const to of tos) items.push({ from, to });
+  try { return rank(required, { changed: plan.changed, imports: { items } }).order; } catch { return required; }
+}
+
+/** Ask the native impact op (protocol v2). Never throws; resolves a classifyImpact-compatible object. */
+export async function resolveImpact({ root, changed, index, nativeImpactImpl = nativeImpact, options = {}, persist = false }) {
+  if (!index?.ok) return null;
+  try {
+    const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap: index.testsMap, files: index.files.map((f) => f.filePath), persist, snapshotId: index.meta.generatedAt };
+    const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
+    if (r?.backend === 'native' && r.ok !== false) {
+      const { runNativeOp } = await import('./lib/native.mjs');
+      const hs = await runNativeOp('handshake', {}, { timeoutMs: 5_000, ...options });
+      return { ...r, producerVersion: hs?.value?.version ?? null, protocol: 2, request };
+    }
+    return { ...r, request };
+  } catch (e) { return { ok: false, backend: null, reason: String(e?.message ?? e) }; }
+}
+
+/** True when every changed file still hashes to what the plan saw (candidate id is a hash of those). */
+export function planStillCurrent(root, plan) {
+  const hasher = createHasher(root);
+  return sha256(canonical({ head: plan.head, base: plan.base, changed: plan.changed.map((f) => [f, hasher.file(f)]) })).slice(0, 16) === plan.candidate;
+}
+
+/** Persist the native checkpoint (the "last verified state") - call only after a fully passing, unmodified run. */
+export async function commitImpactCheckpoint(plan, { nativeImpactImpl = nativeImpact, options = {} } = {}) {
+  const request = plan?.impactRequest;
+  if (!request || plan.native.backend !== 'native') return { committed: false, reason: 'no-native-plan' };
+  try { const r = await nativeImpactImpl({ ...request, persist: true }, { candidateId: 'uve-commit', ...options }); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
+}
+
+/**
+ * The ONE canonical selection entry point: native impact -> buildPlan -> optional semantic add-only lane.
+ * Async wrapper around the pure buildPlan; every caller (test-batches, verification-plan, post-edit-verify) uses it.
+ */
+export async function planWithUve({ root, universe, changed, base, head, runner, index, lastEnv, evidenceLog, impact, nativeImpactImpl, nativeOptions, decide, semanticEnabled, config, semanticChange = {}, now } = {}) {
+  const idx = index === undefined ? loadIndex(root) : index;
+  const clean = [...new Set((changed ?? []).map(toPosix))].filter((f) => !isGeneratedPath(f));
+  const imp = impact !== undefined ? impact : (clean.length ? await resolveImpact({ root, changed: clean, index: idx, nativeImpactImpl, options: nativeOptions }) : await resolveImpact({ root, changed: [], index: idx, nativeImpactImpl, options: nativeOptions }));
+  const plan = buildPlan({ root, universe, changed: changed ?? [], base, head, runner, index: idx, lastEnv, evidenceLog, impact: imp });
+  await applySemanticLane(plan, { root, universe, decide, enabled: semanticEnabled, config, change: semanticChange, now });
+  return plan;
+}
+
+export function semanticEnabledIn(root) {
+  const cfg = readJson(path.join(root, '.ukit', 'storage', 'config.json'));
+  return cfg?.uve?.semantic?.enabled === true;
+}
+
+// Default OFF. Add-only: output goes through applyRanker; unavailable/timeout/error leaves the deterministic plan unchanged.
+export async function applySemanticLane(plan, { root, universe, decide, enabled, config, change = {}, now } = {}) {
+  const on = enabled === undefined ? semanticEnabledIn(root) : enabled;
+  if (!on) { plan.semantic = { status: 'skipped', reason: 'disabled' }; return plan; }
+  try {
+    const sem = await import('./uve-semantic.mjs');
+    const ch = { paths: plan.changed, evidenceComplete: !plan.forcedAll, uncertainEdges: plan.authority !== 'native-impact', ...change };
+    const gate = sem.shouldInvokeSemantic(ch);
+    if (!gate.invoke) { plan.semantic = { status: 'skipped', reason: 'no-trigger' }; return plan; }
+    let dec = decide;
+    if (!dec) {
+      const { requestBatch } = await import('./unic-decision.mjs');
+      dec = sem.createContractDecide(requestBatch, { projectRoot: root, ...(config ? { config } : {}) });
+    }
+    const r = await sem.suggestAdditionalTests({ change: ch, universe, decide: dec, root, ...(now ? { now } : {}),
+      provenUnaffected: Object.keys(plan.files).filter((f) => plan.files[f].status === 'unaffected'),
+      selected: Object.keys(plan.files).filter((f) => plan.files[f].status === 'required') });
+    const meta = { modelId: r.modelId ?? null, contextDigest: r.contextDigest ?? null, reasons: gate.reasons };
+    if (r.status !== 'ok') { plan.semantic = { status: r.status === 'skipped' ? 'skipped' : 'unavailable', ...meta }; return plan; }
+    applyRanker(plan, { add: r.added });
+    plan.semantic = { status: 'applied', added: r.added.filter((f) => plan.ranker.added.includes(f)), ...meta };
+  } catch (e) { plan.semantic = { status: 'unavailable', error: String(e?.message ?? e).slice(0, 200) }; }
+  return plan;
 }
 
 // A ranker/LLM may only ADD tests to `required`. Removals and unknown files are ignored and recorded.
@@ -440,17 +558,19 @@ export function applyRanker(plan, { add = [], remove = [] } = {}) {
   }
   plan.ranker.ignoredRemovals.push(...remove);
   plan.counts = assertInvariant(Object.keys(plan.files), plan.files);
+  plan.order = [...(plan.order ?? []).filter((f) => plan.files[f]?.status === 'required'), ...Object.keys(plan.files).filter((f) => plan.files[f].status === 'required' && !(plan.order ?? []).includes(f)).sort()];
   return plan;
 }
 
 // ---------------------------------------------------------------- selection (gate) + run receipt
 
 export function selectExecution(plan, gate) {
-  const required = Object.keys(plan.files).filter((f) => plan.files[f].status === 'required');
+  const reqSet = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required'));
+  const required = [...(plan.order ?? []).filter((f) => reqSet.has(f)), ...[...reqSet].filter((f) => !(plan.order ?? []).includes(f)).sort()]; // dependency-distance order (rank): reorder only
   const unaffected = Object.keys(plan.files).filter((f) => plan.files[f].status === 'unaffected');
   const cached = Object.keys(plan.files).filter((f) => plan.files[f].status === 'cached');
   // Gate closed (default): the unaffected set still runs; the plan only reports what it WOULD have skipped.
-  const execute = gate.open ? required : [...required, ...unaffected].sort();
+  const execute = gate.open ? required : [...required, ...unaffected.sort()];
   return { execute, wouldSkip: unaffected, cached, gateOpen: gate.open, gateReason: gate.reason, skipped: gate.open ? unaffected : [] };
 }
 
@@ -482,11 +602,16 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const shared = sharedInputs(root, hasher, runner);
   const pid = projectId(root);
   let written = 0;
+  const invalidated = [];
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];
     if (!fileOk(fr)) continue; // only a complete, passing, non-empty result is ever evidence
     const key = evidenceKey(f, graph, hasher, shared);
     if (!key) continue;
+    // Mid-run invalidation: inputs re-hashed now must equal the plan-time key, else the tree moved under the run.
+    const planned = plan?.files?.[f]?.key;
+    if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
+    if (plan?.keysFrozen && planned === undefined && plan.files?.[f]) { invalidated.push(f); continue; }
     writeEvidence(root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: fr.durationMs ?? null, candidate: plan?.candidate ?? null, createdAt: new Date().toISOString(),
       receipt: { runId: summary.runId, exitCode: fr.batchExit, resultCount: fr.count, projectId: pid, partial: false } });
     written += 1;
@@ -497,7 +622,7 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'env.json'), `${JSON.stringify(envFingerprint())}\n`);
   } catch { /* best effort */ }
-  return { written, skipped: passedFiles.length - written };
+  return { written, skipped: passedFiles.length - written, invalidated };
 }
 
 // ---------------------------------------------------------------- explain / render

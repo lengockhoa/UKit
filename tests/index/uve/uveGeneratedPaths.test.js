@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { buildPlan, isGeneratedPath } from '../../../template_project/.claude/ukit/index/uve.mjs';
-import { makeProject, universeOf, BASIC } from '../../helpers/uveFixture.mjs';
+import { buildPlan as buildPlanRaw, isGeneratedPath } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { makeProject, universeOf, BASIC, withNative } from '../../helpers/uveFixture.mjs';
+const buildPlan = withNative(buildPlanRaw);
 
 const projects = [];
 const mk = () => { const p = makeProject(BASIC); projects.push(p); return p; };

@@ -32,8 +32,11 @@ describe('plan/run --changed end to end (real vitest, fixture repo)', () => {
     const p = repo(FILES); edit(p, 'src/v.js', 'export const v = 1; // x\n');
     const r = cli(p, ['plan', '--changed']); expect(r.status).toBe(0);
     const j = JSON.parse(r.stdout);
-    expect(j.plan.counts).toMatchObject({ required: 1, unaffected: 1, cached: 0, executed: 0 });
-    expect(j.selection).toMatchObject({ gateOpen: false, execute: 2, wouldSkip: 1, skipped: 0 });
+    // No native-authority proof in this fixture (cold/unavailable): the JS closure is only a hint, nothing is proven unaffected.
+    expect(j.plan.authority).toBe('conservative-fallback');
+    expect(j.plan.counts).toMatchObject({ required: 2, unaffected: 0, cached: 0, executed: 0 });
+    expect(j.plan.files['tests/b.test.js'].jsHint).toBe('unaffected');
+    expect(j.selection).toMatchObject({ gateOpen: false, execute: 2, wouldSkip: 0, skipped: 0 });
   });
   it('run --changed passes, writes evidence; evidence is reused after (cached) when closure unchanged', () => {
     const p = repo(FILES); edit(p, 'src/v.js', 'export const v = 1; // x\n');
