@@ -7,7 +7,10 @@ import os from 'node:os';
 // Ships with verify-release.mjs so installed --post-publish checks can load.
 export const npmCacheDir = path.join(os.tmpdir(), 'ukit-npm-cache');
 
-export const CORE_BATCHES = 4;
+// 5 (was 4): with the adaptive heavy cap at 3 lanes, handoff (~195 s) + 4 x ~200 s batches left a second
+// ~200 s wave on two lanes while the third idled (5.1.6: 469 s). Five ~165 s batches pack 3 lanes evenly
+// (list-scheduling model: 426 -> 366 s at 3 lanes, 620 -> 538 s at 2). Same file set, every file runs once.
+export const CORE_BATCHES = 5;
 
 export const releaseSteps = [
   {
