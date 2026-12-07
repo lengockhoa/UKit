@@ -147,9 +147,6 @@ export async function deriveVerificationPlan({
 
       notes.push('Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.');
     } else {
-      if (uveSel.ok) {
-        reasons.push(`uve:${uveSel.authority}`);
-      } else reasons.push('uve:index-unavailable');
       if (relatedTests.length > 0) {
         mode = 'targeted-tests-first';
         reasons.push('relatedTests');
@@ -200,6 +197,8 @@ export async function deriveVerificationPlan({
           fallbackCommands.push(buildScriptCommand(packageManager, floorScript));
         }
       }
+      // Selection provenance goes last so compact output keeps the decision reasons visible.
+      reasons.push(uveSel.ok ? `uve:${uveSel.authority}` : 'uve:index-unavailable');
     }
 
     const cargoTargets = unique([...primaryTargets, ...relatedTests]);
