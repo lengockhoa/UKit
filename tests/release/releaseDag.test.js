@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { buildEdges, defaultConcurrency, runDag } from '../../scripts/release/release-dag.mjs';
+import { buildEdges, defaultConcurrency, heavyConcurrency, runDag } from '../../scripts/release/release-dag.mjs';
 import { releaseSteps } from '../../scripts/release/release-steps.mjs';
 
 const VERIFIER = path.resolve('scripts/release/verify-release.mjs');
@@ -69,6 +69,25 @@ describe('release DAG concurrency cap', () => {
     let live = 0; let peak = 0;
     await runDag({ steps, cap: 3, pollMs: 5, edges: steps.map(() => []), canStart: () => false, execute: async () => { live += 1; peak = Math.max(peak, live); await sleep(5); live -= 1; return true; } });
     expect(peak).toBe(1);
+  });
+});
+
+describe('release DAG heavy-phase cap', () => {
+  it('defaults to min(2, cap); env override wins; 1 is serial', () => {
+    expect(heavyConcurrency({ env: {}, cap: 4 })).toBe(2);
+    expect(heavyConcurrency({ env: {}, cap: 1 })).toBe(1);
+    expect(heavyConcurrency({ env: { UKIT_VERIFY_CONCURRENCY: '4' }, cap: 4 })).toBe(4);
+    expect(heavyConcurrency({ env: { UKIT_VERIFY_CONCURRENCY: '1' }, cap: 4 })).toBe(1);
+  });
+  it('runs at most heavyCap heavy phases while cheap phases still use the full cap', async () => {
+    const steps = [...Array.from({ length: 4 }, (_, i) => ({ label: `Skill audit ${i}` })), ...Array.from({ length: 6 }, (_, i) => ({ label: `Core test suite ${i}` }))];
+    let heavy = 0; let peakHeavy = 0; let cheap = 0; let peakCheap = 0;
+    await runDag({ steps, edges: steps.map(() => []), cap: 4, heavyCap: 2, execute: async (i) => {
+      const isHeavy = steps[i].label.startsWith('Core'); if (isHeavy) { heavy += 1; peakHeavy = Math.max(peakHeavy, heavy); } else { cheap += 1; peakCheap = Math.max(peakCheap, cheap); }
+      await sleep(15); if (isHeavy) heavy -= 1; else cheap -= 1; return true;
+    } });
+    expect(peakHeavy).toBe(2);
+    expect(peakCheap).toBeGreaterThan(1);
   });
 });
 

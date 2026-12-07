@@ -7,7 +7,7 @@ import path from 'node:path';
 import { candidateFingerprint } from './candidate-state.mjs';
 import { engageFreeze } from './freeze.mjs';
 import { npmCacheDir, releaseSteps } from './release-steps.mjs';
-import { buildEdges, defaultConcurrency, runDag } from './release-dag.mjs';
+import { buildEdges, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
 
 const rootDir = process.cwd();
 
@@ -95,13 +95,14 @@ try {
   memoryProbe = tb.availableMemoryMb;
 } catch { /* optional: without a probe the cap uses cpu count only */ }
 const cap = defaultConcurrency({ freeMemMb: memoryProbe() });
+const heavyCap = heavyConcurrency({ cap });
 const MIN_FREE_MB = 800; // do not start another heavy phase while the machine is nearly out of memory
 const canStart = () => { const mb = memoryProbe(); return mb == null || mb >= MIN_FREE_MB; };
 const edges = buildEdges(steps);
 const results = new Array(steps.length).fill(null);
 const t0 = Date.now();
 const fmt = (ms) => `${(ms / 1000).toFixed(1)}s`;
-console.log(`[release:verify] DAG: ${steps.length} phases, concurrency cap ${cap}; per-phase logs in ${runDirectory}`);
+console.log(`[release:verify] DAG: ${steps.length} phases, concurrency cap ${cap} (heavy phases ${heavyCap}); per-phase logs in ${runDirectory}`);
 const running = new Set();
 let firstFailure = null;
 const livePhase = () => { if (firstFailure !== null) return; run.phase = [...running].map((i) => steps[i].label).join(' | ') || null; };
@@ -143,7 +144,7 @@ async function executeStep(index, signal) {
   return ok;
 }
 
-const dag = await runDag({ steps, edges, cap, execute: executeStep, canStart });
+const dag = await runDag({ steps, edges, cap, heavyCap, execute: executeStep, canStart });
 if (dag.failed !== null) {
   // Let nothing be scheduled; runDag already waited for running phases (aborted via signal).
   const skippedLabels = dag.skipped.map((i) => steps[i].label);

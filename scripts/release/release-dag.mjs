@@ -28,6 +28,16 @@ export function buildEdges(steps) {
   return steps.map((_, i) => (cheap.includes(i) ? [] : cheap.slice()));
 }
 
+export const isCheap = (step) => CHEAP_PREFIXES.some((p) => step.label.startsWith(p));
+export const DEFAULT_HEAVY_CAP = 2; // measured: 4 concurrent heavy vitest suites oversubscribe the CPU and hit the step deadline
+
+// Heavy-phase cap: min(2, overall cap) by default; an explicit UKIT_VERIFY_CONCURRENCY overrides it (1 = serial).
+export function heavyConcurrency({ env = process.env, cap }) {
+  const forced = Number(env.UKIT_VERIFY_CONCURRENCY);
+  if (Number.isInteger(forced) && forced >= 1) return Math.min(forced, 16);
+  return Math.min(DEFAULT_HEAVY_CAP, cap);
+}
+
 export function priorityOf(step) {
   const i = PRIORITY_PREFIXES.findIndex((p) => step.label.startsWith(p));
   return i === -1 ? -1 : PRIORITY_PREFIXES.length - i; // cheap stage first (-1 < heavy) handled by edges
@@ -43,11 +53,12 @@ export function defaultConcurrency({ env = process.env, cpus = os.cpus().length,
 
 // execute(index, signal) -> Promise<boolean ok>. First failure stops scheduling and aborts running
 // phases via signal; phases never started are reported in `skipped` (the caller must never PASS).
-export async function runDag({ steps, edges = buildEdges(steps), cap, execute, canStart = () => true, pollMs = 1000 }) {
+export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap = cap, execute, canStart = () => true, pollMs = 1000 }) {
   const state = steps.map(() => 'pending'); // pending | running | passed | failed
   const controller = new AbortController();
   let failed = null;
   let running = 0;
+  let runningHeavy = 0;
   const order = [];
   await new Promise((resolve) => {
     const pump = () => {
@@ -56,11 +67,13 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, execute, c
           .filter((i) => state[i] === 'pending' && edges[i].every((d) => state[d] === 'passed'))
           .sort((a, b) => priorityOf(steps[b]) - priorityOf(steps[a]) || a - b);
         for (const i of ready) {
+          const heavy = !isCheap(steps[i]);
           if (running >= cap) break;
+          if (heavy && runningHeavy >= heavyCap) continue;
           if (running > 0 && !canStart()) { setTimeout(pump, pollMs).unref?.(); break; }
-          state[i] = 'running'; running += 1; order.push(i);
+          state[i] = 'running'; running += 1; if (heavy) runningHeavy += 1; order.push(i);
           Promise.resolve().then(() => execute(i, controller.signal)).catch(() => false).then((ok) => {
-            running -= 1;
+            running -= 1; if (heavy) runningHeavy -= 1;
             state[i] = ok ? 'passed' : 'failed';
             if (!ok && failed === null) { failed = i; controller.abort(); }
             pump();
