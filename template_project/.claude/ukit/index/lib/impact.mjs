@@ -81,7 +81,7 @@ function writeSynced(file, body) {
 }
 function syncDir(d) { try { const fd = fs.openSync(d, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } } catch { /* best effort (win32) */ } }
 
-const ageMs = (p) => { try { return Date.now() - fs.statSync(p).mtimeMs; } catch { return Infinity; } };
+const ageMs = (p) => { try { return Math.max(0, Date.now() - fs.statSync(p).mtimeMs); } catch { return Infinity; } };
 function readGeneration(dir, project) {
   try { return Number(JSON.parse(fs.readFileSync(pointerPath(dir, project), 'utf8')).graphRevision) || 0; } catch { return 0; }
 }
