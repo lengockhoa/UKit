@@ -46,20 +46,23 @@ export function heavyConcurrency({ env = process.env, cap }) {
 }
 
 // Adaptive heavy cap (re-evaluated before each heavy start): 2 by default, 3 only when the machine is clearly idle
-// (>= 8 cores, load per core < 0.35, plenty of free RAM); stepped down to 1 under load or memory pressure.
+// (>= 8 cores, load per core < IDLE_PER_CORE, plenty of free RAM); stepped down to 1 under load or memory pressure.
 // Never kills a running phase - it only gates new starts. Measured: 4 concurrent heavy suites oversubscribe.
 // The load signal is EXTERNAL load: loadavg also counts the verifier's own running heavy phases (each vitest
 // phase runs up to OWN_LOAD_PER_HEAVY workers), so their share is discounted. Without that, one running phase
 // pushed loadavg past the step-down threshold and the verifier throttled itself to serial (5.1.5: the handoff
 // lane ran alone for 108 s before any core batch could start).
 export const OWN_LOAD_PER_HEAVY = 3;
+// 3 heavy lanes while external load stays under 0.6/core (was 0.35). Measured 5.1.7 on 10 cores: the 0.35 threshold
+// stepped batches 3-5 down to 2 lanes (491.5 s); forced 3 lanes passed in 382.7 s with batches only ~10% slower.
+export const IDLE_PER_CORE = 0.6;
 export function adaptiveHeavyCap({ env = process.env, cap, cpus = os.cpus().length, freeMemMb = null, loadavg1 = os.loadavg()[0], runningHeavy = 0 } = {}) {
   const forced = Number(env.UKIT_VERIFY_CONCURRENCY);
   if (Number.isInteger(forced) && forced >= 1) return Math.min(forced, 16);
   const externalLoad = Math.max(0, loadavg1 - Math.max(0, runningHeavy) * OWN_LOAD_PER_HEAVY);
   const perCore = cpus > 0 ? externalLoad / cpus : 0;
   let n = DEFAULT_HEAVY_CAP;
-  if (cpus >= 8 && perCore < 0.35 && (freeMemMb == null || freeMemMb >= 6000)) n = 3;
+  if (cpus >= 8 && perCore < IDLE_PER_CORE && (freeMemMb == null || freeMemMb >= 6000)) n = 3;
   if (perCore > 0.9 || (freeMemMb != null && freeMemMb < 2500)) n = 1;
   return Math.max(1, Math.min(n, cap));
 }

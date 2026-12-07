@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 5.1.8 - 2026-12-08
+
+### Release verification
+- Adaptive heavy cap runs 3 lanes while external load is under 0.6 per core (was 0.35). Measured on b28aa95d (10 cores): the old threshold stepped core batches 3-5 down to 2 lanes (491.5 s); 3 lanes passed in 382.7 s.
+
 ## 5.1.7 - 2026-12-08
 
 ### Release verification
