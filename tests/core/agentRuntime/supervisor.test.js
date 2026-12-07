@@ -133,7 +133,7 @@ describe('supervisor (TASK-003)', () => {
       expect(terminal.artifactRefs.some((r) => r.stream === 'stdout')).toBe(true);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -153,7 +153,7 @@ describe('supervisor (TASK-003)', () => {
       expect(terminals).toHaveLength(1);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -196,7 +196,7 @@ describe('supervisor (TASK-003)', () => {
       expect(state).toBe('running');
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -234,7 +234,7 @@ describe('supervisor (TASK-003)', () => {
       expect(alive).toBe(false);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -260,7 +260,7 @@ describe('supervisor (TASK-003)', () => {
       await waitForTerminal(runtimeDir, 'op-after');
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -274,7 +274,7 @@ describe('supervisor (TASK-003)', () => {
       expect(spawnImpl.calls).toHaveLength(0);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -307,7 +307,7 @@ describe('supervisor (TASK-003)', () => {
       expect(state).toBe('running');
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -343,7 +343,7 @@ describe('supervisor (TASK-003)', () => {
       expect(events.filter((e) => e.safePayload?.to === 'failed')).toHaveLength(1);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -373,7 +373,7 @@ describe('supervisor (TASK-003)', () => {
       expect(events.at(-1).safePayload.to).toBe('completed');
       await sup2.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -399,7 +399,7 @@ describe('supervisor (TASK-003)', () => {
       expect(spawnImpl.calls).toHaveLength(0);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -421,7 +421,7 @@ describe('supervisor (TASK-003)', () => {
       await expect(fs.stat(path.join(runtimeDir, '..', escaped))).rejects.toMatchObject({ code: 'ENOENT' });
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       await fs.rm(path.join(runtimeDir, '..', escaped), { force: true });
     }
   });
@@ -459,7 +459,7 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       expect(await waitForTerminal(runtimeDir, 'op-killgroup')).toBe('cancelled');
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -509,7 +509,7 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       expect(killCalls.some((c) => c.target === 0 || Object.is(c.target, -0))).toBe(false);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -539,7 +539,7 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       expect(isTerminal(rec.state)).toBe(true);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -561,7 +561,7 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       // Op is terminal → close() sees no live child → zero kill calls.
       expect(killCalls).toHaveLength(0);
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -616,7 +616,7 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       // The spawn threw — nothing was ever owned, so nothing may be signalled.
       expect(killCalls).toHaveLength(0);
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -672,7 +672,7 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       expect(rec.pid).toBe(pgid);
       expect(killCalls.some((c) => c.target === 0 || Object.is(c.target, -0))).toBe(false);
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -708,7 +708,7 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       expect(r.resolution).toBe('resumed');
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -799,7 +799,7 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       expect(killCalls.length).toBeGreaterThan(0);
       for (const c of killCalls) expect(c.target).toBe(-pgidA);
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 });
@@ -834,7 +834,7 @@ describe('supervisor subagent usage provenance', () => {
       expect(records[0].payload.parent_run_ref).toBe('run-parent');
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -860,7 +860,7 @@ describe('supervisor subagent usage provenance', () => {
       expect(records[0].payload.count).toBe(0);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -886,7 +886,7 @@ describe('supervisor subagent usage provenance', () => {
       expect(emitted.filter((record) => record.semantic_name === 'subagent.usage')).toHaveLength(1);
       await sup.close();
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 });

@@ -8,6 +8,7 @@ All notable changes to UKit are documented here.
 - Core test suite split into 5 batches (was 4): with three adaptive heavy lanes, handoff + 4 batches left a second ~200 s wave on two lanes while the third idled. Same file set; every file still runs exactly once.
 
 ### Tests
+- supervisor.test.js teardown removes runtime dirs with retries (ENOTEMPTY race with the closing supervisor under gate load); testing-quality js-vue lists the cause.
 - 5.1.6 review minors: held-phase re-check assertion tightened; guidanceSupplementBinding route spawns get an execFile timeout.
 
 ## 5.1.6 - 2026-12-08

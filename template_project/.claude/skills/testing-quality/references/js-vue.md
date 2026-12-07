@@ -29,4 +29,4 @@ Plain-markdown reference for the `testing-quality` Hard Rules. Applies to Vue 2/
 - Heavy module graph imported by every file: mock it or import the leaf module, not the barrel `index.js`.
 
 ## Flaky causes to check first
-Unawaited promises, real timers, shared module state (`vi.resetModules()` / `vi.restoreAllMocks()` in `afterEach`), test order, DOM left mounted, timezone/locale, random data.
+Unawaited promises, real timers, teardown `rm` of a dir a just-closed child/supervisor still writes into (ENOTEMPTY — use `fs.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })`), shared module state (`vi.resetModules()` / `vi.restoreAllMocks()` in `afterEach`), test order, DOM left mounted, timezone/locale, random data.
