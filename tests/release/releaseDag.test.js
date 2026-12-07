@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { buildEdges, defaultConcurrency, heavyConcurrency, runDag } from '../../scripts/release/release-dag.mjs';
+import { adaptiveHeavyCap, buildEdges, defaultConcurrency, heavyConcurrency, runDag } from '../../scripts/release/release-dag.mjs';
 import { releaseSteps } from '../../scripts/release/release-steps.mjs';
 
 const VERIFIER = path.resolve('scripts/release/verify-release.mjs');
@@ -23,7 +23,7 @@ describe('release DAG edges', () => {
   });
   it('every heavy phase waits for the whole cheap stage', () => {
     releaseSteps.forEach((_, i) => {
-      if (!cheap.includes(i)) expect([...edges[i]].sort()).toEqual([...cheap].sort());
+      if (!cheap.includes(i)) expect([...edges[i]].sort()).toEqual(cheap.filter((c) => c !== labelIndex('Test design audit')).sort());
     });
   });
   it('covers every official phase and never references itself', () => {
@@ -35,12 +35,25 @@ describe('release DAG edges', () => {
 describe('release DAG ordering and collect-all', () => {
   it('cheap repo-wide gates (test audit, dead-code) start before every heavy phase', () => {
     const edges = buildEdges(releaseSteps);
-    for (const p of ['Test design audit', 'Dead-code check']) {
+    for (const p of ['Dead-code check']) {
       const i = labelIndex(p);
       expect(i).toBeGreaterThanOrEqual(0);
       expect(edges[i]).toEqual([]);
       releaseSteps.forEach((s, j) => { if (s.label.startsWith('Core test suite')) expect(edges[j]).toContain(i); });
     }
+  });
+  it('the test design audit is off the heavy critical path but still a scheduled phase', () => {
+    const edges = buildEdges(releaseSteps);
+    const a = labelIndex('Test design audit');
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(edges[a]).toEqual([]);
+    releaseSteps.forEach((s, j) => { if (j !== a) expect(edges[j]).not.toContain(a); });
+  });
+  it('a failing audit still fails the run and is reported (collect-all runs everything)', async () => {
+    const steps = ['Test design audit x', 'Core test suite y'].map((label) => ({ label }));
+    const r = await runDag({ steps, cap: 2, collectAll: true, execute: async (i) => i === 1 });
+    expect(r.failedAll).toEqual([0]);
+    expect(r.failed).toBe(0);
   });
   it('collect-all runs every phase, reports all failures, never reports a clean pass', async () => {
     const steps = ['Rendered instructions a', 'Skill audit b', 'Core test suite c'].map((label) => ({ label }));
@@ -103,6 +116,27 @@ describe('release DAG heavy-phase cap', () => {
     expect(heavyConcurrency({ env: {}, cap: 1 })).toBe(1);
     expect(heavyConcurrency({ env: { UKIT_VERIFY_CONCURRENCY: '4' }, cap: 4 })).toBe(4);
     expect(heavyConcurrency({ env: { UKIT_VERIFY_CONCURRENCY: '1' }, cap: 4 })).toBe(1);
+  });
+  it('adaptive cap: 2 default, 3 on an idle big machine, 1 under load or low RAM, env wins', () => {
+    const base = { env: {}, cap: 4, cpus: 10, freeMemMb: 20000 };
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 1 })).toBe(3);
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 5 })).toBe(2);
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 10 })).toBe(1);
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 1, freeMemMb: 4000 })).toBe(2);
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 1, freeMemMb: 1000 })).toBe(1);
+    expect(adaptiveHeavyCap({ ...base, cpus: 4, loadavg1: 0 })).toBe(2);
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 1, cap: 2 })).toBe(2);
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 1, cap: 1 })).toBe(1);
+    expect(adaptiveHeavyCap({ ...base, loadavg1: 10, env: { UKIT_VERIFY_CONCURRENCY: '3' } })).toBe(3);
+  });
+  it('heavyCap may be a function re-evaluated at each start (step-down never kills running phases)', async () => {
+    const steps = Array.from({ length: 4 }, (_, i) => ({ label: `Core test suite ${i}` }));
+    let live = 0; let peak = 0; let cap = 2; const caps = [];
+    await runDag({ steps, edges: steps.map(() => []), cap: 4, pollMs: 5, heavyCap: () => { caps.push(cap); return cap; }, execute: async (i) => {
+      live += 1; peak = Math.max(peak, live); if (i === 0) cap = 1; await sleep(15); live -= 1; return true;
+    } });
+    expect(peak).toBe(2);
+    expect(caps.length).toBeGreaterThan(1);
   });
   it('runs at most heavyCap heavy phases while cheap phases still use the full cap', async () => {
     const steps = [...Array.from({ length: 4 }, (_, i) => ({ label: `Skill audit ${i}` })), ...Array.from({ length: 6 }, (_, i) => ({ label: `Core test suite ${i}` }))];

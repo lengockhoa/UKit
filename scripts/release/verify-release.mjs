@@ -8,7 +8,7 @@ import { candidateFingerprint } from './candidate-state.mjs';
 import { engageFreeze } from './freeze.mjs';
 import { npmCacheDir, releaseSteps } from './release-steps.mjs';
 import { foldPending } from './core-plan.mjs';
-import { buildEdges, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
+import { adaptiveHeavyCap, buildEdges, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
 
 const rootDir = process.cwd();
 
@@ -98,7 +98,8 @@ try {
   memoryProbe = tb.availableMemoryMb;
 } catch { /* optional: without a probe the cap uses cpu count only */ }
 const cap = defaultConcurrency({ freeMemMb: memoryProbe() });
-const heavyCap = heavyConcurrency({ cap });
+const staticHeavyCap = heavyConcurrency({ cap });
+const heavyCap = () => adaptiveHeavyCap({ cap, freeMemMb: memoryProbe() });
 const MIN_FREE_MB = 800; // do not start another heavy phase while the machine is nearly out of memory
 const canStart = () => { const mb = memoryProbe(); return mb == null || mb >= MIN_FREE_MB; };
 try { foldPending(rootDir); } catch { /* timing history is a planning hint only */ }
@@ -106,7 +107,7 @@ const edges = buildEdges(steps);
 const results = new Array(steps.length).fill(null);
 const t0 = Date.now();
 const fmt = (ms) => `${(ms / 1000).toFixed(1)}s`;
-console.log(`[release:verify] DAG: ${steps.length} phases${collectAll ? ', collect-all (every phase runs; all failures reported)' : ''}, concurrency cap ${cap} (heavy phases ${heavyCap}); per-phase logs in ${runDirectory}`);
+console.log(`[release:verify] DAG: ${steps.length} phases${collectAll ? ', collect-all (every phase runs; all failures reported)' : ''}, concurrency cap ${cap} (heavy phases adaptive, now ${heavyCap()}; static ${staticHeavyCap}); per-phase logs in ${runDirectory}`);
 const running = new Set();
 let firstFailure = null;
 const livePhase = () => { if (firstFailure !== null) return; run.phase = [...running].map((i) => steps[i].label).join(' | ') || null; };
