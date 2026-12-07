@@ -122,7 +122,7 @@ describe('install pipeline integration (2/7)', { timeout: 60_000 }, () => {
     );
 
     expect(securitySkill).toContain('.claude/skills/code-review/SKILL.md');
-    expect(securitySkill).not.toContain('~/.claude/skills/security');
+    expect(securitySkill).not.toContain(['~', '.claude/skills/security'].join('/'));
   });
 
   it('routes documentation intents to the project-local docs-quality skill', async () => {
