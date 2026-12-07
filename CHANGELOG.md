@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.12 - 2026-12-07
+
+- Faster subagent dispatch: the Agent PreToolUse lane lookup now asks the router for the execution mode only (`routeTask({modeOnly:true})`), skipping the code-index freshness check and the pasted-image probe it never used; dispatch stage p50 ~480 → ~135 ms on the bench (V5-12).
+- omp background Bash jobs now attach to the active mission (start and end by host job id), and mission capture accepts omp payload shapes and `PostToolUseFailure` (V5-08).
+- Sol candidate revision is content-based (untracked files hashed, not mtime); findings without a bound revision are re-checked instead of silently trusted (V5-07).
+- Ad-hoc worktrees bind to the active mission when ownership is provable; otherwise they stay unbound with an explicit reason (V5-15).
+- Direct (non-chain) hooks join the session + goal telemetry trace (V5-19).
+- `yarn dead-code` (repo-only import-graph scan); removed the test-only `agentRuntime/completionGate.js` (V5-13).
+- Same-turn accept: an explicit gateway abstain is cached so the detached pass does not ask twice; the detached refresh reuses the shared batch builder (V5-03 / V5-14).
+- `scripts/native/build-all-local.mjs`: build all 8 native targets on one macOS dev machine (zigbuild for Linux, cargo-xwin for Windows) and stage them for `collect-prebuilds.mjs` (V5-16).
+
 ## 5.0.11 - 2026-12-07
 
 - The Claude Code / omp hook path (`skill-router.sh`) now applies the accepted `route.intent-kind.v1` decision in the same turn. On a cache miss it asks the gateway inline through an async child, bounded by what is left of the hook deadline (minus a publish reserve) and by `decisionPlane.accept.hookInlineMs` (default 1500 ms); the child is killed at the deadline. A timely answer changes this route and is cached; a slow or failed one keeps the deterministic value, and the detached `--decision-shadow` pass fills the cache as before (it no longer asks a second time when the hook already cached an answer). `decisionPlane.accept.inline: false` restores cache-only. Default config (accept off) is unchanged (V5-03 / V5-14).

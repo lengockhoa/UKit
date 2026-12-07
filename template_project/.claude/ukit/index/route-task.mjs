@@ -10,7 +10,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { resolveAcceptPolicy } from './decision-accept.mjs';
-import { applyRouteDecisionAccept, writeAcceptCachedResult, hasAcceptCachedResult, ACCEPT_KEY } from './decision-accept-route.mjs';
+import { applyRouteDecisionAccept, writeAcceptCachedResult, hasAcceptCachedResult, buildAcceptBatch, ACCEPT_KEY } from './decision-accept-route.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as indexCore from './lib/index-core.mjs';
 import {
@@ -2591,27 +2591,13 @@ async function refreshAcceptCache({ rootDir, config, routeSummary, routingContex
   const stage = resolveDecisionPlaneStage(config);
   if (!resolveAcceptPolicy(config, stage).enabled) return;
   const promptText = routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '';
-  const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY);
-  if (!question || !routeSummary?.intent?.kind) return;
-  const { family, ...wire } = question;
-  const result = await askUnicDecisionBatch({
-    rootDir,
-    config,
-    batch: {
-      batchId: `route-accept-${Date.now().toString(36)}`,
-      boundary: 'route',
-      deadlineMs: Math.min(Number.isFinite(config?.decisionPlane?.timeoutMs) ? config.decisionPlane.timeoutMs : 2000, DECISION_SHADOW_TIMEOUT_CAP_MS),
-      statePacket: {
-        stateVersion: 1,
-        taskClass: routingContext?.taskClass ?? routingContext?.taskType ?? 'unknown',
-        intentSignals: routingContext?.intentMode ? [routingContext.intentMode] : [],
-        targetClass: routingContext?.targetFile ? 'file-target' : 'no-target',
-        execution: routeSummary?.executionMode ? { mode: routeSummary.executionMode } : {},
-        riskSignals: routeSummary?.riskFloor?.codes ?? [],
-      },
-      questions: [wire],
-    },
+  const batch = buildAcceptBatch({
+    routeSummary,
+    routingContext,
+    deadlineMs: Math.min(Number.isFinite(config?.decisionPlane?.timeoutMs) ? config.decisionPlane.timeoutMs : 2000, DECISION_SHADOW_TIMEOUT_CAP_MS),
   });
+  if (!batch) return;
+  const result = await askUnicDecisionBatch({ rootDir, config, batch });
   writeAcceptCachedResult(rootDir, promptText, result);
 }
 

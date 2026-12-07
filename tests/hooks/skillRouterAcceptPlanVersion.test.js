@@ -1,11 +1,11 @@
 // v4 M3 S3 hook path: accept policy wired into skill-router.sh (cached accepted decision)
-// + planVersion on the emitted route and the audit entry. 10 cases, hook-spawning (app-heavy budget).
+// + planVersion on the emitted route and the audit entry. 12 cases, hook-spawning (app-heavy budget).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { applyRouteDecisionAccept, writeAcceptCachedResult } from '../../template_project/.claude/ukit/index/decision-accept-route.mjs';
+import { applyRouteDecisionAccept, writeAcceptCachedResult, hasAcceptCachedResult } from '../../template_project/.claude/ukit/index/decision-accept-route.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const HOOK = path.join(ROOT, 'template_project/.claude/hooks/skill-router.sh');
@@ -22,7 +22,15 @@ beforeEach(() => {
   fs.mkdirSync(path.join(dir, '.ukit', 'storage'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"x"}\n');
 });
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+// detached --decision-shadow children may still be writing under dir -> retry the removal
+afterEach(() => {
+  for (let i = 0; ; i += 1) {
+    try { fs.rmSync(dir, { recursive: true, force: true }); return; } catch (e) {
+      if (i >= 30) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200); // let detached writers finish
+    }
+  }
+});
 
 function setConfig(cfg) {
   fs.writeFileSync(path.join(dir, '.ukit', 'storage', 'config.json'), JSON.stringify(cfg));
@@ -135,12 +143,44 @@ describe('skill-router hook: same-turn inline accept', () => {
     setConfig(BASE_CFG);
     const before = runHook().summary.intent.kind;
     setConfig({ ...ENABLED, decisionPlane: { ...ENABLED.decisionPlane, accept: { enabled: true, hookInlineMs: 400 } } });
-    const cli = fakeCli(`setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify(cached('review')))}), 5000);`);
+    const pidFile = path.join(dir, 'slow-cli.pid');
+    const cli = fakeCli(`(await import('node:fs')).appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n'); setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify(cached('review')))}), 5000);`);
     const t0 = Date.now();
     const { summary } = runHook({ UKIT_DECISION_CLI_PATH: cli });
     expect(Date.now() - t0).toBeLessThan(4000);
     expect(summary.intent.kind).toBe(before);
     expect(summary.decisionPlane.accept).toMatchObject({ applied: false, reason: 'unavailable' });
+    // the inline child (first pid; a detached --decision-shadow pass may append a later one) was killed at its deadline
+    const pid = Number(fs.readFileSync(pidFile, 'utf8').split('\n')[0]);
+    expect(() => process.kill(pid, 0)).toThrow();
+  });
+
+  it('a PreToolUse payload (tool_name set) never asks the gateway inline', () => {
+    setConfig(ENABLED);
+    const marker = path.join(dir, 'inline-called');
+    const cli = fakeCli(`(await import('node:fs')).writeFileSync(${JSON.stringify(marker)}, '1'); process.stdout.write('{}');`);
+    try {
+      execFileSync(HOOK, [], {
+        cwd: dir,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: dir, UKIT_DECISION_CLI_PATH: cli },
+        input: JSON.stringify({ prompt: PROMPT, hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: path.join(dir, 'package.json') } }),
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    } catch { /* exit code is irrelevant here; only the marker matters */ }
+    expect(fs.existsSync(marker)).toBe(false);
+  });
+
+  it('an explicit abstain is cached as definitive (no second ask) but never applied', () => {
+    setConfig(BASE_CFG);
+    const before = runHook().summary.intent.kind;
+    setConfig(ENABLED);
+    const abstained = { status: 'abstained', contractVersion: 'decision-contract-1', observedModel: 'gpt-6-luna', answers: [] };
+    const cli = fakeCli(`process.stdin.resume(); process.stdin.on('end', () => process.stdout.write(${JSON.stringify(JSON.stringify(abstained))}));`);
+    const { summary } = runHook({ UKIT_DECISION_CLI_PATH: cli });
+    expect(summary.intent.kind).toBe(before);
+    expect(summary.decisionPlane.accept.applied).toBe(false);
+    expect(hasAcceptCachedResult(dir, PROMPT)).toBe(true);
   });
 });
 

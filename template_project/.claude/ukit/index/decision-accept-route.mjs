@@ -33,30 +33,40 @@ function acceptCacheKey(promptText) {
     .digest('hex').slice(0, 32);
 }
 
-function readAcceptCachedResult(rootDir, promptText) {
+// A gateway answer is definitive when the batch came back 'accepted' or the model explicitly 'abstained';
+// only 'accepted' entries are applied. Timeouts / 'unavailable' / 'invalid' are never cached (a later pass may retry).
+const DEFINITIVE_STATUSES = new Set(['accepted', 'abstained']);
+
+function readAcceptCacheEntry(rootDir, promptText) {
   try {
     const cache = JSON.parse(fs.readFileSync(acceptCachePath(rootDir), 'utf8'));
     const entry = cache?.entries?.[acceptCacheKey(promptText)];
-    return entry && typeof entry === 'object' && entry.status === 'accepted' ? entry : null;
+    return entry && typeof entry === 'object' && DEFINITIVE_STATUSES.has(entry.status) ? entry : null;
   } catch {
     return null;
   }
 }
 
+function readAcceptCachedResult(rootDir, promptText) {
+  const entry = readAcceptCacheEntry(rootDir, promptText);
+  return entry?.status === 'accepted' ? entry : null;
+}
+
+// true once the gateway gave a definitive answer for this prompt -> no second gateway call.
 export function hasAcceptCachedResult(rootDir, promptText) {
-  return readAcceptCachedResult(rootDir, promptText) !== null;
+  return readAcceptCacheEntry(rootDir, promptText) !== null;
 }
 
 export function writeAcceptCachedResult(rootDir, promptText, result) {
   try {
-    if (result?.status !== 'accepted') return;
+    if (!DEFINITIVE_STATUSES.has(result?.status)) return;
     const file = acceptCachePath(rootDir);
     let entries = {};
     try { entries = JSON.parse(fs.readFileSync(file, 'utf8'))?.entries ?? {}; } catch { entries = {}; }
     const key = acceptCacheKey(promptText);
     delete entries[key];
     entries[key] = {
-      status: 'accepted',
+      status: result.status,
       contractVersion: result.contractVersion ?? null,
       observedModel: result.observedModel ?? null,
       answers: (Array.isArray(result.answers) ? result.answers : []).filter((a) => a?.decisionKey === ACCEPT_KEY),
