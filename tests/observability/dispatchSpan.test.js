@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { dispatchStart, dispatchEnd, foldCached } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { dispatchStart, dispatchEnd, dispatchAsync, foldCached } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { startSpan, resolveGoalContext } from '../../template_project/.claude/ukit/runtime/hook-span.mjs';
 import { telemetryDirFor } from '../../template_project/.claude/ukit/runtime/hook-telemetry.mjs';
 import { buildTimeline, renderTimeline } from '../../src/core/observability/support/timeline.js';
@@ -76,6 +76,29 @@ describe('dispatch span (V5-19)', () => {
     expect(await s2.end('ok')).toBe(true);
     expect(await s2.end('ok')).toBe(false);
     expect(rowsOf(root, 's1')).toHaveLength(1);
+  });
+});
+
+describe('background dispatch end span (V5-19)', () => {
+  it('notification end (force) of a run_in_background dispatch emits one span with the real elapsed time', async () => {
+    const root = tmp(); seed(root);
+    const st = await dispatchStart({ projectRoot: root, missionId: MID, sessionKey: 's1', toolUseId: 't1', subagentType: 'reviewer', background: true, now: Date.now() - 60 });
+    await dispatchEnd({ projectRoot: root, missionId: MID, toolUseId: 't1', sessionKey: 's1' }); // launch ack: no span
+    expect(rowsOf(root, 's1')).toHaveLength(0);
+    await dispatchEnd({ projectRoot: root, missionId: MID, toolUseId: 't1', sessionKey: 's1', status: 'completed', force: true });
+    await dispatchEnd({ projectRoot: root, missionId: MID, toolUseId: 't1', sessionKey: 's1', status: 'completed', force: true });
+    const rows = rowsOf(root, 's1');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ hook: 'dispatch:reviewer', outcome: 'completed', goalId: st.goalId });
+    expect(rows[0].elapsedMs).toBeGreaterThanOrEqual(50);
+  });
+  it('async-launched (host isAsync) dispatch gets an end span on notification, failed status kept', async () => {
+    const root = tmp(); seed(root);
+    await dispatchStart({ projectRoot: root, missionId: MID, sessionKey: 's1', toolUseId: 't2', subagentType: 'worker' });
+    expect((await dispatchAsync({ projectRoot: root, missionId: MID, toolUseId: 't2', sessionKey: 's1' })).async).toBe(true);
+    expect(rowsOf(root, 's1')).toHaveLength(0);
+    await dispatchEnd({ projectRoot: root, missionId: MID, toolUseId: 't2', sessionKey: 's1', status: 'failed', force: true });
+    expect(rowsOf(root, 's1')).toMatchObject([{ hook: 'dispatch:worker', outcome: 'failed' }]);
   });
 });
 

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { dispatchStart, foldCached } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { startSpan } from '../../template_project/.claude/ukit/runtime/hook-span.mjs';
+import { runReview } from '../../template_project/.claude/ukit/runtime/sol-review.mjs';
 import { runAdvise } from '../../template_project/.claude/ukit/runtime/sol-advisor.mjs';
 import { telemetryDirFor } from '../../template_project/.claude/ukit/runtime/hook-telemetry.mjs';
 import { buildTimeline, renderTimeline } from '../../src/core/observability/support/timeline.js';
@@ -46,5 +47,21 @@ describe('in-flight dispatch + sol span (V5-19)', () => {
     fs.writeFileSync(path.join(root, '.ukit/storage/cache/hook-latency'), 'x');
     const res = await runAdvise({ projectRoot: root, sessionId: 's1', stage: 'implementation' });
     expect(res.status).toBe('usage');
+  });
+  it('runReview writes a sol:plan work row and returns the unchanged result', async () => {
+    const root = tmp();
+    const res = await runReview({ projectRoot: root, sessionId: 's1', phase: 'plan', planText: 'p' });
+    expect(res.status).toBe('failed');
+    expect(rowsOf(root, 's1')[0]).toMatchObject({ hook: 'sol:plan', hookEvent: 'sol', outcome: 'failed' });
+  });
+  it('runReview with a bad phase is spanned as sol:review; broken telemetry keeps the result', async () => {
+    const root = tmp();
+    fs.mkdirSync(path.join(root, '.ukit/storage/cache'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.ukit/storage/cache/hook-latency'), 'x');
+    const res = await runReview({ projectRoot: root, sessionId: 's1', phase: 'nope' });
+    expect(res.status).toBe('failed');
+    const root2 = tmp();
+    await runReview({ projectRoot: root2, sessionId: 's1', phase: 'nope' });
+    expect(rowsOf(root2, 's1')[0].hook).toBe('sol:review');
   });
 });
