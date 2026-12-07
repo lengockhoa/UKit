@@ -60,7 +60,8 @@ function snapshotTree(root, exclude = () => false) {
 function snapshotRepoState(repoUkit) {
   return snapshotTree(repoUkit, (rel) =>
     // Lanes written by the live agent session / release run concurrently with the bench (its own verify log,
-    // mission journal, observability segments, Sol ledger) — never bench output.
+    // mission journal, observability segments, Sol ledger, the verifier's release-freeze marker) — never bench output.
+    rel === path.join('storage', 'release-freeze.json') ||
     ['cache', 'backups', 'release', 'mission', 'observability', 'sol-review'].some((name) => {
       const lane = path.join('storage', name);
       return rel === lane || rel.startsWith(`${lane}${path.sep}`);
