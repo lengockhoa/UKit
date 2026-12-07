@@ -4,6 +4,10 @@ All notable changes to UKit are documented here.
 
 ## 5.0.13 - 2026-12-07
 
+- Requirement source spans can cover 2–3 adjacent master sentences when a rewording spans them (V5-01).
+- Worktree binding follows the hook payload `cwd` (Claude Code, omp bridge) before `process.cwd()`; fixes omp where hooks run from the project root (V5-15).
+- Memory bench gold set gains 8 stale cases (supersede, forget, re-learn, edit) (V5-17).
+- Sol `runReview` calls are traced as `sol:plan|final|review` spans; background dispatch end span is locked by tests (V5-19).
 - Sol review path (not only advise) reports `unavailable` + `unavailableReason` on reviewer failure streaks (V5-07).
 - End-to-end test: owner STOP survives bare acknowledgements through the real router + gate; explicit resume lifts it (V5-09).
 - Memory stale-gold cases: superseded/forgotten/edited entries never resurface; persisted index equals full rebuild (V5-17).
