@@ -43,6 +43,41 @@ Caveats: only 3 of 6 mutations were caught by any test, so recall rests on 6 fai
 `plan --changed` for a 1-line `src/index/sensitivePath.js` edit: 0.55-0.66 s, 435 required / 602 unaffected of 1037. `test-batches plan` (collection only): 57 s.
 A full-suite run time was not measured.
 
+## Recovery bench (`scripts/bench/uve-recovery.mjs`, raw: `uve-evidence/recovery-2026-12-07.json`)
+Darwin arm64, 10 cores, Node 22.22.1, 5000 files (~2 KB each), 6 writers, one run per scenario, so indicative only. Wall = recovery process
+spawn to exit. RSS: JS = recovery process; native = peak of the `ukit-native` child (via `/usr/bin/time`).
+
+| scenario | JS twin | native |
+|---|---|---|
+| (a) SIGKILL 6 writer process groups mid-update, then recover | 206 ms, 83 MB, consistent, warm (not cold) | 131 ms, 21.5 MB, consistent, warm |
+| (e) dead-owner lock left behind | 181 ms (reclaimed at once) | 145 ms (reclaimed at once) |
+| (b) delete whole `cache/` then rebuild | 202 ms, generation back to 1 | 134 ms, generation 1 |
+| (c) corrupt checkpoint: truncated / garbage pointer, segment bit flip, segment deleted | all 4 detected (`checkpoint-corrupt`, `segment-digest-mismatch`, `segment-missing`), full rebuild 180-194 ms | all 4 detected, 103-132 ms |
+| (d) 6 recoverers + 6 mutating writers racing from a corrupt pointer | 1701 ms wall, 5 superseded / 1 committed, consistent | 1410 ms, 5 superseded / 1 committed, consistent |
+
+"Consistent" = `checkState`: pointer parses, generation >= 1, segment digest matches, every entry hash equals the file on disk (in (d): one of the values a
+writer could have written), no pass/fail fields in the segment, no stray lock/tmp. Cold rebuild is not slower than a warm read (see kernel decision doc).
+Recovery never produced a `provenUnaffected` entry or test results (`evidence = {testResults:null, source:'graph-state-only'}`) in any run.
+
+Stale owner lock (req 667). Before the fix, a SIGKILLed owner's `checkpoint-<id>.lock` made recovery wait for the 10 s age timeout
+(measured 10.35 s, 7 attempts, native, 300 files: `recovery-stale-lock-native-2026-12-07.json`, kept as the "before" artifact; the interim JS-only run
+also measured native at 10.01 s). The lock now records `{pid, host, token, at}` in both engines, readable by each other (token = linux boot id + `/proc`
+starttime, unix other `ps -o lstart`; no token / no probe on win32). A lock is reclaimed at once only when its owner is provably gone: same host and
+`kill(pid,0)` gives ESRCH, or the pid is alive but its start token differs (pid reuse). Unknown / alive / other host / legacy lock without host / win32 => the
+10 s age timeout stays as fallback. Native (`OwnerLock::acquire` in `native/crates/ukit-core/src/impact.rs`) probes via `extern "C" kill/gethostname`
+(libc was not a direct dependency; no new crate added) and has 5 Rust unit tests (`impact::tests::lock_owner`); full `cargo test --locked` passes (33 tests).
+Scenario (e) (`dead-owner-lock-reclaim`, dead pid, 5000 files, same raw artifact): **JS twin 181 ms, native 145 ms, 1 attempt each** (native was 10.01 s before the port).
+All 8 prebuilds were rebuilt with `build-all-local.mjs` (no `--only`; zig from Homebrew, cargo-zigbuild for linux, cargo-xwin for win32, native x86_64 build for darwin-x64, all rustup targets already installed) and placed with `collect-prebuilds.mjs --from`
+(manifest digests and SHA256SUMS rewritten by that script, `--verify` clean, 0 failures). Only darwin-arm64 was executed here (bench, native `--handshake` of darwin-x64 also run); the linux and win32 binaries are cross-built and
+never executed on this host, so their lock-reclaim behaviour is covered by the shared Rust unit tests on macOS only, and win32 has no pid probe (timeout fallback) by design. The leftover lock is timing-dependent:
+in the 5000-file kill run none was left. An orphan `.tmp` is not cleaned by recovery (harmless, unreferenced). `recovery-small-2026-12-07.json` is the 300-file run.
+
+**What "full system restart" is here: simulated.** SIGKILL of every writer process group (no flush/atexit) followed by a brand-new recovery process.
+The OS file cache was NOT dropped on this host (`sudo -n purge` needs a password; recorded as `fsCache.dropped=false`), so recovery numbers are warm-page-cache.
+Not simulated: reboot, power loss / lost un-fsynced writes, disk errors, other OSes (Windows/Linux unverified). Single machine, single run.
+Lock-owner tests: `tests/native/impactLockOwner.test.js` (5 cases: dead pid < 1 s, live owner not stolen, no token / other host / legacy fall back, pid-reuse token mismatch).
+Regression tests: `tests/native/impactRecovery.test.js` (14 cases: corruption kinds, cache deletion, dead-owner lock, no pass/fail evidence, racing/killed writers; both engines).
+
 ## Open gaps
 No gate written; larger seeded set needed. Index must be refreshed after each edit or everything is `required` (by design). Python/cargo adapters use the
 file universe but the import graph is JS/TS only, so non-JS projects fall to all-required. Plain `run` records receipts only, not a UVE plan.

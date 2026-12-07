@@ -1,0 +1,259 @@
+{
+  "generatedAt": "2026-12-07T08:19:21.996Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 10,
+    "node": "v22.22.1"
+  },
+  "simulated": "full system restart = SIGKILL of all writer process groups + fresh recovery process; OS file cache dropped only if recorded fsCache.dropped=true; no reboot/power-loss",
+  "nativeBinary": "ukit-native",
+  "engines": {
+    "js": [
+      {
+        "scenario": "kill-all-then-recover",
+        "filesCount": 300,
+        "writers": 4,
+        "killMs": 3.3,
+        "leftoverBeforeRecovery": [],
+        "fsCache": {
+          "dropped": false,
+          "reason": "purge needs password/root"
+        },
+        "structureAfterKill": {
+          "ok": true,
+          "problems": []
+        },
+        "recovery": {
+          "wallMs": 30.778833,
+          "attempts": 1,
+          "maxRssMB": 50.1,
+          "cpuMs": 37.7,
+          "cold": false,
+          "commit": "committed",
+          "reasons": []
+        },
+        "consistent": true,
+        "problems": [],
+        "generation": 16,
+        "strayAfter": [],
+        "evidenceHonest": true
+      },
+      {
+        "scenario": "delete-cache-then-rebuild",
+        "filesCount": 300,
+        "segmentsDeleted": 1,
+        "warmWallMs": 22.65075,
+        "recovery": {
+          "wallMs": 30.964541,
+          "maxRssMB": 50,
+          "cpuMs": 37.6,
+          "cold": true,
+          "commit": "committed",
+          "generation": 1
+        },
+        "consistent": true,
+        "problems": [],
+        "evidenceHonest": true
+      },
+      {
+        "scenario": "corrupt-checkpoint-detect-full-rebuild",
+        "filesCount": 300,
+        "results": [
+          {
+            "corruption": "pointer-truncated",
+            "detected": true,
+            "reason": "cold-reason:checkpoint-corrupt",
+            "wallMs": 22.552709,
+            "maxRssMB": 50.3,
+            "commit": "committed",
+            "provenUnaffected": 0,
+            "rebuiltConsistent": true,
+            "problems": [],
+            "evidenceHonest": true
+          },
+          {
+            "corruption": "pointer-garbage",
+            "detected": true,
+            "reason": "cold-reason:checkpoint-corrupt",
+            "wallMs": 23.032625,
+            "maxRssMB": 50.1,
+            "commit": "committed",
+            "provenUnaffected": 0,
+            "rebuiltConsistent": true,
+            "problems": [],
+            "evidenceHonest": true
+          },
+          {
+            "corruption": "segment-bitflip",
+            "detected": true,
+            "reason": "cold-reason:segment-digest-mismatch",
+            "wallMs": 30.388333,
+            "maxRssMB": 50.3,
+            "commit": "committed",
+            "provenUnaffected": 0,
+            "rebuiltConsistent": true,
+            "problems": [],
+            "evidenceHonest": true
+          },
+          {
+            "corruption": "segment-deleted",
+            "detected": true,
+            "reason": "cold-reason:segment-missing",
+            "wallMs": 30.108791,
+            "maxRssMB": 49.9,
+            "commit": "committed",
+            "provenUnaffected": 0,
+            "rebuiltConsistent": true,
+            "problems": [],
+            "evidenceHonest": true
+          }
+        ]
+      },
+      {
+        "scenario": "concurrent-writers-during-recovery",
+        "filesCount": 300,
+        "recoverers": 4,
+        "mutators": 4,
+        "wallMs": 322.1,
+        "commitCounts": {
+          "superseded": 4
+        },
+        "maxRssMBPerProc": 51.6,
+        "sumCpuMs": 239,
+        "generationAfter": 5,
+        "transactionallyConsistent": true,
+        "problems": [],
+        "strayAfter": [],
+        "postRaceWarmRead": {
+          "cold": false,
+          "wallMs": 22.708459
+        },
+        "evidenceHonest": true
+      }
+    ],
+    "native": [
+      {
+        "scenario": "kill-all-then-recover",
+        "filesCount": 300,
+        "writers": 4,
+        "killMs": 2.6,
+        "leftoverBeforeRecovery": [],
+        "fsCache": {
+          "dropped": false,
+          "reason": "purge needs password/root"
+        },
+        "structureAfterKill": {
+          "ok": true,
+          "problems": []
+        },
+        "recovery": {
+          "wallMs": 30.773958,
+          "attempts": 1,
+          "maxRssMB": 3.6,
+          "cpuMs": 22.5,
+          "cold": false,
+          "commit": "committed",
+          "reasons": []
+        },
+        "consistent": true,
+        "problems": [],
+        "generation": 8,
+        "strayAfter": [],
+        "evidenceHonest": true
+      },
+      {
+        "scenario": "delete-cache-then-rebuild",
+        "filesCount": 300,
+        "segmentsDeleted": 1,
+        "warmWallMs": 21.810709,
+        "recovery": {
+          "wallMs": 29.769375,
+          "maxRssMB": 3.5,
+          "cpuMs": 22.5,
+          "cold": true,
+          "commit": "committed",
+          "generation": 1
+        },
+        "consistent": true,
+        "problems": [],
+        "evidenceHonest": true
+      },
+      {
+        "scenario": "corrupt-checkpoint-detect-full-rebuild",
+        "filesCount": 300,
+        "results": [
+          {
+            "corruption": "pointer-truncated",
+            "detected": true,
+            "reason": "cold-reason:checkpoint-corrupt",
+            "wallMs": 22.090875,
+            "maxRssMB": 3.5,
+            "commit": "committed",
+            "provenUnaffected": 0,
+            "rebuiltConsistent": true,
+            "problems": [],
+            "evidenceHonest": true
+          },
+          {
+            "corruption": "pointer-garbage",
+            "detected": true,
+            "reason": "cold-reason:checkpoint-corrupt",
+            "wallMs": 20.783291,
+            "maxRssMB": 3.5,
+            "commit": "committed",
+            "provenUnaffected": 0,
+            "rebuiltConsistent": true,
+            "problems": [],
+            "evidenceHonest": true
+          },
+          {
+            "corruption": "segment-bitflip",
+            "detected": true,
+            "reason": "cold-reason:segment-digest-mismatch",
+            "wallMs": 27.907,
+            "maxRssMB": 3.4,
+            "commit": "committed",
+            "provenUnaffected": 0,
+            "rebuiltConsistent": true,
+            "problems": [],
+            "evidenceHonest": true
+          },
+          {
+            "corruption": "segment-deleted",
+            "detected": true,
+            "reason": "cold-reason:segment-missing",
+            "wallMs": 28.832833,
+            "maxRssMB": 3.5,
+            "commit": "committed",
+            "provenUnaffected": 0,
+            "rebuiltConsistent": true,
+            "problems": [],
+            "evidenceHonest": true
+          }
+        ]
+      },
+      {
+        "scenario": "concurrent-writers-during-recovery",
+        "filesCount": 300,
+        "recoverers": 4,
+        "mutators": 4,
+        "wallMs": 247.3,
+        "commitCounts": {
+          "superseded": 4
+        },
+        "maxRssMBPerProc": 3.7,
+        "sumCpuMs": 107.3,
+        "generationAfter": 5,
+        "transactionallyConsistent": true,
+        "problems": [],
+        "strayAfter": [],
+        "postRaceWarmRead": {
+          "cold": false,
+          "wallMs": 28.428084
+        },
+        "evidenceHonest": true
+      }
+    ]
+  }
+}
