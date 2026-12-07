@@ -682,8 +682,8 @@ export async function runSuite(ctx, framework, deps = {}) {
     return { runId: ctx.runId, framework, frameworkVersion: planned.version ?? null, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
   }
   const { inventory, batches } = planned;
-  const isolation = isolationPolicy(framework);
-  fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, isolation, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.selectors ? { selectors: b.selectors, split: b.split } : {}), ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
+  const policy = isolationPolicy(framework);
+  fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, isolationPolicy: policy, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.selectors ? { selectors: b.selectors, split: b.split } : {}), ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
   const guard = ctx.guard.length ? createGuard(ctx.root, ctx.guard) : null;
   const batchResults = [];
   let deferred = null;
@@ -696,7 +696,7 @@ export async function runSuite(ctx, framework, deps = {}) {
   }
   const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers });
   summary.oversized = planned.oversized;
-  summary.isolation = isolation;
+  summary.isolationPolicy = policy;
   if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
   summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
@@ -710,7 +710,7 @@ export function planOnly(ctx, framework) {
   if (planned.error) return { framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
   const { inventory, batches } = planned;
   return {
-    framework, isolation: isolationPolicy(framework), frameworkVersion: planned.version, files: inventory.files.length, tests: inventory.ids?.length ?? null,
+    framework, isolationPolicy: isolationPolicy(framework), frameworkVersion: planned.version, files: inventory.files.length, tests: inventory.ids?.length ?? null,
     duplicateIds: inventory.duplicates, oversized: planned.oversized, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, categories: b.categories, solo: b.solo, ...(b.split ? { split: b.split } : {}) })),
     verdict: 'PLANNED', exitCode: EXIT.PASS,
   };

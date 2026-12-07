@@ -42,7 +42,7 @@ containing small batch vs 10.1 s for the large batch (extra 6.7 s). Numbers vary
 ## Decision (one automatic policy)
 Persistent reuse only if (a) the adapter manifest declares `isolation.reuseSafe === true`, and (b) bench evidence shows
 it measurably faster (>=20%) AND no order dependence. Otherwise fresh-process batching, with the reasons listed in
-`isolationPolicy().reasons`, recorded in `manifest.json`, `summary.isolation` and the `plan` output.
+`isolationPolicy().reasons`, recorded in `manifest.json`, `summary.isolationPolicy` and the `plan` output.
 
 Result: the sample satisfies (b) for vitest, but every manifest keeps `reuseSafe: false`. Twenty small files of one repo
 cannot prove that `isolate: false` is safe for other suites (module singletons, globals, ports), and the bench
