@@ -21,7 +21,7 @@ Cost is concentrated in few slow tests: spawned bash hooks, repeated install/tem
 3. Real waits -> fake timers or condition polling (poll a predicate with a short interval and a deadline). Keep a wait only when the wait IS the behaviour under test (marker migration observation window), and keep it short (`observeMs`).
 4. Logic tests call the module in-process; keep a SMALL spawned set per hook as the boundary contract. Document which test keeps the boundary in a comment.
 5. Corpus over a spawned hook: bulk in-process, sampled spawned subset; or `test.each` so each case reports and can be split into files.
-6. Split giant files (>40 unit, >20 integration cases) so batches balance.
+6. Split giant files so batches balance; case-count limits per category live in the single budget table ("Sizes and budgets" in [testing-quality SKILL.md](../../template_project/.claude/skills/testing-quality/SKILL.md)).
 
 ## Anti-patterns
 - `beforeEach` that installs or copies the template tree.
@@ -39,7 +39,7 @@ Cost is concentrated in few slow tests: spawned bash hooks, repeated install/tem
 ## Audit and ratchet (test-batches audit)
 Static rules (new files enforced; legacy advisory): `real-sleep` (>200 ms), `per-test-install` (install/template copy in beforeEach), `spawn-in-loop`.
 Wall-time rules use `.ukit/storage/test-batches/history.json` (`ms`, `msRuns` = last 7 runs, written by `test-batches run`):
-- `file-over-time-budget`: median of newest 3 runs > budget. Budgets: unit 2 s, integration 10 s, app-heavy 30 s, e2e 30 s. Enforced for new and changed files; legacy files advisory. Override: `.ukit/storage/test-batches.json` `{ "timeBudgetsMs": { "unit": 3000 } }`.
+- `file-over-time-budget`: median of newest 3 runs > budget. Budgets: see the single table in [testing-quality SKILL.md](../../template_project/.claude/skills/testing-quality/SKILL.md) ("Sizes and budgets"). Enforced for new and changed files; legacy files advisory. Override: `.ukit/storage/test-batches.json` `{ "timeBudgetsMs": { "unit": 3000 } }`.
 - `file-time-regression`: newest-3 median > history median (earlier runs) x1.5 + 500 ms, needs >=2 earlier runs. Enforced for ANY file (the ratchet). Exceptions map still applies.
 
 ## Measured gains
@@ -61,4 +61,4 @@ Notes: installPipeline gains are modest per file (88 of 149 tests use `installFr
 | nativePublicationRouting | 90 -> 90 | 32.8 s -> 32.6 s (1 run) | reverted: time is the ~90 spawned router hooks, setup is not the cost |
 | telemetryAuditRouting | 42 -> 42 | 14.1 s -> 14.8 s (1 run) | reverted: time is the 42 spawned router hooks (one per prompt, two with `prior`) |
 Mutation proof: releaseCompletionEvidence fails when the tag/candidate check in `releasePublicationMissing` is disabled (1 test fails). handoffProvenance fails 15 tests when `resolveCursorApplicability` returns NOT_OWNED instead of OWNED.
-Honest caveat: handoffProvenance still passes with the 10.5 s wait removed entirely (also before the change was verified by mutating LOCK_STALE_MS, which did not fail it), so the waits were not load-bearing; the back-dating keeps the stated state. releaseCompletionEvidence stays above the 40-case unit budget (45 static estimate): legacy advisory, split deferred.
+Honest caveat: handoffProvenance still passes with the 10.5 s wait removed entirely (also before the change was verified by mutating LOCK_STALE_MS, which did not fail it), so the waits were not load-bearing; the back-dating keeps the stated state. releaseCompletionEvidence stays above the unit case budget in the SKILL.md table (45 static estimate): legacy advisory, split deferred.
