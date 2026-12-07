@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildIsolatedEnv } from '../../helpers/testHomeIsolation.mjs';
+import { cloneTree } from '../../helpers/fastFixture.js';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const UKIT_BIN = path.join(ROOT, 'bin', 'ukit');
@@ -89,4 +90,30 @@ export const denied = (r) => r.json?.hookSpecificOutput?.permissionDecision === 
 export function runNode(sandbox, args, { env = {}, input = '' } = {}) {
   const r = spawnSync(process.execPath, args, { cwd: sandbox.project, env: { ...sandbox.env, ...env }, input, encoding: 'utf8', timeout: TIMEOUT });
   return { status: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
+}
+
+// Golden install: run the real `ukit install` once per file (beforeAll), then give each case a copy-on-write clone
+// of the installed sandbox. The installed hooks/settings are byte-identical to a fresh install; only the three files
+// that embed the sandbox path (project CLAUDE.md / AGENTS.md, home registry) are rewritten to the clone's path.
+// Cases that assert install side effects themselves (fresh install, idempotent re-install) keep calling install().
+export function installGolden(tools = 'claude') {
+  const golden = makeSandbox();
+  live.delete(golden); // owned by the file's afterAll, not by the per-case cleanupAll
+  install(golden, tools);
+  return golden;
+}
+
+export function cloneSandbox(golden) {
+  const sandbox = makeSandbox();
+  fs.rmSync(sandbox.base, { recursive: true, force: true });
+  cloneTree(golden.base, sandbox.base);
+  const rewrite = [path.join(sandbox.project, 'CLAUDE.md'), path.join(sandbox.project, 'AGENTS.md'), path.join(sandbox.home, '.ukit/storage/projects/registry.json')];
+  for (const file of rewrite) {
+    if (fs.existsSync(file)) fs.writeFileSync(file, fs.readFileSync(file, 'utf8').split(golden.base).join(sandbox.base));
+  }
+  return sandbox;
+}
+
+export function disposeGolden(golden) {
+  if (golden) golden.cleanup();
 }

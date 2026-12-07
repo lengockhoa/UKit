@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cloneTree } from './fastFixture.js';
 
 export const CODING = 'Fix the bug in src/auth/login.js where the OMP config merge crashes, then add regression tests and verify';
@@ -57,4 +57,19 @@ export function disposeGoldens() {
   for (const dir of [base, ...goldens.values()]) if (dir) fs.rmSync(dir, { recursive: true, force: true });
   base = null;
   goldens.clear();
+}
+
+// Async stand-in for spawnSync (same { status, stdout, stderr } shape) so concurrent cases overlap their child
+// processes. A hook that exits before reading stdin makes the stdin write raise EPIPE: swallow it.
+export function spawnAsync(cmd, args, { input, encoding, ...opts } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { ...opts, stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = ''; let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });
+    child.stderr.setEncoding('utf8').on('data', (d) => { stderr += d; });
+    child.stdin.on('error', () => {});
+    child.on('error', reject);
+    child.on('close', (status, signal) => resolve({ status, signal, stdout, stderr }));
+    child.stdin.end(input ?? '');
+  });
 }

@@ -1,11 +1,15 @@
 // W1: V5 end-to-end journey over the real bin/ukit + the INSTALLED hook commands in a throwaway project.
 // Claude path = installed hooks (long EN + VI masters, Goal, jobs, STOP, restore, closure); Codex path = `ukit mission` only.
 // The Claude-path test verifies ACs through the installed graph runtime; the Codex path uses `ukit mission verify`.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { makeSandbox, cleanupAll, install, ukit, runInstalledHook, runNode, denied, TIMEOUT } from './_harness.js';
+import { cloneSandbox, installGolden, disposeGolden, cleanupAll, ukit, runInstalledHook, runNode, denied, TIMEOUT } from './_harness.js';
 
+// One real `ukit install` per file; every case runs the real installed hooks in a clone of it.
+let golden;
+beforeAll(() => { golden = installGolden('claude'); }, TIMEOUT);
+afterAll(() => disposeGolden(golden));
 afterEach(cleanupAll);
 
 const SID = 'v5-session';
@@ -40,8 +44,7 @@ const verifyAll = (s, mid) => runNode(s, ['--input-type=module', '-e', `
 
 describe('V5 journey: Claude Code path (installed hooks)', () => {
   it('long EN and VI masters keep their tail requirements (both requirements, same mission)', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     expect(prompt(s, EN).status).toBe(0);
     expect(prompt(s, VI).status).toBe(0);
     const r = JSON.parse(cc(s, 'close-check', '--json').stdout);
@@ -53,8 +56,7 @@ describe('V5 journey: Claude Code path (installed hooks)', () => {
   }, TIMEOUT * 3);
 
   it('first Agent dispatch creates exactly one Goal; the second attaches to it', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     prompt(s, EN);
     agent(s, 'toolu_1');
     expect(ofKind(s, 'goal.activate')).toHaveLength(1);
@@ -64,8 +66,7 @@ describe('V5 journey: Claude Code path (installed hooks)', () => {
   }, TIMEOUT * 3);
 
   it('a background Bash launch ack + task-notification start and end a goal job', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     prompt(s, EN);
     agent(s, 'toolu_1');
     bashAck(s, 'tb1', 'bq1');
@@ -77,8 +78,7 @@ describe('V5 journey: Claude Code path (installed hooks)', () => {
   }, TIMEOUT * 3);
 
   it('owner STOP stops the goal and denies writes; only an explicit continue lifts it', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     prompt(s, EN);
     agent(s, 'toolu_1');
     expect(denied(write(s))).toBe(false);
@@ -93,8 +93,7 @@ describe('V5 journey: Claude Code path (installed hooks)', () => {
   }, TIMEOUT * 4);
 
   it('restore in a fresh process shows goal, job and decisions', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     prompt(s, EN);
     agent(s, 'toolu_1');
     bashAck(s, 'tb1', 'bq9');
@@ -109,8 +108,7 @@ describe('V5 journey: Claude Code path (installed hooks)', () => {
   }, TIMEOUT * 4);
 
   it('close-check is not-closable while a job runs / ACs are unverified, closable after verification, --close closes once', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     prompt(s, EN);
     agent(s, 'toolu_1');
     bashAck(s, 'tb1', 'bq1');
@@ -134,8 +132,7 @@ describe('V5 journey: Claude Code path (installed hooks)', () => {
 
 describe('V5 journey: Codex path (no hooks)', () => {
   it('capture --master + close-check with session codex', () => {
-    const s = makeSandbox();
-    install(s, 'claude');
+    const s = cloneSandbox(golden);
     fs.writeFileSync(path.join(s.project, 'master-en.md'), EN);
     fs.writeFileSync(path.join(s.project, 'master-vi.md'), VI);
     expect(mission(s, 'capture', '--master', 'master-en.md').out).toMatch(/prompt captured/);

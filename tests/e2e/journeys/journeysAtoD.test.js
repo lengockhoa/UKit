@@ -1,10 +1,14 @@
 // E2E journeys A-D (docs/release/v4-acceptance-matrix.md section 9). Real bin/ukit + installed hook commands,
 // temp project, isolated HOME. Journey B covers only what is runnable offline (see its comment).
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { makeSandbox, cleanupAll, install, ukit, readSettings, runInstalledHook, denied, TIMEOUT } from './_harness.js';
+import { makeSandbox, cloneSandbox, installGolden, disposeGolden, cleanupAll, install, ukit, readSettings, runInstalledHook, denied, TIMEOUT } from './_harness.js';
 
+// Cases that only need an installed project clone one real install; A1/A3 assert install itself and keep a fresh one.
+let golden;
+beforeAll(() => { golden = installGolden('claude'); }, TIMEOUT);
+afterAll(() => disposeGolden(golden));
 afterEach(cleanupAll);
 
 describe('Journey A: fresh install + routing', () => {
@@ -22,8 +26,7 @@ describe('Journey A: fresh install + routing', () => {
   }, TIMEOUT * 2);
 
   it('keeps the real HOME untouched: all state lands under the sandbox', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     expect(fs.readdirSync(s.home).length).toBeGreaterThanOrEqual(0);
     expect(fs.existsSync(path.join(s.project, '.ukit'))).toBe(true);
   }, TIMEOUT * 2);
@@ -41,8 +44,7 @@ describe('Journey B: advisor + parallel workers (offline-runnable part only)', (
   // A live Sol/Codex advisor and real parallel workers need external services; here we prove the installed advisor
   // runtime fails safe (usage/unavailable, never approval) and the delegation hook chain is registered.
   it('the installed advisor CLI refuses a call without a question and the Agent/Task hook chain is installed', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     const r = ukit(s, ['advisor', 'status']);
     expect(r.status).toBe(0);
     const settings = readSettings(s);
@@ -53,8 +55,7 @@ describe('Journey B: advisor + parallel workers (offline-runnable part only)', (
 
 describe('Journey C: background job reconciliation', () => {
   it('a started job that is not live in the host is reported as a mismatch, and its end settles the plan', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     ukit(s, ['mission', 'capture', 'Build and ship the release']); // a plan attaches to the active mission
     fs.writeFileSync(path.join(s.project, 'plan.json'), JSON.stringify({ objective: 'ship', milestones: [{ id: 'M1', title: 'build' }] }));
     expect(ukit(s, ['mission', 'plan', 'set', 'plan.json']).status).toBe(0);
@@ -77,8 +78,7 @@ describe('Journey D: owner STOP / resume', () => {
   const bash = (s, id) => runInstalledHook(s, 'PreToolUse', '.*', { tool_name: 'Bash', tool_input: { command: 'ls' }, session_id: id });
 
   it('the installed PreToolUse gate blocks a stopped session only, and a new owner request lifts it', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     expect(denied(bash(s, 'S1'))).toBe(false);
     writeState(s, 'S1', { ownerControl: { kind: 'stop', sessionId: 'S1', ts: 1 } });
     writeState(s, 'S2');
@@ -91,8 +91,7 @@ describe('Journey D: owner STOP / resume', () => {
   }, TIMEOUT * 2);
 
   it('mission restore resumes the captured objective and plan next-step after a fresh process', () => {
-    const s = makeSandbox();
-    install(s);
+    const s = cloneSandbox(golden);
     ukit(s, ['mission', 'capture', 'Implement the login feature and publish a release']);
     fs.writeFileSync(path.join(s.project, 'plan.json'), JSON.stringify({ objective: 'login', milestones: [{ id: 'M1', title: 't' }] }));
     ukit(s, ['mission', 'plan', 'set', 'plan.json']);
