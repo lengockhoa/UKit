@@ -2,6 +2,20 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.13 - 2026-12-07
+
+- Sol advise reports a distinct `unavailable` status with `unavailableReason` (timeout / quota / auth / no-cli / error) instead of `failed`; exit code 3 and "NOT approval" unchanged (V5-07).
+- Mission evidence without file hashes now goes stale when the candidate changes, but stays fresh when the verified diff is committed unchanged (content compare against the recorded HEAD); closure reports `candidate-changed` (V5-08).
+- omp `bash` with `async: true` attaches as a mission job even when only the text ack (`Backgrounded as job bg_N`) is returned (V5-08).
+- `/ukit:sol-review` accepts a master file (`--master <path>` / `@path`, confined to the project root) and journals the full text through the mission capture path; reworded requirements get an approximate source span (`kind:'approx'`, token overlap ≥ 0.6) (V5-01).
+- Mid-sentence advisory clauses are attached to their requirement as suggestions instead of becoming binding (V5-01 / V5-06).
+- Dispatch start writes goal activation + dispatch (+ end) as one batch: one fsync and one meta write (V5-12).
+- `scripts/audit/dead-modules.mjs`: import graph from shipped entries; 0 unreachable modules (V5-13).
+- Native: `cargo fmt` clean, clippy zero warnings, `cargo test` 18/18 on a real toolchain; source-index schema 12 → 13 so old Rust caches rebuild with const/macro rows (V5-16).
+- Telemetry: agent dispatches and Sol advise calls are recorded as `work` spans on the session+goal trace (kept out of hook p50/p95); running dispatches are listed as pending (V5-19).
+- A session running inside a linked git worktree with no handoff allocation binds writes to its own worktree (sibling writes refused, sibling commits not credited); main-checkout sessions unchanged (V5-15).
+- Test hardening: Windows abnormal-termination (0x80000004) spawn retry in the sensitive-data guard test.
+
 ## 5.0.12 - 2026-12-07
 
 - Faster subagent dispatch: the Agent PreToolUse lane lookup now asks the router for the execution mode only (`routeTask({modeOnly:true})`), skipping the code-index freshness check and the pasted-image probe it never used; dispatch stage p50 ~480 → ~135 ms on the bench (V5-12).
