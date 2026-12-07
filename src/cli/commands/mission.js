@@ -164,7 +164,11 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (mi > 0) {
         // Explicit master file = the same journaled artifact as a pasted master (long text -> side file, sha256 verified).
         if (!argv[mi + 1]) { fail('--master needs a file: ukit mission capture --master <file>'); return; }
-        try { text = (await fsp.readFile(path.resolve(projectRoot, argv[mi + 1]), 'utf8')).trim(); } catch (e) { fail(`cannot read master file: ${e.code || e.message}`); return; }
+        const hk = await load(projectRoot, 'hooks.mjs');
+        const mf = hk?.readMasterFile ? hk.readMasterFile(projectRoot, argv[mi + 1]) : { ok: false, reason: 'hooks runtime unavailable' };
+        if (!mf.ok && mf.reason === 'empty') text = '';
+        else if (!mf.ok) { fail(`cannot read master file: ${mf.reason}`); return; }
+        else text = mf.text;
       } else text = argv.slice(1).join(' ').trim();
       if (!text) { fail('capture needs a prompt: ukit mission capture "<prompt>" | --master <file>'); return; }
       const hooks = await load(projectRoot, 'hooks.mjs');

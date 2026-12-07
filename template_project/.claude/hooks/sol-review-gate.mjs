@@ -54,6 +54,14 @@ const activeText = (d, sid, how) => [
 
 // Claim → bounded preflight → commit (reattach the live task, or a new activation) → post-commit STOP check.
 // Returns { ok:true, details, reattached } or { ok:false, message, code }.
+async function masterRef(args) {
+  try {
+    const hooks = await import('../ukit/runtime/mission/hooks.mjs');
+    const p = hooks.parseMasterRef(args);
+    return p ? { ...p, hooks } : null;
+  } catch { return null; }
+}
+
 async function activate({ root, sid, payload, env, goal, deadlineMs, afterCommit }) {
   const claim = claimExpansion(root, { sessionId: sid });
   const pf = await Promise.race([
@@ -174,6 +182,15 @@ export async function runHook(ctx) {
       if (!cfg.enabled) return block(env, event, 'Sol review đang tắt (`solReview.enabled=false`). Gửi prompt thường để chạy theo default của UKit.');
       if (!sid) return block(env, event, 'Sol review cần session id của host (không xác định được session) — gửi prompt thường để chạy theo default của UKit.');
       let args = String(payload.command_args ?? '').trim();
+      // V5-01: a master file reference (--master <path> | @path) goes through the mission capture path (side file + sha256),
+      // confined to the project root. The goal text is whatever else the owner typed (or a pointer to the file).
+      const mref = args ? await masterRef(args) : null;
+      if (mref) {
+        const mf = mref.hooks.readMasterFile(root, mref.ref);
+        if (!mf.ok) return block(env, event, `Không đọc được master file "${mref.ref}" (${mf.reason}); chỉ chấp nhận file nằm trong thư mục dự án.`);
+        await mref.hooks.captureStep({ projectRoot: root, payload: { prompt: mf.text, session_id: sid, ukit_harness: 'claude' } });
+        args = mref.rest || `Complete the master file ${mf.rel} (captured in full in the mission journal).`;
+      }
       const deadlineMs = Number(ctx?.deadlineMs) > 0 ? Number(ctx.deadlineMs) : 30000;
       // No goal and no live task: the owner's last request in this session is the goal (no retype, no question).
       let fallback = false;

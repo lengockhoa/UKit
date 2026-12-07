@@ -70,6 +70,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
         const re = /\[REDACTED:[^\]]*\]/g; let m; let hit = false;
         while ((m = re.exec(s.text))) if (m.index < sp.end && m.index + m[0].length > sp.start) { hit = true; break; }
         if (hit) { rep.refused.push({ id: r.id, promptId: r.promptId, reason: 'redacted-span' }); continue; }
+        if (sp.kind === 'approx' && (s.rec.redactions || []).length) rep.warnings.push({ id: r.id, code: 'span-unknown' }); // approximate span is not proof
       } else if ((s.rec.redactions || []).length) rep.warnings.push({ id: r.id, code: 'span-unknown' });
       rep.requirements.satisfied += 1;
     }
