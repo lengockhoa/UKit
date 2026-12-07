@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.1.10 - 2026-12-08
+
+### Tests
+- Release-verification tests (releaseDag, publishGuard, releaseCandidate, releaseTestAuditStep, verifyReleaseTimeout) resolve scripts and the repo root from their own file location instead of `process.cwd()`, so they pass when vitest runs from another directory with `--root`.
+
+### UVE evidence
+- Real-workload coordinator contention bench (`scripts/uve/bench-coordinator.mjs --contention`, `docs/release/evidence/uve-coordinator-contention.json`): N=2/3/4 concurrent 6000-case projects, 3 reps. Coordinated admission keeps makespan (N=3/4 within 0.2%, N=2 ~8% slower), finishes the median project 32-49% earlier and lowers peak RSS sum 30-47%; no failures either mode. OOM prevention not demonstrated (machine never near exhaustion); macOS only.
+
 ## 5.1.9 - 2026-12-08
 
 ### Release verification
