@@ -79,6 +79,16 @@ describe('omp background Bash as goal job', () => {
     expect(isBackgroundBashResult({ tool_name: 'Read', hook_event_name: 'PostToolUse', tool_output: { details: { async: { state: 'running', jobId: 'b' } } } })).toBe(false);
     expect(isBackgroundBashResult({ tool_name: 'Bash', hook_event_name: 'PostToolUseFailure', tool_output: { details: { async: { state: 'running', jobId: 'b' } } } })).toBe(false);
   });
+  it('async:true finite call with only the observed "Backgrounded as job" text attaches; a named service does not', async () => {
+    const c = await withGoal();
+    const out = { output: 'Backgrounded as job bg_20', details: {} };
+    const call = (input, id) => hook(c, { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: id, tool_input: { command: 'sleep 60', ...input }, tool_output: out, tool_response: { ...out, content: [{ type: 'text', text: out.output }] } });
+    await call({ name: 'svc' }, 'n1');
+    await call({}, 'n2');
+    expect(kinds(c, 'job.start')).toHaveLength(0);
+    await call({ async: true }, 'n3');
+    expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey).jobs[0]).toMatchObject({ taskId: 'bg_20', kind: 'bash', status: 'running' });
+  });
   it('omp bridge routes Bash tool results to mission-capture', () => {
     expect(HOOK_EVENT_MAP.tool_result.Bash).toContain('mission-capture.mjs');
   });

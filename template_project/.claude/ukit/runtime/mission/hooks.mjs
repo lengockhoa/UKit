@@ -353,13 +353,26 @@ function backgroundTaskId(r) {
 // launch ack, jobId `bg_N`; execution-ledger.mjs reads the same shape). INFERRED, not observed: a later tool result for
 // the same jobId with a terminal state (completed|failed|cancelled...) is the end signal. Anything else is ignored.
 const OMP_END = { completed: 'completed', done: 'completed', success: 'completed', failed: 'failed', error: 'failed', cancelled: 'killed', canceled: 'killed', killed: 'killed', aborted: 'killed', timeout: 'failed' };
+// Observed live omp (cycle-91 probe-omp-spawn): an `async: true` bash call (finite, no `name`) answers "Backgrounded as job bg_N".
+// Fallback only when details.async is absent; requires the call itself to say async:true and no service `name`.
+const OMP_BACKGROUNDED_RE = /Backgrounded as job (bg_\d+)/;
+function ompBackgroundedText(payload) {
+  const input = payload?.tool_input;
+  if (!input || input.async !== true || input.name) return null;
+  for (const r of [payload.tool_response, payload.tool_output, payload.tool_result]) {
+    const t = typeof r === 'string' ? r : [r?.output, r?.stdout, ...(Array.isArray(r?.content) ? r.content.map((c) => c?.text) : [])].find((v) => typeof v === 'string' && OMP_BACKGROUNDED_RE.test(v));
+    const m = typeof t === 'string' ? OMP_BACKGROUNDED_RE.exec(t) : null;
+    if (m) return { jobId: m[1], state: 'running' };
+  }
+  return null;
+}
 export function ompAsyncInfo(payload) {
   for (const r of [payload?.tool_response, payload?.tool_output, payload?.tool_result]) {
     for (const a of [r?.async, r?.details?.async]) {
       if (a && typeof a === 'object' && typeof a.jobId === 'string' && a.jobId && typeof a.state === 'string') return { jobId: a.jobId, state: a.state.toLowerCase() };
     }
   }
-  return null;
+  return ompBackgroundedText(payload);
 }
 export function isBackgroundBashResult(payload) {
   if (payload?.tool_name !== 'Bash') return false;
