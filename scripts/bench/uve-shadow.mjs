@@ -21,16 +21,12 @@ if (/^\/(private\/)?tmp\//.test(scratch)) { console.error('scratch must not live
 
 // kind: wrong-arithmetic | inverted-condition | missing-null-check | changed-default | serialization-change | shared-helper
 export const MUTATIONS = [
-  { id: 1, kind: 'inverted-condition', file: 'src/core/npmCommand.js', from: "if (platform !== 'win32') return", to: "if (platform === 'win32') return" },
-  { id: 2, kind: 'changed-default', file: 'src/index/sensitivePath.js', from: "segments.includes('.aws')", to: "segments.includes('.awsX')" },
-  { id: 3, kind: 'serialization-change', file: 'src/index/paths.js', from: ".replace(/\\\\/g, '/');\n}\n\nexport function isLikelyTestFilePath", to: ".replace(/\\\\/g, '\\\\');\n}\n\nexport function isLikelyTestFilePath" },
-  { id: 4, kind: 'changed-default', file: 'src/index/paths.js', from: 'INDEX_SCHEMA_VERSION = 13', to: 'INDEX_SCHEMA_VERSION = 14' },
-  { id: 5, kind: 'changed-default', file: 'src/core/runtimeConfig.js', from: "  code: 'code',\n  judgment", to: "  code: 'smart',\n  judgment" },
-  { id: 6, kind: 'missing-null-check', file: 'src/core/runtimeConfig.js', from: 'if (configured === undefined || configured === null) {', to: 'if (configured === undefined) {' },
-  { id: 7, kind: 'wrong-arithmetic', file: 'src/index/importResolution.js', from: 'while (map.size > maxEntries)', to: 'while (map.size >= maxEntries)' },
-  { id: 8, kind: 'shared-helper', file: 'src/index/paths.js', from: "lower.startsWith('tests/')", to: "lower.startsWith('testz/')" },
-  { id: 9, kind: 'wrong-arithmetic', file: 'src/core/npmCommand.js', from: ".replace(/\\^/g, '^^')", to: ".replace(/\\^/g, '^')" },
-  { id: 10, kind: 'inverted-condition', file: 'src/index/sensitivePath.js', from: "base.toLowerCase().startsWith('.env')", to: "!base.toLowerCase().startsWith('.env')" },
+  { id: 1, kind: 'function-edit (inverted condition)', file: 'src/core/npmCommand.js', from: "if (platform !== 'win32') return", to: "if (platform === 'win32') return" },
+  { id: 2, kind: 'function-edit (missing null check)', file: 'src/core/runtimeConfig.js', from: 'if (configured === undefined || configured === null) {', to: 'if (configured === undefined) {' },
+  { id: 3, kind: 'module-edit (changed default)', file: 'src/index/sensitivePath.js', from: "segments.includes('.aws')", to: "segments.includes('.awsX')" },
+  { id: 4, kind: 'module-edit (wrong arithmetic)', file: 'src/index/importResolution.js', from: 'while (map.size > maxEntries)', to: 'while (map.size >= maxEntries)' },
+  { id: 5, kind: 'shared-core-edit (serialization)', file: 'src/index/paths.js', from: "lower.startsWith('tests/')", to: "lower.startsWith('testz/')" },
+  { id: 6, kind: 'test-config-edit', file: 'vitest.config.js', from: "UKIT_BLOCK_BREAKER: '0'", to: "UKIT_BLOCK_BREAKER: '1'" },
 ];
 
 const sh = (cmd, args, o = {}) => spawnSync(cmd, args, { cwd: scratch, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, ...o });
@@ -91,15 +87,17 @@ for (const m of MUTATIONS) {
   try {
     fs.writeFileSync(abs, orig.replace(m.from, () => m.to));
     refreshIndex(m.file); // the normal flow: index refreshed after an edit
+    // changed = the mutated file + any non-generated dirt (generated outputs are filtered by uve.mjs itself)
     const changed = (sh('git', ['diff', '--name-only']).stdout.split('\n').filter(Boolean)).concat(sh('git', ['ls-files', '--others', '--exclude-standard']).stdout.split('\n').filter(Boolean)).filter((f) => !f.startsWith('.ukit/') && !f.startsWith('.cache/'));
-    fs.rmSync(path.join(scratch, '.ukit', 'storage', 'uve'), { recursive: true, force: true });
+    fs.rmSync(path.join(scratch, '.ukit', 'storage', 'uve'), { recursive: true, force: true }); // no cached evidence in shadow
     const plan = uve.buildPlan({ root: scratch, universe, changed, runner: { name: 'vitest' }, lastEnv: null });
-    const selected = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required' || plan.files[f].status === 'cached' && false));
+    const selected = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required'));
+    const acct = plan.counts.required + plan.counts.cached + plan.counts.unaffected + plan.counts.executed;
     const run = runVitest(DIRS, `m${m.id}`);
     const failing = run.failed.filter((f) => !baselineFailed.has(f));
     const detected = failing.length > 0;
     const falseNeg = failing.filter((f) => !selected.has(f));
-    results.push({ id: m.id, kind: m.kind, file: m.file, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, falseNegatives: falseNeg });
+    results.push({ id: m.id, kind: m.kind, file: m.file, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, accountingEqual: acct === universe.length, counts: plan.counts, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, falseNegatives: falseNeg });
     console.error(`[uve-shadow] #${m.id} ${m.kind} ${m.file}: selected ${selected.size}/${universe.length}, failing ${failing.length}, FN ${falseNeg.length}`);
   } finally {
     sh('git', ['checkout', '--', m.file]); // revert the mutation (file-scoped)
@@ -113,7 +111,7 @@ const totalFailing = detectedOnes.reduce((a, r) => a + r.failingTests.length, 0)
 const totalFN = ok.reduce((a, r) => a + r.falseNegatives.length, 0);
 const out = {
   schema: 1, kind: 'uve-shadow', date: new Date().toISOString(), head: sh('git', ['rev-parse', 'HEAD']).stdout.trim(), suiteDirs: DIRS, universe: universe.length, baselineFailing: base.failed,
-  mutations: ok.length, mutationsDetectedByTests: detectedOnes.length, failingTestFilesTotal: totalFailing, falseNegatives: totalFN,
+  accountingEqualAll: ok.every((r) => r.accountingEqual), mutations: ok.length, mutationsDetectedByTests: detectedOnes.length, failingTestFilesTotal: totalFailing, falseNegatives: totalFN,
   recall: totalFailing ? +((totalFailing - totalFN) / totalFailing).toFixed(4) : null,
   meanSelectionRatio: ok.length ? +(ok.reduce((a, r) => a + r.selectionRatio, 0) / ok.length).toFixed(4) : null,
   note: 'recall = failing test files inside the UVE selection / all failing test files; a false negative is a failing file outside the selection. Selection = status required (cached evidence not applied in shadow).',

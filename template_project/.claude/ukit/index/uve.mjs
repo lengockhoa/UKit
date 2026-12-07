@@ -127,6 +127,10 @@ export function triggerFor(file) {
   for (const [re, why] of TRIGGERS) if (re.test(file)) return why;
   return null;
 }
+// UKit-generated outputs that are never test inputs. Explicit list: anything else unknown stays conservative.
+// `.ukit/storage/config.json` is deliberately NOT generated: it configures runtime behaviour.
+export const GENERATED_PATHS = Object.freeze([/^docs\/memory\/topics\//, /^\.cache\//, /^\.ukit\/storage\/(?!config\.json$)/]);
+export const isGeneratedPath = (f) => GENERATED_PATHS.some((re) => re.test(toPosix(f)));
 const DYN_RE = /\bimport\s*\(\s*(?!(['"])[^'"`$]*\1\s*\))/;
 const REQ_RE = /(?<![.\w$])require\s*\(\s*(?!(['"])[^'"`$]*\1\s*\))/;
 export const hasNonLiteralLoad = (text) => DYN_RE.test(text) || REQ_RE.test(text);
@@ -322,11 +326,13 @@ export function assertInvariant(universe, files) {
  */
 export function buildPlan({ root, universe, changed, base = 'HEAD', head = null, runner = {}, index = undefined, lastEnv = undefined, evidenceLog = [] }) {
   universe = [...new Set(universe.map(toPosix))].sort();
-  changed = [...new Set(changed.map(toPosix))].sort();
+  const allChanged = [...new Set(changed.map(toPosix))].sort();
+  changed = allChanged.filter((f) => !isGeneratedPath(f));
+  const ignoredGenerated = allChanged.filter(isGeneratedPath);
   const U = new Set(universe);
   const hasher = createHasher(root);
   const candidate = sha256(canonical({ head, base, changed: changed.map((f) => [f, hasher.file(f)]) })).slice(0, 16);
-  const plan = { schema: UVE_SCHEMA, candidate, head, base, changed, universe: universe.length, forcedAll: null, index: null, files: {}, counts: null, ranker: { added: [], ignoredRemovals: [] } };
+  const plan = { schema: UVE_SCHEMA, candidate, head, base, changed, ignoredGenerated, universe: universe.length, forcedAll: null, index: null, files: {}, counts: null, ranker: { added: [], ignoredRemovals: [] } };
   const finish = (files, forced = null) => {
     plan.files = files; plan.forcedAll = forced; plan.counts = assertInvariant(universe, files); return plan;
   };
