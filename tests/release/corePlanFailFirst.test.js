@@ -18,7 +18,7 @@ describe('core plan fail-first', () => {
     expect(r.hot).toEqual(['tests/c/two.test.js', 'tests/c/one.test.js']);
   });
 
-  it('pre-places every hot file in batch 1 even when other areas fail', () => {
+  it('pre-places hot files in batch 1 while they fit its fair share, even when other areas fail', () => {
     const t = timing({ 'tests/a/one.test.js': { failed: true }, 'tests/d/one.test.js': { failed: true } });
     const r = planBatches(files, 4, { timing: t });
     for (const f of files.filter((x) => /tests\/(a|d)\//.test(x))) expect(r.batches[0]).toContain(f);
@@ -120,6 +120,19 @@ describe('core plan new-test tier and module contiguity', () => {
     expect(r.batches.every((b) => b.length > 0)).toBe(true); // load still spread over all batches
     expect([...r.batches.flat()].sort()).toEqual([...files].sort());
     for (let i = 0; i < r.batches.length; i += 1) expect(r.priorities[i]).toEqual(r.batches[i]); // every new file is hot, in front
+  });
+
+  it('a large failed module: the failed file is in batch 1, mates beyond the fair share spill over (critical path bounded)', () => {
+    const big = Array.from({ length: 40 }, (_, i) => `tests/hooks/h${String(i).padStart(2, '0')}.test.js`);
+    const other = Array.from({ length: 20 }, (_, i) => `tests/z/z${String(i).padStart(2, '0')}.test.js`);
+    const all = [...big, ...other];
+    const t = { files: Object.fromEntries(all.map((x) => [x, { ms: 1000 }])) };
+    t.files['tests/hooks/h39.test.js'].failed = true;
+    const r = planBatches(all, 4, { timing: t });
+    expect(r.batches[0][0]).toBe('tests/hooks/h39.test.js');
+    expect(Math.max(...r.loads)).toBeLessThanOrEqual(Math.ceil(60000 / 4) + 1000); // no batch above fair share + one file
+    expect(r.batches.slice(1).some((b) => b[0]?.startsWith('tests/hooks/'))).toBe(true); // overflow mates still run first
+    expect([...r.batches.flat()].sort()).toEqual([...all].sort());
   });
 
   it('a file missing from a non-empty timing history counts as new; empty history does not', () => {

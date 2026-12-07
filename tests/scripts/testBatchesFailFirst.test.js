@@ -58,6 +58,13 @@ describe('updateHistory failed flag', () => {
     expect(h.files['tests/a/1.py'].failed).toBe(true);
     expect(h.files['tests/a/2.py'].failed).toBe(true);
   });
+  it('records vitest/jest failures (ids are `file > suite > test`) via the result file', () => {
+    const b = { index: 1, complete: true, files: ['tests/a.test.js', 'tests/b.test.js'], fileErrors: [],
+      results: [{ id: 'tests/a.test.js > suite > t', file: 'tests/a.test.js', outcome: 'failed' }, { id: 'tests/b.test.js > s > t', file: 'tests/b.test.js', outcome: 'passed' }] };
+    const h = updateHistory({ files: {} }, [b]);
+    expect(h.files['tests/a.test.js'].failed).toBe(true);
+    expect(h.files['tests/b.test.js']?.failed).toBeUndefined();
+  });
   it('keeps the previous flag when the batch is incomplete', () => {
     const prev = { files: { 'tests/a/1.py': { failed: true }, 'tests/a/2.py': { failed: false } } };
     const h = updateHistory(prev, [batch({ complete: false, results: [{ id: 'tests/a/1.py::t', outcome: 'passed' }] })]);

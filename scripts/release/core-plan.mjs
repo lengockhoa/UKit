@@ -8,10 +8,10 @@ import { HEAVY_FIRST } from './heavy-first.mjs';
 // Core-suite batch planner. Pure, deterministic given (files, timing history, changed set):
 //  - balance: longest-processing-time-first onto the lightest batch, using recorded per-file ms
 //    (unknown files get the median known ms, or a size-scaled guess when nothing is recorded);
-//  - fail-first: failed-last-run + explicit focus files and their module-mates always go to batch 1;
-//    new/dev-area files fill batch 1 up to a fair share and run first in whichever batch they land;
-//  - order inside a batch: failed, area-mate, then changed since the last
-//    tag / content hash differs, then longest first, so a regression surfaces early;
+//  - fail-first tiers: failed last run, new test files, explicit focus, dev area (changed since the last tag /
+//    content hash differs / stem matches a changed source), module-mates, rest. Failed + focus files always go to
+//    batch 1; new/dev files and module-mates fill batch 1 only up to a fair share (the critical path stays bounded)
+//    and run first in whichever batch they land; then longest first, so a regression surfaces early;
 //  - coverage: the union of the batches is exactly the input list (asserted, never assumed).
 // History lives under <root>/.cache/release-core/ (gitignored runtime cache, outside candidate bytes).
 // Batches only ever WRITE pending files; the verifier folds them into timing.json before planning, so
@@ -132,14 +132,13 @@ export function planBatches(files, count, { timing = { files: {} }, changed = ne
     : byLongest(a, b));
   const hot = unique.filter((f) => tier(f) <= 4).sort(byTier);
   const batches = Array.from({ length: count }, () => ({ files: [], load: 0 }));
-  // Files that failed last run, explicit focus files, and their module-mates always go to batch 1. New/dev files and
-  // their mates fill batch 1 up to a fair share; overflow is balanced into the other batches, where byTier still runs
-  // them first. Forcing every new test (dozens after a big release) into batch 1 would lengthen the critical path.
-  const strongAreas = new Set([...failed, ...focused].map(dirOf));
+  // Files that failed last run and explicit focus files always go to batch 1. New/dev files and all module-mates fill
+  // batch 1 only up to a fair share; overflow is balanced into the other batches, where byTier still runs them first.
+  // Forcing a whole large module (hundreds of files) or every new test into batch 1 would blow the batch timeout.
   const total = unique.reduce((n, f) => n + estimate(f), 0);
   const placed = new Set();
   for (const f of hot) {
-    const mustPlace = tier(f) === 0 || tier(f) === 2 || (tier(f) === 4 && strongAreas.has(dirOf(f)));
+    const mustPlace = tier(f) === 0 || tier(f) === 2;
     if (!mustPlace && batches[0].load >= total / count) continue;
     batches[0].files.push(f); batches[0].load += estimate(f); placed.add(f);
   }

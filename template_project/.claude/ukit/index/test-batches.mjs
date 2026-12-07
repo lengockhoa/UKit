@@ -791,7 +791,7 @@ export function updateHistory(history, batchResults) {
   }
   for (const b of batchResults) { // failure flag: only complete batches are authoritative, others keep the previous flag
     if (!b.complete) continue;
-    const bad = new Set((b.results ?? []).filter((r) => r.outcome === 'failed' || r.outcome === 'error').map((r) => String(r.id).split('::')[0]));
+    const bad = new Set((b.results ?? []).filter((r) => r.outcome === 'failed' || r.outcome === 'error').map((r) => r.file ?? String(r.id).split('::')[0])); // jest/vitest ids are `file > suite > test`
     for (const fe of b.fileErrors ?? []) if (fe.file) bad.add(fe.file);
     for (const file of b.files) {
       if (b.split || b.selectors) { if (bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), failed: true }; continue; }

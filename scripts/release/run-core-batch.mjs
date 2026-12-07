@@ -21,11 +21,9 @@ export function listCoreFiles(cwd = process.cwd()) {
   return out.split('\n').map((l) => l.trim().replace(/\\/g, '/')).filter((l) => /\.test\.[cm]?js$/.test(l));
 }
 
-// Balanced by recorded per-file duration (see core-plan.mjs); `plan` carries the history snapshot.
+// Balanced by recorded per-file duration (see core-plan.mjs); same plan as partitionWithPriority (one planner).
 export async function partition(files, count, cwd = process.cwd()) {
-  const unique = [...new Set(files)];
-  const { hashes } = await hashFiles(cwd, unique);
-  return planBatches(unique, count, { timing: readTiming(cwd), changed: changedSinceLastTag(cwd), hashes, sizeOf: sizeReader(cwd) }).batches;
+  return (await partitionWithPriority(files, count, cwd)).batches;
 }
 
 // Priority prefix of batch <index> (failed files + area-mates in planned order); empty without failures.
