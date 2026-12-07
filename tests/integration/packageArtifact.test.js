@@ -889,6 +889,7 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // c84 evidence was produced (consumers read the manifest, never run the probe).
     '!scripts/dev/worktree-preflight.mjs',
     '!scripts/dev/dead-code-check.mjs',
+    '!scripts/audit/dead-modules.mjs',
     // Live Codex acceptance runner for the UKit Advisor; imports tests/helpers, never shipped.
     '!scripts/dev/advisor-live-eval.mjs',
     '!scripts/measure-decision-gateway.mjs',
