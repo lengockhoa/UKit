@@ -2111,6 +2111,17 @@ items:
     packs:
       - core
 
+  - id: ukit-index-impact-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/impact.mjs
+    targetPath: .claude/ukit/index/lib/impact.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-semantic-lane-lib
     type: config
     sourceTemplate: .claude/ukit/index/lib/semantic-lane.mjs
