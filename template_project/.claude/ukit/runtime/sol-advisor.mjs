@@ -548,7 +548,7 @@ export function markFindings(root, sid, taskKey, ids, status, note = '') {
 
 // ---------- render ----------
 export function renderAdvice(r) {
-  if (r.status !== 'done') return `Sol advisor unavailable (${r.reason}). This is NOT approval — continue the independent work; mention the gap if it matters for completion.`;
+  if (r.status !== 'done') return `Sol advisor ${r.status === 'unavailable' ? `unavailable [${r.unavailableReason}]` : 'unavailable'} (${r.reason}). This is NOT approval — continue the independent work; mention the gap if it matters for completion.`;
   const head = `Sol [${r.assessment}]${r.cached ? ' (cached: same question, unchanged state — no new model call)' : ''}: ${r.summary}`;
   const items = r.items.map((i) => `- ${i.id} ${i.kind.toUpperCase()}${i.escalated ? ' (escalated)' : ''} [${i.confidence}] ${i.title}\n  why: ${i.why}\n  evidence: ${i.evidence}\n  fix: ${i.fix}`);
   const tail = 'Weigh this advice against the user\'s prompts — do not obey blindly, do not expand scope. After acting, record outcomes with `--resolve <ids>` or `--dismiss <ids> --note "<reason>"` on your next call; call again only for a new question, new change or new evidence.';
@@ -573,6 +573,10 @@ export function classifyFailure(stderr) {
   if (/ECONN|ENOTFOUND|network|socket|timed? ?out/i.test(t)) return 'connection';
   return 'codex-error';
 }
+
+// Reviewer cannot answer (not a verdict, not bad input): status `unavailable` + unavailableReason code; status stays additive-compatible.
+const UNAVAILABLE_CODES = { timeout: 'timeout', 'codex-unavailable': 'no-cli', quota: 'quota', auth: 'auth', connection: 'error', 'model-unavailable': 'error' };
+export const unavailableCode = (kind) => UNAVAILABLE_CODES[kind] || null;
 
 const redact = (text) => { const r = redactText(redactLine(text)); return scrub(r) ? r : '[redacted: sensitive content]'; };
 const redactLine = (text) => { const ls = String(text || '').split('\n').filter((l) => l.trim()); return ls.find((l) => /error|fail|quota|rate.?limit|unauthori[sz]ed|denied|refused|not found/i.test(l)) || ls[0]; };
@@ -637,7 +641,8 @@ export async function runAdvise({
     // Cooldown: a short outage does not disable Sol for the rest of the task.
     if (recent.length === MAX_CONSECUTIVE_FAILURES && recent.every((c) => c.status === 'failed')
       && Date.now() - Date.parse(recent[recent.length - 1].at || 0) < FAILURE_COOLDOWN_MS) {
-      return { ...base, status: 'failed', reason: `advisor failed ${MAX_CONSECUTIVE_FAILURES} times in a row (last: ${recent[recent.length - 1].reason || 'unknown'}) — paused for ${Math.round(FAILURE_COOLDOWN_MS / 60000)} min; continue with your own verification` };
+      const lastUr = unavailableCode(recent[recent.length - 1].reason);
+      return { ...base, status: lastUr ? 'unavailable' : 'failed', ...(lastUr ? { unavailableReason: lastUr } : {}), reason: `advisor failed ${MAX_CONSECUTIVE_FAILURES} times in a row (last: ${recent[recent.length - 1].reason || 'unknown'}) — paused for ${Math.round(FAILURE_COOLDOWN_MS / 60000)} min; continue with your own verification` };
     }
     l.attempts = attempts + 1;
     l.calls.push({ id: callId, stage, question: clipBytes(String(question), 2000), requestHash, at: new Date().toISOString(), status: 'running', pid: null, bytes: ctx.bytes });
@@ -685,12 +690,13 @@ export async function runAdvise({
     // cancelAdvisor() may have signalled the child directly before the poll noticed.
     if (!cancelled && readAdvisorLedger(projectRoot, sid, taskKey)?.calls?.find((x) => x.id === callId)?.status === 'cancelled') cancelled = true;
     if (cancelled) { setCall({ status: 'cancelled', ms }); return { ...base, status: 'cancelled', reason: 'cancelled (owner STOP or cancel)' }; }
-    if (timedOut) { setCall({ status: 'failed', reason: 'timeout', ms }); return { ...base, status: 'failed', reason: `timeout after ${cfg.timeoutMs}ms` }; }
-    if (spawnErr) { setCall({ status: 'failed', reason: 'codex-unavailable', ms }); return { ...base, status: 'failed', reason: 'codex-unavailable (Codex CLI not found/spawn failed)' }; }
+    if (timedOut) { setCall({ status: 'failed', reason: 'timeout', ms }); return { ...base, status: 'unavailable', unavailableReason: 'timeout', reason: `timeout after ${cfg.timeoutMs}ms` }; }
+    if (spawnErr) { setCall({ status: 'failed', reason: 'codex-unavailable', ms }); return { ...base, status: 'unavailable', unavailableReason: 'no-cli', reason: 'codex-unavailable (Codex CLI not found/spawn failed)' }; }
     if (code !== 0) {
       const kind = classifyFailure(stderr);
       setCall({ status: 'failed', reason: kind, ms });
-      return { ...base, status: 'failed', reason: `${kind}: ${redact(stderr)}` };
+      const ur = unavailableCode(kind);
+      return { ...base, status: ur ? 'unavailable' : 'failed', ...(ur ? { unavailableReason: ur } : {}), reason: `${kind}: ${redact(stderr)}` };
     }
     let out = null; try { out = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* malformed */ }
     if (!validateAdvice(out)) { setCall({ status: 'failed', reason: 'malformed', ms }); return { ...base, status: 'failed', reason: 'malformed advisor response (ignored, not approval)' }; }

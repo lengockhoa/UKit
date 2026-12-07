@@ -223,8 +223,10 @@ describe('fixture: anti-loop and bounds', () => {
 
   it('failed calls count: three consecutive failures stop further model calls for the task', async () => {
     process.env.FAKE_CODEX_MODE = 'quota';
-    for (const q of ['q1', 'q2', 'q3']) expect((await ask({ question: q })).status).toBe('failed');
-    expect((await ask({ question: 'q4' })).reason).toMatch(/failed 3 times in a row/);
+    for (const q of ['q1', 'q2', 'q3']) expect((await ask({ question: q })).status).toBe('unavailable');
+    const r4 = await ask({ question: 'q4' });
+    expect(r4).toMatchObject({ status: 'unavailable', unavailableReason: 'quota' });
+    expect(r4.reason).toMatch(/failed 3 times in a row/);
     expect(calls()).toHaveLength(3);
   });
 
@@ -294,31 +296,35 @@ describe('fixture: anti-loop and bounds', () => {
 
 describe('fixture: failures degrade, never approve', () => {
   it.each([
-    ['quota', /^quota/],
-    ['auth', /^auth/],
-    ['malformed', /malformed/],
-  ])('%s → failed', async (mode, re) => {
+    ['quota', /^quota/, 'unavailable', 'quota'],
+    ['auth', /^auth/, 'unavailable', 'auth'],
+    ['malformed', /malformed/, 'failed', undefined],
+  ])('%s → %s (reason code %s)', async (mode, re, status, code) => {
     process.env.FAKE_CODEX_MODE = mode;
     const r = await ask();
-    expect(r.status).toBe('failed');
+    expect(r.status).toBe(status);
+    expect(r.unavailableReason).toBe(code);
     expect(r.reason).toMatch(re);
     expect(JSON.stringify(r)).not.toContain('sk-secret999');
     expect(adv.renderAdvice(r)).toMatch(/NOT approval/);
   });
 
-  it('timeout kills the child and reports failed', async () => {
+  it('timeout kills the child and reports unavailable (timeout)', async () => {
     fs.mkdirSync(path.join(tmp, '.ukit/storage'), { recursive: true });
     fs.writeFileSync(path.join(tmp, '.ukit/storage/config.json'), JSON.stringify({ solReview: { advisor: { timeoutMs: 800 } } }));
     process.env.FAKE_CODEX_MODE = 'sleep';
     const t0 = Date.now();
     const r = await ask();
-    expect(r).toMatchObject({ status: 'failed', reason: expect.stringMatching(/timeout/) });
+    expect(r).toMatchObject({ status: 'unavailable', unavailableReason: 'timeout', reason: expect.stringMatching(/timeout/) });
     expect(Date.now() - t0).toBeLessThan(8000);
   }, 20000);
 
-  it('missing Codex CLI → failed codex-unavailable', async () => {
+  it('missing Codex CLI → unavailable (no-cli)', async () => {
     process.env.PATH = path.dirname(process.execPath);
-    expect((await ask()).reason).toMatch(/codex-unavailable/);
+    const r = await ask();
+    expect(r).toMatchObject({ status: 'unavailable', unavailableReason: 'no-cli' });
+    expect(r.reason).toMatch(/codex-unavailable/);
+    expect(adv.renderAdvice(r)).toMatch(/\[no-cli\].*NOT approval/);
   });
 
   it('owner STOP refuses to start; STOP during a call cancels it and discards late advice', async () => {
