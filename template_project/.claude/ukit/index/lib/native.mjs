@@ -15,8 +15,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { computeImpact } from './impact.mjs';
 
 export const NATIVE_PROTOCOL_VERSION = 1;
 export const NATIVE_BINARY_NAME = process.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native';
@@ -214,7 +215,7 @@ export async function getNativeCapabilities(options = {}) {
   return list;
 }
 
-export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip']);
+export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip', 'impact']);
 
 /**
  * Sync, spawn-free description of native capability for the ExecutionPlan.
@@ -319,4 +320,142 @@ export async function nativeStripFiles(root, relPaths, { maxBytes, timeoutMs = 3
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Protocol v2 (additive; v1 callers above are unchanged).
+// Envelope {v:2, requestId, projectId, snapshotId, candidateId, op, payload};
+// the binary answers NDJSON: optional {type:"progress"} frames, then one
+// {type:"result"} frame echoing requestId + candidateId with a status.
+// ---------------------------------------------------------------------------
+export const NATIVE_PROTOCOL_V2 = 2;
+export const NATIVE_STATUSES = Object.freeze(['ok', 'incomplete', 'infra-failure', 'test-failure', 'cancelled', 'timeout']);
+export const NATIVE_ERROR_CODES = Object.freeze(['startup', 'bad-request', 'unknown-op', 'graph', 'schedule', 'worker', 'evidence', 'version-mismatch', 'payload-too-large']);
+export const MAX_V2_REQUEST_BYTES = 64 * 1024 * 1024;
+
+function killTree(child) {
+  if (!child?.pid) return;
+  try {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+    else process.kill(-child.pid, 'SIGKILL');
+  } catch {
+    try { child.kill('SIGKILL'); } catch { /* already gone */ }
+  }
+}
+
+/** Negotiate: picks the highest protocol both sides speak (v2 when the binary lists it). */
+export async function negotiateNativeProtocol(options = {}) {
+  const backend = resolveNativeBackend(options);
+  if (!backend.ok) return { ok: false, reason: backend.reason, version: null };
+  const r = await runNativeOp('handshake', {}, { timeoutMs: 5_000, ...options });
+  if (!r.ok) return { ok: false, reason: r.reason, version: null };
+  const list = Array.isArray(r.value?.protocols) ? r.value.protocols.map(Number) : [Number(r.value?.protocol)];
+  const version = list.includes(NATIVE_PROTOCOL_V2) ? NATIVE_PROTOCOL_V2 : (list.includes(1) ? 1 : null);
+  return { ok: version !== null, version, protocols: list, capabilities: r.value?.capabilities ?? [], reason: version ? undefined : 'version-mismatch' };
+}
+
+/**
+ * Run one v2 request. Resolves `{ok, status, requestId, candidateId, payload?,
+ * error?, progress[], reason?, ms}` and never throws. `status` is one of
+ * NATIVE_STATUSES; bridge-level failures use infra-failure/timeout/cancelled
+ * with a `reason`. Responses whose requestId/candidateId do not echo the
+ * request are rejected (reason `id-mismatch`). Abort -> cancel line, short
+ * grace, then the whole process tree is killed.
+ */
+export function runNativeOpV2(op, payload, { requestId = crypto.randomUUID(), candidateId, projectId = null, snapshotId = null, timeoutMs = 30_000, signal = null, onProgress = null, env = process.env, nativeDir = DEFAULT_NATIVE_DIR, graceMs = 250 } = {}) {
+  const base = { requestId, candidateId, progress: [] };
+  const fail = (status, reason, detail) => Promise.resolve({ ...base, ok: false, status, reason, detail: detail ?? null });
+  if (typeof candidateId !== 'string' || !candidateId) return fail('infra-failure', 'bad-request', 'candidateId required');
+  const backend = resolveNativeBackend({ env, nativeDir });
+  if (!backend.ok) return fail('infra-failure', backend.reason, backend.detail);
+  if (signal?.aborted) return fail('cancelled', 'aborted');
+  const request = JSON.stringify({ v: 2, requestId, projectId, snapshotId, candidateId, op, payload: payload ?? {} });
+  if (Buffer.byteLength(request) > MAX_V2_REQUEST_BYTES) return fail('infra-failure', 'payload-too-large');
+
+  const startedAt = Date.now();
+  return new Promise((resolve) => {
+    let settled = false;
+    let result = null;
+    let buf = '';
+    let total = 0;
+    const progress = [];
+    const finish = (r) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener?.('abort', onAbort);
+      resolve({ ...base, progress, ...r, ms: Date.now() - startedAt });
+    };
+    let child;
+    try {
+      child = spawn(backend.bin, [], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, detached: process.platform !== 'win32' });
+    } catch (error) {
+      finish({ ok: false, status: 'infra-failure', reason: 'spawn-failed', detail: error?.code ?? String(error) });
+      return;
+    }
+    const stop = (status, reason) => { killTree(child); finish({ ok: false, status, reason }); };
+    const timer = setTimeout(() => stop('timeout', 'timeout'), Math.max(1, Math.ceil(timeoutMs)));
+    const onAbort = () => {
+      try { child.stdin.write('{"type":"cancel"}\n'); } catch { /* closed */ }
+      setTimeout(() => stop('cancelled', 'aborted'), graceMs).unref?.();
+    };
+    signal?.addEventListener?.('abort', onAbort, { once: true });
+
+    const onLine = (line) => {
+      if (!line.trim() || result) return;
+      let frame;
+      try { frame = JSON.parse(line); } catch { return stop('infra-failure', 'bad-response'); }
+      if (frame?.type === 'progress') {
+        progress.push(frame);
+        try { onProgress?.(frame); } catch { /* observer errors never fail the op */ }
+      } else {
+        result = frame;
+      }
+    };
+    child.stdout.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > MAX_RESPONSE_BYTES) return stop('infra-failure', 'bad-response');
+      buf += chunk.toString('utf8');
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+    });
+    child.on('error', (error) => finish({ ok: false, status: 'infra-failure', reason: 'spawn-failed', detail: error?.code ?? String(error) }));
+    child.on('close', () => {
+      if (buf.trim()) onLine(buf);
+      if (!result) return finish({ ok: false, status: 'infra-failure', reason: 'crashed' });
+      if (result.v !== NATIVE_PROTOCOL_V2) return finish({ ok: false, status: 'infra-failure', reason: 'version-mismatch', detail: `response v${result.v}` });
+      if (result.requestId !== requestId || result.candidateId !== candidateId) {
+        return finish({ ok: false, status: 'infra-failure', reason: 'id-mismatch', detail: `got ${result.requestId}/${result.candidateId}` });
+      }
+      const status = NATIVE_STATUSES.includes(result.status) ? result.status : null;
+      if (!status) return finish({ ok: false, status: 'infra-failure', reason: 'bad-response', detail: `status ${result.status}` });
+      if (result.ok === true && status === 'ok') return finish({ ok: true, status, payload: result.payload });
+      return finish({ ok: false, status, reason: result.error?.code ?? status, detail: result.error?.message ?? null, error: result.error ?? null });
+    });
+    child.stdin.on('error', () => { /* surfaced via close */ });
+    child.stdin.write(`${request}\n`);
+    // stdin stays open so a cancel line can arrive; the binary exits on its own.
+  });
+}
+
+/**
+ * Candidate-bound impact plan. Native `impact` over protocol v2 when the binary
+ * advertises it, else the JS twin (same algorithm, same on-disk checkpoint).
+ * Returns the plan plus `backend`; never decides skipping itself.
+ */
+export async function nativeImpact(request, { candidateId = 'adhoc', ...options } = {}) {
+  const { projectId, snapshotId } = request;
+  try {
+    const caps = await getNativeCapabilities(options);
+    if (caps.includes('impact')) {
+      const neg = await negotiateNativeProtocol(options);
+      if (neg.version === NATIVE_PROTOCOL_V2) {
+        const r = await runNativeOpV2('impact', request, { candidateId, projectId, snapshotId, ...options });
+        if (r.ok) return { ...r.payload, backend: 'native' };
+        if (['cancelled', 'timeout'].includes(r.status)) return { ok: false, status: r.status, reason: r.reason, backend: 'native' };
+        if (r.reason === 'bad-request' || r.reason === 'graph') return { ok: false, status: r.status, reason: r.reason, detail: r.detail, backend: 'native' };
+      }
+    }
+  } catch { /* fall through to JS */ }
+  return { ...computeImpact(request), backend: 'js' };
 }

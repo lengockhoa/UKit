@@ -1,0 +1,5 @@
+[
+{"nodes":12000,"explicitClosureUs":152,"explicitAffected":12000,"salsaInputBuildMs":0,"salsaColdMs":6,"salsaColdTainted":0,"salsaOneChangeMs":15,"salsaAfterTainted":12000,"processRssMB":13},
+{"nodes":60000,"explicitClosureUs":970,"explicitAffected":60000,"salsaInputBuildMs":5,"salsaColdMs":46,"salsaColdTainted":0,"salsaOneChangeMs":38,"salsaAfterTainted":60000,"processRssMB":64},
+{"nodes":120000,"explicitClosureUs":2074,"explicitAffected":120000,"salsaInputBuildMs":4,"salsaColdMs":84,"salsaColdTainted":0,"salsaOneChangeMs":73,"salsaAfterTainted":120000,"processRssMB":132}
+]

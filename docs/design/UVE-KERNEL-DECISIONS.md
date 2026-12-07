@@ -1,0 +1,76 @@
+# UVE kernel decisions (K1-K4)
+
+Host: darwin arm64, 10 cores, Node 22. Raw data: `docs/release/evidence/impact-bench.json`
+(`node scripts/native/bench-impact.mjs --real <imports.json> <tests-map.json>`) and
+`docs/release/evidence/salsa-vs-explicit.json` (throwaway crate `scripts/native/salsa-probe`, outside the cargo workspace,
+never linked into `ukit-native`). Single machine, single run per size (bench medians where stated); treat as indicative.
+
+## Architecture
+- One kernel: the existing `ukit-native` binary / `ukit-core` crate. New op `impact` + protocol v2 envelope; v1 requests unchanged
+  (`protocol` stays 1 in the handshake for legacy loaders, `protocols:[1,2]` for v2 clients).
+- **Selection authority = native `impact` op.** The JS twin (`index/lib/impact.mjs`) is a conservative fallback
+  (`authority:"js-fallback-conservative"`, `fullRequired:true`, `provenUnaffected:[]`). Only native may carry `provenUnaffected`.
+  The op never decides to skip: its output is a candidate-bound plan for the JS accounting layer.
+- **No API-based early cutoff.** Cutoff reuses only identical-content results (hash unchanged => file is not a seed). A changed file
+  always propagates along reverse deps to every transitive dependent. Unindexed changes (fixtures, data, generators), dynamic or
+  unresolved edges, config/lockfile/manifest changes, cold/invalid state => `uncertain` => full required.
+- State (`<stateDir>/cache/`, disposable; history store is a sibling dir GC never touches): schema-2 JSON pointer
+  `checkpoint-<projectId>.json` -> content-addressed segment `segments/<sha256>.json` (per-segment digest, producer/version,
+  graphRevision, snapshotId, parserVersion, policyVersion kept as separate fields). Keys `<projectId>:<relpath>` (never absolute).
+  Commit = segment tmp+fsync+rename, then under an O_EXCL owner lock compare-and-swap on generation, pointer tmp+fsync+rename.
+  Loser reports `superseded`/`locked` and never overwrites. GC keeps current + last 3 generations + leased (reader-pinned,
+  10 min TTL) segments + anything younger than 60 s. Recovery is graph state only: no test pass records are ever produced.
+  Invalid pointer/segment/digest/schema/parser|policy version => cold rebuild with a named reason, never an error.
+
+## Salsa vs explicit graph (decision: explicit graph, Salsa not adopted)
+Same DAG (2 deps/node), one input changed at the root (worst case, everything affected):
+
+| nodes | explicit closure | Salsa cold | Salsa 1-change recompute | Salsa RSS |
+|---|---|---|---|---|
+| 12k | 0.15 ms | 6 ms | 15 ms | 13 MB |
+| 60k | 0.97 ms | 46 ms | 38 ms | 64 MB |
+| 120k | 2.07 ms | 84 ms | 73 ms | 132 MB |
+
+Salsa is 30-70x slower than the explicit traversal and costs ~1 KB/node resident, and in the kernel the closure is not the
+bottleneck (below). Salsa's database lives in process memory; our process is one-shot per call (no daemon) so its memoization
+would never be reused; persisting would need a custom snapshot (Salsa memory dumps are explicitly rejected, req. 654).
+Not added as a dependency.
+
+## Kernel latency / memory (native binary, one-shot process)
+- Init: `--handshake` spawn median 3.4 ms (min 2.2 ms, n=20).
+- Per-call IPC, tiny project (20 tests): median 17.5 ms over 30 repeated invocations, first call 26 ms, peak RSS 3.5 MB.
+- Synthetic, 3 test-imports/test, 2 deps/module, full request through stdin as NDJSON v2:
+
+| tests | edges | request | cold | warm (checkpoint) | 1 change | peak RSS | JS twin cold / warm |
+|---|---|---|---|---|---|---|---|
+| 10k | 34k | 2.4 MB | 431 ms | 475 ms | 464 ms | 86-94 MB | 496 / 432 ms |
+| 50k | 170k | 12.4 MB | 2106 ms | 2156 ms | 2400 ms | 431-461 MB | 2461 / 2297 ms |
+| 100k | 340k | 25 MB | 4270 ms | 4311 ms | 4835 ms | 871-896 MB | 4540 / 4332 ms |
+
+  Kernel-reported time is ~80% of wall (e.g. 336-352 ms of 430 ms at 10k): the cost is hashing 12k-220k files and resolving
+  edges, not the graph walk and not JSON IPC (25 MB request fits in the remaining ~20%). Native is only ~1.1x faster than the JS
+  twin here because both are bound by file hashing/reads on this machine; the native advantage is determinism and the single
+  authority, not raw speed, at this scale. Linear scaling in tests; ~8.7 KB RSS per test at 100k.
+- **Recovery cold vs warm: no measurable difference** (ratio 0.96-0.99): the checkpoint holds only identity hashes, and the
+  workload re-hashes every file anyway to detect change. The checkpoint's value is correctness (classification new/deleted/
+  modified/renamed, rename detection), not speed. A stat-based (size+mtime) shortcut would give speed but would weaken content
+  identity; not adopted.
+- Real workload (this repo's own graph, 10,055 edges, 1,682 files, 666 tests-map entries): cold 99-174 ms (28.6 MB RSS),
+  warm median 94 ms, `uncertain:false` when nothing changed; JS twin warm 91 ms.
+
+## Other decisions
+- JSON vs alternatives: keep JSON (NDJSON frames). IPC is not the measured bottleneck (see above). No binary protocol.
+- Warm coordinator / daemon: **not adopted**. Spawn+handshake is 3.4 ms; per-call cost is dominated by file hashing that a
+  resident process would also pay without a trusted watcher. No measured benefit => stay one-shot. Watchers not adopted either;
+  content identity is authoritative.
+- Fallback honesty: the JS twin is a second implementation kept minimal; parity tests compare classification, closure,
+  reasons and checkpoint state across both engines; the selection verdict is native-only.
+
+## Not verified
+- Windows/Linux binaries are built (zigbuild/xwin) but never executed here. Cross-platform fsync/rename/lock semantics (Windows
+  rename over open file, O_EXCL on network drives) are unverified. Concurrency tested on macOS only.
+- Numbers are one machine, small repetition counts; synthetic graphs have uniform fan-in and every test reachable from the
+  changed module (worst case), not the real distribution.
+- Progress frames: protocol and bridge support them, but `impact` currently emits a single `hash` progress frame only.
+- v2 cancellation is a stdin `cancel` line + SIGKILL of the process group after a grace period; no ack frame yet.
+- K5 (worker protocol/isolation) not done.

@@ -1,0 +1,324 @@
+// JS twin of the native `impact` op (ukit-core/src/impact.rs). Same algorithm,
+// same checkpoint format (schema 2: pointer -> content-addressed segment), so
+// either implementation can read the other's state. Candidate-bound planner:
+// it never decides to skip anything — doubt sets uncertain + fullRequired.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+export const CHECKPOINT_SCHEMA = 2;
+const PRODUCER = 'ukit-core-impact';
+export const KEEP_GENERATIONS = 3;
+const LOCK_STALE_MS = 10_000;
+const LEASE_TTL_MS = 10 * 60_000;
+const GC_GRACE_MS = 60_000;
+const EXTS = ['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.mts', '.cts', '.json', '.vue', '.svelte'];
+const CODE_EXTS = new Set(['js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'mts', 'cts', 'vue', 'svelte', 'py', 'rs', 'go', 'json', 'yml', 'yaml', 'toml', 'sh']);
+const CONFIG_NAMES = new Set(['package.json', 'yarn.lock', 'package-lock.json', 'pnpm-lock.yaml', 'npm-shrinkwrap.json', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum', 'pyproject.toml', 'requirements.txt', 'Pipfile.lock', 'poetry.lock', '.babelrc']);
+
+const base = (p) => p.slice(p.lastIndexOf('/') + 1);
+const ext = (b) => (b.includes('.') ? b.slice(b.lastIndexOf('.') + 1) : '');
+const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const sortedArr = (it) => [...it].sort();
+
+function isConfig(p) {
+  const b = base(p);
+  return CONFIG_NAMES.has(b) || (/^(tsconfig|jsconfig)/.test(b) && b.endsWith('.json'))
+    || /^(vitest\.config\.|vite\.config\.|jest\.config\.|babel\.config\.)/.test(b);
+}
+function isTestPath(p) {
+  const b = base(p);
+  const dirs = p.split('/').slice(0, -1);
+  const dirHit = dirs.some((s) => s === 'tests' || s === 'test' || s === '__tests__');
+  const nameHit = b.includes('.test.') || b.includes('.spec.') || b.startsWith('test_') || b.endsWith('_test.py') || b.endsWith('_test.go');
+  return (dirHit || nameHit) && CODE_EXTS.has(ext(b));
+}
+function normalize(p) {
+  const out = [];
+  for (const seg of p.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') { if (!out.length) return null; out.pop(); continue; }
+    out.push(seg);
+  }
+  return out.join('/');
+}
+function candidates(from, spec) {
+  const joined = spec.startsWith('/') ? spec.slice(1) : `${from.includes('/') ? from.slice(0, from.lastIndexOf('/')) : ''}/${spec}`;
+  const b = normalize(joined);
+  if (b === null) return null;
+  return [b, ...EXTS.map((e) => b + e), ...EXTS.map((e) => `${b}/index${e}`)];
+}
+const safeRel = (r) => r && !r.includes('\0') && !r.includes('\\') && r.split('/').every((s) => s && s !== '.' && s !== '..') && !r.startsWith('/');
+
+function cacheDir(d) { return path.join(d, 'cache'); }
+const pointerPath = (d, p) => path.join(cacheDir(d), `checkpoint-${p}.json`);
+const segmentPath = (d, h) => path.join(cacheDir(d), 'segments', `${h}.json`);
+
+function loadCheckpoint(dir, project, v) {
+  let raw;
+  try { raw = fs.readFileSync(pointerPath(dir, project)); } catch { return { loaded: null, reason: null }; }
+  let p;
+  try { p = JSON.parse(raw.toString('utf8')); } catch { return { loaded: null, reason: 'checkpoint-corrupt' }; }
+  if (p?.schema !== CHECKPOINT_SCHEMA) return { loaded: null, reason: 'schema-incompatible' };
+  if ((p.parserVersion ?? '') !== v.parserVersion || (p.policyVersion ?? '') !== v.policyVersion) return { loaded: null, reason: 'version-changed' };
+  const digest = String(p.segmentSha256 ?? '');
+  let seg;
+  try { seg = fs.readFileSync(segmentPath(dir, digest)); } catch { return { loaded: null, reason: 'segment-missing' }; }
+  if (sha(seg) !== digest) return { loaded: null, reason: 'segment-digest-mismatch' };
+  let sv;
+  try { sv = JSON.parse(seg.toString('utf8')); } catch { return { loaded: null, reason: 'segment-corrupt' }; }
+  const entries = new Map();
+  const prefix = `${project}:`;
+  for (const [k, h] of Object.entries(sv?.entries ?? {})) {
+    if (k.startsWith(prefix) && typeof h === 'string') entries.set(k.slice(prefix.length), h);
+  }
+  return { loaded: { entries, graphRevision: Number(p.graphRevision) || 0 }, reason: null };
+}
+
+function writeSynced(file, body) {
+  const fd = fs.openSync(file, 'w');
+  try { fs.writeSync(fd, body); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+}
+function syncDir(d) { try { const fd = fs.openSync(d, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } } catch { /* best effort (win32) */ } }
+
+const ageMs = (p) => { try { return Math.max(0, Date.now() - fs.statSync(p).mtimeMs); } catch { return Infinity; } };
+function readGeneration(dir, project) {
+  try { return Number(JSON.parse(fs.readFileSync(pointerPath(dir, project), 'utf8')).graphRevision) || 0; } catch { return 0; }
+}
+function acquireLock(dir, project) {
+  const lp = path.join(cacheDir(dir), `checkpoint-${project}.lock`);
+  for (let i = 0; i < 40; i++) {
+    try { const fd = fs.openSync(lp, 'wx'); fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() })); fs.closeSync(fd); return lp; } catch {
+      if (ageMs(lp) > LOCK_STALE_MS) { try { fs.unlinkSync(lp); } catch { /* raced */ } } else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+  return null;
+}
+
+/** Reader pin: GC keeps the pointed-to segment until the lease file is removed or expires. */
+export function pinCheckpoint(dir, project) {
+  try {
+    const p = JSON.parse(fs.readFileSync(pointerPath(dir, project), 'utf8'));
+    const ld = path.join(cacheDir(dir), 'leases');
+    fs.mkdirSync(ld, { recursive: true });
+    const lp = path.join(ld, `${project}.${process.pid}.${Date.now()}.json`);
+    fs.writeFileSync(lp, JSON.stringify({ segmentSha256: p.segmentSha256, at: Date.now() }));
+    return lp;
+  } catch { return null; }
+}
+
+// Compare-and-swap commit on the generation under an owner lock; a loser discards its work.
+function saveCheckpoint(dir, project, v, baseGen, entries, producerVersion) {
+  const segDir = path.join(cacheDir(dir), 'segments');
+  fs.mkdirSync(segDir, { recursive: true });
+  const keyed = {};
+  for (const p of sortedArr(entries.keys())) keyed[`${project}:${p}`] = entries.get(p);
+  const seg = Buffer.from(JSON.stringify({ schema: CHECKPOINT_SCHEMA, producer: PRODUCER, producerVersion, entries: keyed }));
+  const digest = sha(seg);
+  const uniq = `${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+  const sp = segmentPath(dir, digest);
+  let okSeg = false;
+  try { okSeg = sha(fs.readFileSync(sp)) === digest; } catch { /* write below */ }
+  if (!okSeg) {
+    const tmp = path.join(segDir, `${digest}.${uniq}.tmp`);
+    writeSynced(tmp, seg);
+    try { fs.renameSync(tmp, sp); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* */ } throw e; }
+    syncDir(segDir);
+  }
+  const lock = acquireLock(dir, project);
+  if (!lock) return { commit: 'locked' };
+  try {
+    if (readGeneration(dir, project) !== baseGen) return { commit: 'superseded' };
+    let history = [];
+    try { history = JSON.parse(fs.readFileSync(pointerPath(dir, project), 'utf8')).segmentHistory ?? []; } catch { /* none */ }
+    history = [digest, ...history.filter((d) => d !== digest)].slice(0, KEEP_GENERATIONS);
+    const rev = baseGen + 1;
+    const pointer = Buffer.from(JSON.stringify({
+      schema: CHECKPOINT_SCHEMA, producer: PRODUCER, producerVersion, projectId: project, graphRevision: rev,
+      snapshotId: v.snapshotId, parserVersion: v.parserVersion, policyVersion: v.policyVersion,
+      segment: `segments/${digest}.json`, segmentSha256: digest, segmentHistory: history,
+    }));
+    const tmp = path.join(cacheDir(dir), `checkpoint-${project}.${uniq}.tmp`);
+    writeSynced(tmp, pointer);
+    try { fs.renameSync(tmp, pointerPath(dir, project)); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* */ } throw e; }
+    syncDir(cacheDir(dir));
+    return { commit: 'committed', rev };
+  } finally { try { fs.unlinkSync(lock); } catch { /* */ } }
+}
+
+/** Remove unreferenced segments; keeps current + history generations, leased and young ones. Cache dir only. */
+export function gcImpactCache(dir, graceMs = GC_GRACE_MS) {
+  const cd = cacheDir(dir);
+  const live = new Set();
+  let names = [];
+  try { names = fs.readdirSync(cd); } catch { return 0; }
+  for (const n of names) {
+    if (!n.startsWith('checkpoint-') || !n.endsWith('.json')) continue;
+    try {
+      const p = JSON.parse(fs.readFileSync(path.join(cd, n), 'utf8'));
+      live.add(`${p.segmentSha256}.json`);
+      for (const d of p.segmentHistory ?? []) live.add(`${d}.json`);
+    } catch { /* */ }
+  }
+  try {
+    for (const n of fs.readdirSync(path.join(cd, 'leases'))) {
+      const lp = path.join(cd, 'leases', n);
+      if (ageMs(lp) > LEASE_TTL_MS) { try { fs.unlinkSync(lp); } catch { /* */ } continue; }
+      try { live.add(`${JSON.parse(fs.readFileSync(lp, 'utf8')).segmentSha256}.json`); } catch { /* */ }
+    }
+  } catch { /* no leases */ }
+  let removed = 0;
+  try {
+    for (const n of fs.readdirSync(path.join(cd, 'segments'))) {
+      const sp = path.join(cd, 'segments', n);
+      if (!live.has(n) && ageMs(sp) >= graceMs) { try { fs.unlinkSync(sp); removed += 1; } catch { /* */ } }
+    }
+  } catch { /* none */ }
+  return removed;
+}
+
+function readItems(p) {
+  const v = JSON.parse(fs.readFileSync(p, 'utf8'));
+  return Array.isArray(v) ? v : v.items;
+}
+
+export function computeImpact(req, { producerVersion = '0.1.0' } = {}) {
+  const started = Date.now();
+  const bad = (code, message) => ({ ok: false, error: { code, message } });
+  const projectId = String(req.projectId ?? '');
+  if (!/^[A-Za-z0-9._-]+$/.test(projectId)) return bad('bad-request', 'projectId must match [A-Za-z0-9._-]+');
+  let rootReal;
+  try { rootReal = fs.realpathSync(req.root); } catch { return bad('root-unavailable', `cannot resolve root: ${req.root}`); }
+  let edges; let testsMap;
+  try {
+    edges = req.edges ?? (req.edgesPath ? readItems(req.edgesPath) : []);
+    testsMap = req.testsMap ?? (req.testsMapPath ? readItems(req.testsMapPath) : []);
+  } catch (e) { return bad('graph', String(e.message ?? e)); }
+  const versions = { snapshotId: req.snapshotId ?? '', parserVersion: req.parserVersion ?? '', policyVersion: req.policyVersion ?? '' };
+  const stateDir = req.stateDir;
+  const { loaded, reason: coldReason } = loadCheckpoint(stateDir, projectId, versions);
+  const prev = loaded?.entries ?? new Map();
+  const baseGen = readGeneration(stateDir, projectId);
+  const cold = prev.size === 0;
+
+  const nodes = new Set();
+  for (const e of edges) nodes.add(e.from);
+  for (const t of testsMap) { nodes.add(t.sourceFile); for (const x of t.tests ?? []) nodes.add(x); }
+  for (const c of req.changed ?? []) nodes.add(c);
+  for (const f of req.files ?? []) nodes.add(f);
+  if (nodes.size > 400_000) return bad('payload-too-large', `too many nodes: ${nodes.size}`);
+  const known = new Set([...nodes, ...prev.keys()]);
+
+  const reverse = new Map();
+  const addRev = (to, from) => { if (!reverse.has(to)) reverse.set(to, []); reverse.get(to).push(from); };
+  const graphNodes = new Set();
+  const dynamicFrom = [];
+  const unresolved = [];
+  for (const e of edges) {
+    graphNodes.add(e.from);
+    const to = String(e.to ?? '');
+    const literal = to !== '' && !to.includes('${') && !to.includes('*');
+    if (e.dynamic || e.kind === 'dynamic' || !literal) { dynamicFrom.push(e.from); continue; }
+    if (!(to.startsWith('.') || to.startsWith('/'))) {
+      if (known.has(to)) { graphNodes.add(to); addRev(to, e.from); }
+      continue;
+    }
+    const cands = candidates(e.from, to);
+    if (!cands) { unresolved.push([e.from, []]); continue; }
+    const hit = cands.find((c) => known.has(c));
+    if (hit !== undefined) { graphNodes.add(hit); addRev(hit, e.from); } else unresolved.push([e.from, cands]);
+  }
+  for (const t of testsMap) graphNodes.add(t.sourceFile);
+
+  const toHash = sortedArr(new Set([...nodes, ...prev.keys()]));
+  const current = new Map();
+  const reasons = new Set();
+  for (const p of toHash) {
+    if (!safeRel(p)) { reasons.add(`unreadable-path:${p}`); continue; }
+    let real;
+    try { real = fs.realpathSync(path.join(rootReal, p)); } catch { continue; }
+    if (real === rootReal || !(real.startsWith(rootReal + path.sep))) { reasons.add(`unreadable-path:${p}`); continue; }
+    try {
+      if (!fs.statSync(real).isFile()) continue;
+      current.set(p, sha(fs.readFileSync(real)));
+    } catch { reasons.add(`unreadable-path:${p}`); }
+  }
+
+  let modified = []; let created = []; let deleted = []; let cacheHits = 0;
+  if (!cold) {
+    for (const [p, h] of current) {
+      const old = prev.get(p);
+      if (old === h) cacheHits += 1; else if (old === undefined) created.push(p); else modified.push(p);
+    }
+    for (const p of prev.keys()) if (!current.has(p)) deleted.push(p);
+  } else {
+    reasons.add('cold-state');
+    if (coldReason) reasons.add(`cold-reason:${coldReason}`);
+  }
+  const delByHash = new Map();
+  for (const d of deleted) { const h = prev.get(d); if (!delByHash.has(h)) delByHash.set(h, []); delByHash.get(h).push(d); }
+  const renamed = []; const keepNew = [];
+  for (const n of created) {
+    const list = delByHash.get(current.get(n));
+    if (list?.length) renamed.push([list.shift(), n]); else keepNew.push(n);
+  }
+  const renamedFrom = new Set(renamed.map(([f]) => f));
+  deleted = deleted.filter((d) => !renamedFrom.has(d));
+  created = keepNew;
+  renamed.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1));
+
+  const seeds = new Set([...modified, ...created, ...deleted]);
+  for (const [f, t] of renamed) { seeds.add(f); seeds.add(t); }
+  for (const s of seeds) if (isConfig(s)) reasons.add(`config-change:${s}`);
+
+  const affected = new Set(seeds);
+  const stack = [...seeds];
+  while (stack.length) {
+    const n = stack.pop();
+    for (const p of reverse.get(n) ?? []) if (!affected.has(p)) { affected.add(p); stack.push(p); }
+  }
+
+  if (seeds.size && dynamicFrom.length) reasons.add(`dynamic-edge:${dynamicFrom.reduce((a, b) => (b < a ? b : a))}`);
+  for (const [from, cands] of unresolved) {
+    if (affected.has(from) || cands.some((c) => seeds.has(c))) reasons.add(`unresolved-edge:${from}`);
+  }
+  for (const s of seeds) {
+    if (!isTestPath(s) && !graphNodes.has(s) && !reverse.has(s)) reasons.add(`unindexed-change:${s}`);
+  }
+
+  const testSet = new Set();
+  const direct = new Map();
+  for (const t of testsMap) { for (const x of t.tests ?? []) testSet.add(x); direct.set(t.sourceFile, t.tests ?? []); }
+  const affectedTests = new Set();
+  for (const a of affected) {
+    if (current.has(a) && (testSet.has(a) || isTestPath(a))) affectedTests.add(a);
+    for (const t of direct.get(a) ?? []) if (current.has(t)) affectedTests.add(t);
+  }
+
+  let persisted = false; let graphRevision = baseGen; let commit = 'skipped';
+  if (req.persist !== false) {
+    try {
+      const c = saveCheckpoint(stateDir, projectId, versions, baseGen, current, producerVersion);
+      commit = c.commit;
+      if (c.commit === 'committed') { persisted = true; graphRevision = c.rev; } else graphRevision = readGeneration(stateDir, projectId);
+    } catch { commit = 'error'; reasons.add('state-write-failed'); }
+    if (req.gc) gcImpactCache(stateDir);
+  }
+  // Single selection authority is the native op. The JS fallback never proves anything
+  // unaffected: it reports the closure and demands the full run.
+  const uncertain = true;
+  return {
+    ok: true, projectId, cold,
+    changes: {
+      new: sortedArr(created), deleted: sortedArr(deleted), modified: sortedArr(modified),
+      renamed: renamed.map(([from, to]) => ({ from, to })),
+    },
+    uncertain, reasons: sortedArr([...reasons, ...(reasons.size ? [] : ['js-fallback-no-authority'])]),
+    nativeUncertain: reasons.size > 0,
+    plan: { kind: 'candidate-plan', fullRequired: true, affectedTests: sortedArr(affectedTests) },
+    authority: 'js-fallback-conservative', provenUnaffected: [], evidence: { testResults: null, source: 'graph-state-only' },
+    persisted, commit,
+    state: { schema: CHECKPOINT_SCHEMA, graphRevision, snapshotId: versions.snapshotId, parserVersion: versions.parserVersion, policyVersion: versions.policyVersion },
+    metrics: { cacheHits, recomputed: seeds.size, fanOut: affected.size, ms: Date.now() - started },
+  };
+}
