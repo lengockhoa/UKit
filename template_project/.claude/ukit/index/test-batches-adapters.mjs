@@ -342,6 +342,7 @@ const vitest = {
     try { fileList = JSON.parse(fs.readFileSync(filesOut, 'utf8')); } catch { /* handled below */ }
     if (!Array.isArray(fileList)) return { ok: false, version, error: `vitest list --filesOnly failed (exit ${fr.code})${missingHint(ctx, 'vitest')}:\n${tail(fr.stdout + fr.stderr)}` };
     const files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
+    if (ctx.filesOnly) return { ok: true, version, files, tests: null }; // UVE plan: the file universe is enough
     // Case ids: `vitest list` collects (imports) files; skipped/todo cases are not listed — they are reported, not lost.
     const listOut = path.join(ctx.tmpDir, 'vitest-list.json');
     run(bin.cmd, [...bin.pre, 'list', `--json=${listOut}`, ...ctx.extra], { cwd: ctx.root });
