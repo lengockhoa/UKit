@@ -18,4 +18,12 @@ describe('approxSpan multi-sentence window', () => {
   it('returns no span for unrelated requirement', () => {
     expect(approxSpan(text, 'Deploy database migration pipeline tonight')).toBeUndefined();
   });
+  it('recovers an inflected rewording deterministically', () => {
+    const sp = approxSpan(text, 'Building exports button for reports');
+    expect(sp.kind).toBe('approx');
+    expect(slice(sp).trim()).toBe('Build the export button for reports.');
+  });
+  it('stays unproven for an unrelated rewording', () => {
+    expect(approxSpan(text, 'Exporting database migration pipelines tonight')).toBeUndefined();
+  });
 });

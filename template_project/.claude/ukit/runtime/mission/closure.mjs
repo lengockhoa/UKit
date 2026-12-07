@@ -100,7 +100,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     if (rep.ownerStop) rep.items.push(`standing owner STOP (${rep.ownerStop.promptId})`);
     if (rep.goalStopped) rep.items.push(`goal ${rep.goalStopped.goalId} is stopped; resume it explicitly before closing`);
     for (const b of rep.blockers) rep.items.push(`plan blocker ${b.id}`);
-    rep.status = rep.refused.length ? 'refused' : rep.items.length ? (rep.unverified.length || !rep.requirements.total ? 'unverified' : 'open') : 'ok';
+    rep.status = rep.refused.length ? 'refused' : (rep.goalStopped || rep.ownerStop) ? 'stopped' : rep.items.length ? (rep.unverified.length || !rep.requirements.total ? 'unverified' : 'open') : 'ok';
     if (!rep.items.length) rep.verdict = 'closable';
     return rep;
   } catch (e) {

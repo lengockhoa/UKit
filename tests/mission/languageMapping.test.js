@@ -173,3 +173,14 @@ describe('putNormalized stores the mapping', () => {
     expect(legacy.coverage).toBeUndefined();
   });
 });
+
+describe('buildMapping source spans', () => {
+  it('each mapped obligation carries the char span of its source block', async () => {
+    const { buildMapping } = await import('../../template_project/.claude/ukit/runtime/mission/language.mjs');
+    const source = '1. Thêm nút xuất.\n2. Hỗ trợ CSV.\r\n\r\n3. Không đổi `a.js`.';
+    const { mapping } = buildMapping(source, '1. Add export button.\n2. Support CSV.\n\n3. Do not change `a.js`.');
+    expect(mapping).toHaveLength(3);
+    expect(mapping.map((m) => source.slice(m.srcSpan.start, m.srcSpan.end))).toEqual(['1. Thêm nút xuất.', '2. Hỗ trợ CSV.', '3. Không đổi `a.js`.']);
+    expect(mapping.every((m) => m.en)).toBe(true);
+  });
+});

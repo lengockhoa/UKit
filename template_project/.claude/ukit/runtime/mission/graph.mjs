@@ -60,7 +60,8 @@ function pathsOverlap(a, b) {
 // Reworded requirement: best run of 1-3 adjacent sentences by normalized token overlap (>= 0.6 of the requirement's tokens). Marked kind:'approx'.
 const APPROX_MIN_OVERLAP = 0.6;
 const APPROX_MAX_SENTENCES = 3;
-const tokensOf = (t) => new Set(String(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3));
+// Tokens are stemmed to a 5-char prefix (export/exports/exporting, support/supporting) so inflected rewording still overlaps; deterministic.
+const tokensOf = (t) => new Set(String(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3).map((w) => (w.length > 5 ? w.slice(0, 5) : w)));
 export function approxSpan(text, reqText, from = 0) {
   if (typeof text !== 'string' || typeof reqText !== 'string' || !reqText) return undefined;
   const want = tokensOf(reqText);

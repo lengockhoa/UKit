@@ -144,6 +144,11 @@ const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const hasToken = (hay, lit) => new RegExp(String.raw`(?<![\w.])${esc(lit)}(?![\w]|\.\w)`).test(hay);
 export function buildMapping(source, english) {
   const src = blocks(source); const en = blocks(english);
+  // char offsets (into the original source string) of each block: from its first line start to its last line end
+  const starts = [0]; const ends = [];
+  for (const m of String(source ?? '').matchAll(/\r\n?|\n/g)) { ends.push(m.index); starts.push(m.index + m[0].length); }
+  ends.push(String(source ?? '').length);
+  const spanOf = (b) => ({ start: starts[b.l0 - 1], end: ends[b.l1 - 1] });
   const pair = new Array(src.length).fill(null); const used = new Set();
   const take = (i, b) => { pair[i] = b; used.add(b); };
   // 1) aligned headings, then labels within their aligned section
@@ -173,7 +178,7 @@ export function buildMapping(source, english) {
   const mapping = src.map((b, i) => {
     const m = pair[i]; const hay = m ? m.text : enAll;
     const missing = literalsOf(b.text).filter((l) => !hasToken(hay, l.replace(/^`|`$/g, '')));
-    return { label: b.label, src: [b.l0, b.l1], en: m ? [m.l0, m.l1] : null, missing };
+    return { label: b.label, src: [b.l0, b.l1], srcSpan: spanOf(b), en: m ? [m.l0, m.l1] : null, missing };
   });
   const mapped = mapping.filter((x) => x.en).length;
   return { mapping, coverage: { sourceBlocks: src.length, mapped, unmapped: src.length - mapped, missingLiterals: mapping.reduce((n, x) => n + x.missing.length, 0) } };

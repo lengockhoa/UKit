@@ -92,6 +92,7 @@ describe('closureCheck', () => {
     expect(r.ownerStop).toBeNull();
     expect(r.goalStopped).toMatchObject({ goalId: expect.any(String) });
     expect(r.items.join('\n')).toMatch(/is stopped; resume it explicitly/);
+    expect(r.status).toBe('stopped');
     expect(r.verdict).toBe('not-closable');
   });
   it('an open plan blocker blocks closure', async () => {
