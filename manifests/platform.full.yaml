@@ -1969,6 +1969,7 @@ items:
     targetPath: .claude/ukit/index/test-batches.mjs
     requires:
       - ukit-test-batches-adapters-script
+      - ukit-uve-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1979,6 +1980,17 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/test-batches-adapters.mjs
     targetPath: .claude/ukit/index/test-batches-adapters.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-uve-script
+    type: config
+    sourceTemplate: .claude/ukit/index/uve.mjs
+    targetPath: .claude/ukit/index/uve.mjs
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
