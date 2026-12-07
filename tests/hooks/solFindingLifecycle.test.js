@@ -104,7 +104,7 @@ describe('V5-07 Sol finding lifecycle', () => {
     fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 3;\n');
     process.env.FAKE_CODEX_MODE = 'quota';
     const r = await ask({});
-    expect(r.status).toBe('failed');
+    expect(r).toMatchObject({ status: 'unavailable', unavailableReason: 'quota' });
     expect(r.reason).toMatch(/^quota/);
     expect(r.assessment).toBeUndefined();
     expect(adv.renderAdvice(r)).toMatch(/unavailable[\s\S]*NOT approval/);
@@ -113,11 +113,11 @@ describe('V5-07 Sol finding lifecycle', () => {
     const cli = spawnSync('node', [path.join(RT, 'sol-review.mjs'), 'advise', '--root', tmp, '--question', 'again?', '--json'],
       { env: { ...process.env, CLAUDE_CODE_SESSION_ID: SID }, encoding: 'utf8' });
     expect(cli.status).toBe(3);
-    expect(JSON.parse(cli.stdout)).toMatchObject({ status: 'failed' });
+    expect(JSON.parse(cli.stdout)).toMatchObject({ status: 'unavailable', unavailableReason: 'quota' });
     // Missing CLI entirely.
     process.env.PATH = path.dirname(process.execPath);
     const m = await ask({ question: 'no cli' });
-    expect(m.status).toBe('failed');
+    expect(m).toMatchObject({ status: 'unavailable', unavailableReason: 'no-cli' });
     expect(m.reason).toMatch(/codex-unavailable/);
   });
 
