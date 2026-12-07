@@ -11,6 +11,21 @@ export const CORE_BATCHES = 4;
 
 export const releaseSteps = [
   {
+    // TRC: design-time test audit over every test file added/changed this release cycle
+    // (since the newest tag) — budgets, fixture teardown, real paths. New-file errors fail the gate.
+    label: 'Test design audit (files changed since last tag)',
+    command: 'yarn',
+    args: ['test:audit-cycle'],
+    env: process.env,
+  },
+  {
+    // Repo-wide cheap gate: src/ modules with no importer anywhere (--strict exits 1 on orphans).
+    label: 'Dead-code check (no orphan src modules)',
+    command: 'yarn',
+    args: ['dead-code:strict'],
+    env: process.env,
+  },
+  {
     label: 'Rendered instructions up to date (fix: yarn docs:render)',
     command: 'yarn',
     args: ['docs:render:check'],
@@ -27,14 +42,6 @@ export const releaseSteps = [
     label: 'Skill audit (template skills: frontmatter, names, triggers, references)',
     command: 'yarn',
     args: ['skill:audit:template'],
-    env: process.env,
-  },
-  {
-    // TRC: design-time test audit over every test file added/changed this release cycle
-    // (since the newest tag) — budgets, fixture teardown, real paths. New-file errors fail the gate.
-    label: 'Test design audit (files changed since last tag)',
-    command: 'yarn',
-    args: ['test:audit-cycle'],
     env: process.env,
   },
   {

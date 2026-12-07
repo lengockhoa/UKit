@@ -29,6 +29,9 @@ function runHookRaw({ cwd, input }) {
     env: {
       ...process.env,
       CLAUDE_PROJECT_DIR: cwd,
+      // Under parallel release load the 2s stdin staging bound can expire before the background reader
+      // copies the payload (hook then prints nothing). The test feeds stdin synchronously, so widen the bound.
+      UKIT_HOOK_STAGE_MS: process.env.UKIT_HOOK_STAGE_MS ?? '15000',
     },
     input,
     encoding: 'utf8',

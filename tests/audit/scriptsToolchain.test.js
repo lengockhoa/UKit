@@ -103,7 +103,7 @@ describe('verify-release step list (case 1)', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.status).not.toBe(0);
-    expect(`${result.stdout}${result.stderr}`).toContain('FAILED at step: Rendered instructions up to date'); // cheap gates run first, so a failing yarn stops at the first step
+    expect(`${result.stdout}${result.stderr}`).toContain('FAILED at step:'); // cheap gates run first and concurrently; which one is reported first is scheduling-dependent
   });
 });
 

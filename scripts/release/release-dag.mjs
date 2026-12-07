@@ -15,12 +15,13 @@ import os from 'node:os';
 //    the tree, it has the top priority (starts in the first heavy wave) and the cheap stage has
 //    finished by then (edge: every heavy phase waits for the whole cheap stage).
 //  - Test design audit shells out to git (read only) - independent.
+// Cheap repo-wide gates: listed in the order they are meant to start (fastest feedback first).
 const CHEAP_PREFIXES = [
-  'Rendered instructions', 'Live documentation preflight', 'Skill audit', 'Consistency suite', 'Doc contracts',
+  'Test design audit', 'Dead-code check', 'Rendered instructions', 'Live documentation preflight', 'Skill audit', 'Doc contracts', 'Consistency suite',
 ];
 // Longest-first among ready heavy phases (measured 5.0.14: batches 165-259 s, handoff 131 s, ...).
 const PRIORITY_PREFIXES = [
-  'Handoff isolated lane', 'Core test suite', 'Artifact smoke', 'Test design audit', 'Local package dry-run',
+  'Handoff isolated lane', 'Core test suite', 'Artifact smoke', 'Local package dry-run',
 ];
 
 export function buildEdges(steps) {
@@ -40,7 +41,9 @@ export function heavyConcurrency({ env = process.env, cap }) {
 
 export function priorityOf(step) {
   const i = PRIORITY_PREFIXES.findIndex((p) => step.label.startsWith(p));
-  return i === -1 ? -1 : PRIORITY_PREFIXES.length - i; // cheap stage first (-1 < heavy) handled by edges
+  if (i !== -1) return PRIORITY_PREFIXES.length - i; // cheap stage first (edges); heavy longest-first
+  const c = CHEAP_PREFIXES.findIndex((p) => step.label.startsWith(p));
+  return c === -1 ? -2 : -1 - c / 100; // cheap stage: declared order (earlier = higher)
 }
 
 export function defaultConcurrency({ env = process.env, cpus = os.cpus().length, freeMemMb = null } = {}) {
@@ -53,18 +56,24 @@ export function defaultConcurrency({ env = process.env, cpus = os.cpus().length,
 
 // execute(index, signal) -> Promise<boolean ok>. First failure stops scheduling and aborts running
 // phases via signal; phases never started are reported in `skipped` (the caller must never PASS).
-export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap = cap, execute, canStart = () => true, pollMs = 1000 }) {
+// collectAll: nothing is aborted or left unscheduled after a failure; a dependency is satisfied once it
+// has finished (passed OR failed) so every phase runs and every failure is reported. `failed` is the
+// first failure, `failedAll` lists them all.
+export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap = cap, execute, canStart = () => true, pollMs = 1000, collectAll = false }) {
   const state = steps.map(() => 'pending'); // pending | running | passed | failed
   const controller = new AbortController();
   let failed = null;
+  const failedAll = [];
+  const stopped = () => failed !== null && !collectAll;
+  const depDone = (d) => state[d] === 'passed' || (collectAll && state[d] === 'failed');
   let running = 0;
   let runningHeavy = 0;
   const order = [];
   await new Promise((resolve) => {
     const pump = () => {
-      if (failed === null) {
+      if (!stopped()) {
         const ready = steps.map((_, i) => i)
-          .filter((i) => state[i] === 'pending' && edges[i].every((d) => state[d] === 'passed'))
+          .filter((i) => state[i] === 'pending' && edges[i].every(depDone))
           .sort((a, b) => priorityOf(steps[b]) - priorityOf(steps[a]) || a - b);
         for (const i of ready) {
           const heavy = !isCheap(steps[i]);
@@ -75,15 +84,15 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap =
           Promise.resolve().then(() => execute(i, controller.signal)).catch(() => false).then((ok) => {
             running -= 1; if (heavy) runningHeavy -= 1;
             state[i] = ok ? 'passed' : 'failed';
-            if (!ok && failed === null) { failed = i; controller.abort(); }
+            if (!ok) { failedAll.push(i); if (failed === null) { failed = i; if (!collectAll) controller.abort(); } }
             pump();
           });
         }
       }
-      if (running === 0 && (failed !== null || state.every((s) => s === 'passed'))) resolve();
+      if (running === 0 && (stopped() || state.every((s) => s === 'passed' || s === 'failed'))) resolve();
     };
     pump();
   });
   const skipped = steps.map((_, i) => i).filter((i) => state[i] === 'pending');
-  return { failed, skipped, order, state };
+  return { failed, failedAll, skipped, order, state };
 }
