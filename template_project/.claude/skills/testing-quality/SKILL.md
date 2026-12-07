@@ -1,6 +1,6 @@
 ---
 name: testing-quality
-description: Quality-driven testing methodology combining Test-Driven Development (TDD) principles with common anti-pattern prevention - enforces test-first implementation and clean, reliable test practices. Also use when writing or planning tests (small focused files, fixture teardown, isolated test data) and when running a full or large test suite, or when tests are slow, swap, or grow in RAM (memory-safe sequential batches). Also use for slow or fast-by-design tests: spawn, install, sleep, env and time budgets.
+description: Quality-driven testing methodology combining Test-Driven Development (TDD) principles with common anti-pattern prevention - enforces test-first implementation and clean, reliable test practices. Also use when writing or planning tests (small focused files, fixture teardown, isolated test data) and when running a full or large test suite, or when tests are slow, swap, or grow in RAM (memory-safe sequential batches). Also use for slow or fast-by-design tests (spawn, install, sleep, env, time budgets), for writing vitest/jest/Vue/pytest tests, for flaky tests, and when asked to speed up or improve any project's existing test suite.
 ---
 
 # Testing Quality & TDD
@@ -88,17 +88,38 @@ Applies whenever a task adds or changes tests — a feature, a regression fix, a
 3. **Isolate data before import.** Point data, DB, log and telemetry paths to a temp dir *before* the app module is imported. Disable schedulers, sweeps and auto-fetch. App code reads paths from config at call time, not at import. Tests never touch real project data, real auth/system DBs or shared logs.
 4. **Tests stay independent.** No shared mutable state, no order dependence, and each test passes when run alone.
 
-## Fast By Design (mandatory)
+## Hard Rules (any stack — MUST / NEVER)
 
-Slow tests are a writing problem. Full rules, conversion patterns, proof and measuring: `references/fast-tests.md`.
+Slow, flaky tests are a writing problem. These apply to every new or changed test file in any project. Stack detail: `references/js-vue.md` (vitest/jest/Vue), `references/python-pytest.md` (pytest/unittest), `references/fast-tests.md` (conversion patterns + proof).
 
-- In-process over spawn (<=2 boundary e2e per hook/command); never spawn in loops or `it.each`.
-- Shared snapshot fixture (`beforeAll` + copy) instead of per-test `ukit install` / template copy / `git init`.
-- Fake timers or condition waits instead of real sleeps/`Atomics.wait`; no unbounded polling.
-- No `process.env` mutation without restore; prefer passing env/options.
-- Per-file time budget that only ratchets down; converting a slow file keeps case count and assertions (mutation-check it, median of 3 before/after).
+1. **Pyramid.** MUST prove each behaviour at the lowest layer that can show it: pure unit > in-process integration > real process/browser. A boundary e2e (real process, real stdio/HTTP) is <=2 per command/route and named as such. NEVER prove logic only through e2e.
+2. **In-process over subprocess.** MUST call the function/handler/ASGI app/Vue component directly with explicit args. NEVER `spawn`/`subprocess`/`os.system` inside loops, `each`/`parametrize` or per-test setup (a spawn costs 100-1000 ms; an install seconds).
+3. **Shared immutable fixtures.** Expensive setup (install, template copy, `git init`, DB schema, app build) runs once per file/module/session, then is reused read-only or copied. NEVER rebuild it per test. A fixture that mutates is function-scoped and cheap.
+4. **No real waits.** MUST use fake timers/frozen clocks or wait on a condition/event with a hard deadline (5-10 ms poll). NEVER `sleep`/`time.sleep`/`Atomics.wait`/`setTimeout` as synchronization; no unbounded polling. A negative check ("nothing happened") uses an injected short window or fake clock.
+5. **No network, ever.** MUST stub the transport (msw / `vi.stubGlobal('fetch')` / `responses`/`respx`/`requests_mock`) and the DB/LLM/queue clients at the boundary. NEVER let a unit/integration test reach a real host, real credentials or a real shared DB. Block sockets in conftest/setup when the stack allows.
+6. **Determinism.** MUST seed randomness (`random.seed`, `faker.seed_instance`, mocked `Math.random`/uuid), freeze time (`vi.setSystemTime`, `freezegun`/`time-machine`), and sort unordered output before asserting. NEVER depend on wall clock, locale, timezone, hash order, dict/set order or machine speed.
+7. **Isolation without global mutation.** MUST pass env/paths/options explicitly, or use scoped helpers (`vi.stubEnv`+`unstubAllEnvs`, `monkeypatch`, `tmp_path`, `mkdtemp`) that restore automatically. NEVER assign `process.env`/`os.environ`/`chdir`/`sys.path`/module globals without restore; NEVER write outside a temp dir. Each test passes alone, in any order, and under parallel workers.
+8. **Budgets.** Per file: unit 40 · integration 20 · app-heavy 10 · e2e 10 cases (parametrize expanded); split by behaviour, never drop coverage. Per-file time budget (unit < 1 s, integration < 5 s, app-heavy < 10 s; `test-batches.mjs audit` enforces 2/10/30 s) that only **ratchets down**: lowering is free, raising needs a recorded reason.
+9. **Flaky policy.** A flaky test is a bug: reproduce (loop it, vary order/time/seed), fix the root cause. If it cannot be fixed now: quarantine with a named owner, a reason and an expiry date, in a visible list that CI reports. NEVER add silent retries, `--reruns`, `retry:`/`jest.retryTimes`, widened sleeps or sleeps-as-fix. Expired quarantine = fix or delete with a recorded reason.
+10. **Assertions that bite.** MUST assert on results/side effects, not on mock calls alone; every test has a failing mode (mutation-check changed behaviour). NEVER weaken, delete, skip or `xfail` a test to gain speed, RAM or green.
+11. **Components and factories.** Components: prefer `shallowMount`/stubs for logic, full `mount` only where child integration is the behaviour. Factories/builders with defaults over copy-pasted literals; one `arrange` helper per file, not per test.
 
-Check your work: `node .claude/ukit/index/test-batches.mjs audit --changed`. It enforces budgets and fixture teardown on **new** test files only. Legacy files are reported, never rewritten, deleted or excluded.
+Check your work: `node .claude/ukit/index/test-batches.mjs audit --changed` (new-file budgets, teardown, real-sleep/per-test-install/spawn-in-loop, time ratchet). Legacy files are reported, never rewritten, deleted or excluded. Scan any project (JS/TS + Python, read-only): `node .claude/ukit/index/test-speed-audit.mjs --root <dir> [--timing <report>]`.
+
+## Improve an existing project's test suite
+
+Triggered by "speed up / fix slow / flaky tests", "audit the tests", or onboarding a project with tests. Full procedure with per-framework commands: `references/improve-suite.md`.
+
+1. **Measure** per-file and per-test durations (`vitest --reporter=json`, `jest --json`, `pytest --durations=0 --junitxml=...`); record the baseline median of 3.
+2. **Inventory** anti-patterns: `test-speed-audit.mjs --root <dir> --timing <report>`.
+3. **Rank** by estimated seconds saved; take the top files first (usually top 20 files = ~half the time).
+4. **Convert in waves** (3-5 files): same case count or higher, each old assertion mapped to a new one, mutation check, before/after median of 3, one boundary e2e kept.
+5. **Lock** with case/time budgets and a ratchet (`audit --changed`, CI time budget); re-run the audit after each wave.
+No test deletion, no assertion weakening, no skipped tests, no excluded files. A project with no tests: add tests only through the TDD cycle for the behaviour touched, not a bulk generation.
+
+## Review checklist for new/changed tests
+
+Used by `code-review` on test diffs and by you before finishing. Checklist: `references/review-checklist.md`. Any MUST/NEVER rule above that is violated without a recorded exception is a finding (P1 for network, real data, global mutation without restore, silent retry, deleted/weakened assertion; P2 for the rest).
 
 ## Memory-Safe Full Suite
 
@@ -138,5 +159,5 @@ Before marking work complete:
 - [ ] Mocks mirror real API structure
 - [ ] New test files within the case budget (or a recorded exception); app/client fixtures torn down
 - [ ] Test paths/env isolated before app import; no real data touched
-- [ ] No per-test spawn/install/git init, no real sleeps, env restored (`references/fast-tests.md`)
+- [ ] Hard Rules above hold: no per-test spawn/install/git init, no real sleeps, no network, seeded/frozen, env restored (`references/review-checklist.md`)
 - [ ] Full-suite claims backed by a `test-batches.mjs run` verdict of `PASS` (not "the last batch passed")

@@ -33,5 +33,5 @@ Slow suites are mostly a writing problem: the suite is wait-bound (spawns, insta
 ## How to measure
 
 - Whole-suite timing per file: `test-batches.mjs run` report; or vitest `--reporter=json --outputFile=<f>`.
-- Ranked anti-pattern + time inventory: `node scripts/audit/test-speed-inventory.mjs --timing <report dir> --md <out.md>`. Re-run after each wave.
+- Ranked anti-pattern + time inventory for any project (JS/TS + Python): `node .claude/ukit/index/test-speed-audit.mjs --root <dir> --timing <report>`; UKit repo only: `node scripts/audit/test-speed-inventory.mjs --timing <report dir> --md <out.md>`. Re-run after each wave.
 - Single file: `npx vitest run <file> --reporter=verbose` shows per-test duration; fix the slowest case first.

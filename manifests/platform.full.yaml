@@ -1976,6 +1976,18 @@ items:
     packs:
       - core
 
+  # Portable read-only test-speed audit (testing-quality skill, references/improve-suite.md).
+  - id: ukit-test-speed-audit-script
+    type: config
+    sourceTemplate: .claude/ukit/index/test-speed-audit.mjs
+    targetPath: .claude/ukit/index/test-speed-audit.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-test-batches-adapters-script
     type: config
     sourceTemplate: .claude/ukit/index/test-batches-adapters.mjs
