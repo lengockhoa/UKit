@@ -207,7 +207,7 @@ export function createGraph(snap) {
         const bound = evidence.files && root ? bindFiles(root, evidence.files) : null;
         const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now() };
         if (mid) rec.missionId = mid;
-        const cand = evidence.candidate || (root && bound ? candidateOf(root) : null);
+        const cand = evidence.candidate || (root ? candidateOf(root) : null);
         if (cand) rec.candidate = cand;
         if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
         emit('ac.update', { id: acId, evidence: rec });

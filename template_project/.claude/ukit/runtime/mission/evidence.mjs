@@ -31,3 +31,13 @@ export function staleFiles(projectRoot, ev) {
   if (!ev?.files?.length) return [];
   return ev.files.filter((f) => hashFile(projectRoot, f) !== (ev.hashes?.[f] ?? null));
 }
+
+// Per-file hashes stay authoritative; evidence without checkable hashes (no files, or none hashed at record time)
+// falls back to the candidate: recorded candidate differing from the current one => 'candidate-changed'.
+export function evidenceStale(projectRoot, ev, current = candidateOf(projectRoot)) {
+  const hashed = (ev?.files || []).filter((f) => ev.hashes?.[f]);
+  if (hashed.length) { const files = staleFiles(projectRoot, { files: hashed, hashes: ev.hashes }); return files.length ? { files } : null; }
+  const rec = ev?.candidate;
+  if (!rec || typeof rec !== 'object') return null;
+  return rec.head !== current.head || rec.dirtySha !== current.dirtySha ? { reason: 'candidate-changed', files: [] } : null;
+}

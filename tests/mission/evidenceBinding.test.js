@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, loadGraph, persistGraph } from './_wp3-helpers.js';
 import { closureCheck } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
+import { candidateOf } from '../../template_project/.claude/ukit/runtime/mission/evidence.mjs';
 import { recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 
 afterEach(() => cleanRoots());
@@ -84,5 +85,32 @@ describe('evidence binding', () => {
     const r = await check(c);
     expect(r.verdict).toBe('closable');
     expect(r.candidateUnbound).toHaveLength(2);
+  });
+  it('hashless evidence goes stale with candidate-changed when the candidate differs', async () => {
+    const c = await setup();
+    const [a0, a1] = await twoAcs(c);
+    const cur = candidateOf(c.projectRoot);
+    await record(c, a0, { kind: 'test', ref: 't0', candidate: { head: 'old', dirtySha: 'x' } });
+    await record(c, a1, { kind: 'test', ref: 't1', candidate: cur });
+    const r = await check(c);
+    expect(r.verdict).toBe('not-closable');
+    expect(r.stale).toHaveLength(1);
+    expect(r.stale[0]).toMatchObject({ reason: 'candidate-changed', files: [] });
+    expect(r.items.join('\n')).toContain('candidate-changed');
+  });
+  it('per-file hashes stay authoritative over a different candidate', async () => {
+    const c = await setup(); write(c, 'src/f0.js', 'a'); write(c, 'src/f1.js', 'b');
+    const [a0, a1] = await twoAcs(c);
+    await record(c, a0, { kind: 'test', ref: 't0', files: ['src/f0.js'], candidate: { head: 'old', dirtySha: 'x' } });
+    await record(c, a1, { kind: 'test', ref: 't1', files: ['src/f1.js'], candidate: { head: 'old', dirtySha: 'x' } });
+    expect(await check(c)).toMatchObject({ verdict: 'closable', stale: [] });
+  });
+  it('files recorded without hashes fall back to the candidate', async () => {
+    const c = await setup();
+    const [a0, a1] = await twoAcs(c);
+    await record(c, a0, { kind: 'test', ref: 't0', files: ['src/missing.js'], candidate: { head: 'old', dirtySha: 'x' } });
+    await record(c, a1, { kind: 'test', ref: 't1' });
+    const r = await check(c);
+    expect(r.stale.map((x) => x.reason)).toEqual(['candidate-changed']);
   });
 });
