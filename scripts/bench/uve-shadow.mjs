@@ -101,6 +101,14 @@ const t0 = Date.now();
 const base = runVitest(DIRS, 'baseline');
 console.error(`[uve-shadow] baseline: ${base.files} files, ${base.failed.length} failing (pre-existing, excluded), ${Math.round((Date.now() - t0) / 1000)} s`);
 const baselineFailed = new Set(base.failed);
+// Warm the native impact checkpoint on the clean, indexed baseline (what a green run does in normal use). Without it native
+// answers cold-state/fullRequired and nothing can be proven unaffected, which would make every comparison vacuous.
+{
+  const warm = await uve.planWithUve({ root: scratch, universe, changed: [], runner: { name: 'vitest' }, semanticEnabled: false });
+  const c = await uve.commitImpactCheckpoint(warm);
+  console.error(`[uve-shadow] native checkpoint: ${JSON.stringify(c)} authority=${warm.authority}`);
+  if (!c.committed) throw new Error(`native checkpoint not committed (${c.reason}); refusing a vacuous run`);
+}
 
 const results = [];
 const gitRaw = (a) => sh('git', a).stdout;
@@ -116,7 +124,7 @@ for (const m of MUTATIONS) {
     refreshIndex(m.file); // the normal flow: index refreshed after an edit
     // changed = the mutated file + any non-generated dirt (generated outputs are filtered by uve.mjs itself)
     const changed = (sh('git', ['diff', '--name-only']).stdout.split('\n').filter(Boolean)).concat(sh('git', ['ls-files', '--others', '--exclude-standard']).stdout.split('\n').filter(Boolean)).filter((f) => !f.startsWith('.ukit/') && !f.startsWith('.cache/'));
-    fs.rmSync(path.join(scratch, '.ukit', 'storage', 'uve'), { recursive: true, force: true }); // no cached evidence in shadow
+    fs.rmSync(path.join(scratch, '.ukit', 'storage', 'uve', 'evidence'), { recursive: true, force: true }); // no cached test evidence in shadow (the native impact checkpoint is kept)
     const plan = await uve.planWithUve({ root: scratch, universe, changed, runner: { name: 'vitest' }, lastEnv: null, semanticEnabled: false });
     const selected = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required'));
     const acct = plan.counts.required + plan.counts.cached + plan.counts.unaffected + plan.counts.executed;
