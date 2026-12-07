@@ -7,12 +7,10 @@ All notable changes to UKit are documented here.
 - `/ukit:sol-review`: a bare `@word` (scoped package, decorator, handle) that is not a project file stays goal text; only an explicit `--master` path blocks when unreadable. Bash commit-credit scope uses the payload `cwd` binding too (omp); in-root `..name` files are no longer refused (V5-01, V5-15).
 - Requirement source spans can cover 2–3 adjacent master sentences when a rewording spans them (V5-01).
 - Worktree binding follows the hook payload `cwd` (Claude Code, omp bridge) before `process.cwd()`; fixes omp where hooks run from the project root (V5-15).
-- Memory bench gold set gains 8 stale cases (supersede, forget, re-learn, edit) (V5-17).
+- Memory bench gold set gains 8 stale cases (supersede, forget, re-learn, edit): superseded/forgotten/edited entries never resurface; persisted index equals full rebuild (V5-17).
 - Sol `runReview` calls are traced as `sol:plan|final|review` spans; background dispatch end span is locked by tests (V5-19).
-- Sol review path (not only advise) reports `unavailable` + `unavailableReason` on reviewer failure streaks (V5-07).
 - End-to-end test: owner STOP survives bare acknowledgements through the real router + gate; explicit resume lifts it (V5-09).
-- Memory stale-gold cases: superseded/forgotten/edited entries never resurface; persisted index equals full rebuild (V5-17).
-- Sol advise reports a distinct `unavailable` status with `unavailableReason` (timeout / quota / auth / no-cli / error) instead of `failed`; exit code 3 and "NOT approval" unchanged (V5-07).
+- Sol advise and review paths report a distinct `unavailable` status with `unavailableReason` (timeout / quota / auth / no-cli / error) instead of `failed`; exit code 3 and "NOT approval" unchanged (V5-07).
 - Mission evidence without file hashes now goes stale when the candidate changes, but stays fresh when the verified diff is committed unchanged (content compare against the recorded HEAD); closure reports `candidate-changed` (V5-08).
 - omp `bash` with `async: true` attaches as a mission job even when only the text ack (`Backgrounded as job bg_N`) is returned (V5-08).
 - `/ukit:sol-review` accepts a master file (`--master <path>` / `@path`, confined to the project root) and journals the full text through the mission capture path; reworded requirements get an approximate source span (`kind:'approx'`, token overlap ≥ 0.6) (V5-01).

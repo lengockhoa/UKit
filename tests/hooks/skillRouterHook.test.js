@@ -2409,6 +2409,7 @@ export async function resolveContext({ targetFile, taskType }) {
       );
 
       let routeRuns = 0;
+      let routeRetries = 0;
       const timeArm = (arm, prompt) => {
         const started = Date.now();
         // The hook's own 3 s deadline exits 0 with no output; under suite load (~4-5) a single run can cross it
@@ -2423,6 +2424,7 @@ export async function resolveContext({ targetFile, taskType }) {
         // Under full-suite load a run has been observed to print nothing (5.0.13 verify, batch 2; 3/3 green in
         // isolation). An empty run commits no route state, so one bounded retry re-measures the same arm cleanly.
         if (!output.includes('[ukit-skill-router] Route:')) {
+          routeRetries += 1;
           const retryStart = Date.now();
           output = runArm();
           elapsed = Date.now() - retryStart;
@@ -2440,6 +2442,8 @@ export async function resolveContext({ targetFile, taskType }) {
         pairDeltas.push(timings.on - timings.off);
       }
       expect(routeRuns).toBe(corpus.length * 2);
+      // The retry absorbs a rare load flake only; a systematic empty-output regression must still fail.
+      expect(routeRetries).toBeLessThanOrEqual(2);
 
       // Progress-based wait: fail only when no new route-shadow batch lands for
       // 30 s (or after a 5 min hard cap), not when a loaded machine is merely
