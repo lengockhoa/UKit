@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T05:33:51.903Z",
+  "generatedAt": "2026-12-07T05:40:16.328Z",
   "host": {
     "platform": "darwin",
     "arch": "arm64",
@@ -9,16 +9,16 @@
   "bin": "ukit-native",
   "initAndIpc": {
     "handshakeSpawnMs": {
-      "median": 5.06,
-      "min": 2.51,
+      "median": 2.11,
+      "min": 1.46,
       "n": 20
     },
     "impactTinyWarmMs": {
-      "first": 37.64,
-      "median": 20.01,
+      "first": 34.96,
+      "median": 17.64,
       "n": 30
     },
-    "peakRssMB": 3.4
+    "peakRssMB": 3.5
   },
   "scale": [
     {
@@ -27,23 +27,23 @@
       "edges": 34000,
       "requestMB": 2.4,
       "native": {
-        "coldMs": 1248.94,
-        "coldRssMB": 88.1,
-        "warmMedianMs": 907,
-        "warmRssMB": 90.9,
-        "oneChangeMs": 1635.97,
+        "coldMs": 430.92,
+        "coldRssMB": 86,
+        "warmMedianMs": 475.42,
+        "warmRssMB": 94.1,
+        "oneChangeMs": 463.86,
         "oneChangeAffectedTests": 10000,
         "oneChangeFanOut": 12000,
-        "kernelMsReported": 1310
+        "kernelMsReported": 352
       },
       "jsTwin": {
-        "coldMs": 1.18,
-        "warmMs": 0.02
+        "coldMs": 495.82,
+        "warmMs": 432.03
       },
       "recovery": {
-        "coldRebuildMs": 1248.94,
-        "warmLoadMs": 907,
-        "ratio": 1.38
+        "coldRebuildMs": 430.92,
+        "warmLoadMs": 475.42,
+        "ratio": 0.91
       }
     },
     {
@@ -52,23 +52,23 @@
       "edges": 170000,
       "requestMB": 12.4,
       "native": {
-        "coldMs": 6688.78,
-        "coldRssMB": 442.9,
-        "warmMedianMs": 6973.17,
-        "warmRssMB": 464.1,
-        "oneChangeMs": 7416.98,
+        "coldMs": 2105.55,
+        "coldRssMB": 431,
+        "warmMedianMs": 2155.82,
+        "warmRssMB": 461.2,
+        "oneChangeMs": 2400.28,
         "oneChangeAffectedTests": 50000,
         "oneChangeFanOut": 60000,
-        "kernelMsReported": 4910
+        "kernelMsReported": 1736
       },
       "jsTwin": {
-        "coldMs": 2.17,
-        "warmMs": 0.04
+        "coldMs": 2461.17,
+        "warmMs": 2297.03
       },
       "recovery": {
-        "coldRebuildMs": 6688.78,
-        "warmLoadMs": 6973.17,
-        "ratio": 0.96
+        "coldRebuildMs": 2105.55,
+        "warmLoadMs": 2155.82,
+        "ratio": 0.98
       }
     },
     {
@@ -77,23 +77,23 @@
       "edges": 340000,
       "requestMB": 25,
       "native": {
-        "coldMs": 18783.76,
-        "coldRssMB": 876,
-        "warmMedianMs": 22705.04,
-        "warmRssMB": 891.2,
-        "oneChangeMs": 21046.14,
+        "coldMs": 4269.94,
+        "coldRssMB": 871,
+        "warmMedianMs": 4310.9,
+        "warmRssMB": 896.3,
+        "oneChangeMs": 4834.69,
         "oneChangeAffectedTests": 100000,
         "oneChangeFanOut": 120000,
-        "kernelMsReported": 13269
+        "kernelMsReported": 3485
       },
       "jsTwin": {
-        "coldMs": 1.49,
-        "warmMs": 0.03
+        "coldMs": 4539.59,
+        "warmMs": 4331.78
       },
       "recovery": {
-        "coldRebuildMs": 18783.76,
-        "warmLoadMs": 22705.04,
-        "ratio": 0.83
+        "coldRebuildMs": 4269.94,
+        "warmLoadMs": 4310.9,
+        "ratio": 0.99
       }
     }
   ],
@@ -101,12 +101,12 @@
     "edges": 10055,
     "files": 1682,
     "testsMapEntries": 666,
-    "coldMs": 295.49,
-    "coldRssMB": 30.9,
-    "warmMedianMs": 112.7,
+    "coldMs": 99.12,
+    "coldRssMB": 28.6,
+    "warmMedianMs": 94,
     "warmUncertain": false,
     "warmReasonsSample": [],
     "warmReasonCount": 0,
-    "jsTwinWarmMs": 0.01
+    "jsTwinWarmMs": 90.89
   }
 }

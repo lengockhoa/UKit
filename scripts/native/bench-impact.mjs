@@ -75,8 +75,8 @@ for (const tests of [10_000, 50_000, 100_000]) {
   const one = runNative(payload, v2(payload));
   // JS twin for comparison.
   const j0 = performance.now(); fs.rmSync(payload.stateDir, { recursive: true, force: true });
-  const jc = computeImpact(payload); const jsColdMs = performance.now() - j0;
-  const j1 = performance.now(); computeImpact(payload); const jsWarmMs = performance.now() - j1;
+  const jc = computeImpact({ ...payload, projectId: "bench" }); if (!jc.ok) throw new Error(JSON.stringify(jc)); const jsColdMs = performance.now() - j0;
+  const j1 = performance.now(); computeImpact({ ...payload, projectId: "bench" }); const jsWarmMs = performance.now() - j1;
   result.scale.push({
     tests, nodes: s.files.length, edges: s.edges.length, requestMB: +(payloadBytes / 1048576).toFixed(1),
     native: { coldMs: round(cold.ms), coldRssMB: cold.rssMB, warmMedianMs: round(median(warm)), warmRssMB: warmRss, oneChangeMs: round(one.ms), oneChangeAffectedTests: one.res.payload.plan.affectedTests.length, oneChangeFanOut: one.res.payload.metrics.fanOut, kernelMsReported: one.res.payload.metrics.ms },
@@ -97,7 +97,7 @@ if (realImports && fs.existsSync(realImports)) {
   const cold = runNative(payload, v2(payload));
   const warm = []; for (let i = 0; i < 5; i++) warm.push(runNative(payload, v2(payload)).ms);
   const w = runNative(payload, v2(payload)).res.payload;
-  result.realRepo = { edges: edges.length, files: payload.files.length, testsMapEntries: testsMap.length, coldMs: round(cold.ms), coldRssMB: cold.rssMB, warmMedianMs: round(median(warm)), warmUncertain: w.uncertain, warmReasonsSample: w.reasons.slice(0, 5), warmReasonCount: w.reasons.length, jsTwinWarmMs: (() => { const t = performance.now(); computeImpact(payload); return round(performance.now() - t); })() };
+  result.realRepo = { edges: edges.length, files: payload.files.length, testsMapEntries: testsMap.length, coldMs: round(cold.ms), coldRssMB: cold.rssMB, warmMedianMs: round(median(warm)), warmUncertain: w.uncertain, warmReasonsSample: w.reasons.slice(0, 5), warmReasonCount: w.reasons.length, jsTwinWarmMs: (() => { const t = performance.now(); computeImpact({ ...payload, projectId: "bench" }); return round(performance.now() - t); })() };
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 fs.mkdirSync(path.dirname(out), { recursive: true });

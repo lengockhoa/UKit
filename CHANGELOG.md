@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## Unreleased
+
+- Native kernel (UVE K1-K4): protocol v2 (envelope with requestId/candidateId, status vocabulary, typed errors, bounded input, NDJSON progress, cancel) alongside unchanged v1; new `impact` op (reverse-dependency closure, content-identity checkpoint with generation CAS, owner lock, reader leases and GC, uncertainty-first plan, native-only `provenUnaffected`); conservative JS twin `index/lib/impact.mjs`; `scripts/native/bench-impact.mjs`; decisions in `docs/design/UVE-KERNEL-DECISIONS.md`; darwin/linux/windows prebuilds rebuilt (non-darwin execution unverified).
+
 ## 5.0.14 - 2026-12-07
 
 - Bare `/sol-review` now works in Claude Code: install writes `.claude/commands/sol-review.md` (same template as `/ukit:sol-review`); typing `/sol-review` previously gave "Unknown command" (V5-01).
