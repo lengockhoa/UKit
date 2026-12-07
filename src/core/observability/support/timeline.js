@@ -90,12 +90,14 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
         spanId: r.spanId ?? null,
         parentSpanId: r.parentSpanId ?? null,
         chain: r.hook === 'hook-chain-runner',
+        // V5-19: a non-hook unit of work (startSpan, e.g. dispatch:<type>) — shown, never mixed into hook step stats.
+        work: typeof r.hook === 'string' && r.hook.startsWith('dispatch:'),
       });
     }
   }
   const traces = [...groups.values()].map((g) => {
     g.hooks.sort((a, b) => a.ts - b.ts);
-    const steps = g.hooks.filter((h) => !h.chain && h.elapsedMs !== null).map((h) => h.elapsedMs).sort((a, b) => a - b);
+    const steps = g.hooks.filter((h) => !h.chain && !h.work && h.elapsedMs !== null).map((h) => h.elapsedMs).sort((a, b) => a - b);
     const failures = g.hooks.filter((h) => h.outcome !== 'ok');
     return {
       ...g,
@@ -127,7 +129,7 @@ export function renderTimeline({ traces, tracesTotal }) {
     for (const p of t.stale ?? []) out.push(`  stale ${p.kind} ${p.id} running ${p.ageMin}min with no end receipt — check the host task before any retry`);
     for (const h of t.hooks) {
       const when = h.ts ? new Date(h.ts).toISOString().slice(11, 23) : '??:??';
-      out.push(`  ${when} ${h.chain ? 'chain' : 'step '} ${h.event ?? '-'}${h.tool ? `/${h.tool}` : ''} ${h.hook ?? '-'} ${h.elapsedMs ?? '?'}ms ${h.outcome}`);
+      out.push(`  ${when} ${h.chain ? 'chain' : h.work ? 'work ' : 'step '} ${h.event ?? '-'}${h.tool ? `/${h.tool}` : ''} ${h.hook ?? '-'} ${h.elapsedMs ?? '?'}ms ${h.outcome}`);
     }
   }
   if (tracesTotal > traces.length) out.push(`(${tracesTotal - traces.length} older trace(s) omitted; use --limit)`);
