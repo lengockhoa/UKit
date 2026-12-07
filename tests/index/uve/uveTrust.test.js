@@ -5,11 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { writeEvidence, readEvidence, evidenceDir, integrityOf, projectId, writeGate, readGate, gatePath, resolveImpact, UVE_SCHEMA } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { writeEvidence, readEvidence, evidenceDir, integrityOf, projectId, evaluateGate, readGate, gatePath, resolveImpact, UVE_SCHEMA } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { computeImpact } from '../../../template_project/.claude/ukit/index/lib/impact.mjs';
 import { assembleResponse, readFrames, makeRequest, MAX_MESSAGE_BYTES } from '../../../template_project/.claude/ukit/index/uve-worker-protocol.mjs';
 import { buildPrompt } from '../../../template_project/.claude/ukit/index/uve-semantic.mjs';
 import { makeProject, BASIC } from '../../helpers/uveFixture.mjs';
+import { writeShadow, goodResults } from '../../helpers/uveGateLedger.mjs';
 
 const KEY = 'a'.repeat(64);
 const cleanups = [];
@@ -44,15 +45,16 @@ describe('evidence store: forged records', () => {
 });
 
 describe('gate.json: tampered rules hash', () => {
-  const seed = (p) => writeGate(p.root, { seeded: 5, missed: 0 });
-  it('a rulesHash edited without re-signing fails the integrity check', () => {
-    const p = mk(); seed(p); const g = JSON.parse(fs.readFileSync(gatePath(p.root), 'utf8'));
+  // Open the gate the real way (shadow ledger -> gate --evaluate): readGate also requires evidence ids present in the ledger.
+  const seed = async (p) => { writeShadow(p.root, goodResults()); const r = await evaluateGate(p.root, { nativeProbe: async () => true }); expect(r.open).toBe(true); };
+  it('a rulesHash edited without re-signing fails the integrity check', async () => {
+    const p = mk(); await seed(p); const g = JSON.parse(fs.readFileSync(gatePath(p.root), 'utf8'));
     expect(readGate(p.root).open).toBe(true);
     fs.writeFileSync(gatePath(p.root), JSON.stringify({ ...g, rulesHash: '0'.repeat(64) }));
     expect(readGate(p.root)).toMatchObject({ open: false, reason: expect.stringMatching(/schema\/integrity/) });
   });
-  it('a re-signed gate recorded against other rules stays closed; forged seeded=0 stays closed', () => {
-    const p = mk(); seed(p); const g = JSON.parse(fs.readFileSync(gatePath(p.root), 'utf8'));
+  it('a re-signed gate recorded against other rules stays closed; forged seeded=0 stays closed', async () => {
+    const p = mk(); await seed(p); const g = JSON.parse(fs.readFileSync(gatePath(p.root), 'utf8'));
     const other = { ...g, rulesHash: sha('old-rules') }; other.integrity = integrityOf(other);
     fs.writeFileSync(gatePath(p.root), JSON.stringify(other));
     expect(readGate(p.root)).toMatchObject({ open: false, reason: expect.stringMatching(/different selection rules/) });
