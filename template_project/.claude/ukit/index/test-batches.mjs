@@ -1050,6 +1050,10 @@ export async function uveChanged(ctx, args, framework, root) {
   out.uvePlanText = text;
   if (args.mode === 'plan') { out.verdict = 'PLANNED'; out.exitCode = EXIT.PASS; if (args.json) out.executeFiles = selection.execute; return out; }
   // run: execute only what the (gated) selection demands; cached/unaffected stay accounted in the plan.
+  // An empty inventory means nothing ran: never a pass (same rule as the full run).
+  if (!universe.length) { out.verdict = 'INCOMPLETE'; out.exitCode = EXIT.INCOMPLETE; out.warnings = ['inventory is empty: no test files were discovered (check the filter after `--` or the framework config) — nothing ran, so this is not a pass']; return out; }
+  // An empty run list is a pass only when the gate is open and every discovered test is cached or proven unaffected.
+  if (!selection.execute.length && !gate.open) { out.verdict = 'INCOMPLETE'; out.exitCode = EXIT.INCOMPLETE; out.note = 'gate closed but nothing selected to run'; return out; }
   if (!selection.execute.length) { out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; return out; }
   const runCtx = { ...ctx, onlyFiles: selection.execute };
   const summary = await runSuite(runCtx, framework, { onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`) });
