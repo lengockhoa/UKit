@@ -56,7 +56,12 @@ function gitHead(cwd) {
 async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe }) {
   const sub = (args.shift() || 'show').toLowerCase();
   const ctx = { projectRoot, missionId };
-  const done = (r, what) => { if (r?.ok) log(`[UKit] mission plan: ${what}.`); else fail(`plan ${what} failed (${r?.reason || 'error'}).`); };
+  const done = (r, what) => {
+    if (r?.ok) { log(`[UKit] mission plan: ${what}.`); return; }
+    // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
+    if (r?.reason === 'owner-stop') { fail(`refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with \`ukit mission plan receipt <id> success|failure|absent\`.`); return; }
+    fail(`plan ${what} failed (${r?.reason || 'error'}).`);
+  };
   if (sub === 'show' || sub === 'json') {
     const st = plan.readPlan(projectRoot, missionId);
     if (!st) { log('[UKit] mission plan: none (set one for substantial multi-step work).'); return; }

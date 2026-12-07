@@ -86,11 +86,13 @@ export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true
   if (!kind || !ref) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: candidate === undefined ? null : clean(candidate, 80) });
 }
+// V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
+const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
 const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
 export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', now = Date.now() } = {}) {
   if (!jobId || !kind) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId, { now });
-  if (st?.ownerStop) return { ok: false, reason: 'owner-stop' };
+  if (stopStands(projectRoot, missionId, st)) return { ok: false, reason: 'owner-stop' };
   const cand = candidate === undefined ? (st?.candidate?.id || '') : String(candidate || '');
   const k = clean(key, 60);
   if (st?.jobs.some((j) => j.jobId === jobId)) return { ok: false, reason: 'duplicate-job-id' };
@@ -118,7 +120,7 @@ export async function recordRelease({ projectRoot, missionId, version, tag = 'la
 export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '' } = {}) {
   if (!id || !action) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId);
-  if (st?.ownerStop) return { ok: false, reason: 'owner-stop' };
+  if (stopStands(projectRoot, missionId, st)) return { ok: false, reason: 'owner-stop' };
   const prev = st?.mutations.find((m) => m.id === id);
   if (prev?.status === 'success') return { ok: false, reason: 'already-done' };
   if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };

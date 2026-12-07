@@ -292,7 +292,14 @@ export async function ownerStopBlocksStart(projectRoot, event = {}, context = {}
   try {
     const meta = runtimeMetadata(event, context);
     const own = context?.sessionManager?.getSessionId?.();
-    return await ownerStopGovernsStart(projectRoot, [meta.sessionId, own, meta.parentSessionId]);
+    const ids = [meta.sessionId, own, meta.parentSessionId];
+    if (await ownerStopGovernsStart(projectRoot, ids)) return true;
+    // V5-09 single truth (same as owner-stop-gate.mjs): a STOP standing in the mission journal also blocks; fail-open.
+    try {
+      return Boolean((await import('../../../.claude/ukit/runtime/mission/plan.mjs')).missionOwnerStopFor(projectRoot, ids));
+    } catch {
+      return false;
+    }
   } catch {
     return false;
   }
