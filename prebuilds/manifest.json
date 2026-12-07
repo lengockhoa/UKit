@@ -8,38 +8,38 @@
       "triple": "aarch64-apple-darwin"
     },
     "darwin-x64": {
-      "sha256": "fb593d05ca37940b9e8c879feeac6bcfd36040eed365fd15c94903ea9a0bc87f",
-      "size": 758456,
+      "sha256": "80061ad81c0632e3d81ef2b78cd6dcd0f7b13f3287ef34e9b95c43028c8150b6",
+      "size": 779080,
       "triple": "x86_64-apple-darwin"
     },
     "linux-x64-gnu": {
-      "sha256": "36a92bc3c582452ee3c3e2ccf006fd05870ca2b585d711928803e74f450c1d47",
-      "size": 855288,
+      "sha256": "42aca79ff0d11afd2b3149f64ea098151159f8996f5885bbf7da0e49bc77549f",
+      "size": 877672,
       "triple": "x86_64-unknown-linux-gnu"
     },
     "linux-arm64-gnu": {
-      "sha256": "4fc8291e856061cf0c609dbef9ce16414d82cdf7d25ecb4cf6fafd4d40c160c4",
-      "size": 732440,
+      "sha256": "19931edf45fdf762507350f14d5b71c53e29783db293034a139058cb36e8c9a0",
+      "size": 753296,
       "triple": "aarch64-unknown-linux-gnu"
     },
     "linux-x64-musl": {
-      "sha256": "f7803a44f3e578ae5c875132d23132ed694f4c452d94423d057afd63ba430f52",
-      "size": 880784,
+      "sha256": "da5842bd64cc0178b2caa4185d21c2d9320c6d454cff960b5e778d14ca281037",
+      "size": 903264,
       "triple": "x86_64-unknown-linux-musl"
     },
     "linux-arm64-musl": {
-      "sha256": "b52b97c6dc4c9f54b5b1b05347369e500572a67a41b92824d84cb07399d0f1ea",
-      "size": 763360,
+      "sha256": "f4863718769200b6d3332c01819c4f7a0345b3f8a2e1a5b4965b6113ee5aa010",
+      "size": 784216,
       "triple": "aarch64-unknown-linux-musl"
     },
     "win32-x64": {
-      "sha256": "cfe178a7b4ffcad30a2baa560afc86fdecdd0f1f24b2069ac111026ae9af4edd",
-      "size": 668160,
+      "sha256": "a258a5cb3ed8108fd38cf88b7f803ecdcf1b2b6ff9aff5a0e695f38dbd2a6883",
+      "size": 684032,
       "triple": "x86_64-pc-windows-msvc"
     },
     "win32-arm64": {
-      "sha256": "865f4da19daa82c5f7ad33a5f845f39ac4878bd57a35e6c70d79d04c3ebe9dac",
-      "size": 568320,
+      "sha256": "02c81b6913475016bf9c280b77268455b1f09b4b4b0f5631714c22f970655b45",
+      "size": 584192,
       "triple": "aarch64-pc-windows-msvc"
     }
   }

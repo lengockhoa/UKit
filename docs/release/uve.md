@@ -67,9 +67,9 @@ starttime, unix other `ps -o lstart`; no token / no probe on win32). A lock is r
 10 s age timeout stays as fallback. Native (`OwnerLock::acquire` in `native/crates/ukit-core/src/impact.rs`) probes via `extern "C" kill/gethostname`
 (libc was not a direct dependency; no new crate added) and has 5 Rust unit tests (`impact::tests::lock_owner`); full `cargo test --locked` passes (33 tests).
 Scenario (e) (`dead-owner-lock-reclaim`, dead pid, 5000 files, same raw artifact): **JS twin 181 ms, native 145 ms, 1 attempt each** (native was 10.01 s before the port).
-The darwin-arm64 prebuild was rebuilt with `build-all-local.mjs --only darwin-arm64` + `collect-prebuilds.mjs --from` (manifest digest and SHA256SUMS rewritten by that script,
-`--verify` clean). The other 7 prebuilds were NOT rebuilt and still contain the old lock code (darwin-x64 needs an x64 macOS/Apple SDK; linux/win targets
-need zigbuild/xwin runs not performed here), so on those platforms native keeps the 10 s fallback until `build-all-local` runs for them. The leftover lock is timing-dependent:
+All 8 prebuilds were rebuilt with `build-all-local.mjs` (no `--only`; zig from Homebrew, cargo-zigbuild for linux, cargo-xwin for win32, native x86_64 build for darwin-x64, all rustup targets already installed) and placed with `collect-prebuilds.mjs --from`
+(manifest digests and SHA256SUMS rewritten by that script, `--verify` clean, 0 failures). Only darwin-arm64 was executed here (bench, native `--handshake` of darwin-x64 also run); the linux and win32 binaries are cross-built and
+never executed on this host, so their lock-reclaim behaviour is covered by the shared Rust unit tests on macOS only, and win32 has no pid probe (timeout fallback) by design. The leftover lock is timing-dependent:
 in the 5000-file kill run none was left. An orphan `.tmp` is not cleaned by recovery (harmless, unreferenced). `recovery-small-2026-12-07.json` is the 300-file run.
 
 **What "full system restart" is here: simulated.** SIGKILL of every writer process group (no flush/atexit) followed by a brand-new recovery process.
