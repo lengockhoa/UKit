@@ -32,7 +32,7 @@ Commit one wave per commit with the numbers in the message. A wave that makes an
 
 ## 5. Lock
 - Case and time budgets ("Sizes and budgets" table in `SKILL.md`) enforced on new/changed files (UKit projects: `test-batches.mjs audit`; elsewhere: CI step reading the JSON report, failing when a file exceeds its recorded budget or regresses >1.5x + 500 ms vs its history median).
-- Baseline file `test-budgets.json` (`{ "tests/a.test.js": 1500 }`) committed; changes may only lower values unless the commit message records why.
+- Baseline file `test-budgets.json` (`{ "tests/path/to/file.test.js": 1500 }`) committed; changes may only lower values unless the commit message records why.
 - Flaky list with owner + expiry; CI fails on expired entries.
 - Re-run the audit after each wave and at the end; report totals before/after and what was NOT converted and why.
 
