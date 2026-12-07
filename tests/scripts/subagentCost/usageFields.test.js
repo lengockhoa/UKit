@@ -7,6 +7,9 @@ import { computeMetrics } from '../../../scripts/audit/subagent-cost/metrics.mjs
 import {
   classifyCacheRead, extractIdentity, CACHE_STATUS,
 } from '../../../scripts/audit/subagent-cost/usage-fields.mjs';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'usage-fields-'));
 const ts = (s) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
@@ -107,7 +110,7 @@ describe('reader + metrics integration', () => {
   });
 
   it('is a local pure computation: no network or child_process use in the helper', () => {
-    const src = fs.readFileSync(path.resolve('scripts/audit/subagent-cost/usage-fields.mjs'), 'utf8');
+    const src = fs.readFileSync(path.join(REPO_ROOT_DIR, 'scripts/audit/subagent-cost/usage-fields.mjs'), 'utf8');
     expect(src).not.toMatch(/fetch\(|node:http|node:https|child_process|anthropic|openai/i);
   });
 });

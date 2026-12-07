@@ -3,13 +3,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 // TASK-012 (SPEC §5 FR-019): audit-perf.mjs must not crash raw on
 //   1. a value-taking flag as the last argv entry (path.resolve(undefined) TypeError),
 //   2. a corrupt settings.json (JSON.parse escapes loadSettings), or
 //   3. any rejection thrown out of main() (bare top-level await, no .catch).
 
-const SCRIPT = path.resolve('scripts/perf/audit-perf.mjs');
+const SCRIPT = path.join(REPO_ROOT_DIR, 'scripts/perf/audit-perf.mjs');
 
 let tmpDir;
 beforeEach(() => {

@@ -4,9 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { copyModuleClosureSync, validateModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 it('rejects install plans that omit or misrelocate a declared runtime dependency', () => {
-  const source = path.resolve('template_project/.claude/ukit/runtime/execution-ledger.mjs');
+  const source = path.join(REPO_ROOT_DIR, 'template_project/.claude/ukit/runtime/execution-ledger.mjs');
   expect(() => validateModuleClosureSync([{ sourcePath: source, targetPath: '/consumer/runtime/execution-ledger.mjs' }]))
     .toThrow(/dependency.*missing/i);
 });
@@ -15,7 +18,7 @@ it('copies a relocated runtime entry with its transitive relative imports, not o
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-closure-'));
   try {
     const destination = path.join(root, 'runtime/execution-ledger.mjs');
-    copyModuleClosureSync(path.resolve('template_project/.claude/ukit/runtime/execution-ledger.mjs'), destination);
+    copyModuleClosureSync(path.join(REPO_ROOT_DIR, 'template_project/.claude/ukit/runtime/execution-ledger.mjs'), destination);
     expect(fs.existsSync(path.join(root, 'index/publication-intent.mjs'))).toBe(true);
     const output = execFileSync(process.execPath, ['--input-type=module', '-e', `const m=await import(${JSON.stringify(destination)}); console.log(typeof m.evaluateCompletion);`], { encoding: 'utf8' });
     expect(output.trim()).toBe('function');
@@ -52,17 +55,17 @@ it('the shipped runtime has no URL-resolved module reference that fails to exist
       }
     }
   };
-  walk(path.resolve('template_project/.claude'));
+  walk(path.join(REPO_ROOT_DIR, 'template_project/.claude'));
   expect(missing).toEqual([]);
 });
 
 it('every module/script a shipped shell hook names under .claude/ exists in the template (shell-script reference closure)', () => {
-  const dir = path.resolve('template_project/.claude/hooks');
+  const dir = path.join(REPO_ROOT_DIR, 'template_project/.claude/hooks');
   const missing = [];
   for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.sh'))) {
     const text = fs.readFileSync(path.join(dir, name), 'utf8');
     for (const ref of new Set(text.match(/\.claude\/(?:ukit|hooks)\/[A-Za-z0-9_./-]+?\.(?:mjs|cjs|sh)\b/g) || [])) {
-      if (!fs.existsSync(path.resolve('template_project', ref))) missing.push(`${name} -> ${ref}`);
+      if (!fs.existsSync(path.join(REPO_ROOT_DIR, 'template_project', ref))) missing.push(`${name} -> ${ref}`);
     }
   }
   expect(missing).toEqual([]);

@@ -3,8 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
-const script = path.resolve('scripts/audit/subagent-cost/check-doc.mjs');
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+const script = path.join(REPO_ROOT_DIR, 'scripts/audit/subagent-cost/check-doc.mjs');
 const keys = ['subShare', 'subUncachedShare', 'contextAmplification', 'duplicateContextRatio', 'avgCallsPerTask'];
 const headings = Array.from({ length: 17 }, (_, i) => `## ${i + 1}. Section ${i + 1}`).join('\n');
 const values = { subShare: 0.6, subUncachedShare: 0.7, contextAmplification: 1.2, duplicateContextRatio: 0.3, avgCallsPerTask: 2 };

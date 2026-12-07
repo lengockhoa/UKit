@@ -8,6 +8,9 @@ import { countOccurrences, resolveProjectFile } from '../../template_project/.cl
 import { recordAuditEntry } from '../../src/skill/auditSkill.js';
 import { activeFreeze } from '../../scripts/release/freeze.mjs';
 import { renderMarkdown } from '../../scripts/audit/subagent-cost/render.mjs';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 const tmps = [];
 const mk = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-r6-')); tmps.push(d); return d; };
@@ -36,7 +39,7 @@ describe('round 6 bugs', () => {
 
   it('impact-context accepts --changed=<file> equals form', () => {
     const root = mk();
-    const r = spawnSync('node', [path.resolve('template_project/.claude/ukit/index/impact-context.mjs'), '--changed=src/a.js', '--root', root], { encoding: 'utf8' });
+    const r = spawnSync('node', [path.join(REPO_ROOT_DIR, 'template_project/.claude/ukit/index/impact-context.mjs'), '--changed=src/a.js', '--root', root], { encoding: 'utf8' });
     expect(r.stderr).not.toContain('Usage:');
   });
 

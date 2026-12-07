@@ -17,6 +17,7 @@ Plain-markdown reference for the `testing-quality` Hard Rules. Applies to Vue 2/
 - No real network. `msw` (`setupServer`, `onUnhandledRequest: 'error'`): start in `beforeAll`, `resetHandlers` in `afterEach`, `close` in `afterAll`; or `vi.stubGlobal('fetch', vi.fn(...))` with `vi.unstubAllGlobals()` in `afterEach` (jest: `jest.spyOn(global, 'fetch')` + restore); axios: `axios-mock-adapter` or mock the API module.
 - Mock modules at the boundary (`vi.mock('@/api/client')`) and return complete response shapes.
 - File system: `fs.mkdtempSync(os.tmpdir())` per file, removed in `afterAll`; never write into the repo.
+- Repo paths: resolve from the test file (`path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')`), never `path.resolve('rel')` / `process.cwd()`; the release gate and CI run from other cwds. Spawned scripts and `git` calls get an explicit `cwd`.
 
 ## Time, randomness, env
 - `vi.useFakeTimers()` / `jest.useFakeTimers()` in the test, `useRealTimers()` in `afterEach`; `vi.setSystemTime(new Date('2024-01-01'))` for dates; debounce/throttle/animation via `advanceTimersByTime`.

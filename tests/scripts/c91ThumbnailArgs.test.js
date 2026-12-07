@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { cachedTestPythonSite } from '../helpers/testPythonSite.mjs';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 // TASK-C91-026 — C90-13: `thumbnail.py --cols 0` (or negative) crashed through
 // range(…, 0) ValueError inside create_grids once a real deck made it past the
@@ -15,10 +18,8 @@ import { cachedTestPythonSite } from '../helpers/testPythonSite.mjs';
 // Behavior is asserted on the tracked twin; the generated .claude/ copy is
 // checked for byte-identity when present in this checkout.
 
-const TRACKED_SCRIPT = path.resolve(
-  'template_project/.claude/skills/pptx/scripts/thumbnail.py'
-);
-const GENERATED_SCRIPT = path.resolve('.claude/skills/pptx/scripts/thumbnail.py');
+const TRACKED_SCRIPT = path.join(REPO_ROOT_DIR, 'template_project/.claude/skills/pptx/scripts/thumbnail.py');
+const GENERATED_SCRIPT = path.join(REPO_ROOT_DIR, '.claude/skills/pptx/scripts/thumbnail.py');
 
 // deck.pptx intentionally does not exist — cols validation must fire before
 // the input check, and accepted values fall through to that exit-1 path.

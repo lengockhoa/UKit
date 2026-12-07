@@ -8,6 +8,9 @@ import { redact } from '../../scripts/audit/field-telemetry.mjs';
 import { buildResult as gapBuild } from '../../scripts/audit/c100/attribution-gap.mjs';
 import { buildOutputs as treesBuild } from '../../scripts/audit/c100/trees-lifetimes.mjs';
 import { buildOutputs as implBuild } from '../../scripts/audit/c100/implementer-attribution.mjs';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 const tmps = [];
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-r9-')); tmps.push(d); return d; };
@@ -22,7 +25,7 @@ const assistant = (id, usage, extra = {}) => ({
   message: { id, model: 'm', usage, content: [{ type: 'text', text: 'x' }] }, ...extra,
 });
 
-const GUARD = path.resolve('scripts/audit/decision-coverage.mjs');
+const GUARD = path.join(REPO_ROOT_DIR, 'scripts/audit/decision-coverage.mjs');
 function guard(source) {
   const dir = tmp();
   const file = path.join(dir, 'seeded.js');
@@ -59,7 +62,7 @@ describe('round 9: field-telemetry redact', () => {
 });
 
 describe('round 9: c100 usage key presence', () => {
-  const PROV = path.resolve('scripts/audit/c100/usage-provenance.mjs');
+  const PROV = path.join(REPO_ROOT_DIR, 'scripts/audit/c100/usage-provenance.mjs');
   it('usage-provenance treats blank/boolean cache values as absent, not zero', () => {
     const dir = tmp();
     const root = path.join(dir, 'c');

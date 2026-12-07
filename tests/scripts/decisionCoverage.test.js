@@ -3,13 +3,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 // TASK-004 (SPEC §5 FR-010): the decision-coverage guard audits the fixed scan
 // set for consequential decision points; each must be covered by a
 // DECISION_REGISTRY key or a committed allowlist entry. Uncovered points exit 1.
 
-const SCRIPT = path.resolve('scripts/audit/decision-coverage.mjs');
-const ALLOWLIST = path.resolve('docs/pstack/decision-coverage-allowlist.json');
+const SCRIPT = path.join(REPO_ROOT_DIR, 'scripts/audit/decision-coverage.mjs');
+const ALLOWLIST = path.join(REPO_ROOT_DIR, 'docs/pstack/decision-coverage-allowlist.json');
 
 let tmpDir;
 beforeEach(() => {
