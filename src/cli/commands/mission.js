@@ -23,6 +23,7 @@ export function printMissionHelp(log = console.log) {
   log('  status      active mission, requirement/task/AC counts, completion');
   log('  recall <q>  search mission memory (progressive disclosure index)');
   log('  detail <id> show one requirement/task/AC/prompt/decision');
+  log('  maintain    re-chunk oversized journal/event segments (order and bytes preserved; also runs on restore)');
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
@@ -147,7 +148,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -363,6 +364,13 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!rc) { fail('recall runtime unavailable.'); return; }
       const out = sub === 'recall' ? await rc.recall(arg, { projectRoot, missionId }) : await rc.detail(arg, { projectRoot, missionId });
       log(safe(typeof out === 'string' ? out : JSON.stringify(out, null, 2)));
+      return;
+    }
+    if (sub === 'maintain') {
+      if (!missionId) { log('[UKit] mission: none active.'); return; }
+      const r = await store.withMissionLock(projectRoot, missionId, async () => store.maintainMissionLocked(projectRoot, missionId), { deadlineMs: 2000 }).catch(() => null);
+      if (!r?.ok) { fail('mission busy; try again.'); return; }
+      log(r.value.length ? `[UKit] mission: re-chunked ${r.value.map((x) => `${x.base} (${x.split} split)`).join(', ')}.` : '[UKit] mission: journals already within the segment cap.');
       return;
     }
     if (sub === 'restore') {
