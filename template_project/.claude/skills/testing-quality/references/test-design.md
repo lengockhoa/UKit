@@ -26,3 +26,7 @@ Small tests use fakes. When SQL, migrations or constraints are the behaviour, a 
 For parsers, serializers, routers, normalizers: assert invariants (round-trip, idempotency, ordering, never throws) with fast-check (JS) or Hypothesis (Python) instead of piling example cases.
 - **Pin the seed** so a failure reproduces: `fc.assert(prop, { seed: 42, numRuns: 100 })` (commit the failing seed + `path` as a regression example); Hypothesis `@settings(derandomize=True, max_examples=100)` or `@seed(...)`, keep `.hypothesis/` out of the repo.
 - Keep runs small (<=100) so the file stays inside the small time budget; keep example-based tests for named edge cases.
+
+## Staged module fixtures
+
+A fixture that copies source modules into a temp project MUST copy the whole directory (or compute the static import closure), never a hand-picked file list: a new `import` in production then breaks only the fixture, as a silent fallback (e.g. `playbookId: null`), not a clear error. If a list is unavoidable, assert each copied entry imports cleanly in the fixture setup.
