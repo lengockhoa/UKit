@@ -126,7 +126,31 @@ by another lane.
 
 ## 5. Measurement
 
-See `docs/release/evidence/uve-resource-coordinator-2026-12-07.json` and the summary below.
+Evidence: `docs/release/evidence/uve-resource-coordinator-2026-12-07.json`. 3 concurrent `test-batches.mjs run
+--workers 9` on a 40-file stratified subset (813 cases), `UKIT_UVE_SLOTS=0`, each arm started only when 1-min load < 12,
+order off/on/off/on, host shared with other agent lanes.
+
+| Arm | Total wall (3 runs) | Per-run wall | Max 1-min load | Leased workers |
+|---|---|---|---|---|
+| off #1 | 41.3 s | 41.2 / 41.3 / 41.1 s | 31.5 | 9 / 9 / 9 (27 total) |
+| on #1 | 85.3 s | 85.1 / 85.3 / 51.9 s | 36.5 | 1 / 1 / 4 |
+| off #2 | 37.5 s | 37.5 / 37.4 / 37.3 s | 24.9 | 9 / 9 / 9 |
+| on #2 | 62.2 s | 62.2 / 62.1 / 33.1 s | 15.2 | 1 / 1 / 4 |
+
+Verdicts identical in all 12 runs (812 passed, 1 pre-existing failure in `blockDangerousModule.test.js`, 1 skipped).
+
+**Result: no gain - the coordinator as built is 1.7-2.1x slower on this workload.** Causes, in order:
+1. Static first-come grant: the first run takes the whole budget (4) and keeps it; the other two get 1 worker for their
+   whole run and do not grow when the first one finishes (it finished at 33-52 s, they ran to 62-85 s).
+2. Budget = P-cores (4) is too conservative for a spawn/IO-bound suite: most test time is waiting on child processes,
+   so 27 uncoordinated workers on 10 cores still finished sooner. Oversubscription hurt in the reference case at load 73,
+   not at the load 25-36 produced here.
+3. With 1 worker `test-batches` plans 9 fresh-process batches instead of 1-2, paying start-up per batch.
+
+The flag stays default-off. Before it can be recommended: (a) re-lease per batch so freed slots are redistributed
+(needs a hook in the batch loop, which the pworker lane also edits); (b) budget by measured CPU share of the suite
+(user+sys / wall from batch reports) instead of fixed P-cores, e.g. logical cores x observed CPU utilisation; (c) only
+throttle when the load signal shows real oversubscription. The profile, lease and reclaim mechanics are reusable for all three.
 
 ## 6. Limits
 
