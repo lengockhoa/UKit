@@ -50,6 +50,8 @@ const hookIn = (root, prompt) => new Promise((resolve, reject) => {
   child.stderr.on('data', (d) => { err += d; });
   child.on('error', reject);
   child.on('close', (code) => (code === 0 ? resolve(stateOf(root)) : reject(new Error(`hook exit ${code}: ${err}`))));
+  // The hook may exit before reading stdin (EPIPE); exit code + stdout are still asserted, as with execFileSync.
+  child.stdin.on('error', () => {});
   child.stdin.end(JSON.stringify({ session_id: SID, prompt }));
 });
 

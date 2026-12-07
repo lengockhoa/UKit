@@ -36,6 +36,8 @@ function hook(root, name, payload) {
       if (error) return reject(error);
       resolve(stdout.trim() ? stdout : '{}');
     });
+    // The hook may exit before reading stdin (EPIPE); exit code + stdout are still asserted, as with execFileSync.
+    child.stdin.on('error', () => {});
     child.stdin.end(JSON.stringify(payload));
   });
 }

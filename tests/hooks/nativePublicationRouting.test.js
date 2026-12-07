@@ -35,6 +35,8 @@ function hook(name, payload) {
       // (route publication incomplete), which is correct product behaviour but not what these fixtures assert.
       cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000' }, timeout: 20000, encoding: 'utf8',
     }, (error, stdout, stderr) => (error ? reject(error) : resolve({ status: 0, stdout, stderr })));
+    // The hook may exit before reading stdin (EPIPE); exit code + stdout are still asserted, as with execFileSync.
+    child.stdin.on('error', () => {});
     child.stdin.end(JSON.stringify(payload));
   });
 }

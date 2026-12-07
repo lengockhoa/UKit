@@ -39,6 +39,8 @@ function ctx() {
     const child = execFile('bash', [path.join(root, '.claude/hooks', hook)], {
       cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, HOME: home, USERPROFILE: home, ...env }, encoding: 'utf8', timeout: 60000,
     }, (error, stdout, stderr) => resolve({ error: error && error.killed ? error : undefined, status: error ? (error.code ?? 1) : 0, stdout, stderr }));
+    // The hook may exit before reading stdin (EPIPE); exit code + stdout are still asserted, as with execFileSync.
+    child.stdin.on('error', () => {});
     child.stdin.end(JSON.stringify(input));
   });
   const sidecarPath = () => path.join(root, '.ukit/storage/cache/route-state', `${SID}.json`);
