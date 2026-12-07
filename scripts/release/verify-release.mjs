@@ -111,7 +111,7 @@ async function executeStep(index, signal) {
   const step = steps[index];
   if (candidateDrifted()) return false; // never start a phase on changed bytes; running siblings still get recorded
   const logFile = path.join(runDirectory, `phase-${index}.log`);
-  const env = { ...step.env, UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
+  const env = { ...step.env, UKIT_RELEASE_VERIFY: '1', UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
   const candidateBefore = candidateFingerprint(rootDir);
   const startedAt = new Date().toISOString();
   running.add(index); livePhase(); persistRun();

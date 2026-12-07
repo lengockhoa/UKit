@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { reconcileReceipt, fileResultsOf, fileOk, selectExecution, writeGate, readGate, gatePath, buildPlan as buildPlanRaw, rulesHash, integrityOf, renderPlan, explainFile } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { writeShadow, goodResults } from '../../helpers/uveGateLedger.mjs';
+import { evaluateGate } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { makeProject, universeOf, BASIC, withNative } from '../../helpers/uveFixture.mjs';
 const buildPlan = withNative(buildPlanRaw);
 
@@ -59,9 +61,9 @@ describe('selection gate (default conservative)', () => {
     expect(s.execute).toHaveLength(4); expect(s.wouldSkip).toHaveLength(3); expect(s.skipped).toHaveLength(0);
     expect(renderPlan(plan, s)).toMatch(/Gate closed: running the full set; would have skipped 3/);
   });
-  it('gate with zero missed faults opens: only required run', () => {
+  it('gate with zero missed faults opens: only required run', async () => {
     const { p, plan } = planWith();
-    writeGate(p.root, { seeded: 8, missed: 0 });
+    writeShadow(p.root, goodResults()); await evaluateGate(p.root, { nativeProbe: async () => true });
     const g = readGate(p.root); expect(g.open).toBe(true);
     const s = selectExecution(plan, g);
     expect(s.execute).toEqual(['tests/c.test.js']); expect(s.skipped).toHaveLength(3);
@@ -79,15 +81,16 @@ describe('selection gate (default conservative)', () => {
     const j = JSON.parse(fs.readFileSync(gatePath(p.root), 'utf8')); j.missed = 0; fs.writeFileSync(gatePath(p.root), JSON.stringify(j));
     expect(readGate(p.root)).toMatchObject({ open: false });
   });
-  it('gate recorded against different selection rules stays closed', () => {
-    const p = mk(); const j = writeGate(p.root, { seeded: 8, missed: 0 });
+  it('gate recorded against different selection rules stays closed', async () => {
+    const p = mk(); writeShadow(p.root, goodResults()); const j = (await evaluateGate(p.root, { nativeProbe: async () => true })).record;
     const f = { ...j, rulesHash: 'old' }; delete f.integrity; f.integrity = integrityOf(f);
     fs.writeFileSync(gatePath(p.root), JSON.stringify(f));
     expect(readGate(p.root).reason).toMatch(/different selection rules/);
     expect(rulesHash()).toMatch(/^[0-9a-f]{64}$/);
   });
-  it('a forced-all plan skips nothing even with an open gate', () => {
-    const p = mk(); writeGate(p.root, { seeded: 8, missed: 0 });
+  it('a forced-all plan skips nothing even with an open gate', async () => {
+    const p = mk(); writeShadow(p.root, goodResults()); await evaluateGate(p.root, { nativeProbe: async () => true });
+    expect(readGate(p.root).open).toBe(true);
     const plan = buildPlan({ root: p.root, universe: universeOf(p.root), changed: ['package.json'], index: p.index(), lastEnv: null });
     expect(selectExecution(plan, readGate(p.root)).execute).toHaveLength(4);
   });
