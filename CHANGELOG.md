@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 5.0.14 - 2026-12-07
+
+- Bare `/sol-review` now works in Claude Code: install writes `.claude/commands/sol-review.md` (same template as `/ukit:sol-review`); typing `/sol-review` previously gave "Unknown command" (V5-01).
+- Playbook selection: tiny-fix lane gets no playbook; a concrete change order nobody claims falls back to the lane's playbook (local-fix → bug-fix, local-build create → small-feature, shared-edit → feature-implementation, map-impact → migration/investigation); wider investigation/forensics triggers; questions and pre-release checks never route to `release`. Owner-reviewed held-out corpus: playbook 46.7% → 83.3%, lane 91.7% unchanged (V5-03/V5-14).
+- Held-out route labels reviewed by the owner (49 confirmed, 11 corrected) (V5-03/V5-14).
+- omp: background bash jobs end from the observed `async-result` completion notice (`message_end`, `details.jobs[]`) (V5-08).
+- Decision registry: every advisory-only key carries an `advisoryReason`; the registry validator rejects one without it (V5-03).
+- Native prebuilds rebuilt for all 8 targets from current source with a local Rust toolchain (fmt/clippy clean, `cargo test` 18/18; macOS + Linux binaries handshake-verified; Windows built, not executed) (V5-16).
+- Test hardening: router latency retry is counted and bounded.
+
 ## 5.0.13 - 2026-12-07
 
 - `/ukit:sol-review`: a bare `@word` (scoped package, decorator, handle) that is not a project file stays goal text; only an explicit `--master` path blocks when unreadable. Bash commit-credit scope uses the payload `cwd` binding too (omp); in-root `..name` files are no longer refused (V5-01, V5-15).
