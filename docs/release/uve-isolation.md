@@ -54,3 +54,32 @@ reuse is NOT wired into `runSuite` execution; only the decision and diagnostics 
 - Bazel persistent workers: reuse a process only for hermetic actions, with a protocol, cancellation and recycle limits.
 - cargo-nextest: process-per-test gives the strongest isolation and clean timeouts; cost is startup.
 - Pants `batch_compatibility_tag`: batch only actions that are declared compatible; unknown means not batched together.
+
+## Persistent reuse + fixture affinity in the batch runner (requirements 779-780, 787)
+Code: `test-batches.mjs` (`fileAffinity`, `buildAffinity`, `planBatches({affinity, persistent})`, `runWithReuseGate`),
+vitest adapter `reuseArgs`. Flags (CLI or `.ukit/storage/test-batches.json`): `--fixture-affinity` / `fixtureAffinity`,
+`--persistent-workers` / `persistentWorkers`; both default **off**. Pytest/jest/cargo have no `reuseArgs`: always fresh.
+- Affinity: files are grouped by nearest config scope + the set of shared helper/fixture/setup modules they import
+  (static scan); sorted by (risky, key, file) so the plan is deterministic and the union equals the input
+  (`verifyPlan` still enforced). Files touching global state (chdir, env writes, stubGlobal, resetModules, vi.mock,
+  process.on, listen) are solo batches when persistent reuse is on.
+- Persistent: only non-solo whole-file batches run with `--pool=forks singleFork isolate=false`. `runWithReuseGate`
+  accepts the reused result only if clean; otherwise the batch re-runs in a fresh process (authoritative). If the fresh
+  run is cleaner the worker is marked dirty and every later batch runs fresh (contamination recycle, 787);
+  `shouldRecycle` also retires it at 50 actions / 1024 MB. Recorded in `summary.persistentWorkers`.
+- Tests: `tests/index/testBatchesAffinity.test.js` (9 cases).
+
+Measurement, this repo's full suite (1134 files), one run per mode, sequential, raw data in
+`docs/release/evidence/uve-persistent-affinity-bench.json`:
+| mode | wall s | batches | passed/failed | new failures vs fresh | verdict |
+|---|---|---|---|---|---|
+| fresh process per batch | 3422 | 116 | 16653 / 67 | - | FAIL (67 pre-existing) |
+| fixture affinity | 3215 (-6%) | 136 | 16656 / 64 | 0 | FAIL (same pre-existing set, 3 fewer) |
+| affinity + persistent | 2509 (-27%) | 242 | 16574 / 59 | 0 | INCOMPLETE (batch 14: no JSON report) |
+
+Decision: both stay **off**. Persistent was faster but INCOMPLETE and only 5 batches were actually reused (recycle
+limit 50 actions), so the gain is confounded with the smaller batches and cache warmth; affinity's 6% is within the
++-10% noise of an unreplicated run and the failure set moved by 3, so the baseline itself is nondeterministic.
+Limitations: single run per mode, no warm-up pass; the 67 baseline failures were not investigated; batch 14's missing
+report was not root-caused; affinity is a static import scan (dynamic imports and non-relative helpers are not seen);
+the Windows/Codex/omp paths use the same Node runner (no engine-specific code) but were not run separately.
