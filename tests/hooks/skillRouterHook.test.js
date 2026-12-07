@@ -2415,10 +2415,18 @@ export async function resolveContext({ targetFile, taskType }) {
         // and print no Route line. This test measures the on/off latency delta, not deadline behaviour, so both
         // arms get the same generous deadline (symmetric, so the delta is unaffected).
         const deadline = { UKIT_HOOK_DEADLINE_MS: '20000' };
-        const output = arm === 'on'
+        const runArm = () => (arm === 'on'
           ? runHookSync({ cwd: tmpDir, input: { prompt }, env: { ...deadline, UKIT_DECISION_CLI_PATH: fakeCli } })
-          : runHookSync({ cwd: offDir, input: { prompt }, env: deadline });
-        const elapsed = Date.now() - started;
+          : runHookSync({ cwd: offDir, input: { prompt }, env: deadline }));
+        let output = runArm();
+        let elapsed = Date.now() - started;
+        // Under full-suite load a run has been observed to print nothing (5.0.13 verify, batch 2; 3/3 green in
+        // isolation). An empty run commits no route state, so one bounded retry re-measures the same arm cleanly.
+        if (!output.includes('[ukit-skill-router] Route:')) {
+          const retryStart = Date.now();
+          output = runArm();
+          elapsed = Date.now() - retryStart;
+        }
         // A debounced / early-exit run prints no Route and must never be a sample.
         expect(output).toContain('[ukit-skill-router] Route:');
         routeRuns += 1;
