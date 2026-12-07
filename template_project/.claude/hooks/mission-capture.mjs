@@ -16,7 +16,7 @@ export async function runHook(ctx = {}) {
     if (ctx.payload?.tool_name === 'Bash') {
       const p = ctx.payload;
       const a = [p.tool_response, p.tool_output, p.tool_result].some((r) => (r?.async || r?.details?.async)?.jobId); // omp background shape
-      if (!(['PostToolUse', 'PostToolUseFailure'].includes(p.hook_event_name) && (p.tool_input?.run_in_background === true || a))) return NONE;
+      if (!(['PostToolUse', 'PostToolUseFailure'].includes(p.hook_event_name) && (p.tool_input?.run_in_background === true || p.tool_input?.async === true || a))) return NONE;
     }
     const projectRoot = ctx.projectRoot || process.cwd();
     const payload = ctx.payload && typeof ctx.payload === 'object' ? ctx.payload : {};
