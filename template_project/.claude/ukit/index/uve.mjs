@@ -16,7 +16,7 @@ import { nativeImpact } from './lib/native.mjs';
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
-const CODE_EXT = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.mts', '.cts']);
+const CODE_EXT = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.mts', '.cts', '.py', '.rs']);
 const RESOLVE_EXT = ['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.json'];
 // Env NAMES (never values) that may influence a test result; only allow-listed names that are set enter the key.
 export const ENV_ALLOWLIST = Object.freeze(['CI', 'NODE_ENV', 'NODE_OPTIONS', 'TZ', 'LANG', 'LC_ALL', 'UKIT_BLOCK_BREAKER']);
@@ -136,7 +136,8 @@ export const GENERATED_PATHS = Object.freeze([/^docs\/memory\/topics\//, /^\.cac
 export const isGeneratedPath = (f) => GENERATED_PATHS.some((re) => re.test(toPosix(f)));
 const DYN_RE = /\bimport\s*\(\s*(?!(['"])[^'"`$]*\1\s*\))/;
 const REQ_RE = /(?<![.\w$])require\s*\(\s*(?!(['"])[^'"`$]*\1\s*\))/;
-export const hasNonLiteralLoad = (text) => DYN_RE.test(text) || REQ_RE.test(text);
+const PY_DYN_RE = /\b__import__\s*\(|\bimportlib\.import_module\s*\(/;
+export const hasNonLiteralLoad = (text) => DYN_RE.test(text) || REQ_RE.test(text) || PY_DYN_RE.test(text);
 
 export function envFingerprint() {
   return { node: process.version.split('.')[0], modules: process.versions.modules, platform: process.platform, arch: process.arch };
