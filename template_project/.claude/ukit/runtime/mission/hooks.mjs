@@ -89,6 +89,28 @@ async function stopStep({ projectRoot, missionId, sessionKey }) {
   return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list}.` : ''}`, 900);
 }
 
+// V5-01: master file reference (--master <path> | @path) -> text. Confined to the project root (realpath), regular file, <= 4 MB.
+export const MASTER_FILE_MAX = 4 * 1024 * 1024;
+export function parseMasterRef(args) {
+  const a = String(args ?? '');
+  const m = /(?:^|\s)--master(?:=|\s+)("[^"]+"|'[^']+'|\S+)/.exec(a) || /(?:^|\s)@("[^"]+"|'[^']+'|[^\s"']+)/.exec(a);
+  if (!m) return null;
+  return { ref: m[1].replace(/^["']|["']$/g, ''), rest: (a.slice(0, m.index) + ' ' + a.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim() };
+}
+export function readMasterFile(projectRoot, ref) {
+  try {
+    const root = fs.realpathSync(projectRoot);
+    const real = fs.realpathSync(path.resolve(root, String(ref)));
+    const rel = path.relative(root, real);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return { ok: false, reason: 'outside-project-root' };
+    const st = fs.statSync(real);
+    if (!st.isFile()) return { ok: false, reason: 'not-a-file' };
+    if (st.size > MASTER_FILE_MAX) return { ok: false, reason: 'too-large' };
+    const text = fs.readFileSync(real, 'utf8').trim();
+    return text ? { ok: true, text, rel } : { ok: false, reason: 'empty' };
+  } catch (e) { return { ok: false, reason: e.code || 'unreadable' }; }
+}
+
 export async function captureStep({ projectRoot, payload, config } = {}) {
   try {
     if (!missionEnabled(config ?? readConfig(projectRoot))) return '';

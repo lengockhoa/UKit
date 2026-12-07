@@ -57,6 +57,26 @@ function pathsOverlap(a, b) {
   return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
 }
 
+// Reworded requirement: best sentence by normalized token overlap (>= 0.6 of the requirement's tokens). Marked kind:'approx'.
+const APPROX_MIN_OVERLAP = 0.6;
+const tokensOf = (t) => new Set(String(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3));
+export function approxSpan(text, reqText, from = 0) {
+  if (typeof text !== 'string' || typeof reqText !== 'string' || !reqText) return undefined;
+  const want = tokensOf(reqText);
+  if (want.size < 3) return undefined;
+  let best; let bestScore = 0;
+  const re = /[^.!?\n]+[.!?]*/g; let m;
+  re.lastIndex = Math.max(0, from);
+  while ((m = re.exec(text))) {
+    const seg = m[0]; if (!seg.trim()) continue;
+    const have = tokensOf(seg); let hit = 0;
+    for (const w of want) if (have.has(w)) hit += 1;
+    const score = hit / want.size;
+    if (score > bestScore) { bestScore = score; best = { start: m.index, end: m.index + seg.length }; }
+  }
+  return best && bestScore >= APPROX_MIN_OVERLAP ? { ...best, kind: 'approx' } : undefined;
+}
+
 export function createGraph(snap) {
   const s = {
     v: 1, rev: 0, lastSeq: 0, counters: { R: 0, T: 0, AC: 0, W: 0, ev: 0 },
@@ -144,7 +164,7 @@ export function createGraph(snap) {
         const req = { id, promptId, text: String(text), kind, status: 'active', ws: workstream, priority, revisions: [{ promptId, text: String(text) }] };
         if (parent) req.parent = parent;
         if (scope) req.scope = scope;
-        if (span && Number.isInteger(span.start) && Number.isInteger(span.end)) req.span = { promptId, start: span.start, end: span.end };
+        if (span && Number.isInteger(span.start) && Number.isInteger(span.end)) { req.span = { promptId, start: span.start, end: span.end }; if (span.kind === 'approx') req.span.kind = 'approx'; }
         if (priority === 'normal') delete req.priority;
         emit('req.add', { req });
         return s.reqs[id];
@@ -306,8 +326,8 @@ export function createGraph(snap) {
         for (const c of cands) {
           // Source span (char offsets into the stored prompt text) when the sentence is found verbatim after the previous one.
           const at = typeof c.text === 'string' && c.text ? prompt.text.indexOf(c.text, cursor) : -1;
-          const span = at >= 0 ? { start: at, end: at + c.text.length } : undefined;
-          if (span) cursor = span.end;
+          const span = at >= 0 ? { start: at, end: at + c.text.length } : approxSpan(prompt.text, c.text, cursor);
+          if (span && !span.kind) cursor = span.end;
           const kind = type === 'defect' && c.kind === 'feature' ? 'defect' : c.kind;
           const parent = target && ['extends', 'refines', 'defect'].includes(type) ? target.id : undefined;
           const req = g.addRequirement({ promptId: pid, text: c.text, kind, priority: c.priority, workstream: ws, parent, span });
