@@ -62,7 +62,9 @@ describe('advisor failure reporting', () => {
       return child;
     };
     const r = await adv.runAdvise({ projectRoot: root, sessionId: 'sess-r14', stage: 'implementation', question: 'q', spawn, env: {} });
-    expect(r.status).toBe('failed');
+    // V5-07: a classified quota failure is reported as unavailable (never approval), reason line kept.
+    expect(r.status).toBe('unavailable');
+    expect(r.unavailableReason).toBe('quota');
     expect(r.reason).toContain('quota exceeded');
   });
 });
