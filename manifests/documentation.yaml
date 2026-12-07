@@ -1328,6 +1328,78 @@ entries:
     archive_policy: never
     notes: UKit v4 acceptance matrix (requirement -> implementation, consumer, tests, evidence, status COMPLETE/PARTIAL/UNKNOWN/BLOCKED/NOT_STARTED); maintainer-only, not shipped to user projects
 
+  - id: docs-design-uve-kernel-decisions
+    path: docs/design/UVE-KERNEL-DECISIONS.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/UVE-KERNEL-DECISIONS.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE kernel measured decisions (protocol v2, impact op, Salsa vs explicit graph, checkpoints); maintainer-only, not shipped to user projects
+
+  - id: docs-release-release-worktree
+    path: docs/release/release-worktree.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/release-worktree.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: How to prepare an isolated release-verifiable worktree (prepare-release-worktree.mjs); maintainer-only, not shipped to user projects
+
+  - id: docs-release-uve-coordinator
+    path: docs/release/uve-coordinator.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/uve-coordinator.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE local resource coordinator design + measurements (leases, fairness, memory budget); maintainer-only, not shipped to user projects
+
+  - id: docs-release-uve-isolation
+    path: docs/release/uve-isolation.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/uve-isolation.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE worker protocol, adapter manifest and isolation benchmark (fresh vs reuse); maintainer-only, not shipped to user projects
+
+  - id: docs-release-uve-scale
+    path: docs/release/uve-scale.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/uve-scale.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE ranker evaluation and 1k-100k scale benchmark; maintainer-only, not shipped to user projects
+
+  - id: docs-release-uve-semantic
+    path: docs/release/uve-semantic.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/uve-semantic.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE semantic (LLM) add-only suggestion lane: governance + offline eval; maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-acceptance-matrix
     path: docs/release/v5-acceptance-matrix.md
     class: canonical

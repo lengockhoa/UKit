@@ -23,11 +23,11 @@ describe('ExecutionPlan native capability', () => {
     expect(native.describeNativeCapability()).toMatchObject({ backend: 'js-fallback', reason: 'not-installed', ops: [] });
   });
 
-  it('declares native with all four ops when the backend resolves', () => {
+  it('declares native with all ops (incl. impact) when the backend resolves', () => {
     process.env.UKIT_NATIVE_BIN = process.execPath; // existing file: resolves without spawning
     native.resetNativeBackendCache();
     const plan = buildExecutionPlan({ executionMode: 'local-fix', promptText: 'fix the typo' });
-    expect(plan.native).toEqual({ backend: 'native', reason: 'override', ops: ['discover', 'hash', 'grep', 'strip'], handshake: false });
+    expect(plan.native).toEqual({ backend: 'native', reason: 'override', ops: ['discover', 'hash', 'grep', 'strip', 'impact'], handshake: false });
   });
 
   it('is cached per process: same resolution, no new probing', () => {
