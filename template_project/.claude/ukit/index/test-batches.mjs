@@ -19,9 +19,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN } from './test-batches-adapters.mjs';
+import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, adapterManifest } from './test-batches-adapters.mjs';
 
-export { ADAPTERS };
+export { ADAPTERS, adapterManifest };
 export const DEFAULTS = Object.freeze({
   batchFiles: 10,
   heavyMb: 1024,
@@ -477,6 +477,23 @@ export async function waitForMemory({ criticalFreeMb, maxWaitMs, pollMs, probe =
   }
 }
 
+
+// ---------------------------------------------------------------- isolation policy (UVE)
+// ONE automatic policy, decided per adapter from its capability manifest (docs/release/uve-isolation.md):
+// every batch runs in a fresh process unless the adapter explicitly declares reuseSafe AND measured evidence
+// (docs/release/evidence/uve-isolation-bench.json, passed in by the caller) shows reuse is faster with no
+// order dependence. Unknown adapters and missing evidence mean fresh process. `reasons` explains the choice.
+export function isolationPolicy(framework, { evidence = null } = {}) {
+  const m = adapterManifest(framework);
+  const reasons = [];
+  if (!m) return { mode: 'fresh-process-batch', reasons: [`no capability manifest for ${framework}: unknown isolation, fresh process`] };
+  if (m.isolation.reuseSafe !== true) reasons.push(`manifest reuseSafe=false (${m.isolation.reason})`);
+  const ev = evidence?.decision;
+  if (!ev || ev.persistentReuse !== true) reasons.push(ev ? `bench evidence rejects reuse: ${ev.reason ?? 'not faster or order-dependent'}` : 'no bench evidence for reuse');
+  const reuse = reasons.length === 0;
+  return { mode: reuse ? 'persistent-reuse' : 'fresh-process-batch', reasons: reuse ? ['manifest reuseSafe and bench evidence agree'] : reasons };
+}
+
 // ---------------------------------------------------------------- batch execution
 
 function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap }) {
@@ -681,7 +698,8 @@ async function runSuiteInner(ctx, framework, deps = {}) {
     return { runId: ctx.runId, framework, frameworkVersion: planned.version ?? null, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
   }
   const { inventory, batches } = planned;
-  fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.selectors ? { selectors: b.selectors, split: b.split } : {}), ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
+  const policy = isolationPolicy(framework);
+  fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, isolationPolicy: policy, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.selectors ? { selectors: b.selectors, split: b.split } : {}), ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
   const guard = ctx.guard.length ? createGuard(ctx.root, ctx.guard) : null;
   const batchResults = [];
   let deferred = null;
@@ -694,6 +712,7 @@ async function runSuiteInner(ctx, framework, deps = {}) {
   }
   const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers });
   summary.oversized = planned.oversized;
+  summary.isolationPolicy = policy;
   if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
   summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
@@ -707,7 +726,7 @@ export function planOnly(ctx, framework) {
   if (planned.error) return { framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
   const { inventory, batches } = planned;
   return {
-    framework, frameworkVersion: planned.version, files: inventory.files.length, tests: inventory.ids?.length ?? null,
+    framework, isolationPolicy: isolationPolicy(framework), frameworkVersion: planned.version, files: inventory.files.length, tests: inventory.ids?.length ?? null,
     duplicateIds: inventory.duplicates, oversized: planned.oversized, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, categories: b.categories, solo: b.solo, ...(b.split ? { split: b.split } : {}) })),
     verdict: 'PLANNED', exitCode: EXIT.PASS,
   };
