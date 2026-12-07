@@ -43,6 +43,31 @@ Caveats: only 3 of 6 mutations were caught by any test, so recall rests on 6 fai
 `plan --changed` for a 1-line `src/index/sensitivePath.js` edit: 0.55-0.66 s, 435 required / 602 unaffected of 1037. `test-batches plan` (collection only): 57 s.
 A full-suite run time was not measured.
 
+## Recovery bench (`scripts/bench/uve-recovery.mjs`, raw: `uve-evidence/recovery-2026-12-07.json`)
+Darwin arm64, 10 cores, Node 22.22.1, 5000 files (~2 KB each), 6 writers, one run per scenario, so indicative only. Wall = recovery process
+spawn to exit. RSS: JS = recovery process; native = peak of the `ukit-native` child (via `/usr/bin/time`).
+
+| scenario | JS twin | native |
+|---|---|---|
+| (a) SIGKILL 6 writer process groups mid-update, then recover | 197 ms, 78.7 MB, consistent, warm (not cold) | 138 ms, 21 MB, consistent, warm |
+| (b) delete whole `cache/` then rebuild | 199 ms (warm read 190 ms), generation back to 1 | 133 ms (warm 129 ms), generation 1 |
+| (c) corrupt checkpoint: truncated / garbage pointer, segment bit flip, segment deleted | all 4 detected (`checkpoint-corrupt`, `segment-digest-mismatch`, `segment-missing`), full rebuild 189-234 ms | all 4 detected, 120-152 ms, 18-19 MB |
+| (d) 6 recoverers + 6 mutating writers racing from a corrupt pointer | 1426 ms wall, 6 superseded / 0 committed, generation 3, consistent | 1217 ms, 5 superseded / 1 committed, generation 4, consistent |
+
+"Consistent" = `checkState`: pointer parses, generation >= 1, segment digest matches, every entry hash equals the file on disk (in (d): one of the values a
+writer could have written), no pass/fail fields in the segment, no stray lock/tmp. Cold rebuild is not slower than a warm read (see kernel decision doc).
+Recovery never produced a `provenUnaffected` entry or test results (`evidence = {testResults:null, source:'graph-state-only'}`) in any run.
+
+Observed in (a): a SIGKILLed owner can leave `checkpoint-<id>.lock` (and a `.tmp`). In the 5000-file run the kill left none; in a separate 300-file native
+run (`recovery-stale-lock-native-2026-12-07.json`) it left a lock and recovery waited 10.35 s (7 attempts) until the 10 s stale-lock timeout broke it.
+That is the worst-case time to recover after a kill; the leftover is timing-dependent, and an orphan `.tmp` is not cleaned by recovery (harmless, unreferenced).
+`recovery-small-2026-12-07.json` is the 300-file run (30 ms both engines).
+
+**What "full system restart" is here: simulated.** SIGKILL of every writer process group (no flush/atexit) followed by a brand-new recovery process.
+The OS file cache was NOT dropped on this host (`sudo -n purge` needs a password; recorded as `fsCache.dropped=false`), so recovery numbers are warm-page-cache.
+Not simulated: reboot, power loss / lost un-fsynced writes, disk errors, other OSes (Windows/Linux unverified). Single machine, single run.
+Regression tests: `tests/native/impactRecovery.test.js` (14 cases: corruption kinds, cache deletion, dead-owner lock, no pass/fail evidence, racing/killed writers; both engines).
+
 ## Open gaps
 No gate written; larger seeded set needed. Index must be refreshed after each edit or everything is `required` (by design). Python/cargo adapters use the
 file universe but the import graph is JS/TS only, so non-JS projects fall to all-required. Plain `run` records receipts only, not a UVE plan.
