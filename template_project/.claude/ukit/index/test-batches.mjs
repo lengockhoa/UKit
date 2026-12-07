@@ -1133,15 +1133,23 @@ export function gitTestFileStatus(root, { since = null } = {}) {
 export function auditProject(ctx, framework, { changedOnly = false, discover = true, since = null } = {}) {
   let files = [];
   let caseCounts = new Map();
+  const git = gitTestFileStatus(ctx.root, { since });
+  if (git.baseError) return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: git.baseError };
   if (framework && discover) {
-    const d = ADAPTERS[framework].discover(ctx);
-    if (d.ok) { const inv = buildInventory(d); files = inv.files; caseCounts = inv.caseCounts; }
-    else return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: d.error };
+    // --changed on vitest: only changed files are audited, so collect (import) only those instead of every
+    // test file in the repo (the dominant cost of the release audit phase). Same verdict: the result is
+    // filtered to the changed set below either way.
+    const changedSet = [...new Set([...git.newFiles, ...git.modified])];
+    const narrow = changedOnly && framework === 'vitest';
+    if (!(narrow && changedSet.length === 0)) {
+      const dctx = narrow ? { ...ctx, extra: [...(ctx.extra ?? []), ...changedSet] } : ctx;
+      const d = ADAPTERS[framework].discover(dctx);
+      if (d.ok) { const inv = buildInventory(d); files = inv.files; caseCounts = inv.caseCounts; }
+      else return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: d.error };
+    }
   }
   // Fixtures live in conftest.py / setup files that collect zero tests — scan the tree for them too.
   files = [...new Set([...files, ...scanTestFiles(ctx.root)])].sort();
-  const git = gitTestFileStatus(ctx.root, { since });
-  if (git.baseError) return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: git.baseError };
   if (changedOnly) files = files.filter((f) => git.newFiles.has(f) || git.modified.has(f));
   const budgets = resolveBudgets(ctx.config);
   const exceptions = ctx.config.exceptions ?? {};

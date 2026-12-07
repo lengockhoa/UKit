@@ -25,9 +25,13 @@ const PRIORITY_PREFIXES = [
   'Handoff isolated lane', 'Core test suite', 'Artifact smoke', 'Local package dry-run',
 ];
 
+// Cheap phases that heavy phases do NOT wait for (read-only git/AST work, ~60 s before the 5.1.5 narrowing):
+// they still run, still gate PASS and still fail the verify; only the start dependency is dropped.
+const OFF_CRITICAL_PATH_PREFIXES = ['Test design audit'];
+
 export function buildEdges(steps) {
-  const cheap = steps.map((s, i) => (CHEAP_PREFIXES.some((p) => s.label.startsWith(p)) ? i : -1)).filter((i) => i >= 0);
-  return steps.map((_, i) => (cheap.includes(i) ? [] : cheap.slice()));
+  const cheap = steps.map((s, i) => (CHEAP_PREFIXES.some((p) => s.label.startsWith(p)) && !OFF_CRITICAL_PATH_PREFIXES.some((p) => s.label.startsWith(p)) ? i : -1)).filter((i) => i >= 0);
+  return steps.map((st, i) => (isCheap(st) ? [] : cheap.slice()));
 }
 
 export const isCheap = (step) => CHEAP_PREFIXES.some((p) => step.label.startsWith(p));
@@ -38,6 +42,19 @@ export function heavyConcurrency({ env = process.env, cap }) {
   const forced = Number(env.UKIT_VERIFY_CONCURRENCY);
   if (Number.isInteger(forced) && forced >= 1) return Math.min(forced, 16);
   return Math.min(DEFAULT_HEAVY_CAP, cap);
+}
+
+// Adaptive heavy cap (re-evaluated before each heavy start): 2 by default, 3 only when the machine is clearly idle
+// (>= 8 cores, load per core < 0.35, plenty of free RAM); stepped down to 1 under load or memory pressure.
+// Never kills a running phase - it only gates new starts. Measured: 4 concurrent heavy suites oversubscribe.
+export function adaptiveHeavyCap({ env = process.env, cap, cpus = os.cpus().length, freeMemMb = null, loadavg1 = os.loadavg()[0] } = {}) {
+  const forced = Number(env.UKIT_VERIFY_CONCURRENCY);
+  if (Number.isInteger(forced) && forced >= 1) return Math.min(forced, 16);
+  const perCore = cpus > 0 ? loadavg1 / cpus : 0;
+  let n = DEFAULT_HEAVY_CAP;
+  if (cpus >= 8 && perCore < 0.35 && (freeMemMb == null || freeMemMb >= 6000)) n = 3;
+  if (perCore > 0.9 || (freeMemMb != null && freeMemMb < 2500)) n = 1;
+  return Math.max(1, Math.min(n, cap));
 }
 
 export function priorityOf(step) {
@@ -79,7 +96,7 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap =
         for (const i of ready) {
           const heavy = !isCheap(steps[i]);
           if (running >= cap) break;
-          if (heavy && runningHeavy >= heavyCap) continue;
+          if (heavy && runningHeavy >= (typeof heavyCap === 'function' ? heavyCap() : heavyCap)) continue;
           if (running > 0 && !canStart()) { setTimeout(pump, pollMs).unref?.(); break; }
           state[i] = 'running'; running += 1; if (heavy) runningHeavy += 1; order.push(i);
           Promise.resolve().then(() => execute(i, controller.signal)).catch(() => false).then((ok) => {
