@@ -2,7 +2,7 @@
 
 All notable changes to UKit are documented here.
 
-## Unreleased
+## 5.1.0 - 2026-12-07
 
 - Mission journals: `rechunkOversizedSegments` splits pre-cap oversized segments (events/journal/graph-archive) on line boundaries, byte-exact and order-preserving; later segments are renumbered contiguously, swap is crash-safe (fsynced temp chunks + intent marker, roll-forward on next call). Runs stat-only on `mission restore` and via new `ukit mission maintain`.
 - UVE wiring (one selection path): `buildPlan` now takes "unaffected" proof only from the native `impact` op (protocol v2, `plan.authority` = `native-impact` | `conservative-fallback`, producer version recorded); native unavailable/uncertain/JS twin -> every closure-unaffected test is `required` (reason `native-unavailable` | `uncertain`), the JS closure survives only as an advisory `jsHint`. New `planWithUve` is the single entry used by `test-batches --changed` and `verification-plan.mjs` (its separate related/impact test selection is replaced by the uve plan; output contract unchanged, `uve:<authority>` reason added). Required tests ordered by `uve-rank` (reorder only); semantic add-only lane (`uve.add-test.v1`, now registered; `uve.semantic.enabled` default false) records `semantic: skipped|unavailable|applied`; `recordEvidence` re-hashes at record time and refuses evidence for inputs edited mid-run; native checkpoint committed only after a clean PASS.
