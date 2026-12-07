@@ -103,7 +103,8 @@ describe('sol-advisor failure reason redaction', () => {
     ['Error: 401 {"api_key":"abcdef123456"}', 'abcdef123456'],
   ])('reason for %j hides the secret', async (stderr, secret) => {
     const r = await run(stderr);
-    expect(r.status).toBe('failed');
+    // V5-07: auth-shaped errors (401) report `unavailable`; others stay `failed`. Never approval either way.
+    expect(['failed', 'unavailable']).toContain(r.status);
     expect(r.reason).not.toContain(secret);
   });
 });
