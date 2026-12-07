@@ -214,8 +214,27 @@ export const evidenceDir = (root) => path.join(root, '.ukit', 'storage', 'uve', 
 const bodyOf = (rec) => { const { integrity, ...body } = rec; return body; }; // eslint-disable-line no-unused-vars
 export const integrityOf = (rec) => sha256(canonical(bodyOf(rec)));
 
+// Trust boundary: a record key becomes a file name and the store must live inside the project. A key that is not a
+// plain token (`..`, separators, absolute) or a store/state dir that is a symlink or resolves outside root is refused.
+const KEY_RE = /^[A-Za-z0-9_-]{1,128}$/;
+export function stateDirSafe(root, dir) {
+  try {
+    const rootAbs = path.resolve(root);
+    const rel = path.relative(rootAbs, path.resolve(dir));
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+    let cur = rootAbs;
+    for (const seg of rel.split(path.sep)) { // every existing component must be a real directory, never a link
+      cur = path.join(cur, seg);
+      let st; try { st = fs.lstatSync(cur); } catch { break; }
+      if (st.isSymbolicLink() || !st.isDirectory()) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+
 export function writeEvidence(root, rec) {
   const dir = evidenceDir(root);
+  if (!KEY_RE.test(String(rec?.key ?? '')) || !stateDirSafe(root, dir)) throw new Error('uve evidence: unsafe key or store location');
   fs.mkdirSync(dir, { recursive: true });
   const full = { ...rec, integrity: integrityOf(rec) };
   const target = path.join(dir, `${rec.key}.json`);
@@ -227,8 +246,10 @@ export function writeEvidence(root, rec) {
 
 // Cache identity (key match) is NOT result authority: the record must carry a receipt UVE itself wrote.
 export function readEvidence(root, key, { log = null } = {}) {
-  const file = path.join(evidenceDir(root), `${key}.json`);
   const reject = (reason) => { log?.push({ key, reason }); return { ok: false, reason }; };
+  if (!KEY_RE.test(String(key ?? ''))) return reject('unsafe-key');
+  if (!stateDirSafe(root, evidenceDir(root))) return reject('unsafe-store');
+  const file = path.join(evidenceDir(root), `${key}.json`);
   const text = readText(file);
   if (text == null) return { ok: false, reason: 'absent' };
   let rec;
@@ -247,6 +268,7 @@ export function readEvidence(root, key, { log = null } = {}) {
 
 export function pruneEvidence(root, max = DEFAULT_EVIDENCE_MAX) {
   const dir = evidenceDir(root);
+  if (!stateDirSafe(root, dir)) return 0;
   let names = [];
   try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.json')); } catch { return 0; }
   if (names.length <= max) return 0;
@@ -487,6 +509,7 @@ function orderRequired(plan, graph) {
 /** Ask the native impact op (protocol v2). Never throws; resolves a classifyImpact-compatible object. */
 export async function resolveImpact({ root, changed, index, nativeImpactImpl = nativeImpact, options = {}, persist = false }) {
   if (!index?.ok) return null;
+  if (!stateDirSafe(root, path.join(root, '.ukit', 'storage', 'uve', 'impact'))) return { ok: false, backend: null, reason: 'state-dir-unsafe' };
   try {
     const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap: index.testsMap, files: index.files.map((f) => f.filePath), persist, snapshotId: index.meta.generatedAt };
     const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
@@ -619,13 +642,16 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
     const planned = plan?.files?.[f]?.key;
     if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
     if (plan?.keysFrozen && planned === undefined && plan.files?.[f]) { invalidated.push(f); continue; }
-    writeEvidence(root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: fr.durationMs ?? null, candidate: plan?.candidate ?? null, createdAt: new Date().toISOString(),
+    try {
+      writeEvidence(root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: fr.durationMs ?? null, candidate: plan?.candidate ?? null, createdAt: new Date().toISOString(),
       receipt: { runId: summary.runId, exitCode: fr.batchExit, resultCount: fr.count, projectId: pid, partial: false } });
+    } catch { continue; } // unsafe store: record nothing, the file simply stays un-cached
     written += 1;
   }
   pruneEvidence(root, max);
   try {
     const dir = path.join(root, '.ukit', 'storage', 'uve');
+    if (!stateDirSafe(root, dir)) throw new Error('unsafe');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'env.json'), `${JSON.stringify(envFingerprint())}\n`);
   } catch { /* best effort */ }
