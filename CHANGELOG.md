@@ -18,6 +18,8 @@ All notable changes to UKit are documented here.
 
 ### Testing skill
 - `testing-quality`: strict hard rules, single budget table, resource-based sizes, improve-suite workflow, review checklist, and the portable `test-speed-audit.mjs` helper.
+- One size system: `test-batches` honors the `// @test-size small|medium|large` header (config category, then header, then path fallback); the audit no longer scans template-literal fixture text as executed code. Defects found while dogfooding are logged in `docs/plans/SKILL-DEFECTS.md`.
+- Wave-1 test conversions (no case removed, no timeout raised): skillRouterHook in-process corpus run (103 s → about 33 s serial), handoffProvenance shared template and no 10.5 s sleeps (62 s → 16 s), releaseCompletionEvidence shared git fixture (46 s → 29 s), interjectionTaskContinuity snapshot restore, installPipeline golden-install clones; oversized hook files split by behaviour to their declared size budget.
 
 ### Fixes
 - Impact lock reclaim is atomic in both engines (rename to a unique tombstone, re-verify the same dead owner, then delete; otherwise hand the lock back and retry). Regression tests simulate two reclaimers.
