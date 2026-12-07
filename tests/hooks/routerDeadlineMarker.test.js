@@ -154,7 +154,8 @@ describe.concurrent('skill-router deadline kill inside the pre-publication windo
     expect(leftovers).toEqual([]);
   });
 
-  it('a resumed main flow stays silent and leaves the route alone while the marker write is still waiting on a busy lock', async () => {
+  // it.sequential: the 2520 ms stub is tuned to the 2500 ms deadline; run it alone so concurrent CPU load cannot skew it.
+  it.sequential('a resumed main flow stays silent and leaves the route alone while the marker write is still waiting on a busy lock', async () => {
     const { root, home, run, sidecarPath, sharedPath, sidecarBytes, reachedFile, stop, hangPrefix, INDEX_CORE, parkAfterGate, parkBeforeGate, killRun, arm, rewriteCommitted } = ctx();
     await arm();
     const before = sidecarBytes();

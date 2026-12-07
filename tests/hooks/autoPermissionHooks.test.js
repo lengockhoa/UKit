@@ -18,7 +18,6 @@ const RESET_SCRIPT = path.join(PROJECT_ROOT, 'template_project', '.claude', 'uki
 
 const RUNTIME_DIR = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 let tmpDir;
-const __spawnedBoundary = new Set();
 // Bulk cases call the hook cores in-process (same functions the CLI entries run); calls marked `{ boundary: true }`
 // (<=2 per hook) still go through the real CLI process, stdio and exit code.
 async function inProcess(scriptPath, { env, input }) {
@@ -814,7 +813,7 @@ describe('auto-allow-bash hook', () => {
     try {
       await runHookSync(AUTO_ALLOW_HOOK, {
         boundary: true, // boundary: a live FOREIGN lock owner needs a real separate process
-      cwd: tmpDir,
+        cwd: tmpDir,
         env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_HOOK_DEADLINE_MS: '2000' },
         input: JSON.stringify({ tool_input: { command: 'ukitsecretcmd --token=hunter2' } }),
       });
@@ -1099,6 +1098,7 @@ describe('verification-guard hook', () => {
     );
 
     const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
+      boundary: true, // boundary: the inherited env var must reach the real hook process
       cwd: tmpDir,
       env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_VERIFICATION_GUARD_ENFORCE: '1' },
       input: JSON.stringify({ tool_input: { command: 'yarn test' } }),
@@ -1865,6 +1865,7 @@ describe('verification-guard hook', () => {
 
     const startedAt = Date.now();
     const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
+      boundary: true, // boundary: a live FOREIGN lock owner and the self-deadline need a real separate process
       cwd: tmpDir,
       env: {
         ...process.env,

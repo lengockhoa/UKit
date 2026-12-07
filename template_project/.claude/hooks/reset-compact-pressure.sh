@@ -120,9 +120,9 @@ async function readLockOwner(lockPath) {
 
 async function withLock(lockPath, fn) {
   const staleMs = 10000;
-  // Default 5s; UKIT_PRESSURE_LOCK_WAIT_MS (positive integer) shortens it for tests/operators.
+  // Default 5s; UKIT_PRESSURE_LOCK_WAIT_MS (positive integer) can only shorten it (clamped to 5000) for tests/operators.
   const envWait = Number.parseInt(process.env.UKIT_PRESSURE_LOCK_WAIT_MS ?? "", 10);
-  const maxWaitMs = Number.isInteger(envWait) && envWait > 0 ? envWait : 5000;
+  const maxWaitMs = Number.isInteger(envWait) && envWait > 0 ? Math.min(envWait, 5000) : 5000;
   const startedAt = Date.now();
   const ownerToken = `${process.pid}-${crypto.randomBytes(8).toString("hex")}`;
   // W2-D04: a read-modify-write that could not take the lock must NOT run
@@ -171,7 +171,7 @@ async function withLock(lockPath, fn) {
       } catch {}
       if (Date.now() - startedAt > maxWaitMs) {
         if (!force) {
-          throw new Error("pressure lock held past the 5s wait bound");
+          throw new Error(`pressure lock held past the ${maxWaitMs} ms wait bound`);
         }
         return fn();
       }
