@@ -13,6 +13,7 @@ import { NATIVE_TARGETS, binaryNameFor } from '../../src/native/prebuilds.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const NATIVE = path.join(ROOT, 'native');
+const BUILD_TIMEOUT_MS = 30 * 60 * 1000; // one target build (cold xwin CRT download included)
 
 export function buildPlan(target, hostPlatform = process.platform) {
   if (target.platform === 'linux') {
@@ -37,7 +38,7 @@ function main(argv) {
     const plan = buildPlan(target);
     if (!plan) { results.push({ key: target.key, ok: false, reason: 'needs a macOS host' }); continue; }
     if (dry) { results.push({ key: target.key, ok: true, command: `cargo ${plan.args.join(' ')}` }); continue; }
-    const r = spawnSync('cargo', plan.args, { cwd: NATIVE, stdio: ['ignore', 'ignore', 'inherit'] });
+    const r = spawnSync('cargo', plan.args, { cwd: NATIVE, stdio: ['ignore', 'ignore', 'inherit'], timeout: BUILD_TIMEOUT_MS });
     const name = binaryNameFor(target.platform);
     const built = path.join(NATIVE, 'target', target.triple, 'release', name);
     if (r.status !== 0 || !fs.existsSync(built)) { results.push({ key: target.key, ok: false, reason: `cargo ${plan.tool} exit ${r.status ?? r.error?.code}` }); continue; }
