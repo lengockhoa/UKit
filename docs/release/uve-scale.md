@@ -1,0 +1,54 @@
+# UVE scale benchmark (2026-12-07)
+
+Raw data: `docs/release/uve-evidence/scale-2026-12-07.json`, `docs/release/uve-evidence/rank-eval-2026-12-07.json`.
+Scripts: `scripts/bench/uve-scale.mjs`, `scripts/bench/uve-rank-eval.mjs`. All numbers below are **measured** unless marked "not measured".
+
+Machine: Mac16,10, Apple M4, 10 cores, 24 GB, Darwin 24.2.0, Node 22.22.1, vitest 2.1.9 (forks pool, default workers).
+Synthetic project: 20 cases/file, 5 module layers + 5 shared core utils, fixtures read via fs, each case does real compute. Selection = plain reverse-closure over an imports.json-shaped list. Single run per cell (no repetition), so expect noise, especially in the sub-second cells.
+
+## Execution (wall s / CPU s / peak RSS MB), `/usr/bin/time -l`
+
+| cases | files | full suite (cold) | small change | module change | shared-core change |
+|---|---|---|---|---|---|
+| 1k | 50 | 1.8 / 10.1 / 136 | 0.37 / 1.3 / 113 (2 files) | 0.92 / 4.5 / 118 (19) | 1.6 / 9.9 / 137 (50) |
+| 5k | 250 | 7.9 / 48.9 / 163 | 0.49 / 1.4 / 111 (2) | 2.5 / 12.7 / 136 (57) | 8.6 / 49.2 / 162 (249) |
+| 10k | 500 | 21.6 / 102 / 179 | 0.55 / 1.9 / 114 (4) | 2.0 / 9.5 / 139 (41) | 15.9 / 98.5 / 180 (497) |
+| 25k | 1250 | 76.5 / 259 / 227 | 0.74 / 2.2 / 128 (4) | 1.3 / 4.2 / 126 (13) | 53.9 / 259 / 237 (1247) |
+| 50k | 2500 | 238.8 / 539 / 295 | 2.6 / 3.3 / 126 (8) | 8.0 / 16.9 / 140 (66) | 222 / 534 / 304 (2499) |
+| 100k | 5000 | 307 / 983 / 479 | 1.8 / 2.0 / 142 (2) | 1.6 / 2.1 / 148 (3) | 446 / 1044 / 448 (4996) |
+
+All full runs completed (exit 0, none timed out), so no cell is "not measured". Warm-unchanged selects 0 files: zero test execution (selection cost only, see below).
+Caveat: the changed module is a randomly graph-placed file, so selected-file counts differ per size (module change at 100k selects 3 files, at 50k 66). Compare selected counts, not scenario names, across rows. Full-suite times at 50k/100k are inflated by fork-per-file/memory pressure and are not a clean linear baseline.
+
+Small-change cost: 0.37 s (1k) to 1.8 s (100k) for a 100x larger suite, i.e. sublinear (roughly flat in selected files; the growth that exists is vitest startup/transform overhead). Full-suite cost grows slightly superlinearly (1.8 s to 307 s for 100x). Shared-core change selects ~everything, so selection gives no saving there (at 100k it was slower than the cold full run, 446 s vs 307 s; single-run noise/thermal likely contributes, not investigated).
+
+## Per-run cost split: discovery vs scan vs selection (ms)
+
+| cases | `vitest list --filesOnly` (main run) | selection (reverse closure, median) | full read+sha1 scan | incremental stat-manifest scan |
+|---|---|---|---|---|
+| 1k | 154 | 0.02-0.04 | ~2.5 | ~0.5 |
+| 5k | 173 | 0.03-0.14 | ~10 | ~2 |
+| 10k | 197 | 0.04-0.17 | ~15 | ~3-4 |
+| 25k | 288 | 0.15-0.49 | ~33-50 | ~6-12 |
+| 50k | 607 | 0.27-1.7 | ~75-99 | ~12-16 |
+| 100k | 816 | 0.6-5.3 | ~150-190 | ~25-31 |
+
+Findings (R-fb7827b3):
+- Selection is negligible (single-digit ms even at 100k files-of-tests; the whole synthetic graph is small, 8k files). Do not treat it as the cost driver.
+- The per-run end-to-end overhead is dominated by discovery and change detection. A full enumerate+hash scan is **linear** in file count (2.5 ms to ~170 ms for 127 to 8152 files). `vitest list --filesOnly` also grows with size (154 to 816 ms in the main run).
+- The incremental path is implemented (`incrementalScan` in `uve-scale.mjs`): stat every file, compare mtime+size to a stored manifest, rehash only differing files. It is ~6x cheaper than full hashing but **still linear** (it must stat every file); a true sub-linear path needs a watcher/VCS diff (e.g. `git diff --name-only`), not measured here. In every scenario only the 1 edited file was rehashed.
+- The e2e numbers in the JSON (`results[].e2e`) include a separately measured `vitest list` run (~215-330 ms, noisy and not monotonic across sizes, unlike the main-run discovery column). I report both; the discovery timing is not a stable function of size at this resolution.
+- Scenario coverage: cold (first full scan; the e2e "cold" row in the JSON is a no-change pass over an existing manifest, the true cold scan cost is `coldFullScanMs`), warm unchanged, small change, module change, shared-core change, config/lockfile change (modelled as a global trigger selecting all tests, conservative rule; selection cost only, config-change *execution* not measured, equals the full suite by construction).
+
+## Rank eval (Part A), chronological, 36 evaluated fix commits (of 74 fix-subject commits in last 300)
+
+| strategy | mean first-relevant percentile | APFD | rank ms |
+|---|---|---|---|
+| existing (alphabetical) | 0.660 | 0.341 | ~0 |
+| random (seed, avg 20) | 0.405 | 0.595 | 0.06 |
+| shortest-first (size proxy) | 0.383 | 0.618 | 1.8 |
+| dependency-distance | 0.014 | 0.986 | 1.4 |
+| failure-history only | 0.237 | 0.763 | 1.4 |
+| combined (dep + 0.5*hist) | 0.016 | 0.985 | 1.6 |
+
+Combined is **not** better than dependency-distance alone; keep the deterministic simplest (dependency distance, size/duration tie-break). Honest caveat: the "failing test" proxy is tests changed in the fix commit that transitively import the changed source, so the label is derived from the same import relation dependency-distance ranks by; 0.986 APFD is near-circular and shows the ranker implements the relation, not real failure-prediction power. Durations are a file-size proxy (no timing history in git). The ranker only reorders; set equality is asserted at runtime and in tests.
