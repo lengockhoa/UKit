@@ -403,3 +403,64 @@ if (out) {
 `;
 
 export const ADAPTERS = Object.freeze({ pytest, vitest, jest, cargo });
+
+// ------------------------------------------------------------------ capability manifests (UVE worker protocol v1)
+//
+// Declarative per-adapter facts the planner/worker protocol may rely on. Unknown or false = the conservative
+// answer: `reuseSafe` false means "run in a fresh process" (a process may only be reused for several actions
+// when the adapter explicitly proves test state cannot leak between them). Frozen; read via adapterManifest().
+const manifest = (m) => Object.freeze({ protocol: 1, implemented: true, ...m, discovery: Object.freeze(m.discovery), execution: Object.freeze(m.execution), isolation: Object.freeze(m.isolation), instrumentation: Object.freeze(m.instrumentation), control: Object.freeze(m.control) });
+const NO_CONTROL = { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: false };
+
+export const ADAPTER_MANIFESTS = Object.freeze({
+  vitest: manifest({
+    discovery: { granularity: 'case', cost: 'imports-files' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-batch', fileIsolation: 'worker-per-file', reuseSafe: false, reason: 'module/global state may leak when pools or isolate are relaxed' },
+    instrumentation: { coverage: 'v8/istanbul (opt-in via ctx.extra)', dependencyGraph: false },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'json-report' },
+  }),
+  jest: manifest({
+    discovery: { granularity: 'file', cost: 'static' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-batch', fileIsolation: 'module-registry-per-file', reuseSafe: false, reason: 'globals and native handles survive module registry resets' },
+    instrumentation: { coverage: 'babel/v8 (opt-in via ctx.extra)', dependencyGraph: 'jest --findRelatedTests (not wired)' },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'json-report' },
+  }),
+  pytest: manifest({
+    discovery: { granularity: 'case', cost: 'imports-files' },
+    execution: { granularity: 'case', selectsIds: true },
+    isolation: { default: 'process-per-batch', fileIsolation: 'none', reuseSafe: false, reason: 'one interpreter shares sys.modules, fixtures and threads across files' },
+    instrumentation: { coverage: 'coverage.py (opt-in via ctx.extra)', dependencyGraph: false },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'jsonl-plugin' },
+  }),
+  cargo: manifest({
+    discovery: { granularity: 'file', cost: 'static' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-batch', fileIsolation: 'process-per-test-binary', reuseSafe: false, reason: 'libtest runs cases as threads of one binary; nextest-style process-per-test is not used' },
+    instrumentation: { coverage: 'llvm-cov (not wired)', dependencyGraph: 'cargo metadata (not wired)' },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'stdout-scrape' },
+  }),
+  // Detectable but without a runner adapter: manifest only, so a future adapter starts from conservative facts.
+  'node:test': manifest({
+    implemented: false,
+    discovery: { granularity: 'file', cost: 'static' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-file', fileIsolation: 'process-per-file', reuseSafe: false, reason: 'node --test already spawns one process per file' },
+    instrumentation: { coverage: 'NODE_V8_COVERAGE', dependencyGraph: false },
+    control: { ...NO_CONTROL, structuredResult: 'tap/spec reporter' },
+  }),
+  go: manifest({
+    implemented: false,
+    discovery: { granularity: 'case', cost: 'compiles' },
+    execution: { granularity: 'case', selectsIds: true },
+    isolation: { default: 'process-per-package', fileIsolation: 'process-per-package', reuseSafe: false, reason: 'go test builds one binary per package; cases share its process' },
+    instrumentation: { coverage: 'go test -cover', dependencyGraph: 'go list -deps' },
+    control: { ...NO_CONTROL, structuredResult: 'test2json' },
+  }),
+});
+
+// Unknown adapter names return null (callers treat that as "no capabilities": fresh process, file granularity).
+export function adapterManifest(name) {
+  return Object.hasOwn(ADAPTER_MANIFESTS, name) ? ADAPTER_MANIFESTS[name] : null;
+}
