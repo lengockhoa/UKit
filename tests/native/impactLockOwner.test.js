@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { computeImpact, processStartToken, reclaimLock, releaseLock, sweepTombstones } from '../../template_project/.claude/ukit/index/lib/impact.mjs';
+import { computeImpact, processStartToken, reclaimLock, releaseLock, sweepTombstones, tombPath } from '../../template_project/.claude/ukit/index/lib/impact.mjs';
 
 const tmps = [];
 afterEach(() => { while (tmps.length) fs.rmSync(tmps.pop(), { recursive: true, force: true }); });
@@ -125,11 +125,21 @@ describe('tombstone cleanup and owner release (JS twin of impact.rs)', () => {
   });
   it('named tombstones age by the creation time in their name, not the mtime inherited through rename', () => {
     const q = setup(); const lp = lockPath(q);
-    const fresh = `${lp}.reclaim.7.${Date.now()}.aa`; const old = `${lp}.reclaim.7.${Date.now() - 15_000}.bb`;
-    fs.writeFileSync(fresh, '{}'); fs.writeFileSync(old, '{}');
+    const fresh = tombPath(lp); const old = `${lp}.reclaim.7.${Date.now() - 15_000}.bb`;
+    const future = `${lp}.reclaim.7.${Date.now() + 100_000}.cc`;
+    for (const p of [fresh, old, future]) fs.writeFileSync(p, '{}');
     age(fresh, 15_000); // a just-renamed stale lock keeps its old mtime
-    expect(sweepTombstones(lp)).toBe(1);
-    expect(fs.existsSync(fresh)).toBe(true); expect(fs.existsSync(old)).toBe(false);
+    age(future, 15_000); // far-future name (corrupt / foreign clock) falls back to mtime
+    expect(sweepTombstones(lp)).toBe(2);
+    expect(fs.existsSync(fresh)).toBe(true); expect(fs.existsSync(old)).toBe(false); expect(fs.existsSync(future)).toBe(false);
+  });
+  it('end to end: a stale lock reclaim survives a concurrent sweep while it reads its fresh tombstone', () => {
+    const q = setup(); const lp = lockPath(q);
+    fs.writeFileSync(lp, JSON.stringify({ pid: 1, at: 0 })); age(lp, 15_000); // stale by age, mtime kept through rename
+    const orig = fs.readFileSync; let swept = null;
+    fs.readFileSync = (p, ...a) => { if (swept === null && String(p).includes('.reclaim.')) swept = sweepTombstones(lp); return orig(p, ...a); };
+    let r; try { r = reclaimLock(lp); } finally { fs.readFileSync = orig; }
+    expect(swept).toBe(0); expect(r).toBe(true); expect(tombs(q)).toEqual([]);
   });
   it('release of a lock that is not ours leaves it untouched (no rename)', () => {
     const q = setup(); const lp = lockPath(q);

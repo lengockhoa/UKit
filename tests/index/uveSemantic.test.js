@@ -176,6 +176,9 @@ describe('eval fixture', () => {
     const p = buildPrompt({ change, universe: uni, symbols: [], testSnippets: ts, root: '/repo' });
     expect(Object.keys(p.statePacket.testExcerpts || {})).toEqual(['tests/ok.test.js']);
     expect(p.withheld).toEqual(expect.arrayContaining(['a.test.js', 'x.test.js']));
+    const slash = buildPrompt({ change: { paths: ['src/a.js'] }, universe: ['tests/ok.test.js'], symbols: [], testSnippets: { 'tests/ok.test.js': 'x' }, root: '/repo/' });
+    expect(slash.statePacket.paths).toEqual(['src/a.js']);
+    expect(Object.keys(slash.statePacket.testExcerpts)).toEqual(['tests/ok.test.js']);
   });
   it('live guard wrapper: fabricated id rejected, remove ignored, hidden id still added (req 719)', async () => {
     const fakeBatch = async ({ questions }) => ({ status: 'accepted', observedModel: 'm', answers: questions.map((q) => ({

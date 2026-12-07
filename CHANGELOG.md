@@ -14,7 +14,7 @@ All notable changes to UKit are documented here.
 
 ### Tests
 - `test-batches.mjs` planner reads `// @test-size`: an app-heavy file takes 2 batch slots and the app-heavy case budget (ordering only; every file still runs once).
-- New regression tests: impact lock tombstone, sweep-by-name and release race (JS 5, Rust 5), post-edit selection timeout, size-aware batch planning (6), `maxSlots` memory source.
+- New regression tests: impact lock tombstone, sweep-by-name and release race (JS 6, Rust 5), post-edit selection timeout, size-aware batch planning (6), `maxSlots` memory source.
 
 ## 5.1.11 - 2026-12-08
 

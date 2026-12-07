@@ -53,6 +53,7 @@ function normUniverse(universe) {
 
 /** Authorized, non-sensitive paths only; snippets with detected secrets are dropped. */
 export function buildPrompt({ change = {}, universe = [], symbols = [], snippets = {}, testSnippets = {}, root = null, maxSnippet = MAX_SNIPPET } = {}) {
+  if (root) root = path.resolve(root); // '/repo/' must not withhold 'tests/ok.test.js'
   const paths = [];
   const withheld = [];
   for (const raw of toList(change.paths)) {
@@ -84,7 +85,7 @@ export function buildPrompt({ change = {}, universe = [], symbols = [], snippets
       const abs = path.resolve(root, tp);
       if (abs !== root && !abs.startsWith(root + path.sep)) { withheld.push('(outside-root)'); continue; }
     }
-    if (scanText(text).hasSecret) { withheld.push(`${id}#secret`); continue; }
+    if (scanText(text).hasSecret) { withheld.push(`${tp}#secret`); continue; }
     testExcerpts[id] = text.slice(0, Math.min(maxSnippet, MAX_SNIPPET));
   }
   const statePacket = {

@@ -155,12 +155,16 @@ function handBack(lp, tomb) {
  * Tombstone name `<lock>.reclaim.<pid>.<createdMs>.<rand>`. The creation time is in the name because rename keeps the
  * lock's mtime: a just-renamed stale lock would otherwise look old and could be swept while its reclaimer still reads it.
  */
-function tombPath(lp) { return `${lp}.reclaim.${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString('hex')}`; }
+export function tombPath(lp) { return `${lp}.reclaim.${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString('hex')}`; }
 
-/** Age of a tombstone from the creation time in its name; mtime only for names without one (older formats). */
+/** Age of a tombstone from the creation time in its name; mtime for names without one (older formats) or with a
+ * creation time beyond the staleness window in the future (corrupt name or foreign clock: never leak it forever). */
 function tombAgeMs(p, name, prefix) {
   const parts = name.slice(prefix.length).split('.');
-  if (parts.length >= 3 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) return Date.now() - Number(parts[1]);
+  if (parts.length >= 3 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
+    const created = Number(parts[1]); const now = Date.now();
+    if (created <= now + LOCK_STALE_MS) return now - created;
+  }
   return ageMs(p);
 }
 

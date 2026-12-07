@@ -404,13 +404,17 @@ fn tomb_path(path: &Path) -> std::path::PathBuf {
     std::path::PathBuf::from(name)
 }
 
-/// Age of a tombstone from the creation time in its name; mtime only for names without one (twin of `tombAgeMs`).
+/// Age of a tombstone from the creation time in its name; mtime for names without one or with a creation time beyond
+/// the staleness window in the future (twin of `tombAgeMs`).
 fn tomb_age_ms(p: &Path, rest: &str) -> u128 {
     let parts: Vec<&str> = rest.split('.').collect();
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if parts.len() >= 3 && digits(parts[0]) && digits(parts[1]) {
         if let Ok(created) = parts[1].parse::<u128>() {
-            return now_ms().saturating_sub(created);
+            let now = now_ms();
+            if created <= now + LOCK_STALE_MS {
+                return now.saturating_sub(created);
+            }
         }
     }
     age_ms(p)
@@ -1220,9 +1224,13 @@ mod tests {
             let created = now_ms() - LOCK_STALE_MS - 5_000;
             let old = PathBuf::from(format!("{}.reclaim.7.{created}.1", lp.display()));
             fs::write(&old, "{}").unwrap(); // fresh mtime, old creation time in the name
-            assert_eq!(sweep_tombstones(&lp, LOCK_STALE_MS), 1);
+            let future = PathBuf::from(format!("{}.reclaim.7.{}.2", lp.display(), now_ms() + 10 * LOCK_STALE_MS));
+            fs::write(&future, "{}").unwrap();
+            set_old(&future, (LOCK_STALE_MS as u64) + 5_000); // far-future name falls back to mtime
+            assert_eq!(sweep_tombstones(&lp, LOCK_STALE_MS), 2);
             assert!(fresh.exists());
             assert!(!old.exists());
+            assert!(!future.exists());
         }
 
         #[test]
@@ -1231,12 +1239,21 @@ mod tests {
             let lp = lock_file(&d);
             let newer = json!({"who": "newer"}).to_string();
             fs::write(&lp, &newer).unwrap();
+            // a rename + hard-link hand-back keeps inode and content but changes ctime: pin both
             #[cfg(unix)]
             let ino = std::os::unix::fs::MetadataExt::ino(&fs::metadata(&lp).unwrap());
+            #[cfg(unix)]
+            let ctime = { let m = fs::metadata(&lp).unwrap(); (std::os::unix::fs::MetadataExt::ctime(&m), std::os::unix::fs::MetadataExt::ctime_nsec(&m)) };
+            std::thread::sleep(std::time::Duration::from_millis(20));
             assert!(!release_lock(&lp, b"{\"who\":\"old\"}"));
             assert_eq!(fs::read_to_string(&lp).unwrap(), newer);
             #[cfg(unix)]
             assert_eq!(std::os::unix::fs::MetadataExt::ino(&fs::metadata(&lp).unwrap()), ino);
+            #[cfg(unix)]
+            {
+                let m = fs::metadata(&lp).unwrap();
+                assert_eq!((std::os::unix::fs::MetadataExt::ctime(&m), std::os::unix::fs::MetadataExt::ctime_nsec(&m)), ctime);
+            }
             assert_eq!(tomb_count(&lp), 0);
         }
     }
