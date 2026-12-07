@@ -57,22 +57,32 @@ function pathsOverlap(a, b) {
   return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
 }
 
-// Reworded requirement: best sentence by normalized token overlap (>= 0.6 of the requirement's tokens). Marked kind:'approx'.
+// Reworded requirement: best run of 1-3 adjacent sentences by normalized token overlap (>= 0.6 of the requirement's tokens). Marked kind:'approx'.
 const APPROX_MIN_OVERLAP = 0.6;
+const APPROX_MAX_SENTENCES = 3;
 const tokensOf = (t) => new Set(String(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3));
 export function approxSpan(text, reqText, from = 0) {
   if (typeof text !== 'string' || typeof reqText !== 'string' || !reqText) return undefined;
   const want = tokensOf(reqText);
   if (want.size < 3) return undefined;
-  let best; let bestScore = 0;
+  const segs = [];
   const re = /[^.!?\n]+[.!?]*/g; let m;
   re.lastIndex = Math.max(0, from);
   while ((m = re.exec(text))) {
-    const seg = m[0]; if (!seg.trim()) continue;
-    const have = tokensOf(seg); let hit = 0;
-    for (const w of want) if (have.has(w)) hit += 1;
-    const score = hit / want.size;
-    if (score > bestScore) { bestScore = score; best = { start: m.index, end: m.index + seg.length }; }
+    if (!m[0].trim()) continue;
+    segs.push({ start: m.index, end: m.index + m[0].length, have: tokensOf(m[0]) });
+  }
+  // Windows of 1..APPROX_MAX_SENTENCES adjacent sentences; a longer window must score strictly higher, so a single sentence that wins stays identical.
+  let best; let bestScore = 0; let bestN = 0;
+  for (let i = 0; i < segs.length; i += 1) {
+    const union = new Set();
+    for (let n = 0; n < APPROX_MAX_SENTENCES && i + n < segs.length; n += 1) {
+      for (const w of segs[i + n].have) union.add(w);
+      let hit = 0;
+      for (const w of want) if (union.has(w)) hit += 1;
+      const score = hit / want.size;
+      if (score > bestScore || (score === bestScore && n < bestN)) { bestScore = score; bestN = n; best = { start: segs[i].start, end: segs[i + n].end }; }
+    }
   }
   return best && bestScore >= APPROX_MIN_OVERLAP ? { ...best, kind: 'approx' } : undefined;
 }
