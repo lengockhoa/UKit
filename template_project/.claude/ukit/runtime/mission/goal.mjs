@@ -13,7 +13,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
+import { appendEvent, appendEventsLocked, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
@@ -167,29 +167,33 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const view = foldCached(projectRoot, missionId, sessionKey);
       let { goal } = view;
       let activated = false;
+      // Every event of this start is decided from the pre-start view, so they land as ONE batch (one fsync + one meta write).
+      const batch = [];
       if (!goal) {
         const events = readEventsOfKinds(projectRoot, missionId, ['goal.close']);
         const promptId = originPrompt(projectRoot, missionId, sessionKey, events);
         const goalId = `G-${crypto.createHash('sha1').update(`${sessionKey}|${promptId}|${now}`).digest('hex').slice(0, 10)}`;
-        const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${events.filter((e) => e.kind === 'goal.close' && e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now } }, { locked: true });
-        if (!ev.ok) return { ok: false, reason: ev.reason };
-        goal = { goalId, promptId }; activated = !ev.duplicate;
+        batch.push({ kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${events.filter((e) => e.kind === 'goal.close' && e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now } });
+        goal = { goalId, promptId }; activated = true;
       }
       const known = view.dispatches;
       const replay = known.some((x) => x.toolUseId === tid);
       const running = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS).length;
       const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}) };
-      await appendEvent(projectRoot, missionId, { kind: 'dispatch', dedupeKey: `dispatch:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } }, { locked: true });
+      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
+      const endEv = (why) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why } });
       if (!replay && stopNow) {
         // V5-09: a standing owner STOP refuses every new start; record it closed so it never holds a slot.
         out.ownerStop = true;
-        await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: 'owner-stop' } }, { locked: true });
+        batch.push(endEv('owner-stop'));
       } else if (Number.isFinite(cap) && !replay && running >= cap) {
         // The call is denied and never runs: record it, but close it at once so it holds no slot.
         Object.assign(out, { overCap: true, running, cap });
-        await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: 'over-cap' } }, { locked: true });
+        batch.push(endEv('over-cap'));
       }
+      const res = appendEventsLocked(projectRoot, missionId, batch);
+      if (activated) { const ev = res[0]; if (!ev.ok) return { ok: false, reason: ev.reason }; activated = !ev.duplicate; out.activated = activated; }
       return out;
     });
     if (!r.ok || !out) return { ok: false, reason: r.reason || 'lock' };

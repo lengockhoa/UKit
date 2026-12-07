@@ -101,13 +101,13 @@ function rotate(base) {
   }
 }
 
-export function appendJsonlSync(base, obj, { maxBytes = SEGMENT_MAX_BYTES } = {}) {
+export function appendJsonlSync(base, obj, { maxBytes = SEGMENT_MAX_BYTES, raw = false } = {}) {
   try {
     fs.mkdirSync(path.dirname(base), { recursive: true });
     const live = `${base}.jsonl`;
     try { if (fs.statSync(live).size >= maxBytes) rotate(base); } catch { /* absent */ }
     const fd = fs.openSync(live, 'a');
-    try { fs.writeSync(fd, `${JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    try { fs.writeSync(fd, `${raw ? obj : JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     return true;
   } catch { return false; }
 }
@@ -179,6 +179,32 @@ function applyEventLocked(projectRoot, mid, input) {
   meta.ring = [...meta.ring, id].slice(-DEDUPE_RING);
   writeJsonAtomic(metaFile, meta);
   return { ok: true, duplicate: false, event };
+}
+
+// Several events in ONE already-held lock: a single append+fsync and a single meta write (applyEventLocked pays both
+// per event). Same ids/dedupe/seq semantics; returns one {ok, duplicate, event} per input, in order.
+export function appendEventsLocked(projectRoot, mid, inputs) {
+  const dir = missionDir(projectRoot, mid);
+  const metaFile = path.join(dir, 'meta.json');
+  const meta = readJson(metaFile, { seq: 0, ring: [] });
+  repairTornTail(path.join(dir, 'events'));
+  const ring = new Set(meta.ring); const lines = []; const results = [];
+  for (const input of inputs) {
+    const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
+    if (ring.has(id)) { results.push({ ok: true, duplicate: true, event: null }); continue; }
+    ring.add(id); meta.ring.push(id); meta.seq += 1;
+    const event = {
+      v: 1, seq: meta.seq, id, ts: Date.now(), hostTs: input.hostTs ?? null, missionId: mid,
+      sessionKey: input.sessionKey ?? null, engine: input.engine ?? null,
+      kind: input.kind, ref: input.ref ?? {}, data: input.data ?? {},
+    };
+    lines.push(JSON.stringify(event)); results.push({ ok: true, duplicate: false, event });
+  }
+  if (!lines.length) return results;
+  if (!appendJsonlSync(path.join(dir, 'events'), lines.join('\n'), { raw: true })) return inputs.map(() => ({ ok: false, reason: 'write' }));
+  meta.ring = meta.ring.slice(-DEDUPE_RING);
+  writeJsonAtomic(metaFile, meta);
+  return results;
 }
 
 function spool(projectRoot, mid, input) {
