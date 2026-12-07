@@ -13,7 +13,7 @@ import * as resolver from '../../template_project/.claude/ukit/index/route-resol
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const hookSource = read('template_project/.claude/hooks/skill-router.sh');
+const hookSource = read('template_project/.claude/ukit/runtime/skill-router-core.mjs');
 const resolverSource = read('template_project/.claude/ukit/index/route-resolver.mjs');
 const canonicalSource = read('src/core/executionContracts.js');
 const runtimeSource = read('template_project/.claude/ukit/index/execution-contracts.mjs');

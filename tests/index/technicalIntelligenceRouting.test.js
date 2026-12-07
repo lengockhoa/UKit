@@ -81,7 +81,7 @@ describe('technical-intelligence routing', () => {
       const text = await fs.readFile(path.join(ROOT, rel), 'utf8');
       expect(text).toContain('autoRoute !== false');
     }
-    const router = await fs.readFile(path.join(ROOT, 'template_project/.claude/hooks/skill-router.sh'), 'utf8');
+    const router = await fs.readFile(path.join(ROOT, 'template_project/.claude/ukit/runtime/skill-router-core.mjs'), 'utf8');
     expect(router).toContain('autoRoute !== false');
   });
 
