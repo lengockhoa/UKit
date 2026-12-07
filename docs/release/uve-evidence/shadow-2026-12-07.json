@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "kind": "uve-shadow",
+  "date": "2026-12-07T06:08:36.003Z",
+  "head": "14d3d762de3d19308801b4a786f3ab9a65c8c8e8",
+  "suiteDirs": [
+    "tests/core",
+    "tests/index",
+    "tests/cli"
+  ],
+  "universe": 377,
+  "baselineFailing": [
+    "tests/core/observability/rollout.test.js",
+    "tests/core/reviewPanelAggregate.test.js",
+    "tests/core/runtimeConfig.test.js",
+    "tests/core/runtimeConfigCompactDefault.test.js",
+    "tests/index/crossCheckMatrix.test.js"
+  ],
+  "accountingEqualAll": true,
+  "mutations": 6,
+  "mutationsDetectedByTests": 3,
+  "failingTestFilesTotal": 6,
+  "falseNegatives": 0,
+  "recall": 1,
+  "meanSelectionRatio": 0.5031,
+  "note": "recall = failing test files inside the UVE selection / all failing test files; a false negative is a failing file outside the selection. Selection = status required (cached evidence not applied in shadow).",
+  "results": [
+    {
+      "id": 1,
+      "kind": "function-edit (inverted condition)",
+      "file": "src/core/npmCommand.js",
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/core/npmCommand.js"
+      ],
+      "forcedAll": null,
+      "selected": 106,
+      "universe": 377,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 271,
+        "required": 106
+      },
+      "selectionRatio": 0.2812,
+      "failingTests": [
+        "tests/core/installRound4Bugs.test.js",
+        "tests/core/npmCommand.test.js",
+        "tests/core/update.test.js",
+        "tests/core/updateProvenanceRollback.test.js"
+      ],
+      "detected": true,
+      "falseNegatives": []
+    },
+    {
+      "id": 2,
+      "kind": "function-edit (missing null check)",
+      "file": "src/core/runtimeConfig.js",
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/core/runtimeConfig.js"
+      ],
+      "forcedAll": null,
+      "selected": 231,
+      "universe": 377,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 146,
+        "required": 231
+      },
+      "selectionRatio": 0.6127,
+      "failingTests": [],
+      "detected": false,
+      "falseNegatives": []
+    },
+    {
+      "id": 3,
+      "kind": "module-edit (changed default)",
+      "file": "src/index/sensitivePath.js",
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/index/sensitivePath.js"
+      ],
+      "forcedAll": null,
+      "selected": 150,
+      "universe": 377,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 227,
+        "required": 150
+      },
+      "selectionRatio": 0.3979,
+      "failingTests": [
+        "tests/core/agentRuntime/contextPackCandidates.test.js"
+      ],
+      "detected": true,
+      "falseNegatives": []
+    },
+    {
+      "id": 4,
+      "kind": "module-edit (wrong arithmetic)",
+      "file": "src/index/importResolution.js",
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/index/importResolution.js"
+      ],
+      "forcedAll": null,
+      "selected": 84,
+      "universe": 377,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 293,
+        "required": 84
+      },
+      "selectionRatio": 0.2228,
+      "failingTests": [],
+      "detected": false,
+      "falseNegatives": []
+    },
+    {
+      "id": 5,
+      "kind": "shared-core-edit (serialization)",
+      "file": "src/index/paths.js",
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/index/paths.js"
+      ],
+      "forcedAll": null,
+      "selected": 190,
+      "universe": 377,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 187,
+        "required": 190
+      },
+      "selectionRatio": 0.504,
+      "failingTests": [
+        "tests/index/round2Bugs.test.js"
+      ],
+      "detected": true,
+      "falseNegatives": []
+    },
+    {
+      "id": 6,
+      "kind": "test-config-edit",
+      "file": "vitest.config.js",
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "vitest.config.js"
+      ],
+      "forcedAll": [
+        "shared-input-changed: vitest.config.js (test runner config)"
+      ],
+      "selected": 377,
+      "universe": 377,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 0,
+        "required": 377
+      },
+      "selectionRatio": 1,
+      "failingTests": [],
+      "detected": false,
+      "falseNegatives": []
+    }
+  ]
+}
