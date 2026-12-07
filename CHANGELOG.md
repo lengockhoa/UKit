@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.1.4 - 2026-12-07
+
+### Tests
+- Dogfood wave 2 of the `testing-quality` improve-suite workflow: 12 of the slowest test files converted (shared golden fixtures, one-time `npm pack`, concurrent async spawns, in-process bulk cases with real-boundary spawn samples kept, shortened lock budgets). Isolated medians: guidanceSupplementBinding 182→84 s, historicalSemanticMetamorphic 47→17 s, routerDeadlineMarker 40→10 s, nativePublicationRouting 38→14 s, packageArtifact 48.6→19.1 s, interjectionTaskContinuity 26→17 s, playbookJournalReplay 22→6 s, sensitiveDataGuard 23→5 s, autoPermissionHooks 20→13 s, hookProcessTree 19→9 s, sessionPressureState 18.8→2.6 s, createOwnerGitPublish 19.9→14.5 s. Case counts unchanged (954), every conversion mutation-checked; no test deleted, skipped or loosened.
+
+### Hooks
+- `reset-compact-pressure.sh` honours `UKIT_PRESSURE_LOCK_WAIT_MS` (positive integer; default stays 5000 ms) so the fail-closed lock branch is testable without a real 5 s wait.
+
 ## 5.1.3 - 2026-12-07
 
 ### Tests
