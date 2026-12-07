@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## Unreleased
+
+- Playbook lane fallback: defect/symptom wording ("always produces an empty file", "returns 500", "không lưu được") now routes to bug-fix on the local-fix lane; standing-policy early return no longer swallows it.
+
 ## 5.0.14 - 2026-12-07
 
 - Bare `/sol-review` now works in Claude Code: install writes `.claude/commands/sol-review.md` (same template as `/ukit:sol-review`); typing `/sol-review` previously gave "Unknown command" (V5-01).

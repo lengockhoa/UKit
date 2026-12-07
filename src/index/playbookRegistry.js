@@ -422,6 +422,9 @@ function stripAdverbialThem(text) {
 // defect symptom is bug-fix. Questions never take a fallback.
 const IMPACT_MIGRATION_RE = /\b(?:upgrade|migrat\w*|drop|convert|switch|move)\b|nâng|chuyển|(?:đổi|doi)\s+(?:format|định dạng|schema)/iu;
 const FAULT_SYMPTOM_RE = /\b(?:error|exception|throws?|crash\w*|fail\w*|timeouts?|broken)\b|lỗi|báo lỗi/iu;
+// Symptom wording of a misbehaving feature ("returns 500", "never responds", "doesn't save",
+// "wrong total", "không lưu được", "hiển thị sai"); also vetoes the standing-policy early return.
+const SYMPTOM_RE = /\b(?:returns?\s+(?:null|undefined|nothing|empty|[45]\d\d)\b|(?:never|not|n't|fails?\s+to)\s+(?:responds?|save[sd]?|work(?:s|ing)?|load(?:s|ed|ing)?|show(?:s|n)?|updates?)|doesn't\s+\w+|does\s+not\s+\w+|wrong|incorrect|empty|null|undefined|blank\s+(?:page|screen)|white\s+(?:page|screen)|produces?\s+(?:an?\s+)?(?:empty|blank|wrong))\b|(?<![\p{L}\p{N}_])(?:sai|trắng trang|không\s+(?:lưu|hoạt động|chạy|hiển thị|load|phản hồi|hiện)|hiển thị sai)(?![\p{L}\p{N}_])/iu;
 // Expected-behavior language ("should", "instead", "when/if", "before/after", "only", Vietnamese
 // nên/khi/bị/chặn/lại) marks a spec for existing behavior; a bare vague or delivery ask lacks it.
 const EXPECTED_BEHAVIOR_RE = /\b(?:should|must|instead|when|if|before|after|only|restrict|empty|null|undefined)\b|(?<![\p{L}\p{N}_])(?:nên|khi|chưa|bị|chặn|lại|trước khi|sau khi|chỉ)(?![\p{L}\p{N}_])/iu;
@@ -433,12 +436,13 @@ function laneFallbackRow(s) {
   // standing policy, a bare resume, or a prompt with no change/create verb.
   if (s.questionAsk || s.explanationAsk || s.standingPolicy) return null;
   // Standing-policy wording ("always/never/from now on …") is a rule, not a defect or task.
-  if (/\b(?:always|never|from now on|going forward)\b|luôn luôn|không bao giờ/iu.test(s.signalText)) return null;
+  if (/\b(?:always|never|from now on|going forward)\b|luôn luôn|không bao giờ/iu.test(s.signalText)
+    && !FAULT_SYMPTOM_RE.test(s.signalText) && !SYMPTOM_RE.test(s.signalText)) return null;
   // The local-fix lane is itself the order to change existing behavior ("make X do Y", "chặn lại").
   if (s.executionMode !== 'local-fix' && !s.changeVerbOrCreate) return null;
   const byGroup = (g) => PLAYBOOK_ROUTING_TABLE.find((row) => row.workGroup === g) ?? null;
   switch (s.executionMode) {
-    case 'local-fix': return s.defectIdx !== -1 || FAULT_SYMPTOM_RE.test(s.signalText) || LOCAL_FIX_BEHAVIOR_RE.test(s.signalText) ? byGroup('bug-fix') : null;
+    case 'local-fix': return s.defectIdx !== -1 || FAULT_SYMPTOM_RE.test(s.signalText) || SYMPTOM_RE.test(s.signalText) || LOCAL_FIX_BEHAVIOR_RE.test(s.signalText) ? byGroup('bug-fix') : null;
     case 'local-build': return s.createIdx !== -1 ? byGroup('small-feature') : null;
     case 'shared-edit': return (s.changeRequested || s.createIdx !== -1) && !/\bmove\b/i.test(s.signalText) ? byGroup('feature-implementation') : null;
     case 'map-impact': return byGroup(IMPACT_MIGRATION_RE.test(s.signalText) ? 'migration' : 'investigation');
