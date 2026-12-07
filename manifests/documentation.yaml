@@ -1335,6 +1335,66 @@ entries:
     archive_policy: never
     notes: static field trial of test-speed-audit on other local projects; maintainer-only, not shipped to user projects
 
+  - id: docs-design-fast-tests-guide
+    path: docs/design/FAST-TESTS-GUIDE.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/FAST-TESTS-GUIDE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: fast-by-design test rules and measured speedups; links to the single budget table in testing-quality SKILL.md; maintainer-only, not shipped to user projects
+
+  - id: docs-design-uve-acceleration
+    path: docs/design/UVE-ACCELERATION.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/UVE-ACCELERATION.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: GPU acceleration design and measured wgpu closure spike; nothing ships; maintainer-only, not shipped to user projects
+
+  - id: docs-design-uve-global-speedup
+    path: docs/design/UVE-GLOBAL-SPEEDUP.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/UVE-GLOBAL-SPEEDUP.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: global speed-up analysis and resource coordinator contention experiment; maintainer-only, not shipped to user projects
+
+  - id: docs-design-uve-threat-model
+    path: docs/design/UVE-THREAT-MODEL.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/UVE-THREAT-MODEL.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE trust-boundary threat model; maintainer-only, not shipped to user projects
+
+  - id: docs-release-v5-trace-summary
+    path: docs/release/v5-trace-summary.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-trace-summary.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: generated per-requirement trace ledger summary; maintainer-only, not shipped to user projects
+
   - id: docs-release-test-speed-inventory
     path: docs/release/test-speed-inventory.md
     class: canonical

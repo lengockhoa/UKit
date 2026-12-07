@@ -8,15 +8,15 @@
 version: 1
 hosts:
   claude-code:
-    skills:                  { state: tested,    evidence: tests/integration/installPipeline.test.js }
+    skills:                  { state: tested,    evidence: tests/integration/installPipeline.main1.test.js }
     subagents:               { state: tested,    evidence: tests/consistency/mappingFingerprint.test.js }
-    hooks:                   { state: tested,    evidence: tests/hooks/skillRouterHook.test.js }
+    hooks:                   { state: tested,    evidence: tests/hooks/skillRouterHook.p1.test.js }
     session-start-injection: { state: tested,    evidence: tests/hooks/reinjectContextHook.test.js }
     stop-gate:               { state: tested,    evidence: tests/contract/v4StopReplacement.test.js, note: 'v4: no blocking Stop hook; legacy entry points neutral' }
     slash-commands:          { state: tested,    evidence: tests/integration/artifactReferenceIntegrity.test.js }
     owner-file-injection:    { state: tested,    evidence: tests/consistency/instructionRender.test.js }
     settings-env:            { state: tested,    evidence: tests/core/repairBrokenHooks.test.js }
-    context-files:           { state: tested,    evidence: tests/integration/installPipeline.test.js }
+    context-files:           { state: tested,    evidence: tests/integration/installPipeline.main1.test.js }
   codex:
     skills:                  { state: observed,  note: '.codex/skills mirror ships via install; no dedicated codex-skill test' }
     subagents:               { state: observed,  note: 'c84 probe: .codex/agents symlink ships and resolves to the 6 .claude/agents defs; host consumption unverifiable — no codex CLI on host (docs/pstack/c84/codex-capability-probe.md)' }
@@ -25,8 +25,8 @@ hosts:
     stop-gate:               { state: unknown }
     slash-commands:          { state: unknown }
     owner-file-injection:    { state: observed,  note: 'AGENTS.md rendered for codex; parity asserted only at artifact level' }
-    settings-env:            { state: tested,    evidence: tests/integration/installPipeline.test.js }
-    context-files:           { state: tested,    evidence: tests/integration/installPipeline.test.js }
+    settings-env:            { state: tested,    evidence: tests/integration/installPipeline.main1.test.js }
+    context-files:           { state: tested,    evidence: tests/integration/installPipeline.main1.test.js }
   omp:
     skills:                  { state: observed,  note: 'omp reads .claude/skills via claude discovery provider' }
     subagents:               { state: tested,    evidence: tests/consistency/ompAgentParity.test.js }
