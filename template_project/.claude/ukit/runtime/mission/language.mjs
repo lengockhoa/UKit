@@ -200,7 +200,7 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
   } catch (e) { return { ok: false, reason: e?.code === 'EEXIST' ? 'budget-exhausted' : 'error' }; }
 }
 
-const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Còn dở.';
+const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở").';
 
 // Short English instruction injected through the capture additionalContext path.
 export function languageInstruction({ lang, cached, promptId, delivery = 'vi' }) {

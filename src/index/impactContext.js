@@ -17,10 +17,10 @@ const DEFAULT_IMPACT_LIMITS = {
 
 const RISK_TEST_RECOMMENDATIONS = {
   'shared-index-runtime': ['tests/index/indexing.test.js', 'tests/index/taskRouting.test.js'],
-  'shared-install-runtime': ['tests/integration/installPipeline.test.js'],
-  'installed-hook-runtime': ['tests/hooks/skillRouterHook.test.js', 'tests/integration/installPipeline.test.js'],
-  'published-template-surface': ['tests/integration/packageArtifact.test.js', 'tests/integration/installPipeline.test.js'],
-  'install-manifest': ['tests/integration/packageArtifact.test.js', 'tests/integration/installPipeline.test.js'],
+  'shared-install-runtime': ['tests/integration/installPipeline.main1.test.js'],
+  'installed-hook-runtime': ['tests/hooks/skillRouterHook.p5.b.test.js', 'tests/integration/installPipeline.main1.test.js'],
+  'published-template-surface': ['tests/integration/packageArtifact.test.js', 'tests/integration/installPipeline.main1.test.js'],
+  'install-manifest': ['tests/integration/packageArtifact.test.js', 'tests/integration/installPipeline.main1.test.js'],
 };
 
 async function readArtifact(rootDir, artifactName) {

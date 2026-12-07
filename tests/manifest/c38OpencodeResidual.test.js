@@ -58,6 +58,11 @@ const KEEPER_ALLOWLIST = new Set([
   'tests/cli/install-prune.test.js',
   'tests/cli/statusCommand.test.js',
   'tests/integration/installPipeline.test.js',
+  // installPipeline split by behaviour (5.1.2) — same opencode.json non-write pins
+  'tests/integration/installPipeline.main1.test.js',
+  'tests/integration/installPipeline.main3.test.js',
+  'tests/integration/installPipeline.main6.test.js',
+  'tests/integration/installPipeline.omp.test.js',
   'tests/integration/packageArtifact.test.js',
   'tests/consistency/contextDocsParity.test.js',
   'tests/consistency/c33FreezeAudit.test.js',

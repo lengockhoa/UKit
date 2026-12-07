@@ -45,7 +45,7 @@ describe('run-core-batch entrypoint guard', () => {
     try {
       const dir = path.join(base, 'dir with space');
       fs.mkdirSync(dir);
-      for (const f of ['run-core-batch.mjs', 'heavy-first.mjs', 'core-plan.mjs']) fs.copyFileSync(path.join('scripts/release', f), path.join(dir, f));
+      for (const f of ['run-core-batch.mjs', 'heavy-first.mjs', 'core-plan.mjs', 'flaky-policy.mjs']) fs.copyFileSync(path.join('scripts/release', f), path.join(dir, f));
       const r = spawnSync(process.execPath, [path.join(dir, 'run-core-batch.mjs')], { encoding: 'utf8' });
       expect(r.stderr).toContain('usage: run-core-batch.mjs');
       expect(r.status).toBe(2);
