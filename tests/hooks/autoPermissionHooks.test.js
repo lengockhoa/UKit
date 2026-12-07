@@ -5,6 +5,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
+import { evaluateAutoAllowBash } from '../../template_project/.claude/ukit/runtime/auto-allow-bash-core.mjs';
+import { evaluateVerificationGuard } from '../../template_project/.claude/ukit/runtime/verification-guard-core.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -14,13 +16,29 @@ const AUTO_PRUNE_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', '
 const VERIFICATION_GUARD_HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'verification-guard.mjs');
 const RESET_SCRIPT = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'reset-auto-permissions.mjs');
 
+const RUNTIME_DIR = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 let tmpDir;
+const __spawnedBoundary = new Set();
+// Bulk cases call the hook cores in-process (same functions the CLI entries run); calls marked `{ boundary: true }`
+// (<=2 per hook) still go through the real CLI process, stdio and exit code.
+async function inProcess(scriptPath, { env, input }) {
+  const root = env?.CLAUDE_PROJECT_DIR || process.cwd();
+  let payload = {};
+  try { payload = JSON.parse(input || '{}'); } catch {}
+  const deadlineMs = Number.parseInt(env?.UKIT_HOOK_DEADLINE_MS || '', 10) || (scriptPath === AUTO_ALLOW_HOOK ? 8000 : 3000);
+  if (scriptPath === AUTO_ALLOW_HOOK) {
+    return { status: 0, stdout: await evaluateAutoAllowBash({ payload, projectRoot: root, env, runtimeDir: RUNTIME_DIR, deadlineMs }), stderr: '' };
+  }
+  return { status: 0, stdout: await evaluateVerificationGuard({ payload, projectRoot: root, runtimeDir: RUNTIME_DIR, deadlineMs }), stderr: '' };
+}
+
 
 async function readJson(filePath) {
   return JSON.parse(await fs.readFile(filePath, 'utf8'));
 }
 
-function runHookSync(scriptPath, { cwd, env, input = '' }) {
+async function runHookSync(scriptPath, { cwd, env, input = '', boundary = false }) {
+  if (!boundary && (scriptPath === AUTO_ALLOW_HOOK || scriptPath === VERIFICATION_GUARD_HOOK)) { await inProcess(scriptPath, { env, input }); return; }
   execFileSync(scriptPath, [], {
     cwd,
     env,
@@ -29,7 +47,8 @@ function runHookSync(scriptPath, { cwd, env, input = '' }) {
   });
 }
 
-function runHookResult(scriptPath, { cwd, env, input = '' }) {
+async function runHookResult(scriptPath, { cwd, env, input = '', boundary = false }) {
+  if (!boundary && (scriptPath === AUTO_ALLOW_HOOK || scriptPath === VERIFICATION_GUARD_HOOK)) return inProcess(scriptPath, { env, input });
   try {
     const stdout = execFileSync(scriptPath, [], {
       cwd,
@@ -131,7 +150,7 @@ describe('auto-allow-bash hook', () => {
   it('adds allow rule, usage metadata, and audit entry for safe command', async () => {
     const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
 
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -164,7 +183,7 @@ describe('auto-allow-bash hook', () => {
     await fs.writeFile(fakeJq, '#!/bin/sh\nexit 127\n', 'utf8');
     await fs.chmod(fakeJq, 0o755);
 
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -179,7 +198,7 @@ describe('auto-allow-bash hook', () => {
   });
 
   it('does not auto-allow dangerous command binaries', async () => {
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -201,7 +220,7 @@ describe('auto-allow-bash hook', () => {
       'bash scripts/demo.sh',
       'sh scripts/demo.sh',
     ]) {
-      runHookSync(AUTO_ALLOW_HOOK, {
+      await runHookSync(AUTO_ALLOW_HOOK, {
         cwd: tmpDir,
         env: {
           ...process.env,
@@ -226,7 +245,7 @@ describe('auto-allow-bash hook', () => {
       './rm file.txt',
       '/usr/bin/sudo ls',
     ]) {
-      runHookSync(AUTO_ALLOW_HOOK, {
+      await runHookSync(AUTO_ALLOW_HOOK, {
         cwd: tmpDir,
         env: {
           ...process.env,
@@ -263,7 +282,7 @@ describe('auto-allow-bash hook', () => {
       'stdbuf -oL ls',
       'noglob ls',
     ]) {
-      runHookSync(AUTO_ALLOW_HOOK, {
+      await runHookSync(AUTO_ALLOW_HOOK, {
         cwd: tmpDir,
         env: {
           ...process.env,
@@ -312,7 +331,7 @@ describe('auto-allow-bash hook', () => {
       './cd /tmp',
       '/bin/cd /tmp',
     ]) {
-      runHookSync(AUTO_ALLOW_HOOK, {
+      await runHookSync(AUTO_ALLOW_HOOK, {
         cwd: tmpDir,
         env: {
           ...process.env,
@@ -371,7 +390,7 @@ describe('auto-allow-bash hook', () => {
     ];
 
     for (const [command, forbiddenRule] of cases) {
-      runHookSync(AUTO_ALLOW_HOOK, {
+      await runHookSync(AUTO_ALLOW_HOOK, {
         cwd: tmpDir,
         env: {
           ...process.env,
@@ -408,7 +427,7 @@ describe('auto-allow-bash hook', () => {
       ['command grep -rn pattern .', 'Bash(grep:*)'],
       ['FOO=1 ls -la', 'Bash(ls:*)'],
     ]) {
-      runHookSync(AUTO_ALLOW_HOOK, {
+      await runHookSync(AUTO_ALLOW_HOOK, {
         cwd: tmpDir,
         env: {
           ...process.env,
@@ -444,7 +463,7 @@ describe('auto-allow-bash hook', () => {
       'utf8',
     );
 
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -471,7 +490,7 @@ describe('auto-allow-bash hook', () => {
   // LA-02 (1): freshly minted rules carry an explicit provenance marker so a
   // later sanitizer can distinguish hook-minted rules from owner rules.
   it('marks freshly minted managed rules with added:true provenance', async () => {
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -523,7 +542,7 @@ describe('auto-allow-bash hook', () => {
       'utf8',
     );
 
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -570,7 +589,7 @@ describe('auto-allow-bash hook', () => {
       'utf8',
     );
 
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -598,7 +617,7 @@ describe('auto-allow-bash hook', () => {
       ['head -n 5 file.txt', 'Bash(head:*)'],
       ['yarn test', 'Bash(yarn:*)'],
     ]) {
-      runHookSync(AUTO_ALLOW_HOOK, {
+      await runHookSync(AUTO_ALLOW_HOOK, {
         cwd: tmpDir,
         env: {
           ...process.env,
@@ -615,7 +634,7 @@ describe('auto-allow-bash hook', () => {
   });
 
   it('still auto-allows a path-qualified allowed local script', async () => {
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -632,7 +651,7 @@ describe('auto-allow-bash hook', () => {
 
   it('stays allow-neutral for empty and assignment-only commands', async () => {
     for (const command of ['', 'FOO=bar BAR=baz']) {
-      const result = runHookResult(AUTO_ALLOW_HOOK, {
+      const result = await runHookResult(AUTO_ALLOW_HOOK, {
         cwd: tmpDir,
         env: {
           ...process.env,
@@ -683,7 +702,7 @@ describe('auto-allow-bash hook', () => {
       'utf8',
     );
 
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -793,8 +812,9 @@ describe('auto-allow-bash hook', () => {
       JSON.stringify({ pid: process.pid, token: 'live-holder-token', ts: Date.now() }),
     );
     try {
-      runHookSync(AUTO_ALLOW_HOOK, {
-        cwd: tmpDir,
+      await runHookSync(AUTO_ALLOW_HOOK, {
+        boundary: true, // boundary: a live FOREIGN lock owner needs a real separate process
+      cwd: tmpDir,
         env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_HOOK_DEADLINE_MS: '2000' },
         input: JSON.stringify({ tool_input: { command: 'ukitsecretcmd --token=hunter2' } }),
       });
@@ -823,7 +843,8 @@ describe('auto-allow-bash hook', () => {
     await fs.utimes(lockPath, stale, stale);
 
     const startedAt = Date.now();
-    runHookSync(AUTO_ALLOW_HOOK, {
+    await runHookSync(AUTO_ALLOW_HOOK, {
+      boundary: true, // boundary: a live FOREIGN lock owner needs a real separate process
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -887,7 +908,7 @@ describe('auto-prune-bash hook', () => {
       'utf8',
     );
 
-    runHookSync(AUTO_PRUNE_HOOK, {
+    await runHookSync(AUTO_PRUNE_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -931,7 +952,7 @@ describe('auto-prune-bash hook', () => {
       'utf8',
     );
 
-    runHookSync(AUTO_PRUNE_HOOK, {
+    await runHookSync(AUTO_PRUNE_HOOK, {
       cwd: tmpDir,
       env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
     });
@@ -959,7 +980,7 @@ describe('auto-prune-bash hook', () => {
     const stale = new Date(Date.now() - 60_000);
     await fs.utimes(lockPath, stale, stale);
 
-    runHookSync(AUTO_PRUNE_HOOK, {
+    await runHookSync(AUTO_PRUNE_HOOK, {
       cwd: tmpDir,
       env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
     });
@@ -996,7 +1017,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1047,7 +1068,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1077,7 +1098,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_VERIFICATION_GUARD_ENFORCE: '1' },
       input: JSON.stringify({ tool_input: { command: 'yarn test' } }),
@@ -1127,7 +1148,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1170,7 +1191,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1217,7 +1238,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1278,7 +1299,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1340,7 +1361,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1389,7 +1410,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1435,7 +1456,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1480,7 +1501,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1517,7 +1538,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1581,7 +1602,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1631,7 +1652,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1717,7 +1738,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1754,7 +1775,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1794,7 +1815,7 @@ describe('verification-guard hook', () => {
       'utf8',
     );
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1843,7 +1864,7 @@ describe('verification-guard hook', () => {
     );
 
     const startedAt = Date.now();
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1893,7 +1914,7 @@ describe('verification-guard hook', () => {
     const stale = new Date(Date.now() - 30000);
     await fs.utimes(lockPath, stale, stale);
 
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
       cwd: tmpDir,
       env: {
         ...process.env,
@@ -1941,7 +1962,8 @@ describe('verification-guard hook', () => {
     );
 
     const startedAt = Date.now();
-    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+    const result = await runHookResult(VERIFICATION_GUARD_HOOK, {
+      boundary: true, // boundary: a live FOREIGN lock owner needs a real separate process
       cwd: tmpDir,
       env: {
         ...process.env,

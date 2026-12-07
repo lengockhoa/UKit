@@ -328,9 +328,18 @@ wait
     );
 
     const startedAt = Date.now();
+    // The default per-child budget is 12 s; the same runner honours these env overrides (sibling test above does too),
+    // so the reap-by-budget behaviour is proven with a 2 s budget instead of a 12 s real wait.
+    const CHILD_BUDGET_MS = 2000;
     const exec = spawnSync(process.execPath, [chainRunnerPath, '{}', wrapper], {
       encoding: 'utf8',
       timeout: 30000,
+      env: {
+        ...process.env,
+        UKIT_HOOK_CHAIN_BASE_MS: String(CHILD_BUDGET_MS),
+        UKIT_HOOK_CHILD_BUDGET_MS: String(CHILD_BUDGET_MS),
+        UKIT_HOOK_CHAIN_CEILING_MS: '3000',
+      },
     });
     const elapsed = Date.now() - startedAt;
 
@@ -339,9 +348,9 @@ wait
     expect(parsed.wrapperError).toBeUndefined();
     expect(parsed.results).toHaveLength(1);
     expect(parsed.results[0].killed).toBe(true);
-    // The chain runner's per-child budget is 4000ms: the wrapper must be reaped by it,
+    // The chain runner's per-child budget (CHILD_BUDGET_MS here): the wrapper must be reaped by it,
     // not left for the outer transport timeout.
-    expect(parsed.results[0].elapsedMs).toBeGreaterThanOrEqual(3000);
+    expect(parsed.results[0].elapsedMs).toBeGreaterThanOrEqual(CHILD_BUDGET_MS);
     expect(elapsed).toBeLessThan(20000);
 
     const { wrapper: wrapperPid, sleep: sleepPid } = trackPidsFromFiles(pidDir, [

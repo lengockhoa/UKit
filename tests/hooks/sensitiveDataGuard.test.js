@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import yaml from 'yaml';
 import { fileURLToPath } from 'node:url';
+import { runHook as runGuardInProcess } from '../../template_project/.claude/hooks/sensitive-data-guard.mjs';
 import { resolveHookCommand } from '../../template_project/.claude/ukit/runtime/hook-process.mjs';
 
 const HOOK = path.join(process.cwd(), 'template_project', '.claude', 'hooks', 'sensitive-data-guard.sh');
@@ -43,7 +44,16 @@ function hookExec(script, options) {
 // is a spawn-level crash, never a verdict (hook verdicts are 0/2), so retry only that signature.
 const WIN_EMULATION_CRASH = 0x80000004;
 
-function runHook(payload, opts = {}) {
+// Bulk verdict cases call the hook's own entry (runHook in sensitive-data-guard.mjs, the same function the .sh
+// wrapper's node process runs) in-process; only the two boundary cases below go through the real .sh + stdio.
+async function runHook(payload, { projectRoot } = {}) {
+  const env = { ...process.env };
+  if (projectRoot) env.CLAUDE_PROJECT_DIR = projectRoot;
+  const verdict = await runGuardInProcess({ payload, projectRoot: projectRoot || process.cwd(), env: { ...env, PROJECT_ROOT: projectRoot || process.cwd() } });
+  return { status: verdict.code, stdout: verdict.stdout || '', stderr: verdict.stderr || '' };
+}
+
+function runHookSpawned(payload, opts = {}) {
   let result = runHookOnce(payload, opts);
   for (let i = 0; i < 2 && process.platform === 'win32' && result.status === WIN_EMULATION_CRASH; i += 1) {
     result = runHookOnce(payload, opts);
@@ -102,104 +112,104 @@ afterEach(() => {
 });
 
 describe('sensitive-data-guard.sh — prompt scanning (UserPromptSubmit)', () => {
-  it('blocks a prompt containing an OpenAI-style API key', () => {
-    const result = runHook(promptPayload(`help me fix this call: key=${FAKE_OPENAI_KEY}`), { projectRoot: tempRoot });
+  it('boundary (real .sh + stdio): blocks a prompt containing an OpenAI-style API key', () => {
+    const result = runHookSpawned(promptPayload(`help me fix this call: key=${FAKE_OPENAI_KEY}`), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
     expect(result.stderr).toMatch(/BLOCKED/i);
   });
 
   // 2026-09-10 stall fix: a stderr-only block can look like a silent stall in the UI.
   // The decision must also ride on stdout as a structured systemMessage — redacted.
-  it('emits a redacted structured systemMessage alongside the stderr block', () => {
-    const result = runHook(promptPayload(`help me fix this call: key=${FAKE_OPENAI_KEY}`), { projectRoot: tempRoot });
+  it('boundary (real .sh + stdio): emits a redacted structured systemMessage alongside the stderr block', () => {
+    const result = runHookSpawned(promptPayload(`help me fix this call: key=${FAKE_OPENAI_KEY}`), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
     const decision = JSON.parse(result.stdout.trim());
     expect(decision.systemMessage).toMatch(/potential secret/i);
     expect(decision.systemMessage).not.toContain(FAKE_OPENAI_KEY);
   });
 
-  it('never echoes the detected secret value back', () => {
-    const result = runHook(promptPayload(`my key is ${FAKE_OPENAI_KEY} please debug`), { projectRoot: tempRoot });
+  it('never echoes the detected secret value back', async () => {
+    const result = await runHook(promptPayload(`my key is ${FAKE_OPENAI_KEY} please debug`), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
     expect(result.stderr).not.toContain(FAKE_OPENAI_KEY);
     expect(result.stderr).not.toContain(FAKE_OPENAI_KEY.slice(4));
   });
 
-  it('blocks a prompt containing an AWS access key id', () => {
-    const result = runHook(promptPayload(`configure aws with ${FAKE_AWS_KEY}`), { projectRoot: tempRoot });
+  it('blocks a prompt containing an AWS access key id', async () => {
+    const result = await runHook(promptPayload(`configure aws with ${FAKE_AWS_KEY}`), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
     expect(result.stderr).not.toContain(FAKE_AWS_KEY);
   });
 
-  it('blocks a prompt containing a JWT', () => {
-    const result = runHook(promptPayload(`decode this token ${FAKE_JWT}`), { projectRoot: tempRoot });
+  it('blocks a prompt containing a JWT', async () => {
+    const result = await runHook(promptPayload(`decode this token ${FAKE_JWT}`), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
     expect(result.stderr).not.toContain(FAKE_JWT);
   });
 
-  it('blocks a prompt containing a private key block', () => {
-    const result = runHook(
+  it('blocks a prompt containing a private key block', async () => {
+    const result = await runHook(
       promptPayload('why does this fail:\n-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----'),
       { projectRoot: tempRoot },
     );
     expect(result.status).toBe(2);
   });
 
-  it('allows a keyword-assignment that is not itself a credential (format-true only)', () => {
+  it('allows a keyword-assignment that is not itself a credential (format-true only)', async () => {
     // The guard deliberately has no keyword-assignment lane (source of every
     // historical false positive): a match must itself BE a vendor key, private
     // key block, or JWT. A prose password assignment flows.
-    const result = runHook(promptPayload('db config: password = "Sup3rS3cretLongPassw0rd!"'), { projectRoot: tempRoot });
+    const result = await runHook(promptPayload('db config: password = "Sup3rS3cretLongPassw0rd!"'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
     expect(result.stderr).not.toContain('Sup3rS3cretLongPassw0rd!');
   });
 
-  it('allows a normal prompt without secrets', () => {
-    const result = runHook(promptPayload('fix the login bug in src/auth/login.py and run tests'), { projectRoot: tempRoot });
+  it('allows a normal prompt without secrets', async () => {
+    const result = await runHook(promptPayload('fix the login bug in src/auth/login.py and run tests'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
 
-  it('allows short fake placeholder tokens below the length threshold', () => {
-    const result = runHook(promptPayload('the test fixture uses token sk-test-123'), { projectRoot: tempRoot });
+  it('allows short fake placeholder tokens below the length threshold', async () => {
+    const result = await runHook(promptPayload('the test fixture uses token sk-test-123'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
 
-  it('allows an allowlisted exact value (explicit user approval)', () => {
+  it('allows an allowlisted exact value (explicit user approval)', async () => {
     const root = makeProjectRoot({
       config: {},
       allowlist: { values: [createHash('sha256').update(FAKE_OPENAI_KEY).digest('hex')] },
     });
-    const result = runHook(promptPayload(`use key ${FAKE_OPENAI_KEY} for the migration`), { projectRoot: root });
+    const result = await runHook(promptPayload(`use key ${FAKE_OPENAI_KEY} for the migration`), { projectRoot: root });
     fs.rmSync(root, { recursive: true, force: true });
     expect(result.status).toBe(0);
   });
 });
 
 describe('sensitive-data-guard.sh — secret file reads (PreToolUse Read/Grep)', () => {
-  it('blocks reading .env', () => {
-    const result = runHook(readPayload('/project/.env'), { projectRoot: tempRoot });
+  it('blocks reading .env', async () => {
+    const result = await runHook(readPayload('/project/.env'), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
     expect(result.stderr).toMatch(/BLOCKED/i);
   });
 
-  it('blocks reading .env.production.local', () => {
-    const result = runHook(readPayload('/project/config/.env.production.local'), { projectRoot: tempRoot });
+  it('blocks reading .env.production.local', async () => {
+    const result = await runHook(readPayload('/project/config/.env.production.local'), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
   });
 
-  it('blocks reading an SSH private key', () => {
-    const result = runHook(readPayload('/Users/dev/.ssh/id_rsa'), { projectRoot: tempRoot });
+  it('blocks reading an SSH private key', async () => {
+    const result = await runHook(readPayload('/Users/dev/.ssh/id_rsa'), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
   });
 
-  it('blocks reading pem / credentials / service account files', () => {
+  it('blocks reading pem / credentials / service account files', async () => {
     for (const file of ['/p/server.pem', '/p/credentials.json', '/p/serviceAccount-fb.json', '/p/.npmrc']) {
-      const result = runHook(readPayload(file), { projectRoot: tempRoot });
+      const result = await runHook(readPayload(file), { projectRoot: tempRoot });
       expect(result.status, `expected block for ${file}`).toBe(2);
     }
   });
 
-  it('allows reading .env placeholder variants (example/sample/template/dist)', () => {
+  it('allows reading .env placeholder variants (example/sample/template/dist)', async () => {
     for (const file of [
       '/project/.env.example',
       '/project/.env.example.local',
@@ -209,126 +219,126 @@ describe('sensitive-data-guard.sh — secret file reads (PreToolUse Read/Grep)',
       '/project/.env.production.example',
       '/project/config/.env.dev.example',
     ]) {
-      const result = runHook(readPayload(file), { projectRoot: tempRoot });
+      const result = await runHook(readPayload(file), { projectRoot: tempRoot });
       expect(result.status, `expected allow for ${file}`).toBe(0);
     }
   });
 
-  it('still blocks real .env files', () => {
+  it('still blocks real .env files', async () => {
     for (const file of ['/project/.env', '/project/.env.local', '/project/.env.production']) {
-      const result = runHook(readPayload(file), { projectRoot: tempRoot });
+      const result = await runHook(readPayload(file), { projectRoot: tempRoot });
       expect(result.status, `expected block for ${file}`).toBe(2);
     }
   });
 
-  it('allows reading a public SSH key', () => {
-    const result = runHook(readPayload('/Users/dev/.ssh/id_rsa.pub'), { projectRoot: tempRoot });
+  it('allows reading a public SSH key', async () => {
+    const result = await runHook(readPayload('/Users/dev/.ssh/id_rsa.pub'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
 
-  it('allows reading normal source files', () => {
-    const result = runHook(readPayload('/project/src/auth/login.ts'), { projectRoot: tempRoot });
+  it('allows reading normal source files', async () => {
+    const result = await runHook(readPayload('/project/src/auth/login.ts'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
 
-  it('blocks Grep whose path targets a secret file', () => {
-    const result = runHook(grepPayload('/project/.env', 'DATABASE'), { projectRoot: tempRoot });
+  it('blocks Grep whose path targets a secret file', async () => {
+    const result = await runHook(grepPayload('/project/.env', 'DATABASE'), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
   });
 
-  it('blocks Grep whose pattern embeds a secret literal', () => {
-    const result = runHook(grepPayload('/project/src', FAKE_OPENAI_KEY), { projectRoot: tempRoot });
+  it('blocks Grep whose pattern embeds a secret literal', async () => {
+    const result = await runHook(grepPayload('/project/src', FAKE_OPENAI_KEY), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
     expect(result.stderr).not.toContain(FAKE_OPENAI_KEY);
   });
 
-  it('allows Grep for the word password in source (keyword mention, no secret value)', () => {
-    const result = runHook(grepPayload('/project/src', 'password'), { projectRoot: tempRoot });
+  it('allows Grep for the word password in source (keyword mention, no secret value)', async () => {
+    const result = await runHook(grepPayload('/project/src', 'password'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
 
-  it('allows an allowlisted secret file path', () => {
+  it('allows an allowlisted secret file path', async () => {
     const root = makeProjectRoot({
       config: {},
       allowlist: { paths: ['/project/.env'] },
     });
-    const result = runHook(readPayload('/project/.env'), { projectRoot: root });
+    const result = await runHook(readPayload('/project/.env'), { projectRoot: root });
     fs.rmSync(root, { recursive: true, force: true });
     expect(result.status).toBe(0);
   });
 });
 
 describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', () => {
-  it('blocks cat .env', () => {
-    const result = runHook(bashPayload('cat .env'), { projectRoot: tempRoot });
+  it('blocks cat .env', async () => {
+    const result = await runHook(bashPayload('cat .env'), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
   });
 
-  it('blocks head/tail/less on a secret file', () => {
+  it('blocks head/tail/less on a secret file', async () => {
     for (const command of ['head -5 .env', 'tail -n 3 /project/.env.local', 'less ~/.ssh/id_rsa']) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
 
-  it('blocks a bare env / printenv dump', () => {
+  it('blocks a bare env / printenv dump', async () => {
     for (const command of ['env', 'printenv', 'env | grep -i anthropic']) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
 
-  it('blocks curl with an embedded bearer token', () => {
-    const result = runHook(bashPayload(`curl -H "Authorization: Bearer ${FAKE_JWT}" https://api.example.com/v1/me`), {
+  it('blocks curl with an embedded bearer token', async () => {
+    const result = await runHook(bashPayload(`curl -H "Authorization: Bearer ${FAKE_JWT}" https://api.example.com/v1/me`), {
       projectRoot: tempRoot,
     });
     expect(result.status).toBe(2);
     expect(result.stderr).not.toContain(FAKE_JWT);
   });
 
-  it('blocks curl with -u user:password', () => {
-    const result = runHook(bashPayload('curl -u admin:Hunter2SecretPass! https://api.example.com'), { projectRoot: tempRoot });
+  it('blocks curl with -u user:password', async () => {
+    const result = await runHook(bashPayload('curl -u admin:Hunter2SecretPass! https://api.example.com'), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
   });
 
   // `-u/--user` only means credentials on tools that authenticate with it. The same flag
   // on docker/runuser is a uid:gid selector — blocking it broke every containerised run
   // with an unexplained stop.
-  it('allows docker --user uid:gid (not credentials)', () => {
+  it('allows docker --user uid:gid (not credentials)', async () => {
     for (const command of [
       'docker run --user 1000:1000 alpine id',
       'docker run --rm -u node:node app npm test',
       'runuser -u builder -- make',
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected allow for: ${command}`).toBe(0);
     }
   });
 
-  it('allows a purely numeric user:pair even on curl (uid:gid, not a password)', () => {
-    const result = runHook(bashPayload('curl -u 1000:1000 https://internal.example.com/healthz'), { projectRoot: tempRoot });
+  it('allows a purely numeric user:pair even on curl (uid:gid, not a password)', async () => {
+    const result = await runHook(bashPayload('curl -u 1000:1000 https://internal.example.com/healthz'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
 
-  it('still blocks credentials piped into curl via a second segment', () => {
-    const result = runHook(bashPayload('echo token | curl -u admin:Hunter2SecretPass! https://api.example.com'), { projectRoot: tempRoot });
+  it('still blocks credentials piped into curl via a second segment', async () => {
+    const result = await runHook(bashPayload('echo token | curl -u admin:Hunter2SecretPass! https://api.example.com'), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
   });
 
-  it('blocks a command exporting a real-looking API key', () => {
-    const result = runHook(bashPayload(`OPENAI_API_KEY=${FAKE_OPENAI_KEY} node scripts/check.js`), { projectRoot: tempRoot });
+  it('blocks a command exporting a real-looking API key', async () => {
+    const result = await runHook(bashPayload(`OPENAI_API_KEY=${FAKE_OPENAI_KEY} node scripts/check.js`), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
     expect(result.stderr).not.toContain(FAKE_OPENAI_KEY);
   });
 
-  it('blocks a git remote URL with embedded credentials', () => {
-    const result = runHook(bashPayload('git clone https://dev:ghp_1234567890abcdefghijklmnopqrstuv@github.com/org/repo.git'), {
+  it('blocks a git remote URL with embedded credentials', async () => {
+    const result = await runHook(bashPayload('git clone https://dev:ghp_1234567890abcdefghijklmnopqrstuv@github.com/org/repo.git'), {
       projectRoot: tempRoot,
     });
     expect(result.status).toBe(2);
   });
 
-  it('allows normal commands', () => {
+  it('allows normal commands', async () => {
     for (const command of [
       'yarn test',
       'cat src/index.js',
@@ -336,13 +346,13 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
       'grep -rn "password" src/',
       'curl https://api.example.com/health',
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected allow for: ${command}`).toBe(0);
     }
   });
 
-  it('allows printenv with an explicit benign variable', () => {
-    const result = runHook(bashPayload('printenv PATH'), { projectRoot: tempRoot });
+  it('allows printenv with an explicit benign variable', async () => {
+    const result = await runHook(bashPayload('printenv PATH'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
 
@@ -351,7 +361,7 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
   // The shell removes quote characters mid-word (".e"nv -> .env), expands
   // $(…)/backtick bodies, and iterates literal lists — the scanner must
   // normalise the same way or every one of these reaches RC=0.
-  it('blocks protected files hidden by intra-word quote splicing', () => {
+  it('blocks protected files hidden by intra-word quote splicing', async () => {
     for (const command of [
       'cat ".e"nv',
       "cat .e''nv",
@@ -359,43 +369,43 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
       'cat ".env.local"',
       "cat './secrets/id_rsa'",
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
 
-  it('blocks dump verbs hiding inside $(…) and backtick substitution bodies', () => {
+  it('blocks dump verbs hiding inside $(…) and backtick substitution bodies', async () => {
     for (const command of [
       'echo $(cat .env)',
       'echo `cat .env`',
       'x=$(cat ~/.ssh/id_rsa); echo done',
       'cat $(echo a; cat .env)',
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
 
-  it('blocks protected files produced by substitution as dump-verb arguments', () => {
+  it('blocks protected files produced by substitution as dump-verb arguments', async () => {
     for (const command of ['cat $(echo .env)', 'cat $(printf %s .env.local)']) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
 
-  it('blocks loop and read-redirect indirection over protected files', () => {
+  it('blocks loop and read-redirect indirection over protected files', async () => {
     for (const command of [
       'for f in .env; do cat "$f"; done',
       'for f in a.txt .env.local; do echo "$f"; done',
       'while read line < .env; do echo "$line"; done',
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
 
   // R4.5 fix-round-1 regression (reviewer verdict on W2-D03):
-  it('keeps backslashes literal inside quotes — quoted Windows paths still classify', () => {
+  it('keeps backslashes literal inside quotes — quoted Windows paths still classify', async () => {
     // bash keeps `\` literal inside quotes: 'C:\secrets\.env' is a literal
     // Windows/git-bash path to a protected file, not an escape sequence.
     for (const command of [
@@ -403,12 +413,12 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
       'cat "C:\\secrets\\.env"',
       "cat 'a b/.env'",
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
 
-  it('blocks substitution spans spliced mid-word onto a protected name', () => {
+  it('blocks substitution spans spliced mid-word onto a protected name', async () => {
     // The shell expands $(:)/$()/'`:`' to the empty string, so `.env$(:)` IS
     // .env. An edge-only trim left the opener inside the token and missed it.
     for (const command of [
@@ -418,12 +428,12 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
       'cat .env`echo `',
       'cat ".env"$(:)',
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
 
-  it('splits words the way the shell does — ${IFS} splice and quoted assignment space', () => {
+  it('splits words the way the shell does — ${IFS} splice and quoted assignment space', async () => {
     // `cat${IFS}.env` word-splits to `cat` + `.env`; `X="a b" cat .env` keeps
     // the quoted space inside the assignment word so cat resolves as head.
     for (const command of [
@@ -433,7 +443,7 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
       'X="a b" cat .env',
       "X='a b' cat .env.local",
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
@@ -441,7 +451,7 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
   // R4.5 fix-round-3 regression (critical finding): a shell -c / eval operand
   // was only scanned when it carried literal whitespace or quote marks, so
   // compact inner commands (redirect / ${IFS} / escaped space) bypassed.
-  it('denies compact command strings inside -c and eval operands', () => {
+  it('denies compact command strings inside -c and eval operands', async () => {
     for (const command of [
       "bash -c 'cat<.env'",
       "sh -c 'cat<.env'",
@@ -454,12 +464,12 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
       "eval 'cat\\ .env'",
       "su root -c 'cat<.env'",
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected block for: ${command}`).toBe(2);
     }
   });
 
-  it('still allows benign quoting, parameter expansion and substitutions', () => {
+  it('still allows benign quoting, parameter expansion and substitutions', async () => {
     for (const command of [
       'cat README.md',
       'echo ${EDITOR}',
@@ -469,34 +479,34 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
       'for f in src/*.ts; do wc -l "$f"; done',
       'cat docs/.env.example',
     ]) {
-      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      const result = await runHook(bashPayload(command), { projectRoot: tempRoot });
       expect(result.status, `expected allow for: ${command}`).toBe(0);
     }
   });
 });
 
 describe('sensitive-data-guard.sh — config and failure modes', () => {
-  it('is fully disabled when security.sensitiveDataGate is false', () => {
+  it('is fully disabled when security.sensitiveDataGate is false', async () => {
     const root = makeProjectRoot({ config: { security: { sensitiveDataGate: false } } });
-    const result = runHook(promptPayload(`key=${FAKE_OPENAI_KEY}`), { projectRoot: root });
+    const result = await runHook(promptPayload(`key=${FAKE_OPENAI_KEY}`), { projectRoot: root });
     fs.rmSync(root, { recursive: true, force: true });
     expect(result.status).toBe(0);
   });
 
-  it('defaults to enabled when no config file exists', () => {
+  it('defaults to enabled when no config file exists', async () => {
     const root = makeProjectRoot({});
     fs.rmSync(path.join(root, '.ukit', 'storage', 'config.json'), { force: true });
-    const result = runHook(promptPayload(`key=${FAKE_OPENAI_KEY}`), { projectRoot: root });
+    const result = await runHook(promptPayload(`key=${FAKE_OPENAI_KEY}`), { projectRoot: root });
     expect(result.status).toBe(2);
   });
 
-  it('fails open on malformed stdin (nothing to scan)', () => {
-    const result = runHook('not-json', { projectRoot: tempRoot });
+  it('fails open on malformed stdin (nothing to scan)', async () => {
+    const result = await runHook('not-json', { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
 
-  it('ignores events with no relevant channel', () => {
-    const result = runHook(
+  it('ignores events with no relevant channel', async () => {
+    const result = await runHook(
       { hook_event_name: 'PreToolUse', tool_name: 'TodoWrite', tool_input: { todos: [] } },
       { projectRoot: tempRoot },
     );
@@ -512,8 +522,8 @@ describe('sensitive-data-guard.sh — config and failure modes', () => {
 describe('sensitive-data-guard.sh — machine-generated envelope lane (UserPromptSubmit)', () => {
   const envelopeBody = `background agent finished; fixture value ${FAKE_AWS_KEY} present in task text`;
 
-  it('delivers a task-notification envelope containing a secret-shaped fixture (exit 0 + redacted systemMessage)', () => {
-    const result = runHook(promptPayload(`<task-notification>agent-1 done\n${envelopeBody}\n</task-notification>`), {
+  it('delivers a task-notification envelope containing a secret-shaped fixture (exit 0 + redacted systemMessage)', async () => {
+    const result = await runHook(promptPayload(`<task-notification>agent-1 done\n${envelopeBody}\n</task-notification>`), {
       projectRoot: tempRoot,
     });
     expect(result.status).toBe(0);
@@ -523,23 +533,23 @@ describe('sensitive-data-guard.sh — machine-generated envelope lane (UserPromp
     expect(result.stderr).not.toContain(FAKE_AWS_KEY);
   });
 
-  it('delivers system-reminder and cross-session-message envelopes the same way', () => {
+  it('delivers system-reminder and cross-session-message envelopes the same way', async () => {
     for (const tag of ['system-reminder', 'cross-session-message']) {
-      const result = runHook(promptPayload(`<${tag}>\n${envelopeBody}\n</${tag}>`), { projectRoot: tempRoot });
+      const result = await runHook(promptPayload(`<${tag}>\n${envelopeBody}\n</${tag}>`), { projectRoot: tempRoot });
       expect(result.status, `expected allow for <${tag}> envelope`).toBe(0);
     }
   });
 
-  it('still blocks the same fixture in a user-typed prompt (fail-closed unchanged)', () => {
-    const result = runHook(promptPayload(`configure aws with ${FAKE_AWS_KEY}`), { projectRoot: tempRoot });
+  it('still blocks the same fixture in a user-typed prompt (fail-closed unchanged)', async () => {
+    const result = await runHook(promptPayload(`configure aws with ${FAKE_AWS_KEY}`), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
     expect(result.stderr).toMatch(/BLOCKED/i);
   });
 
-  it('does not apply the machine-envelope lane to Bash commands', () => {
+  it('does not apply the machine-envelope lane to Bash commands', async () => {
     // There is no format-true secret here: this case only keeps the envelope
     // lane scoped to UserPromptSubmit rather than making Bash envelope-shaped.
-    const result = runHook(bashPayload('echo <task-notification> body'), { projectRoot: tempRoot });
+    const result = await runHook(bashPayload('echo <task-notification> body'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
 
@@ -550,8 +560,8 @@ describe('sensitive-data-guard.sh — machine-generated envelope lane (UserPromp
       'a complete envelope followed by typed text',
       `<system-reminder>context ${FAKE_AWS_KEY}</system-reminder>\nPlease configure AWS with ${FAKE_AWS_KEY}`,
     ],
-  ])('blocks %s (machine envelopes must be complete and cover the whole prompt)', (_caseName, prompt) => {
-    const result = runHook(promptPayload(prompt), { projectRoot: tempRoot });
+  ])('blocks %s (machine envelopes must be complete and cover the whole prompt)', async (_caseName, prompt) => {
+    const result = await runHook(promptPayload(prompt), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
   });
 });
@@ -600,7 +610,7 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
       ['the test fixture uses token sk-test-123', false],
     ];
     for (const [text, want] of corpus) {
-      const result = runHook(promptPayload(text), { projectRoot: tempRoot });
+      const result = await runHook(promptPayload(text), { projectRoot: tempRoot });
       expect(result.status === 2, `hook verdict for: ${text}`).toBe(want);
       expect(scanner.scanText(text).hasSecret, `scanner verdict for: ${text}`).toBe(want);
     }
@@ -744,6 +754,12 @@ describe('sensitive-data-guard.sh — truncated payload salvage (TASK-003)', () 
     }
   }
 
+  // In-process twin of runRaw: the same truncated bytes go through the hook entry's payloadText salvage lane.
+  async function runRawInProc(input) {
+    const verdict = await runGuardInProcess({ payloadText: input, projectRoot: tempRoot, env: { ...process.env, PROJECT_ROOT: tempRoot } });
+    return { status: verdict.code, stdout: verdict.stdout || '', stderr: verdict.stderr || '' };
+  }
+
   function stdoutJson(result) {
     const line = result.stdout.split('\n').find((l) => l.trim().startsWith('{'));
     try { return JSON.parse(line); } catch { return null; }
@@ -758,27 +774,27 @@ describe('sensitive-data-guard.sh — truncated payload salvage (TASK-003)', () 
     expect(result.stderr).toMatch(/BLOCKED/);
   });
 
-  it('complete salvaged benign command -> clean pass, not a refusal', () => {
+  it('complete salvaged benign command -> clean pass, not a refusal', async () => {
     const input = truncatedInput(
       '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls -la"}',
     );
-    const result = runRaw(input);
+    const result = await runRawInProc(input);
     expect(result.status).toBe(0);
   });
 
-  it('complete salvaged Read of a secret file -> blocked', () => {
+  it('complete salvaged Read of a secret file -> blocked', async () => {
     const input = truncatedInput(
       '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"/app/.env"}',
     );
-    const result = runRaw(input);
+    const result = await runRawInProc(input);
     expect(result.status).toBe(2);
   });
 
-  it('complete salvaged prompt containing a secret -> blocked', () => {
+  it('complete salvaged prompt containing a secret -> blocked', async () => {
     const input = truncatedInput(
       `{"hook_event_name":"UserPromptSubmit","prompt":"use this key ${FAKE_OPENAI_KEY}"}`,
     );
-    const result = runRaw(input);
+    const result = await runRawInProc(input);
     expect(result.status).toBe(2);
   });
 
@@ -794,11 +810,11 @@ describe('sensitive-data-guard.sh — truncated payload salvage (TASK-003)', () 
     expect(msg?.hookSpecificOutput?.permissionDecision).not.toBe('ask');
   });
 
-  it('unrecoverable tool_name on a truncated PreToolUse -> fail-closed refusal', () => {
+  it('unrecoverable tool_name on a truncated PreToolUse -> fail-closed refusal', async () => {
     const input = truncatedInput(
       '{"hook_event_name":"PreToolUse","tool_name":"Bas',
     );
-    const result = runRaw(input);
+    const result = await runRawInProc(input);
     expect(result.status).toBe(2);
   });
 });
