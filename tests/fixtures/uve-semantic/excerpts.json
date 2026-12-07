@@ -1,0 +1,18 @@
+{
+ "changed": {
+  "src/config/flags.js": "// diff hunk @@ -10,8 +10,9 @@\nconst DEFAULTS = {\n  'search.fuzzy': true,\n-  'checkout.mode': 'legacy',\n+  'checkout.mode': 'v2',\n  'ui.theme': 'light',\n};\nexport function readFlag(key) {\n  return key in overrides ? overrides[key] : DEFAULTS[key];\n}",
+  "src/plugins/pdf.js": "// diff hunk @@ -1,6 +1,7 @@\nexport const name = 'pdf';\n-export function renderPdf(doc) { return encode(doc, { dpi: 150 }); }\n+export function renderPdf(doc, opts = {}) { return encode(doc, { dpi: opts.dpi ?? 300 }); }\nexport default { name, render: renderPdf };",
+  "db/schema/orders.sql": "-- diff hunk @@ -3,7 +3,7 @@\nCREATE TABLE orders (\n  id BIGINT PRIMARY KEY,\n-  total_cents INTEGER NOT NULL,\n+  amount_cents INTEGER NOT NULL,\n  status TEXT NOT NULL,\n  created_at TIMESTAMP NOT NULL\n);",
+  "src/events/emit-paid.js": "// diff hunk @@ -4,6 +4,6 @@\nimport { bus } from '../bus.js';\nexport function emitPaid(order) {\n-  bus.emit('order.paid', { id: order.id, total: order.total });\n+  bus.emit('order.paid', { orderId: order.id, amount: order.total });\n}",
+  "src/env/defaults.js": "// diff hunk @@ -1,5 +1,5 @@\nexport const defaults = {\n  LOG_LEVEL: 'info',\n-  CACHE_V2: '0',\n+  CACHE_V2: '1',\n  PORT: '3000',\n};\nfor (const [k, v] of Object.entries(defaults)) process.env[k] ??= v;"
+ },
+ "tests": {
+  "tests/checkout.test.js": "import { describe, it, expect } from 'vitest';\nimport { checkout } from '../src/checkout.js';\n\ndescribe('checkout', () => {\n  it('uses the configured checkout.mode flow', () => {\n    expect(checkout({ items: [1] }).flow).toBe('legacy');\n  });",
+  "tests/loader.test.js": "import { describe, it, expect } from 'vitest';\nimport { loadPlugin } from '../src/loader.js';\n\ndescribe('loader', () => {\n  it('loads a plugin by name and renders', async () => {\n    const p = await loadPlugin('pdf');\n    expect(p.render({ pages: 1 }).dpi).toBe(150);\n  });",
+  "tests/reports.test.js": "import { describe, it, expect } from 'vitest';\nimport { db } from './helpers/db.js';\nimport { revenueReport } from '../src/reports/revenue.js';\n\ndescribe('revenue report', () => {\n  it('sums total_cents per day', async () => {\n    await db.seed('orders', [{ total_cents: 500, status: 'paid' }]);",
+  "tests/mailer.test.js": "import { describe, it, expect } from 'vitest';\nimport { bus } from '../src/bus.js';\nimport '../src/mailer.js';\n\ndescribe('mailer', () => {\n  it('sends a receipt when an order is paid', () => {\n    const sent = captureMail();\n    bus.emit('order.paid', { id: 7, total: 900 });",
+  "tests/cache.test.js": "import { describe, it, expect } from 'vitest';\nimport { createCache } from '../src/cache.js';\n\ndescribe('cache', () => {\n  it('v1 store is used unless the v2 env switch is on', () => {\n    expect(createCache().kind).toBe(process.env.CACHE_V2 === '1' ? 'v2' : 'v1');\n  });",
+  "tests/unrelated.test.js": "import { describe, it, expect } from 'vitest';\nimport { slugify } from '../src/util/slug.js';\n\ndescribe('slugify', () => {\n  it('lowercases and dashes', () => {\n    expect(slugify('Hello World')).toBe('hello-world');\n  });"
+ },
+ "note": "Synthetic, author-written excerpts: changed region of each changed file + head/imports of each universe test. Contains no case rationale and no answer labels."
+}
