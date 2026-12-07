@@ -49,3 +49,18 @@ export const HEAVY_FIRST = [
   'tests/hooks/releaseCompletionEvidence.f.test.js',
   'tests/hooks/releaseCompletionEvidence.g.test.js',
 ];
+
+// Priority files (failed on the last run + area-mates, repo-relative, planned order) come from the
+// release batch runner via UKIT_TEST_PRIORITY_FILES; they rank ahead of the heavy-first list.
+export function parsePriorityEnv(raw) {
+  try { const v = JSON.parse(raw ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
+}
+
+// Pure rank of a spec module id: priority files (given order) < HEAVY_FIRST (list order) < the rest.
+export function rankSpec(moduleId, priority = []) {
+  const id = String(moduleId ?? '').replace(/\\/g, '/');
+  const p = priority.findIndex((rel) => id.endsWith(`/${rel}`));
+  if (p !== -1) return p - priority.length - 1;
+  const h = HEAVY_FIRST.findIndex((rel) => id.endsWith(`/${rel}`));
+  return h === -1 ? HEAVY_FIRST.length : h;
+}

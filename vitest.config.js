@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { BaseSequencer } from 'vitest/node';
-import { HEAVY_FIRST } from './scripts/release/heavy-first.mjs';
+import { rankSpec, parsePriorityEnv } from './scripts/release/heavy-first.mjs';
 
 // Vitest 2.1.x never loads its duration cache (ResultsCache gates on minor >= 30), so files are
 // ordered by size alone and a small-but-slow suite can start last, leaving a long single-worker tail
@@ -9,11 +9,8 @@ import { HEAVY_FIRST } from './scripts/release/heavy-first.mjs';
 class HeavyFirstSequencer extends BaseSequencer {
   async sort(files) {
     const sorted = await super.sort(files);
-    const rank = (spec) => {
-      const id = String(spec.moduleId ?? spec[1] ?? '').replace(/\\/g, '/');
-      const index = HEAVY_FIRST.findIndex((rel) => id.endsWith(`/${rel}`));
-      return index === -1 ? HEAVY_FIRST.length : index;
-    };
+    const priority = parsePriorityEnv(process.env.UKIT_TEST_PRIORITY_FILES);
+    const rank = (spec) => rankSpec(spec.moduleId ?? spec[1], priority);
     return sorted.map((spec, order) => ({ spec, order, rank: rank(spec) }))
       .sort((a, b) => a.rank - b.rank || a.order - b.order)
       .map(({ spec }) => spec);
