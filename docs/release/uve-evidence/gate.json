@@ -2,10 +2,10 @@
   "schema": 1,
   "kind": "uve-gate",
   "seeded": 0,
-  "missed": 0,
+  "missed": 3,
   "recall": null,
-  "rulesHash": "46f68a471d789a9575ee3b76c608ffb0c070baee1cdac85d322b4aa75cd0e435",
-  "createdAt": "2026-12-07T10:14:15.451Z",
+  "rulesHash": "a8621c42471cfad3ddc9fd29d5565caa43d03627a4ef36ea80d9d73618e9d583",
+  "createdAt": "2026-12-07T23:09:31.121Z",
   "open": false,
   "criteria": {
     "minComparisons": 20,
@@ -25,7 +25,7 @@
     "comparisons": 24,
     "errored": 0,
     "detected": 14,
-    "misses": 0,
+    "misses": 3,
     "kinds": [
       "contract",
       "fixture",
@@ -36,15 +36,16 @@
     ]
   },
   "reasons": [
+    "3 confirmed miss(es): a failing test file was outside the selection",
     "a comparison was not planned under native impact authority"
   ],
   "evidenceIds": [
-    "982eb839abbba66cf76881409f66bf05c6ba39aab17b684c33c3cd9680afab5c"
+    "85582a12b2e8c255ce3075e27bde20eb3a3cb8a87e8b282508f0041216b93c0c"
   ],
   "snapshotIds": [
-    "f9b63b9dab08bceff441b66f5442bae61f3eced2:2103df3930253e046db60e1cb2af1dbb294cbba0"
+    "576e52368d13ebf3fa1cfdba37d462e829a07da7:1da38cf244c30485db5ac636b9a966738caceb30"
   ],
-  "producingVersion": "5.1.0",
-  "evaluatedAt": "2026-12-07T10:14:15.443Z",
-  "integrity": "881103f07646bedd10012cb94afbd22de15d22f8e962b9b5a46c306f1dae8639"
+  "producingVersion": "5.1.11",
+  "evaluatedAt": "2026-12-07T23:09:31.111Z",
+  "integrity": "a5ebe085a9b618cb2e5e8748c7fb5d223ae55d23b67a5af03c6fce59d5337d0e"
 }
