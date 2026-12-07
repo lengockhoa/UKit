@@ -20,6 +20,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN } from './test-batches-adapters.mjs';
+import * as uve from './uve.mjs';
 
 export { ADAPTERS };
 export const DEFAULTS = Object.freeze({
@@ -52,7 +53,7 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 export function parseArgs(argv) {
   const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false, since: null,
     batchCases: null, batchFiles: null, workers: null, heavyMb: null, timeoutMs: null, file: null, python: null,
-    resourceWarnings: false, splitOversized: false, criticalFreeMb: null, extra: [], errors: [] };
+    resourceWarnings: false, splitOversized: false, explain: null, criticalFreeMb: null, extra: [], errors: [] };
   const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -66,6 +67,7 @@ export function parseArgs(argv) {
       case '--json': out.json = true; break;
       case '--guard': out.guard.push(next()); break;
       case '--changed': out.changed = true; break;
+      case '--explain': out.explain = argv[i + 1] && !argv[i + 1].startsWith('--') ? next() : true; break;
       case '--since': out.since = next(); break;
       case '--batch-size': out.batchCases = num(a, next()); break;
       case '--batch-files': out.batchFiles = num(a, next()); break;
@@ -647,6 +649,11 @@ export function pruneRuns(storage, keep = DEFAULTS.keepRuns) {
 function discoverAndPlan(ctx, adapter) {
   const discovered = adapter.discover(ctx);
   if (!discovered.ok) return { error: discovered.error, version: discovered.version };
+  if (ctx.onlyFiles) { // UVE selection: a subset of the discovered universe (the plan accounts for the rest)
+    const keep = new Set(ctx.onlyFiles);
+    discovered.files = (discovered.files ?? []).filter((f) => keep.has(toPosix(f)));
+    if (Array.isArray(discovered.tests)) discovered.tests = discovered.tests.filter((t) => keep.has(toPosix(t.file)));
+  }
   const inventory = buildInventory(discovered);
   const history = readHistory(ctx.storage);
   const batches = planBatches(inventory, { batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true });
@@ -678,6 +685,7 @@ export async function runSuite(ctx, framework, deps = {}) {
   }
   const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers });
   summary.oversized = planned.oversized;
+  summary.fileResults = uve.fileResultsOf(batchResults);
   if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
   summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
@@ -945,6 +953,7 @@ export async function detectLeaks(ctx, framework, file) {
 // ---------------------------------------------------------------- rendering / main
 
 export function renderSummary(s) {
+  if (s.uvePlanText) return s.uvePlanText + (s.verdict && s.verdict !== 'PLANNED' ? `\n[test-batches] ${s.verdict}${s.uveProblems?.length ? `: ${s.uveProblems.length} problem(s): ${s.uveProblems.slice(0, 5).map((p) => `${p.file} (${p.kind})`).join(', ')}` : ''}` : '');
   if (s.error) return `[test-batches] ${s.verdict}: ${s.error}`;
   const L = [];
   if (s.verdict === 'PLANNED') {
@@ -988,15 +997,49 @@ export function renderSummary(s) {
   return L.join('\n');
 }
 
+// `plan|run --changed`: UVE selection on top of the same discovery/batching/runner as the full modes.
+export async function uveChanged(ctx, args, framework, root) {
+  const adapter = ADAPTERS[framework];
+  const disc = adapter.discover({ ...ctx, filesOnly: true });
+  if (!disc.ok) return { framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: disc.error };
+  const universe = (disc.files ?? []).map(toPosix);
+  const ch = uve.gitChangedFiles(root, { since: args.since });
+  const runner = { name: framework, version: disc.version };
+  let plan;
+  if (!ch.ok) plan = uve.buildPlan({ root, universe, changed: [], runner, index: { ok: false, reason: ch.reason } });
+  else plan = uve.buildPlan({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
+  const gate = uve.readGate(root);
+  const selection = uve.selectExecution(plan, gate);
+  const out = { framework, frameworkVersion: disc.version, plan, selection: { execute: selection.execute.length, wouldSkip: selection.wouldSkip.length, skipped: selection.skipped.length, cached: selection.cached.length, gateOpen: gate.open, gateReason: gate.reason } };
+  const text = uve.renderPlan(plan, selection, { explain: args.explain });
+  out.uvePlanText = text;
+  if (args.mode === 'plan') { out.verdict = 'PLANNED'; out.exitCode = EXIT.PASS; if (args.json) out.executeFiles = selection.execute; return out; }
+  // run: execute only what the (gated) selection demands; cached/unaffected stay accounted in the plan.
+  if (!selection.execute.length) { out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; return out; }
+  const runCtx = { ...ctx, onlyFiles: selection.execute };
+  const summary = await runSuite(runCtx, framework, { onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`) });
+  if (summary.error) return { ...out, ...summary, uvePlanText: text };
+  const rec = uve.reconcileReceipt(selection.execute, summary);
+  for (const f of selection.execute) plan.files[f] = { ...plan.files[f], status: 'executed' };
+  plan.counts = uve.assertInvariant(universe, plan.files);
+  out.uveEvidence = uve.recordEvidence(root, plan, summary, rec.passed.filter((f) => uve.fileOk(summary.fileResults[f])), { runner });
+  return { ...out, runId: summary.runId, runDir: '', counts: summary.counts, failedIds: summary.failedIds, verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
+}
+
 export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   const args = parseArgs(argv);
   if (args.errors.length) { process.stderr.write(`${args.errors.join('\n')}\n`); return EXIT.INCOMPLETE; }
-  const root = path.resolve(args.root ?? cwd);
+  let root = path.resolve(args.root ?? cwd);
+  try { root = fs.realpathSync(root); } catch { /* keep */ } // runners report real paths; keep relative ids stable across symlinked roots
   const ctx = makeContext(args, root);
   const chosen = chooseFramework(root, args.framework ?? ctx.config.framework);
   let result;
   try {
     if (chosen.error && !(args.mode === 'audit')) result = { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: chosen.error };
+    else if (args.changed && (args.mode === 'plan' || args.mode === 'run')) {
+      result = await uveChanged(ctx, args, chosen.framework, root);
+      if (result.runDir !== undefined) result.runDir = toPosix(path.relative(root, ctx.runDir));
+    }
     else if (args.mode === 'plan') result = planOnly(ctx, chosen.framework);
     else if (args.mode === 'audit') result = auditProject(ctx, chosen.framework ?? null, { changedOnly: args.changed, since: args.since });
     else if (args.mode === 'detect-leaks') result = await detectLeaks(ctx, chosen.framework, args.file);
@@ -1005,6 +1048,10 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
         onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`),
       });
       result.runDir = toPosix(path.relative(root, ctx.runDir));
+      if (result.fileResults) {
+        const passed = Object.keys(result.fileResults).filter((f) => uve.fileOk(result.fileResults[f]));
+        result.uveEvidence = uve.recordEvidence(root, null, result, passed, { runner: { name: chosen.framework, version: result.frameworkVersion } });
+      }
     }
   } finally {
     fs.rmSync(ctx.pluginDir, { recursive: true, force: true });
