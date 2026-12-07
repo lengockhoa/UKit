@@ -28,7 +28,7 @@ edit/write evidence in the current turn, plus verification when the change is ri
 
 Check `.cache/index/` freshness first. Then run
 `node .claude/ukit/index/query-index.mjs "<error|symbol|path>"` and open only the top 1-3 suspect
-files before widening further. These node scripts work unchanged under omp. Full suite (or beyond a few targeted files): `node .claude/ukit/index/test-batches.mjs run`; only `PASS` is green. Before writing tests, plan their execution: case count incl. parametrize, small focused files within budget, fixture teardown, data isolated before app import (`testing-quality`; check `test-batches.mjs audit --changed`).
+files before widening further. These node scripts work unchanged under omp. Full suite (or beyond a few targeted files): `node .claude/ukit/index/test-batches.mjs run`; only `PASS` is green. Fail-first order: last failures → new tests → `--focus` area → changed → module mates → rest; narrow to the failing module with `--fail-fast`, fix, rerun, then one full confirmation run. Before writing tests, plan their execution: case count incl. parametrize, small focused files within budget, fixture teardown, data isolated before app import (`testing-quality`; check `test-batches.mjs audit --changed`).
 
 ## 5. Auto-activate skills
 
