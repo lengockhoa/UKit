@@ -5,8 +5,10 @@
 //! dependency graph iteratively (cycle-safe) and report the affected tests.
 //!
 //! This op never decides to skip anything: missing edges never prove
-//! non-impact, so every doubt (cold state, config/lockfile change, dynamic or
-//! unresolved edge, unindexed code change) sets `uncertain` and `fullRequired`.
+//! non-impact, so every doubt (cold state, config/lockfile change, unindexed
+//! code change) sets `uncertain` and `fullRequired`. Dynamic / unresolved edges
+//! are scoped instead: their owner files are treated as affected (selected,
+//! never proven unaffected) without escalating the whole suite.
 //! The JS accounting layer consumes the plan. `impact.mjs` is the JS twin of
 //! this algorithm; both must produce identical plans (parity tests).
 
@@ -771,9 +773,25 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
         }
     }
 
+    // Scoped uncertainty: a file that owns a dynamic or unresolved edge may load ANY changed file
+    // without a visible edge. Instead of forcing the whole suite, every owner is conservatively
+    // treated as affected (it, and everything importing it, is selected). Sound: unknown => selected.
+    let mut scoped_owners: BTreeSet<String> = BTreeSet::new();
+    if !seeds.is_empty() {
+        scoped_owners.extend(dynamic_edges.iter().cloned());
+        // An unresolved edge only matters when its candidate targets include a changed file
+        // (owners already in the closure are selected anyway).
+        for (from, cands) in &unresolved {
+            if cands.iter().any(|c| seeds.contains(c)) {
+                scoped_owners.insert(from.clone());
+            }
+        }
+    }
+
     // Iterative reverse closure (visited set => cycle-safe).
     let mut affected: HashSet<String> = seeds.iter().cloned().collect();
-    let mut stack: Vec<String> = seeds.iter().cloned().collect();
+    affected.extend(scoped_owners.iter().cloned());
+    let mut stack: Vec<String> = affected.iter().cloned().collect();
     let mut steps = 0usize;
     while let Some(n) = stack.pop() {
         steps += 1;
@@ -789,15 +807,7 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
         }
     }
 
-    // Uncertainty.
-    if !seeds.is_empty() && !dynamic_edges.is_empty() {
-        reasons.insert(format!("dynamic-edge:{}", dynamic_edges.iter().min().unwrap()));
-    }
-    for (from, cands) in &unresolved {
-        if affected.contains(from) || cands.iter().any(|c| seeds.contains(c)) {
-            reasons.insert(format!("unresolved-edge:{from}"));
-        }
-    }
+    // Uncertainty (dynamic/unresolved edges are scoped above, never whole-suite).
     for s in &seeds {
         // Fixtures, generators, data, docs: a change with no graph evidence
         // is never proof of non-impact.
@@ -889,6 +899,7 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
             "fullRequired": uncertain,
             "affectedTests": affected_tests.iter().collect::<Vec<_>>(),
         },
+        "scopedOwners": scoped_owners.iter().collect::<Vec<_>>(),
         "persisted": persisted,
         "commit": commit,
         "authority": "native",
@@ -1106,8 +1117,10 @@ mod tests {
         assert_eq!(r["changes"]["modified"], json!(["src/c.js"]));
         edges.push(json!({"from":"src/b.js","to":"./x/${n}","kind":"dynamic-import","dynamic":true}));
         let r = run(&root, &state, "p", edges.clone(), vec![]);
-        assert_eq!(r["uncertain"], true);
-        assert!(r["reasons"].to_string().contains("dynamic-edge"));
+        // scoped: the dynamic owner is selected, the run is NOT whole-suite uncertain
+        assert_eq!(r["uncertain"], false, "{r}");
+        assert_eq!(r["scopedOwners"], json!(["src/b.js"]));
+        assert!(r["plan"]["affectedTests"].to_string().contains("tests/"));
         // corrupt state => cold rebuild, no error
         fs::write(pointer_path(&state, "p"), "{not json").unwrap();
         let r = run(&root, &state, "p", edges, vec![]);

@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "kind": "uve-gate",
+  "seeded": 0,
+  "missed": 0,
+  "recall": null,
+  "rulesHash": "46f68a471d789a9575ee3b76c608ffb0c070baee1cdac85d322b4aa75cd0e435",
+  "createdAt": "2026-12-07T10:14:15.451Z",
+  "open": false,
+  "criteria": {
+    "minComparisons": 20,
+    "minDetected": 5,
+    "maxConfirmedMisses": 0,
+    "requiredKinds": [
+      "shared-core",
+      "contract",
+      "fixture",
+      "test-discovery-config"
+    ],
+    "requireTrustedInventory": true,
+    "requireNativeAuthority": true
+  },
+  "stats": {
+    "evidenceFiles": 1,
+    "comparisons": 24,
+    "errored": 0,
+    "detected": 14,
+    "misses": 0,
+    "kinds": [
+      "contract",
+      "fixture",
+      "function",
+      "module",
+      "shared-core",
+      "test-discovery-config"
+    ]
+  },
+  "reasons": [
+    "a comparison was not planned under native impact authority"
+  ],
+  "evidenceIds": [
+    "982eb839abbba66cf76881409f66bf05c6ba39aab17b684c33c3cd9680afab5c"
+  ],
+  "snapshotIds": [
+    "f9b63b9dab08bceff441b66f5442bae61f3eced2:2103df3930253e046db60e1cb2af1dbb294cbba0"
+  ],
+  "producingVersion": "5.1.0",
+  "evaluatedAt": "2026-12-07T10:14:15.443Z",
+  "integrity": "881103f07646bedd10012cb94afbd22de15d22f8e962b9b5a46c306f1dae8639"
+}

@@ -103,3 +103,16 @@ failed-last-run, then changed-since-last-tag or content-hash-drifted files first
 fallback). The Rust kernel has no schedule op (`schedule` is only an error code), so planning is JS. Cheap gates (test
 design audit, dead-code, render, doc preflight, skill audit, doc contracts, consistency) start first. `--collect-all`
 (or `UKIT_VERIFY_COLLECT_ALL=1`) runs every phase and lists all failures; result.json stays `failed`.
+
+## Gate production (5.1.x)
+`node template_project/.claude/ukit/index/test-batches.mjs uve gate --evaluate` reads `docs/release/uve-evidence/shadow-*.json` (schema 2: immutable snapshot head/tree + rules hash) and writes
+`gate.json` with evidence ids, snapshot ids and producing version. Criteria (`GATE_CRITERIA` in `uve.mjs`): >= 20 comparisons, >= 5 with a real failing test, 0 confirmed misses, kinds shared-core /
+contract / fixture / test-discovery-config all present, inventory trusted (accounting == universe), native impact authority in every comparison and available now. Unmet -> a CLOSED record is written;
+a later miss in the ledger closes an open gate without re-evaluation. Release (`release:verify`, env `UKIT_RELEASE_VERIFY=1`) always runs the full suite regardless of the gate.
+
+### Shadow v2 (`uve-evidence/shadow-2026-12-07-v2.json`): 24 mutations, gate CLOSED
+544 files (tests/core,index,cli,consistency,mission,contract), 22 pre-existing failures excluded. 24 mutations (6 function/module, 5 shared-core, 4 contract, 4 fixture, 5 test-discovery-config), 14 caught by tests,
+394 failing files, 0 false negatives, accounting equal in all. BUT every plan was `conservative-fallback`: selection = 544/544 (100%), so the 0 misses is vacuous. Cause: on this repo the native impact op answers
+`uncertain` + `fullRequired` (reasons `dynamic-edge:` / `unresolved-edge:` in 5-6 test files such as tests/core/memoryRmwStress.test.js, tests/index/indexing.test.js), so nothing can be proven unaffected.
+The criterion "native impact authority" therefore fails and the gate stays closed. Opening it needs native to be certain on this repo (resolve those edges or teach the op), then a rerun. The harness warms a native
+checkpoint before mutating and refuses a run where it cannot commit one.

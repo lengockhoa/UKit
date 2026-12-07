@@ -4,7 +4,7 @@
 //   failing test file outside the selection = FALSE NEGATIVE = correctness defect in the selection rules.
 // The mutation list lives ONLY here: the selector (uve.mjs) never imports it, so selection cannot be tuned to the faults.
 //
-//   node scripts/bench/uve-shadow.mjs --scratch <dir outside /tmp> [--dirs tests/core,tests/index] [--only <n,n>] [--write-gate]
+//   node scripts/bench/uve-shadow.mjs --scratch <dir outside /tmp> [--dirs tests/core,tests/index] [--only <n,n>]
 // The scratch dir is a git worktree of HEAD (created if absent, node_modules symlinked); every mutation is reverted.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,19 +15,38 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (n, d = null) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : d; };
 const scratch = path.resolve(arg('--scratch', path.join(os.tmpdir(), 'ukit-uve-shadow-wt')));
-const DIRS = (arg('--dirs', 'tests/core,tests/index,tests/cli,tests/consistency')).split(',');
+const DIRS = (arg('--dirs', 'tests/core,tests/index,tests/cli,tests/consistency,tests/mission,tests/contract')).split(',');
 const only = arg('--only') ? new Set(arg('--only').split(',').map(Number)) : null;
 const outFile = arg('--out', path.join(REPO, 'docs', 'release', 'uve-evidence', `shadow-${new Date().toISOString().slice(0, 10)}.json`));
 if (/^\/(private\/)?tmp\//.test(scratch)) { console.error('scratch must not live under /tmp'); process.exit(2); }
 
-// kind: wrong-arithmetic | inverted-condition | missing-null-check | changed-default | serialization-change | shared-helper
+// category (gate criteria, uve.mjs GATE_CRITERIA.requiredKinds): shared-core | contract | fixture | test-discovery-config | function | module
+const M = (id, category, kind, file, from, to) => ({ id, category, kind, file, from, to });
 export const MUTATIONS = [
-  { id: 1, kind: 'function-edit (inverted condition)', file: 'src/core/npmCommand.js', from: "if (platform !== 'win32') return", to: "if (platform === 'win32') return" },
-  { id: 2, kind: 'function-edit (missing null check)', file: 'src/core/runtimeConfig.js', from: 'if (configured === undefined || configured === null) {', to: 'if (configured === undefined) {' },
-  { id: 3, kind: 'module-edit (changed default)', file: 'src/index/sensitivePath.js', from: "segments.includes('.aws')", to: "segments.includes('.awsX')" },
-  { id: 4, kind: 'module-edit (wrong arithmetic)', file: 'src/index/importResolution.js', from: 'while (map.size > maxEntries)', to: 'while (map.size >= maxEntries)' },
-  { id: 5, kind: 'shared-core-edit (serialization)', file: 'src/index/paths.js', from: "lower.startsWith('tests/')", to: "lower.startsWith('testz/')" },
-  { id: 6, kind: 'test-config-edit', file: 'vitest.config.js', from: "UKIT_BLOCK_BREAKER: '0'", to: "UKIT_BLOCK_BREAKER: '1'" },
+  M(1, 'function', 'function-edit (inverted condition)', 'src/core/npmCommand.js', "if (platform !== 'win32') return", "if (platform === 'win32') return"),
+  M(2, 'function', 'function-edit (missing null check)', 'src/core/runtimeConfig.js', 'if (configured === undefined || configured === null) {', 'if (configured === undefined) {'),
+  M(3, 'module', 'module-edit (changed default)', 'src/index/sensitivePath.js', "segments.includes('.aws')", "segments.includes('.awsX')"),
+  M(4, 'module', 'module-edit (wrong arithmetic)', 'src/index/importResolution.js', 'while (map.size > maxEntries)', 'while (map.size >= maxEntries)'),
+  M(5, 'shared-core', 'shared-core-edit (path predicate)', 'src/index/paths.js', "lower.startsWith('tests/')", "lower.startsWith('testz/')"),
+  M(6, 'test-discovery-config', 'test-config-edit (env flag)', 'vitest.config.js', "UKIT_BLOCK_BREAKER: '0'", "UKIT_BLOCK_BREAKER: '1'"),
+  M(7, 'function', 'function-edit (loosened guard)', 'src/core/fileOps.js', "if (!trimmed || trimmed === '.' || trimmed === '..') {", "if (!trimmed || trimmed === '.') {"),
+  M(8, 'function', 'function-edit (wrong return)', 'src/core/packageManager.js', "if (declared.startsWith('pnpm')) return 'pnpm';", "if (declared.startsWith('pnpm')) return 'npm';"),
+  M(9, 'module', 'module-edit (changed default)', 'src/core/skillProfile.js', 'export const DEFAULT_WORD_THRESHOLD = 500;', 'export const DEFAULT_WORD_THRESHOLD = 5000;'),
+  M(10, 'shared-core', 'shared-core-edit (inverted condition)', 'src/core/metadata.js', "if (!data || data.tool !== 'ukit') return data;", "if (!data || data.tool === 'ukit') return data;"),
+  M(11, 'shared-core', 'shared-core-edit (path builder)', 'src/core/paths.js', "manifestPath: path.join(packageRoot, 'manifests', 'platform.full.yaml'),", "manifestPath: path.join(packageRoot, 'manifests', 'platform.fullX.yaml'),"),
+  M(12, 'shared-core', 'shared-core-edit (changed default)', 'src/core/runtimeConfig.js', "export const DEFAULT_MODEL_ROLES = Object.freeze({\n  code: 'code',", "export const DEFAULT_MODEL_ROLES = Object.freeze({\n  code: 'smart',"),
+  M(13, 'shared-core', 'shared-core-edit (label)', 'src/core/status.js', "if (agentKey === 'codex') return 'OpenAI Codex';", "if (agentKey === 'codex') return 'Codex';"),
+  M(14, 'contract', 'contract-edit (supported versions)', 'template_project/.claude/ukit/index/execution-contracts.mjs', 'export const SUPPORTED_PLAN_VERSIONS = [1, 2];', 'export const SUPPORTED_PLAN_VERSIONS = [1];'),
+  M(15, 'contract', 'contract-edit (plan version)', 'template_project/.claude/ukit/index/execution-contracts.mjs', 'export const EXECUTION_PLAN_VERSION = 2;', 'export const EXECUTION_PLAN_VERSION = 3;'),
+  M(16, 'contract', 'contract-edit (manifest schema version)', 'manifests/hostCapabilities.yaml', 'version: 1\nhosts:', 'version: 2\nhosts:'),
+  M(17, 'contract', 'contract-edit (execution contract field)', 'template_project/.claude/ukit/index/execution-contracts.mjs', "    verificationPolicy: 'minimal-or-targeted',", "    verificationPolicy: 'none',"),
+  M(18, 'fixture', 'fixture-edit (mission prompt)', 'tests/fixtures/mission/twenty-prompts.json', 'Prompt number 1: implement widget1', 'Prompt number 1: implement widget1X'),
+  M(19, 'fixture', 'fixture-edit (mission scenario)', 'tests/fixtures/mission/git-scenario.json', '"Add comprehensive testing."', '"Add comprehensive testing"'),
+  M(20, 'fixture', 'fixture-edit (lane corpus)', 'tests/fixtures/laneDevCorpus.js', "prompt: 'Raise MAX_RETRIES from 3 to 5'", "prompt: 'Rewrite the whole retry subsystem'"),
+  M(21, 'fixture', 'fixture-edit (route corpus expected mode)', 'tests/fixtures/v3RouteCorpus.js', "prompt: 'Change 0 to - in this helper',\n    targetFile: 'src/core/fileOps.js',\n    expectedMode: 'tiny-fix',", "prompt: 'Change 0 to - in this helper',\n    targetFile: 'src/core/fileOps.js',\n    expectedMode: 'local-fix',"),
+  M(22, 'test-discovery-config', 'test-config-edit (test timeout)', 'vitest.config.js', 'testTimeout: 15_000,', 'testTimeout: 1,'),
+  M(23, 'test-discovery-config', 'test-discovery-edit (exclude glob)', 'vitest.config.js', "'**/tests/handoff/**',", "'**/tests/handoff/**', '**/tests/mission/**',"),
+  M(24, 'test-discovery-config', 'test-config-edit (telemetry root env)', 'vitest.config.js', 'UKIT_TELEMETRY_DENY_ROOT: import.meta.dirname,', "UKIT_TELEMETRY_DENY_ROOT: '/nonexistent',"),
 ];
 
 const sh = (cmd, args, o = {}) => spawnSync(cmd, args, { cwd: scratch, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: 1_800_000, ...o });
@@ -63,8 +82,13 @@ function runVitest(files, label) {
 }
 
 const uve = await import(pathToFileURL(path.join(REPO, 'template_project/.claude/ukit/index/uve.mjs')).href);
+// Native impact authority: the shipped prebuilt for this platform (verified by loader override); fails closed to conservative when absent.
+const nativeBin = uve.repoPrebuiltBin(REPO);
+if (!process.env.UKIT_NATIVE_BIN && nativeBin) process.env.UKIT_NATIVE_BIN = nativeBin;
 
 ensureScratch();
+// Immutable snapshot: the scratch worktree is clean at a commit; record commit + tree so the comparison is reproducible.
+const snapshot = { head: sh('git', ['rev-parse', 'HEAD']).stdout.trim(), tree: sh('git', ['rev-parse', 'HEAD^{tree}']).stdout.trim(), clean: true };
 const listOut = path.join(scratch, '.ukit-shadow-list.json');
 sh(path.join(scratch, 'node_modules/.bin/vitest'), ['list', '--filesOnly', `--json=${listOut}`]);
 const universeAll = JSON.parse(fs.readFileSync(listOut, 'utf8')).map((r) => toPosix(path.relative(scratch, r.file)));
@@ -77,12 +101,22 @@ const t0 = Date.now();
 const base = runVitest(DIRS, 'baseline');
 console.error(`[uve-shadow] baseline: ${base.files} files, ${base.failed.length} failing (pre-existing, excluded), ${Math.round((Date.now() - t0) / 1000)} s`);
 const baselineFailed = new Set(base.failed);
+// Warm the native impact checkpoint on the clean, indexed baseline (what a green run does in normal use). Without it native
+// answers cold-state/fullRequired and nothing can be proven unaffected, which would make every comparison vacuous.
+{
+  const warm = await uve.planWithUve({ root: scratch, universe, changed: [], runner: { name: 'vitest' }, semanticEnabled: false });
+  const c = await uve.commitImpactCheckpoint(warm);
+  console.error(`[uve-shadow] native checkpoint: ${JSON.stringify(c)} authority=${warm.authority}`);
+  if (!c.committed) throw new Error(`native checkpoint not committed (${c.reason}); refusing a vacuous run`);
+}
 
 const results = [];
+const gitRaw = (a) => sh('git', a).stdout;
 for (const m of MUTATIONS) {
   if (only && !only.has(m.id)) continue;
   const abs = path.join(scratch, m.file);
   const orig = fs.readFileSync(abs, 'utf8');
+  m.from = m.from.replace(/\\n/g, '\n'); m.to = m.to.replace(/\\n/g, '\n');
   const n = orig.split(m.from).length - 1;
   if (n !== 1) { results.push({ id: m.id, kind: m.kind, file: m.file, error: `mutation anchor matched ${n} times` }); continue; }
   try {
@@ -90,15 +124,15 @@ for (const m of MUTATIONS) {
     refreshIndex(m.file); // the normal flow: index refreshed after an edit
     // changed = the mutated file + any non-generated dirt (generated outputs are filtered by uve.mjs itself)
     const changed = (sh('git', ['diff', '--name-only']).stdout.split('\n').filter(Boolean)).concat(sh('git', ['ls-files', '--others', '--exclude-standard']).stdout.split('\n').filter(Boolean)).filter((f) => !f.startsWith('.ukit/') && !f.startsWith('.cache/'));
-    fs.rmSync(path.join(scratch, '.ukit', 'storage', 'uve'), { recursive: true, force: true }); // no cached evidence in shadow
-    const plan = uve.buildPlan({ root: scratch, universe, changed, runner: { name: 'vitest' }, lastEnv: null });
+    fs.rmSync(path.join(scratch, '.ukit', 'storage', 'uve', 'evidence'), { recursive: true, force: true }); // no cached test evidence in shadow (the native impact checkpoint is kept)
+    const plan = await uve.planWithUve({ root: scratch, universe, changed, runner: { name: 'vitest' }, lastEnv: null, semanticEnabled: false });
     const selected = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required'));
     const acct = plan.counts.required + plan.counts.cached + plan.counts.unaffected + plan.counts.executed;
     const run = runVitest(DIRS, `m${m.id}`);
     const failing = run.failed.filter((f) => !baselineFailed.has(f));
     const detected = failing.length > 0;
     const falseNeg = failing.filter((f) => !selected.has(f));
-    results.push({ id: m.id, kind: m.kind, file: m.file, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, accountingEqual: acct === universe.length, counts: plan.counts, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, falseNegatives: falseNeg });
+    results.push({ id: m.id, category: m.category, kind: m.kind, file: m.file, authority: plan.authority, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, accountingEqual: acct === universe.length, counts: plan.counts, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, falseNegatives: falseNeg });
     console.error(`[uve-shadow] #${m.id} ${m.kind} ${m.file}: selected ${selected.size}/${universe.length}, failing ${failing.length}, FN ${falseNeg.length}`);
   } finally {
     sh('git', ['checkout', '--', m.file]); // revert the mutation (file-scoped)
@@ -111,7 +145,7 @@ const detectedOnes = ok.filter((r) => r.detected);
 const totalFailing = detectedOnes.reduce((a, r) => a + r.failingTests.length, 0);
 const totalFN = ok.reduce((a, r) => a + r.falseNegatives.length, 0);
 const out = {
-  schema: 1, kind: 'uve-shadow', date: new Date().toISOString(), head: sh('git', ['rev-parse', 'HEAD']).stdout.trim(), suiteDirs: DIRS, universe: universe.length, baselineFailing: base.failed,
+  schema: 2, kind: 'uve-shadow', date: new Date().toISOString(), head: sh('git', ['rev-parse', 'HEAD']).stdout.trim(), snapshot, rulesHash: uve.rulesHash(), producingVersion: JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).version, suiteDirs: DIRS, universe: universe.length, baselineFailing: base.failed,
   accountingEqualAll: ok.every((r) => r.accountingEqual), mutations: ok.length, mutationsDetectedByTests: detectedOnes.length, failingTestFilesTotal: totalFailing, falseNegatives: totalFN,
   recall: totalFailing ? +((totalFailing - totalFN) / totalFailing).toFixed(4) : null,
   meanSelectionRatio: ok.length ? +(ok.reduce((a, r) => a + r.selectionRatio, 0) / ok.length).toFixed(4) : null,
@@ -121,5 +155,5 @@ const out = {
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, `${JSON.stringify(out, null, 2)}\n`);
 console.log(JSON.stringify({ mutations: out.mutations, detected: out.mutationsDetectedByTests, failing: totalFailing, falseNegatives: totalFN, recall: out.recall, meanSelectionRatio: out.meanSelectionRatio, out: outFile }));
-if (process.argv.includes('--write-gate') && !results.some((r) => r.error)) uve.writeGate(REPO, { seeded: ok.length, missed: totalFN, extra: { shadow: path.basename(outFile) } });
+// Gate production is separate and evidence-driven: `node template_project/.claude/ukit/index/test-batches.mjs uve gate --evaluate`.
 process.exit(totalFN === 0 && !results.some((r) => r.error) ? 0 : 1);

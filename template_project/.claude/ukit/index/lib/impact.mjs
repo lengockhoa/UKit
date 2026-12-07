@@ -306,17 +306,20 @@ export function computeImpact(req, { producerVersion = '0.1.0' } = {}) {
   for (const [f, t] of renamed) { seeds.add(f); seeds.add(t); }
   for (const s of seeds) if (isConfig(s)) reasons.add(`config-change:${s}`);
 
-  const affected = new Set(seeds);
-  const stack = [...seeds];
+  // Scoped uncertainty (mirrors the native op): owners of dynamic edges, and of unresolved edges whose
+  // candidates include a changed file, are conservatively affected; no whole-suite escalation.
+  const scopedOwners = new Set();
+  if (seeds.size) {
+    for (const f of dynamicFrom) scopedOwners.add(f);
+    for (const [from, cands] of unresolved) if (cands.some((c) => seeds.has(c))) scopedOwners.add(from);
+  }
+  const affected = new Set([...seeds, ...scopedOwners]);
+  const stack = [...affected];
   while (stack.length) {
     const n = stack.pop();
     for (const p of reverse.get(n) ?? []) if (!affected.has(p)) { affected.add(p); stack.push(p); }
   }
 
-  if (seeds.size && dynamicFrom.length) reasons.add(`dynamic-edge:${dynamicFrom.reduce((a, b) => (b < a ? b : a))}`);
-  for (const [from, cands] of unresolved) {
-    if (affected.has(from) || cands.some((c) => seeds.has(c))) reasons.add(`unresolved-edge:${from}`);
-  }
   for (const s of seeds) {
     if (!isTestPath(s) && !graphNodes.has(s) && !reverse.has(s)) reasons.add(`unindexed-change:${s}`);
   }

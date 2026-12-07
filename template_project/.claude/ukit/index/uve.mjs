@@ -257,24 +257,121 @@ export function pruneEvidence(root, max = DEFAULT_EVIDENCE_MAX) {
 }
 
 // ---------------------------------------------------------------- gate (selection may skip only with zero missed seeded faults)
+// The gate opens ONLY for daily/targeted `run --changed`. Release verification always runs the full suite (gateForPurpose).
+// It is produced by `evaluateGate` from the shadow evidence ledger (docs/release/uve-evidence/shadow-*.json), never by hand.
 
 export const gatePath = (root) => path.join(root, 'docs', 'release', 'uve-evidence', 'gate.json');
-export function writeGate(root, { seeded, missed, extra = {} }, file = gatePath(root)) {
+export const ledgerDir = (root) => path.join(root, 'docs', 'release', 'uve-evidence');
+export const GATE_CRITERIA = Object.freeze({
+  minComparisons: 20,        // shadow comparisons on immutable snapshots (each: selection vs. real failing files)
+  minDetected: 5,            // comparisons where a real test failed - otherwise recall is unproven
+  maxConfirmedMisses: 0,     // failing test file outside the selection
+  requiredKinds: Object.freeze(['shared-core', 'contract', 'fixture', 'test-discovery-config']),
+  requireTrustedInventory: true, // every comparison: universe non-empty and status accounting == universe
+  requireNativeAuthority: true,  // plan authority native-impact in every comparison AND a live native impact probe
+});
+const SHADOW_SCHEMA = 2;
+const idOfFile = (f) => sha256(fs.readFileSync(f));
+
+/** Shadow evidence files in the ledger directory (schema 2 only: legacy files lack snapshot/rules provenance and cannot count). */
+export function readLedger(root, dir = ledgerDir(root)) {
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => /^shadow-.*\.json$/.test(n)).sort(); } catch { return []; }
+  return names.map((n) => { const f = path.join(dir, n); const rec = readJson(f); return rec && rec.kind === 'uve-shadow' ? { name: n, id: idOfFile(f), rec } : null; }).filter(Boolean);
+}
+const hasSnapshot = (rec) => rec.schema === SHADOW_SCHEMA && /^[0-9a-f]{40}$/.test(rec.snapshot?.head ?? '') && /^[0-9a-f]{40}$/.test(rec.snapshot?.tree ?? '') && rec.snapshot?.clean === true;
+const countedFor = (entries, rules) => entries.filter((e) => hasSnapshot(e.rec) && e.rec.rulesHash === rules);
+
+/** Pure criteria check over ledger entries. Returns { open, reasons[], stats }. */
+export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, criteria = GATE_CRITERIA } = {}) {
+  const reasons = [];
+  const mine = countedFor(entries, rules);
+  const results = mine.flatMap((e) => (e.rec.results ?? []).map((r) => ({ ...r, evidence: e.id })));
+  const ok = results.filter((r) => !r.error);
+  const misses = ok.reduce((a, r) => a + (r.falseNegatives?.length ?? 0), 0);
+  const detected = ok.filter((r) => r.detected).length;
+  const kinds = new Set(ok.map((r) => r.category).filter(Boolean));
+  const stats = { evidenceFiles: mine.length, comparisons: ok.length, errored: results.length - ok.length, detected, misses, kinds: [...kinds].sort() };
+  if (misses > criteria.maxConfirmedMisses) reasons.push(`${misses} confirmed miss(es): a failing test file was outside the selection`);
+  if (ok.length < criteria.minComparisons) reasons.push(`only ${ok.length} comparison(s) on immutable snapshots for the current rules (need >= ${criteria.minComparisons})`);
+  if (results.length > ok.length) reasons.push(`${results.length - ok.length} comparison(s) errored`);
+  if (detected < criteria.minDetected) reasons.push(`only ${detected} comparison(s) where a test failed (need >= ${criteria.minDetected}); recall unproven`);
+  for (const k of criteria.requiredKinds) if (!kinds.has(k)) reasons.push(`no comparison of kind ${k}`);
+  if (criteria.requireTrustedInventory && (!ok.length || ok.some((r) => !(r.universe > 0) || r.accountingEqual !== true))) reasons.push('inventory not trusted (status accounting differs from the test universe)');
+  if (criteria.requireNativeAuthority) {
+    if (!ok.length || ok.some((r) => r.authority !== 'native-impact')) reasons.push('a comparison was not planned under native impact authority');
+    if (!nativeOk) reasons.push('native impact authority unavailable now (protocol v2 impact op)');
+  }
+  return { open: reasons.length === 0, reasons, stats, evidence: mine.map((e) => e.id), snapshots: [...new Set(mine.map((e) => `${e.rec.snapshot.head}:${e.rec.snapshot.tree}`))] };
+}
+
+/** Repo-shipped prebuilt (prebuilds/<platform>-<arch>/) verified against prebuilds/manifest.json sha256; null when absent or mismatched. */
+export function repoPrebuiltBin(root) {
+  const key = `${process.platform}-${process.arch}`;
+  const bin = path.join(root, 'prebuilds', key, process.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native');
+  const want = readJson(path.join(root, 'prebuilds', 'manifest.json'))?.targets?.[key]?.sha256;
+  try { return want && sha256(fs.readFileSync(bin)) === want ? bin : null; } catch { return null; }
+}
+
+export async function probeNativeImpact(options = {}) {
+  try {
+    const { getNativeCapabilities, negotiateNativeProtocol, NATIVE_PROTOCOL_V2 } = await import('./lib/native.mjs');
+    const caps = await getNativeCapabilities(options);
+    if (!caps.includes('impact')) return false;
+    return (await negotiateNativeProtocol(options)).version === NATIVE_PROTOCOL_V2;
+  } catch { return false; }
+}
+
+function producingVersion(root) {
+  const pkg = readJson(path.join(root, 'package.json'));
+  return pkg?.name === '@ngockhoale/ukit' ? pkg.version : null;
+}
+
+export function writeGate(root, { seeded = 0, missed = 0, extra = {} }, file = gatePath(root)) {
   const rec = { schema: UVE_SCHEMA, kind: 'uve-gate', seeded, missed, recall: seeded ? (seeded - missed) / seeded : null, rulesHash: rulesHash(), createdAt: new Date().toISOString(), ...extra };
   rec.integrity = integrityOf(rec);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(rec, null, 2)}\n`);
   return rec;
 }
-export function readGate(root, file = gatePath(root)) {
-  const rec = readJson(file);
-  if (!rec) return { open: false, reason: 'no gate file (shadow harness has not recorded a clean run)' };
-  if (rec.kind !== 'uve-gate' || rec.schema !== UVE_SCHEMA || rec.integrity !== integrityOf(rec)) return { open: false, reason: 'gate file invalid (schema/integrity)' };
-  if (!(rec.seeded >= 1)) return { open: false, reason: 'gate recorded no seeded faults' };
-  if (rec.missed !== 0) return { open: false, reason: `gate recorded ${rec.missed} missed seeded fault(s)` };
-  if (rec.rulesHash !== rulesHash()) return { open: false, reason: 'gate was recorded against different selection rules (rerun uve-shadow)' };
-  return { open: true, reason: `gate open: ${rec.seeded} seeded faults, 0 missed`, seeded: rec.seeded };
+
+/**
+ * Evaluate the ledger and write gate.json. Criteria hold -> open gate with provenance; any confirmed miss (or unmet criterion) ->
+ * a CLOSED record is written (missed > 0 when a miss exists) so a previously open gate cannot survive.
+ */
+const nativeEnv = (root) => { const bin = process.env.UKIT_NATIVE_BIN ? null : repoPrebuiltBin(root); return bin ? { ...process.env, UKIT_NATIVE_BIN: bin } : process.env; };
+export async function evaluateGate(root, { nativeProbe = () => probeNativeImpact({ env: nativeEnv(root) }), file = gatePath(root), dir = ledgerDir(root), now = new Date() } = {}) {
+  const entries = readLedger(root, dir);
+  const check = checkCriteria(entries, { nativeOk: await nativeProbe() });
+  const s = check.stats;
+  const rec = writeGate(root, {
+    seeded: check.open ? s.comparisons : 0, missed: s.misses,
+    extra: { open: check.open, criteria: GATE_CRITERIA, stats: s, reasons: check.reasons, evidenceIds: check.evidence, snapshotIds: check.snapshots, producingVersion: producingVersion(root), evaluatedAt: now.toISOString() },
+  }, file);
+  return { open: check.open, reasons: check.reasons, stats: s, file, record: rec };
 }
+
+export function readGate(root, file = gatePath(root), dir = ledgerDir(root)) {
+  const rec = readJson(file);
+  if (!rec) return { open: false, reason: 'no gate file (run: test-batches.mjs uve gate --evaluate)' };
+  if (rec.kind !== 'uve-gate' || rec.schema !== UVE_SCHEMA || rec.integrity !== integrityOf(rec)) return { open: false, reason: 'gate file invalid (schema/integrity)' };
+  if (rec.open !== true || !(rec.seeded >= GATE_CRITERIA.minComparisons) || !Array.isArray(rec.evidenceIds) || !rec.evidenceIds.length || !Array.isArray(rec.snapshotIds) || !rec.snapshotIds.length) return { open: false, reason: `gate closed: ${(rec.reasons ?? ['not produced by gate --evaluate'])[0]}` };
+  if (rec.missed !== 0) return { open: false, reason: `gate recorded ${rec.missed} missed seeded fault(s)` };
+  if (rec.rulesHash !== rulesHash()) return { open: false, reason: 'gate was recorded against different selection rules (rerun uve-shadow and gate --evaluate)' };
+  // Re-read the ledger: a missing/changed evidence file or ANY later confirmed miss closes the gate without re-evaluation.
+  const entries = readLedger(root, dir);
+  const have = new Set(entries.map((e) => e.id));
+  if (rec.evidenceIds.some((id) => !have.has(id))) return { open: false, reason: 'gate evidence missing or modified (re-evaluate)' };
+  const misses = countedFor(entries, rec.rulesHash).reduce((a, e) => a + (e.rec.results ?? []).reduce((b, r) => b + (r.falseNegatives?.length ?? 0), 0), 0);
+  if (misses > 0) return { open: false, reason: `gate closed: ${misses} confirmed miss(es) in the shadow ledger` };
+  return { open: true, reason: `gate open: ${rec.seeded} shadow comparisons, 0 confirmed misses`, seeded: rec.seeded };
+}
+
+/** Release verification must always run the full suite: the gate is never honoured for purpose 'release'. */
+export function gateForPurpose(gate, purpose = 'daily') {
+  return purpose === 'release' ? { open: false, reason: 'release verification runs the full suite (gate ignored)' } : gate;
+}
+export const purposeFromEnv = (env = process.env) => (env.UKIT_RELEASE_VERIFY === '1' || env.UKIT_VERIFY_PROGRESS_FILE ? 'release' : 'daily');
 
 // ---------------------------------------------------------------- per-file results from runner batches
 
@@ -488,7 +585,7 @@ function orderRequired(plan, graph) {
 export async function resolveImpact({ root, changed, index, nativeImpactImpl = nativeImpact, options = {}, persist = false }) {
   if (!index?.ok) return null;
   try {
-    const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap: index.testsMap, files: index.files.map((f) => f.filePath), persist, snapshotId: index.meta.generatedAt };
+    const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap: index.testsMap, files: index.files.map((f) => f.filePath).filter((f) => !isGeneratedPath(f)), persist, snapshotId: index.meta.generatedAt };
     const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
     if (r?.backend === 'native' && r.ok !== false) {
       const { runNativeOp } = await import('./lib/native.mjs');

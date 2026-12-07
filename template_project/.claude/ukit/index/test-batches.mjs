@@ -45,7 +45,7 @@ export const BUDGETS = Object.freeze({
 });
 
 export const EXIT = Object.freeze({ PASS: 0, FAIL: 1, INCOMPLETE: 2, UNSAFE: 3 });
-const MODES = new Set(['plan', 'run', 'audit', 'detect-leaks']);
+const MODES = new Set(['plan', 'run', 'audit', 'detect-leaks', 'uve']);
 const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 
 // ---------------------------------------------------------------- args / config
@@ -69,6 +69,8 @@ export function parseArgs(argv) {
       case '--changed': out.changed = true; break;
       case '--explain': out.explain = argv[i + 1] && !argv[i + 1].startsWith('--') ? next() : true; break;
       case '--since': out.since = next(); break;
+      case 'gate': if (out.mode === 'uve') { out.uveSub = 'gate'; break; } out.errors.push(`unknown argument: ${a}`); break;
+      case '--evaluate': out.evaluate = true; break;
       case '--batch-size': out.batchCases = num(a, next()); break;
       case '--batch-files': out.batchFiles = num(a, next()); break;
       case '--workers': out.workers = Math.floor(num(a, next())); break;
@@ -83,6 +85,7 @@ export function parseArgs(argv) {
     }
   }
   if (out.framework && !ADAPTERS[out.framework]) out.errors.push(`--framework must be one of: ${Object.keys(ADAPTERS).join(', ')}`);
+  if (out.mode === 'uve' && out.uveSub !== 'gate') out.errors.push('uve needs a subcommand: gate [--evaluate]');
   if (out.mode === 'detect-leaks' && !out.file) out.errors.push('detect-leaks needs --file <test file>');
   return out;
 }
@@ -1043,7 +1046,7 @@ export async function uveChanged(ctx, args, framework, root) {
   let plan;
   if (!ch.ok) plan = await uve.planWithUve({ root, universe, changed: [], runner, index: { ok: false, reason: ch.reason } });
   else plan = await uve.planWithUve({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
-  const gate = uve.readGate(root);
+  const gate = uve.gateForPurpose(uve.readGate(root), uve.purposeFromEnv());
   const selection = uve.selectExecution(plan, gate);
   const out = { framework, frameworkVersion: disc.version, plan, selection: { execute: selection.execute.length, wouldSkip: selection.wouldSkip.length, skipped: selection.skipped.length, cached: selection.cached.length, gateOpen: gate.open, gateReason: gate.reason } };
   const text = uve.renderPlan(plan, selection, { explain: args.explain });
@@ -1072,6 +1075,12 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   if (args.errors.length) { process.stderr.write(`${args.errors.join('\n')}\n`); return EXIT.INCOMPLETE; }
   let root = path.resolve(args.root ?? cwd);
   try { root = fs.realpathSync(root); } catch { /* keep */ } // runners report real paths; keep relative ids stable across symlinked roots
+  if (args.mode === 'uve') {
+    const r = args.evaluate ? await uve.evaluateGate(root) : { ...uve.readGate(root), stats: null };
+    const text = args.json ? JSON.stringify(r.record ? { open: r.open, reasons: r.reasons, stats: r.stats, file: r.file } : r, null, 2) : `[uve gate] ${r.open ? 'OPEN' : 'CLOSED'}${args.evaluate ? ` (written ${path.relative(root, r.file)})` : ` - ${r.reason}`}${(r.reasons ?? []).map((x) => `\n  - ${x}`).join('')}${r.stats ? `\n  ${JSON.stringify(r.stats)}` : ''}`;
+    process.stdout.write(`${text}\n`);
+    return EXIT.PASS;
+  }
   const ctx = makeContext(args, root);
   const chosen = chooseFramework(root, args.framework ?? ctx.config.framework);
   let result;
