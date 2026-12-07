@@ -1,0 +1,355 @@
+{
+  "generatedAt": "2026-12-07T10:38:15.982Z",
+  "machine": {
+    "model": "Apple M4",
+    "logical": 10,
+    "perfCores": 4,
+    "effCores": 6,
+    "memGb": 24,
+    "node": "v22.22.1",
+    "vitest": "2.1.9",
+    "platform": "darwin-arm64"
+  },
+  "setup": {
+    "files": [
+      "tests/scripts/verifyReleaseHandoffLane.test.js",
+      "tests/core/packageVersion.test.js",
+      "tests/core/agentRuntime/liveness.test.js",
+      "tests/mission/playbookCatalog.test.js",
+      "tests/manifest/advisorPlanSkill.test.js",
+      "tests/orchestration/dispatchRecord.test.js",
+      "tests/hooks/handoffPhaseCompletion.test.js",
+      "tests/hooks/ownerControlProvenance.test.js",
+      "tests/core/graphStore.test.js",
+      "tests/hooks/c91DiagnosticsTmp.test.js",
+      "tests/core/observability/schema.test.js",
+      "tests/core/handoffRound3Bugs.test.js",
+      "tests/manifest/c38NoFreezeMatrix.test.js",
+      "tests/index/playbookFeatureImplementation.test.js",
+      "tests/cli/round5Bugs.test.js",
+      "tests/core/gatewayResilienceEnv.test.js",
+      "tests/scripts/runtimeDependencyClosure.test.js",
+      "tests/manifest/shellLfAttributes.test.js",
+      "tests/core/topicCommand.test.js",
+      "tests/scripts/handoffScopedCommit.test.js",
+      "tests/core/observability/support.test.js",
+      "tests/decision/routeShadowMeasurement.test.js",
+      "tests/index/impactCallers.test.js",
+      "tests/index/embedLockRace.test.js",
+      "tests/core/codexPluginPipeline.test.js",
+      "tests/scripts/c100/implementerAttribution.test.js",
+      "tests/index/advisoryWaitingRouting.test.js",
+      "tests/hooks/c97ExternalSpecChain.test.js",
+      "tests/index/fixLoopEscalation.test.js",
+      "tests/index/sidecarDecision.test.js",
+      "tests/consistency/noFullRea.test.js",
+      "tests/index/indexCoreParity.test.js",
+      "tests/scripts/handoffIsolatedRunner.test.js",
+      "tests/hooks/bashMutationEvidence.test.js",
+      "tests/cli/gatewayDecisionConcurrency.test.js",
+      "tests/security/providers.test.js",
+      "tests/hooks/blockDangerousModule.test.js",
+      "tests/cli/telemetryCommand.test.js",
+      "tests/hooks/sessionEpisodeHook.test.js",
+      "tests/integration/stopHooksInstalled.test.js"
+    ],
+    "concurrentRuns": 3,
+    "requestedWorkersPerRun": 9,
+    "command": "node template_project/.claude/ukit/index/test-batches.mjs run --json --framework vitest --workers 9 --batch-files 40 -- --config <40-file subset config>",
+    "env": {
+      "UKIT_UVE_SLOTS": "0",
+      "UKIT_UVE_RESOURCE_COORDINATOR": "0|1"
+    },
+    "gate": "each arm started only when 1-min load < 12 (until-loop); host shared with other agent lanes",
+    "order": "off,on,off,on"
+  },
+  "arms": [
+    {
+      "arm": "off",
+      "concurrent": 3,
+      "requestedWorkers": 9,
+      "loadAtStart": 11.5546875,
+      "maxLoad1": 31.5322265625,
+      "totalWallMs": 41314,
+      "runs": [
+        {
+          "i": 0,
+          "code": 1,
+          "wallMs": 41222,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": null,
+          "batches": 2
+        },
+        {
+          "i": 1,
+          "code": 1,
+          "wallMs": 41312,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": null,
+          "batches": 2
+        },
+        {
+          "i": 2,
+          "code": 1,
+          "wallMs": 41138,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": null,
+          "batches": 2
+        }
+      ]
+    },
+    {
+      "arm": "on",
+      "concurrent": 3,
+      "requestedWorkers": 9,
+      "loadAtStart": 11.9833984375,
+      "maxLoad1": 36.45166015625,
+      "totalWallMs": 85284,
+      "runs": [
+        {
+          "i": 0,
+          "code": 1,
+          "wallMs": 85064,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": {
+            "slots": 1,
+            "budget": 4,
+            "holders": 1,
+            "reason": "fair share 2 of 4, 4 held by 1"
+          },
+          "batches": 9
+        },
+        {
+          "i": 1,
+          "code": 1,
+          "wallMs": 85283,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": {
+            "slots": 1,
+            "budget": 4,
+            "holders": 2,
+            "reason": "fair share 1 of 4, 5 held by 2"
+          },
+          "batches": 9
+        },
+        {
+          "i": 2,
+          "code": 1,
+          "wallMs": 51935,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": {
+            "slots": 4,
+            "budget": 4,
+            "holders": 0,
+            "reason": "alone"
+          },
+          "batches": 3
+        }
+      ]
+    },
+    {
+      "arm": "off",
+      "concurrent": 3,
+      "requestedWorkers": 9,
+      "loadAtStart": 11.328125,
+      "maxLoad1": 24.91357421875,
+      "totalWallMs": 37478,
+      "runs": [
+        {
+          "i": 0,
+          "code": 1,
+          "wallMs": 37477,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": null,
+          "batches": 1
+        },
+        {
+          "i": 1,
+          "code": 1,
+          "wallMs": 37385,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": null,
+          "batches": 1
+        },
+        {
+          "i": 2,
+          "code": 1,
+          "wallMs": 37291,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": null,
+          "batches": 1
+        }
+      ]
+    },
+    {
+      "arm": "on",
+      "concurrent": 3,
+      "requestedWorkers": 9,
+      "loadAtStart": 11.17138671875,
+      "maxLoad1": 15.19921875,
+      "totalWallMs": 62155,
+      "runs": [
+        {
+          "i": 0,
+          "code": 1,
+          "wallMs": 62155,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": {
+            "slots": 1,
+            "budget": 4,
+            "holders": 1,
+            "reason": "fair share 2 of 4, 4 held by 1"
+          },
+          "batches": 9
+        },
+        {
+          "i": 1,
+          "code": 1,
+          "wallMs": 62067,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": {
+            "slots": 1,
+            "budget": 4,
+            "holders": 2,
+            "reason": "fair share 1 of 4, 5 held by 2"
+          },
+          "batches": 9
+        },
+        {
+          "i": 2,
+          "code": 1,
+          "wallMs": 33068,
+          "verdict": "FAIL",
+          "counts": {
+            "passed": 812,
+            "failed": 1,
+            "error": 0,
+            "skipped": 1,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "workerLease": {
+            "slots": 4,
+            "budget": 4,
+            "holders": 0,
+            "reason": "alone"
+          },
+          "batches": 3
+        }
+      ]
+    }
+  ],
+  "verdictNote": "all 12 runs: 812 passed, 1 failed, 1 skipped; the same single failure in every run of both arms (tests/hooks/blockDangerousModule.test.js, the node_modules recursive-delete allow case) is pre-existing and unrelated to the coordinator",
+  "result": {
+    "offTotalWallMs": [
+      41314,
+      37478
+    ],
+    "onTotalWallMs": [
+      85284,
+      62155
+    ],
+    "offMaxLoad1": [
+      31.5,
+      24.9
+    ],
+    "onMaxLoad1": [
+      36.5,
+      15.2
+    ],
+    "verdict": "NO GAIN: coordinator on was 2.06x and 1.66x slower in total wall time; max 1-min load was lower in the second pair (15.2 vs 24.9) but higher in the first (36.5 vs 31.5)",
+    "causes": [
+      "static first-come grant: the first run took the whole budget (4) and the other two got 1 worker for their whole duration; there is no re-leasing when a holder finishes",
+      "budget = 4 P-cores is too conservative for this spawn/IO-bound suite: 27 uncoordinated workers on 10 cores still finished sooner",
+      "with 1 worker, test-batches plans 9 fresh-process batches instead of 1-2, adding per-batch start-up cost"
+    ]
+  }
+}

@@ -744,7 +744,7 @@ function discoverAndPlan(ctx, adapter) {
 // ---------------------------------------------------------------- modes
 
 export async function runSuite(ctx, framework, deps = {}) {
-  if (process.env.UKIT_UVE_SLOTS === '0' || deps.slots === false) return runSuiteInner(ctx, framework, deps);
+  if (process.env.UKIT_UVE_SLOTS === '0' || deps.slots === false) return runSuiteLeased(ctx, framework, deps);
   const { acquireSlot, predictMemMb, recordRss } = await import('./uve-slots.mjs');
   const rssKey = `${ctx.root}|${framework}`;
   const slot = await (deps.acquireSlot ?? acquireSlot)({ project: ctx.root, memEstimateMb: predictMemMb(rssKey), timeoutMs: Number(process.env.UKIT_UVE_SLOT_TIMEOUT_MS) || 600_000 });
@@ -752,7 +752,7 @@ export async function runSuite(ctx, framework, deps = {}) {
     return { runId: ctx.runId, framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: slot.detail, busy: true };
   }
   try {
-    const out = await runSuiteInner(ctx, framework, deps);
+    const out = await runSuiteLeased(ctx, framework, deps);
     const peak = Math.max(0, ...(out.batchDetail ?? []).map((b) => b.peakMb ?? 0));
     if (peak > 0) recordRss(rssKey, peak);
     return out;
@@ -778,6 +778,16 @@ export async function runWithReuseGate(ctx, adapter, batch, worker, deps = {}) {
   if (contaminated) worker.dirty = true;
   worker.fallbacks.push({ index: batch.index, reason: contaminated ? 'contamination: fresh process is cleaner than reused worker' : 'reused batch not clean; fresh process confirms the same outcome', reusedFailures: failCount(reused), freshFailures: failCount(fresh) });
   return fresh;
+}
+
+// Opt-in (uve.resourceCoordinator): size in-run workers from the machine-wide lease so concurrent runs share one budget.
+async function runSuiteLeased(ctx, framework, deps = {}) {
+  const lease = (deps.leaseWorkers ?? (await import('./uve-resources.mjs')).leaseWorkers)(ctx);
+  if (!lease) return runSuiteInner(ctx, framework, deps);
+  try {
+    const out = await runSuiteInner({ ...ctx, workers: lease.slots }, framework, deps);
+    return { ...out, workerLease: { slots: lease.slots, budget: lease.budget, holders: lease.holders, reason: lease.reason } };
+  } finally { lease.release(); }
 }
 
 async function runSuiteInner(ctx, framework, deps = {}) {
