@@ -1,6 +1,6 @@
 # UVE - Universal Intelligent Verification Engine
 
-Single engine: `template_project/.claude/ukit/index/uve.mjs` (dependency-free ESM; `src/index/uve.js` re-exports it), wired into
+Single engine: `template_project/.claude/ukit/index/uve.mjs` (dependency-free ESM; single source, no src/ twin), wired into
 `test-batches.mjs` as `plan|run --changed [--since <ref>] [--explain [file]] [--json]`. Discovery, batching and execution reuse the existing runner.
 
 ## Invariant

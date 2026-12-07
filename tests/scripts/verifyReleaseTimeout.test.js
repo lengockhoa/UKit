@@ -118,7 +118,8 @@ describe('verify-release.mjs single-instance guard', () => {
       cwd, env: { ...env, PATH: `${binDir}:${process.env.PATH}` }, encoding: 'utf8', timeout: 20_000,
     });
     expect(stale.status).toBe(1); // reached the (failing) first step instead of exit 3
-    expect(`${stale.stdout}${stale.stderr}`).toMatch(/FAILED at step: Rendered instructions/);
+    // The DAG starts several independent phases at once; whichever fails first is reported.
+    expect(`${stale.stdout}${stale.stderr}`).toMatch(/FAILED at step: /);
     expect(fs.existsSync(lock)).toBe(false); // released on exit
   });
 });
