@@ -2118,6 +2118,18 @@ items:
     requires:
       - ukit-index-semantic-lane-lib
       - ukit-index-native-lib
+      - ukit-index-polyglot-imports-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-polyglot-imports-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/polyglot-imports.mjs
+    targetPath: .claude/ukit/index/lib/polyglot-imports.mjs
+    requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
