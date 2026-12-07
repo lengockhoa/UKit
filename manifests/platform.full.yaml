@@ -2156,6 +2156,17 @@ items:
     packs:
       - core
 
+  - id: ukit-index-uve-resources
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-resources.mjs
+    targetPath: .claude/ukit/index/uve-resources.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-uve-slots
     type: config
     sourceTemplate: .claude/ukit/index/uve-slots.mjs
