@@ -1,4 +1,5 @@
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { selectTestsForEdit } from '../../../template_project/.claude/ukit/index/post-edit-verify.mjs';
@@ -47,5 +48,26 @@ describe('post-edit-verify test selection is the verification-plan selection', (
     const p = proj(false);
     const post = await selectTestsForEdit(p.root, 'src/leaf.js');
     expect(post).toMatchObject({ ok: false, tests: [], authority: 'conservative-fallback', reason: 'index-unavailable' });
+  });
+});
+
+describe('post-edit-verify selection budget', () => {
+  const vpPath = fileURLToPath(new URL('../../../template_project/.claude/ukit/index/verification-plan.mjs', import.meta.url));
+  afterEach(() => { vi.doUnmock(vpPath); vi.resetModules(); });
+
+  it('selection slower than UKIT_POST_EDIT_SELECTION_MS degrades to conservative-fallback with selection-timeout-<ms>', async () => {
+    let seenTimeout = null;
+    vi.resetModules();
+    // Selection that never settles: only the budget timer can end the race.
+    vi.doMock(vpPath, () => ({ selectTestsViaUve: ({ timeoutMs }) => { seenTimeout = timeoutMs; return new Promise(() => {}); } }));
+    const { selectTestsForEdit: fresh } = await import('../../../template_project/.claude/ukit/index/post-edit-verify.mjs');
+    process.env.UKIT_POST_EDIT_SELECTION_MS = '300';
+    const t0 = Date.now();
+    const post = await fresh('/nonexistent-root', 'src/leaf.js');
+    const ms = Date.now() - t0;
+    expect(post).toEqual({ ok: false, tests: [], authority: 'conservative-fallback', reason: 'selection-timeout-300ms' });
+    expect(seenTimeout).toBe(250); // inner native deadline = max(250, budget - 500)
+    expect(ms).toBeGreaterThanOrEqual(250);
+    expect(ms).toBeLessThan(2500); // the 300 ms budget, not the 2500 ms default
   });
 });

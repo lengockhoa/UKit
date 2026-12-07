@@ -268,7 +268,7 @@ fn read_generation(dir: &Path, project: &str) -> u64 {
 /// A lock is reclaimed at once only when its owner is provably gone (req 667): same host and `kill(pid,0)` gives
 /// ESRCH, or the pid is alive but its start token differs (pid reuse). Unknown / alive / other host / legacy
 /// record (no host) / unprobeable platform => the age timeout stays as the fallback.
-struct OwnerLock(std::path::PathBuf);
+struct OwnerLock(std::path::PathBuf, Vec<u8>);
 
 #[cfg(unix)]
 extern "C" {
@@ -375,18 +375,16 @@ static TOMB_SEQ: AtomicUsize = AtomicUsize::new(0);
 
 /// Atomic stale-lock reclaim (twin of `reclaimLock` in lib/impact.mjs). Judge a snapshot, rename the lock to a unique
 /// tombstone (pid + nanos + seq; only one reclaimer wins the rename), re-read it and delete only when it still holds the
-/// judged snapshot. Otherwise it is another owner's lock: hard-link it back when the lock path is free, else leave the
-/// tombstone; the reclaim failed and the caller retries acquire. `before_rename` is a test seam.
+/// judged snapshot. Otherwise it is another owner's lock: hard-link it back when the lock path is free; the tombstone is
+/// always removed (crash leftovers are swept on acquire once older than the staleness window). The reclaim failed and
+/// the caller retries acquire. `before_rename` is a test seam.
 fn reclaim_lock(path: &Path, before_rename: impl FnOnce()) -> bool {
     let Ok(snap) = fs::read(path) else { return false };
     if !(age_ms(path) > LOCK_STALE_MS || owner_provably_dead_from_raw(&snap)) {
         return false;
     }
     before_rename();
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let mut name = path.as_os_str().to_os_string();
-    name.push(format!(".reclaim.{}.{nanos:x}{:x}", std::process::id(), TOMB_SEQ.fetch_add(1, Ordering::Relaxed)));
-    let tomb = std::path::PathBuf::from(name);
+    let tomb = tomb_path(path);
     if fs::rename(path, &tomb).is_err() {
         return false;
     }
@@ -394,10 +392,62 @@ fn reclaim_lock(path: &Path, before_rename: impl FnOnce()) -> bool {
         let _ = fs::remove_file(&tomb);
         return true;
     }
-    if fs::hard_link(&tomb, path).is_ok() {
-        let _ = fs::remove_file(&tomb);
-    }
+    hand_back(path, &tomb);
     false
+}
+
+fn tomb_path(path: &Path) -> std::path::PathBuf {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let mut name = path.as_os_str().to_os_string();
+    name.push(format!(".reclaim.{}.{nanos:x}{:x}", std::process::id(), TOMB_SEQ.fetch_add(1, Ordering::Relaxed)));
+    std::path::PathBuf::from(name)
+}
+
+/// Return a tombstoned lock to `path` when it is free; the tombstone is always removed (twin of `handBack`).
+fn hand_back(path: &Path, tomb: &Path) {
+    let _ = fs::hard_link(tomb, path); // lock path taken by a newer owner: the displaced record is dropped
+    let _ = fs::remove_file(tomb);
+}
+
+/// Remove `<lock>.reclaim.*` tombstones older than `stale_ms` (twin of `sweepTombstones`).
+fn sweep_tombstones(path: &Path, stale_ms: u128) -> usize {
+    let (Some(dir), Some(base)) = (path.parent(), path.file_name()) else { return 0 };
+    let prefix = format!("{}.reclaim.", base.to_string_lossy());
+    let Ok(rd) = fs::read_dir(dir) else { return 0 };
+    let mut n = 0;
+    for e in rd.flatten() {
+        if !e.file_name().to_string_lossy().starts_with(&prefix) {
+            continue;
+        }
+        let p = e.path();
+        if age_ms(&p) > stale_ms && fs::remove_file(&p).is_ok() {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// Owner release without unlink-by-path (twin of `releaseLock`): rename to a tombstone, delete only when it still holds
+/// our record; otherwise a newer owner reclaimed and re-acquired it, so hand it back untouched.
+fn release_lock(path: &Path, body: &[u8]) -> bool {
+    let tomb = tomb_path(path);
+    if fs::rename(path, &tomb).is_err() {
+        return false;
+    }
+    match fs::read(&tomb) {
+        Ok(now) if now == body => {
+            let _ = fs::remove_file(&tomb);
+            true
+        }
+        Ok(_) => {
+            hand_back(path, &tomb);
+            false
+        }
+        Err(_) => {
+            let _ = fs::remove_file(&tomb);
+            false
+        }
+    }
 }
 
 impl OwnerLock {
@@ -410,12 +460,13 @@ impl OwnerLock {
             "at": now_ms() as u64,
         })
         .to_string();
+        sweep_tombstones(&path, LOCK_STALE_MS);
         for _ in 0..40 {
             match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(mut f) => {
                     use std::io::Write;
                     let _ = f.write_all(record.as_bytes());
-                    return Some(OwnerLock(path));
+                    return Some(OwnerLock(path, record.into_bytes()));
                 }
                 Err(_) => {
                     if !reclaim_lock(&path, || {}) {
@@ -430,7 +481,7 @@ impl OwnerLock {
 
 impl Drop for OwnerLock {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
+        release_lock(&self.0, &self.1);
     }
 }
 
@@ -1075,6 +1126,71 @@ mod tests {
             assert!(v["token"].is_string());
             drop(l);
             assert!(!lock_file(&d).exists());
+        }
+
+        fn tomb_count(lp: &Path) -> usize {
+            fs::read_dir(lp.parent().unwrap()).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().contains(".reclaim.")).count()
+        }
+        fn set_old(p: &Path, ms: u64) {
+            let t = std::time::SystemTime::now() - std::time::Duration::from_millis(ms);
+            fs::File::options().write(true).open(p).unwrap().set_modified(t).unwrap();
+        }
+
+        #[test]
+        fn reclaim_never_leaks_a_tombstone_when_lock_path_is_taken() {
+            let d = lock_dir("leak");
+            let lp = lock_file(&d);
+            let dead = json!({"pid": dead_pid(), "host": host_name(), "token": "x", "at": now_ms() as u64}).to_string();
+            fs::write(&lp, &dead).unwrap();
+            let other = json!({"pid": dead_pid(), "host": host_name(), "token": "y", "at": now_ms() as u64, "who": "C"}).to_string();
+            let live = json!({"pid": std::process::id(), "host": host_name(), "token": start_token(std::process::id()), "at": now_ms() as u64, "who": "B"}).to_string();
+            // Between A's judgement and rename the lock is swapped for C's record; while A re-reads, B takes the free path.
+            let a = reclaim_lock(&lp, || {
+                fs::write(&lp, &other).unwrap();
+            });
+            assert!(!a);
+            assert_eq!(fs::read_to_string(&lp).unwrap(), other); // handed back
+            assert_eq!(tomb_count(&lp), 0);
+            // Path taken: hand_back drops the displaced record but still removes its tombstone.
+            fs::remove_file(&lp).unwrap();
+            fs::write(&lp, &live).unwrap();
+            let tomb = tomb_path(&lp);
+            fs::write(&tomb, &other).unwrap();
+            hand_back(&lp, &tomb);
+            assert_eq!(fs::read_to_string(&lp).unwrap(), live);
+            assert_eq!(tomb_count(&lp), 0);
+        }
+
+        #[test]
+        fn old_owner_release_does_not_delete_a_newer_owners_lock() {
+            let d = lock_dir("release");
+            let lp = lock_file(&d);
+            let l = OwnerLock::acquire(&d, "p").unwrap();
+            let newer = json!({"pid": std::process::id(), "host": host_name(), "token": start_token(std::process::id()), "at": now_ms() as u64, "who": "newer"}).to_string();
+            fs::remove_file(&lp).unwrap(); // reclaimed by someone else
+            fs::write(&lp, &newer).unwrap(); // and re-acquired
+            drop(l);
+            assert_eq!(fs::read_to_string(&lp).unwrap(), newer);
+            assert_eq!(tomb_count(&lp), 0);
+        }
+
+        #[test]
+        fn acquire_sweeps_tombstones_older_than_the_staleness_window_only() {
+            let d = lock_dir("sweep");
+            let lp = lock_file(&d);
+            let old = PathBuf::from(format!("{}.reclaim.1.dead", lp.display()));
+            let young = PathBuf::from(format!("{}.reclaim.2.young", lp.display()));
+            let unrelated = cache_dir(&d).join("checkpoint-q.lock.reclaim.1.old");
+            for p in [&old, &young, &unrelated] {
+                fs::write(p, "{}").unwrap();
+            }
+            set_old(&old, (LOCK_STALE_MS as u64) + 5_000);
+            set_old(&unrelated, (LOCK_STALE_MS as u64) + 5_000);
+            let l = OwnerLock::acquire(&d, "p").unwrap();
+            assert!(!old.exists());
+            assert!(young.exists());
+            assert!(unrelated.exists());
+            drop(l);
         }
     }
 

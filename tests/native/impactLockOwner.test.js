@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { computeImpact, processStartToken, reclaimLock } from '../../template_project/.claude/ukit/index/lib/impact.mjs';
+import { computeImpact, processStartToken, reclaimLock, releaseLock, sweepTombstones } from '../../template_project/.claude/ukit/index/lib/impact.mjs';
 
 const tmps = [];
 afterEach(() => { while (tmps.length) fs.rmSync(tmps.pop(), { recursive: true, force: true }); });
@@ -40,9 +40,10 @@ describe('owner-verified lock reclaim (JS twin)', () => {
     const { r, ms } = timed(q); expect(r.commit).toBe('committed'); expect(ms).toBeLessThan(1000);
   });
   it('the lock this implementation writes records pid, host and token', () => {
-    const q = setup(); let seen = null; const orig = fs.unlinkSync;
-    fs.unlinkSync = (p, ...a) => { if (String(p) === lockPath(q)) seen = JSON.parse(fs.readFileSync(p, 'utf8')); return orig(p, ...a); };
-    try { computeImpact(q); } finally { fs.unlinkSync = orig; }
+    // release renames the lock to a tombstone (compare-before-delete), so capture the record at rename time
+    const q = setup(); let seen = null; const orig = fs.renameSync;
+    fs.renameSync = (p, ...a) => { if (String(p) === lockPath(q)) seen = JSON.parse(fs.readFileSync(p, 'utf8')); return orig(p, ...a); };
+    try { computeImpact(q); } finally { fs.renameSync = orig; }
     expect(seen).toMatchObject({ pid: process.pid, host: os.hostname() }); if (process.platform !== 'win32') expect(seen.token).toBeTruthy();
   });
   it.skipIf(process.platform === 'win32')('start token is independent of the caller locale and TZ (cross-engine agreement)', () => {
@@ -83,5 +84,43 @@ describe('atomic lock reclaim: two reclaimers (JS twin)', () => {
   it('live owner lock is never touched by reclaim', () => {
     const q = setup(); writeLock(q, { pid: process.pid, host: os.hostname(), token: processStartToken(process.pid) });
     expect(reclaimLock(lockPath(q))).toBe(false); expect(fs.existsSync(lockPath(q))).toBe(true); expect(tombs(q)).toEqual([]);
+  });
+});
+
+describe('tombstone cleanup and owner release (JS twin of impact.rs)', () => {
+  const tombs = (q) => fs.readdirSync(path.dirname(lockPath(q))).filter((n) => n.includes('.reclaim.'));
+  const age = (p, ms) => { const t = new Date(Date.now() - ms); fs.utimesSync(p, t, t); };
+  it('a lost reclaim never leaks a tombstone, even when the lock path was taken before the hand-back', () => {
+    const q = setup(); const lp = lockPath(q);
+    writeLock(q, { pid: deadPid(), host: os.hostname(), token: 'x' });
+    const other = JSON.stringify({ pid: deadPid(), host: os.hostname(), token: 'y', at: Date.now(), who: 'C' });
+    const live = JSON.stringify({ pid: process.pid, host: os.hostname(), token: processStartToken(process.pid), at: Date.now(), who: 'B' });
+    const orig = fs.linkSync;
+    // C's record replaces the judged one before A renames; B creates the lock right before A links it back.
+    fs.linkSync = (a, b) => { if (String(b) === lp) fs.writeFileSync(lp, live, { flag: 'wx' }); return orig(a, b); };
+    let r;
+    try { r = reclaimLock(lp, { beforeRename: () => fs.writeFileSync(lp, other) }); } finally { fs.linkSync = orig; }
+    expect(r).toBe(false);
+    expect(fs.readFileSync(lp, 'utf8')).toBe(live);
+    expect(tombs(q)).toEqual([]);
+  });
+  it('the old owner\'s release does not delete a newer owner\'s lock', () => {
+    const q = setup(); const lp = lockPath(q);
+    const mine = JSON.stringify({ pid: process.pid, host: os.hostname(), at: Date.now(), who: 'old' });
+    const newer = JSON.stringify({ pid: process.pid, host: os.hostname(), at: Date.now(), who: 'newer' });
+    fs.writeFileSync(lp, newer); // ours was reclaimed and re-acquired by a newer owner
+    expect(releaseLock(lp, mine)).toBe(false);
+    expect(fs.readFileSync(lp, 'utf8')).toBe(newer); expect(tombs(q)).toEqual([]);
+    expect(releaseLock(lp, newer)).toBe(true);
+    expect(fs.existsSync(lp)).toBe(false); expect(tombs(q)).toEqual([]);
+  });
+  it('acquire sweeps only this lock\'s tombstones older than the staleness window', () => {
+    const q = setup(); const lp = lockPath(q); const d = path.dirname(lp);
+    const old = `${lp}.reclaim.1.dead`; const young = `${lp}.reclaim.2.young`; const unrelated = path.join(d, 'checkpoint-q.lock.reclaim.1.old');
+    for (const p of [old, young, unrelated]) fs.writeFileSync(p, '{}');
+    age(old, 15_000); age(unrelated, 15_000);
+    expect(computeImpact(q).commit).toBe('committed');
+    expect(fs.existsSync(old)).toBe(false); expect(fs.existsSync(young)).toBe(true); expect(fs.existsSync(unrelated)).toBe(true);
+    expect(sweepTombstones(lp, 0)).toBe(1); expect(fs.existsSync(young)).toBe(false);
   });
 });
