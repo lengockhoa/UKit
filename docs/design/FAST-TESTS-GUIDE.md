@@ -44,3 +44,11 @@ Wall-time rules use `.ukit/storage/test-batches/history.json` (`ms`, `msRuns` = 
 
 ## Measured gains
 See the pilot report in the commit message / task report. Honest note: measurements were taken on a machine under a concurrent release verify (load 25-75), so wall times are noisy; interjectionTaskContinuity showed no reliable gain from the setup hoist (36 s vs 36-57 s) because spawn cost dominates; the real saving there needs pattern 4/5 (in-process routing for the allowlist prompts).
+
+### Wave-1 measured results (same load window, single runs, load 5-13)
+| file | cases before -> after | wall before -> after | sum of per-test durations |
+|---|---|---|---|
+| installPipeline.test.js -> 11 files `installPipeline.*.test.js` (all <=20 cases) | 149 -> 149 | 51.4 s -> 44.7 s (serial, no file parallelism); 24 s with default file parallelism | 58.2 s -> 66.3 s (clone cost is inside tests, install-once cost sits in the first test of each file) |
+| interjectionTaskContinuity | 7 -> 7 | 41.3 s -> 34.0 s | allowlist test 35.7 s -> 24.8 s |
+| skillRouterHook.test.js -> 6 files `skillRouterHook.p1..p6` | 158 -> 159 (+1 in-process 100-prompt corpus) | 103.4 s -> 33.1 s serial | corpus test 45.8 s -> ~7 s |
+Notes: installPipeline gains are modest per file (88 of 149 tests use `installFromGolden`; the golden install is paid once per file, 7+ files). The main benefit is balance: the 149-case file became 11 files that parallelise. skillRouterHook is the real win (the corpus spawn loop, 200 hook spawns, was cut to 24 + one in-process 100-prompt pass). interjection: the classifier is inline in skill-router.sh (no importable function), so the spawned hook per prompt stays; only the per-prompt `doWork()` spawn was replaced by a snapshot restore.
