@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { computeImpact, processStartToken } from '../../template_project/.claude/ukit/index/lib/impact.mjs';
+import { computeImpact, processStartToken, reclaimLock } from '../../template_project/.claude/ukit/index/lib/impact.mjs';
 
 const tmps = [];
 afterEach(() => { while (tmps.length) fs.rmSync(tmps.pop(), { recursive: true, force: true }); });
@@ -53,5 +53,34 @@ describe('owner-verified lock reclaim (JS twin)', () => {
     } finally {
       for (const [k, v] of Object.entries(save)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     }
+  });
+});
+
+describe('atomic lock reclaim: two reclaimers (JS twin)', () => {
+  const tombs = (q) => fs.readdirSync(path.dirname(lockPath(q))).filter((n) => n.includes('.reclaim.'));
+  it('a reclaimer that judged a dead owner but lost the race does not delete the winner\'s live lock', () => {
+    const q = setup(); const lp = lockPath(q);
+    writeLock(q, { pid: deadPid(), host: os.hostname(), token: 'x' });
+    const live = JSON.stringify({ pid: process.pid, host: os.hostname(), token: processStartToken(process.pid), at: Date.now(), who: 'B' });
+    let bWon = false;
+    // A paused between "owner is dead" and the rename; B reclaims and acquires in that window.
+    const aResult = reclaimLock(lp, { beforeRename: () => { bWon = reclaimLock(lp); const fd = fs.openSync(lp, 'wx'); fs.writeSync(fd, live); fs.closeSync(fd); } });
+    expect(bWon).toBe(true);
+    expect(aResult).toBe(false);                       // A's reclaim failed
+    expect(fs.readFileSync(lp, 'utf8')).toBe(live);    // B still holds the lock
+    expect(() => fs.closeSync(fs.openSync(lp, 'wx'))).toThrow(); // A cannot acquire over B
+    expect(tombs(q)).toEqual([]);                      // lock was handed back, no tombstone left
+  });
+  it('exactly one of two reclaimers of the same dead lock succeeds', () => {
+    const q = setup(); const lp = lockPath(q);
+    writeLock(q, { pid: deadPid(), host: os.hostname(), token: 'x' });
+    let inner = null;
+    const outer = reclaimLock(lp, { beforeRename: () => { inner = reclaimLock(lp); } });
+    expect([inner, outer].filter(Boolean)).toHaveLength(1);
+    expect(fs.existsSync(lp)).toBe(false); expect(tombs(q)).toEqual([]);
+  });
+  it('live owner lock is never touched by reclaim', () => {
+    const q = setup(); writeLock(q, { pid: process.pid, host: os.hostname(), token: processStartToken(process.pid) });
+    expect(reclaimLock(lockPath(q))).toBe(false); expect(fs.existsSync(lockPath(q))).toBe(true); expect(tombs(q)).toEqual([]);
   });
 });

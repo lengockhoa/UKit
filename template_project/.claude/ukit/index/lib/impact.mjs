@@ -111,7 +111,11 @@ const OWN_TOKEN = () => processStartToken(process.pid);
  * but its start token differs from the recorded one (pid reuse). Unknown / alive / other host / legacy (no host) => age timeout.
  */
 export function lockOwnerProvablyDead(lp) {
-  let rec; try { rec = JSON.parse(fs.readFileSync(lp, 'utf8')); } catch { return false; }
+  let raw; try { raw = fs.readFileSync(lp, 'utf8'); } catch { return false; }
+  return ownerProvablyDeadFromRaw(raw);
+}
+function ownerProvablyDeadFromRaw(raw) {
+  let rec; try { rec = JSON.parse(raw); } catch { return false; }
   if (!rec || !Number.isInteger(rec.pid) || rec.pid <= 0 || rec.host !== os.hostname()) return false;
   try { process.kill(rec.pid, 0); } catch (e) { return e?.code === 'ESRCH'; }
   if (!rec.token) return false;
@@ -119,12 +123,31 @@ export function lockOwnerProvablyDead(lp) {
   return cur !== null && cur !== rec.token;
 }
 
+/**
+ * Atomic stale-lock reclaim (no check-then-unlink-by-path race). Decide on a snapshot of the lock, rename the lock to a
+ * unique tombstone (pid+random; only one reclaimer can win the rename), re-read the tombstone and delete it only when it
+ * still holds the snapshot we judged dead/stale. Otherwise it is a different (possibly live) owner's lock: link it back
+ * when the lock path is free, else leave the tombstone; the reclaim failed and the caller retries acquire.
+ * `hooks.beforeRename` exists for the interleaving regression test only.
+ */
+export function reclaimLock(lp, hooks = {}) {
+  let snap; try { snap = fs.readFileSync(lp, 'utf8'); } catch { return false; }
+  if (!(ageMs(lp) > LOCK_STALE_MS || ownerProvablyDeadFromRaw(snap))) return false;
+  hooks.beforeRename?.();
+  const tomb = `${lp}.reclaim.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
+  try { fs.renameSync(lp, tomb); } catch { return false; }
+  let now = null; try { now = fs.readFileSync(tomb, 'utf8'); } catch { /* vanished */ }
+  if (now === snap) { try { fs.unlinkSync(tomb); } catch { /* */ } return true; }
+  try { fs.linkSync(tomb, lp); fs.unlinkSync(tomb); } catch { /* lock path taken: leave the tombstone */ }
+  return false;
+}
+
 function acquireLock(dir, project) {
   const lp = path.join(cacheDir(dir), `checkpoint-${project}.lock`);
   const body = JSON.stringify({ pid: process.pid, host: os.hostname(), token: OWN_TOKEN(), at: Date.now() });
   for (let i = 0; i < 40; i++) {
     try { const fd = fs.openSync(lp, 'wx'); fs.writeSync(fd, body); fs.closeSync(fd); return lp; } catch {
-      if (ageMs(lp) > LOCK_STALE_MS || lockOwnerProvablyDead(lp)) { try { fs.unlinkSync(lp); } catch { /* raced */ } } else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+      if (!reclaimLock(lp)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
   return null;

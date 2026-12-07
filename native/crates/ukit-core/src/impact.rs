@@ -313,6 +313,8 @@ fn pid_alive(_pid: u32) -> Option<bool> {
 }
 
 /// Process start token (pid-reuse guard); formats match the JS twin. None when unknowable.
+const PS_TIMEOUT_MS: u64 = 2000;
+
 fn start_token(pid: u32) -> Option<String> {
     if cfg!(target_os = "linux") {
         let st = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
@@ -322,15 +324,39 @@ fn start_token(pid: u32) -> Option<String> {
         return Some(format!("{boot}:{start}"));
     }
     if cfg!(unix) {
-        let o = std::process::Command::new("ps").args(["-o", "lstart=", "-p", &pid.to_string()]).env("LC_ALL", "C").env("LANG", "C").env("TZ", "UTC").output().ok()?; // fixed locale/TZ, identical to the JS twin
-        let t = String::from_utf8_lossy(&o.stdout).trim().to_string();
-        return if o.status.success() && !t.is_empty() { Some(t) } else { None };
+        // 2 s deadline, same as the JS twin (`timeout: 2000`); a hung ps means "no token" = not reclaimable.
+        let mut child = std::process::Command::new("ps").args(["-o", "lstart=", "-p", &pid.to_string()]).env("LC_ALL", "C").env("LANG", "C").env("TZ", "UTC").stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().ok()?; // fixed locale/TZ, identical to the JS twin
+        let deadline = Instant::now() + std::time::Duration::from_millis(PS_TIMEOUT_MS);
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(st)) => break st,
+                Ok(None) if Instant::now() < deadline => std::thread::sleep(std::time::Duration::from_millis(5)),
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+            }
+        };
+        let mut out = String::new();
+        use std::io::Read;
+        child.stdout.take()?.read_to_string(&mut out).ok()?;
+        let t = out.trim().to_string();
+        return if status.success() && !t.is_empty() { Some(t) } else { None };
     }
     None
 }
 
+#[cfg(test)]
 fn lock_owner_provably_dead(path: &Path) -> bool {
-    let Some(rec) = fs::read(path).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return false };
+    match fs::read(path) {
+        Ok(b) => owner_provably_dead_from_raw(&b),
+        Err(_) => false,
+    }
+}
+
+fn owner_provably_dead_from_raw(raw: &[u8]) -> bool {
+    let Some(rec) = serde_json::from_slice::<Value>(raw).ok() else { return false };
     let Some(pid) = rec.get("pid").and_then(|v| v.as_u64()).filter(|p| *p > 0 && *p <= u32::MAX as u64) else { return false };
     if rec.get("host").and_then(|v| v.as_str()) != Some(host_name().as_str()) {
         return false;
@@ -343,6 +369,35 @@ fn lock_owner_provably_dead(path: &Path) -> bool {
         },
         None => false,
     }
+}
+
+static TOMB_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+/// Atomic stale-lock reclaim (twin of `reclaimLock` in lib/impact.mjs). Judge a snapshot, rename the lock to a unique
+/// tombstone (pid + nanos + seq; only one reclaimer wins the rename), re-read it and delete only when it still holds the
+/// judged snapshot. Otherwise it is another owner's lock: hard-link it back when the lock path is free, else leave the
+/// tombstone; the reclaim failed and the caller retries acquire. `before_rename` is a test seam.
+fn reclaim_lock(path: &Path, before_rename: impl FnOnce()) -> bool {
+    let Ok(snap) = fs::read(path) else { return false };
+    if !(age_ms(path) > LOCK_STALE_MS || owner_provably_dead_from_raw(&snap)) {
+        return false;
+    }
+    before_rename();
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let mut name = path.as_os_str().to_os_string();
+    name.push(format!(".reclaim.{}.{nanos:x}{:x}", std::process::id(), TOMB_SEQ.fetch_add(1, Ordering::Relaxed)));
+    let tomb = std::path::PathBuf::from(name);
+    if fs::rename(path, &tomb).is_err() {
+        return false;
+    }
+    if fs::read(&tomb).ok().as_deref() == Some(snap.as_slice()) {
+        let _ = fs::remove_file(&tomb);
+        return true;
+    }
+    if fs::hard_link(&tomb, path).is_ok() {
+        let _ = fs::remove_file(&tomb);
+    }
+    false
 }
 
 impl OwnerLock {
@@ -363,9 +418,7 @@ impl OwnerLock {
                     return Some(OwnerLock(path));
                 }
                 Err(_) => {
-                    if age_ms(&path) > LOCK_STALE_MS || lock_owner_provably_dead(&path) {
-                        let _ = fs::remove_file(&path);
-                    } else {
+                    if !reclaim_lock(&path, || {}) {
                         std::thread::sleep(std::time::Duration::from_millis(25));
                     }
                 }
@@ -957,6 +1010,26 @@ mod tests {
             let l = OwnerLock::acquire(&d, "p");
             assert!(l.is_some());
             assert!(t0.elapsed().as_millis() < 1000);
+        }
+
+        #[test]
+        fn two_reclaimers_only_one_acquires_and_live_lock_is_preserved() {
+            let d = lock_dir("race");
+            let lp = lock_file(&d);
+            fs::write(&lp, json!({"pid": dead_pid(), "host": host_name(), "token": "x", "at": now_ms() as u64}).to_string()).unwrap();
+            let live = json!({"pid": std::process::id(), "host": host_name(), "token": start_token(std::process::id()), "at": now_ms() as u64, "who": "B"}).to_string();
+            let mut b_won = false;
+            // A judged the owner dead, then B reclaims and acquires before A renames.
+            let a = reclaim_lock(&lp, || {
+                b_won = reclaim_lock(&lp, || {});
+                fs::OpenOptions::new().write(true).create_new(true).open(&lp).and_then(|mut f| { use std::io::Write; f.write_all(live.as_bytes()) }).unwrap();
+            });
+            assert!(b_won);
+            assert!(!a);
+            assert_eq!(fs::read_to_string(&lp).unwrap(), live);
+            assert!(fs::OpenOptions::new().write(true).create_new(true).open(&lp).is_err());
+            let tombs = fs::read_dir(lp.parent().unwrap()).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().contains(".reclaim.")).count();
+            assert_eq!(tombs, 0);
         }
 
         #[test]
