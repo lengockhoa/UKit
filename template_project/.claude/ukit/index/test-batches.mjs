@@ -795,7 +795,8 @@ export function updateHistory(history, batchResults) {
     for (const fe of b.fileErrors ?? []) if (fe.file) bad.add(fe.file);
     for (const file of b.files) {
       if (b.split || b.selectors) { if (bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), failed: true }; continue; }
-      next.files[file] = { ...(next.files[file] ?? {}), failed: bad.has(file) };
+      if (bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), failed: true };
+      else if (next.files[file]?.failed) next.files[file] = { ...next.files[file], failed: false }; // clear only; never create entries
     }
   }
   for (const b of batchResults) {

@@ -49,7 +49,7 @@ describe('updateHistory failed flag', () => {
   it('sets failed from a failed result and clears it from a clean complete batch', () => {
     const h1 = updateHistory({ files: {} }, [batch({ results: [{ id: 'tests/a/1.py::t', outcome: 'failed' }, { id: 'tests/a/2.py::t', outcome: 'passed' }] })]);
     expect(h1.files['tests/a/1.py'].failed).toBe(true);
-    expect(h1.files['tests/a/2.py'].failed).toBe(false);
+    expect(h1.files['tests/a/2.py']?.failed).toBeUndefined(); // a clean file gets no history entry (history keeps only real measurements)
     const h2 = updateHistory(h1, [batch({ results: [{ id: 'tests/a/1.py::t', outcome: 'passed' }] })]);
     expect(h2.files['tests/a/1.py'].failed).toBe(false);
   });
