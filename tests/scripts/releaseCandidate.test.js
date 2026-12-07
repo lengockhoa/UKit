@@ -7,9 +7,11 @@ vi.mock('node:child_process', async (importOriginal) => {
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 
-const verifier = path.resolve('scripts/release/verify-release.mjs');
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const verifier = path.join(REPO_ROOT_DIR, 'scripts/release/verify-release.mjs');
 function verifyFixture(root, body) {
   const bin = path.join(root, 'fake-bin');
   fs.mkdirSync(bin);

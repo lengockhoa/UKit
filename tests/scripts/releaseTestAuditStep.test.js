@@ -4,9 +4,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { releaseSteps } from '../../scripts/release/release-steps.mjs';
 import { parseArgs, gitTestFileStatus, resolveSinceRef } from '../../template_project/.claude/ukit/index/test-batches.mjs';
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const git = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8' });
 let tmp;
@@ -26,7 +28,7 @@ describe('release test-design audit step', () => {
     const i = releaseSteps.findIndex((s) => s.label.startsWith('Test design audit'));
     expect(i).toBeGreaterThanOrEqual(0);
     expect(releaseSteps[i]).toMatchObject({ command: 'yarn', args: ['test:audit-cycle'] });
-    const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
+    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT_DIR, 'package.json'), 'utf8'));
     expect(pkg.scripts['test:audit-cycle']).toMatch(/test-batches\.mjs audit --changed --since last-tag$/);
     expect(i).toBeLessThan(releaseSteps.findIndex((s) => s.label.startsWith('Core test suite')));
   });

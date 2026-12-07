@@ -2,12 +2,14 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { adaptiveHeavyCap, buildEdges, defaultConcurrency, heavyConcurrency, runDag } from '../../scripts/release/release-dag.mjs';
 import { releaseSteps } from '../../scripts/release/release-steps.mjs';
 
-const VERIFIER = path.resolve('scripts/release/verify-release.mjs');
-const GUARD = path.resolve('scripts/release/publish-guard-core.mjs');
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const VERIFIER = path.join(REPO, 'scripts/release/verify-release.mjs');
+const GUARD = path.join(REPO, 'scripts/release/publish-guard-core.mjs');
 const roots = [];
 afterEach(() => { for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true }); });
 

@@ -18,11 +18,11 @@ import { releaseSteps } from '../../scripts/release/release-steps.mjs';
 // approved candidate publishes without any approval message.
 // Fixtures use a throwaway git root; the guard core only reads files and runs `git ls-files`.
 
-const GUARD = path.resolve('scripts/release/publish-guard-core.mjs');
-const DISPATCHER = path.resolve('scripts/release/publish-guard.mjs');
-const VERIFIER = path.resolve('scripts/release/verify-release.mjs');
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PKG = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
+const GUARD = path.join(PACKAGE_ROOT, 'scripts/release/publish-guard-core.mjs');
+const DISPATCHER = path.join(PACKAGE_ROOT, 'scripts/release/publish-guard.mjs');
+const VERIFIER = path.join(PACKAGE_ROOT, 'scripts/release/verify-release.mjs');
+const PKG = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
 const VERSION = '3.4.72'; // fixture release under guard — never the real package version
 
 const roots = [];
@@ -736,7 +736,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(PKG.files).toContain('!scripts/release/publish-guard-core.mjs');
     expect(PKG.files).not.toContain('!scripts/release/publish-guard.mjs'); // dispatcher ships
     expect(PKG.files).not.toContain('!scripts/release/release-steps.mjs'); // ships: shipped verifier imports it
-    const packagingTest = fs.readFileSync(path.resolve('tests/integration/packageArtifact.test.js'), 'utf8');
+    const packagingTest = fs.readFileSync(path.join(PACKAGE_ROOT, 'tests/integration/packageArtifact.test.js'), 'utf8');
     expect(packagingTest.includes(`'!scripts/release/publish-guard-core.mjs'`), 'APPROVED_PACK_EXCLUSIONS must justify the gate core exclusion').toBe(true);
     expect(packagingTest.includes(`'!scripts/release/release-steps.mjs'`), 'release-steps must NOT be an approved exclusion — it ships').toBe(false);
     const guard = fs.readFileSync(GUARD, 'utf8');

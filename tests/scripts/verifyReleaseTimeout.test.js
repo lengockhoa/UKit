@@ -2,14 +2,16 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // TASK-067 — BUG-C22-20: verify-release.mjs spawned children with no timeout —
 // a wedged npm child (network partition / hung credential helper) hung the
 // verifier forever. Both spawn sites now carry timeout + killSignal SIGKILL.
 
-const SCRIPT = path.resolve('scripts/release/verify-release.mjs');
+const SCRIPT = path.join(REPO_ROOT_DIR, 'scripts/release/verify-release.mjs');
 
 const tmpDirs = [];
 function fakeBin(name, body) {
@@ -51,6 +53,7 @@ describe('BUG-C22-20 verify-release.mjs child timeouts', () => {
     const binDir = fakeBin('yarn', '#!/bin/sh\nsleep 120\n');
     const started = Date.now();
     const result = spawnSync(process.execPath, [SCRIPT], {
+      cwd: REPO_ROOT_DIR,
       env: {
         ...process.env,
         PATH: `${binDir}:${process.env.PATH}`,
@@ -79,6 +82,7 @@ describe('BUG-C22-20 verify-release.mjs child timeouts', () => {
     const binDir = fakeBin('npm', '#!/bin/sh\nsleep 120\n');
     const started = Date.now();
     const result = spawnSync(process.execPath, [SCRIPT, '--post-publish'], {
+      cwd: REPO_ROOT_DIR,
       env: {
         ...process.env,
         PATH: `${binDir}:${process.env.PATH}`,
