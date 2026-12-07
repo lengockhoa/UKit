@@ -20,3 +20,12 @@ describe('memory recall gold gate (in-process)', () => {
     expect(report.abstained).toBe(report.noAnswer);
   }, 120_000);
 });
+
+describe('memory recall stale gold set (V5-17)', () => {
+  it('every stale case passes: superseded/forgotten never returned, current record on top', async () => {
+    const { runStale } = await import('../../scripts/bench/memory-gold.mjs');
+    const stale = await runStale(GOLD_PATH);
+    expect(stale.cases).toBeGreaterThanOrEqual(8);
+    expect(stale.failing).toEqual([]);
+  }, 120_000);
+});
