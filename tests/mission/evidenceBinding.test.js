@@ -1,5 +1,6 @@
 // V5-08 / V5-10: evidence is bound to mission + candidate + file hashes; foreign receipts rejected; per-file invalidation.
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, loadGraph, persistGraph } from './_wp3-helpers.js';
@@ -97,6 +98,21 @@ describe('evidence binding', () => {
     expect(r.stale).toHaveLength(1);
     expect(r.stale[0]).toMatchObject({ reason: 'candidate-changed', files: [] });
     expect(r.items.join('\n')).toContain('candidate-changed');
+  });
+  it('hashless evidence stays fresh when its verified diff is committed unchanged (new HEAD, same content)', async () => {
+    const c = await setup();
+    const git = (...a) => execFileSync('git', a, { cwd: c.projectRoot, stdio: 'ignore' });
+    git('init', '-q'); git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'base');
+    write(c, 'src/x.js', 'x'); git('add', 'src/x.js');
+    const [a0, a1] = await twoAcs(c);
+    const cand = candidateOf(c.projectRoot);
+    await record(c, a0, { kind: 'test', ref: 't0', candidate: cand });
+    await record(c, a1, { kind: 'test', ref: 't1', candidate: cand });
+    git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'land', '--', 'src/x.js');
+    expect(candidateOf(c.projectRoot).head).not.toBe(cand.head);
+    expect((await check(c)).stale).toEqual([]);
+    write(c, 'src/x.js', 'changed');
+    expect((await check(c)).stale.map((x) => x.reason)).toEqual(['candidate-changed', 'candidate-changed']);
   });
   it('per-file hashes stay authoritative over a different candidate', async () => {
     const c = await setup(); write(c, 'src/f0.js', 'a'); write(c, 'src/f1.js', 'b');

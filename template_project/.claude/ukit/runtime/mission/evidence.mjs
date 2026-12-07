@@ -39,5 +39,11 @@ export function evidenceStale(projectRoot, ev, current = candidateOf(projectRoot
   if (hashed.length) { const files = staleFiles(projectRoot, { files: hashed, hashes: ev.hashes }); return files.length ? { files } : null; }
   const rec = ev?.candidate;
   if (!rec || typeof rec !== 'object') return null;
-  return rec.head !== current.head || rec.dirtySha !== current.dirtySha ? { reason: 'candidate-changed', files: [] } : null;
+  if (rec.head === current.head && rec.dirtySha === current.dirtySha) return null;
+  // Same content under a new HEAD (e.g. the verified diff was committed): working tree vs the recorded HEAD still equals the recorded diff.
+  if (rec.head && rec.dirtySha && rec.head !== current.head) {
+    const diff = run(projectRoot, ['diff', rec.head]);
+    if (diff != null && crypto.createHash('sha1').update(diff).digest('hex').slice(0, 12) === rec.dirtySha) return null;
+  }
+  return { reason: 'candidate-changed', files: [] };
 }
