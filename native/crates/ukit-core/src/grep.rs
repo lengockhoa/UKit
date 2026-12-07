@@ -80,7 +80,12 @@ fn matching_lines(lower: &str, needles: &[String], cap: usize) -> Vec<usize> {
 
 /// Read one file under `root` as lossy UTF-8 with the shared containment and
 /// size rules. `Err` carries the per-file reason (`grep`/`strip` report it).
-pub(crate) fn read_contained(root: &Path, root_real: &Path, rel: &str, max_bytes: u64) -> Result<String, &'static str> {
+pub(crate) fn read_contained(
+    root: &Path,
+    root_real: &Path,
+    rel: &str,
+    max_bytes: u64,
+) -> Result<String, &'static str> {
     if !safe_relative(rel) {
         return Err("invalid-path");
     }
@@ -112,7 +117,14 @@ pub(crate) fn read_contained(root: &Path, root_real: &Path, rel: &str, max_bytes
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-fn grep_one(root: &Path, root_real: &Path, rel: &str, req: &GrepRequest, max_bytes: u64, cap: usize) -> Value {
+fn grep_one(
+    root: &Path,
+    root_real: &Path,
+    rel: &str,
+    req: &GrepRequest,
+    max_bytes: u64,
+    cap: usize,
+) -> Value {
     let text = match read_contained(root, root_real, rel, max_bytes) {
         Ok(t) => t,
         Err(reason) => return fail(rel, reason),
@@ -121,28 +133,50 @@ fn grep_one(root: &Path, root_real: &Path, rel: &str, req: &GrepRequest, max_byt
     if size == 0 {
         return result(rel, size, Vec::new(), None);
     }
-    result(rel, size, matching_lines(&text.to_lowercase(), &req.needles, cap), None)
+    result(
+        rel,
+        size,
+        matching_lines(&text.to_lowercase(), &req.needles, cap),
+        None,
+    )
 }
 
 pub fn grep(req: &GrepRequest) -> Value {
     if req.files.len() > MAX_FILES {
-        return error("bad-request", format!("too many files: {} > {MAX_FILES}", req.files.len()));
+        return error(
+            "bad-request",
+            format!("too many files: {} > {MAX_FILES}", req.files.len()),
+        );
     }
     if req.needles.is_empty()
         || req.needles.len() > MAX_NEEDLES
-        || req.needles.iter().any(|n| n.is_empty() || n.len() > MAX_NEEDLE_BYTES || n.contains('\n'))
+        || req
+            .needles
+            .iter()
+            .any(|n| n.is_empty() || n.len() > MAX_NEEDLE_BYTES || n.contains('\n'))
     {
-        return error("bad-request", "needles must be 1..=64 non-empty single-line strings");
+        return error(
+            "bad-request",
+            "needles must be 1..=64 non-empty single-line strings",
+        );
     }
     let root = Path::new(&req.root);
     let Ok(root_real) = fs::canonicalize(root) else {
-        return error("root-unavailable", format!("cannot resolve root: {}", req.root));
+        return error(
+            "root-unavailable",
+            format!("cannot resolve root: {}", req.root),
+        );
     };
     let max_bytes = req.max_bytes.min(MAX_BYTES_CEILING);
     let cap = req.max_matches_per_file.clamp(1, MAX_MATCHES_CEILING);
     let threads = req
         .threads
-        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8))
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+                .min(8)
+        })
         .clamp(1, 16)
         .min(req.files.len().max(1));
 
@@ -189,15 +223,29 @@ mod tests {
     #[test]
     fn finds_first_line_with_all_needles_case_insensitive_crlf_and_unicode() {
         let d = tmpdir("ok");
-        fs::write(d.join("a.js"), "x\r\nthrow new Error('Cannot Read config')\r\n").unwrap();
+        fs::write(
+            d.join("a.js"),
+            "x\r\nthrow new Error('Cannot Read config')\r\n",
+        )
+        .unwrap();
         fs::write(d.join("u.js"), "xin chào\n// LỖI: không đọc được\n").unwrap();
         fs::write(d.join("scatter.js"), "cannot\nread\nconfig\n").unwrap();
-        let v = grep(&req(&d, &["a.js", "u.js", "scatter.js"], &["cannot", "read", "config"]));
+        let v = grep(&req(
+            &d,
+            &["a.js", "u.js", "scatter.js"],
+            &["cannot", "read", "config"],
+        ));
         assert_eq!(v["files"][0]["line"], 2);
-        assert!(v["files"][2]["line"].is_null(), "tokens on different lines are not a hit");
+        assert!(
+            v["files"][2]["line"].is_null(),
+            "tokens on different lines are not a hit"
+        );
         let v = grep(&req(&d, &["u.js"], &["lỗi", "không"]));
         assert_eq!(v["files"][0]["line"], 2);
-        assert_eq!(v["files"][0]["size"], fs::metadata(d.join("u.js")).unwrap().len());
+        assert_eq!(
+            v["files"][0]["size"],
+            fs::metadata(d.join("u.js")).unwrap().len()
+        );
     }
 
     #[test]
@@ -229,13 +277,36 @@ mod tests {
         let d = tmpdir("reasons");
         fs::write(d.join("big.js"), vec![b'x'; 2000]).unwrap();
         fs::create_dir_all(d.join("sub")).unwrap();
-        let v = grep(&req(&d, &["big.js", "nope.js", "sub", "../x", "/etc/passwd", ""], &["x"]));
-        for (i, reason) in ["too-large", "missing", "not-file", "invalid-path", "invalid-path", "invalid-path"].iter().enumerate() {
+        let v = grep(&req(
+            &d,
+            &["big.js", "nope.js", "sub", "../x", "/etc/passwd", ""],
+            &["x"],
+        ));
+        for (i, reason) in [
+            "too-large",
+            "missing",
+            "not-file",
+            "invalid-path",
+            "invalid-path",
+            "invalid-path",
+        ]
+        .iter()
+        .enumerate()
+        {
             assert_eq!(v["files"][i]["reason"], *reason, "{i}");
         }
-        assert_eq!(grep(&req(&d, &["big.js"], &[]))["error"]["code"], "bad-request");
-        assert_eq!(grep(&req(&d, &["big.js"], &["a\nb"]))["error"]["code"], "bad-request");
-        assert_eq!(grep(&req(&d.join("nope"), &["a"], &["a"]))["error"]["code"], "root-unavailable");
+        assert_eq!(
+            grep(&req(&d, &["big.js"], &[]))["error"]["code"],
+            "bad-request"
+        );
+        assert_eq!(
+            grep(&req(&d, &["big.js"], &["a\nb"]))["error"]["code"],
+            "bad-request"
+        );
+        assert_eq!(
+            grep(&req(&d.join("nope"), &["a"], &["a"]))["error"]["code"],
+            "root-unavailable"
+        );
     }
 
     #[cfg(unix)]
