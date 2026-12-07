@@ -28,3 +28,18 @@ describe('UKit-generated non-input paths', () => {
     const p = mk(); expect(plan(p, ['.ukit/storage/config.json']).counts.required).toBe(4);
   });
 });
+
+describe('index consistency check', () => {
+  it('imports.json older than meta (incremental refresh) is accepted; newer or schema skew is rejected', async () => {
+    const fs = await import('node:fs'); const path = await import('node:path');
+    const { loadIndex } = await import('../../../template_project/.claude/ukit/index/uve.mjs');
+    const p = mk(); const d = path.join(p.root, '.cache', 'index'); fs.mkdirSync(d, { recursive: true });
+    const w = (n, o) => fs.writeFileSync(path.join(d, `${n}.json`), JSON.stringify(o));
+    w('files', { items: [] });
+    const at = (ms) => new Date(Date.parse('2026-01-01T00:00:00Z') + ms).toISOString();
+    w('meta', { schemaVersion: 13, generatedAt: at(5000) }); w('imports', { schemaVersion: 13, generatedAt: at(0), items: [] });
+    expect(loadIndex(p.root).ok).toBe(true);
+    w('imports', { schemaVersion: 13, generatedAt: at(9000), items: [] }); expect(loadIndex(p.root).ok).toBe(false);
+    w('imports', { schemaVersion: 12, generatedAt: at(0), items: [] }); expect(loadIndex(p.root).ok).toBe(false);
+  });
+});
