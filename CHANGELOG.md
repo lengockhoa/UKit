@@ -13,6 +13,15 @@ All notable changes to UKit are documented here.
 - UVE worker protocol v1 (`uve-worker-protocol.mjs`, `uve-worker-hygiene.mjs`): control frames on a dedicated channel, receipt binding to action/attempt/snapshot/candidate/executed scope, crash or partial result is infra-failure never PASS, two-phase cancel ack (`cancel-received`, `tree-cleaned`), explicit-only retry, leak detector, process-tree kill (Windows path unit-tested by injection only), recycle policy; per-adapter `adapterManifest()`; `isolationPolicy()` diagnostics in test-batches plan/run output. Bench on 20 real tests: reuse 1.39x faster, no order dependence observed, but default stays fresh-process batching (`docs/release/uve-isolation.md`).
 - Native kernel (UVE K1-K4): protocol v2 (envelope with requestId/candidateId, status vocabulary, typed errors, bounded input, NDJSON progress, cancel) alongside unchanged v1; new `impact` op (reverse-dependency closure, content-identity checkpoint with generation CAS, owner lock, reader leases and GC, uncertainty-first plan, native-only `provenUnaffected`); conservative JS twin `index/lib/impact.mjs`; `scripts/native/bench-impact.mjs`; decisions in `docs/design/UVE-KERNEL-DECISIONS.md`; darwin/linux/windows prebuilds rebuilt (non-darwin execution unverified).
 
+## 5.0.15 - 2026-12-07
+
+- Ships 5.0.14 as well: 5.0.14 was committed and tagged locally but never pushed or published.
+- Instruction audit path: the `skill-evaluation` playbook gains an "Instruction audit" branch (inventory → classify → land the check → pre-register A/B/C → apply the rule), kept under the 2400-char injection cap; details live in `docs/INSTRUCTION_AUDIT.md`.
+- Routing: English and Vietnamese requests to audit AGENTS.md/CLAUDE.md/skills/playbooks/agent rules/instruction context select `skill-evaluation`; bug-fix, verification, release, session resume and incidental skill mentions keep their routes (`tests/index/playbookInstructionAuditRouting.test.js`, owner prompt as fixture).
+- `yarn audit:instructions inventory|scorecard`: inventory of the agent-facing surface (bytes, labelled token estimate, origin/mirror, owner, delivery) and the registered pruning rule (`src/core/experiments/scorecard.js`: per-task winner, failed probe never compensated by score, inconclusive propagates).
+- Checks replacing prose: playbook delivery budget (every built-in playbook body fits the injection cap, so steps and Reply are actually delivered) and playbook reference lint (referenced files/commands exist). `autonomous-run.md` tail that was being truncated and a stale `deliberation.js` reference fixed.
+- Audit report `docs/audits/instruction-audit-2026-12-07.md`: 18-run blinded A/B/C evaluation (2 tasks × 3 arms × 3 reps). Registered rule → overall inconclusive (T1 no eligible arm; T2 minimal arm sufficient), so no bundle-level guidance removal.
+
 ## 5.0.14 - 2026-12-07
 
 - Bare `/sol-review` now works in Claude Code: install writes `.claude/commands/sol-review.md` (same template as `/ukit:sol-review`); typing `/sol-review` previously gave "Unknown command" (V5-01).

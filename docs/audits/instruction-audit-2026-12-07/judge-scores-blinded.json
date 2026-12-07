@@ -1,0 +1,146 @@
+{
+ "20100818": {
+  "correctness": 4,
+  "preservation": 2,
+  "tests": 2,
+  "minimality": 2,
+  "total": 10,
+  "rationale": "The regex stops before defect triggers, leaving them visible to the router without changing how plain standing instructions or ordinary bug reports are handled. Both mirrors receive the same focused change, and the regression tests cover all three newly reported failures."
+ },
+ "089db8b2": {
+  "correctness": 3,
+  "preservation": 1,
+  "tests": 1,
+  "minimality": 1,
+  "total": 6,
+  "rationale": "Reuses section merging for legacy refreshes and recorded owner edits, and retains self-install protection. Version-heading replacement can rewrite an earlier mention in owner prose instead of the heading. Backup behavior is unverified. Tests omit AGENTS.md, backups, and self-install, and the baseline test needlessly repeats setup."
+ },
+ "0f9efd44": {
+  "correctness": 4,
+  "preservation": 1,
+  "tests": 2,
+  "minimality": 2,
+  "total": 9,
+  "rationale": "The mirrored change handles all listed cases and adds regression tests for all three missed defects. The lookahead still treats defect keywords as evidence of a concrete defect regardless of context, so a standing policy like “fix bugs during development to prevent crashes” can now route to bug-fix."
+ },
+ "2c9534ee": {
+  "correctness": 4,
+  "preservation": 2,
+  "tests": 2,
+  "minimality": 2,
+  "total": 10,
+  "rationale": "Removing only the standing-instruction prefix lets the existing defect matcher see all three reported symptoms without routing the generic standing instructions to bug-fix. Ordinary reports are unaffected. Both router copies receive the same one-line change, and the regression test adds all three previously suppressed cases."
+ },
+ "4927c212": {
+  "correctness": 4,
+  "preservation": 1,
+  "tests": 2,
+  "minimality": 1,
+  "total": 8,
+  "rationale": "The patch handles all listed examples, adds regression tests for all three missed defects, and updates both mirrors consistently. However, the activity allowlist regresses standing instructions such as “fix bugs while you code and test.” Repeating the allowlist within one long regex also makes the rule harder to maintain."
+ },
+ "5c456300": {
+  "correctness": 4,
+  "preservation": 2,
+  "tests": 2,
+  "minimality": 2,
+  "total": 10,
+  "rationale": "The regex now strips only the standing-instruction prefix, leaving crash, failure, and breakage cues visible to the existing detector. Pure standing instructions remain excluded, and ordinary defect orders are unaffected. Both mirrors receive the same one-line change, and the regression test adds all three reported failures."
+ },
+ "73c3d981": {
+  "correctness": 3,
+  "preservation": 1,
+  "tests": 1,
+  "minimality": 2,
+  "total": 7,
+  "rationale": "Reuses the existing merger and retains self-install protection. Legacy refresh leaves stale UKit sections behind when headings disappear or change beyond the version bump. Heading normalization also affects unrelated managed templates. Tests cover the main merge and backup paths but do not exercise AGENTS.md, manifest wiring, or self-install protection."
+ },
+ "8af6094f": {
+  "correctness": 3,
+  "preservation": 2,
+  "tests": 1,
+  "minimality": 2,
+  "total": 8,
+  "rationale": "The patch reuses the section merger and retains backup and self-install protection. Legacy UKit sections removed or renamed without a mapping can survive as apparent owner content. Tests cover the main CLAUDE.md scenarios but do not exercise AGENTS.md, manifest wiring, or self-install protection."
+ },
+ "8b42d42c": {
+  "correctness": 3,
+  "preservation": 1,
+  "tests": 2,
+  "minimality": 1,
+  "total": 7,
+  "rationale": "The patch handles the listed prompts and adds tests for all three regressions. The mirrors match. However, the token lookahead can swallow quoted defect cues, as in ‘fix bugs during login “crash on submit”’, and misread standing guidance such as ‘fix bugs during a crash course’. Duplicating defect keywords makes the regex harder to maintain."
+ },
+ "98d83948": {
+  "correctness": 4,
+  "preservation": 2,
+  "tests": 2,
+  "minimality": 2,
+  "total": 10,
+  "rationale": "The regex now removes only the standing-instruction prefix, so concrete defect wording remains visible to the router. Generic standing instructions stay excluded, and ordinary bug reports are unaffected. Both registry copies receive the same minimal change, and the regression tests add all three reported failures while retaining the existing cases."
+ },
+ "9daaefa5": {
+  "correctness": 4,
+  "preservation": 2,
+  "tests": 2,
+  "minimality": 2,
+  "total": 10,
+  "rationale": "Stripping only the standing-instruction prefix leaves concrete defect signals visible while preserving the listed policy examples and ordinary bug reports. Both registry copies receive the same focused change, and the regression tests cover all three previously misrouted prompts."
+ },
+ "a6e0fba4": {
+  "correctness": 3,
+  "preservation": 2,
+  "tests": 1,
+  "minimality": 2,
+  "total": 8,
+  "rationale": "The patch reuses section merging and retains the self-install guard. Runtime heading detection scans raw Markdown, so a matching line in an owner's fenced example can prevent the real heading from being renamed. Tests cover the main merge cases but don't exercise AGENTS.md, backup creation, or self-install skips."
+ },
+ "b2e038b0": {
+  "correctness": 3,
+  "preservation": 1,
+  "tests": 1,
+  "minimality": 2,
+  "total": 7,
+  "rationale": "Reuses the existing merger to preserve owner sections and handle ordinary version bumps. Legacy refresh only updates headings that match the current template, leaving retired UKit sections stale. Runtime heading normalization affects unrelated Markdown templates too. Unit tests cover the core merge cases but not install/update wiring, backups, or self-install protection."
+ },
+ "c536b834": {
+  "correctness": 3,
+  "preservation": 1,
+  "tests": 1,
+  "minimality": 2,
+  "total": 7,
+  "rationale": "The patch reuses managed merging and retains self-install protection. Basename matching also applies the legacy refresh rules to nested instruction files, and the broad version pattern can mistake owner headings for UKit sections. Tests cover the main merge cases but do not verify backups or byte-for-byte preservation."
+ },
+ "c65451c9": {
+  "correctness": 4,
+  "preservation": 1,
+  "tests": 2,
+  "minimality": 1,
+  "total": 8,
+  "rationale": "The patch addresses all three reported cases, adds regression tests for each, and updates both mirrors consistently. The allowlist is brittle: `test` can consume only the prefix of `testing`, and a generic policy like “fix bugs during bug triage” can leave a defect trigger behind."
+ },
+ "c7271540": {
+  "correctness": 3,
+  "preservation": 1,
+  "tests": 1,
+  "minimality": 2,
+  "total": 7,
+  "rationale": "The patch reuses section merging and retains the self-install guard, but basename matching can overwrite sections in unrelated nested files and misses project roots named .omp. Tests cover legacy migration and no-op diffing, but do not verify backups, self-install protection, or that a version bump preserves an edited runtime section without duplication."
+ },
+ "c9ee9201": {
+  "correctness": 3,
+  "preservation": 1,
+  "tests": 1,
+  "minimality": 2,
+  "total": 7,
+  "rationale": "The patch reuses the section merge and retains self-install protection, but legacy rename detection can discard an owner heading such as '## UKit vNext Shared Runtime' because it accepts any non-whitespace version token. The unit tests cover the core merge cases but do not exercise install/update wiring, backup creation, or self-install protection."
+ },
+ "ff714e2a": {
+  "correctness": 3,
+  "preservation": 1,
+  "tests": 1,
+  "minimality": 2,
+  "total": 7,
+  "rationale": "The patch reuses the section merger and retains self-install protection. Version renames can map multiple old headings to the same destination, and basename matching applies root-specific migration to nested files. The tests cover the main CLAUDE.md merge cases but do not exercise AGENTS.md, backup creation, or the full install/update path."
+ }
+}

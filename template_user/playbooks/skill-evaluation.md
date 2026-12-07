@@ -2,47 +2,23 @@
 id: skill-evaluation
 lanes: [local-build, review-release]
 ---
-You own the skill — whether authoring it or measuring whether it helped. Two
-halves, one finish: a validated, discoverable skill, or a scored verdict backed
-by recorded fixtures and arms.
-If the user says "new task", re-route — do not treat the message as the next step.
+You own the skill: author it, measure if it helped, or audit agent guidance. Finish = a validated discoverable skill, or a scored verdict with recorded fixtures and arms.
+If the user says "new task", re-route.
 Authoring ("make this a skill"):
-1. Shape the skill file — `.claude/skills/<name>/SKILL.md` with `name:` +
-   `description:` frontmatter that states *when* to load it. UKit's own skill
-   standard applies, not a foreign file format copied blindly.
-2. Scaffold its audit — `yarn skill:audit init <name>` creates
-   `docs/skill-audits/<name>/` with the pressure-scenario, rationalization-table,
-   and trigger-accuracy templates.
-3. Pressure-test the discipline — write one pressure scenario; RED: run it
-   without the skill, record the verbatim rationalization; GREEN: re-run with
-   the skill loaded and expect compliance; REFACTOR: a new rationalization gets
-   an explicit counter in the table, never a soft exception. Record each phase
-   via `yarn skill:audit record <name>`; `yarn skill:audit status <name>` is
-   clean only when open rationalizations = 0.
-4. Prove discoverability — run the trigger-accuracy check: prompts that should
-   load the skill do, prompts that should not do not, judged on the frontmatter
-   `description` alone. Fix the description until both hold.
+1. Shape `.claude/skills/<name>/SKILL.md` with `name:` + `description:` frontmatter stating *when* to load it.
+2. `yarn skill:audit init <name>` scaffolds `docs/skill-audits/<name>/` templates.
+3. Pressure-test: RED run without the skill, record the verbatim rationalization; GREEN re-run with it, expect compliance; REFACTOR each new rationalization gets an explicit counter. Log via `yarn skill:audit record <name>`; `yarn skill:audit status <name>` is clean only when open rationalizations = 0.
+4. Trigger accuracy, judged on `description` alone: should-load prompts load it, should-not prompts don't; fix until both hold.
 Measurement ("did this change help"):
-5. Name the fixture set — a stable fixture file or list of prompts (fixture
-   IDs), the same set for both arms, decided before scoring.
-6. Split the arms — control = the baseline (`baselineRef`), changed = the new
-   skill/playbook/prompt/route. The arm assignment is recorded before any
-   scoring happens.
-7. Score the comparison — judge each fixture per arm blinded to which arm
-   produced it; deltas across quality, rework, latency, calls.
-8. Record the verdict — `emitExperimentScorecard` with `net-gain`, `neutral`,
-   or `negative`, carrying fixture IDs + per-arm scores + the arm assignment.
-   A bare vibe verdict with no scored comparison does not finish —
-   `emitExperimentScorecard` enforces the verdict enum and fixture/id shape;
-   an unscored claim fails the recorded-evidence bar. Promotion = `net-gain`
-   plus maintainer review; `neutral|negative` stays disabled.
-Machinery: `yarn skill:audit init|status|record` (scaffolds + records only —
-the model run is the pressure check itself); `src/core/experiments/
-deliberation.js` `emitExperimentScorecard` for the verdict contract.
-Reply: authoring — the skill path, audit status (entries, open
-rationalizations), trigger-accuracy result; measurement — fixture IDs, per-arm
-scores, arm assignment, verdict + promotion eligibility verbatim.
-Ask the human only for: shipping a skill that failed its audit, promoting an
-experiment (net-gain goes to maintainer review, never auto-promote), a genuine
-preference call no fixture settles, or a real dead end. Everything else: do it,
-report it.
+5. Name the fixture set (fixture IDs), identical for both arms, decided before scoring.
+6. Arms: control = baseline (`baselineRef`), changed = new skill/playbook/prompt/route; record assignment before scoring.
+7. Judge each fixture per arm blinded; deltas: quality, rework, latency, calls.
+8. Record `emitExperimentScorecard` (`src/core/experiments/scorecard.js`): `net-gain`|`neutral`|`negative` + fixture IDs, per-arm scores, arm assignment; a `net-gain` without them is invalid (not promotable). Promotion = maintainer review.
+Instruction audit (AGENTS.md/CLAUDE.md/skills/playbooks):
+- Inventory: `yarn audit:instructions inventory` (UKit repo; elsewhere `node <ukit pkg>/scripts/audit/instruction-audit.mjs … --root .`).
+- Classify each claim: restates-code | enforceable | judgment.
+- Land the check first: it catches a violation, accepts legit use.
+- Pre-register A/B/C, 3 isolated reps per task x arm, blind judge + mandatory probes.
+- Apply the rule: `yarn audit:instructions scorecard <results.json>`; details `docs/INSTRUCTION_AUDIT.md`.
+Reply: authoring: skill path, audit status, trigger-accuracy. Measurement: fixture IDs, per-arm scores, arm assignment, verdict + promotion eligibility. Audit: inventory totals, enforced rules + proving checks, scorecard + winning arm, removed/retained guidance.
+Ask the human only for: shipping a skill that failed its audit, promoting an experiment, a preference no fixture settles, or a dead end. Else do it.
