@@ -1232,6 +1232,61 @@ entries:
     validation: [manual]
     archive_policy: immutable
     notes: vendor evidence extracted from docs/PROMPT_CACHING.md (DOC-206, TASK-212)
+  - id: docs-instruction-audit
+    path: docs/INSTRUCTION_AUDIT.md
+    class: canonical
+    audience: [agent, maintainer]
+    owner: product
+    source_of_truth: docs/INSTRUCTION_AUDIT.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: instruction-audit procedure referenced by the skill-evaluation playbook
+  - id: docs-audit-instruction-2026-12-07
+    path: docs/audits/instruction-audit-2026-12-07.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/audits/instruction-audit-2026-12-07.md
+    merge_strategy: none
+    load_policy: never
+    validation: [manual]
+    archive_policy: immutable
+    notes: instruction audit report 2026-12-07 (inventory, classification, A/B/C scorecard)
+  - id: docs-audit-instruction-2026-12-07-prereg
+    path: docs/audits/instruction-audit-2026-12-07/PREREG.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/audits/instruction-audit-2026-12-07/PREREG.md
+    merge_strategy: none
+    load_policy: never
+    validation: [manual]
+    archive_policy: immutable
+    notes: frozen pre-registration for the 2026-12-07 A/B/C evaluation
+  - id: docs-audit-instruction-2026-12-07-deviations
+    path: docs/audits/instruction-audit-2026-12-07/DEVIATIONS.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/audits/instruction-audit-2026-12-07/DEVIATIONS.md
+    merge_strategy: none
+    load_policy: never
+    validation: [manual]
+    archive_policy: immutable
+    notes: recorded deviations D1-D3 for the 2026-12-07 evaluation
+  - id: docs-audit-instruction-2026-12-07-inventory
+    path: docs/audits/instruction-audit-2026-12-07/inventory.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: scripts/audit/instruction-audit.mjs
+    merge_strategy: none
+    load_policy: never
+    validation: [manual]
+    archive_policy: immutable
+    notes: generated instruction-surface inventory (yarn audit:instructions inventory) for the 2026-12-07 audit
   - id: docs-decision-runtime-replay
     path: docs/decision-runtime-replay.md
     class: canonical
