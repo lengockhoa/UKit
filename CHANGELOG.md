@@ -2,6 +2,29 @@
 
 All notable changes to UKit are documented here.
 
+## 5.1.2 - 2026-12-07
+
+### UVE
+- Native impact scopes dynamic/unresolved-edge uncertainty to the owning tests instead of forcing the whole suite, and generated paths are excluded from impact nodes. The evidence-driven gate (`test-batches uve gate --evaluate`) and a 24-mutation shadow harness are in; the recorded gate is still CLOSED (shadow v2 was run before the scoping fix) and release verification always runs the full suite regardless of the gate.
+- Fixture-affinity batch grouping and gated persistent worker reuse (`--persistent-workers`, `--fixture-affinity`): measured, both OFF by default.
+- Machine-aware cross-process worker admission (`uve-resources`) behind `uve.resourceCoordinator`: OFF by default; the contention experiment measured no gain.
+- Add-only runtime coverage seeds module (`uve-coverage.mjs`) with tests; it is not wired into `buildPlan` (no wiring instruction was recorded).
+- Python and Rust import edges in the index, with uncertain-edge preservation (`lib/polyglot-imports.mjs`, now installed by the manifest).
+- `post-edit-verify` selects tests through the verification-plan UVE planner; trust-boundary tests and threat model; unsafe evidence keys and symlinked state dirs are refused.
+- GPU: design doc and a measured wgpu closure spike only (`native/spikes/ukit-accel`, docs). No GPU code ships.
+
+### Release verification
+- Per-requirement trace ledger; flaky/failure policy for core batches (infra vs test failure, one logged infra re-run).
+
+### Testing skill
+- `testing-quality`: strict hard rules, single budget table, resource-based sizes, improve-suite workflow, review checklist, and the portable `test-speed-audit.mjs` helper.
+
+### Fixes
+- Impact lock reclaim is atomic in both engines (rename to a unique tombstone, re-verify the same dead owner, then delete; otherwise hand the lock back and retry). Regression tests simulate two reclaimers.
+- Native `ps -o lstart=` start-token read has a 2 s deadline (matches the JS twin); a timeout means no token, so the lock is not reclaimed.
+- Output-compression hook test no longer raises `UKIT_HOOK_STAGE_MS`; it feeds stdin from a file so staging is deterministic under load.
+- Prebuilds: only `darwin-arm64` was rebuilt for the lock/timeout change; the other 7 targets still carry the 5.1.1 binary and need a `native-prebuilds` CI rebuild (they lack the atomic reclaim and ps timeout; the JS twin has the reclaim fix).
+
 ## 5.1.1 - 2026-12-07
 
 ### Release verification speed
