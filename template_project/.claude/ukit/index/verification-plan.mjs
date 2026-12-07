@@ -149,7 +149,6 @@ export async function deriveVerificationPlan({
     } else {
       if (uveSel.ok) {
         reasons.push(`uve:${uveSel.authority}`);
-        if (uveSel.authority !== 'native-impact' && scripts.test) fallbackCommands.push(buildScriptCommand(packageManager, 'test'));
       } else reasons.push('uve:index-unavailable');
       if (relatedTests.length > 0) {
         mode = 'targeted-tests-first';

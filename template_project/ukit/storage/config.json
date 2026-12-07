@@ -116,6 +116,11 @@
     "byRole": {},
     "byModel": {}
   },
+  "uve": {
+    "semantic": {
+      "enabled": false
+    }
+  },
   "decisionPlane": {
     "enabled": true,
     "stage": "default",

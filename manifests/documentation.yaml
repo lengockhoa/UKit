@@ -1364,6 +1364,18 @@ entries:
     archive_policy: never
     notes: UVE local resource coordinator design + measurements (leases, fairness, memory budget); maintainer-only, not shipped to user projects
 
+  - id: docs-release-uve
+    path: docs/release/uve.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/uve.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE core design and evidence summary; maintainer-only, not shipped to user projects
+
   - id: docs-release-uve-isolation
     path: docs/release/uve-isolation.md
     class: canonical
