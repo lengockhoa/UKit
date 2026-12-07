@@ -62,7 +62,8 @@ export function loadIndex(root) {
   const files = readJson(path.join(dir, 'files.json'));
   const testsMap = readJson(path.join(dir, 'tests-map.json'));
   if (!meta || !imports?.items || !files?.items) return { ok: false, reason: 'index missing (run: node .claude/ukit/index/refresh-index.mjs)' };
-  if (typeof meta.schemaVersion !== 'number' || !meta.generatedAt || imports.generatedAt !== meta.generatedAt || imports.schemaVersion !== meta.schemaVersion) {
+  if (typeof meta.schemaVersion !== 'number' || !meta.generatedAt || !(Date.parse(imports.generatedAt) <= Date.parse(meta.generatedAt)) || imports.schemaVersion !== meta.schemaVersion) {
+    // An incremental refresh rewrites meta but leaves an unchanged imports.json older; that is valid. Newer-than-meta or a schema skew is not.
     return { ok: false, reason: 'index meta mismatch (meta.json vs imports.json generatedAt/schemaVersion)' };
   }
   const generatedAtMs = Date.parse(meta.generatedAt);
