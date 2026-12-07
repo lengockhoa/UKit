@@ -1,0 +1,250 @@
+{
+  "schema": 1,
+  "kind": "uve-replan",
+  "date": "2026-12-08",
+  "planOnly": true,
+  "platform": "darwin-arm64",
+  "snapshot": {
+    "head": "576e52368d13ebf3fa1cfdba37d462e829a07da7",
+    "ledger": "docs/release/uve-evidence/shadow-2026-12-08-v3.json"
+  },
+  "selector": "wip/w530spawn working tree (spawn-owner rule), native binary built locally from native/ (not the shipped prebuild)",
+  "note": "Plan-only replay of the 24 v3 mutations: selection computed per mutation, NO tests run. It shows selection reach only; it is not shadow evidence, does not count toward the gate and proves no recall. newSelected = status required.",
+  "universe": 551,
+  "meanOld": 0.7716,
+  "meanNew": 0.8145,
+  "nonForcedMeanOld": 0.6345,
+  "nonForcedMeanNew": 0.7032,
+  "nonForcedNewMin": 322,
+  "nonForcedNewMax": 469,
+  "authorities": [
+    "native-impact",
+    "conservative-fallback"
+  ],
+  "results": [
+    {
+      "id": 1,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 299,
+      "newSelected": 343,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 2,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 402,
+      "newSelected": 429,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 3,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 321,
+      "newSelected": 367,
+      "v3FalseNegatives": [
+        "tests/mission/graph.test.js"
+      ],
+      "nowSelected": []
+    },
+    {
+      "id": 4,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 271,
+      "newSelected": 324,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 5,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 369,
+      "newSelected": 403,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 6,
+      "authority": "conservative-fallback",
+      "forced": true,
+      "oldSelected": 551,
+      "newSelected": 551,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 7,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 448,
+      "newSelected": 469,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 8,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 333,
+      "newSelected": 377,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 9,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 269,
+      "newSelected": 322,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 10,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 295,
+      "newSelected": 343,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 11,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 356,
+      "newSelected": 390,
+      "v3FalseNegatives": [
+        "tests/consistency/realRegistryUntouched.test.js",
+        "tests/core/managedTemplateSidecar.test.js"
+      ],
+      "nowSelected": [
+        "tests/consistency/realRegistryUntouched.test.js",
+        "tests/core/managedTemplateSidecar.test.js"
+      ]
+    },
+    {
+      "id": 12,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 402,
+      "newSelected": 429,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 13,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 270,
+      "newSelected": 323,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 14,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 403,
+      "newSelected": 431,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 15,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 403,
+      "newSelected": 431,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 16,
+      "authority": "conservative-fallback",
+      "forced": true,
+      "oldSelected": 551,
+      "newSelected": 551,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 17,
+      "authority": "native-impact",
+      "forced": false,
+      "oldSelected": 403,
+      "newSelected": 431,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 18,
+      "authority": "native-impact",
+      "forced": true,
+      "oldSelected": 551,
+      "newSelected": 551,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 19,
+      "authority": "native-impact",
+      "forced": true,
+      "oldSelected": 551,
+      "newSelected": 551,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 20,
+      "authority": "native-impact",
+      "forced": true,
+      "oldSelected": 551,
+      "newSelected": 551,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 21,
+      "authority": "native-impact",
+      "forced": true,
+      "oldSelected": 551,
+      "newSelected": 551,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 22,
+      "authority": "conservative-fallback",
+      "forced": true,
+      "oldSelected": 551,
+      "newSelected": 551,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 23,
+      "authority": "conservative-fallback",
+      "forced": true,
+      "oldSelected": 551,
+      "newSelected": 551,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    },
+    {
+      "id": 24,
+      "authority": "conservative-fallback",
+      "forced": true,
+      "oldSelected": 551,
+      "newSelected": 551,
+      "v3FalseNegatives": [],
+      "nowSelected": []
+    }
+  ]
+}

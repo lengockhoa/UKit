@@ -34,6 +34,19 @@ describe('gate evaluate: each criterion closes it', () => {
   it('evidence recorded under other selection rules does not count', async () => { const { r } = await closed(goodResults(), { rulesHash: 'old' }); expect(r.stats.comparisons).toBe(0); expect(r.open).toBe(false); });
   it('untrusted inventory (accounting mismatch)', async () => { const g = goodResults(); g[3].accountingEqual = false; const { r } = await closed(g); expect(r.reasons.join(' ')).toMatch(/inventory not trusted/); });
   it('conservative-authority comparison', async () => { const g = goodResults(); g[2].authority = 'conservative-fallback'; const { r } = await closed(g); expect(r.reasons.join(' ')).toMatch(/native impact authority/); });
+  it('a forced full-suite comparison counts regardless of its authority label', async () => {
+    const p = mk(); const g = goodResults(); g[2] = { ...g[2], authority: 'conservative-fallback', forcedAll: ['shared-input-changed: vitest.config.js (test runner config)'], selected: 100 };
+    writeShadow(p.root, g); const r = await evaluateGate(p.root, native);
+    expect(r.open).toBe(true); expect(r.reasons).toEqual([]);
+  });
+  it('a conservative comparison that did not select the full universe still closes it', async () => {
+    const g = goodResults(); g[2] = { ...g[2], authority: 'conservative-fallback', forcedAll: ['x'], selected: 99 }; // forced label but not full: no exemption
+    const { r } = await closed(g); expect(r.open).toBe(false); expect(r.reasons.join(' ')).toMatch(/native impact authority/);
+  });
+  it('a forced full-suite comparison with a miss still closes it (miss count stays 0)', async () => {
+    const g = goodResults(); g[2] = { ...g[2], authority: 'conservative-fallback', forcedAll: ['x'], selected: 100, falseNegatives: ['tests/z.test.js'] };
+    const { r } = await closed(g); expect(r.open).toBe(false); expect(r.reasons.join(' ')).toMatch(/confirmed miss/);
+  });
   it('native impact unavailable now', async () => { const { r } = await closed(goodResults(), {}, { nativeProbe: async () => false }); expect(r.open).toBe(false); expect(r.reasons.join(' ')).toMatch(/unavailable now/); });
   it('recall unproven: too few comparisons where a test failed', async () => { const { r } = await closed(goodResults().map((x) => ({ ...x, detected: false, failingTests: [] }))); expect(r.reasons.join(' ')).toMatch(/recall unproven/); });
   it('errored comparison', async () => { const g = goodResults(); g.push({ id: 99, category: 'function', error: 'anchor' }); const { r } = await closed(g); expect(r.reasons.join(' ')).toMatch(/errored/); });

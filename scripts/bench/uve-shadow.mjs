@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { confirmMisses } from './uve-shadow-confirm.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (n, d = null) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : d; };
@@ -131,8 +132,18 @@ for (const m of MUTATIONS) {
     const run = runVitest(DIRS, `m${m.id}`);
     const failing = run.failed.filter((f) => !baselineFailed.has(f));
     const detected = failing.length > 0;
-    const falseNeg = failing.filter((f) => !selected.has(f));
-    results.push({ id: m.id, category: m.category, kind: m.kind, file: m.file, authority: plan.authority, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, accountingEqual: acct === universe.length, counts: plan.counts, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, falseNegatives: falseNeg });
+    const outside = failing.filter((f) => !selected.has(f));
+    // Harness rule (uve-shadow-confirm.mjs): an outside-selection failure counts as a miss only if it reproduces alone
+    // under the mutation and passes alone on the unmutated baseline; the rest stay in the artifact as unconfirmed.
+    const mutatedText = orig.replace(m.from, () => m.to);
+    const { confirmed: falseNeg, unconfirmed } = await confirmMisses({
+      candidates: outside,
+      rerun: async (file, { mutated }) => {
+        fs.writeFileSync(abs, mutated ? mutatedText : orig);
+        try { return runVitest([file], `m${m.id}-iso`).failed.length > 0; } finally { fs.writeFileSync(abs, mutatedText); }
+      },
+    });
+    results.push({ id: m.id, category: m.category, kind: m.kind, file: m.file, authority: plan.authority, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, accountingEqual: acct === universe.length, counts: plan.counts, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, outsideSelection: outside, falseNegatives: falseNeg, unconfirmedOutside: unconfirmed });
     console.error(`[uve-shadow] #${m.id} ${m.kind} ${m.file}: selected ${selected.size}/${universe.length}, failing ${failing.length}, FN ${falseNeg.length}`);
   } finally {
     sh('git', ['checkout', '--', m.file]); // revert the mutation (file-scoped)
@@ -146,10 +157,11 @@ const totalFailing = detectedOnes.reduce((a, r) => a + r.failingTests.length, 0)
 const totalFN = ok.reduce((a, r) => a + r.falseNegatives.length, 0);
 const out = {
   schema: 2, kind: 'uve-shadow', date: new Date().toISOString(), head: sh('git', ['rev-parse', 'HEAD']).stdout.trim(), snapshot, rulesHash: uve.rulesHash(), producingVersion: JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).version, suiteDirs: DIRS, universe: universe.length, baselineFailing: base.failed,
-  accountingEqualAll: ok.every((r) => r.accountingEqual), mutations: ok.length, mutationsDetectedByTests: detectedOnes.length, failingTestFilesTotal: totalFailing, falseNegatives: totalFN,
+  accountingEqualAll: ok.every((r) => r.accountingEqual), mutations: ok.length, mutationsDetectedByTests: detectedOnes.length, failingTestFilesTotal: totalFailing, falseNegatives: totalFN, unconfirmedOutsideTotal: ok.reduce((a, r) => a + (r.unconfirmedOutside?.length ?? 0), 0),
   recall: totalFailing ? +((totalFailing - totalFN) / totalFailing).toFixed(4) : null,
   meanSelectionRatio: ok.length ? +(ok.reduce((a, r) => a + r.selectionRatio, 0) / ok.length).toFixed(4) : null,
-  note: 'recall = failing test files inside the UVE selection / all failing test files; a false negative is a failing file outside the selection. Selection = status required (cached evidence not applied in shadow).',
+  note: 'recall = failing test files inside the UVE selection / all failing test files; a false negative is a failing file outside the selection whose failure reproduces alone under the mutation and not alone on the baseline (uve-shadow-confirm.mjs); other outside-selection failures are kept as unconfirmedOutside with their rerun evidence. Selection = status required (cached evidence not applied in shadow).',
+  missRule: 'isolation-rerun-v1',
   results,
 };
 fs.mkdirSync(path.dirname(outFile), { recursive: true });

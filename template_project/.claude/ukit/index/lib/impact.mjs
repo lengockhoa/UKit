@@ -18,6 +18,8 @@ const EXTS = ['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.mts', '.cts', '.js
 const CODE_EXTS = new Set(['js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'mts', 'cts', 'vue', 'svelte', 'py', 'rs', 'go', 'json', 'yml', 'yaml', 'toml', 'sh']);
 const CONFIG_NAMES = new Set(['package.json', 'yarn.lock', 'package-lock.json', 'pnpm-lock.yaml', 'npm-shrinkwrap.json', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum', 'pyproject.toml', 'requirements.txt', 'Pipfile.lock', 'poetry.lock', '.babelrc']);
 
+// Importing one of these lets a file run other project code out of process (twin of SPAWN_SPECS in impact.rs).
+export const SPAWN_SPECS = new Set(['child_process', 'node:child_process', 'worker_threads', 'node:worker_threads']);
 const base = (p) => p.slice(p.lastIndexOf('/') + 1);
 const ext = (b) => (b.includes('.') ? b.slice(b.lastIndexOf('.') + 1) : '');
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
@@ -28,7 +30,7 @@ function isConfig(p) {
   return CONFIG_NAMES.has(b) || (/^(tsconfig|jsconfig)/.test(b) && b.endsWith('.json'))
     || /^(vitest\.config\.|vite\.config\.|jest\.config\.|babel\.config\.)/.test(b);
 }
-function isTestPath(p) {
+export function isTestPath(p) {
   const b = base(p);
   const dirs = p.split('/').slice(0, -1);
   const dirHit = dirs.some((s) => s === 'tests' || s === 'test' || s === '__tests__');
@@ -328,8 +330,10 @@ export function computeImpact(req, { producerVersion = '0.1.0' } = {}) {
   const graphNodes = new Set();
   const dynamicFrom = [];
   const unresolved = [];
+  const spawnFrom = new Set();
   for (const e of edges) {
     graphNodes.add(e.from);
+    if (SPAWN_SPECS.has(String(e.to ?? '')) && isTestPath(e.from)) spawnFrom.add(e.from);
     const to = String(e.to ?? '');
     const literal = to !== '' && !to.includes('${') && !to.includes('*');
     if (e.dynamic || e.kind === 'dynamic' || !literal) { dynamicFrom.push(e.from); continue; }
@@ -390,6 +394,8 @@ export function computeImpact(req, { producerVersion = '0.1.0' } = {}) {
   const scopedOwners = new Set();
   if (seeds.size) {
     for (const f of dynamicFrom) scopedOwners.add(f);
+    // A test that starts a child process (or worker) can load any project file through it with no visible edge.
+    for (const f of spawnFrom) scopedOwners.add(f);
     for (const [from, cands] of unresolved) if (cands.some((c) => seeds.has(c))) scopedOwners.add(from);
   }
   const affected = new Set([...seeds, ...scopedOwners]);

@@ -8,7 +8,9 @@
 //! non-impact, so every doubt (cold state, config/lockfile change, unindexed
 //! code change) sets `uncertain` and `fullRequired`. Dynamic / unresolved edges
 //! are scoped instead: their owner files are treated as affected (selected,
-//! never proven unaffected) without escalating the whole suite.
+//! never proven unaffected) without escalating the whole suite. A test file that
+//! imports `child_process` / `worker_threads` is scoped the same way on any change:
+//! the code its child runs is invisible to the import graph.
 //! The JS accounting layer consumes the plan. `impact.mjs` is the JS twin of
 //! this algorithm; both must produce identical plans (parity tests).
 
@@ -131,6 +133,13 @@ fn is_test_path(p: &str) -> bool {
         .any(|s| s == "tests" || s == "test" || s == "__tests__");
     let name_hit = b.contains(".test.") || b.contains(".spec.") || b.starts_with("test_") || b.ends_with("_test.py") || b.ends_with("_test.go");
     (dir_hit || name_hit) && has_ext(b, CODE_EXTS)
+}
+
+/// Specifiers whose import means the file can run other project code out of process (twin of `SPAWN_SPECS`).
+const SPAWN_SPECS: &[&str] = &["child_process", "node:child_process", "worker_threads", "node:worker_threads"];
+
+fn is_spawn_spec(to: &str) -> bool {
+    SPAWN_SPECS.contains(&to)
 }
 
 fn has_ext(b: &str, list: &[&str]) -> bool {
@@ -784,8 +793,12 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
     let mut graph_nodes: HashSet<String> = HashSet::new();
     let mut dynamic_edges: Vec<String> = Vec::new();
     let mut unresolved: Vec<(String, Vec<String>)> = Vec::new();
+    let mut spawn_owners: BTreeSet<String> = BTreeSet::new();
     for e in &edges {
         graph_nodes.insert(e.from.clone());
+        if is_spawn_spec(&e.to) && is_test_path(&e.from) {
+            spawn_owners.insert(e.from.clone());
+        }
         let literal = !e.to.is_empty() && !e.to.contains("${") && !e.to.contains('*');
         if e.dynamic || e.kind.as_deref() == Some("dynamic") || !literal {
             dynamic_edges.push(e.from.clone());
@@ -903,6 +916,9 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
     let mut scoped_owners: BTreeSet<String> = BTreeSet::new();
     if !seeds.is_empty() {
         scoped_owners.extend(dynamic_edges.iter().cloned());
+        // A test that starts a child process (or worker) can load any project file through it, with no
+        // import edge to see: it is affected by every change (twin of `spawnFrom` in impact.mjs).
+        scoped_owners.extend(spawn_owners.iter().cloned());
         // An unresolved edge only matters when its candidate targets include a changed file
         // (owners already in the closure are selected anyway).
         for (from, cands) in &unresolved {
@@ -1380,6 +1396,27 @@ mod tests {
         assert_eq!(r["ok"], true);
         assert_eq!(r["cold"], true);
         assert_eq!(r["plan"]["fullRequired"], true);
+    }
+
+    #[test]
+    fn spawning_test_is_affected_by_any_change() {
+        let (root, state, mut edges) = fixture("spawn");
+        w(&root, "tests/cli.test.js", "spawns");
+        w(&root, "tests/wrap.test.js", "imports cli");
+        w(&root, "src/helper.js", "spawns too");
+        edges.push(edge("tests/cli.test.js", "node:child_process"));
+        edges.push(edge("tests/wrap.test.js", "./cli.test.js"));
+        edges.push(edge("src/helper.js", "child_process")); // not a test file: not scoped
+        run(&root, &state, "p", edges.clone(), vec![]);
+        // no change: nothing affected, the spawning test is provable
+        let r = run(&root, &state, "p", edges.clone(), vec![]);
+        assert_eq!(tests_of(&r), Vec::<String>::new());
+        w(&root, "src/c.js", "c2");
+        let r = run(&root, &state, "p", edges, vec![]);
+        assert_eq!(r["uncertain"], false, "{r}");
+        assert_eq!(r["scopedOwners"], json!(["tests/cli.test.js"]));
+        assert_eq!(tests_of(&r), vec!["tests/c.test.js", "tests/cli.test.js", "tests/wrap.test.js"]);
+        assert!(!r["provenUnaffected"].to_string().contains("cli.test.js"));
     }
 
     #[test]

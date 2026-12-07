@@ -48,6 +48,17 @@ for (const [name, run] of Object.entries(engines)) {
       expect(sel(r)).not.toContain('tests/a.test.js');
     });
 
+    it('a test that starts a child process is selected on any change and never proven unaffected', async () => {
+      const f = fixture([imp('tests/dyn.test.js', 'node:child_process'), imp('src/b.js', 'child_process')]);
+      await call(f);
+      expect(sel(await call(f))).toEqual([]); // unchanged: nothing selected
+      w(f.root, 'src/c.js', 'changed');
+      const r = await call(f);
+      expect(flagged(r)).toBe(false);
+      expect(sel(r)).toEqual(['tests/c.test.js', 'tests/dyn.test.js', 'tests/wrap.test.js']); // spawner + its importer; src/b.js spawns but is not a test, a.test.js stays out
+      expect(r.provenUnaffected ?? []).not.toContain('tests/dyn.test.js');
+    });
+
     it('with no change the dynamic owner is not selected', async () => {
       const f = fixture([imp('tests/dyn.test.js', '../${name}.js', { dynamic: true })]);
       await call(f);

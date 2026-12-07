@@ -54,6 +54,22 @@ describe('conservative triggers force ALL required', () => {
     expect(pl.files['tests/loader.test.js'].status).toBe('required');
     expect(pl.files['tests/d.test.js'].status).toBe('unaffected');
   });
+  it('a test that starts a child process is required on any code change (no import edge to what the child loads)', () => {
+    const files = { ...BASIC, 'bin/cli.js': "import { other } from '../src/other.js';\n", 'tests/cli.test.js': "import { spawnSync } from 'node:child_process';\nspawnSync('node', ['bin/cli.js']);\n",
+      'tests/worker.test.js': "import { Worker } from 'worker_threads';\n", 'src/runner.js': "import { spawn } from 'child_process';\n" };
+    const p = mk(files); p.write('src/leaf.js', 'export const leaf = 2;\n');
+    const pl = buildPlan({ root: p.root, universe: universeOf(p.root), changed: ['src/leaf.js'], index: p.index(), lastEnv: null });
+    expect(pl.files['tests/cli.test.js'].status).toBe('required');
+    expect(pl.files['tests/cli.test.js'].reasons[0]).toMatch(/starts a child process/);
+    expect(pl.files['tests/worker.test.js'].status).toBe('required');
+    expect(pl.files['tests/d.test.js'].status).toBe('unaffected'); // non-spawning, unrelated test stays provable
+    expect(pl.files['tests/c.test.js'].status).toBe('unaffected'); // a spawning NON-test file (src/runner.js) is not a seed
+  });
+  it('with no change a spawning test stays provable', () => {
+    const p = mk({ ...BASIC, 'tests/cli.test.js': "import { execFile } from 'node:child_process';\n" });
+    const pl = buildPlan({ root: p.root, universe: universeOf(p.root), changed: [], index: p.index(), lastEnv: null });
+    expect(pl.files['tests/cli.test.js'].status).toBe('unaffected');
+  });
   it('node/platform change since last run', () => {
     const p = mk(); p.write('src/other.js', 'export const other = 2;\n');
     const pl = buildPlan({ root: p.root, universe: universeOf(p.root), changed: ['src/other.js'], index: p.index(), lastEnv: { node: 'v1', modules: '1', platform: 'plan9', arch: 'x' } });

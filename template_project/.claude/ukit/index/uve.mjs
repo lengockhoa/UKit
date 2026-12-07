@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { rank } from './uve-rank.mjs';
 import { nativeImpact } from './lib/native.mjs';
+import { SPAWN_SPECS, isTestPath } from './lib/impact.mjs';
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
@@ -291,7 +292,7 @@ export const GATE_CRITERIA = Object.freeze({
   maxConfirmedMisses: 0,     // failing test file outside the selection
   requiredKinds: Object.freeze(['shared-core', 'contract', 'fixture', 'test-discovery-config']),
   requireTrustedInventory: true, // every comparison: universe non-empty and status accounting == universe
-  requireNativeAuthority: true,  // plan authority native-impact in every comparison AND a live native impact probe
+  requireNativeAuthority: true,  // plan authority native-impact in every non-forced comparison (a forced full suite cannot miss) AND a live native impact probe
 });
 const SHADOW_SCHEMA = 2;
 const idOfFile = (f) => sha256(fs.readFileSync(f));
@@ -322,7 +323,10 @@ export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, 
   for (const k of criteria.requiredKinds) if (!kinds.has(k)) reasons.push(`no comparison of kind ${k}`);
   if (criteria.requireTrustedInventory && (!ok.length || ok.some((r) => !(r.universe > 0) || r.accountingEqual !== true))) reasons.push('inventory not trusted (status accounting differs from the test universe)');
   if (criteria.requireNativeAuthority) {
-    if (!ok.length || ok.some((r) => r.authority !== 'native-impact')) reasons.push('a comparison was not planned under native impact authority');
+    // A forced full-suite comparison (forcedAll: config / unindexed change) selects every test and cannot miss one, so its
+    // authority label does not matter; every comparison that actually narrowed the selection must be native-impact.
+    const forcedFull = (r) => Array.isArray(r.forcedAll) && r.forcedAll.length > 0 && r.selected === r.universe;
+    if (!ok.length || ok.some((r) => !forcedFull(r) && r.authority !== 'native-impact')) reasons.push('a comparison was not planned under native impact authority');
     if (!nativeOk) reasons.push('native impact authority unavailable now (protocol v2 impact op)');
   }
   return { open: reasons.length === 0, reasons, stats, evidence: mine.map((e) => e.id), snapshots: [...new Set(mine.map((e) => `${e.rec.snapshot.head}:${e.rec.snapshot.tree}`))] };
@@ -543,6 +547,9 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       if (graph.unresolved.has(n)) { seeds.set(n, `unresolved import in ${n}: ${[...graph.unresolved.get(n)][0]}`); continue; }
       for (const [cf, b] of bases) if (t.includes(b)) { seeds.set(n, `references "${b}" as text (${cf}) in ${n}`); break; }
     }
+    // A test file that starts a child process (or worker) can load any changed file through it: no import edge shows it
+    // (same rule as the native op's spawn-scoped owners).
+    for (const e of idx.imports) if (SPAWN_SPECS.has(e.to) && isTestPath(e.from) && !seeds.has(e.from)) seeds.set(e.from, `starts a child process (${e.to}) in ${e.from}`);
     for (const m of idx.testsMap) if (seedsReal.includes(m.sourceFile)) for (const t of m.tests ?? []) if (inReg(t) && !seeds.has(t)) seeds.set(t, `tests-map lists it for ${m.sourceFile}`);
   }
 
