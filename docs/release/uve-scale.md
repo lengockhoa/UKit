@@ -52,3 +52,20 @@ Findings (R-fb7827b3):
 | combined (dep + 0.5*hist) | 0.016 | 0.985 | 1.6 |
 
 Combined is **not** better than dependency-distance alone; keep the deterministic simplest (dependency distance, size/duration tie-break). Honest caveat: the "failing test" proxy is tests changed in the fix commit that transitively import the changed source, so the label is derived from the same import relation dependency-distance ranks by; 0.986 APFD is near-circular and shows the ranker implements the relation, not real failure-prediction power. Durations are a file-size proxy (no timing history in git). The ranker only reorders; set equality is asserted at runtime and in tests.
+
+## Shared-core change slower than full run: investigation (2026-12-08)
+
+Raw data: `docs/release/uve-evidence/scale-shared-core-2026-12-08.json`; script `scripts/bench/uve-shared-core.mjs`. Same machine/vitest as above. Variants alternate per repetition: full (`vitest run`), selected (4996/2499/1249 test files passed as argv, as the original bench did), chunked (4 sequential argv chunks), pattern (single `tests/` filter, 50k only).
+
+| cases | reps | full wall s (median) | selected wall s | chunked wall s | CPU s full / selected |
+|---|---|---|---|---|---|
+| 25k | 3 | 37.5 | 39.9 (+6%) | 38.6 | 253 / 256 |
+| 50k | 3 | 65.5-69.4 (66.6) | 72.1-75.5 (72.9, +9%) | 78.5-81.7 | 494 / 501 |
+| 100k | 2 | 132.5-139.5 | 156.3-158.7 (+16-18%) | not run | 983-1009 / 1008-1017 |
+| 50k pattern | 3 | 66.3-67.1 | pattern 65.8-67.7 (equal to full) | - | 491 / 491 |
+
+Findings:
+- The 446 s vs 307 s gap (+45%) was **not reproduced**. In this session the same 100k full run took 133-140 s (vs 307 s on 2026-12-07), so the earlier pair was dominated by machine state (thermal/memory pressure/background load); absolute numbers from 2026-12-07 at 50k-100k should not be reused.
+- A smaller, repeatable penalty **was** reproduced: passing the selected files as argv costs +6% (25k), +9% (50k), +16-18% (100k) wall versus full, with only ~1-3% more CPU. It grows with list length, consistent with vitest matching each discovered file against every filter argument (O(files x filters)). One tests/ pattern selecting the same files removes it entirely (50k: 66.3-67.7 s vs 66.3-67.1 s full). Chunking the list does not help (slower, extra startup per chunk).
+- Root cause location: the bench harness (and any caller) that hands vitest a huge filter list. UVE's shipped code (`template_project/.claude/ukit/index/uve*.mjs`) never invokes vitest with a file list, so no product code was changed. Caller guidance: when the selection covers most files (shared-core), run the full suite with accounting or a single directory/pattern filter instead of an enumerated list.
+- Limitations: single machine; 100k only 2 reps and no pattern/chunked variants at 100k; 25k/50k pattern variant only at 50k; the cause of the 2026-12-07 slow state is not identified.
