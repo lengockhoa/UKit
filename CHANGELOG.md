@@ -10,7 +10,7 @@ All notable changes to UKit are documented here.
 - Machine-aware cross-process worker admission (`uve-resources`) behind `uve.resourceCoordinator`: OFF by default; the contention experiment measured no gain.
 - Add-only runtime coverage seeds module (`uve-coverage.mjs`) with tests; it is not wired into `buildPlan` (no wiring instruction was recorded).
 - Python and Rust import edges in the index, with uncertain-edge preservation (`lib/polyglot-imports.mjs`, now installed by the manifest).
-- `post-edit-verify` selects tests through the verification-plan UVE planner; trust-boundary tests and threat model; unsafe evidence keys and symlinked state dirs are refused.
+- `post-edit-verify` selects tests through the verification-plan UVE planner (opt-in: `--json`/API callers only, so the hook never spends its 3 s deadline on it); trust-boundary tests and threat model; unsafe evidence keys and symlinked state dirs are refused.
 - GPU: design doc and a measured wgpu closure spike only (`native/spikes/ukit-accel`, docs). No GPU code ships.
 
 ### Release verification

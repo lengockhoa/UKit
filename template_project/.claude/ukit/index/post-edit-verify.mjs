@@ -176,9 +176,10 @@ async function appendPostEditEntry(manifestPath, entry) {
 
 // Test selection for the edited file comes from the SAME function verification-plan uses
 // (selectTestsViaUve -> uve.planWithUve): one source of truth, no duplicated logic.
-// Hook-path budget: bounded by UKIT_POST_EDIT_SELECTION_MS (default 2500ms, always below the 8s
-// hook timeout and the self-deadline); on timeout/error it degrades to the previous behaviour
-// (no selection) and says why.
+// Opt-in only (`--json` / API callers): the Claude hook path never prints it, and it must not
+// spend the 3000ms hook deadline (a deadline exit 0 would turn a Safe Patch BLOCK into a skip).
+// Budget: UKIT_POST_EDIT_SELECTION_MS (default 2500ms); on timeout/error it degrades to
+// no selection and says why.
 const SELECTION_BUDGET_MS = 2500;
 export async function selectTestsForEdit(projectRoot, relativePath) {
   const envBudget = Number.parseInt(process.env.UKIT_POST_EDIT_SELECTION_MS || '', 10);
@@ -200,7 +201,7 @@ export async function selectTestsForEdit(projectRoot, relativePath) {
   }
 }
 
-export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {} } = {}) {
+export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}, selectTests = false } = {}) {
   const config = await readRuntimeSafePatchConfig(projectRoot);
   if (config.enabled === false || config.backupEnabled === false) return { status: 'disabled' };
   const filePath = getFilePath(payload);
@@ -246,11 +247,11 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
     status,
   };
   await appendPostEditEntry(latest.manifestPath, postEntry);
-  const testSelection = await selectTestsForEdit(projectRoot, resolved.relative);
+  const testSelection = selectTests ? await selectTestsForEdit(projectRoot, resolved.relative) : undefined;
 
   return {
     ...postEntry,
-    testSelection,
+    ...(testSelection ? { testSelection } : {}),
     message: status === 'blocked' || status === 'advisory'
       ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}.`
       : `OK: '${resolved.relative}' delta changedLines=${delta.changedLines}, hunks=${delta.hunkCount}.`,
@@ -268,7 +269,7 @@ async function main() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   const runtimeConfig = await readRuntimeSafePatchConfig(projectRoot);
   const payload = parseJsonInput(await readStdin(), {});
-  const result = await verifyPostEdit({ projectRoot, payload });
+  const result = await verifyPostEdit({ projectRoot, payload, selectTests: json });
   if (json) {
     process.stdout.write(`${JSON.stringify(result)}\n`);
   // status 'ok' is silent: exit 0 with no output (Claude Code hook convention; 798x field noise).
