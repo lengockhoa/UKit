@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -15,16 +15,24 @@ const PACKAGE_ROOT = path.resolve(
 );
 
 let tmpDir;
-let packedPackageRoot;
+// Shared once-per-file fixtures: the real `npm pack` + production install happen
+// once (artifact is read-only for every test); dry-run pack metadata of the
+// checkout is memoised and handed out as a fresh deep copy because tests mutate it.
+let sharedDir = null;
+let sharedArtifactPromise = null;
+let sharedDryRunPromise = null;
+
+afterAll(async () => {
+  if (sharedDir) await fs.rm(sharedDir, { recursive: true, force: true });
+  sharedDir = null;
+});
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-package-artifact-'));
-  packedPackageRoot = null;
 });
 
 afterEach(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });
-  packedPackageRoot = null;
 });
 
 async function walkFiles(rootDir) {
@@ -119,8 +127,21 @@ function reinclusionPatternsFor(files) {
   return reinclusions;
 }
 
+async function getSharedDir() {
+  if (!sharedDir) sharedDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-package-artifact-shared-'));
+  return sharedDir;
+}
+
 async function getPackedFiles({ dryRun = true, packDestination = null, cwd = PACKAGE_ROOT }) {
-  const cacheDir = path.join(tmpDir, 'npm-cache');
+  if (dryRun && !packDestination && cwd === PACKAGE_ROOT) {
+    sharedDryRunPromise ??= runNpmPack({ dryRun, packDestination, cwd });
+    return structuredClone(await sharedDryRunPromise);
+  }
+  return runNpmPack({ dryRun, packDestination, cwd });
+}
+
+async function runNpmPack({ dryRun, packDestination, cwd }) {
+  const cacheDir = path.join(await getSharedDir(), 'npm-cache');
   await fs.mkdir(cacheDir, { recursive: true });
 
   const args = ['pack'];
@@ -143,17 +164,19 @@ async function getPackedFiles({ dryRun = true, packDestination = null, cwd = PAC
   return JSON.parse(stdout);
 }
 
-async function preparePackedArtifact() {
-  if (packedPackageRoot) {
-    return packedPackageRoot;
-  }
+function preparePackedArtifact() {
+  sharedArtifactPromise ??= buildPackedArtifact();
+  return sharedArtifactPromise;
+}
 
-  const packDestination = path.join(tmpDir, 'pack');
+async function buildPackedArtifact() {
+  const base = await getSharedDir();
+  const packDestination = path.join(base, 'pack');
   await fs.mkdir(packDestination, { recursive: true });
 
   const [packMeta] = await getPackedFiles({ dryRun: false, packDestination });
   const tarballPath = path.join(packDestination, packMeta.filename);
-  const consumerDir = path.join(tmpDir, 'package-consumer');
+  const consumerDir = path.join(base, 'package-consumer');
   await fs.mkdir(consumerDir);
   await fs.writeFile(path.join(consumerDir, 'package.json'), JSON.stringify({ private: true }));
   // Install the tarball with only its declared production graph, never checkout dependencies.
@@ -161,15 +184,13 @@ async function preparePackedArtifact() {
     'install', '--prefix', npmPath(consumerDir), '--omit=dev', '--ignore-scripts',
     '--no-audit', '--no-fund', '--prefer-offline', npmPath(tarballPath),
   ], {
-    cwd: tmpDir,
+    cwd: base,
     env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '' },
     // Windows runners install the 8-target tarball much slower (observed 48-50 s on windows-latest).
     timeout: process.platform === 'win32' ? 150_000 : 45_000,
     maxBuffer: 4 * 1024 * 1024,
   });
-  packedPackageRoot = path.join(consumerDir, 'node_modules', '@ngockhoale', 'ukit');
-
-  return packedPackageRoot;
+  return path.join(consumerDir, 'node_modules', '@ngockhoale', 'ukit');
 }
 
 async function installPackedCli({ projectDir, args = [] }) {
@@ -220,7 +241,7 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
       env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '' },
     });
     const resolved = JSON.parse(stdout);
-    expect(resolved.startsWith(`${await fs.realpath(tmpDir)}${path.sep}`), resolved).toBe(true);
+    expect(resolved.startsWith(`${await fs.realpath(sharedDir)}${path.sep}`), resolved).toBe(true);
     expect(resolved.startsWith(`${await fs.realpath(PACKAGE_ROOT)}${path.sep}`), resolved).toBe(false);
   });
 
