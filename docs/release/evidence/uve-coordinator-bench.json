@@ -1,0 +1,68 @@
+{
+  "generatedAt": "2026-12-07T05:28:15.839Z",
+  "platform": "darwin/arm64",
+  "cpus": 10,
+  "params": {
+    "jobMs": 400,
+    "allocMb": 150,
+    "coordinatedCap": 2
+  },
+  "uncontendedLockOverheadMs": 38.94,
+  "results": [
+    {
+      "projects": 1,
+      "coordinated": false,
+      "completed": 1,
+      "wallMs": 497,
+      "peakFreeMemDropMb": 0,
+      "maxLockWaitMs": 0,
+      "childRssMb": 198
+    },
+    {
+      "projects": 1,
+      "coordinated": true,
+      "completed": 1,
+      "wallMs": 676,
+      "peakFreeMemDropMb": 0,
+      "maxLockWaitMs": 177,
+      "childRssMb": 200
+    },
+    {
+      "projects": 2,
+      "coordinated": false,
+      "completed": 2,
+      "wallMs": 474,
+      "peakFreeMemDropMb": 0,
+      "maxLockWaitMs": 0,
+      "childRssMb": 199
+    },
+    {
+      "projects": 2,
+      "coordinated": true,
+      "completed": 2,
+      "wallMs": 601,
+      "peakFreeMemDropMb": 425,
+      "maxLockWaitMs": 75,
+      "childRssMb": 201
+    },
+    {
+      "projects": 4,
+      "coordinated": false,
+      "completed": 4,
+      "wallMs": 506,
+      "peakFreeMemDropMb": 0,
+      "maxLockWaitMs": 0,
+      "childRssMb": 199
+    },
+    {
+      "projects": 4,
+      "coordinated": true,
+      "completed": 4,
+      "wallMs": 1011,
+      "peakFreeMemDropMb": 168,
+      "maxLockWaitMs": 534,
+      "childRssMb": 202
+    }
+  ],
+  "limits": "Synthetic jobs on a shared machine with other load: wall times and free-memory drops are noisy single runs, not statistics. macOS only; Linux/Windows unverified."
+}

@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## Unreleased
+
+- UVE coordinator (`uve-slots.mjs`): lease records with pid + process start-time ownership checks, fair cross-project admission (FIFO + bounded priority boost + aging), memory-pressure admission (macOS vm_stat, Linux cgroup v2/v1; Linux/Windows unverified), per-batch RSS telemetry, exclusive resource leases, queued-cancel, queued/exec/contention metrics, and `scripts/uve/bench-coordinator.mjs`.
+
 ## 5.0.14 - 2026-12-07
 
 - Bare `/sol-review` now works in Claude Code: install writes `.claude/commands/sol-review.md` (same template as `/ukit:sol-review`); typing `/sol-review` previously gave "Unknown command" (V5-01).
