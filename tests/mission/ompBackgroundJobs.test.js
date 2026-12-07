@@ -1,11 +1,14 @@
 // V5-08: omp background Bash (details.async {state, jobId}) attaches to the Goal as a plan job; fail-open.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
-import { ompAsyncInfo, isBackgroundBashResult } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { ompAsyncInfo, isBackgroundBashResult, ompNoticeJobs } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
-import { HOOK_EVENT_MAP } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
+import { HOOK_EVENT_MAP, OMP_JOB_NOTICE_SCRIPTS, ompAsyncResultJobs, runMessageEnd } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 afterEach(cleanRoots);
 const NONE = { code: 0, stdout: '', stderr: '' };
@@ -91,5 +94,56 @@ describe('omp background Bash as goal job', () => {
   });
   it('omp bridge routes Bash tool results to mission-capture', () => {
     expect(HOOK_EVENT_MAP.tool_result.Bash).toContain('mission-capture.mjs');
+  });
+});
+
+// V5-08: the OBSERVED omp 18.20.0 completion notice (message_end, customType async-result) ends the job.
+describe('omp async-result completion notice (live fixture)', () => {
+  const fx = JSON.parse(fs.readFileSync(new URL('../fixtures/omp/async-result-notice.json', import.meta.url), 'utf8'));
+  const launch = (c) => { const e = fx.launch_tool_result; const out = { ...e.details, output: e.content[0].text, details: e.details };
+    return hook(c, { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: e.toolCallId, tool_input: e.input, tool_output: out, tool_response: { ...out, content: e.content }, tool_result: { content: e.content, details: e.details } }); };
+  // Same payload runMessageEnd builds; the chain step is exercised by capturing what the bridge hands pi.exec.
+  const bridgePayload = async (event) => {
+    let staged = null;
+    const pi = { exec: async (_n, args) => { staged = JSON.parse(args[1]); return { code: 0, stdout: '{}', stderr: '' }; } };
+    expect(await runMessageEnd(pi, event, { projectRoot: fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-v508-')), context: {} })).toBeUndefined();
+    return staged;
+  };
+  it('fixture shape: launch is a tool_result running ack, completion is a message_end custom async-result', () => {
+    expect(fx.launch_tool_result.details.async).toEqual({ state: 'running', jobId: 'bg_1', type: 'bash' });
+    expect(fx.completion_message_end.type).toBe('message_end');
+    expect(fx.completion_message_end.message).toMatchObject({ role: 'custom', customType: 'async-result' });
+    expect(ompAsyncResultJobs(fx.completion_message_end)).toEqual([expect.objectContaining({ jobId: 'bg_1', type: 'bash', status: 'completed' })]);
+  });
+  it('bridge forwards only async-result messages; other message_end events never spawn the chain', async () => {
+    const p = await bridgePayload(fx.completion_message_end);
+    expect(p).toMatchObject({ hook_event_name: 'Notification', ukit_harness: 'omp', ukit_omp_jobs: [{ jobId: 'bg_1', type: 'bash', status: 'completed' }] });
+    expect(await bridgePayload({ type: 'message_end', message: { role: 'assistant', content: [] } })).toBeNull();
+    expect(await bridgePayload({ type: 'message_end', message: { role: 'custom', customType: 'other', details: { jobs: [{ jobId: 'bg_1', status: 'completed' }] } } })).toBeNull();
+    expect(OMP_JOB_NOTICE_SCRIPTS).toEqual(['mission-capture.mjs']);
+  });
+  it('observed launch then observed notice: job runs, then ends with success (idempotent on replay)', async () => {
+    const c = await withGoal();
+    expect(await launch(c)).toEqual(NONE);
+    expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey).jobs[0]).toMatchObject({ taskId: 'bg_1', status: 'running' });
+    const notice = { ...(await bridgePayload(fx.completion_message_end)), session_id: c.sessionKey };
+    expect(await hook(c, notice)).toEqual(NONE);
+    expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey).jobs[0].status).toBe('completed');
+    expect(kinds(c, 'job.end')[0].data.outcome).toBe('success');
+    await hook(c, notice);
+    expect(kinds(c, 'job.end')).toHaveLength(1);
+  });
+  it.each([['failed', 'failure'], ['cancelled', 'cancelled']])('notice status %s -> outcome %s; unknown status / non-bash type ignored', async (status, outcome) => {
+    const c = await withGoal();
+    await launch(c);
+    await hook(c, { hook_event_name: 'Notification', ukit_omp_jobs: [{ jobId: 'bg_1', type: 'task', status: 'completed' }, { jobId: 'bg_1', type: 'bash', status: 'weird' }] });
+    expect(kinds(c, 'job.end')).toHaveLength(0);
+    await hook(c, { hook_event_name: 'Notification', ukit_omp_jobs: [{ jobId: 'bg_1', type: 'bash', status }] });
+    expect(kinds(c, 'job.end')[0].data.outcome).toBe(outcome);
+  });
+  it('notice with no mission or unknown job is a silent no-op', async () => {
+    const fresh = await setup();
+    expect(await hook(fresh, { hook_event_name: 'Notification', ukit_omp_jobs: [{ jobId: 'bg_1', type: 'bash', status: 'completed' }] })).toEqual(NONE);
+    expect(ompNoticeJobs({ ukit_omp_jobs: 'x' })).toEqual([]);
   });
 });

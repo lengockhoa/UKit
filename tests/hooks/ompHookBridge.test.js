@@ -1814,7 +1814,8 @@ describe('default export', () => {
   // guard on switches too (context chains stay exact-once on session_start only).
   // `input` added (P0 owner-STOP): observation-only subscription that records the host's own input order so a
   // prompt queued before an owner STOP cannot be mistaken for a post-STOP request. It returns nothing.
-  it('is a function that wires the 10 consumed omp events onto pi.on', () => {
+  // `message_end` added (V5-08): omp 18.20.0 delivers a finished background job only as an async-result custom message.
+  it('is a function that wires the 11 consumed omp events onto pi.on', () => {
     const registered = [];
     const fakePi = {
       on: (eventName) => registered.push(eventName),
@@ -1827,6 +1828,7 @@ describe('default export', () => {
         'before_agent_start',
         'before_subagent_spawn',
         'input',
+        'message_end',
         'session.compacting',
         'session_compact',
         'session_start',

@@ -374,8 +374,9 @@ function backgroundTaskId(r) {
   return typeof r === 'string' ? /^\s*Command running in background with ID: ([A-Za-z0-9_-]+)/.exec(r)?.[1] || null : null;
 }
 // omp: the Bash tool result carries `details.async = {state, jobId}` (live omp 18.12.6 evidence: state 'running' on the
-// launch ack, jobId `bg_N`; execution-ledger.mjs reads the same shape). INFERRED, not observed: a later tool result for
-// the same jobId with a terminal state (completed|failed|cancelled...) is the end signal. Anything else is ignored.
+// launch ack, jobId `bg_N`; execution-ledger.mjs reads the same shape). A later tool result for the same jobId with a
+// terminal state is still honoured, but OBSERVED omp 18.20.0 never sends one: the end signal is the `async-result`
+// custom message (ompJobNoticeStep; fixture tests/fixtures/omp/async-result-notice.json). Anything else is ignored.
 const OMP_END = { completed: 'completed', done: 'completed', success: 'completed', failed: 'failed', error: 'failed', cancelled: 'killed', canceled: 'killed', killed: 'killed', aborted: 'killed', timeout: 'failed' };
 // Observed live omp (cycle-91 probe-omp-spawn): an `async: true` bash call (finite, no `name`) answers "Backgrounded as job bg_N".
 // Fallback only when details.async is absent; requires the call itself to say async:true and no service `name`.
@@ -424,6 +425,28 @@ export async function bashJobStep({ projectRoot, payload, config } = {}) {
     if (!missionId) return { ok: true, skipped: 'no-mission' };
     const engine = ['omp', 'codex'].includes(payload.ukit_harness) ? payload.ukit_harness : 'claude';
     return await jobStart({ projectRoot, missionId, sessionKey, engine, taskId, toolUseId: payload.tool_use_id || payload.toolUseId || '', command: payload.tool_input?.command || '' });
+  } catch { return { ok: false }; }
+}
+// V5-08 (observed live, omp 18.20.0): a background job's completion reaches extensions only as a `message_end` event whose
+// message is `{role:'custom', customType:'async-result', details:{jobs:[{jobId, type, status, label, durationMs}]}}` — no
+// tool_result fires. The omp bridge forwards `details.jobs` as `payload.ukit_omp_jobs`; each terminal bash job ends here.
+export function ompNoticeJobs(payload) {
+  const jobs = Array.isArray(payload?.ukit_omp_jobs) ? payload.ukit_omp_jobs.slice(0, 32) : [];
+  return jobs.filter((j) => j && typeof j.jobId === 'string' && j.jobId && (j.type === undefined || j.type === 'bash')
+    && typeof j.status === 'string' && OMP_END[j.status.toLowerCase()])
+    .map((j) => ({ jobId: j.jobId, status: OMP_END[j.status.toLowerCase()] }));
+}
+export async function ompJobNoticeStep({ projectRoot, payload, config } = {}) {
+  try {
+    const jobs = ompNoticeJobs(payload);
+    if (!jobs.length) return { ok: true, skipped: 'no-terminal-job' };
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return { ok: true, skipped: true };
+    const sessionKey = sessionKeyOf(payload);
+    const missionId = existingMissionId(projectRoot, sessionKey);
+    if (!missionId) return { ok: true, skipped: 'no-mission' };
+    const results = [];
+    for (const j of jobs) results.push(await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.jobId, status: j.status }));
+    return { ok: results.every((r) => r?.ok !== false), results };
   } catch { return { ok: false }; }
 }
 

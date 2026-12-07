@@ -24,6 +24,7 @@ export async function runHook(ctx = {}) {
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(''), Math.max(100, deadlineMs - 150)); timer.unref?.(); });
     const work = (async () => {
       const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'mission', 'hooks.mjs')).href);
+      if (Array.isArray(payload.ukit_omp_jobs)) { await mod.ompJobNoticeStep({ projectRoot, payload }); return ''; } // omp async-result notice
       if (['SessionEnd', 'Stop'].includes(payload.hook_event_name)) { await mod.sessionEndPlaybookStep({ projectRoot, payload }); return ''; }
       if (['Agent', 'Task'].includes(payload.tool_name)) {
         const r = await mod.dispatchStep({ projectRoot, payload });
