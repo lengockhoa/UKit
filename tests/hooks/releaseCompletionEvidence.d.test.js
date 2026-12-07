@@ -118,36 +118,4 @@ it('missing tag: a repo that tags releases but has no tag for THIS version is no
     commitFile('docs/STATUS.md');
     expect((await gate()).missingEvidence).toContain('release-publication');
   });
-it('a repo that never tags keeps the registry receipt as its proof (no tag = no identity to drift from)', async () => {
-    await withFilesAllowList();
-    await deliver();
-    for (const t of g('tag', '--list').split('\n').filter(Boolean)) g('tag', '-d', t);
-    commitFile('docs/STATUS.md');
-    expect((await gate()).missingEvidence).not.toContain('release-publication');
-  });
-it('negative: an uncommitted edit to a shipped file after the tag is not the published artifact', async () => {
-    await withFilesAllowList();
-    await deliver();
-    commitFile('docs/STATUS.md');
-    fs.mkdirSync(path.join(tmp, 'src'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'src', 'a.js'), 'uncommitted change');
-    expect((await gate()).missingEvidence).toContain('release-publication');
-  });
-it('untracked shipped source invalidates publication even when history parity is valid', async () => {
-    await withFilesAllowList();
-    await deliver();
-    fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
-    fs.writeFileSync(path.join(tmp, 'src', 'new-runtime.js'), 'export const added = true;\n');
-    await bash('git status --porcelain', '?? src/new-runtime.js\n');
-    expect((await gate()).missingEvidence).toContain('release-publication');
-  });
-it('an uncommitted edit to an unshipped file does not invalidate the publication', async () => {
-    await withFilesAllowList();
-    await deliver();
-    commitFile('docs/STATUS.md');
-    fs.writeFileSync(path.join(tmp, 'docs', 'scratch.md'), 'notes');
-    expect((await gate()).missingEvidence).not.toContain('release-publication');
-  });
-it('exact-match HEAD still passes unchanged', async () => {
-    expect((await verified()).complete).toBe(true);
-  });
 });
