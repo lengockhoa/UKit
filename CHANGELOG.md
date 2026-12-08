@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.5 - 2026-12-08
+
+### Release playbook (shipped)
+- `playbooks/release.md` now orders the two quality gates: independent review → fix → re-review until APPROVED, then the release verification run last on the same commit. A review finding forces a re-verify, a verify run never forces a re-review; any code change after verify reruns both. Installed projects get it through `ukit update`.
+
 ## 5.2.4 - 2026-12-08
 
 ### Faster tests for installed projects (`test-batches.mjs`, shipped)
