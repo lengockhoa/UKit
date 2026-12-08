@@ -7,6 +7,7 @@ import path from 'node:path';
 import { candidateFingerprint } from './candidate-state.mjs';
 import { engageFreeze } from './freeze.mjs';
 import { npmCacheDir, releaseSteps } from './release-steps.mjs';
+import { runTmpPreflight } from './tmp-preflight.mjs';
 import { foldPending } from './core-plan.mjs';
 import { adaptiveHeavyCap, buildEdges, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
 
@@ -60,6 +61,11 @@ function acquireVerifyLock() {
 }
 
 acquireVerifyLock();
+
+// A bloated os.tmpdir() (leaked fixtures) slows hooks past their deadline; prune stale UKit fixtures first.
+if (!process.env.VITEST && process.env.UKIT_VERIFY_NO_TMP_PREFLIGHT !== '1') {
+  try { runTmpPreflight(); } catch (error) { console.warn(`[release:verify] tmp preflight skipped: ${error.message}`); }
+}
 
 const steps = releaseSteps;
 

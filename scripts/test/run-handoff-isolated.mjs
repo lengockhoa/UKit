@@ -77,7 +77,10 @@ function main() {
   console.log(`[handoff-isolated] copy=${copyRoot}`);
   // Throwaway HOME so install/tests never touch the caller's real user layer.
   const homeRoot = mkdtempSync(path.join(os.tmpdir(), 'ukit-handoff-home-'));
-  childEnv = { ...process.env, ...buildIsolatedEnv(homeRoot) };
+  // The handoff lane runs under node:test (no vitest globalSetup), so redirect os.tmpdir() for every child
+  // into a run-scoped dir removed below; fixtures the tests leave behind no longer accumulate in the real tmpdir.
+  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'ukit-handoff-tmp-'));
+  childEnv = { ...process.env, ...buildIsolatedEnv(homeRoot), TMPDIR: tmpRoot, TMP: tmpRoot, TEMP: tmpRoot };
   let exitCode = 1;
   try {
     cpSync(sourceRoot, copyRoot, { recursive: true, filter: shouldCopy, verbatimSymlinks: true });
@@ -163,6 +166,7 @@ function main() {
       console.error(`[handoff-isolated] cleanup failed for ${copyRoot}: ${error.message}`);
     }
     try { rmSync(homeRoot, { recursive: true, force: true }); } catch {}
+    try { rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
     process.exitCode = exitCode;
   }
 }
