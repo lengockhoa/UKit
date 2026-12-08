@@ -124,7 +124,7 @@ for (const m of MUTATIONS) {
     fs.writeFileSync(abs, orig.replace(m.from, () => m.to));
     refreshIndex(m.file); // the normal flow: index refreshed after an edit
     // changed = the mutated file + any non-generated dirt (generated outputs are filtered by uve.mjs itself)
-    const changed = (sh('git', ['diff', '--name-only']).stdout.split('\n').filter(Boolean)).concat(sh('git', ['ls-files', '--others', '--exclude-standard']).stdout.split('\n').filter(Boolean)).filter((f) => !f.startsWith('.ukit/') && !f.startsWith('.cache/'));
+    const changed = (sh('git', ['diff', '--name-only']).stdout.split('\n').filter(Boolean)).concat(sh('git', ['ls-files', '--others', '--exclude-standard']).stdout.split('\n').filter(Boolean)).filter((f) => !f.startsWith('.ukit/') && !f.startsWith('.cache/') && f !== 'node_modules'); // the harness's own node_modules symlink: `node_modules/` in .gitignore does not match a symlink, so it would force every plan to run all tests
     fs.rmSync(path.join(scratch, '.ukit', 'storage', 'uve', 'evidence'), { recursive: true, force: true }); // no cached test evidence in shadow (the native impact checkpoint is kept)
     const plan = await uve.planWithUve({ root: scratch, universe, changed, runner: { name: 'vitest' }, lastEnv: null, semanticEnabled: false });
     const selected = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required'));
