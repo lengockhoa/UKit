@@ -6,8 +6,8 @@ You own this ship chain — this repo's own release only. Done means all three
 version probes equal: package.json, git tag/GitHub Release, npm registry.
 If the user says "new task", re-route — do not treat the message as the next step.
 1. Update the version and changelog, commit, and run `yarn test:release-core`.
-   Order the gates review → fix → re-review until APPROVED, then the release
-   verification run last, on the same commit: a review finding forces a re-verify,
+   Order the gates review → fix → re-review until APPROVED, then
+   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,
    a verify run never forces a review. Any code change after verify reruns both.
 2. `git push origin <branch>` and `git push --tags` with a tag matching the
    version.
