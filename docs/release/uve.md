@@ -123,11 +123,19 @@ accounting equal in all. 19 plans under `native-impact`, 5 `conservative-fallbac
 `uve-evidence/gate.json`: CLOSED, missed 3. Misses: #3 (`src/index/sensitivePath.js`) -> `tests/mission/graph.test.js`; #11 (`src/core/paths.js`) -> `tests/consistency/realRegistryUntouched.test.js`,
 `tests/core/managedTemplateSidecar.test.js`. Only darwin-arm64 was executed; no other platform is claimed.
 
-Follow-up on `wip/w530spawn` (not yet shadow-verified):
+Follow-up on `wip/w530spawn` (verified by shadow v4 below):
 - **Spawn-owner rule** (JS `lib/impact.mjs` + `uve.mjs`, Rust `impact.rs`, parity tested): a test file importing `child_process` / `worker_threads` (incl. `node:`) is required on any code change, because the code its child
   runs is not in the import graph. Native never proves such a file unaffected. Both #11 misses spawn the CLI. Plan-only replay of the 24 v3 mutations (`uve-evidence/replan-2026-12-08-spawn.json`, no tests run,
   selector reach only, local native build): #11 files now selected; #3 file still not selected; mean selection 0.7716 -> 0.8145 (non-forced 15: 0.6345 -> 0.7032, selected 322-469 of 551).
 - **Gate rule**: native authority is required only for non-forced comparisons (see Gate production). Miss count must still be 0.
 - **Harness miss rule `isolation-rerun-v1`** (`scripts/bench/uve-shadow-confirm.mjs`): an outside-selection failure counts as a miss only if it fails when rerun alone under the mutation (up to 3 tries; one failure is enough)
   and passes alone 3/3 on the unmutated baseline. Others are kept in the artifact as `unconfirmedOutside` with the rerun results. Whether #3 reproduces alone is decided by the next shadow run, not by hand.
-- Gate stays CLOSED until a new shadow run (rules hash changed) shows 0 confirmed misses.
+
+### Shadow v4 (`uve-evidence/shadow-2026-12-08-v4.json`, darwin-arm64 only): 24 comparisons, gate OPEN
+Snapshot head e72a42b0 (tree ba2bdd1a), rules hash 946aa912…, producing version 5.2.0, miss rule `isolation-rerun-v1`, native binary = local darwin-arm64 build of `native/` at that commit
+(`UKIT_NATIVE_BIN`; the shipped prebuild was not used). Universe 551, 22 baseline failures excluded. 24 mutations, 14 caught by tests, 389 failing files, **0 confirmed misses, 0 unconfirmed
+outside-selection failures** (no failing file fell outside the selection, so the isolation rerun never ran), recall 1, mean selection 0.8145 (15 non-forced: 0.7032, 322-469 of 551), accounting equal in all.
+19 plans `native-impact`, 5 `conservative-fallback` (#6, #16, #22-#24), all 5 forced full (selected 551). #11 failures (10 files incl. the two v3 misses) all inside the selection. #3 failed only
+`tests/core/agentRuntime/contextPackCandidates.test.js` this time (selected); `tests/mission/graph.test.js` did not fail, so v4 says nothing new about it. Gate record `uve-evidence/gate.json`: **OPEN**,
+seeded 24, missed 0, reasons []. Only darwin-arm64 was executed. The shipped 8-target prebuilds must be rebuilt from this native source before the open gate holds for installed users (without the native
+spawn rule, native could prove a spawning test unaffected). Release (`release:verify`) still runs the full suite regardless of the gate.

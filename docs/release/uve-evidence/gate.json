@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "kind": "uve-gate",
-  "seeded": 0,
-  "missed": 3,
-  "recall": null,
-  "rulesHash": "a8621c42471cfad3ddc9fd29d5565caa43d03627a4ef36ea80d9d73618e9d583",
-  "createdAt": "2026-12-07T23:09:31.121Z",
-  "open": false,
+  "seeded": 24,
+  "missed": 0,
+  "recall": 1,
+  "rulesHash": "946aa912efd8f955d8bd90f9803e65f7e318f78eb1d37c8985d94d486dde82e3",
+  "createdAt": "2026-12-08T00:28:02.918Z",
+  "open": true,
   "criteria": {
     "minComparisons": 20,
     "minDetected": 5,
@@ -25,7 +25,7 @@
     "comparisons": 24,
     "errored": 0,
     "detected": 14,
-    "misses": 3,
+    "misses": 0,
     "kinds": [
       "contract",
       "fixture",
@@ -35,17 +35,14 @@
       "test-discovery-config"
     ]
   },
-  "reasons": [
-    "3 confirmed miss(es): a failing test file was outside the selection",
-    "a comparison was not planned under native impact authority"
-  ],
+  "reasons": [],
   "evidenceIds": [
-    "85582a12b2e8c255ce3075e27bde20eb3a3cb8a87e8b282508f0041216b93c0c"
+    "3db2b891a55e6135f668d44e53cf48a3f318e08ef6efb3c31d79b75f536ff091"
   ],
   "snapshotIds": [
-    "576e52368d13ebf3fa1cfdba37d462e829a07da7:1da38cf244c30485db5ac636b9a966738caceb30"
+    "e72a42b0abc4221bd12230aff0d304de576a8957:ba2bdd1aef51bca6f44b3d07de32eed1a59ea436"
   ],
-  "producingVersion": "5.1.11",
-  "evaluatedAt": "2026-12-07T23:09:31.111Z",
-  "integrity": "a5ebe085a9b618cb2e5e8748c7fb5d223ae55d23b67a5af03c6fce59d5337d0e"
+  "producingVersion": "5.2.0",
+  "evaluatedAt": "2026-12-08T00:28:02.911Z",
+  "integrity": "72a01af4e09f94549555e55b800e90f0d43ec159a264e4ba522ec3ce33c1c60e"
 }
