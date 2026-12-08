@@ -333,8 +333,16 @@ export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, 
 }
 
 /** Repo-shipped prebuilt (prebuilds/<platform>-<arch>/) verified against prebuilds/manifest.json sha256; null when absent or mismatched. */
+/** Prebuild key as in prebuilds/manifest.json (src/native/prebuilds.js NATIVE_TARGETS): linux keys carry the libc. */
+export function prebuildKey({ platform = process.platform, arch = process.arch, report } = {}) {
+  if (platform !== 'linux') return `${platform}-${arch}`;
+  let libc = 'gnu';
+  try { libc = (report ?? process.report?.getReport?.())?.header?.glibcVersionRuntime ? 'gnu' : 'musl'; } catch { /* default gnu */ }
+  return `linux-${arch}-${libc}`;
+}
+
 export function repoPrebuiltBin(root) {
-  const key = `${process.platform}-${process.arch}`;
+  const key = prebuildKey();
   const bin = path.join(root, 'prebuilds', key, process.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native');
   const want = readJson(path.join(root, 'prebuilds', 'manifest.json'))?.targets?.[key]?.sha256;
   try { return want && sha256(fs.readFileSync(bin)) === want ? bin : null; } catch { return null; }
