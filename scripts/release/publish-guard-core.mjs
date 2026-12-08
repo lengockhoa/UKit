@@ -17,7 +17,7 @@
 //      and unresolved checks therefore run on the native reviewer words, never a separate
 //      markdown narrative), the cited message must live in a separate reviewer agent's own
 //      transcript (subagent layout — a main-session message is refused, so the session that did
-//      the work cannot approve itself), the native message timestamp must postdate the verified run, the
+//      the work cannot approve itself), the native message carries a non-future timestamp (it may precede or follow the verify run — both are bound to the candidate fingerprint), the
 //      reviewer.model must differ from reviewer.executorModel, and an observed
 //      model in the native message metadata must match reviewer.model (when the host exposes no
 //      model, reviewer.identityFallback + a fallbackReason must be disclosed),
@@ -35,7 +35,7 @@
 // unsupported-provenance reason until verified native-store adapters exist for them.
 // The verifier-run evidence (result.json phased native exits) remains locally forgeable for the
 // same reason; it is enforced for structure, official step binding and native exit discipline.
-// Stale reviews (predating the verified run), future-dated reviews and any fingerprint drift
+// Reviews of other bytes (fingerprint mismatch), future-dated reviews and any fingerprint drift
 // refuse. Evidence never feeds back into candidate identity: this gate writes only under
 // .ukit/storage/ (excluded by candidate-state.mjs) and never re-implements the fingerprint.
 import { createHash } from 'node:crypto';
