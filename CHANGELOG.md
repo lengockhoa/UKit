@@ -8,7 +8,7 @@ All notable changes to UKit are documented here.
 - First `uve-shadow.yml` run (48042358987, `ci/uve-shadow` @7c2f7211, rules hash c9cd04ff…, shipped prebuilds): the 4 `ubuntu-latest` shards cover all 24 mutations on linux-x64-gnu — universe 553, 25 baseline failures excluded, 14 detected, **0 confirmed misses**, 0 unconfirmed outside-selection failures. Raw: `docs/release/uve-evidence/shadow-ci-linux-x64-gnu-shard{1..4}.json`. `gate.json` now OPEN for darwin-arm64, linux-arm64-gnu and linux-x64-gnu. win32-x64 / win32-arm64 were still running when this release was cut and stay closed; darwin-x64 has no runner in the matrix and stays closed.
 
 ### Owner STOP
-- A resume word in the sentence after a stop ("stop. ok continue", "dừng lại. ok tiếp tục đi") is no longer read as STOP. "stop. I will do it myself" / "stop. Thanks" stay STOP.
+- A sentence after a stop that is only a resume word ("stop. ok continue", "dừng lại. ok tiếp tục đi", optionally + đi/nhé/please/now) is no longer read as STOP. Anything more after the resume word keeps the STOP ("dừng lại. tiếp tục sau", "stop. resume tomorrow", "stop. proceed only after I review"), as do "stop. I will do it myself" / "stop. Thanks".
 
 ## 5.2.9 - 2026-12-08
 
