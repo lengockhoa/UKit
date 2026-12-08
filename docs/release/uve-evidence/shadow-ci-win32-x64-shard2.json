@@ -1,0 +1,352 @@
+{
+  "schema": 2,
+  "kind": "uve-shadow",
+  "date": "2026-12-08T11:35:53.234Z",
+  "head": "7c2f7211e4b7f833981576415f23020d6898a172",
+  "snapshot": {
+    "head": "7c2f7211e4b7f833981576415f23020d6898a172",
+    "tree": "cb1523b78940267f7e332818940a4bbd59efac82",
+    "clean": true
+  },
+  "rulesHash": "c9cd04ff83966e4b119bffc384dc7bec2c0ebe372620252bf2832fc2627ee042",
+  "platform": "win32-x64",
+  "producingVersion": "5.2.7",
+  "suiteDirs": [
+    "tests/core",
+    "tests/index",
+    "tests/cli",
+    "tests/consistency",
+    "tests/mission",
+    "tests/contract"
+  ],
+  "universe": 553,
+  "baselineFailing": [
+    "tests/cli/doctorCommand.test.js",
+    "tests/cli/gatewayDecisionConcurrency.test.js",
+    "tests/cli/install-prune.test.js",
+    "tests/cli/installCommand.test.js",
+    "tests/cli/markerStoreMigration.test.js",
+    "tests/cli/memoryCommand.test.js",
+    "tests/cli/memoryConfirm.test.js",
+    "tests/cli/memoryWriteGuard.test.js",
+    "tests/cli/statusCommand.test.js",
+    "tests/cli/telemetryCommand.test.js",
+    "tests/cli/vmCommand.test.js",
+    "tests/consistency/c33Guidance.test.js",
+    "tests/consistency/configDocsSync.test.js",
+    "tests/consistency/contextDocsParity.test.js",
+    "tests/consistency/docContracts.test.js",
+    "tests/consistency/docRegistry.test.js",
+    "tests/consistency/executionPlanV2.test.js",
+    "tests/consistency/fullstackContinuity.test.js",
+    "tests/consistency/fullstackScopeHook.test.js",
+    "tests/consistency/g0Verdict.test.js",
+    "tests/consistency/handoffIntentSeparation.test.js",
+    "tests/consistency/handoffPlanGates.test.js",
+    "tests/consistency/handoffReadyGate.test.js",
+    "tests/consistency/installedInstructionParity.test.js",
+    "tests/consistency/instructionRender.test.js",
+    "tests/consistency/ompContextLayer.test.js",
+    "tests/consistency/ownersInventory.test.js",
+    "tests/consistency/ponytailEvidence.test.js",
+    "tests/consistency/releaseTruthfulness.test.js",
+    "tests/consistency/reviewPanelContract.test.js",
+    "tests/consistency/settingsTimeoutBudget.test.js",
+    "tests/consistency/solutionDisciplineDelivery.test.js",
+    "tests/consistency/solutionDisciplineImplementer.test.js",
+    "tests/consistency/solutionDisciplineReviewerRubric.test.js",
+    "tests/consistency/taskBudgetValidatorRecord.test.js",
+    "tests/consistency/templateParity.test.js",
+    "tests/contract/v4StopReplacement.test.js",
+    "tests/core/agentRuntime/adapters.test.js",
+    "tests/core/agentRuntime/eventStore.test.js",
+    "tests/core/agentRuntime/flagOffSupervisor.test.js",
+    "tests/core/agentRuntime/hostAdapters.test.js",
+    "tests/core/agentRuntime/planLibrary.test.js",
+    "tests/core/agentRuntime/shadowRun.test.js",
+    "tests/core/agentRuntime/supervisor.test.js",
+    "tests/core/agentRuntime/vmDecisionNode.test.js",
+    "tests/core/agentRuntime/vmEngine.test.js",
+    "tests/core/agentRuntime/vmFaultInjection.test.js",
+    "tests/core/applyPlan.test.js",
+    "tests/core/buildPlan.test.js",
+    "tests/core/claudeSessionReader.test.js",
+    "tests/core/directoryLink.test.js",
+    "tests/core/episodeArchive.test.js",
+    "tests/core/episodeSpool.test.js",
+    "tests/core/episodes.test.js",
+    "tests/core/installRound4Bugs.test.js",
+    "tests/core/installRound6Bugs.test.js",
+    "tests/core/managedTemplateSafety.test.js",
+    "tests/core/memoryBackup.test.js",
+    "tests/core/memoryFlags.test.js",
+    "tests/core/memoryLifecycle.test.js",
+    "tests/core/memoryMigration.test.js",
+    "tests/core/memoryRmwStress.test.js",
+    "tests/core/memoryV2.test.js",
+    "tests/core/memoryWriteGate.test.js",
+    "tests/core/memoryWritersGuard.test.js",
+    "tests/core/migrateLegacy.test.js",
+    "tests/core/mutateMemory.test.js",
+    "tests/core/npmCommand.test.js",
+    "tests/core/observability/crash.test.js",
+    "tests/core/observability/faults.test.js",
+    "tests/core/observability/memoryEmit.test.js",
+    "tests/core/observability/provision.test.js",
+    "tests/core/observability/rollout.test.js",
+    "tests/core/observability/segments.test.js",
+    "tests/core/observability/support.test.js",
+    "tests/core/outputCompression.test.js",
+    "tests/core/patternCandidates.test.js",
+    "tests/core/patternProposals.test.js",
+    "tests/core/projectImportant.test.js",
+    "tests/core/recordStoreDurability.test.js",
+    "tests/core/registryPrune.test.js",
+    "tests/core/repairBrokenHooks.test.js",
+    "tests/core/reviewPanelAggregate.test.js",
+    "tests/core/runtimeConfig.test.js",
+    "tests/core/runtimeConfigCompactDefault.test.js",
+    "tests/core/stateFileLocks.test.js",
+    "tests/core/techIntelCodeintelRound6Bugs.test.js",
+    "tests/core/topicCommand.test.js",
+    "tests/core/update.test.js",
+    "tests/core/updateProvenanceRollback.test.js",
+    "tests/core/userMemory.test.js",
+    "tests/core/userPlaybooks.test.js",
+    "tests/core/writeClassification.test.js",
+    "tests/index/advisorIntentRouting.test.js",
+    "tests/index/embedLockRace.test.js",
+    "tests/index/expectedSourceProvenance.test.js",
+    "tests/index/fixNounOutputSpecReadOnly.test.js",
+    "tests/index/indexCoreParity.test.js",
+    "tests/index/indexDiscoveryLiveness.test.js",
+    "tests/index/indexIncrementalRefresh.test.js",
+    "tests/index/indexing.test.js",
+    "tests/index/interjectionTaskContinuity.test.js",
+    "tests/index/laneParity.test.js",
+    "tests/index/playbookDelivery.test.js",
+    "tests/index/playbookRouting.test.js",
+    "tests/index/projectIntelExport.test.js",
+    "tests/index/queryIndexRobustness.test.js",
+    "tests/index/retrieverTelemetry.test.js",
+    "tests/index/routeResolver.test.js",
+    "tests/index/routeTaskAtomicWrites.test.js",
+    "tests/index/sessionHistoryRouting.test.js",
+    "tests/index/skillRouterLiveness.test.js",
+    "tests/index/symbolCoverage.test.js",
+    "tests/index/taskIdentityContinuity.test.js",
+    "tests/index/uve/uveCliRun.test.js",
+    "tests/index/uvePreflight.test.js",
+    "tests/index/uveWorkerProtocol.test.js",
+    "tests/mission/hooks.test.js",
+    "tests/mission/masterFileRef.test.js"
+  ],
+  "accountingEqualAll": true,
+  "mutations": 6,
+  "mutationsDetectedByTests": 4,
+  "failingTestFilesTotal": 15,
+  "falseNegatives": 1,
+  "unconfirmedOutsideTotal": 1,
+  "recall": 0.9333,
+  "meanSelectionRatio": 0.7107,
+  "note": "recall = failing test files inside the UVE selection / all failing test files; a false negative is a failing file outside the selection whose failure reproduces alone under the mutation and not alone on the baseline (uve-shadow-confirm.mjs); other outside-selection failures are kept as unconfirmedOutside with their rerun evidence. Selection = status required (cached evidence not applied in shadow).",
+  "missRule": "isolation-rerun-v1",
+  "results": [
+    {
+      "id": 7,
+      "category": "function",
+      "kind": "function-edit (loosened guard)",
+      "file": "src/core/fileOps.js",
+      "authority": "native-impact",
+      "changed": [
+        "src/core/fileOps.js"
+      ],
+      "forcedAll": null,
+      "selected": 472,
+      "universe": 553,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 81,
+        "required": 472
+      },
+      "selectionRatio": 0.8535,
+      "failingTests": [],
+      "detected": false,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 8,
+      "category": "function",
+      "kind": "function-edit (wrong return)",
+      "file": "src/core/packageManager.js",
+      "authority": "native-impact",
+      "changed": [
+        "src/core/packageManager.js"
+      ],
+      "forcedAll": null,
+      "selected": 383,
+      "universe": 553,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 170,
+        "required": 383
+      },
+      "selectionRatio": 0.6926,
+      "failingTests": [],
+      "detected": false,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 9,
+      "category": "module",
+      "kind": "module-edit (changed default)",
+      "file": "src/core/skillProfile.js",
+      "authority": "native-impact",
+      "changed": [
+        "src/core/skillProfile.js"
+      ],
+      "forcedAll": null,
+      "selected": 328,
+      "universe": 553,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 225,
+        "required": 328
+      },
+      "selectionRatio": 0.5931,
+      "failingTests": [
+        "tests/core/cacheUtilsConcurrency.test.js",
+        "tests/core/skillProfile.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [
+        "tests/core/cacheUtilsConcurrency.test.js"
+      ],
+      "falseNegatives": [
+        "tests/core/cacheUtilsConcurrency.test.js"
+      ],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 10,
+      "category": "shared-core",
+      "kind": "shared-core-edit (inverted condition)",
+      "file": "src/core/metadata.js",
+      "authority": "native-impact",
+      "changed": [
+        "src/core/metadata.js"
+      ],
+      "forcedAll": null,
+      "selected": 349,
+      "universe": 553,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 204,
+        "required": 349
+      },
+      "selectionRatio": 0.6311,
+      "failingTests": [
+        "tests/core/cacheUtilsConcurrency.test.js",
+        "tests/core/installTombstonesSchema.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [
+        "tests/core/cacheUtilsConcurrency.test.js"
+      ],
+      "falseNegatives": [],
+      "unconfirmedOutside": [
+        {
+          "file": "tests/core/cacheUtilsConcurrency.test.js",
+          "mutatedRuns": [
+            "pass",
+            "pass",
+            "fail"
+          ],
+          "baselineRuns": [
+            "fail",
+            "pass",
+            "pass"
+          ],
+          "reason": "fails alone on the unmutated baseline too (not caused by the mutation)"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "category": "shared-core",
+      "kind": "shared-core-edit (path builder)",
+      "file": "src/core/paths.js",
+      "authority": "native-impact",
+      "changed": [
+        "src/core/paths.js"
+      ],
+      "forcedAll": null,
+      "selected": 394,
+      "universe": 553,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 159,
+        "required": 394
+      },
+      "selectionRatio": 0.7125,
+      "failingTests": [
+        "tests/cli/hookChainDoctor.test.js",
+        "tests/cli/round9Bugs.test.js",
+        "tests/consistency/installedMirrorSync.test.js",
+        "tests/consistency/realRegistryUntouched.test.js",
+        "tests/consistency/testHomeIsolation.test.js",
+        "tests/core/managedTemplateSidecar.test.js",
+        "tests/core/unattendedDoctor.test.js",
+        "tests/index/c91IndexCliDrift.test.js",
+        "tests/index/c97ExternalSpecPaths.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 12,
+      "category": "shared-core",
+      "kind": "shared-core-edit (changed default)",
+      "file": "src/core/runtimeConfig.js",
+      "authority": "native-impact",
+      "changed": [
+        "src/core/runtimeConfig.js"
+      ],
+      "forcedAll": null,
+      "selected": 432,
+      "universe": 553,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 121,
+        "required": 432
+      },
+      "selectionRatio": 0.7812,
+      "failingTests": [
+        "tests/consistency/executionContractSync.test.js",
+        "tests/index/taskRouting.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "unconfirmedOutside": []
+    }
+  ]
+}

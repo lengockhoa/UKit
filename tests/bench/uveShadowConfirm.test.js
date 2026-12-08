@@ -14,6 +14,14 @@ describe('uve shadow miss confirmation (isolation-rerun rule)', () => {
     const r = await confirmMisses({ candidates: ['tests/a.test.js'], rerun });
     expect(r.confirmed).toEqual(['tests/a.test.js']);
     expect(r.unconfirmed).toEqual([]);
+    expect(r.confirmedEvidence).toEqual([{ file: 'tests/a.test.js', mutatedRuns: ['fail'], baselineRuns: ['pass', 'pass', 'pass', 'pass', 'pass'] }]);
+  });
+
+  it('a flake that fails only on a late baseline rerun (4th or 5th) is not attributed to the mutation', async () => {
+    const { rerun } = stub({ 'tests/c.test.js': { mutated: [true], baseline: [false, false, false, true] } });
+    const r = await confirmMisses({ candidates: ['tests/c.test.js'], rerun });
+    expect(r.confirmed).toEqual([]);
+    expect(r.unconfirmed[0].baselineRuns).toHaveLength(5);
   });
 
   it('one reproduction among the reruns is enough to keep it a miss (conservative)', async () => {
@@ -43,6 +51,6 @@ describe('uve shadow miss confirmation (isolation-rerun rule)', () => {
     const r = await confirmMisses({ candidates: ['tests/x.test.js', 'tests/y.test.js'], rerun });
     expect(r.confirmed).toEqual(['tests/x.test.js']);
     expect(r.unconfirmed.map((u) => u.file)).toEqual(['tests/y.test.js']);
-    expect(await confirmMisses({ candidates: [], rerun })).toEqual({ confirmed: [], unconfirmed: [] });
+    expect(await confirmMisses({ candidates: [], rerun })).toEqual({ confirmed: [], unconfirmed: [], confirmedEvidence: [] });
   });
 });

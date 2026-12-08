@@ -138,14 +138,14 @@ for (const m of MUTATIONS) {
     // Harness rule (uve-shadow-confirm.mjs): an outside-selection failure counts as a miss only if it reproduces alone
     // under the mutation and passes alone on the unmutated baseline; the rest stay in the artifact as unconfirmed.
     const mutatedText = orig.replace(m.from, () => m.to);
-    const { confirmed: falseNeg, unconfirmed } = await confirmMisses({
+    const { confirmed: falseNeg, unconfirmed, confirmedEvidence } = await confirmMisses({
       candidates: outside,
       rerun: async (file, { mutated }) => {
         fs.writeFileSync(abs, mutated ? mutatedText : orig);
         try { return runVitest([file], `m${m.id}-iso`).failed.length > 0; } finally { fs.writeFileSync(abs, mutatedText); }
       },
     });
-    results.push({ id: m.id, category: m.category, kind: m.kind, file: m.file, authority: plan.authority, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, accountingEqual: acct === universe.length, counts: plan.counts, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, outsideSelection: outside, falseNegatives: falseNeg, unconfirmedOutside: unconfirmed });
+    results.push({ id: m.id, category: m.category, kind: m.kind, file: m.file, authority: plan.authority, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, accountingEqual: acct === universe.length, counts: plan.counts, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, outsideSelection: outside, falseNegatives: falseNeg, falseNegativeEvidence: confirmedEvidence, unconfirmedOutside: unconfirmed });
     console.error(`[uve-shadow] #${m.id} ${m.kind} ${m.file}: selected ${selected.size}/${universe.length}, failing ${failing.length}, FN ${falseNeg.length}`);
   } finally {
     sh('git', ['checkout', '--', m.file]); // revert the mutation (file-scoped)
