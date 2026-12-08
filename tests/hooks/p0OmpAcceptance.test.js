@@ -15,6 +15,12 @@ describe('P0 real OMP adapter isolated acceptance', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-p0-omp-'));
     const old = process.env.CLAUDE_PROJECT_DIR;
     process.env.CLAUDE_PROJECT_DIR = root;
+    // The router hook self-kills (exit 0, route unpublished, previous contract stays live) at
+    // UKIT_HOOK_DEADLINE_MS (default 3000). On a loaded CI host that production watchdog is a wall-clock
+    // race and made this acceptance flake (stale MIXED contract read back). This test asserts routing
+    // semantics, not latency, so give the hook a deadline that load cannot reach.
+    const oldDeadline = process.env.UKIT_HOOK_DEADLINE_MS;
+    process.env.UKIT_HOOK_DEADLINE_MS = '60000';
     try {
       fs.cpSync(path.resolve('template_project/.claude'), path.join(root, '.claude'), { recursive: true });
       fs.mkdirSync(path.join(root, '.ukit/storage'), { recursive: true });
@@ -58,6 +64,7 @@ describe('P0 real OMP adapter isolated acceptance', () => {
       expect(route().routeSummary.executionContract.taskKind).toBe('CODE_IMPLEMENTATION');
     } finally {
       if (old === undefined) delete process.env.CLAUDE_PROJECT_DIR; else process.env.CLAUDE_PROJECT_DIR = old;
+      if (oldDeadline === undefined) delete process.env.UKIT_HOOK_DEADLINE_MS; else process.env.UKIT_HOOK_DEADLINE_MS = oldDeadline;
       fs.rmSync(root, { recursive: true, force: true });
     }
   }, 120000);

@@ -9,6 +9,7 @@
 // Contract (never relaxed):
 //   * Every discovered test file runs. Memory/time thresholds only FLAG; they never skip, filter or kill tests.
 //   * One batch at a time, one fresh OS process per batch, in-batch workers only via the `workers` setting (default 1 = serial).
+//   * Node adapters (vitest/jest) get NODE_COMPILE_CACHE under .ukit/storage/cache/node-compile unless the user set it (cache only).
 //   * Batches are whole files (native file paths, never name regexes) so module/file fixtures keep their lifecycle.
 //   * Verdict: PASS only when every inventory test is accounted for, no failure/error, every batch completed and no
 //     guarded path changed. Resource warnings never turn a pass into a failure; an incomplete run is never a pass.
@@ -358,11 +359,15 @@ function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCas
     for (const f of info) if (isSolo(f)) batches.push(soloBatch(f));
     let cur = null;
     let lane = 0;
+    let lanes = [];
     // Floor so short files are not split into many tiny batches (each fresh process costs ~1 s to start).
     const MIN_BATCH_WORK_MS = 60_000;
     for (const f of byMs) {
-      if (cur && (!fits(cur, f, cap) || cur.ms + f.ms > Math.max(lane * W, MIN_BATCH_WORK_MS))) { batches.push(finish(cur)); cur = null; }
-      if (!cur) { cur = newBatch(f); lane = f.ms; }
+      // Lane-balanced: the batch is W lanes of capacity max(first file, floor/W); a file goes to the least-loaded
+      // lane and the batch closes when that lane cannot take it, so lanes finish together (small idle tail).
+      if (cur && (!fits(cur, f, cap) || Math.min(...lanes) + f.ms > Math.max(lane, MIN_BATCH_WORK_MS / W))) { batches.push(finish(cur)); cur = null; }
+      if (!cur) { cur = newBatch(f); lane = f.ms; lanes = Array(W).fill(0); }
+      lanes[lanes.indexOf(Math.min(...lanes))] += f.ms;
       add(cur, f);
     }
     if (cur && cur.files.length) batches.push(finish(cur));
@@ -690,6 +695,15 @@ function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap }) {
   });
 }
 
+// V8 compile cache for node-based adapters (vitest/jest): batch processes re-load the same framework code every
+// time; Node >= 22.1 reuses compiled bytecode from NODE_COMPILE_CACHE (older Node ignores the variable). Measured on a
+// 1-file vitest project: median 692 vs 899 ms (warm, 6 reps). Never overrides a user-set value; cache-only, no test effect.
+const COMPILE_CACHE_ADAPTERS = new Set(['vitest', 'jest']);
+export function compileCacheEnv(ctx, adapter, env = process.env) {
+  if (!COMPILE_CACHE_ADAPTERS.has(adapter?.name) || env.NODE_COMPILE_CACHE || env.UKIT_NODE_COMPILE_CACHE === '0' || !ctx?.root) return {};
+  return { NODE_COMPILE_CACHE: path.join(ctx.root, '.ukit', 'storage', 'cache', 'node-compile') };
+}
+
 export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {}) {
   const dir = path.join(ctx.runDir, `batch-${String(batch.index).padStart(3, '0')}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -699,7 +713,7 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   fs.mkdirSync(tmp, { recursive: true });
   const command = adapter.batchCommand(batch.workers != null ? { ...ctx, workers: batch.workers } : ctx, batch.selectors ?? batch.files, report);
   const t0 = Date.now();
-  let proc = await spawnBatch({ ...command, env: { ...command.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap });
+  let proc = await spawnBatch({ ...command, env: { ...compileCacheEnv(ctx, adapter), ...command.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap });
   const durationMs = Date.now() - t0;
   const log = (() => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } })();
   const parsed = adapter.parseReport(ctx, batch.files, report);

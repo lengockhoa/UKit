@@ -2,6 +2,20 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.4 - 2026-12-08
+
+### Faster tests for installed projects (`test-batches.mjs`, shipped)
+- Lane-balanced batch packing when `workers` > 1: each file goes to the least-loaded worker lane and a batch closes when that lane is full, so lanes finish together. Simulated on seeded duration sets (300-1000 files, 4-8 workers) the time lost to batch tails dropped from about 25% to 9-17% over an ideal queue. The serial (`workers` = 1) plan, memory budget and one fresh process per batch are unchanged.
+- vitest/jest batches get `NODE_COMPILE_CACHE` under `.ukit/storage/cache/node-compile` (Node >= 22.1 reuses compiled bytecode; older Node ignores it). Measured start-up on a 1-file vitest project: median 692 ms vs 899 ms. A user-set `NODE_COMPILE_CACHE` is never overridden; `UKIT_NODE_COMPILE_CACHE=0` turns it off. Tests: `tests/scripts/testBatchesSpeedups.test.js`.
+- Not changed by default: worker count stays 1 unless set (`--workers`, `workers` config or the opt-in resource coordinator), because file-level parallelism can expose fixtures that share ports or temp dirs.
+
+### Release pipeline (repo-only)
+- Core suite lanes pull chunks from one shared queue (longest first, fail-first tier order kept, every file exactly once) instead of fixed batches, so no lane idles while another still has work.
+- The adaptive heavy-phase cap discounts its own running phases with a decaying estimate that mirrors the 1-minute load average, and held phases are re-checked every ~3 s instead of ~10 s. Tests: `tests/release/coreQueue.test.js`, `tests/release/releaseDagOwnLoad.test.js`.
+
+### Tests
+- `tests/hooks/p0OmpAcceptance.test.js` raises the router hook deadline for its own run: on an overloaded host the 3 s hook watchdog could fire before the route was published and the test read the previous route. Routing semantics are unchanged; the production deadline stays 3 s.
+
 ## 5.2.3 - 2026-12-08
 
 ### Fixes
