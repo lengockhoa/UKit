@@ -11,7 +11,7 @@ import { runTelemetry } from '../../src/cli/commands/telemetry.js';
 import { runDiff } from '../../src/cli/commands/diff.js';
 import { runSelfImproveCommand } from '../../src/cli/commands/selfImprove.js';
 import { runDoctor } from '../../src/cli/commands/doctor.js';
-import { buildReviewVerdictBatch, parseVerdictAnswer } from '../../src/decision/reviewVerdict.js';
+import { buildReviewVerdictBatch, parseVerdictAnswer } from '../../template_project/.claude/ukit/index/review-verdict.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 

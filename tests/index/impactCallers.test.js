@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { resolveImpactContext } from '../../src/index/impactContext.js';
+import { resolveImpactContext } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 
 let tmpDir;
 

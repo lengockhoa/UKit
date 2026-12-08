@@ -17,12 +17,12 @@
   {
     "key": "reviewVerdict.js:deriveDeterministicBucket",
     "reason": "deterministic",
-    "owner": "src/decision/reviewVerdict.js"
+    "owner": "template_project/.claude/ukit/index/review-verdict.mjs"
   },
   {
     "key": "reviewVerdict.js:deriveDeterministicVerdict",
     "reason": "deterministic",
-    "owner": "src/decision/reviewVerdict.js"
+    "owner": "template_project/.claude/ukit/index/review-verdict.mjs"
   },
   {
     "key": "route-task.mjs:deriveRiskFloor",

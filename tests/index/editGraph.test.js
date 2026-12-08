@@ -9,7 +9,7 @@ import {
   parseCoChangeLog, rankTestsForSource, writeEditGraph,
 } from '../../template_project/.claude/ukit/index/edit-graph.mjs';
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { resolveImpactContext } from '../../src/index/impactContext.js';
+import { resolveImpactContext } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 
 const BODY = 'x'.repeat(300);
 let dir;

@@ -11,7 +11,7 @@ import {
   REVIEW_POLICY_ACTIONS,
   SUSPICION_SIGNAL_CATALOGUE,
   DEFAULT_REVIEW_ROUND_CAP,
-} from '../../src/index/reviewPolicy.js';
+} from '../../template_project/.claude/ukit/index/review-policy.mjs';
 import { resolveCrossCheckDepth } from '../../src/index/crossCheckMatrix.js';
 
 // ─── 6-task fixture (ARCH Scenarios 1,2,3,5,7,8) ────────────────────────────

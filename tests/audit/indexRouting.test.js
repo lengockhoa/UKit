@@ -6,7 +6,7 @@ import os from 'node:os';
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
 import { queryCodeIndex, queryAnalog } from '../../src/index/queryIndex.js';
 import { resolveContext, classifyTask } from '../../src/index/resolveContext.js';
-import { resolveImpactContext } from '../../src/index/impactContext.js';
+import { resolveImpactContext } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import { deriveVerificationPlan } from '../../src/index/verificationPlan.js';
 import { deriveTaskRoute } from '../../src/index/taskRouting.js';
 import { loadImportAliasContext } from '../../src/index/importResolution.js';
