@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.3 - 2026-12-08
+
+### Fixes
+- npm artifact: Python bytecode (`__pycache__/`, `*.pyc`) is excluded from the package. On CI the Python gate tests ran before the artifact check and their bytecode was packed, pushing the unpacked size over budget on every platform (cross-platform CI run 47977602638). Regression test: `tests/integration/packPycacheExclusion.test.js`.
+- Windows: the protocol v2 bridge fake-binary tests are skipped on win32 like the existing nativeHash/nativeGrep fake-binary suites. Their stand-in binaries are POSIX `sh` scripts that Windows cannot spawn (`spawn-failed`), so these were test-environment failures, not bridge defects.
+
+### Verification
+- First manual cross-platform CI run on 5.2.2 (Windows x64 + arm64, macOS, Linux x64 + arm64): HOME isolation, documentation registry, hooks and user-layer safety stages passed on all five hosts; the two failures above are fixed here.
+
 ## 5.2.2 - 2026-12-08
 
 ### Fixes

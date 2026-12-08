@@ -1,6 +1,6 @@
 {
   "name": "@ngockhoale/ukit",
-  "version": "5.2.2",
+  "version": "5.2.3",
   "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex and omp (Oh My Pi).",
   "license": "MIT",
   "type": "module",
@@ -81,6 +81,8 @@
     "!template_project/.ukit/**",
     "!template_project/instructions/overlays/repo.md",
     "!template_project/**/skill-router-state.json",
+    "!**/__pycache__/**",
+    "!**/*.pyc",
     "CHANGELOG.md",
     "template_project/.gitignore",
     "manifests/",

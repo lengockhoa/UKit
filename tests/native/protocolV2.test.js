@@ -65,7 +65,8 @@ d('protocol v2', () => {
   });
 });
 
-describe('bridge response validation (fake binaries)', () => {
+// Fake binaries are POSIX sh scripts (spawn cannot exec them on Windows); same convention as nativeHash/nativeGrep.
+describe.skipIf(process.platform === 'win32')('bridge response validation (fake binaries)', () => {
   const frame = (o) => `read line; printf '%s\\n' '${JSON.stringify(o)}'`;
   it('rejects requestId mismatch', async () => {
     const r = await runNativeOpV2('x', {}, { env: fakeBin(frame({ v: 2, type: 'result', requestId: 'other', candidateId: 'c', status: 'ok', ok: true })), candidateId: 'c', requestId: 'mine' });
