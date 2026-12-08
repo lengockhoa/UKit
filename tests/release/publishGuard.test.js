@@ -349,12 +349,12 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(outputOf(result)).toContain('exactly one final verdict');
   });
 
-  it('refuses a stale review that predates the verified run', () => {
+  it('accepts a review of the same candidate that finished before the verified run (review first, verify last)', () => {
     const root = fixture();
     const built = buildEvidence(root, { reviewedAt: new Date(Date.now() - 180_000).toISOString() });
     const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain('stale review');
+    expect(outputOf(result)).not.toMatch(/stale review|predates/);
+    expect(result.status).toBe(0);
   });
 
   it('refuses a future-dated review', () => {
@@ -614,14 +614,14 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(outputOf(result3)).toContain('carries no cwd');
   });
 
-  it('binds the native reviewer message timestamp to the verified run (stale, future and missing refuse)', () => {
+  it('native reviewer message timestamp: before the verify run is fine on the same candidate; future and missing refuse', () => {
     const root = fixture();
     const built = buildEvidence(root);
-    const staleText = `Independent final delta review — @ngockhoale/ukit ${VERSION}\ncandidate fingerprint: ${candidateFingerprint(root)}\nfinal delta verdict: APPROVED\n`;
-    citeReviewSession(built, { text: staleText, timestamp: new Date(Date.now() - 300_000).toISOString() }); // predates finishedAt (now-60s)
+    const earlyText = `Independent final delta review — @ngockhoale/ukit ${VERSION}\ncandidate fingerprint: ${candidateFingerprint(root)}\nfinal delta verdict: APPROVED\n`;
+    citeReviewSession(built, { text: earlyText, timestamp: new Date(Date.now() - 300_000).toISOString() }); // predates finishedAt (now-60s)
     const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain('stale native review');
+    expect(outputOf(result)).not.toMatch(/stale native review|predates/);
+    expect(result.status).toBe(0);
 
     const root2 = fixture();
     const built2 = buildEvidence(root2);
@@ -633,7 +633,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
 
     const root3 = fixture();
     const built3 = buildEvidence(root3);
-    citeReviewSession(built3, { text: staleText.replace(candidateFingerprint(root), candidateFingerprint(root3)), omit: ['timestamp'] });
+    citeReviewSession(built3, { text: earlyText.replace(candidateFingerprint(root), candidateFingerprint(root3)), omit: ['timestamp'] });
     const result3 = runGuard(root3, guardArgs(built3));
     expect(result3.status).toBe(1);
     expect(outputOf(result3)).toContain('carries no timestamp');

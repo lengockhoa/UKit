@@ -11,6 +11,7 @@ All notable changes to UKit are documented here.
 
 ### Release pipeline (repo-only)
 - Core suite lanes pull chunks from one shared queue (longest first, fail-first tier order kept, every file exactly once) instead of fixed batches, so no lane idles while another still has work.
+- The publish guard no longer requires the independent review to finish after `release:verify`: the review runs first and `release:verify` is the last test before publish. Both stay bound to the exact candidate fingerprint, so a review of different bytes still never passes.
 - A lane stops claiming new chunks after ~70% of the per-step deadline (the last lane never does), so a serial or load-throttled run cannot push one lane past the deadline; `release:verify` refuses PASS unless every chunk has a pass marker. The queue directory is only given to the core lanes. Phases are labelled `Core test suite (lane i/5)`.
 - The adaptive heavy-phase cap discounts its own running phases with a decaying estimate that mirrors the 1-minute load average, and held phases are re-checked every ~3 s instead of ~10 s. Tests: `tests/release/coreQueue.test.js`, `tests/release/releaseDagOwnLoad.test.js`.
 

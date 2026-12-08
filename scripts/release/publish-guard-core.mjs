@@ -228,7 +228,9 @@ export async function main() {
   }
   const reviewedAt = Date.parse(receipt.reviewedAt);
   if (!Number.isFinite(reviewedAt)) fail('receipt.reviewedAt is missing or not an ISO timestamp.');
-  if (reviewedAt < finishedAt) fail(`stale review: reviewedAt ${receipt.reviewedAt} predates the verified run's finishedAt (${run.finishedAt}) — re-review the current candidate.`);
+  // Order is free: review first, then release:verify as the last test before publish. Both are bound to the exact
+  // candidate fingerprint (checked above and in the transcript below), so an older review of different bytes can
+  // never pass; a review of the same bytes stays valid whether it finished before or after the verify run.
   if (reviewedAt > now + FUTURE_SKEW_MS) fail(`receipt.reviewedAt ${receipt.reviewedAt} is future-dated.`);
   const evidence = receipt.evidence ?? {};
   const transcriptRaw = typeof evidence.transcript === 'string' ? evidence.transcript : '';
@@ -289,7 +291,6 @@ export async function main() {
   }
   const nativeReviewedAt = Date.parse(inspectedReview.timestamp ?? '');
   if (!Number.isFinite(nativeReviewedAt)) fail('native reviewer message carries no timestamp — review recency cannot be bound.');
-  if (nativeReviewedAt < finishedAt) fail(`stale native review: reviewer message timestamp (${inspectedReview.timestamp}) predates the verified run's finishedAt (${run.finishedAt}) — re-review the current candidate.`);
   if (nativeReviewedAt > now + FUTURE_SKEW_MS) fail(`native reviewer message timestamp ${inspectedReview.timestamp} is future-dated.`);
 
   // All prerequisites hold. Decision record lives under .ukit/storage/ (fingerprint-excluded, no circularity).
