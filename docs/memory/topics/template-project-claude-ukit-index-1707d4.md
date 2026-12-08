@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=e4735afdfbbc29be565bf94f9699b34344bf60e7 files=72 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=673a097d9c058fa43633a4a2d752cc0a7e513048 files=72 -->
 
 Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 2026-12-08). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 

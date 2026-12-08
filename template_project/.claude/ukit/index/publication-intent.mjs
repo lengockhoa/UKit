@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:441b19531a4bc7aae1aee9c38414a7dc644e4f418f974d0fd8f496820cb3f765';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:13fb056418e4a76fb5fcc5d158afb69119cb2a9fd1871ab32b65dd65bc81a44d';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -567,7 +567,8 @@ const ownerStopWithTail = (first) => {
   return false;
 };
 const OWNER_CONTROL_TASK_WORD = /\b(?:fix|implement|add|update|edit|write|create|deploy|redeploy|publish|commit|refactor|rewrite|install|sua|sửa|them|thêm|chay|chạy|cap nhat|cập nhật)\b|[\w-]+\/[\w.-]+/;
-const OWNER_CONTROL_TASK_LEAD = /^(?:(?:ok(?:ay)?|vang|vâng|uh|ừ)[\s,]+)?(?:continue|carry on|go on|keep going|resume|proceed|tiep tuc|tiếp tục|lam tiep|làm tiếp)(?:[\s,]+(?:đi|di|nhé|nhe|nha|please|now))?[\s,]*$|^(?:(?:and\s+)?then|also|afterwards?|after that|next|now|sau do|sau đó|roi|rồi|va|và)(?![\p{L}\p{N}])|^(?:please\s+)?(?:fix|implement|add|update|edit|write|create|run|deploy|redeploy|publish|commit|push|refactor|rewrite|install|build|sua|sửa|them|thêm|chay|chạy|trien khai|triển khai|cap nhat|cập nhật)(?![\p{L}\p{N}])/u;
+const OWNER_CONTROL_RESUME_ONLY = /^(?:(?:ok(?:ay)?|vang|vâng|uh|ừ)[\s,]+)?(?:continue|carry on|go on|keep going|resume|proceed|tiep tuc|tiếp tục|lam tiep|làm tiếp)(?:[\s,]+(?:đi|di|nhé|nhe|nha|please|now))?[\s,]*$/u;
+const OWNER_CONTROL_TASK_LEAD = /^(?:(?:and\s+)?then|also|afterwards?|after that|next|now|sau do|sau đó|roi|rồi|va|và)(?![\p{L}\p{N}])|^(?:please\s+)?(?:fix|implement|add|update|edit|write|create|run|deploy|redeploy|publish|commit|push|refactor|rewrite|install|build|sua|sửa|them|thêm|chay|chạy|trien khai|triển khai|cap nhat|cập nhật)(?![\p{L}\p{N}])/u;
 // A STANDING POLICY states how the owner wants bugs handled in general ("luôn nhớ: có bug là phải fix ngay",
 // "always remember: any bug must be fixed immediately, at its root cause"). It names no defect, so it owes no
 // repro/root-cause contract. CLOSED GRAMMAR: the prompt is split into clauses and returns true ONLY if EVERY
@@ -710,8 +711,12 @@ export function classifyOwnerControl(promptText = '') {
   if (!first || first.length > 80) return { kind: null };
   if (OWNER_CONTROL_TASK_WORD.test(rest.join(' ').toLowerCase())) return { kind: null };
   if (!OWNER_STOP_EN.test(first) && !OWNER_STOP_VI.test(first) && !ownerStopWithTail(first)) return { kind: null };
-  const next = (sentences.slice(1).find((part) => part.trim()) || '').trim().toLowerCase();
+  const nextIndex = sentences.findIndex((part, i) => i > 0 && part.trim());
+  const next = nextIndex > 0 ? sentences[nextIndex].trim().toLowerCase() : '';
   if (OWNER_CONTROL_TASK_LEAD.test(next)) return { kind: null };
+  // A bare resume word is an order only as a statement: "stop. continue? no" stays STOP.
+  const nextEnd = nextIndex > 0 ? stripped.charAt(sentences.slice(0, nextIndex + 1).join('.').length) : '';
+  if (nextEnd !== '?' && OWNER_CONTROL_RESUME_ONLY.test(next)) return { kind: null };
   return { kind: 'stop' };
 }
 
