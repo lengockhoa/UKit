@@ -15,6 +15,7 @@ All notable changes to UKit are documented here.
 
 ### Tests
 - `tests/hooks/p0OmpAcceptance.test.js` raises the router hook deadline for its own run: on an overloaded host the 3 s hook watchdog could fire before the route was published and the test read the previous route. Routing semantics are unchanged; the production deadline stays 3 s.
+- The vitest config now gives spawned hooks a 20 s watchdog by default (`UKIT_HOOK_DEADLINE_MS`) for the same reason: `tests/index/laneParity.test.js` hit it under load in a release run. Deadline tests still set their own explicit values; the shipped hooks keep 3 s.
 
 ## 5.2.3 - 2026-12-08
 

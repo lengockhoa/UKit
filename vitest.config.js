@@ -35,6 +35,11 @@ export default defineConfig({
       // `ukit install` auto-installs the Codex plugin via the real `claude` CLI; keep every
       // install-driving test from spawning it (codexPlugin tests inject a fake spawn).
       UKIT_CODEX_PLUGIN: 'off',
+      // Hook wall-clock watchdog (production default 3000 ms) for spawned hooks in tests: on an
+      // overloaded host (full release run, load > cores) the router could be killed before it
+      // publishes its route and a routing test would read the previous route. Tests assert routing
+      // semantics, not latency; deadline tests pass their own explicit UKIT_HOOK_DEADLINE_MS.
+      UKIT_HOOK_DEADLINE_MS: '20000',
     },
     // P0 test isolation: every worker gets a throwaway HOME (tests/helpers/testHomeIsolation.mjs)
     // so installer/pipeline tests can never seed the developer's real ~/.ukit.
