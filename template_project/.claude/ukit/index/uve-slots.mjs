@@ -231,8 +231,12 @@ export async function acquireSlot({
       const head = pickNext(waiters, { maxBoosts, consecutiveBoosts: st.consecutiveBoosts || 0 });
       let blocked = null;
       if (!head || head.ticket !== ticket) { blocked = 'queue'; lastReason = 'waiting behind queue head'; }
+      // The memory term throttles concurrency: it applies only while another UKit lease runs. With no lease held,
+      // waiting cannot free memory UKit owns, so a small machine/container (available < estimate + reserve) would starve
+      // every job until timeout. Critical OS pressure still blocks (it is transient and reported by the OS).
       if (!blocked) {
-        const adm = memoryAdmits(memory(), memEstimateMb);
+        const mem = memory();
+        const adm = listSlots(dir).length > 0 || mem.pressure === 'critical' ? memoryAdmits(mem, memEstimateMb) : { ok: true };
         if (!adm.ok) { blocked = 'memory'; lastReason = adm.reason; }
       }
       if (!blocked) {

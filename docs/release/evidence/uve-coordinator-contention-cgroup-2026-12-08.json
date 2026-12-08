@@ -1,0 +1,254 @@
+{
+  "generatedAt": "2026-12-08T07:25:01.309Z",
+  "machine": {
+    "cpu": null,
+    "cores": 10,
+    "memGB": 12,
+    "os": "Linux 7.2.12-orbstack-00394-gbecdd6130068",
+    "node": "v22.23.5",
+    "platform": "linux/arm64",
+    "effectiveSlotCap": 1
+  },
+  "params": {
+    "reps": 3,
+    "ns": [
+      4
+    ],
+    "casesPerProject": 6000,
+    "workload": "vitest run (default workers, forks pool) over scripts/bench/uve-scale.mjs synthetic project",
+    "cap": "default maxSlots()"
+  },
+  "cells": [
+    {
+      "n": 4,
+      "coordinated": false,
+      "makespanMs": {
+        "median": 39898,
+        "min": 34927,
+        "max": 42288
+      },
+      "p50Ms": {
+        "median": 39734,
+        "min": 34613,
+        "max": 42186
+      },
+      "p95Ms": {
+        "median": 39898,
+        "min": 34927,
+        "max": 42288
+      },
+      "minAvailMb": {
+        "median": 1344,
+        "min": 147,
+        "max": 1350
+      },
+      "peakRssSumMb": {
+        "median": 2341,
+        "min": 2327,
+        "max": 2347
+      },
+      "failures": 0,
+      "timeouts": 0,
+      "worstPressure": [
+        "normal",
+        "normal",
+        "normal"
+      ]
+    },
+    {
+      "n": 4,
+      "coordinated": true,
+      "makespanMs": {
+        "median": 31517,
+        "min": 30546,
+        "max": 34052
+      },
+      "p50Ms": {
+        "median": 16073,
+        "min": 15393,
+        "max": 16957
+      },
+      "p95Ms": {
+        "median": 31517,
+        "min": 30546,
+        "max": 34052
+      },
+      "minAvailMb": {
+        "median": 2085,
+        "min": 2077,
+        "max": 2094
+      },
+      "peakRssSumMb": {
+        "median": 782,
+        "min": 777,
+        "max": 786
+      },
+      "failures": 0,
+      "timeouts": 0,
+      "worstPressure": [
+        "normal",
+        "normal",
+        "normal"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "n": 4,
+      "coordinated": false,
+      "makespanMs": 39898,
+      "perProjectMs": [
+        39647,
+        39734,
+        39898,
+        39791
+      ],
+      "p50Ms": 39734,
+      "p95Ms": 39898,
+      "minAvailMb": 147,
+      "startAvailMb": 1110,
+      "worstPressure": "normal",
+      "peakRssSumMb": 2341,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rep": 0
+    },
+    {
+      "n": 4,
+      "coordinated": true,
+      "makespanMs": 31517,
+      "perProjectMs": [
+        16073,
+        8253,
+        31517,
+        23807
+      ],
+      "p50Ms": 16073,
+      "p95Ms": 31517,
+      "minAvailMb": 2077,
+      "startAvailMb": 2410,
+      "worstPressure": "normal",
+      "peakRssSumMb": 786,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        8293,
+        2,
+        23890,
+        16070
+      ],
+      "rep": 0
+    },
+    {
+      "n": 4,
+      "coordinated": true,
+      "makespanMs": 30546,
+      "perProjectMs": [
+        22980,
+        15393,
+        30546,
+        7745
+      ],
+      "p50Ms": 15393,
+      "p95Ms": 30546,
+      "minAvailMb": 2094,
+      "startAvailMb": 2402,
+      "worstPressure": "normal",
+      "peakRssSumMb": 782,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        15390,
+        7803,
+        23043,
+        8
+      ],
+      "rep": 1
+    },
+    {
+      "n": 4,
+      "coordinated": false,
+      "makespanMs": 34927,
+      "perProjectMs": [
+        34026,
+        34613,
+        34746,
+        34927
+      ],
+      "p50Ms": 34613,
+      "p95Ms": 34927,
+      "minAvailMb": 1350,
+      "startAvailMb": 2396,
+      "worstPressure": "normal",
+      "peakRssSumMb": 2347,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rep": 1
+    },
+    {
+      "n": 4,
+      "coordinated": false,
+      "makespanMs": 42288,
+      "perProjectMs": [
+        42183,
+        42288,
+        42186,
+        42189
+      ],
+      "p50Ms": 42186,
+      "p95Ms": 42288,
+      "minAvailMb": 1344,
+      "startAvailMb": 2397,
+      "worstPressure": "normal",
+      "peakRssSumMb": 2327,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rep": 2
+    },
+    {
+      "n": 4,
+      "coordinated": true,
+      "makespanMs": 34052,
+      "perProjectMs": [
+        25540,
+        8719,
+        16957,
+        34052
+      ],
+      "p50Ms": 16957,
+      "p95Ms": 34052,
+      "minAvailMb": 2085,
+      "startAvailMb": 2401,
+      "worstPressure": "normal",
+      "peakRssSumMb": 777,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        16989,
+        8,
+        8718,
+        25587
+      ],
+      "rep": 2
+    }
+  ],
+  "limits": "macOS arm64 only, shared dev machine, wall-clock of a few reps; Linux cgroup / Windows unverified."
+}

@@ -1,0 +1,18 @@
+{
+  "run": 48008619444,
+  "url": "https://github.com/lengockhoa/UKit/actions/runs/48008619444",
+  "ref": "ci/v5.2.6",
+  "commit": "ea34057e",
+  "version": "5.2.6",
+  "verdict": "PASS",
+  "billedMinutesEquivalent": 30,
+  "jobs": [
+    { "runner": "ubuntu-latest", "nativeRan": "326 tests, 324 passed, 2 skipped/other" },
+    { "runner": "ubuntu-24.04-arm", "nativeRan": "326 tests, 324 passed, 2 skipped/other" },
+    { "runner": "macos-latest", "nativeRan": "326 tests, 324 passed, 2 skipped/other", "durationS": 68 },
+    { "runner": "windows-latest", "nativeRan": "326 tests, 304 passed, 22 skipped/other", "durationS": 240 },
+    { "runner": "windows-11-arm", "nativeRan": "326 tests, 304 passed, 22 skipped/other" }
+  ],
+  "windowsImpactOp": "Executed. .github/ci/assert-native-ran.mjs exits 1 unless every required title is present and passed; on both win32 jobs it exited 0 with the 3 impact-op titles in the required list (cold-state conservative/checkpoint proof, 8 concurrent writers, v2 requestId/candidateId/projectId echo). Win32 skips fell 54 -> 22 vs run 48000084688.",
+  "windowsRemainingSkips": "22 skipped/other on win32: JS-twin pid-reuse lock reclaim (no procStart reader on win32), nativeAdoptionParity twins, native grep/hash fallback-negotiation cases, sensitive-data-guard.sh mirror check (shell). Listed verbatim in the job log."
+}

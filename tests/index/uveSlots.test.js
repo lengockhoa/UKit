@@ -32,6 +32,20 @@ describe('uve-slots', () => {
     expect(maxSlots({ env: {}, cpus: 10, memory: () => { throw new Error('no vm_stat'); } })).toBeGreaterThanOrEqual(1);
   });
 
+  it('memory term never starves the only job (small container), but throttles a second one', async () => {
+    // 2.5 GB cgroup: available ~1.8 GB < default 2048 MB estimate + 512 MB reserve. Observed: every coordinated run waited to timeout.
+    const memory = () => ({ availableMb: 1800, source: 'cgroup-v2', pressure: 'normal' });
+    const a = await acquireSlot(opts({ cap: 2, memory, timeoutMs: 300 }));
+    expect(a.ok).toBe(true);
+    const b = await acquireSlot(opts({ cap: 2, memory, timeoutMs: 150 }));
+    expect(b).toMatchObject({ ok: false, busy: true });
+    expect(b.reason).toMatch(/available 1800 MB < needed/);
+    a.release();
+    const crit = await acquireSlot(opts({ memory: () => ({ availableMb: 99999, source: 'vm_stat', pressure: 'critical' }), timeoutMs: 100 }));
+    expect(crit).toMatchObject({ ok: false, busy: true });
+    expect(crit.reason).toMatch(/critical/);
+  });
+
   it('writes pid/startedAt/project/host/token', async () => {
     const a = await acquireSlot(opts({ project: 'p1' }));
     const info = JSON.parse(fs.readFileSync(a.file, 'utf8'));
