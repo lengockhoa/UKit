@@ -306,10 +306,11 @@ export function readLedger(root, dir = ledgerDir(root)) {
 const hasSnapshot = (rec) => rec.schema === SHADOW_SCHEMA && /^[0-9a-f]{40}$/.test(rec.snapshot?.head ?? '') && /^[0-9a-f]{40}$/.test(rec.snapshot?.tree ?? '') && rec.snapshot?.clean === true;
 const countedFor = (entries, rules) => entries.filter((e) => hasSnapshot(e.rec) && e.rec.rulesHash === rules);
 
-/** Pure criteria check over ledger entries. Returns { open, reasons[], stats }. */
-export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, criteria = GATE_CRITERIA } = {}) {
+const platformOf = (rec) => (typeof rec.platform === 'string' && rec.platform ? rec.platform : 'unknown');
+
+/** Criteria for ONE platform group of counted entries. `live` = the live native probe applies (current platform only). */
+function checkGroup(mine, { nativeOk, live, criteria }) {
   const reasons = [];
-  const mine = countedFor(entries, rules);
   const results = mine.flatMap((e) => (e.rec.results ?? []).map((r) => ({ ...r, evidence: e.id })));
   const ok = results.filter((r) => !r.error);
   const misses = ok.reduce((a, r) => a + (r.falseNegatives?.length ?? 0), 0);
@@ -327,9 +328,31 @@ export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, 
     // authority label does not matter; every comparison that actually narrowed the selection must be native-impact.
     const forcedFull = (r) => Array.isArray(r.forcedAll) && r.forcedAll.length > 0 && r.selected === r.universe;
     if (!ok.length || ok.some((r) => !forcedFull(r) && r.authority !== 'native-impact')) reasons.push('a comparison was not planned under native impact authority');
-    if (!nativeOk) reasons.push('native impact authority unavailable now (protocol v2 impact op)');
+    if (live && !nativeOk) reasons.push('native impact authority unavailable now (protocol v2 impact op)');
   }
-  return { open: reasons.length === 0, reasons, stats, evidence: mine.map((e) => e.id), snapshots: [...new Set(mine.map((e) => `${e.rec.snapshot.head}:${e.rec.snapshot.tree}`))] };
+  return { open: reasons.length === 0, reasons, stats, evidence: mine.map((e) => e.id), snapshots: [...new Set(mine.map((e) => `${e.rec.snapshot.head}:${e.rec.snapshot.tree}`))], misses };
+}
+
+/**
+ * Pure criteria check over ledger entries, evaluated per platform (rec.platform = prebuildKey() of the shadow run).
+ * Entries without a platform are grouped as 'unknown' and never open anything. A confirmed miss on ANY platform closes all.
+ * Returns the current platform's { open, reasons, stats, evidence, snapshots } plus `platforms` { key: { open, reasons, stats, evidenceIds } }.
+ */
+export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, criteria = GATE_CRITERIA, platform = prebuildKey() } = {}) {
+  const mine = countedFor(entries, rules);
+  const groups = new Map([[platform, []]]);
+  for (const e of mine) { const k = platformOf(e.rec); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const checked = new Map([...groups].map(([k, g]) => [k, checkGroup(g, { nativeOk, live: k === platform, criteria })]));
+  const totalMisses = [...checked.values()].reduce((a, c) => a + c.misses, 0);
+  const platforms = {};
+  for (const [k, c] of checked) {
+    const reasons = [...c.reasons];
+    if (k === 'unknown') reasons.unshift('evidence without a platform cannot open any platform (rerun uve-shadow)');
+    if (totalMisses > c.misses) reasons.unshift(`${totalMisses - c.misses} confirmed miss(es) on other platform(s) close the gate everywhere`);
+    platforms[k] = { open: reasons.length === 0, reasons, stats: c.stats, evidenceIds: c.evidence, snapshotIds: c.snapshots };
+  }
+  const cur = platforms[platform]; const c = checked.get(platform);
+  return { open: cur.open, reasons: cur.reasons, stats: cur.stats, evidence: c.evidence, snapshots: c.snapshots, platform, platforms, totalMisses };
 }
 
 /** Prebuild key as in prebuilds/manifest.json (src/native/prebuilds.js NATIVE_TARGETS): linux keys carry the libc. */
@@ -380,8 +403,8 @@ export async function evaluateGate(root, { nativeProbe = () => probeNativeImpact
   const check = checkCriteria(entries, { nativeOk: await nativeProbe() });
   const s = check.stats;
   const rec = writeGate(root, {
-    seeded: check.open ? s.comparisons : 0, missed: s.misses,
-    extra: { open: check.open, criteria: GATE_CRITERIA, stats: s, reasons: check.reasons, evidenceIds: check.evidence, snapshotIds: check.snapshots, producingVersion: producingVersion(root), evaluatedAt: now.toISOString() },
+    seeded: check.open ? s.comparisons : 0, missed: check.totalMisses,
+    extra: { open: check.open, platform: check.platform, platforms: check.platforms, criteria: GATE_CRITERIA, stats: s, reasons: check.reasons, evidenceIds: check.evidence, snapshotIds: check.snapshots, producingVersion: producingVersion(root), evaluatedAt: now.toISOString() },
   }, file);
   return { open: check.open, reasons: check.reasons, stats: s, file, record: rec };
 }
@@ -390,16 +413,20 @@ export function readGate(root, file = gatePath(root), dir = ledgerDir(root)) {
   const rec = readJson(file);
   if (!rec) return { open: false, reason: 'no gate file (run: test-batches.mjs uve gate --evaluate)' };
   if (rec.kind !== 'uve-gate' || rec.schema !== UVE_SCHEMA || rec.integrity !== integrityOf(rec)) return { open: false, reason: 'gate file invalid (schema/integrity)' };
-  if (rec.open !== true || !(rec.seeded >= GATE_CRITERIA.minComparisons) || !Array.isArray(rec.evidenceIds) || !rec.evidenceIds.length || !Array.isArray(rec.snapshotIds) || !rec.snapshotIds.length) return { open: false, reason: `gate closed: ${(rec.reasons ?? ['not produced by gate --evaluate'])[0]}` };
+  const key = prebuildKey();
+  if (!rec.platforms || typeof rec.platforms !== 'object') return { open: false, reason: 'gate record has no platform evidence (re-evaluate)' };
+  const plat = rec.platforms[key];
+  if (plat?.open !== true) return { open: false, reason: `gate closed for platform ${key}: ${plat?.reasons?.[0] ?? 'no shadow evidence for this platform'}` };
+  if (rec.open !== true || !(rec.seeded >= GATE_CRITERIA.minComparisons) || !Array.isArray(plat.evidenceIds) || !plat.evidenceIds.length || !Array.isArray(rec.snapshotIds) || !rec.snapshotIds.length) return { open: false, reason: `gate closed for platform ${key}: ${(rec.reasons ?? ['not produced by gate --evaluate'])[0]}` };
   if (rec.missed !== 0) return { open: false, reason: `gate recorded ${rec.missed} missed seeded fault(s)` };
   if (rec.rulesHash !== rulesHash()) return { open: false, reason: 'gate was recorded against different selection rules (rerun uve-shadow and gate --evaluate)' };
   // Re-read the ledger: a missing/changed evidence file or ANY later confirmed miss closes the gate without re-evaluation.
   const entries = readLedger(root, dir);
   const have = new Set(entries.map((e) => e.id));
-  if (rec.evidenceIds.some((id) => !have.has(id))) return { open: false, reason: 'gate evidence missing or modified (re-evaluate)' };
+  if (plat.evidenceIds.some((id) => !have.has(id))) return { open: false, reason: 'gate evidence missing or modified (re-evaluate)' };
   const misses = countedFor(entries, rec.rulesHash).reduce((a, e) => a + (e.rec.results ?? []).reduce((b, r) => b + (r.falseNegatives?.length ?? 0), 0), 0);
   if (misses > 0) return { open: false, reason: `gate closed: ${misses} confirmed miss(es) in the shadow ledger` };
-  return { open: true, reason: `gate open: ${rec.seeded} shadow comparisons, 0 confirmed misses`, seeded: rec.seeded };
+  return { open: true, reason: `gate open (${key}): ${rec.seeded} shadow comparisons, 0 confirmed misses`, seeded: rec.seeded };
 }
 
 /** Release verification must always run the full suite: the gate is never honoured for purpose 'release'. */

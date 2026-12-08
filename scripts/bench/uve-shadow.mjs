@@ -156,7 +156,7 @@ const detectedOnes = ok.filter((r) => r.detected);
 const totalFailing = detectedOnes.reduce((a, r) => a + r.failingTests.length, 0);
 const totalFN = ok.reduce((a, r) => a + r.falseNegatives.length, 0);
 const out = {
-  schema: 2, kind: 'uve-shadow', date: new Date().toISOString(), head: sh('git', ['rev-parse', 'HEAD']).stdout.trim(), snapshot, rulesHash: uve.rulesHash(), producingVersion: JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).version, suiteDirs: DIRS, universe: universe.length, baselineFailing: base.failed,
+  schema: 2, kind: 'uve-shadow', date: new Date().toISOString(), head: sh('git', ['rev-parse', 'HEAD']).stdout.trim(), snapshot, rulesHash: uve.rulesHash(), platform: uve.prebuildKey(), producingVersion: JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).version, suiteDirs: DIRS, universe: universe.length, baselineFailing: base.failed,
   accountingEqualAll: ok.every((r) => r.accountingEqual), mutations: ok.length, mutationsDetectedByTests: detectedOnes.length, failingTestFilesTotal: totalFailing, falseNegatives: totalFN, unconfirmedOutsideTotal: ok.reduce((a, r) => a + (r.unconfirmedOutside?.length ?? 0), 0),
   recall: totalFailing ? +((totalFailing - totalFN) / totalFailing).toFixed(4) : null,
   meanSelectionRatio: ok.length ? +(ok.reduce((a, r) => a + r.selectionRatio, 0) / ok.length).toFixed(4) : null,
