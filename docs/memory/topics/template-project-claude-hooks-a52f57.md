@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/hooks
-<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=02e937af1fe80b6f7c22a3007d735faeff38b516 files=40 -->
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=5fa72e96e04d33bf51c20baea78b5b0029a2074b files=40 -->
 
-Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12-07). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12-08). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/hooks/edit-hint.mjs`: edit-hint.mjs — PostToolUse Edit|Write chain step (advisory, always code 0). After a successful edit of file X, hands the MODEL the edit-graph hint once per file per task (mirror to fix, ...
@@ -39,7 +39,7 @@ Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12
 - `template_project/.claude/hooks/security-batch-guard.mjs` used by `tests/hooks/round11SolFixes.test.js`, `tests/security/batch-guard-hook.test.js`
 
 ## Mirrors and tests
-- tests (84): `tests/cli/hookChainDoctor.test.js`, `tests/consistency/sessionBootEmitParity.test.js`, `tests/contract/v4StopReplacement.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/docs/memoryInventory.test.js`, `tests/e2e/journeys/journeysAtoD.test.js`, `tests/handoff/cycle21/runCursorTerminalPhase.test.mjs`, ...
+- tests (82): `tests/cli/hookChainDoctor.test.js`, `tests/contract/v4StopReplacement.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/core/observability/c91Observability.test.js`, `tests/core/observability/outcomes.test.js`, `tests/core/observability/sessionBoot.test.js`, `tests/docs/memoryInventory.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:21] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs + template_project/.claude/hooks/edit-hint.mjs attach notes by the paths a note names; bench scripts/bench/edit-hint-history.mjs. Detail: docs/me...

@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=deda73938d73c4d31c8b2a6ab5315f8da09111f2 files=83 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=3c3b196ba388640792dcc37d692a392a636176fa files=84 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (83 files, built 2026-12-07). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (84 files, built 2026-12-08). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/mission/store.mjs`: Mission store (WP1). Contract, for other workers: Root: <projectRoot>/.ukit/storage/mission/ ; per mission: <mid>/{journal*.jsonl,events*.jsonl, graph.json,meta.json,pending.jsonl,claims/...
@@ -24,7 +24,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (83 files, built 
 - `template_project/.claude/ukit/runtime/observability-emit.mjs` exports buildOutcomeObservedRecord, deriveEnforcement, emitOutcomeObserved, emitSessionBoot, loadEmitConfig, outcomePlaybook; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/memory-validity.mjs` exports STALE_MARKER, anchorKey, captureAnchors, extractAnchors, isFilePath, loadAnchors; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/classify.mjs` exports advisoryClause, classifyKind, classifyPrompt, extractRequirements, foldIntent, foldText; imported by 5+ file(s)
-- ... 69 more file(s) under `template_project/.claude/ukit/runtime`.
+- ... 70 more file(s) under `template_project/.claude/ukit/runtime`.
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/ukit/runtime/execution-ledger.mjs` used by `scripts/dev/benchmark-verification-currency.mjs`, `src/core/techIntel/lifecycle.js`, `src/core/techIntel/run.js` (+2)
@@ -42,7 +42,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (83 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (221): `tests/audit/decisionPlane.test.js`, `tests/audit/diagnosticsRender.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/cli/codeCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, ...
+- tests (227): `tests/audit/decisionPlane.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/cli/codeCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, `tests/cli/mission.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
@@ -51,7 +51,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (83 files, built 
 - [docs/MEMORY.md:23] [2026-10-25] Async-lock cancellation after owner stamping returns inside the release try/finally (template_project/.claude/ukit/runtime/async-lock.mjs). Detail: docs/memory/runtime-hooks.md.
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 83 file(s) under `template_project/.claude/ukit/runtime`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 84 file(s) under `template_project/.claude/ukit/runtime`
 - notes: docs/MEMORY.md:17, docs/MEMORY.md:20, docs/MEMORY.md:22, docs/MEMORY.md:23
 
 ## Agent notes (fill in; kept across rebuilds)
