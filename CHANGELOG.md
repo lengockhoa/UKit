@@ -6,6 +6,7 @@ All notable changes to UKit are documented here.
 
 ### Owner STOP with a reinforcing tail (all engines)
 - `classifyOwnerControl` now recognises a leading stop phrase followed only by reinforcing tokens ("dừng lại, không làm gì nữa", "dừng hết lại", "thôi dừng lại, chờ tôi", "stop, do nothing more", "stop now and wait"). A tail carrying any other word (a new task, a target) stays a normal prompt. Tests: `tests/mission/ownerStopTail.test.js`.
+- The follow-up-task check after a stop sentence ("Sau đó …", "Và …") used an ASCII `\b`, which never matches after an accented letter, so "dừng lại. Sau đó chạy test" was read as STOP. It now uses a Unicode letter boundary.
 
 ### Mission requirements
 - omp `@file` attachment wrapper lines (`<file name=...>`, `</file>`) are no longer journaled as requirements; the file content is kept.
