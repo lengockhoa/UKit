@@ -275,10 +275,12 @@ export function resolveEditTarget(projectRoot, filePath, { allowedWorktree = nul
     const real = path.isAbsolute(String(filePath).trim()) ? realpathNearest(absolute) : null;
     if (real) {
       for (const worktree of listedLinkedWorktrees(root)) {
-        if (allowedWorktree && worktree !== allowedWorktree) continue;
         const inside = path.relative(worktree, real);
         if (!inside || inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) continue;
         if (inside.split(path.sep)[0] === '.git') break;
+        // V5-15: inside a listed linked worktree other than the bound one → tag it so callers deny;
+        // paths outside every worktree keep the plain escape error (advisory).
+        if (allowedWorktree && worktree !== allowedWorktree) { error.siblingWorktree = worktree; break; }
         return {
           absolute: real,
           relative: normalizeRelativePath(inside),

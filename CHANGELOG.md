@@ -5,7 +5,7 @@ All notable changes to UKit are documented here.
 ## 5.2.2 - 2026-12-08
 
 ### Fixes
-- Worktree scope (V5-15): when a task is bound to one worktree, an Edit/Write into a sibling worktree is now denied by the installed hook chain (exit 2 with a deny reason). Before, the refusal was swallowed as an advisory backup error and the write went through. The direct `pre-edit-backup` CLI keeps exit 1.
+- Worktree scope (V5-15): when a task is bound to one worktree, an Edit/Write into a sibling worktree is now denied by the installed hook chain (exit 2 with a deny reason). Before, the refusal was swallowed as an advisory backup error and the write went through. The direct `pre-edit-backup` CLI keeps exit 1. The deny applies only to targets inside a sibling linked worktree of the same repository; paths outside every worktree (e.g. `~/.claude/plans`) keep the advisory backup error (`tests/hooks/safePatchWorktreeDeny.test.js`).
 - `review-verdict.mjs` (shipped): `truncate` no longer splits a UTF-16 surrogate pair (guard ported from the removed src copy).
 
 ### Lean code (requirement 798)

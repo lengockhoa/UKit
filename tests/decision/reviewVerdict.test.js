@@ -101,6 +101,18 @@ describe('buildReviewVerdictBatch', () => {
     expect(findings[0].claim.endsWith('…')).toBe(true);
   });
 
+  it('never leaves a lone surrogate when the cut lands inside an emoji pair', () => {
+    for (let pad = MAX_CLAIM_LENGTH - 4; pad <= MAX_CLAIM_LENGTH; pad += 1) {
+      const { findings } = buildReviewVerdictBatch({
+        findings: [{ id: 'F1', severity: 'minor', file: 'a.js', line: 1, claim: 'x'.repeat(pad) + '😀'.repeat(40) }],
+      });
+      const body = findings[0].claim.slice(0, -1);
+      expect(findings[0].claim.endsWith('…')).toBe(true);
+      expect(/[\ud800-\udbff]$/.test(body)).toBe(false);
+      expect(/^[\udc00-\udfff]/.test(body)).toBe(false);
+    }
+  });
+
   it('is byte-deterministic — same findings produce the same batchId and packet', () => {
     const a = buildReviewVerdictBatch({ findings: FINDINGS });
     const b = buildReviewVerdictBatch({ findings: FINDINGS });

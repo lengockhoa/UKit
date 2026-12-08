@@ -25,7 +25,7 @@ else if (mode === 'wrong-candidate') { w({ ...ids, candidateId: 'other', type: '
 else if (mode === 'crash') { w({ ...ids, type: 'chunk', seq: 0, results: res }); process.kill(process.pid, 'SIGKILL'); }
 else if (mode === 'exit-no-final') { w({ ...ids, type: 'chunk', seq: 0, results: res }); }
 else if (mode === 'half-frame') { fs.appendFileSync(ctl, '{"protocol":1,"type":"final","status":"ok"'); }
-else if (mode === 'hang') { const pp = process.ppid; setInterval(() => { if (process.ppid !== pp) process.exit(0); try { process.kill(pp, 0); } catch { process.exit(0); } }, 500); }
+else if (mode === 'hang') { const sp = process.ppid; const pp = Number(process.env.UKIT_WATCH_PID) || sp; const tick = () => { if (process.ppid !== sp) process.exit(0); try { process.kill(pp, 0); } catch { process.exit(0); } setTimeout(tick, 500); }; tick(); }
 else if (mode === 'imitate') { console.log(JSON.stringify({ ...ids, type: 'final', status: 'ok', chunks: 0 })); console.error(JSON.stringify({ ...ids, type: 'final', status: 'ok', chunks: 0 })); }
 else if (mode === 'ok-then-exit1') { w({ ...ids, type: 'chunk', seq: 0, results: res }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX }); process.exit(1); }
 else if (mode === 'ok-with-failing') { w({ ...ids, type: 'chunk', seq: 0, results: [{ id: 'a', outcome: 'failed' }] }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX }); }
@@ -44,7 +44,7 @@ afterAll(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 const req = (o = {}) => P.makeRequest({ adapter: 'vitest', tests: ['x.test.js'], timeoutMs: 15000, ...o });
 const go = (mode, o = {}, opts = {}) => {
   const r = req(o);
-  r.env = { ...r.env, MODE: mode, REQ: r.requestId, ATT: r.attemptId, ACT: r.actionId, SNAP: r.snapshotId, CAND: r.candidateId, TESTS: r.tests.join(',') };
+  r.env = { ...r.env, UKIT_WATCH_PID: String(process.pid), MODE: mode, REQ: r.requestId, ATT: r.attemptId, ACT: r.actionId, SNAP: r.snapshotId, CAND: r.candidateId, TESTS: r.tests.join(',') };
   return P.executeRequest(r, { ctx: { root: tmp }, worker: { cmd: process.execPath, args: [workerFile] }, dir: fs.mkdtempSync(path.join(tmp, 'w-')), ...opts }).then((res) => ({ res, r }));
 };
 

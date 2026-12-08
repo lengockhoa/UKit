@@ -1,7 +1,7 @@
-// review-policy.mjs — parity-locked mirror of src/index/reviewPolicy.js
-// (BL-015 / SPEC FR-003 / ARCH §Review Decision Policy). Mirrors never import
-// src/; tests/consistency/reviewPolicyParity.test.js locks the export surface
-// and asserts identical verdicts on shared fixtures. Keep logic identical.
+// review-policy.mjs — review decision policy evaluator (BL-015 / SPEC FR-003 /
+// ARCH §Review Decision Policy). Sole copy since 5.2.2 (the src/index twin was
+// removed as tests-only); tests/consistency/reviewPolicyParity.test.js pins the
+// export surface.
 //
 // The evaluator answers "is one more verification round needed?" at checkpoints
 // — playbook step boundaries and explicit verification/release operations —
@@ -49,8 +49,7 @@
 // receipt carrying action + namedCheck + signalsHit + round so decision↔outcome
 // joins can measure unnecessary-review and escaped-defect rates.
 //
-// Parity: tests/consistency/reviewPolicyParity.test.js locks this module and
-// the installed mirror to identical exports and identical verdicts.
+// Export surface: tests/consistency/reviewPolicyParity.test.js.
 
 import { resolveCrossCheckDepth } from './cross-check-matrix.mjs';
 
