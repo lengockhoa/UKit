@@ -24,7 +24,8 @@ describe('provisioned test Python venv', () => {
   it('runs the venv interpreter and imports the full closure under the isolated HOME', () => {
     const site = cachedTestPythonSite();
     expect(site.python).toBe(venvPython(site.venvDir));
-    expect(site.venvDir.startsWith(os.tmpdir() + path.sep)).toBe(true);
+    // The venv lives in the real tmpdir (not the per-run tmpdir vitest globalSetup redirects to and deletes).
+    expect(site.venvDir.startsWith((process.env.UKIT_REAL_TMPDIR || os.tmpdir()) + path.sep)).toBe(true);
     expect(site.marker.requirements).toBe(requirementsDigest());
 
     return execFileAsync(site.python, ['-I', '-c', `${IMPORT_PROBE}; import sys; print(sys.prefix)`], {

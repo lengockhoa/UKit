@@ -22,9 +22,14 @@ export default function setup() {
   // child process starts: every mkdtemp a test (or a process it spawns) makes under os.tmpdir() is then
   // removed with the root, even when the test has no teardown or fails before reaching it. Hundreds of
   // fixtures used to leak into the real tmpdir (226k entries: `ls` took 33 s and hook deadlines were missed).
+  // Persistent caches that must outlive the run (the provisioned test Python venv) resolve from the real
+  // tmpdir, recorded here before the redirect (UKIT_REAL_TMPDIR, read by venvDirFor in tests/helpers/testPythonSite.mjs).
+  const ownsRealTmp = !process.env.UKIT_REAL_TMPDIR;
+  if (ownsRealTmp) process.env.UKIT_REAL_TMPDIR = os.tmpdir();
   for (const key of ['TMPDIR', 'TMP', 'TEMP']) process.env[key] = tmp;
   return () => {
     delete process.env[TEST_HOME_ROOT_ENV];
+    if (ownsRealTmp) delete process.env.UKIT_REAL_TMPDIR;
     for (const [key, value] of Object.entries(originalTmp)) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }

@@ -80,7 +80,7 @@ function main() {
   // The handoff lane runs under node:test (no vitest globalSetup), so redirect os.tmpdir() for every child
   // into a run-scoped dir removed below; fixtures the tests leave behind no longer accumulate in the real tmpdir.
   const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'ukit-handoff-tmp-'));
-  childEnv = { ...process.env, ...buildIsolatedEnv(homeRoot), TMPDIR: tmpRoot, TMP: tmpRoot, TEMP: tmpRoot };
+  childEnv = { ...process.env, ...buildIsolatedEnv(homeRoot), TMPDIR: tmpRoot, TMP: tmpRoot, TEMP: tmpRoot, UKIT_REAL_TMPDIR: process.env.UKIT_REAL_TMPDIR || os.tmpdir() };
   let exitCode = 1;
   try {
     cpSync(sourceRoot, copyRoot, { recursive: true, filter: shouldCopy, verbatimSymlinks: true });

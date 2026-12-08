@@ -14,6 +14,15 @@ describe('test tmpdir redirect', () => {
     expect(tmp).toBe(root);
   });
 
+  it('the persistent test venv resolves outside the per-run root (it must survive the run)', async () => {
+    const { venvDirFor } = await import('../helpers/testPythonSite.mjs');
+    const real = process.env.UKIT_REAL_TMPDIR;
+    expect(real).toBeTruthy();
+    const dir = venvDirFor({ abi: 'py39-test' }, { env: { UKIT_REAL_TMPDIR: real } });
+    expect(path.dirname(dir)).toBe(real);
+    expect(dir.startsWith(path.dirname(process.env[TEST_HOME_ROOT_ENV]))).toBe(false);
+  });
+
   it('child processes inherit the redirected tmpdir', () => {
     const r = spawnSync(process.execPath, ['-e', 'process.stdout.write(require("node:os").tmpdir())'], { encoding: 'utf8' });
     expect(fs.realpathSync(r.stdout)).toBe(fs.realpathSync(os.tmpdir()));

@@ -16,6 +16,7 @@ All notable changes to UKit are documented here.
 ### Tests and release
 - Test runs keep their temp files in a run-scoped `ukit-test-run-*` dir (TMPDIR/TMP/TEMP redirected in globalSetup) and remove it at the end; the isolated handoff lane does the same.
 - `release:verify` runs a temp-dir preflight: when TMPDIR holds over 20,000 entries it prunes UKit fixtures older than 2 h (120 s budget; release runs, test venvs and Claude dirs protected) and warns about orphaned processes. Opt out with `UKIT_VERIFY_NO_TMP_PREFLIGHT=1`.
+- The provisioned test Python venv is a persistent cache and still resolves from the real tmpdir (`UKIT_REAL_TMPDIR`, recorded by globalSetup before the redirect).
 
 ## 5.2.0 - 2026-12-08
 
