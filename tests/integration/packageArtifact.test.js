@@ -858,6 +858,11 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // filename-scoped pattern excludes generated state without removing its
     // neighbouring runtime files.
     '!template_project/**/skill-router-state.json',
+    // 5.2.3: CPython bytecode generated when the Python gate tests import shipped skill scripts
+    // (CI runs them before test:artifact). Always generated, never authored; the .py sources still
+    // ship (tests/integration/packPycacheExclusion.test.js).
+    '!**/__pycache__/**',
+    '!**/*.pyc',
     // MB-1 (user-approved): C100 dev-only audit extractors, not runtime
     '!scripts/audit/c100/attribution-gap.mjs',
     '!scripts/audit/c100/implementer-attribution.mjs',
