@@ -10,7 +10,7 @@ import { computeImpact, gcImpactCache } from '../../template_project/.claude/uki
 import { runNativeOpV2, resetNativeBackendCache } from '../../template_project/.claude/ukit/index/lib/native.mjs';
 import { resolveHostBinary } from './helpers/hostBinary.js';
 
-const bin = process.platform === 'win32' ? null : resolveHostBinary();
+const bin = resolveHostBinary();
 const tmps = [];
 const mk = () => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-impact-'))); tmps.push(d); return d; };
 const w = (root, rel, body) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), body); };

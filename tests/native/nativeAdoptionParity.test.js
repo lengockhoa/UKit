@@ -9,8 +9,8 @@ import { resetNativeBackendCache } from '../../template_project/.claude/ukit/ind
 import { resolveHostBinary } from './helpers/hostBinary.js';
 
 const repo = path.resolve(import.meta.dirname, '..', '..');
-// The adoption wrapper below is a /bin/sh script, so this suite stays POSIX-only.
-const realBin = process.platform === 'win32' ? null : resolveHostBinary();
+// The op-logging wrapper below is a /bin/sh script: only the two tests that use it skip on win32.
+const realBin = resolveHostBinary();
 
 const twins = {
   src: () => import('../../src/index/buildIndex.js'),
@@ -72,7 +72,7 @@ const allHashes = (snap) => (snap['files.json']?.items ?? []).map((i) => [i.file
 describe.skipIf(!realBin)('native adoption parity (JS reference vs forced-native)', () => {
   for (const [twin, load] of Object.entries(twins)) {
     describe(`twin: ${twin}`, () => {
-      it('full build: artifacts identical and native op was used', async () => {
+      it.skipIf(process.platform === 'win32')('full build: artifacts identical and native op was used', async () => {
         const { buildCodeIndex } = await load();
         const jsRoot = mk(); const natRoot = mk(); const spy = loggingBin(mk());
         seed(jsRoot); seed(natRoot);
@@ -85,7 +85,7 @@ describe.skipIf(!realBin)('native adoption parity (JS reference vs forced-native
         expect(nat).toEqual(js);
       });
 
-      it('incremental refresh (modify + add + delete + style change) is identical', async () => {
+      it.skipIf(process.platform === 'win32')('incremental refresh (modify + add + delete + style change) is identical', async () => {
         const { buildCodeIndex } = await load();
         const roots = { js: mk(), native: mk() };
         const spy = loggingBin(mk());

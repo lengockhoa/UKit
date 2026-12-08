@@ -9,7 +9,7 @@ import { computeImpact } from '../../template_project/.claude/ukit/index/lib/imp
 import { resolveHostBinary } from './helpers/hostBinary.js';
 import { checkState, evidenceHonest } from '../../scripts/bench/uve-recovery.mjs';
 
-const bin = process.platform === 'win32' ? null : resolveHostBinary();
+const bin = resolveHostBinary();
 const tmps = [];
 afterEach(() => { while (tmps.length) fs.rmSync(tmps.pop(), { recursive: true, force: true }); });
 const setup = () => {

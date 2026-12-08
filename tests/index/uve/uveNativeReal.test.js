@@ -4,7 +4,7 @@ import { resetNativeBackendCache } from '../../../template_project/.claude/ukit/
 import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 import { makeProject, universeOf, BASIC } from '../../helpers/uveFixture.mjs';
 
-const bin = process.platform === 'win32' ? null : resolveHostBinary();
+const bin = resolveHostBinary();
 // Native only proves tests it knows from the tests-map; a test outside the map can never be proven unaffected.
 const idx = (p) => ({ ...p.index(), testsMap: universeOf(p.root).map((t) => ({ sourceFile: t, tests: [t] })) });
 const projects = [];

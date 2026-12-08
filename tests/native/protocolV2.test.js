@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { runNativeOpV2, runNativeOp, negotiateNativeProtocol, resetNativeBackendCache } from '../../template_project/.claude/ukit/index/lib/native.mjs';
 import { resolveHostBinary } from './helpers/hostBinary.js';
 
-const bin = process.platform === 'win32' ? null : resolveHostBinary();
+const bin = resolveHostBinary();
 const d = bin ? describe : describe.skip;
 const env = { UKIT_NATIVE_BIN: bin, UKIT_NATIVE: '' };
 const tmps = [];
@@ -52,14 +52,15 @@ d('protocol v2', () => {
   it('bridge needs a candidateId', async () => {
     expect((await runNativeOpV2('hash', {}, { env })).reason).toBe('bad-request');
   });
-  it('abort => cancelled and the process is gone', async () => {
+  // fakeBin is a /bin/sh script; Windows spawn cannot exec it.
+  it.skipIf(process.platform === 'win32')('abort => cancelled and the process is gone', async () => {
     const ac = new AbortController();
     const e = fakeBin('cat >/dev/null & sleep 30');
     const p = runNativeOpV2('hash', {}, { env: e, candidateId: 'c', signal: ac.signal, graceMs: 50 });
     setTimeout(() => ac.abort(), 100);
     const r = await p; expect(r.status).toBe('cancelled');
   });
-  it('timeout status is distinct', async () => {
+  it.skipIf(process.platform === 'win32')('timeout status is distinct', async () => {
     const r = await runNativeOpV2('hash', {}, { env: fakeBin('sleep 30'), candidateId: 'c', timeoutMs: 100 });
     expect(r.status).toBe('timeout');
   });

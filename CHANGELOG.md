@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.6 - 2026-12-08
+
+### Native kernel tests run on Windows
+- The UVE `impact` / protocol-v2 native suites (impact parity, checkpoint, recovery, scoped uncertainty, adoption parity, protocol v2, real-op bridge) no longer skip on win32: they run the shipped win32 prebuild. Only cases that drive fake `/bin/sh` binaries keep a narrow win32 skip with its reason.
+- Cross-platform CI now runs `tests/index/uve/uveNativeReal.test.js` and requires three impact/protocol-v2 tests to pass on every runner OS, so a future win32 skip fails CI.
+
 ## 5.2.5 - 2026-12-08
 
 ### Release playbook (shipped)
