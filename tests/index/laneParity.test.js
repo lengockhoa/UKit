@@ -92,7 +92,9 @@ describe('execution-lane parity', () => {
         try {
           const child = execFile(path.join(root, '.claude', 'hooks', 'skill-router.sh'), [], {
             cwd: root,
-            env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+            // Parity asserts routing semantics, not latency: under release-run load the 3 s production
+            // watchdog could kill the router before it publishes its route (ENOENT on the state file).
+            env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '20000' },
             encoding: 'utf8',
           }, () => {});
           const done = new Promise((resolve, reject) => { child.on('error', reject); child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`hook exit ${code} for ${e.id}`)))); });
