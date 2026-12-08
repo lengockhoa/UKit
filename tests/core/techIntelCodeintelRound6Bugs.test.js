@@ -7,7 +7,6 @@ import { execFileSync } from 'node:child_process';
 import { INDEX_SCHEMA_VERSION } from '../../src/index/paths.js';
 import { impactSet } from '../../src/core/codeintel/impact.js';
 import { mineCoChanges } from '../../src/core/codeintel/cochange.js';
-import { scanManifest } from '../../src/core/codeintel/manifest.js';
 import { runDiagnostics } from '../../src/core/codeintel/diagnostics.js';
 import { TypeScriptSemanticProvider } from '../../src/core/codeintel/semanticProvider.js';
 
@@ -103,26 +102,6 @@ describe('round 6: codeintel bugs', () => {
     for (const e of result.edges) {
       expect(known.has(e.to)).toBe(true);
     }
-  });
-
-  it('manifest: .gitignore ** matches across directories', async () => {
-    await fs.writeFile(path.join(tmpDir, '.gitignore'), 'docs/**/gen.js\n');
-    await fs.mkdir(path.join(tmpDir, 'docs/a/b'), { recursive: true });
-    await fs.writeFile(path.join(tmpDir, 'docs/a/b/gen.js'), 'x');
-    await fs.writeFile(path.join(tmpDir, 'docs/a/b/keep.js'), 'x');
-    const { files } = await scanManifest(tmpDir);
-    const paths = files.map((f) => f.path);
-    expect(paths).toContain('docs/a/b/keep.js');
-    expect(paths).not.toContain('docs/a/b/gen.js');
-  });
-
-  it('manifest: .gitignore ? matches exactly one character', async () => {
-    await fs.writeFile(path.join(tmpDir, '.gitignore'), 'tmp?.log\n');
-    await fs.writeFile(path.join(tmpDir, 'tmp1.log'), 'x');
-    await fs.writeFile(path.join(tmpDir, 'tmp12.log'), 'x');
-    const paths = (await scanManifest(tmpDir)).files.map((f) => f.path);
-    expect(paths).not.toContain('tmp1.log');
-    expect(paths).toContain('tmp12.log');
   });
 
   it('diagnostics: valid JSON with a UTF-8 BOM is not reported as an error', async () => {

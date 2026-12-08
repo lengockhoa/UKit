@@ -12,13 +12,11 @@ import { fileURLToPath } from 'node:url';
 
 import { validateHandoffDoc } from '../../template_project/.claude/ukit/index/handoff-doc-validator.mjs';
 import { validateTaskFile } from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
-import { checkMilestoneProgress } from '../../src/core/taskProgressGuard.js';
 import { runDocContractChecks } from '../../src/core/docContracts.js';
 import { compactContextBlock, appendCompactHistory, readCompactHistory } from '../../src/core/compact/index.js';
 import { deriveAutoCompactWindow } from '../../src/core/compact/contextBudget.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const NOW = Date.parse('2026-09-24T10:00:00+07:00');
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -101,24 +99,6 @@ ${commands}
 `;
 }
 
-function progressTask({ targetFiles, entries }) {
-  return [
-    '## Target Files',
-    '',
-    ...targetFiles,
-    '',
-    '## Progress',
-    '',
-    ...entries,
-    '',
-    '## Executor Report',
-    '',
-  ].join('\n');
-}
-
-const freshEntry = (files = 'src/a.js', drift = 'none') =>
-  `- 2026-09-24T09:58:00+07:00 · milestone: m1 · last-green: tests · files: ${files} · drift: ${drift}`;
-
 // ---------------------------------------------------------------------------
 // §Test Case 1 — handoffDocValidator plan gate
 // ---------------------------------------------------------------------------
@@ -167,22 +147,6 @@ describe('case 2 — taskBudgetValidator boundary verdicts', () => {
 });
 
 // ---------------------------------------------------------------------------
-// §Test Case 3 — taskProgressGuard malformed timestamp
-// ---------------------------------------------------------------------------
-
-describe('case 3 — taskProgressGuard malformed input', () => {
-  it('unparseable timestamp → malformed-entry, not a crash', () => {
-    const md = progressTask({
-      targetFiles: ['- src/a.js'],
-      entries: ['- not-a-date · milestone: m1 · last-green: x · files: src/a.js · drift: none'],
-    });
-    const result = checkMilestoneProgress({ markdown: md, now: NOW });
-    expect(result.ok).toBe(false);
-    expect(result.violations.some((v) => v.type === 'malformed-entry')).toBe(true);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // §Test Case 5 — per-defect regression tests
 // ---------------------------------------------------------------------------
 
@@ -202,49 +166,6 @@ describe('D1 — plan §-token prefix collision (handoffDocValidator)', () => {
     // §10 placed between §1 and §2 must not be treated as §1's position.
     const withAppendix = VALID_PLAN.replace('## §2 Scope', '## §10 Appendix\n\n- x\n\n## §2 Scope');
     expect(validateHandoffDoc(withAppendix, 'plan').ok).toBe(true);
-  });
-});
-
-describe('D2 — taskProgressGuard expands brace/glob target-file patterns', () => {
-  it('brace expansion: files under src/core/{a,b}.js are in-target', () => {
-    const md = progressTask({
-      targetFiles: ['- `src/core/{docContracts,handoffDocValidator}.js` — audit'],
-      entries: [freshEntry('src/core/docContracts.js, src/core/handoffDocValidator.js')],
-    });
-    const result = checkMilestoneProgress({ markdown: md, now: NOW });
-    expect(result.violations.filter((v) => v.type === 'undeclared-drift')).toEqual([]);
-  });
-
-  it('glob: files under src/core/compact/*.js are in-target', () => {
-    const md = progressTask({
-      targetFiles: ['- `src/core/compact/*.js` — audit scope'],
-      entries: [freshEntry('src/core/compact/index.js, src/core/compact/threshold.js')],
-    });
-    const result = checkMilestoneProgress({ markdown: md, now: NOW });
-    expect(result.violations.filter((v) => v.type === 'undeclared-drift')).toEqual([]);
-  });
-
-  it('glob does not over-match across directories', () => {
-    const md = progressTask({
-      targetFiles: ['- `src/core/compact/*.js`'],
-      entries: [freshEntry('src/core/compact/deep/nested.js')],
-    });
-    const result = checkMilestoneProgress({ markdown: md, now: NOW });
-    expect(result.violations.some((v) => v.type === 'undeclared-drift')).toBe(true);
-  });
-});
-
-describe('D3 — taskProgressGuard reports malformed entries instead of dropping them', () => {
-  it('a milestone bullet missing the drift field is malformed-entry, not silently ignored', () => {
-    const md = progressTask({
-      targetFiles: ['- src/a.js'],
-      entries: [
-        '- 2026-09-24T09:58:00+07:00 · milestone: m1 · last-green: x · files: src/a.js',
-        freshEntry('src/a.js'),
-      ],
-    });
-    const result = checkMilestoneProgress({ markdown: md, now: NOW });
-    expect(result.violations.some((v) => v.type === 'malformed-entry')).toBe(true);
   });
 });
 

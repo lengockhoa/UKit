@@ -51,7 +51,7 @@
     { "id": "pa08", "category": "path", "query": "codeintel/vectorProvider.js", "expect": ["src/core/codeintel/vectorProvider.js"] },
     { "id": "pa09", "category": "path", "query": "ompProjectConfig.js", "expect": ["src/core/ompProjectConfig.js"] },
     { "id": "pa10", "category": "path", "query": "memory/bm25Cache", "expect": ["src/core/memory/bm25Cache.js"] },
-    { "id": "pa11", "category": "path", "query": "src/core/taskProgressGuard.js", "expect": ["src/core/taskProgressGuard.js"] },
+    { "id": "pa11", "category": "path", "query": "src/core/memory/registryPrune.js", "expect": ["src/core/memory/registryPrune.js"] },
     { "id": "pa12", "category": "path", "query": "codeintel/graph.js", "expect": ["src/core/codeintel/graph.js"] },
 
     { "id": "ne01", "category": "natural-en", "query": "where is memory context injected into the prompt", "expect": ["src/core/memory/retrieval.js"] },

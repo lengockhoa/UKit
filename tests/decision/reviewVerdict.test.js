@@ -1,20 +1,18 @@
 // S2 / UNIC_DECISION_MIGRATION: review-verdict producer —
-// src/decision/reviewVerdict.js builds the bounded review.* batch (verdict +
+// template_project/.claude/ukit/index/review-verdict.mjs builds the bounded review.* batch (verdict +
 // per-finding buckets) from whitelisted finding fields only, folds answers
 // back, and carries the deterministic severity fallback that stays
 // authoritative while decisionPlane.families.review.stage is 'off'.
 import { describe, it, expect } from 'vitest';
 import { parseBatchResponse } from '../../src/decision/protocol.js';
 import {
-  VERDICT_CANDIDATES,
-  BUCKET_CANDIDATES,
   MAX_FINDINGS,
   MAX_CLAIM_LENGTH,
   buildReviewVerdictBatch,
   parseVerdictAnswer,
   deriveDeterministicVerdict,
   deriveDeterministicBucket,
-} from '../../src/decision/reviewVerdict.js';
+} from '../../template_project/.claude/ukit/index/review-verdict.mjs';
 
 const FINDINGS = [
   { id: 'F1', severity: 'critical', file: 'src/a.js', line: 12, claim: 'Null deref on empty list' },
@@ -48,7 +46,7 @@ describe('buildReviewVerdictBatch', () => {
     expect(questions).toHaveLength(1 + FINDINGS.length);
     expect(questions[0].decisionKey).toBe('review.verdict.v1');
     expect(questions[0].kind).toBe('choice');
-    expect(questions[0].candidates).toEqual([...VERDICT_CANDIDATES]);
+    expect(questions[0].candidates).toEqual(['APPROVED', 'APPROVED-WITH-MINOR', 'CHANGES-REQUESTED', 'CRITICAL']);
     const bucketKeys = questions.slice(1).map((q) => q.decisionKey);
     expect(bucketKeys).toEqual([
       'review.finding-bucket.v1#F1',

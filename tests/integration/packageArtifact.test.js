@@ -929,10 +929,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // (themselves excluded above) or tests; no shipped src/bin/template module imports them.
     // instructionRenderer: scripts/docs/render-instructions.mjs; ompStallSnapshot: scripts/dev/capture-omp-stall.mjs;
     // auditSkill: scripts/skill/audit-skill.mjs; perturbation: scripts/bench/data-foundation.mjs;
-    // classifyHang and experimentPlan: tests only (liveness / observability suites).
     '!src/render/instructionRenderer.js',
     '!src/diagnostics/ompStallSnapshot.js',
-    '!src/diagnostics/classifyHang.js',
     '!src/skill/auditSkill.js',
     '!src/core/observability/evaluation/perturbation.js',
     // 3.5.4: no importer in the packed graph (bin, src/cli, template_project, packed scripts);
@@ -941,15 +939,7 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!src/core/agentRuntime/context.js',
     '!src/core/observability/evaluation/scorecard.js',
     '!src/core/observability/evaluation/replay.js',
-    '!src/core/observability/emit/sessionBoot.js',
-    '!src/core/observability/schema/compatibility.js',
-    '!src/core/observability/support/renderer.js',
-    '!src/core/taskProgressGuard.js',
-    '!src/core/codeintel/manifest.js',
-    '!src/index/reviewPolicy.js',
-    '!src/index/impactContext.js',
     '!src/index/sensitivePath.js',
-    '!src/decision/reviewVerdict.js',
   ]);
 
   // Ordered reinclusions: positive package.json entries declared AFTER a matching

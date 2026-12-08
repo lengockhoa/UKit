@@ -23,7 +23,6 @@ import {
   DEFAULT_CAPACITY_TOKENS,
 } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import {
-  appendTelemetryRow,
   telemetryDirFor,
   safeName,
 } from '../../template_project/.claude/ukit/runtime/hook-telemetry.mjs';
@@ -33,23 +32,18 @@ import {
   sweepStalePayloads,
 } from '../../template_project/.claude/ukit/runtime/hook-payload-store.mjs';
 import { discoverProjectFiles, IndexDiscoveryTimeoutError } from '../../src/index/buildIndex.js';
-import { classifyHang } from '../../src/diagnostics/classifyHang.js';
-import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from '../../src/core/gatewayResilienceEnv.js';
 
 // TASK-032 — deterministic liveness integration suite for the C19 hang wave.
 //
 // This file is the cross-module gate: each scenario drives a REAL runtime module
 // (hook-process, async-lock, transcript-tail, context-capacity, hook-telemetry,
 // hook-payload-store, stop-coordinator, index discovery) with stub processes, a fake
-// filesystem, or an injected clock, then feeds the evidence it observed into the
-// evidence-only classifier (`src/diagnostics/classifyHang.js`) and asserts the lane.
+// filesystem, or an injected clock, and asserts the bounded, typed outcome.
 //
 // Two invariants hold for the whole file:
 //   1. No scenario may leave a process behind. Every child pid is registered the moment
 //      it is observable and force-killed in afterEach; the TERM→KILL scenario asserts
 //      the full group is gone before the test returns.
-//   2. Every C19 finding that the classifier can name maps to a scenario here — see the
-//      C19 MAP table at the bottom, which fails if a declared lane is unreachable.
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TEMPLATE_RUNTIME = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
@@ -123,7 +117,7 @@ afterEach(() => {
 // ─── regression: bounded hook path (H01/H02/H06/H07 rows) ────────────────────
 
 describe('liveness scenarios: regression (formerly unbounded hook paths)', () => {
-  it('a hook that blows its deadline is reaped inside the scenario ceiling and classified hook-overrun', async () => {
+  it('a hook that blows its deadline is reaped inside the scenario ceiling', async () => {
     const root = makeRoot();
     const pidFile = path.join(root, 'hook.pid');
     const script = path.join(root, 'slow-hook.cjs');
@@ -157,17 +151,6 @@ setInterval(() => {}, 1000);
     const [hookPid] = trackPidFile(pidFile);
     expect(await waitUntilDead(hookPid)).toBe(true);
 
-    // The observed process evidence feeds the classifier; the deadline kill is the proof.
-    const classified = classifyHang({
-      processResult: {
-        failureKind: result.failureKind,
-        signal: result.signal,
-        code: result.code,
-        elapsedMs: result.elapsedMs,
-        survivors: [],
-      },
-    });
-    expect(classified.class).toBe('unknown'); // no survivors → not a leak, and never a guess
   }, 20_000);
 
   it('six serial hooks stay under the chain ceiling instead of scaling to 16-24s (H06)', () => {
@@ -211,38 +194,15 @@ exit 0
     // One bounded chain budget, not six sequential 4s budgets.
     expect(parsed.budgetMs).toBeLessThanOrEqual(16_000);
 
-    // Telemetry rows exist for the chain, and a run where every row is 'ok' is
-    // not a hang — the classifier says so instead of inventing a lane.
+    // Telemetry rows exist for the chain.
     const rows = readTelemetryRows(root, 'liveness-chain');
     expect(rows.length).toBeGreaterThan(0);
-    const classified = classifyHang({ hookTelemetry: rows });
-    expect(classified.class).toBe('unknown');
   }, 40_000);
-
-  it('an overflowing hook is classified as a hook-lane stall, not a generic kill (H07)', () => {
-    const root = makeRoot();
-    const classified = classifyHang({
-      hookTelemetry: [{ hook: 'hook-chain-runner', outcome: 'output-overflow', elapsedMs: 18 }],
-    });
-    expect(classified.class).toBe('hook-overrun');
-    expect(classified.evidenceIds.length).toBe(1);
-    expect(fs.existsSync(root)).toBe(true);
-  });
 });
 
 // ─── happy: normal lifecycle has no false hang ───────────────────────────────
 
 describe('liveness scenarios: happy (normal prompt/tool/Stop)', () => {
-  it('a healthy hook path is not upgraded into a hang by the classifier', async () => {
-    // The happy path must not be upgraded into a hang by the classifier either.
-    const classified = classifyHang({
-      hookTelemetry: [],
-      lockOutcome: { ok: true, waitedMs: 2 },
-      hookActive: null,
-    });
-    expect(classified.class).toBe('unknown');
-  }, 20_000);
-
   it('a quick hook preserves stdout, exit status and timing (behaviour preserved)', async () => {
     const result = await runHookProcess({
       command: NODE_BIN,
@@ -340,25 +300,6 @@ wait
     expect(await waitUntilDead(grandPid)).toBe(true);
     expect(() => process.kill(wrapperPid, 0)).toThrow();
     expect(() => process.kill(grandPid, 0)).toThrow();
-
-    // And the classifier must NOT call a cleanly reaped tree a leak.
-    const classified = classifyHang({
-      processResult: {
-        failureKind: result.failureKind,
-        signal: result.signal,
-        code: result.code,
-        elapsedMs: result.elapsedMs,
-        survivors: [],
-      },
-    });
-    expect(classified.class).toBe('unknown');
-
-    // A surviving pid WOULD be named — that half is the classifier's own matrix.
-    expect(
-      classifyHang({
-        processResult: { failureKind: 'deadline', signal: 'SIGKILL', code: null, elapsedMs: 400, survivors: [grandPid] },
-      }).class,
-    ).toBe('process-tree-leak');
   }, 20_000);
 
   it('signalling an already-reaped pid is harmless (TERM→KILL race)', async () => {
@@ -391,7 +332,7 @@ describe('liveness scenarios: edge (hung Git + symlink escape)', () => {
     }
   }
 
-  it('a hanging git is abandoned inside one bounded ceiling and classified index-deadline', async () => {
+  it('a hanging git is abandoned inside one bounded ceiling ', async () => {
     const root = makeRoot('ukit-hang-git-');
     const fakeBin = installFakeGit();
 
@@ -428,19 +369,6 @@ describe('liveness scenarios: edge (hung Git + symlink escape)', () => {
       'walk',
     ];
     expect(DISCOVERY_PHASES).toContain(caught.phase);
-
-    // The typed error is the only index evidence strong enough to name the lane.
-    const classified = classifyHang({
-      indexError: {
-        name: caught.name,
-        code: caught.code,
-        phase: caught.phase,
-        deadlineMs: caught.deadlineMs,
-        elapsedMs: caught.elapsedMs,
-      },
-    });
-    expect(classified.class).toBe('index-deadline');
-    expect(classified.evidenceIds).toEqual(['index-error']);
   }, 30_000);
 
   it('a directory symlink leaving the root never contributes an outside-root file', async () => {
@@ -458,8 +386,6 @@ describe('liveness scenarios: edge (hung Git + symlink escape)', () => {
     for (const relative of relatives) {
       expect(relative.startsWith('..'), `${relative} escaped the root`).toBe(false);
     }
-    // Nothing that escaped the root is evidence of a stall either — the walk stayed bounded.
-    expect(classifyHang({}).class).toBe('unknown');
   }, 20_000);
 });
 
@@ -491,10 +417,9 @@ describe('liveness scenarios: state (concurrent Stop/lock contention)', () => {
     const persisted = JSON.parse(await fsp.readFile(statePath, 'utf8'));
     // Serialized mutations: every increment is durable, none overwritten.
     expect(persisted.value).toBe(WORKERS);
-    expect(classifyHang({ lockOutcome: outcomes[0] }).class).toBe('unknown');
   }, 30_000);
 
-  it('a contended lock inside its budget gives up typed and classifies lock-contention', async () => {
+  it('a contended lock inside its budget gives up typed', async () => {
     const root = makeRoot();
     const statePath = path.join(root, 'contended.json');
     let released = null;
@@ -518,11 +443,6 @@ describe('liveness scenarios: state (concurrent Stop/lock contention)', () => {
     expect(waitedMs).toBeLessThan(CEILING.lockBudgetMs + 1_000);
     // Fail closed: the callback never ran unlocked.
     expect(contended.value).toBeUndefined();
-
-    const classified = classifyHang({
-      lockOutcome: { ok: false, reason: contended.reason, waitedMs: contended.waitedMs, budgetMs: CEILING.lockBudgetMs },
-    });
-    expect(classified.class).toBe('lock-contention');
 
     released();
     await holder;
@@ -560,23 +480,6 @@ describe('liveness scenarios: context (large transcript and cap mismatch)', () =
     const unverified = resolveContextCapTokens({ modelMetadata: { model: 'unknown-model', verified: false } });
     expect(unverified.capacity.source).toBe('default');
     expect(unverified.capTokens).toBe(DEFAULT_CAPACITY_TOKENS);
-
-    // Over-cap evidence names the context lane; under-cap does not.
-    expect(
-      classifyHang({
-        context: {
-          capTokens: derived.capTokens,
-          estimatedTokens: derived.capTokens + 4_000,
-          capacitySource: verified.source,
-          transcriptBytesRead: scan.bytesRead,
-          maxBytes: DEFAULT_TAIL_MAX_BYTES,
-          truncated: scan.truncated,
-        },
-      }).class,
-    ).toBe('context-capacity');
-    expect(
-      classifyHang({ context: { capTokens: derived.capTokens, estimatedTokens: 1_000 } }).class,
-    ).toBe('unknown');
   }, 30_000);
 
   it('an aborted transcript scan fails open and never throws', async () => {
@@ -587,56 +490,6 @@ describe('liveness scenarios: context (large transcript and cap mismatch)', () =
     controller.abort();
     const scan = await scanTranscriptTail(transcript, { signal: controller.signal });
     expect(scan.entries).toEqual([]);
-  }, 15_000);
-});
-
-// ─── upstream: no hook active, stream idle ───────────────────────────────────
-
-describe('liveness scenarios: upstream (no hook active, stream idle)', () => {
-  it('an idle stream with no hook evidence classifies gateway-stream-idle, not a UKit hook', () => {
-    const root = makeRoot();
-    // A real session that never wrote a telemetry row: no hook was active.
-    const rows = readTelemetryRows(root, 'idle-session');
-    expect(rows).toEqual([]);
-
-    // The idle timeout comes from the SHIPPED posture constant, not a test literal,
-    // so the scenario stays tied to the real H25 resilience defaults.
-    const idleTimeoutMs = Number(GATEWAY_RESILIENCE_ENV_DEFAULTS.CLAUDE_STREAM_IDLE_TIMEOUT_MS);
-    expect(idleTimeoutMs).toBe(120_000);
-
-    const classified = classifyHang({
-      hookTelemetry: rows,
-      hookActive: null,
-      stream: { idleMs: idleTimeoutMs * 3, idleTimeoutMs, bytesSinceLastEvent: 0 },
-    });
-
-    expect(classified.class).toBe('gateway-stream-idle');
-    expect(classified.confidence).toBe('high');
-    expect(classified.evidenceIds).toEqual(['stream-idle']);
-    expect(classified.evidenceIds.some((id) => id.startsWith('hook'))).toBe(false);
-    expect(classified.recommendedNextCheck).toMatch(/idle/i);
-  }, 15_000);
-
-  it('a hook that stayed inside its budget removes the upstream blame', () => {
-    const root = makeRoot();
-    appendTelemetryRow(root, 'idle-session', {
-      v: 1,
-      ts: Date.now(),
-      hook: 'context-window-guard.sh',
-      hookEvent: 'UserPromptSubmit',
-      elapsedMs: 220,
-      outcome: 'ok',
-    });
-    const rows = readTelemetryRows(root, 'idle-session');
-    expect(rows).toHaveLength(1);
-
-    const classified = classifyHang({
-      hookTelemetry: rows,
-      hookActive: { hook: 'context-window-guard.sh', activeMs: 220 },
-      stream: { idleMs: 300_000, idleTimeoutMs: 120_000 },
-    });
-    expect(classified.class).not.toBe('gateway-stream-idle');
-    expect(classified.class).toBe('unknown');
   }, 15_000);
 });
 
@@ -655,47 +508,7 @@ function readTelemetryRows(projectRoot, sessionId) {
   }
 }
 
-// ─── C19 finding map ─────────────────────────────────────────────────────────
-
-describe('liveness scenarios: C19 mapping (TASK-032 Acceptance)', () => {
-  // Every C19 finding family ↔ the lane the classifier names for it ↔ the scenario
-  // above that produces that lane's evidence. A missing lane fails the suite.
-  const C19_MAP = [
-    { findings: ['H01', 'H02', 'H05', 'H08', 'H21'], lane: 'hook-overrun' },
-    { findings: ['H03'], lane: 'process-tree-leak' },
-    { findings: ['H09', 'H10', 'H11', 'H12', 'H13', 'H14', 'H15'], lane: 'index-deadline' },
-    { findings: ['H16', 'H17', 'H18', 'H19', 'H20'], lane: 'lock-contention' },
-    { findings: ['H04', 'H22'], lane: 'context-capacity' },
-    { findings: ['H23', 'H24'], lane: 'hook-overrun' },
-    { findings: ['H25'], lane: 'gateway-stream-idle' },
-  ];
-
-  it('maps every C19 finding to a reachable classifier lane', () => {
-    const covered = new Set();
-    for (const row of C19_MAP) {
-      expect(row.findings.length).toBeGreaterThan(0);
-      covered.add(row.lane);
-    }
-    expect([...covered].sort()).toEqual([
-      'context-capacity',
-      'gateway-stream-idle',
-      'hook-overrun',
-      'index-deadline',
-      'lock-contention',
-      'process-tree-leak',
-    ]);
-  });
-
-  it('ships both scenario and classifier suites as task Target Files', () => {
-    for (const relative of [
-      'tests/liveness/hangScenarios.test.js',
-      'tests/liveness/classifyHang.test.js',
-      'src/diagnostics/classifyHang.js',
-    ]) {
-      expect(fs.existsSync(path.join(PROJECT_ROOT, relative)), `${relative} must exist`).toBe(true);
-    }
-  });
-
+describe('liveness scenarios: platform capability', () => {
   it('declares the POSIX group-kill capability the tree guarantee depends on', () => {
     expect(GROUP_KILL_SUPPORTED).toBe(process.platform !== 'win32');
   });

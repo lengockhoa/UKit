@@ -26,7 +26,6 @@ const SUPPORT_FILES = [
   'manifest.js',
   'paths.js',
   'projector.js',
-  'renderer.js',
   'retention.js',
 ];
 

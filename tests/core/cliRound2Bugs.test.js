@@ -6,7 +6,7 @@ import path from 'node:path';
 import { validateTaskFile } from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
 import { compactContextBlock } from '../../src/core/compact/index.js';
 import { compressToolOutput } from '../../src/core/output/index.js';
-import { buildReviewVerdictBatch } from '../../src/decision/reviewVerdict.js';
+import { buildReviewVerdictBatch } from '../../template_project/.claude/ukit/index/review-verdict.mjs';
 import { buildStatePacket } from '../../src/decision/statePacket.js';
 import { probeGateway } from '../../src/core/gatewayProbe.js';
 import { runFeedback } from '../../src/cli/commands/feedback.js';
