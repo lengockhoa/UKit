@@ -1,0 +1,31 @@
+{
+  "run": 48000084688,
+  "url": "https://github.com/lengockhoa/UKit/actions/runs/48000084688",
+  "commit": "3a6cd995",
+  "verdict": "PASS",
+  "billedMinutesEquivalent": 33,
+  "jobs": [
+    {
+      "runner": "ubuntu-latest",
+      "nativeRan": "325 tests, 323 passed, 2 skipped"
+    },
+    {
+      "runner": "ubuntu-24.04-arm",
+      "nativeRan": "325 tests, 323 passed, 2 skipped"
+    },
+    {
+      "runner": "macos-latest",
+      "nativeRan": "325 tests, 323 passed, 2 skipped"
+    },
+    {
+      "runner": "windows-latest",
+      "nativeRan": "319 tests, 265 passed, 54 skipped",
+      "durationS": 317
+    },
+    {
+      "runner": "windows-11-arm",
+      "nativeRan": "319 tests, 265 passed, 54 skipped"
+    }
+  ],
+  "windowsGap": "win32 skips by design: protocolV2 (13), impactParity.native (10), nativeAdoptionParity (8) and per-file native cases resolve no host binary on win32 (process.platform === \"win32\" ? null). Hash/grep/strip parity of the shipped win32 prebuild and USERPROFILE/resolveHookCommand passed (assert-native-ran required list)."
+}

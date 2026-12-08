@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-12-08T06:09:00Z",
+  "package": "@ngockhoale/ukit@5.2.5",
+  "source": "npm registry (npm i -g --prefer-online), not a git archive",
+  "host": "darwin/arm64 + OrbStack docker (linux/amd64 via emulation)",
+  "steps": [
+    "npm i -g",
+    "ukit install < /dev/null",
+    "ukit doctor",
+    "native handshake from .claude/ukit/native/ukit-native"
+  ],
+  "targets": [
+    {
+      "key": "linux-arm64-gnu",
+      "image": "node:22-bookworm-slim",
+      "install": 0,
+      "doctor": 0,
+      "nativeSha256": "166a306afbf9eb7118c9b49ff67d247ac3370a97e7d5b19d8ebfeceb455aaf59",
+      "handshake": "ok, protocols [1,2], capabilities discover/hash/grep/strip/impact"
+    },
+    {
+      "key": "linux-x64-gnu",
+      "image": "node:22-bookworm-slim",
+      "install": 0,
+      "doctor": 0,
+      "nativeSha256": "b4489d8112672538c6a5f8cf23790164b53408297aa18939dfddaf5710b28416",
+      "handshake": "ok, protocols [1,2], capabilities discover/hash/grep/strip/impact"
+    },
+    {
+      "key": "linux-arm64-musl",
+      "image": "node:22-alpine",
+      "install": 0,
+      "doctor": 0,
+      "nativeSha256": "0b3025b71cb3e4c29ee4e5c25da2ac5da98b88be0a89ab1b237a7919768bea29",
+      "handshake": "ok, protocols [1,2], capabilities discover/hash/grep/strip/impact"
+    },
+    {
+      "key": "linux-x64-musl",
+      "image": "node:22-alpine",
+      "install": 0,
+      "doctor": 0,
+      "nativeSha256": "227e659969540f1975cfd5e6a8b6eb6210b0e2702eff98477e74972a2e37a14b",
+      "handshake": "ok, protocols [1,2], capabilities discover/hash/grep/strip/impact"
+    }
+  ],
+  "notes": "No Rust toolchain in any image; the npm-delivered prebuild was selected by libc and answered the handshake."
+}
