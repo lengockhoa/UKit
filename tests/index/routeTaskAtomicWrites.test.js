@@ -49,9 +49,11 @@ function auditEntry(requestKey, extra = {}) {
 // reclaims a same-pid owner with no in-process holder inside the acquisition
 // budget, so stamping our own pid let withAsyncLock steal the "foreign" lock
 // ~600ms in. A live foreign pid with no pstart stamp is never reclaimed.
+// Exits by itself when the spawning test process disappears (never outlives a killed/timed-out vitest worker).
+const ORPHAN_SAFE_HOLDER = 'const pp = process.ppid; setInterval(() => { try { process.kill(pp, 0); } catch { process.exit(0); } }, 500);';
 async function holdLockExternally(filePath) {
   const lockPath = `${filePath}.lock`;
-  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+  const child = spawn(process.execPath, ['-e', ORPHAN_SAFE_HOLDER], {
     stdio: 'ignore',
   });
   await new Promise((resolve, reject) => {

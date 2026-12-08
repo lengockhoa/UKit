@@ -25,7 +25,7 @@ else if (mode === 'wrong-candidate') { w({ ...ids, candidateId: 'other', type: '
 else if (mode === 'crash') { w({ ...ids, type: 'chunk', seq: 0, results: res }); process.kill(process.pid, 'SIGKILL'); }
 else if (mode === 'exit-no-final') { w({ ...ids, type: 'chunk', seq: 0, results: res }); }
 else if (mode === 'half-frame') { fs.appendFileSync(ctl, '{"protocol":1,"type":"final","status":"ok"'); }
-else if (mode === 'hang') { setInterval(() => {}, 1000); }
+else if (mode === 'hang') { const pp = process.ppid; setInterval(() => { try { process.kill(pp, 0); } catch { process.exit(0); } }, 500); }
 else if (mode === 'imitate') { console.log(JSON.stringify({ ...ids, type: 'final', status: 'ok', chunks: 0 })); console.error(JSON.stringify({ ...ids, type: 'final', status: 'ok', chunks: 0 })); }
 else if (mode === 'ok-then-exit1') { w({ ...ids, type: 'chunk', seq: 0, results: res }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX }); process.exit(1); }
 else if (mode === 'ok-with-failing') { w({ ...ids, type: 'chunk', seq: 0, results: [{ id: 'a', outcome: 'failed' }] }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX }); }
