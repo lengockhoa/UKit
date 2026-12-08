@@ -138,8 +138,8 @@ outside-selection failures** (no failing file fell outside the selection, so the
 19 plans `native-impact`, 5 `conservative-fallback` (#6, #16, #22-#24), all 5 forced full (selected 551). #11 failures (10 files incl. the two v3 misses) all inside the selection. #3 failed only
 `tests/core/agentRuntime/contextPackCandidates.test.js` this time (selected); `tests/mission/graph.test.js` did not fail, so v4 says nothing new about it. Gate record `uve-evidence/gate.json`: **OPEN**,
 seeded 24, missed 0, reasons []. Only darwin-arm64 was executed. The 8-target prebuilds were rebuilt from this native source in 5.2.1 (darwin-arm64 ran the spawn parity tests, darwin-x64 handshake only,
-linux/win32 built, not executed; 5.2.2: the four linux prebuilds pass `tests/native` 160/160 in local Docker containers, `uve-evidence/linux-containers-2026-12-08.json`; win32 still not executed). The gate record carries no platform field: an open `gate.json` is also read when this repo runs on Linux or
-Windows, where no shadow run exists, so treat the open gate as darwin-arm64 evidence only until those platforms have their own shadow run. Release (`release:verify`) still runs the full suite regardless of the gate.
+linux/win32 built, not executed; 5.2.2: the four linux prebuilds pass `tests/native` 160/160 in local Docker containers, `uve-evidence/linux-containers-2026-12-08.json`; win32 still not executed). (Superseded in 5.2.8 by the per-platform gate below:) at 5.2.1 the gate record carried no platform field, so an open `gate.json` was also read when this repo ran on Linux or
+Windows, where no shadow run existed. Release (`release:verify`) still runs the full suite regardless of the gate.
 
 ### Per-platform gate (5.2.8)
 Every shadow artifact now records `platform` (`prebuildKey()`, e.g. `darwin-arm64`, `linux-arm64-gnu`). `checkCriteria` groups the ledger by platform and evaluates the criteria per group; an artifact
@@ -150,10 +150,10 @@ opens only when the entry for the platform it runs on is open (a record without 
 ### Shadow v5 (rules hash c9cd04ff…, snapshot db3cb49f / tree f0fc0001, producing version 5.2.7, universe 553)
 - **linux-arm64-gnu** (`uve-evidence/shadow-2026-12-08-linux-arm64-gnu.json`): `node:22-bookworm` container on an OrbStack arm64 VM (10 GB, 6 CPU), shipped linux-arm64-gnu prebuild, run as the
   non-root `node` user. 22 baseline failures excluded (same consistency/index files as darwin). 24 comparisons, 14 detected, 396 failing files, **0 confirmed misses**, recall 1, mean selection 0.8182;
-  19 `native-impact`, 5 forced full (#6, #16, #22-#24). Run as root first (archived, not in the ledger): root ignores chmod 000/500, so 7 permission tests failed in the baseline and were excluded,
+  19 `native-impact` (4 of them selected the full suite: #18-#21), 5 `conservative-fallback` (#6, #16, #22-#24); 9 comparisons selected all 553. Run as root first (archived, not in the ledger): root ignores chmod 000/500, so 7 permission tests failed in the baseline and were excluded,
   and `tests/mission/goal.test.js` failed under 15 mutations (19 detected, all inside the selection) but not in the non-root run; the goal.test cause was not isolated. Not GitHub-hosted.
 - **darwin-arm64** (`uve-evidence/shadow-2026-12-08-darwin-arm64-v5.json`): local macOS, shipped darwin-arm64 prebuild. 23 baseline failures excluded (the Linux 22 + `tests/index/laneParity.test.js`).
-  24 comparisons, 14 detected, 391 failing files, **0 confirmed misses**, recall 1, mean selection 0.8182; per-mutation selection identical to Linux.
+  24 comparisons, 14 detected, 391 failing files, **0 confirmed misses**, recall 1, mean selection 0.8182; same authority split and per-mutation selection as Linux.
 - Gate record (`gate.json`, evaluated on darwin-arm64 with a live native probe): **OPEN**; `platforms.darwin-arm64` open, `platforms.linux-arm64-gnu` open on its evidence (no live probe on Linux
   at evaluation time; `readGate` itself does not probe, but without a loadable native binary every plan falls back to the full suite). win32-x64 / win32-arm64 / linux-x64 / darwin-x64: no shadow evidence, so the gate stays closed there.
   `.github/workflows/uve-shadow.yml` (manual dispatch, 5 runners × 4 shards) produces that evidence; not run yet.
