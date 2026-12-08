@@ -52,6 +52,8 @@ export const MUTATIONS = [
 
 const sh = (cmd, args, o = {}) => spawnSync(cmd, args, { cwd: scratch, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: 1_800_000, ...o });
 const toPosix = (p) => p.split(path.sep).join('/');
+// Run vitest through node + its entry file: identical on every platform (the .bin shim is a .cmd on Windows and cannot be spawned without a shell).
+const vitest = (args, o = {}) => sh(process.execPath, [path.join(scratch, 'node_modules', 'vitest', 'vitest.mjs'), ...args], o);
 
 function ensureScratch() {
   if (!fs.existsSync(path.join(scratch, '.git'))) {
@@ -59,7 +61,7 @@ function ensureScratch() {
     if (r.status !== 0) throw new Error(`git worktree add failed: ${r.error?.message ?? r.signal ?? ''} ${r.stderr}`);
   }
   const nm = path.join(scratch, 'node_modules');
-  if (!fs.existsSync(nm)) fs.symlinkSync(path.join(REPO, 'node_modules'), nm);
+  if (!fs.existsSync(nm)) fs.symlinkSync(path.join(REPO, 'node_modules'), nm, process.platform === 'win32' ? 'junction' : undefined); // junction: no admin/dev-mode needed on Windows
   const st = sh('git', ['status', '--porcelain', '--untracked-files=no']).stdout.trim();
   if (st) throw new Error(`scratch worktree is dirty (revert first): ${st}`);
 }
@@ -73,7 +75,7 @@ function refreshIndex(changed = null) {
 
 function runVitest(files, label) {
   const report = path.join(scratch, `.ukit-shadow-${label}.json`);
-  const r = sh(path.join(scratch, 'node_modules/.bin/vitest'), ['run', ...files, '--reporter=json', `--outputFile=${report}`], { timeout: 55 * 60 * 1000 });
+  const r = vitest(['run', ...files, '--reporter=json', `--outputFile=${report}`], { timeout: 55 * 60 * 1000 });
   let json = null;
   try { json = JSON.parse(fs.readFileSync(report, 'utf8')); } catch { /* handled */ }
   fs.rmSync(report, { force: true });
@@ -91,7 +93,7 @@ ensureScratch();
 // Immutable snapshot: the scratch worktree is clean at a commit; record commit + tree so the comparison is reproducible.
 const snapshot = { head: sh('git', ['rev-parse', 'HEAD']).stdout.trim(), tree: sh('git', ['rev-parse', 'HEAD^{tree}']).stdout.trim(), clean: true };
 const listOut = path.join(scratch, '.ukit-shadow-list.json');
-sh(path.join(scratch, 'node_modules/.bin/vitest'), ['list', '--filesOnly', `--json=${listOut}`]);
+vitest(['list', '--filesOnly', `--json=${listOut}`]);
 const universeAll = JSON.parse(fs.readFileSync(listOut, 'utf8')).map((r) => toPosix(path.relative(scratch, r.file)));
 fs.rmSync(listOut, { force: true });
 const universe = universeAll.filter((f) => DIRS.some((d) => f.startsWith(`${d}/`))).sort();

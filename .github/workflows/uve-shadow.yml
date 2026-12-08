@@ -1,0 +1,83 @@
+# UVE shadow evidence on every runner cross-platform-ci.yml uses (per-platform selection gate evidence).
+# MANUAL ONLY: workflow_dispatch is the sole trigger. Standard GitHub-hosted runners, no secrets, read-only token.
+# Deliberately a SEPARATE workflow, dispatched directly:  gh workflow run uve-shadow.yml --ref <branch>
+# (/ukit:ci-check cannot carry it: 20 jobs / 5760 worst-case billed min exceed its guard of 5 jobs / 400 min,
+# and any workflow it dispatches must also pass its manual-only precheck, which this file does.)
+# Each job writes docs/release/uve-evidence/shadow-ci-<prebuildKey>-shard<N>.json; the gate (uve.mjs readLedger /
+# checkCriteria) aggregates per rec.platform across files, so artifacts need no merge: download them into that folder.
+name: uve-shadow
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uve-shadow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shadow:
+    name: shadow ${{ matrix.os }} shard ${{ matrix.shard }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest, windows-11-arm]
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Pin LF and enable long paths before checkout (the harness creates a second worktree of HEAD).
+      - name: Pin LF checkout and long paths
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          git config --global user.email ci@example.invalid
+          git config --global user.name ci
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Platform key
+        id: key
+        run: echo "key=$(node -e "import('./template_project/.claude/ukit/index/uve.mjs').then((m) => console.log(m.prebuildKey()))")" >> "$GITHUB_OUTPUT"
+
+      # 24 mutations in 4 shards of 6 (1-6, 7-12, 13-18, 19-24) via --only. Scratch is under runner.temp (native path), never /tmp.
+      - name: UVE shadow harness (shard ${{ matrix.shard }})
+        env:
+          SHARD: ${{ matrix.shard }}
+          KEY: ${{ steps.key.outputs.key }}
+          SCRATCH: ${{ runner.temp }}/uvesh
+        run: |
+          start=$(( (SHARD - 1) * 6 + 1 ))
+          only=$(seq -s, "$start" $(( start + 5 )))
+          echo "$KEY shard $SHARD mutations: $only"
+          mkdir -p uve-shadow-logs
+          node scripts/bench/uve-shadow.mjs \
+            --scratch "$SCRATCH" \
+            --only "$only" \
+            --out "docs/release/uve-evidence/shadow-ci-${KEY}-shard${SHARD}.json" \
+            2>&1 | tee "uve-shadow-logs/shadow-${KEY}-shard${SHARD}.log"
+          exit "${PIPESTATUS[0]}"
+
+      - name: Upload shadow artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uve-shadow-${{ steps.key.outputs.key }}-shard${{ matrix.shard }}
+          path: |
+            docs/release/uve-evidence/shadow-ci-${{ steps.key.outputs.key }}-shard${{ matrix.shard }}.json
+            uve-shadow-logs/shadow-${{ steps.key.outputs.key }}-shard${{ matrix.shard }}.log
+          if-no-files-found: warn
+          retention-days: 30
