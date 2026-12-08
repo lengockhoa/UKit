@@ -105,7 +105,7 @@ try {
 } catch { /* optional: without a probe the cap uses cpu count only */ }
 const cap = defaultConcurrency({ freeMemMb: memoryProbe() });
 const staticHeavyCap = heavyConcurrency({ cap });
-const heavyCap = ({ runningHeavy = 0 } = {}) => adaptiveHeavyCap({ cap, freeMemMb: memoryProbe(), runningHeavy });
+const heavyCap = ({ runningHeavy = 0, ownLoad = null } = {}) => adaptiveHeavyCap({ cap, freeMemMb: memoryProbe(), runningHeavy, ownLoad });
 const MIN_FREE_MB = 800; // do not start another heavy phase while the machine is nearly out of memory
 const canStart = () => { const mb = memoryProbe(); return mb == null || mb >= MIN_FREE_MB; };
 try { foldPending(rootDir); } catch { /* timing history is a planning hint only */ }
@@ -122,7 +122,7 @@ async function executeStep(index, signal) {
   const step = steps[index];
   if (candidateDrifted()) return false; // never start a phase on changed bytes; running siblings still get recorded
   const logFile = path.join(runDirectory, `phase-${index}.log`);
-  const env = { ...step.env, UKIT_RELEASE_VERIFY: '1', UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
+  const env = { ...step.env, UKIT_CORE_QUEUE_DIR: path.join(runDirectory, 'core-queue'), UKIT_RELEASE_VERIFY: '1', UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
   const candidateBefore = candidateFingerprint(rootDir);
   const startedAt = new Date().toISOString();
   running.add(index); livePhase(); persistRun();

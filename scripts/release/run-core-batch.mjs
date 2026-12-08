@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import { runWithPolicy } from './flaky-policy.mjs';
-import { planBatches, parseFocus, readTiming, hashFiles, changedSinceLastTag, newTestFiles, recordPending, sizeReader } from './core-plan.mjs';
+import { planBatches, parseFocus, readTiming, hashFiles, changedSinceLastTag, newTestFiles, recordPending, sizeReader, buildQueue, publishQueue, claimChunk } from './core-plan.mjs';
 
 // Runs batch <index> of <count> of the release core suite (everything `yarn test:release-core`
 // would run). The file list is computed at run time from vitest itself, so new tests are never
@@ -44,21 +44,8 @@ export function assertBatchRunnable(batch, cwd = process.cwd()) {
   if (missing.length) throw new Error(`core batch lists file(s) not found on disk (would run 0 tests): ${missing.join(', ')}`);
 }
 
-async function main() {
-  const index = Number(process.argv[2]);
-  const count = Number(process.argv[3]);
-  if (!Number.isInteger(index) || !Number.isInteger(count) || count < 1 || index < 1 || index > count) {
-    console.error('usage: run-core-batch.mjs <batch 1..N> <N>');
-    process.exit(2);
-  }
-  const files = listCoreFiles();
-  if (files.length === 0) { console.error('[core-batch] no test files listed'); process.exit(1); }
-  const plan = await partitionWithPriority(files, count);
-  const batch = plan.batches[index - 1];
-  const priority = plan.priorities[index - 1] ?? [];
-  if (priority.length) console.log(`[core-batch] fail-first: ${plan.hot.length} hot file(s); ${priority.length} run first in this batch`);
-  try { assertBatchRunnable(batch); } catch (e) { console.error(`[core-batch] ${e.message}`); process.exit(1); }
-  console.log(`[core-batch] ${index}/${count}: ${batch.length} of ${files.length} files`);
+// Runs one planned file list through vitest (shared by the fixed-batch and the work-queue modes).
+async function runFiles(batch, priority, label, recordLabel) {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'ukit-core-batch-'));
   const report = path.join(tmp, 'report.json');
   const runOnce = () => new Promise((resolve) => {
@@ -72,7 +59,7 @@ async function main() {
     child.on('exit', (code, signal) => finish({ code, signal }));
     child.on('error', (spawnError) => finish({ spawnError }));
   });
-  const result = await runWithPolicy(runOnce, { cwd: process.cwd(), label: `core-batch ${index}/${count}` });
+  const result = await runWithPolicy(runOnce, { cwd: process.cwd(), label });
   try { // timing evidence only: never affects the verdict
     const entries = {};
     const { hashes } = await hashFiles(process.cwd(), batch);
@@ -80,10 +67,57 @@ async function main() {
       const rel = path.relative(process.cwd(), r.name).replace(/\\/g, '/');
       if (batch.includes(rel)) entries[rel] = { ms: Math.max(0, Math.round((r.endTime ?? 0) - (r.startTime ?? 0))), failed: r.status === 'failed', hash: hashes[rel] };
     }
-    if (Object.keys(entries).length) recordPending(process.cwd(), `${index}of${count}`, entries);
+    if (Object.keys(entries).length) recordPending(process.cwd(), recordLabel, entries);
   } catch { /* no report (killed/bail before write) */ }
   try { rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ }
-  process.exit(result.ok ? 0 : (result.final.kind === 'pass' ? 0 : 1));
+  return result.ok || result.final.kind === 'pass';
+}
+
+// Work-queue mode (UKIT_CORE_QUEUE_DIR set by the verifier): this phase is a lane that claims chunks from one shared
+// planned order until it is drained, so the suite balances over however many lanes the adaptive cap lets run.
+async function runLane(index, count, dir) {
+  let queue;
+  try { queue = JSON.parse(readFileSync(path.join(dir, 'queue.json'), 'utf8')); } catch { queue = null; }
+  if (!queue) {
+    const files = listCoreFiles();
+    if (files.length === 0) { console.error('[core-batch] no test files listed'); process.exit(1); }
+    const unique = [...new Set(files)];
+    const { hashes } = await hashFiles(process.cwd(), unique);
+    const timing = readTiming(process.cwd());
+    const plan = planBatches(unique, 1, { timing, changed: changedSinceLastTag(process.cwd()), added: newTestFiles(process.cwd(), unique, timing), hashes, sizeOf: sizeReader(process.cwd()), focus: parseFocus(process.env.UKIT_TEST_FOCUS) });
+    queue = publishQueue(dir, buildQueue(unique, plan));
+  }
+  const total = queue.reduce((n, c) => n + c.files.length, 0);
+  let ran = 0; let ok = true;
+  for (let i = claimChunk(dir, queue.length); i !== null; i = claimChunk(dir, queue.length)) {
+    const { files: batch, priority } = queue[i];
+    try { assertBatchRunnable(batch); } catch (e) { console.error(`[core-batch] ${e.message}`); ok = false; continue; }
+    console.log(`[core-batch] lane ${index}/${count}: chunk ${i + 1}/${queue.length} (${batch.length} files; ${total} total in queue)`);
+    ran += batch.length;
+    if (!(await runFiles(batch, priority ?? [], `core-batch lane ${index}/${count} chunk ${i + 1}`, `lane${index}of${count}-c${i + 1}`))) ok = false;
+  }
+  console.log(`[core-batch] lane ${index}/${count} drained the queue after ${ran} file(s)`);
+  process.exit(ok ? 0 : 1);
+}
+
+async function main() {
+  const index = Number(process.argv[2]);
+  const count = Number(process.argv[3]);
+  if (!Number.isInteger(index) || !Number.isInteger(count) || count < 1 || index < 1 || index > count) {
+    console.error('usage: run-core-batch.mjs <batch 1..N> <N>');
+    process.exit(2);
+  }
+  if (process.env.UKIT_CORE_QUEUE_DIR) await runLane(index, count, process.env.UKIT_CORE_QUEUE_DIR);
+  const files = listCoreFiles();
+  if (files.length === 0) { console.error('[core-batch] no test files listed'); process.exit(1); }
+  const plan = await partitionWithPriority(files, count);
+  const batch = plan.batches[index - 1];
+  const priority = plan.priorities[index - 1] ?? [];
+  if (priority.length) console.log(`[core-batch] fail-first: ${plan.hot.length} hot file(s); ${priority.length} run first in this batch`);
+  try { assertBatchRunnable(batch); } catch (e) { console.error(`[core-batch] ${e.message}`); process.exit(1); }
+  console.log(`[core-batch] ${index}/${count}: ${batch.length} of ${files.length} files`);
+  const ok = await runFiles(batch, priority, `core-batch ${index}/${count}`, `${index}of${count}`);
+  process.exit(ok ? 0 : 1);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(path.resolve(process.argv[1]))).href) await main();

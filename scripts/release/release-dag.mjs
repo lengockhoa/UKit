@@ -56,10 +56,29 @@ export const OWN_LOAD_PER_HEAVY = 3;
 // 3 heavy lanes while external load stays under 0.6/core (was 0.35). Measured 5.1.7 on 10 cores: the 0.35 threshold
 // stepped batches 3-5 down to 2 lanes (491.5 s); forced 3 lanes passed in 382.7 s with batches only ~10% slower.
 export const IDLE_PER_CORE = 0.6;
-export function adaptiveHeavyCap({ env = process.env, cap, cpus = os.cpus().length, freeMemMb = null, loadavg1 = os.loadavg()[0], runningHeavy = 0 } = {}) {
+// Cheap gates (vitest/node, a few seconds) weigh less than a heavy lane.
+export const OWN_LOAD_PER_CHEAP = 2;
+const LOADAVG_TAU_MS = 60_000; // loadavg1 is an exponential moving average with a ~60 s time constant
+
+// loadavg1 LAGS: after a phase ends its load keeps counting for ~a minute, while `runningHeavy` drops at once.
+// Discounting only the instantaneous count therefore left a finished phase's load in the "external" share
+// (5.2.3: heavy starts waited ~30 s after the cheap stage and again after the handoff lane ended, 14.6 s ->
+// 45 s and 202 s -> 233 s). The tracker keeps the same moving average of the verifier's OWN load, so the
+// discount decays exactly like loadavg does. `now` is injectable for tests.
+export function createOwnLoadTracker({ now = Date.now, tauMs = LOADAVG_TAU_MS } = {}) {
+  let ema = 0; let instant = 0; let at = now();
+  const advance = () => { const t = now(); const dt = Math.max(0, t - at); ema = instant + (ema - instant) * Math.exp(-dt / tauMs); at = t; };
+  return {
+    set(heavy, cheap) { advance(); instant = Math.max(0, heavy) * OWN_LOAD_PER_HEAVY + Math.max(0, cheap) * OWN_LOAD_PER_CHEAP; },
+    value() { advance(); return ema; },
+  };
+}
+
+export function adaptiveHeavyCap({ env = process.env, cap, cpus = os.cpus().length, freeMemMb = null, loadavg1 = os.loadavg()[0], runningHeavy = 0, ownLoad = null } = {}) {
   const forced = Number(env.UKIT_VERIFY_CONCURRENCY);
   if (Number.isInteger(forced) && forced >= 1) return Math.min(forced, 16);
-  const externalLoad = Math.max(0, loadavg1 - Math.max(0, runningHeavy) * OWN_LOAD_PER_HEAVY);
+  const own = Number.isFinite(ownLoad) ? Math.max(0, ownLoad) : Math.max(0, runningHeavy) * OWN_LOAD_PER_HEAVY;
+  const externalLoad = Math.max(0, loadavg1 - own);
   const perCore = cpus > 0 ? externalLoad / cpus : 0;
   let n = DEFAULT_HEAVY_CAP;
   if (cpus >= 8 && perCore < IDLE_PER_CORE && (freeMemMb == null || freeMemMb >= 6000)) n = 3;
@@ -87,7 +106,7 @@ export function defaultConcurrency({ env = process.env, cpus = os.cpus().length,
 // collectAll: nothing is aborted or left unscheduled after a failure; a dependency is satisfied once it
 // has finished (passed OR failed) so every phase runs and every failure is reported. `failed` is the
 // first failure, `failedAll` lists them all.
-export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap = cap, execute, canStart = () => true, pollMs = 1000, collectAll = false }) {
+export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap = cap, execute, canStart = () => true, pollMs = 1000, collectAll = false, now = Date.now }) {
   const state = steps.map(() => 'pending'); // pending | running | passed | failed
   const controller = new AbortController();
   let failed = null;
@@ -97,6 +116,8 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap =
   let running = 0;
   let runningHeavy = 0;
   const order = [];
+  const ownLoad = createOwnLoadTracker({ now });
+  let runningCheap = 0;
   let capRecheck = null; // one pending re-check while a ready heavy phase is held back only by the adaptive cap
   await new Promise((resolve) => {
     const pump = () => {
@@ -109,11 +130,11 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap =
         for (const i of ready) {
           const heavy = !isCheap(steps[i]);
           if (running >= cap) break;
-          if (heavy && runningHeavy >= (typeof heavyCap === 'function' ? heavyCap({ runningHeavy }) : heavyCap)) { heldByCap = heldByCap || typeof heavyCap === 'function'; continue; }
+          if (heavy && runningHeavy >= (typeof heavyCap === 'function' ? heavyCap({ runningHeavy, ownLoad: ownLoad.value() }) : heavyCap)) { heldByCap = heldByCap || typeof heavyCap === 'function'; continue; }
           if (running > 0 && !canStart()) { setTimeout(pump, pollMs).unref?.(); break; }
-          state[i] = 'running'; running += 1; if (heavy) runningHeavy += 1; order.push(i);
+          state[i] = 'running'; running += 1; if (heavy) runningHeavy += 1; else runningCheap += 1; ownLoad.set(runningHeavy, runningCheap); order.push(i);
           Promise.resolve().then(() => execute(i, controller.signal)).catch(() => false).then((ok) => {
-            running -= 1; if (heavy) runningHeavy -= 1;
+            running -= 1; if (heavy) runningHeavy -= 1; else runningCheap -= 1; ownLoad.set(runningHeavy, runningCheap);
             state[i] = ok ? 'passed' : 'failed';
             if (!ok) { failedAll.push(i); if (failed === null) { failed = i; if (!collectAll) controller.abort(); } }
             pump();
@@ -121,7 +142,7 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap =
         }
       }
       // A function cap can rise while phases run (load drops): re-check instead of waiting for the next finish.
-      if (heldByCap && running > 0 && !stopped()) { capRecheck = setTimeout(pump, Math.max(pollMs, 1) * 10); capRecheck.unref?.(); }
+      if (heldByCap && running > 0 && !stopped()) { capRecheck = setTimeout(pump, Math.max(pollMs, 1) * 3); capRecheck.unref?.(); }
       if (running === 0 && (stopped() || state.every((s) => s === 'passed' || s === 'failed'))) resolve();
     };
     pump();

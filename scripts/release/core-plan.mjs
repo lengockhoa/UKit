@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, linkSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HEAVY_FIRST } from './heavy-first.mjs';
@@ -157,4 +157,50 @@ export function planBatches(files, count, { timing = { files: {} }, changed = ne
 
 export function sizeReader(root) {
   return (f) => { try { return statSync(path.join(root, f)).size; } catch { return 0; } };
+}
+
+// Shared work queue (work-stealing). The verifier's heavy-lane cap is adaptive (2-3), so N fixed batches run in
+// ceil(N/cap) waves and the slowest wave dictates the wall time (5.2.3: batches 157/222/146/152/125 s, 510 s total).
+// Instead every core phase is a LANE that claims the next chunk of ONE planned order until the queue is empty:
+// the work balances over however many lanes actually run, and a lane that starts late simply finds less (or no) work.
+// The order is the single-batch plan (fail-first tiers, then longest first), cut into chunks of ~targetMs recorded
+// work. Coverage is asserted; each chunk is claimed exactly once via an atomic mkdir.
+export function buildQueue(files, plan, { targetMs, minChunkMs = 20_000, divisor = 40 } = {}) {
+  const ordered = plan.batches[0];
+  const total = ordered.reduce((n, f) => n + plan.estimate(f), 0);
+  const limit = targetMs ?? Math.max(minChunkMs, total / divisor);
+  const chunks = [];
+  let cur = []; let load = 0;
+  for (const f of ordered) {
+    cur.push(f); load += plan.estimate(f);
+    if (load >= limit) { chunks.push(cur); cur = []; load = 0; }
+  }
+  if (cur.length) chunks.push(cur);
+  const hot = new Set(plan.hot);
+  const queue = chunks.map((c) => ({ files: c, priority: c.filter((f) => hot.has(f)) }));
+  const flat = queue.flatMap((c) => c.files);
+  const unique = [...new Set(files)];
+  if (flat.length !== unique.length || new Set(flat).size !== unique.length || !unique.every((f) => flat.includes(f))) {
+    throw new Error('core work queue does not cover the full test file list');
+  }
+  return queue;
+}
+
+// First lane publishes the plan (hard link = atomic create-if-absent, readers never see a partial file); every other
+// lane adopts it, so lanes can never disagree on the chunking even if their own planning inputs drifted.
+export function publishQueue(dir, queue) {
+  mkdirSync(dir, { recursive: true });
+  const planFile = path.join(dir, 'queue.json');
+  const tmp = path.join(dir, `queue.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+  writeFileSync(tmp, JSON.stringify(queue));
+  try { linkSync(tmp, planFile); } catch (e) { if (e.code !== 'EEXIST') throw e; } finally { rmSync(tmp, { force: true }); }
+  return JSON.parse(readFileSync(planFile, 'utf8'));
+}
+
+// Claims the lowest unclaimed chunk index (atomic mkdir), or null when the queue is drained.
+export function claimChunk(dir, total) {
+  for (let i = 0; i < total; i += 1) {
+    try { mkdirSync(path.join(dir, `claim-${i}`)); return i; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  return null;
 }

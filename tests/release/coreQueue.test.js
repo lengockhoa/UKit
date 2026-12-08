@@ -1,0 +1,55 @@
+// @test-size small
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { planBatches, buildQueue, publishQueue, claimChunk } from '../../scripts/release/core-plan.mjs';
+
+const roots = [];
+afterEach(() => { for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true }); });
+const tmp = () => { const r = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-core-queue-')); roots.push(r); return r; };
+const files = Array.from({ length: 60 }, (_, i) => `tests/x${i % 6}/f${i}.test.js`);
+const timing = { files: Object.fromEntries(files.map((f, i) => [f, { ms: i === 0 ? 60_000 : 1000 + (i % 7) * 500 }])) };
+const queueFor = (t = timing, extra = {}) => buildQueue(files, planBatches(files, 1, { timing: t, ...extra }));
+
+describe('core work queue', () => {
+  it('chunks cover every file exactly once', () => {
+    const q = queueFor();
+    const flat = q.flatMap((c) => c.files);
+    expect(q.length).toBeGreaterThan(3);
+    expect(flat.slice().sort()).toEqual([...files].sort());
+  });
+  it('is balanced across any lane count: greedy lanes finish within one chunk of each other', () => {
+    const q = queueFor();
+    const ms = (c) => c.files.reduce((n, f) => n + timing.files[f].ms, 0);
+    for (const lanes of [2, 3, 5]) {
+      const load = Array(lanes).fill(0);
+      for (const c of q) load[load.indexOf(Math.min(...load))] += ms(c); // a free lane claims the next chunk
+      expect(Math.max(...load) - Math.min(...load)).toBeLessThanOrEqual(Math.max(...q.map(ms)));
+    }
+  });
+  it('keeps fail-first order: failed file is in the first chunk and listed as priority', () => {
+    const t = { files: { ...timing.files, [files[40]]: { ms: 500, failed: true } } };
+    const q = queueFor(t);
+    expect(q[0].files[0]).toBe(files[40]);
+    expect(q[0].priority).toContain(files[40]);
+  });
+  it('lanes drain the queue exactly once: every chunk claimed by one lane, late lanes get nothing', () => {
+    const dir = path.join(tmp(), 'q');
+    const q = publishQueue(dir, queueFor());
+    const seen = [];
+    for (let lane = 0; lane < 3; lane += 1) for (let i = claimChunk(dir, q.length); i !== null; i = claimChunk(dir, q.length)) seen.push(i);
+    expect(seen.sort((a, b) => a - b)).toEqual(q.map((_, i) => i));
+    expect(claimChunk(dir, q.length)).toBeNull();
+  });
+  it('the first published plan wins; later lanes adopt it', () => {
+    const dir = path.join(tmp(), 'q');
+    const first = publishQueue(dir, [{ files: ['a'], priority: [] }]);
+    const second = publishQueue(dir, [{ files: ['b'], priority: [] }]);
+    expect(second).toEqual(first);
+  });
+  it('refuses a plan that does not cover the list', () => {
+    const plan = planBatches(files, 1, { timing });
+    expect(() => buildQueue(files.concat('tests/new.test.js'), plan)).toThrow(/cover/);
+  });
+});
