@@ -85,4 +85,4 @@ docs/project-intelligence/
 native/target/
 
 # Vite/Vitest transient bundled-config files (written while a vitest process loads vitest.config.js)
-*.timestamp-*.mjs
+/vitest.config.js.timestamp-*.mjs
