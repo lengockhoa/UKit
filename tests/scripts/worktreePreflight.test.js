@@ -114,7 +114,12 @@ afterAll(() => {
     expect(fs.lstatSync(root).isSymbolicLink()).toBe(false);
     expect(realCommonDir(root)).toBe(fixtureCommonDir);
     const removed = git(['worktree', 'remove', '--force', root]);
-    expect(removed.status, removed.stderr).toBe(0);
+    if (removed.status !== 0) {
+      // A detached post-install writer (index/semantic lane) can still be adding files when git
+      // deletes the tree ("Directory not empty"); finish the removal with fs retries, then prune.
+      expect(removed.stderr).toMatch(/Directory not empty/);
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
     expect(fs.existsSync(root)).toBe(false);
   }
   expect(git(['worktree', 'prune']).status).toBe(0); // Only the independent fixture common-dir.
