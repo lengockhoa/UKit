@@ -250,5 +250,5 @@
       "rep": 2
     }
   ],
-  "limits": "macOS arm64 only, shared dev machine, wall-clock of a few reps; Linux cgroup / Windows unverified."
+  "limits": "OrbStack linux/arm64 VM, 2.5 GB cgroup v2 (--memory 2500m, --cpus 6), N=4, 3 reps, synthetic 6000-case projects; Windows unverified. Pre-fix (5.2.6) run tail: uve-coordinator-contention-cgroup-prefix-2026-12-08.log"
 }

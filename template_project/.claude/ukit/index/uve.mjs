@@ -332,7 +332,6 @@ export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, 
   return { open: reasons.length === 0, reasons, stats, evidence: mine.map((e) => e.id), snapshots: [...new Set(mine.map((e) => `${e.rec.snapshot.head}:${e.rec.snapshot.tree}`))] };
 }
 
-/** Repo-shipped prebuilt (prebuilds/<platform>-<arch>/) verified against prebuilds/manifest.json sha256; null when absent or mismatched. */
 /** Prebuild key as in prebuilds/manifest.json (src/native/prebuilds.js NATIVE_TARGETS): linux keys carry the libc. */
 export function prebuildKey({ platform = process.platform, arch = process.arch, report } = {}) {
   if (platform !== 'linux') return `${platform}-${arch}`;
@@ -341,6 +340,7 @@ export function prebuildKey({ platform = process.platform, arch = process.arch, 
   return `linux-${arch}-${libc}`;
 }
 
+/** Repo-shipped prebuilt (prebuilds/<prebuildKey()>/, e.g. darwin-arm64 or linux-x64-gnu) verified against prebuilds/manifest.json sha256; null when absent or mismatched. */
 export function repoPrebuiltBin(root) {
   const key = prebuildKey();
   const bin = path.join(root, 'prebuilds', key, process.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native');

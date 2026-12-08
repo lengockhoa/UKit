@@ -5,8 +5,11 @@ All notable changes to UKit are documented here.
 ## 5.2.7 - 2026-12-08
 
 ### Resource coordinator no longer starves small machines (`uve-slots.mjs`, shipped)
-- In a memory-limited container (2.5 GB cgroup) every coordinated test run waited the full 600 s and failed: an unseen project is estimated at 2048 MB + 512 MB reserve, more than the container ever had free, and admission refused it although no other UKit run was active. The memory check now only throttles while another UKit lease is held; with none held the next job starts. Critical OS memory pressure still blocks. Regression test in `tests/index/uveSlots.test.js`.
+- In a memory-limited container (2.5 GB cgroup) every coordinated test run waited the full 600 s and failed: an unseen project is estimated at 2048 MB + 512 MB reserve, more than the container ever had free, and admission refused it although no other UKit run was active (pre-fix raw output: `docs/release/evidence/uve-coordinator-contention-cgroup-prefix-2026-12-08.log`, 12 failures, makespan ~600 s). The memory check now only throttles while another UKit lease is held; with none held the next job starts. Critical OS memory pressure still blocks. Regression test in `tests/index/uveSlots.test.js`.
 - Measured after the fix in the same container (4 projects, 3 reps): coordinated makespan 31.5 s vs 39.9 s uncontrolled, peak RSS sum 782 MB vs 2341 MB, minimum free memory 2085 MB vs 1344 MB (uncontrolled worst 147 MB), 0 failures in both. `docs/release/uve-coordinator.md`, `docs/release/evidence/uve-coordinator-contention-cgroup-2026-12-08.json`.
+
+### Linux native prebuild lookup (`uve.mjs`, shipped)
+- `repoPrebuiltBin` looked up `prebuilds/linux-<arch>/`, a key that does not exist (Linux prebuild keys carry the libc: `linux-<arch>-gnu|musl`), so on Linux the shadow harness and the gate's native probe never found the shipped binary. New `prebuildKey()` matches `prebuilds/manifest.json`; `tests/index/uve/uvePrebuiltKey.test.js` checks all 8 targets.
 
 ### Evidence
 - Cross-platform CI run 48008619444 on 5.2.6: all 5 runners pass; both Windows runners executed the native impact/protocol-v2 suites (326 tests, 304 passed, 22 skipped; was 54 skipped). `docs/release/uve-evidence/ci-cross-platform-2026-12-08-v526.json`.
