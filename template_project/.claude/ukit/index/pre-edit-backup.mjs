@@ -94,7 +94,7 @@ export async function runBackupHook({ projectRoot, payloadText }) {
     // V5-15: a task bound to one worktree must not write into a sibling; that refusal is a real deny, not an advisory backup failure.
     if (/^Path escapes project root:/.test(String(error?.message || '')) && readBoundWorktree(projectRoot, parseJsonInput(payloadText, {})?.cwd)) {
       const reason = `${error.message} (this task is bound to another worktree; sibling-worktree writes are refused)`;
-      return { code: 2, stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } })}\n`, stderr: `BLOCKED: ${reason}\n` };
+      return { code: 1, stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } })}\n`, stderr: `[ukit-safe-patch] backup ERROR: ${error.message}\n`, deny: true };
     }
     return { code: 1, stdout: '', stderr: `[ukit-safe-patch] backup ERROR: ${error?.message || error}\n` };
   }
