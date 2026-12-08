@@ -11,11 +11,12 @@ All notable changes to UKit are documented here.
 
 ### Release pipeline (repo-only)
 - Core suite lanes pull chunks from one shared queue (longest first, fail-first tier order kept, every file exactly once) instead of fixed batches, so no lane idles while another still has work.
+- A lane stops claiming new chunks after ~70% of the per-step deadline (the last lane never does), so a serial or load-throttled run cannot push one lane past the deadline; `release:verify` refuses PASS unless every chunk has a pass marker. The queue directory is only given to the core lanes. Phases are labelled `Core test suite (lane i/5)`.
 - The adaptive heavy-phase cap discounts its own running phases with a decaying estimate that mirrors the 1-minute load average, and held phases are re-checked every ~3 s instead of ~10 s. Tests: `tests/release/coreQueue.test.js`, `tests/release/releaseDagOwnLoad.test.js`.
 
 ### Tests
 - `tests/hooks/p0OmpAcceptance.test.js` raises the router hook deadline for its own run: on an overloaded host the 3 s hook watchdog could fire before the route was published and the test read the previous route. Routing semantics are unchanged; the production deadline stays 3 s.
-- `tests/index/laneParity.test.js` sets the same 20 s hook deadline on its hook spawns (it hit the 3 s watchdog under load in a release run). A suite-wide default was tried and rejected: hang-recovery hook tests rely on the 3 s default firing.
+- `tests/index/laneParity.test.js` sets a 20 s hook deadline on its hook spawns (p0OmpAcceptance uses 60 s) (it hit the 3 s watchdog under load in a release run). A suite-wide default was tried and rejected: hang-recovery hook tests rely on the 3 s default firing.
 
 ## 5.2.3 - 2026-12-08
 

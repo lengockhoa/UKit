@@ -24,6 +24,7 @@ function verifyFixture(root, body) {
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
   });
 }
+import { fakeCoreLaneShell } from '../helpers/fakeCoreLanes.mjs';
 import { candidateFingerprint } from '../../scripts/release/candidate-state.mjs';
 
 const roots = [];
@@ -76,7 +77,7 @@ describe('release candidate bytes, not checkpoint narration', () => {
     expect(run.exitCode).toBe(7);
   });
   it('allows a stable candidate through every existing mandatory phase', () => {
-    const result = verifyFixture(fixture(), 'exit 0');
+    const result = verifyFixture(fixture(), `${fakeCoreLaneShell()}\nexit 0`);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
     const preflight = result.stdout.indexOf('Live documentation preflight');

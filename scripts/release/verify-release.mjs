@@ -8,7 +8,7 @@ import { candidateFingerprint } from './candidate-state.mjs';
 import { engageFreeze } from './freeze.mjs';
 import { npmCacheDir, releaseSteps } from './release-steps.mjs';
 import { runTmpPreflight } from './tmp-preflight.mjs';
-import { foldPending } from './core-plan.mjs';
+import { foldPending, undoneChunks } from './core-plan.mjs';
 import { adaptiveHeavyCap, buildEdges, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
 
 const rootDir = process.cwd();
@@ -70,6 +70,9 @@ if (!process.env.VITEST && process.env.UKIT_VERIFY_NO_TMP_PREFLIGHT !== '1') {
 const steps = releaseSteps;
 
 const runDirectory = mkdtempSync(path.join(os.tmpdir(), 'ukit-release-run-'));
+// Only the core lanes share the work queue; other phases (and test children they spawn) never see it.
+const coreQueueDir = path.join(runDirectory, 'core-queue');
+const isCoreLane = (step) => step.label.startsWith('Core test suite');
 const candidate = candidateFingerprint(rootDir);
 const run = { pid: process.pid, candidate, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null, expectedPhases: steps.length, phases: [] };
 const persistRun = () => writeFileSync(path.join(runDirectory, 'result.json'), `${JSON.stringify(run, null, 2)}\n`);
@@ -122,7 +125,7 @@ async function executeStep(index, signal) {
   const step = steps[index];
   if (candidateDrifted()) return false; // never start a phase on changed bytes; running siblings still get recorded
   const logFile = path.join(runDirectory, `phase-${index}.log`);
-  const env = { ...step.env, UKIT_CORE_QUEUE_DIR: path.join(runDirectory, 'core-queue'), UKIT_RELEASE_VERIFY: '1', UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
+  const env = { ...step.env, ...(isCoreLane(step) ? { UKIT_CORE_QUEUE_DIR: coreQueueDir } : {}), UKIT_RELEASE_VERIFY: '1', UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
   const candidateBefore = candidateFingerprint(rootDir);
   const startedAt = new Date().toISOString();
   running.add(index); livePhase(); persistRun();
@@ -170,6 +173,13 @@ if (dag.failed !== null) {
   process.exit(results[dag.failed]?.nativeExitCode || 1);
 }
 assertCandidate();
+if (steps.some(isCoreLane)) {
+  const undone = undoneChunks(coreQueueDir);
+  if (undone === null || undone.length) {
+    console.error(`[release:verify] FAILED: core work queue ${undone === null ? 'was never published' : `has ${undone.length} chunk(s) without a pass marker (${undone.map((i) => i + 1).join(', ')})`}; refusing PASS.`);
+    process.exit(1);
+  }
+}
 run.phases = results; // canonical releaseSteps order, one entry per official phase
 if (run.phases.length !== steps.length || run.phases.some((p) => !p) || run.phases.some((p) => p.nativeExitCode !== 0 || p.signal)) {
   console.error('[release:verify] FAILED: a phase has no result; refusing PASS.');

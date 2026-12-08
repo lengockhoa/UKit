@@ -197,6 +197,25 @@ export function publishQueue(dir, queue) {
   return JSON.parse(readFileSync(planFile, 'utf8'));
 }
 
+// Claim policy for a lane: lanes 1..N-1 stop claiming new chunks after 70% of the verifier's per-step deadline so
+// one lane cannot drain the whole suite past it (serial mode / cap stepped down under load); the last lane never stops.
+export const LANE_CLAIM_BUDGET = 0.7;
+export function laneMayClaim({ index, count, elapsedMs, stepTimeoutMs }) {
+  return index === count || elapsedMs < LANE_CLAIM_BUDGET * (Number(stepTimeoutMs) || 10 * 60 * 1000);
+}
+
+// A chunk is complete only once its lane ran it and it passed (marker written after the vitest run).
+export function markChunkDone(dir, i) { writeFileSync(path.join(dir, `done-${i}`), ''); }
+
+// Verifier check before PASS: the published plan exists and every chunk has a done marker. A lane that stopped
+// claiming early (budget) or died mid-chunk leaves a gap here, so an unrun chunk can never become a PASS.
+export function undoneChunks(dir) {
+  let queue;
+  try { queue = JSON.parse(readFileSync(path.join(dir, 'queue.json'), 'utf8')); } catch { return null; }
+  const done = new Set(readdirSync(dir).filter((n) => n.startsWith('done-')).map((n) => Number(n.slice(5))));
+  return queue.map((_, i) => i).filter((i) => !done.has(i));
+}
+
 // Claims the lowest unclaimed chunk index (atomic mkdir), or null when the queue is drained.
 export function claimChunk(dir, total) {
   for (let i = 0; i < total; i += 1) {

@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { fakeCoreLaneShell } from '../helpers/fakeCoreLanes.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -227,7 +228,7 @@ const guardOut = (root, resultPath) => { const r = spawnSync(process.execPath, [
 describe('verify-release DAG run evidence', () => {
   it('runs phases concurrently, records canonical order with timestamps and per-phase logs', () => {
     const { root, bin } = fixture();
-    fakeTool(bin, 'yarn', 'echo "log of $*"; sleep 0.3; exit 0');
+    fakeTool(bin, 'yarn', `${fakeCoreLaneShell()}\necho "log of $*"; sleep 0.3; exit 0`);
     fakeTool(bin, 'npm', 'exit 0');
     const { r, run, evidence } = verify(root, bin);
     expect(r.status).toBe(0);
@@ -241,12 +242,14 @@ describe('verify-release DAG run evidence', () => {
     const overlap = spans.some((x, i) => spans.some((y, j) => i !== j && x[0] < y[1] && y[0] < x[1] && x[0] !== x[1]));
     expect(overlap).toBe(true);
     run.phases.forEach((p) => { expect(p.candidate).toBe(run.candidate); expect(p.candidateBefore).toBe(run.candidate); expect(p.candidateAfter).toBe(run.candidate); });
+    // only the core lanes are handed the shared queue directory
+    run.phases.forEach((p, i) => { if (!p.label.startsWith('Core test suite') && p.command === 'yarn') expect(fs.readFileSync(path.join(evidence, `phase-${i}.log`), 'utf8')).not.toMatch(/QDIR=\[.+\]/); });
     expect(r.stdout).toMatch(/START .*Handoff isolated lane/);
     expect(r.stdout).toMatch(/FINISH .*Artifact smoke/);
   });
   it('publish-guard accepts the DAG result.json phase binding; a missing phase is refused', () => {
     const { root, bin } = fixture();
-    fakeTool(bin, 'yarn', 'exit 0'); fakeTool(bin, 'npm', 'exit 0');
+    fakeTool(bin, 'yarn', `${fakeCoreLaneShell()}\nexit 0`); fakeTool(bin, 'npm', 'exit 0');
     const { r, run, evidence } = verify(root, bin);
     expect(r.status).toBe(0);
     const resultPath = path.join(evidence, 'result.json');
@@ -260,6 +263,21 @@ describe('verify-release DAG run evidence', () => {
     const phases = run.phases.slice(); [phases[0], phases[1]] = [phases[1], phases[0]];
     fs.writeFileSync(swapped, JSON.stringify({ ...run, phases }));
     expect(guardOut(root, swapped)).toContain('not bound to the real step list');
+  });
+  it('refuses PASS when every lane exits 0 but a core chunk has no pass marker', () => {
+    const { root, bin } = fixture();
+    fakeTool(bin, 'yarn', `${fakeCoreLaneShell(3, 2)}\nexit 0`); fakeTool(bin, 'npm', 'exit 0');
+    const { r } = verify(root, bin);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/core work queue has 1 chunk\(s\) without a pass marker \(3\)/);
+    expect(r.stdout).not.toContain('All release checks passed');
+  });
+  it('refuses PASS when the core lanes never published a queue', () => {
+    const { root, bin } = fixture();
+    fakeTool(bin, 'yarn', 'exit 0'); fakeTool(bin, 'npm', 'exit 0');
+    const { r } = verify(root, bin);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('core work queue was never published');
   });
   it('first failure stops new phases, prints the failing log tail and never passes', () => {
     const { root, bin } = fixture();

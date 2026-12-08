@@ -2,10 +2,10 @@ import { spawn, execFileSync } from 'node:child_process';
 import { statSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import { runWithPolicy } from './flaky-policy.mjs';
-import { planBatches, parseFocus, readTiming, hashFiles, changedSinceLastTag, newTestFiles, recordPending, sizeReader, buildQueue, publishQueue, claimChunk } from './core-plan.mjs';
+import { planBatches, parseFocus, readTiming, hashFiles, changedSinceLastTag, newTestFiles, recordPending, sizeReader, buildQueue, publishQueue, claimChunk, markChunkDone, laneMayClaim } from './core-plan.mjs';
 
 // Runs batch <index> of <count> of the release core suite (everything `yarn test:release-core`
 // would run). The file list is computed at run time from vitest itself, so new tests are never
@@ -89,14 +89,18 @@ async function runLane(index, count, dir) {
   }
   const total = queue.reduce((n, c) => n + c.files.length, 0);
   let ran = 0; let ok = true;
-  for (let i = claimChunk(dir, queue.length); i !== null; i = claimChunk(dir, queue.length)) {
+  // Budgeted claiming (laneMayClaim); the verifier refuses PASS unless every chunk has a done marker.
+  const started = Date.now();
+  const mayClaim = () => laneMayClaim({ index, count, elapsedMs: Date.now() - started, stepTimeoutMs: process.env.UKIT_VERIFY_STEP_TIMEOUT_MS });
+  for (let i = mayClaim() ? claimChunk(dir, queue.length) : null; i !== null; i = mayClaim() ? claimChunk(dir, queue.length) : null) {
     const { files: batch, priority } = queue[i];
     try { assertBatchRunnable(batch); } catch (e) { console.error(`[core-batch] ${e.message}`); ok = false; continue; }
     console.log(`[core-batch] lane ${index}/${count}: chunk ${i + 1}/${queue.length} (${batch.length} files; ${total} total in queue)`);
     ran += batch.length;
-    if (!(await runFiles(batch, priority ?? [], `core-batch lane ${index}/${count} chunk ${i + 1}`, `lane${index}of${count}-c${i + 1}`))) ok = false;
+    if (await runFiles(batch, priority ?? [], `core-batch lane ${index}/${count} chunk ${i + 1}`, `lane${index}of${count}-c${i + 1}`)) markChunkDone(dir, i); else ok = false;
   }
-  console.log(`[core-batch] lane ${index}/${count} drained the queue after ${ran} file(s)`);
+  const left = queue.length - readdirSync(dir).filter((n) => n.startsWith('claim-')).length;
+  console.log(`[core-batch] lane ${index}/${count} ran ${ran} file(s); ${left > 0 ? `stopped at its time budget, ${left} chunk(s) left for later lanes` : 'queue drained'}`);
   process.exit(ok ? 0 : 1);
 }
 

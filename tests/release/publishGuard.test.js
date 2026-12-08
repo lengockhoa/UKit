@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { fakeCoreLaneShell } from '../helpers/fakeCoreLanes.mjs';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -824,7 +825,7 @@ describe('verify-release persists per-phase native-exit evidence', () => {
     const bin = path.join(root, 'fake-bin');
     fs.mkdirSync(bin);
     for (const name of ['yarn', 'npm']) {
-      fs.writeFileSync(path.join(bin, name), '#!/bin/sh\nexit 0\n');
+      fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${name === 'yarn' ? `${fakeCoreLaneShell()}\n` : ''}exit 0\n`);
       fs.chmodSync(path.join(bin, name), 0o755);
     }
     const result = spawnSync(process.execPath, [VERIFIER], {

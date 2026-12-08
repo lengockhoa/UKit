@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { planBatches, buildQueue, publishQueue, claimChunk } from '../../scripts/release/core-plan.mjs';
+import { planBatches, buildQueue, publishQueue, claimChunk, markChunkDone, undoneChunks, laneMayClaim } from '../../scripts/release/core-plan.mjs';
 
 const roots = [];
 afterEach(() => { for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true }); });
@@ -41,6 +41,27 @@ describe('core work queue', () => {
     for (let lane = 0; lane < 3; lane += 1) for (let i = claimChunk(dir, q.length); i !== null; i = claimChunk(dir, q.length)) seen.push(i);
     expect(seen.sort((a, b) => a - b)).toEqual(q.map((_, i) => i));
     expect(claimChunk(dir, q.length)).toBeNull();
+  });
+  it('undoneChunks: null without a plan, lists chunks lacking a pass marker, empty when all passed', () => {
+    const dir = path.join(tmp(), 'q');
+    expect(undoneChunks(dir)).toBeNull();
+    fs.mkdirSync(dir);
+    expect(undoneChunks(dir)).toBeNull();
+    const q = publishQueue(dir, queueFor());
+    expect(undoneChunks(dir)).toEqual(q.map((_, i) => i));
+    claimChunk(dir, q.length); claimChunk(dir, q.length); // claimed but never passed: still undone
+    markChunkDone(dir, 0);
+    expect(undoneChunks(dir)).toEqual(q.map((_, i) => i).slice(1));
+    for (let i = 1; i < q.length; i += 1) markChunkDone(dir, i);
+    expect(undoneChunks(dir)).toEqual([]);
+  });
+  it('laneMayClaim: non-last lanes stop at 70% of the step deadline, the last lane never stops', () => {
+    expect(laneMayClaim({ index: 1, count: 5, elapsedMs: 0, stepTimeoutMs: 600_000 })).toBe(true);
+    expect(laneMayClaim({ index: 1, count: 5, elapsedMs: 419_999, stepTimeoutMs: 600_000 })).toBe(true);
+    expect(laneMayClaim({ index: 4, count: 5, elapsedMs: 420_000, stepTimeoutMs: 600_000 })).toBe(false);
+    expect(laneMayClaim({ index: 5, count: 5, elapsedMs: 10_000_000, stepTimeoutMs: 600_000 })).toBe(true);
+    expect(laneMayClaim({ index: 2, count: 5, elapsedMs: 420_000, stepTimeoutMs: undefined })).toBe(false); // default 10 min
+    expect(laneMayClaim({ index: 2, count: 5, elapsedMs: 100, stepTimeoutMs: '1000' })).toBe(true);
   });
   it('the first published plan wins; later lanes adopt it', () => {
     const dir = path.join(tmp(), 'q');

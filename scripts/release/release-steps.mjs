@@ -73,8 +73,8 @@ export const releaseSteps = [
     env: process.env,
   },
   ...Array.from({ length: CORE_BATCHES }, (_, i) => ({
-    // Same file set as `yarn test:release-core`, split so no single step nears the per-step deadline.
-    label: `Core test suite (batch ${i + 1}/${CORE_BATCHES})`,
+    // Same file set as `yarn test:release-core`; the lanes share one chunk queue (run-core-batch.mjs) and each stays under the per-step deadline.
+    label: `Core test suite (lane ${i + 1}/${CORE_BATCHES})`,
     command: 'yarn',
     args: ['test:release-core-batch', String(i + 1), String(CORE_BATCHES)],
     env: process.env,

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fakeCoreLaneShell } from '../helpers/fakeCoreLanes.mjs';
 
 // TASK-010 — scripts toolchain audit.
 // Case 1: verify-release step list is bounded and reports pass/fail per step.
@@ -76,7 +77,7 @@ function smallRepo() {
 describe('verify-release step list (case 1)', () => {
   it('runs every step and reports pass when all children succeed', () => {
     const binDir = mkTmp('ukit-t010-bin-ok-');
-    fakeBin(binDir, 'yarn', '#!/bin/sh\nexit 0\n');
+    fakeBin(binDir, 'yarn', `#!/bin/sh\n${fakeCoreLaneShell()}\nexit 0\n`);
     fakeBin(binDir, 'npm', '#!/bin/sh\nexit 0\n');
 
     const result = run(VERIFY_RELEASE, [], {
