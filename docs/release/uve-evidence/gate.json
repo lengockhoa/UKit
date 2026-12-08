@@ -4,9 +4,62 @@
   "seeded": 24,
   "missed": 0,
   "recall": 1,
-  "rulesHash": "946aa912efd8f955d8bd90f9803e65f7e318f78eb1d37c8985d94d486dde82e3",
-  "createdAt": "2026-12-08T00:28:02.918Z",
+  "rulesHash": "c9cd04ff83966e4b119bffc384dc7bec2c0ebe372620252bf2832fc2627ee042",
+  "createdAt": "2026-12-08T10:00:04.959Z",
   "open": true,
+  "platform": "darwin-arm64",
+  "platforms": {
+    "darwin-arm64": {
+      "open": true,
+      "reasons": [],
+      "stats": {
+        "evidenceFiles": 1,
+        "comparisons": 24,
+        "errored": 0,
+        "detected": 14,
+        "misses": 0,
+        "kinds": [
+          "contract",
+          "fixture",
+          "function",
+          "module",
+          "shared-core",
+          "test-discovery-config"
+        ]
+      },
+      "evidenceIds": [
+        "5f2a3dbb1558595ee8d6238d12e14da1c175dc15aa6708eaa3c049098f3a95a8"
+      ],
+      "snapshotIds": [
+        "db3cb49f4745284de90e9cabcf42d971bdafef74:f0fc0001704b6a9725f86a655dfb4b0334c5d3ad"
+      ]
+    },
+    "linux-arm64-gnu": {
+      "open": true,
+      "reasons": [],
+      "stats": {
+        "evidenceFiles": 1,
+        "comparisons": 24,
+        "errored": 0,
+        "detected": 14,
+        "misses": 0,
+        "kinds": [
+          "contract",
+          "fixture",
+          "function",
+          "module",
+          "shared-core",
+          "test-discovery-config"
+        ]
+      },
+      "evidenceIds": [
+        "413bec2b22c3f6b90542c11ecf6cedbf95f009d126ddba00156627c8774125f5"
+      ],
+      "snapshotIds": [
+        "db3cb49f4745284de90e9cabcf42d971bdafef74:f0fc0001704b6a9725f86a655dfb4b0334c5d3ad"
+      ]
+    }
+  },
   "criteria": {
     "minComparisons": 20,
     "minDetected": 5,
@@ -37,12 +90,12 @@
   },
   "reasons": [],
   "evidenceIds": [
-    "3db2b891a55e6135f668d44e53cf48a3f318e08ef6efb3c31d79b75f536ff091"
+    "5f2a3dbb1558595ee8d6238d12e14da1c175dc15aa6708eaa3c049098f3a95a8"
   ],
   "snapshotIds": [
-    "e72a42b0abc4221bd12230aff0d304de576a8957:ba2bdd1aef51bca6f44b3d07de32eed1a59ea436"
+    "db3cb49f4745284de90e9cabcf42d971bdafef74:f0fc0001704b6a9725f86a655dfb4b0334c5d3ad"
   ],
-  "producingVersion": "5.2.0",
-  "evaluatedAt": "2026-12-08T00:28:02.911Z",
-  "integrity": "72a01af4e09f94549555e55b800e90f0d43ec159a264e4ba522ec3ce33c1c60e"
+  "producingVersion": "5.2.7",
+  "evaluatedAt": "2026-12-08T10:00:04.950Z",
+  "integrity": "fdbd594fd09aea96fd72780fea0fdf7627a46e527cd3d4fc9c056ed5000ae92e"
 }

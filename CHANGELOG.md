@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.8 - 2026-12-08
+
+### Selection gate is per platform (`uve.mjs`, shipped)
+- Shadow evidence now records the platform it ran on (`prebuildKey()`), and `test-batches.mjs uve gate --evaluate` judges each platform separately. `gate.json` lists `platforms.<key>.open`; the gate opens only for the platform UKit is running on, so darwin evidence no longer opens the gate on Linux or Windows. Evidence without a platform never opens it, and a confirmed miss on any platform closes it everywhere. An older `gate.json` without `platforms` reads as closed until re-evaluated. Tests: `tests/index/uve/uveGatePlatform.test.js`.
+
+### Shadow harness (`scripts/bench/uve-shadow.mjs`, repo-only)
+- The harness no longer counts its own `node_modules` symlink as a changed file (on Linux it forced every plan to the full suite). Runs on Windows: junction link, vitest started through node.
+- New manual workflow `.github/workflows/uve-shadow.yml`: the harness on 5 runners × 4 shards, uploads per-platform evidence. Not run yet.
+
+### Evidence
+- Shadow v5 (snapshot db3cb49f, 24 mutations each): darwin-arm64 and linux-arm64-gnu (container, non-root, shipped prebuild) — 14 detected, 0 confirmed misses, recall 1, mean selection 0.8182. Gate OPEN for darwin-arm64 and linux-arm64-gnu; closed elsewhere. `docs/release/uve.md`, `docs/release/uve-evidence/`.
+
 ## 5.2.7 - 2026-12-08
 
 ### Resource coordinator no longer starves small machines (`uve-slots.mjs`, shipped)
