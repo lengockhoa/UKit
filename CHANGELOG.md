@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.10 - 2026-12-08
+
+### UVE gate: linux-x64-gnu opened on GitHub-hosted evidence
+- First `uve-shadow.yml` run (48042358987, `ci/uve-shadow` @7c2f7211, rules hash c9cd04ff…, shipped prebuilds): the 4 `ubuntu-latest` shards cover all 24 mutations on linux-x64-gnu — universe 553, 25 baseline failures excluded, 14 detected, **0 confirmed misses**, 0 unconfirmed outside-selection failures. Raw: `docs/release/uve-evidence/shadow-ci-linux-x64-gnu-shard{1..4}.json`. `gate.json` now OPEN for darwin-arm64, linux-arm64-gnu and linux-x64-gnu. win32-x64 / win32-arm64 were still running when this release was cut and stay closed; darwin-x64 has no runner in the matrix and stays closed.
+
+### Owner STOP
+- A resume word in the sentence after a stop ("stop. ok continue", "dừng lại. ok tiếp tục đi") is no longer read as STOP. "stop. I will do it myself" / "stop. Thanks" stay STOP.
+
 ## 5.2.9 - 2026-12-08
 
 ### Owner STOP with a reinforcing tail (all engines)

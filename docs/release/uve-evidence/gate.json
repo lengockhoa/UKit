@@ -5,7 +5,7 @@
   "missed": 0,
   "recall": 1,
   "rulesHash": "c9cd04ff83966e4b119bffc384dc7bec2c0ebe372620252bf2832fc2627ee042",
-  "createdAt": "2026-12-08T10:00:04.959Z",
+  "createdAt": "2026-12-08T11:13:26.554Z",
   "open": true,
   "platform": "darwin-arm64",
   "platforms": {
@@ -58,6 +58,34 @@
       "snapshotIds": [
         "db3cb49f4745284de90e9cabcf42d971bdafef74:f0fc0001704b6a9725f86a655dfb4b0334c5d3ad"
       ]
+    },
+    "linux-x64-gnu": {
+      "open": true,
+      "reasons": [],
+      "stats": {
+        "evidenceFiles": 4,
+        "comparisons": 24,
+        "errored": 0,
+        "detected": 14,
+        "misses": 0,
+        "kinds": [
+          "contract",
+          "fixture",
+          "function",
+          "module",
+          "shared-core",
+          "test-discovery-config"
+        ]
+      },
+      "evidenceIds": [
+        "456f7339b5c33cd906955eea2d07ca8e9430284bfb809f26883bf7b4a1d5ca3e",
+        "0a51c839e40aa4901baa2b44e9acfba99c83a17e8478503cc48287dc118691f4",
+        "0edcdaac1d16c60cef9ba8d5faec29ba584278b30e14ae6f022ca1242bb1f37c",
+        "1134ff63a498b497db5f86089aec7b2490380d55f84e7fdd86ee06404de49953"
+      ],
+      "snapshotIds": [
+        "7c2f7211e4b7f833981576415f23020d6898a172:cb1523b78940267f7e332818940a4bbd59efac82"
+      ]
     }
   },
   "criteria": {
@@ -95,7 +123,7 @@
   "snapshotIds": [
     "db3cb49f4745284de90e9cabcf42d971bdafef74:f0fc0001704b6a9725f86a655dfb4b0334c5d3ad"
   ],
-  "producingVersion": "5.2.7",
-  "evaluatedAt": "2026-12-08T10:00:04.950Z",
-  "integrity": "fdbd594fd09aea96fd72780fea0fdf7627a46e527cd3d4fc9c056ed5000ae92e"
+  "producingVersion": "5.2.9",
+  "evaluatedAt": "2026-12-08T11:13:26.537Z",
+  "integrity": "01d217171b74550a0428510a90a12470877baad36cb17792729c4e7699a7a5c4"
 }

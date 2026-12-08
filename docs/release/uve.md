@@ -156,4 +156,8 @@ opens only when the entry for the platform it runs on is open (a record without 
   24 comparisons, 14 detected, 391 failing files, **0 confirmed misses**, recall 1, mean selection 0.8182; same authority split and per-mutation selection as Linux.
 - Gate record (`gate.json`, evaluated on darwin-arm64 with a live native probe): **OPEN**; `platforms.darwin-arm64` open, `platforms.linux-arm64-gnu` open on its evidence (no live probe on Linux
   at evaluation time; `readGate` itself does not probe, but without a loadable native binary every plan falls back to the full suite). win32-x64 / win32-arm64 / linux-x64 / darwin-x64: no shadow evidence, so the gate stays closed there.
-  `.github/workflows/uve-shadow.yml` (manual dispatch, 5 runners × 4 shards) produces that evidence; not run yet.
+  `.github/workflows/uve-shadow.yml` (manual dispatch, 5 runners × 4 shards) produces that evidence.
+- **linux-x64-gnu (5.2.10)** (`uve-evidence/shadow-ci-linux-x64-gnu-shard{1..4}.json`): GitHub-hosted `ubuntu-latest`, run 48042358987 on `ci/uve-shadow` @7c2f7211 (same rules hash
+  c9cd04ff…), shipped prebuild. 25 baseline failures excluded. Shards 1-4 = mutations #1-6, #7-12, #13-18, #19-24: 14 detected, **0 confirmed misses**, 0 unconfirmed outside-selection
+  failures; per-mutation selection identical to darwin/linux-arm64 (19 `native-impact`, 5 `conservative-fallback`). `gate.json`: `platforms.linux-x64-gnu` OPEN. The ubuntu-24.04-arm and macos-latest
+  jobs of the same run completed successfully; their artifacts are not added to the ledger (those platforms are already open on local evidence); win32-x64 / win32-arm64 shards were still running at this release and stay closed. darwin-x64 has no runner in the matrix.

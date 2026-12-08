@@ -8,11 +8,13 @@ describe('owner stop reinforcing tail', () => {
     'dừng lại, không làm gì nữa', 'dừng lại đi', 'dừng hết lại', 'stop lại, đừng làm gì thêm', 'thôi dừng lại, chờ tôi',
     'dừng lại. Không làm gì nữa', 'stop, do nothing more', 'stop now and wait', "stop. don't do anything else", 'Stop, do nothing else',
     'dừng lại', 'stop',
+    'stop. I will do it myself', 'dừng lại. Tôi tự sửa', 'stop. Thanks', 'stop! wait for me', 'stop. continuing is not allowed',
   ])('stop: %s', (p) => expect(kind(p)).toBe('stop'));
   it.each([
     'dừng lại rồi sửa file a.js', 'stop the server and restart it', 'stop using lodash in utils', 'sao lại dừng?',
     'stop, then fix the bug', 'dừng lại, sửa lỗi login', 'stop and run the tests', 'dừng lại, không làm gì nữa nhưng hãy sửa a.js',
     'stop doing nothing and deploy', 'dừng lại đi. Sau đó chạy test', 'dừng lại. Và push đi', 'dừng lại. sau đó sửa a.js',
+    'stop. ok continue', 'stop. continue', 'dừng lại. ok tiếp tục đi',
   ])('not stop: %s', (p) => expect(kind(p)).toBe(null));
 });
 
