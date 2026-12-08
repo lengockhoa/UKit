@@ -1,14 +1,19 @@
 // W531: test helper children (hang workers / lock holders) must not outlive a killed parent.
 import { describe, it, expect } from 'vitest';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 
-const WATCHDOG = 'const pp = process.ppid; setInterval(() => { try { process.kill(pp, 0); } catch { process.exit(0); } }, 100);';
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// The watched pid comes from env (not process.ppid at startup): a parent killed before the child reads ppid
+// would otherwise leave it watching its new reaper parent forever.
+const WATCHDOG = "const pp = Number(process.env.UKIT_WATCH_PID) || process.ppid; const sp = process.ppid; setInterval(() => { if (process.ppid !== sp) process.exit(0); try { process.kill(pp, 0); } catch { process.exit(0); } }, 100);";
+// A zombie (exited, not yet reaped by a container init) still answers kill(pid, 0); count it as dead.
+const zombie = (pid) => { try { return /\) Z /.test(fs.readFileSync(`/proc/${pid}/stat`, "utf8")); } catch { return false; } };
+const alive = (pid) => { try { process.kill(pid, 0); } catch (e) { return e.code === "EPERM"; } return !zombie(pid); };
 
 describe('orphan-safe helper children', () => {
   it('watchdog child exits on its own after its parent is SIGKILLed', async () => {
     const parentSrc = `const { spawn } = require('node:child_process');
-const c = spawn(process.execPath, ['-e', ${JSON.stringify(WATCHDOG)}], { stdio: 'ignore', detached: true });
+const c = spawn(process.execPath, ['-e', ${JSON.stringify(WATCHDOG)}], { stdio: 'ignore', detached: true, env: { ...process.env, UKIT_WATCH_PID: String(process.pid) } });
 console.log(c.pid); setInterval(() => {}, 1000);`;
     const parent = spawn(process.execPath, ['-e', parentSrc], { stdio: ['ignore', 'pipe', 'ignore'] });
     const childPid = await new Promise((resolve, reject) => {

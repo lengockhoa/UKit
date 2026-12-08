@@ -50,11 +50,12 @@ function auditEntry(requestKey, extra = {}) {
 // budget, so stamping our own pid let withAsyncLock steal the "foreign" lock
 // ~600ms in. A live foreign pid with no pstart stamp is never reclaimed.
 // Exits by itself when the spawning test process disappears (never outlives a killed/timed-out vitest worker).
-const ORPHAN_SAFE_HOLDER = 'const pp = process.ppid; setInterval(() => { try { process.kill(pp, 0); } catch { process.exit(0); } }, 500);';
+const ORPHAN_SAFE_HOLDER = 'const pp = Number(process.env.UKIT_WATCH_PID) || process.ppid; setInterval(() => {  try { process.kill(pp, 0); } catch { process.exit(0); } }, 500);';
 async function holdLockExternally(filePath) {
   const lockPath = `${filePath}.lock`;
   const child = spawn(process.execPath, ['-e', ORPHAN_SAFE_HOLDER], {
     stdio: 'ignore',
+    env: { ...process.env, UKIT_WATCH_PID: String(process.pid) },
   });
   await new Promise((resolve, reject) => {
     child.once('spawn', resolve);
