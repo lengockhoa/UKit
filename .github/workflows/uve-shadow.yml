@@ -21,7 +21,7 @@ jobs:
   shadow:
     name: shadow ${{ matrix.os }} shard ${{ matrix.shard }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 300 # public repo, standard runners: a shard = full baseline + 6 mutation runs; 90 min was estimated too tight
     strategy:
       fail-fast: false
       matrix:
