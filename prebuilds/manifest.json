@@ -1,6 +1,6 @@
 {
   "protocol": 1,
-  "version": "5.2.8",
+  "version": "5.2.9",
   "targets": {
     "darwin-arm64": {
       "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",

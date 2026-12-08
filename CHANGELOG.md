@@ -10,6 +10,9 @@ All notable changes to UKit are documented here.
 ### Mission requirements
 - omp `@file` attachment wrapper lines (`<file name=...>`, `</file>`) are no longer journaled as requirements; the file content is kept.
 
+### Evidence
+- First live omp run (omp 18.20.0, UKit 5.2.8 from npm): context injection, mission capture, owner STOP blocking and the dangerous-command guard all observed live; the two fixes above came from it. `docs/release/uve-evidence/omp-live-2026-12-08.json`.
+
 ## 5.2.8 - 2026-12-08
 
 ### Selection gate is per platform (`uve.mjs`, shipped)
