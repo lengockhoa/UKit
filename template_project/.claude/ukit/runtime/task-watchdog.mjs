@@ -15,8 +15,7 @@
  *   DEFAULT_CONFIG                — fail-open defaults; identical to the
  *                                   `handoff.taskBudgets` / `handoff.milestoneIntervalMin`
  *                                   keys seeded into template_project/ukit/storage/config.json.
- *   parseTaskFile(markdown)       — minimal twin of src/core/taskProgressGuard's
- *                                   parser; reads id, status, size, lastProgressIso.
+ *   parseTaskFile(markdown)       — task-file parser (sole copy since 5.2.2); reads id, status, size, lastProgressIso.
  *   evaluateBudgets(...)          — per in_progress task returns
  *                                   { id, phase: 'ok'|'soft'|'hard', elapsedMin, lastGreenMin }.
  *                                   elapsed = now - state[id].firstSeen; Progress
@@ -209,7 +208,7 @@ const TASK_ID_REGEX = /^#\s+TASK-((?:C\d+-)?[0-9]+[A-Za-z0-9._-]*)\b/m;
 const STATUS_REGEX = /^-\s*Status:\s*`?([A-Za-z_-]+)`?/m;
 const SIZE_REGEX = /^-\s*Size:\s*`?([SMLsml])`?/m;
 
-// Progress entries follow the format fixed by src/core/taskProgressGuard.js:
+// Progress entries follow the format fixed in feature-implementer.md ("Entry format"):
 //   - <ISO-8601> · milestone: <name> · ...
 const PROGRESS_ENTRY_REGEX = /^-\s+(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:[+-]\d{2}:?\d{2}|Z)?)\s+·/gm;
 

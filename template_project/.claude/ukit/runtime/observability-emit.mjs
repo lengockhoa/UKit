@@ -1,15 +1,11 @@
 #!/usr/bin/env node
 /**
  * observability-emit.mjs (TASK-003, SPEC §5 FR-003, §6, §14) — the installed
- * live session-boot emit surface. Parity-locked mirror of
- * src/core/observability/emit/sessionBoot.js: installed runtime code cannot
- * import package source, so this file replicates the same pipeline —
- * envelope fill → validate → sanitize → sampling decider → bounded append —
- * against the same semantic contract (SCHEMA_VERSION 1 envelope, registry
- * names/privacy floors, allowlist/deny-list, redaction rules). Keep this
- * file byte-equivalent in behavior to the twin;
- * tests/consistency/sessionBootEmitParity.test.js asserts identical
- * persisted shape.
+ * live session-boot emit surface and, since 5.2.2, its only implementation
+ * (the src/core/observability/emit/sessionBoot.js twin was removed as
+ * tests-only): envelope fill → validate → sanitize → sampling decider →
+ * bounded append, against the SCHEMA_VERSION 1 envelope contract (registry
+ * names/privacy floors, allowlist/deny-list, redaction rules).
  *
  *   emitSessionBoot({ projectRoot, engine, sessionId, config?, deps? })
  *   emitOutcomeObserved({ projectRoot, record, config?, deps? })
