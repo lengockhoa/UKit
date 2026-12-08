@@ -163,6 +163,6 @@ opens only when the entry for the platform it runs on is open (a record without 
   jobs of the same run completed successfully; their artifacts are not added to the ledger (those platforms are already open on local evidence); win32-x64 / win32-arm64 shards were still running at this release and stay closed. darwin-x64 has no runner in the matrix.
 - **win32-x64 / win32-arm64 (5.2.11)** (`uve-evidence/shadow-ci-win32-{x64,arm64}-shard{1..4}.json`, same run and rules hash): win32-arm64 117 baseline failures excluded, 15 detected,
   0 confirmed misses. win32-x64 118-120 baseline failures excluded, 17 detected, **1 confirmed miss**: #9 (`src/core/skillProfile.js`, selected 328/553) -> `tests/core/cacheUtilsConcurrency.test.js`
-  (alone under the mutation: pass, pass, fail; alone on baseline: 3/3 pass). `gate.json`: **CLOSED on every platform** (a miss anywhere closes all). Not reclassified by hand. Flake signs: the same file
-  failed alone on baseline (fail, pass, pass) under #10 in that shard, is a baseline failure in win32-x64 shards 1, 3 and 4, and its static imports do not reach `skillProfile.js`. The harness now reruns the
-  baseline side 5 times (`uve-shadow-confirm.mjs`); reopening needs a new shadow run.
+  (reproduced alone under the mutation within 3 reruns, alone on baseline 3/3 pass, as implied by `isolation-rerun-v1`; per-run detail not recorded at 7c2f7211). `gate.json`: **CLOSED on every platform** (a miss anywhere closes all). Not reclassified by hand. Flake signs: the same file
+  failed alone on baseline (fail, pass, pass) under #10 in that shard, is a baseline failure in win32-x64 shards 1, 3 and 4, and its static imports do not reach `skillProfile.js`. The harness now reruns both
+  sides 5 times and confirms when mutated failures > baseline failures (`uve-shadow-confirm.mjs`); reopening needs a new shadow run.

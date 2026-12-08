@@ -162,8 +162,8 @@ const out = {
   accountingEqualAll: ok.every((r) => r.accountingEqual), mutations: ok.length, mutationsDetectedByTests: detectedOnes.length, failingTestFilesTotal: totalFailing, falseNegatives: totalFN, unconfirmedOutsideTotal: ok.reduce((a, r) => a + (r.unconfirmedOutside?.length ?? 0), 0),
   recall: totalFailing ? +((totalFailing - totalFN) / totalFailing).toFixed(4) : null,
   meanSelectionRatio: ok.length ? +(ok.reduce((a, r) => a + r.selectionRatio, 0) / ok.length).toFixed(4) : null,
-  note: 'recall = failing test files inside the UVE selection / all failing test files; a false negative is a failing file outside the selection whose failure reproduces alone under the mutation and not alone on the baseline (uve-shadow-confirm.mjs); other outside-selection failures are kept as unconfirmedOutside with their rerun evidence. Selection = status required (cached evidence not applied in shadow).',
-  missRule: 'isolation-rerun-v1',
+  note: 'recall = failing test files inside the UVE selection / all failing test files; a false negative is a failing file outside the selection that fails alone more often under the mutation than on the baseline, 5 reruns each (uve-shadow-confirm.mjs); other outside-selection failures are kept as unconfirmedOutside with their rerun evidence. Selection = status required (cached evidence not applied in shadow).',
+  missRule: 'isolation-rerun-v2',
   results,
 };
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
