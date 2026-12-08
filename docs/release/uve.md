@@ -137,5 +137,6 @@ Snapshot head e72a42b0 (tree ba2bdd1a), rules hash 946aa912…, producing versio
 outside-selection failures** (no failing file fell outside the selection, so the isolation rerun never ran), recall 1, mean selection 0.8145 (15 non-forced: 0.7032, 322-469 of 551), accounting equal in all.
 19 plans `native-impact`, 5 `conservative-fallback` (#6, #16, #22-#24), all 5 forced full (selected 551). #11 failures (10 files incl. the two v3 misses) all inside the selection. #3 failed only
 `tests/core/agentRuntime/contextPackCandidates.test.js` this time (selected); `tests/mission/graph.test.js` did not fail, so v4 says nothing new about it. Gate record `uve-evidence/gate.json`: **OPEN**,
-seeded 24, missed 0, reasons []. Only darwin-arm64 was executed. The shipped 8-target prebuilds must be rebuilt from this native source before the open gate holds for installed users (without the native
-spawn rule, native could prove a spawning test unaffected). Release (`release:verify`) still runs the full suite regardless of the gate.
+seeded 24, missed 0, reasons []. Only darwin-arm64 was executed. The 8-target prebuilds were rebuilt from this native source in 5.2.1 (darwin-arm64 ran the spawn parity tests, darwin-x64 handshake only,
+linux/win32 built, not executed). The gate record carries no platform field: an open `gate.json` is also read when this repo runs on Linux or
+Windows, where no shadow run exists, so treat the open gate as darwin-arm64 evidence only until those platforms have their own shadow run. Release (`release:verify`) still runs the full suite regardless of the gate.

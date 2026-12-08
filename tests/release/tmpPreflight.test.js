@@ -17,7 +17,7 @@ describe('tmp preflight selection', () => {
     expect(selectPrunable(entries, { now })).toEqual(['ukit-claim-abc', 'doccontracts1', 'chain-mjs-x']);
   });
   it('never selects protected prefixes even when old', () => {
-    const names = ['ukit-release-run-1', 'ukit-release-verify-ab.lock', 'ukit-test-venv-1', 'claude-501'];
+    const names = ['ukit-release-run-1', 'ukit-release-verify-ab.lock', 'ukit-test-venv-1', 'ukit-npm-cache', 'ukit-uve-shadow-wt', 'ukit-stall-captures', 'claude-501'];
     expect(selectPrunable(names.map((name) => ({ name, mtimeMs: old })), { now })).toEqual([]);
     expect(names.some(isOwnedFixture)).toBe(false);
   });

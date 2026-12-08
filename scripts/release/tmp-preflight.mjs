@@ -9,8 +9,12 @@ export const TMP_ENTRY_THRESHOLD = 20_000;
 export const TMP_MIN_AGE_MS = 2 * 60 * 60 * 1000;
 
 // Never pruned, even when they match a prefix below: a live release run's evidence/lock, the shared
-// test venv, and Claude's own state.
-export const PROTECTED_PREFIXES = ['ukit-release-run-', 'ukit-release-verify-', 'ukit-test-venv-', 'claude-'];
+// test venv, long-lived UKit dirs that are not fixtures (release npm cache, the UVE shadow git worktree,
+// captured omp stall diagnostics), and Claude's own state.
+export const PROTECTED_PREFIXES = [
+  'ukit-release-run-', 'ukit-release-verify-', 'ukit-test-venv-', 'ukit-npm-cache', 'ukit-uve-shadow-wt',
+  'ukit-stall-captures', 'claude-',
+];
 
 // UKit-owned test fixture families (the generic `ukit-` covers the long tail of mkdtemp prefixes).
 export const OWNED_PREFIXES = [

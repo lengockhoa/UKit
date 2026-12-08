@@ -8,14 +8,14 @@ All notable changes to UKit are documented here.
 - Impact selection (JS and native, same rule): a test file that imports `child_process` or `worker_threads` (including `node:` forms) is required whenever any code file changes, because the code it runs in a child process is invisible to the import graph. Reason shown: "starts a child process (...)". Mean selection on the shadow corpus rose from 0.7716 to 0.8145.
 - Gate: the native-impact authority criterion applies only to non-forced comparisons; a comparison counts as forced only when it selected the whole universe. Misses must still be 0.
 - Shadow harness: a failure outside the selection counts as a miss only if it reproduces alone under the mutation and passes 3/3 on baseline (`scripts/bench/uve-shadow-confirm.mjs`); otherwise it is recorded as `unconfirmedOutside`.
-- Shadow v4 (`docs/release/uve-evidence/shadow-2026-12-08-v4.json`, darwin-arm64): 24 comparisons, 0 confirmed misses, recall 1.0 (v3: 0.9924). The UVE gate is open on darwin-arm64; Windows and Linux are not claimed.
+- Shadow v4 (`docs/release/uve-evidence/shadow-2026-12-08-v4.json`, darwin-arm64): 24 comparisons, 0 confirmed misses, recall 1.0 (v3: 0.9924). The UVE gate is open on darwin-arm64; Windows and Linux are not claimed. `gate.json` records no platform, so the open record is also read on other platforms; it is evidence for darwin-arm64 only.
 
 ### Native
 - All 8 prebuilds rebuilt locally from current sources with the CI flags so installed users get the spawn rule. darwin-arm64 and darwin-x64 handshakes executed; linux and win32 binaries built, not executed.
 
 ### Tests and release
 - Test runs keep their temp files in a run-scoped `ukit-test-run-*` dir (TMPDIR/TMP/TEMP redirected in globalSetup) and remove it at the end; the isolated handoff lane does the same.
-- `release:verify` runs a temp-dir preflight: when TMPDIR holds over 20,000 entries it prunes UKit fixtures older than 2 h (120 s budget; release runs, test venvs and Claude dirs protected) and warns about orphaned processes. Opt out with `UKIT_VERIFY_NO_TMP_PREFLIGHT=1`.
+- `release:verify` runs a temp-dir preflight: when TMPDIR holds over 20,000 entries it prunes UKit fixtures older than 2 h (120 s budget; release runs, test venvs and Claude dirs protected) and warns about orphaned processes. Long-lived UKit dirs (`ukit-npm-cache`, `ukit-uve-shadow-wt`, `ukit-stall-captures`) are protected too. Opt out with `UKIT_VERIFY_NO_TMP_PREFLIGHT=1`.
 - The provisioned test Python venv is a persistent cache and still resolves from the real tmpdir (`UKIT_REAL_TMPDIR`, recorded by globalSetup before the redirect).
 
 ## 5.2.0 - 2026-12-08
