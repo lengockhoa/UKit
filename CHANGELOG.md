@@ -11,6 +11,9 @@ All notable changes to UKit are documented here.
 - The miss is kept as recorded. It looks like a Windows lock-timing flake rather than a selection hole: in the same shard the same file failed alone on the unmutated baseline 1/5 under #15 and 5/5 under #17, and its static imports (`fileOps.js`, `output/index.js`, `compact/threshold.js`, `compact-threshold.mjs`, `token-utils.mjs`) do not reach `execution-contracts.mjs`. A test that flakes on Windows can still be counted as a miss under the rule; that closes the gate, it never opens it.
 - `gate.json` stays **CLOSED** on every platform (one confirmed miss anywhere closes all). `run --changed` keeps running the full set; release always runs the full suite.
 
+### release:verify: transient Vite config bundle no longer drifts the candidate
+- Two concurrent vitest phases (live documentation preflight and doc contracts) each write a transient `vitest.config.js.timestamp-*.mjs` next to the config while loading it. A phase that ended while the other phase's file existed saw a different candidate fingerprint and `release:verify` refused PASS ("did not run against the frozen candidate"; seen twice on the 5.2.12 candidate). `*.timestamp-*.mjs` is now in `.gitignore`, so the file is not a candidate input.
+
 ### Cross-platform CI on the shipped 5.2.11
 - `cross-platform-ci.yml` run 48059915409 on 90839ebd (v5.2.11, ref `ci/xp-5.2.11`, dispatched with `ci-check`): **PASS** on windows-latest, windows-11-arm, macos-latest, ubuntu-latest and ubuntu-24.04-arm. Every job passed HOME isolation, hooks native gates, artifact checks, `npm pack` dry-run, a real v3 -> candidate upgrade through the old updater, and the User Layer check. Evidence: `docs/release/uve-evidence/ci-cross-platform-2026-12-08-v5211.json`. darwin-x64 has no runner.
 

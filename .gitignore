@@ -83,3 +83,6 @@ docs/project-intelligence/
 
 # Rust build output (prebuilt artifacts ship via CI, never from a local target dir)
 native/target/
+
+# Vite/Vitest transient bundled-config files (written while a vitest process loads vitest.config.js)
+*.timestamp-*.mjs
