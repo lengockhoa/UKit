@@ -138,5 +138,5 @@ outside-selection failures** (no failing file fell outside the selection, so the
 19 plans `native-impact`, 5 `conservative-fallback` (#6, #16, #22-#24), all 5 forced full (selected 551). #11 failures (10 files incl. the two v3 misses) all inside the selection. #3 failed only
 `tests/core/agentRuntime/contextPackCandidates.test.js` this time (selected); `tests/mission/graph.test.js` did not fail, so v4 says nothing new about it. Gate record `uve-evidence/gate.json`: **OPEN**,
 seeded 24, missed 0, reasons []. Only darwin-arm64 was executed. The 8-target prebuilds were rebuilt from this native source in 5.2.1 (darwin-arm64 ran the spawn parity tests, darwin-x64 handshake only,
-linux/win32 built, not executed). The gate record carries no platform field: an open `gate.json` is also read when this repo runs on Linux or
+linux/win32 built, not executed; 5.2.2: the four linux prebuilds pass `tests/native` 160/160 in local Docker containers, `uve-evidence/linux-containers-2026-12-08.json`; win32 still not executed). The gate record carries no platform field: an open `gate.json` is also read when this repo runs on Linux or
 Windows, where no shadow run exists, so treat the open gate as darwin-arm64 evidence only until those platforms have their own shadow run. Release (`release:verify`) still runs the full suite regardless of the gate.

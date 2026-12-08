@@ -1,0 +1,46 @@
+{
+  "generatedAt": "2026-12-08T01:17:48.582Z",
+  "commit": "b84f23350f55747020a5530ea5b232ac1f0e2235",
+  "host": "darwin/arm64 + OrbStack docker (linux/amd64 via emulation)",
+  "method": "git archive HEAD -> container; yarn install --frozen-lockfile --ignore-scripts; UKIT_NATIVE_TEST_BIN=prebuilds/<key>/ukit-native npx vitest run tests/native",
+  "targets": [
+    {
+      "key": "linux-arm64-gnu",
+      "image": "node:22-bookworm-slim",
+      "platform": "linux/arm64",
+      "files": 15,
+      "tests": 160,
+      "passed": 160,
+      "failed": 0
+    },
+    {
+      "key": "linux-x64-gnu",
+      "image": "node:22-bookworm-slim",
+      "platform": "linux/amd64",
+      "files": 15,
+      "tests": 160,
+      "passed": 160,
+      "failed": 0
+    },
+    {
+      "key": "linux-arm64-musl",
+      "image": "node:22-alpine",
+      "platform": "linux/arm64",
+      "files": 15,
+      "tests": 160,
+      "passed": 160,
+      "failed": 0
+    },
+    {
+      "key": "linux-x64-musl",
+      "image": "node:22-alpine",
+      "platform": "linux/amd64",
+      "files": 15,
+      "tests": 160,
+      "passed": 160,
+      "failed": 0
+    }
+  ],
+  "notes": "Local containers, not GitHub-hosted runners; x64 executed under emulation; win32 targets not executed.",
+  "manifestTargets": 8
+}
