@@ -552,6 +552,20 @@ function neutralizeBannedLists(text) {
 const OWNER_CONTROL_HOOK_TEXT = /^\s*(?:UKit completion gate:|UKit handoff|\[ukit[-\w]*\]|<system-reminder|<task-notification)/i;
 const OWNER_STOP_EN = /^(?:please\s+)?(?:stop|halt|pause|cancel|abort)(?:\s+(?:all|everything|execution|executing|work|working|now|immediately|here|this|the|current|session|run|task|tasks|handoff|processing))*$/;
 const OWNER_STOP_VI = /^(?:(?:tam\s+)?(?:dừng|ngừng)|(?:tạm\s+)?(?:dừng|ngừng)|hủy|huỷ|tam\s+dung|tam\s+ngung|ngung|dung\s+(?:lai|thuc\s+thi|ngay)|huy)(?:\s+(?:thực\s+thi|thuc\s+thi|phiên\s+này|phien\s+nay|phiên|phien|lại|lai|ngay|ngay\s+lập\s+tức|tất\s+cả|tat\s+ca|mọi\s+thứ|moi\s+thu|việc|viec|công\s+việc|cong\s+viec|run|handoff|session|task))*$/;
+// A stop phrase may be followed by a reinforcing tail that adds no instruction ("dừng lại, không làm gì nữa",
+// "stop, do nothing more"). CLOSED token list on accent-folded text; any other word keeps the prompt a task.
+const OWNER_STOP_TAIL = /^(?:(?:(?:khong|dung)\s+lam\s+gi(?:\s+(?:nua|them))?|(?:cho|doi)\s+(?:toi|da)|do\s+nothing(?:\s+(?:more|else))?|(?:do\s+not|don't|dont)\s+do\s+anything(?:\s+(?:else|more))?|(?:khong|dung)\s+(?:nua|them)|het|lai|di|nua|them|thoi|nhe|ngay|now|wait|please|and|va)(?:\s+|$))+$/;
+const ownerStopWithTail = (first) => {
+  const words = first.replace(/,/g, ' ').trim().split(/\s+/);
+  if (words[0] === 'thôi' || words[0] === 'thoi') words.shift();
+  for (let i = 1; i < words.length; i += 1) {
+    const head = words.slice(0, i).join(' ');
+    if (!OWNER_STOP_EN.test(head) && !OWNER_STOP_VI.test(head)) continue;
+    const tail = words.slice(i).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+    if (tail && OWNER_STOP_TAIL.test(tail)) return true;
+  }
+  return false;
+};
 const OWNER_CONTROL_TASK_WORD = /\b(?:fix|implement|add|update|edit|write|create|deploy|redeploy|publish|commit|refactor|rewrite|install|sua|sửa|them|thêm|chay|chạy|cap nhat|cập nhật)\b|[\w-]+\/[\w.-]+/;
 const OWNER_CONTROL_TASK_LEAD = /^(?:(?:and\s+)?then|also|afterwards?|after that|next|now|sau do|sau đó|roi|rồi|va|và)\b|^(?:please\s+)?(?:fix|implement|add|update|edit|write|create|run|deploy|redeploy|publish|commit|push|refactor|rewrite|install|build|sua|sửa|them|thêm|chay|chạy|trien khai|triển khai|cap nhat|cập nhật)\b/;
 // A STANDING POLICY states how the owner wants bugs handled in general ("luôn nhớ: có bug là phải fix ngay",
@@ -695,7 +709,7 @@ export function classifyOwnerControl(promptText = '') {
   const first = lead.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!first || first.length > 80) return { kind: null };
   if (OWNER_CONTROL_TASK_WORD.test(rest.join(' ').toLowerCase())) return { kind: null };
-  if (!OWNER_STOP_EN.test(first) && !OWNER_STOP_VI.test(first)) return { kind: null };
+  if (!OWNER_STOP_EN.test(first) && !OWNER_STOP_VI.test(first) && !ownerStopWithTail(first)) return { kind: null };
   const next = (sentences.slice(1).find((part) => part.trim()) || '').trim().toLowerCase();
   if (OWNER_CONTROL_TASK_LEAD.test(next)) return { kind: null };
   return { kind: 'stop' };

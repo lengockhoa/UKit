@@ -141,9 +141,11 @@ export function classifyKind(text) {
   try { return kindOf(String(text ?? '')); } catch { return 'feature'; }
 }
 
+const FILE_WRAPPER_LINE = /^\s*<\/?file(?:\s+name=[^>]*)?>\s*$/i;
 function splitSegments(text) {
   const out = [];
   for (const line of String(text ?? '').split(/\r?\n/)) {
+    if (FILE_WRAPPER_LINE.test(line)) continue; // omp @file attachment wrapper, not a requirement
     const clean = line.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim();
     if (!clean) continue;
     for (const s of clean.split(/(?<=[.!?;])\s+/)) {

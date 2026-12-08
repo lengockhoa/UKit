@@ -1,0 +1,27 @@
+// Owner STOP with a reinforcing tail that adds no instruction; real tasks/questions stay non-stop.
+import { describe, expect, it } from 'vitest';
+import { classifyOwnerControl } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
+
+const kind = (p) => classifyOwnerControl(p).kind;
+describe('owner stop reinforcing tail', () => {
+  it.each([
+    'dừng lại, không làm gì nữa', 'dừng lại đi', 'dừng hết lại', 'stop lại, đừng làm gì thêm', 'thôi dừng lại, chờ tôi',
+    'dừng lại. Không làm gì nữa', 'stop, do nothing more', 'stop now and wait', "stop. don't do anything else", 'Stop, do nothing else',
+    'dừng lại', 'stop',
+  ])('stop: %s', (p) => expect(kind(p)).toBe('stop'));
+  it.each([
+    'dừng lại rồi sửa file a.js', 'stop the server and restart it', 'stop using lodash in utils', 'sao lại dừng?',
+    'stop, then fix the bug', 'dừng lại, sửa lỗi login', 'stop and run the tests', 'dừng lại, không làm gì nữa nhưng hãy sửa a.js',
+    'stop doing nothing and deploy',
+  ])('not stop: %s', (p) => expect(kind(p)).toBe(null));
+});
+
+import { extractRequirements } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
+describe('omp @file wrapper lines', () => {
+  it('drops <file name=...> / </file> lines, keeps content', () => {
+    const r = extractRequirements('fix the login bug\n<file name="/tmp/a.txt">\nadd a retry to fetchUser\n</file>');
+    const texts = r.requirements.map((x) => x.text);
+    expect(texts.some((t) => /<\/?file/i.test(t))).toBe(false);
+    expect(texts).toContain('add a retry to fetchUser');
+  });
+});
