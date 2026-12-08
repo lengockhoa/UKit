@@ -2,6 +2,23 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.2 - 2026-12-08
+
+### Fixes
+- Worktree scope (V5-15): when a task is bound to one worktree, an Edit/Write into a sibling worktree is now denied by the installed hook chain (exit 2 with a deny reason). Before, the refusal was swallowed as an advisory backup error and the write went through. The direct `pre-edit-backup` CLI keeps exit 1.
+- `review-verdict.mjs` (shipped): `truncate` no longer splits a UTF-16 surrogate pair (guard ported from the removed src copy).
+
+### Lean code (requirement 798)
+- 9 more modules with no production or repo-script caller removed (`taskProgressGuard`, `reviewPolicy` shim, `impactContext`, `reviewVerdict`, `sessionBoot`, `schema/compatibility`, `support/renderer`, `codeintel/manifest`, `classifyHang`); their tests now target the shipped `.mjs` copies. `scorecard`, `replay`, `perturbation` kept (used by `scripts/bench/data-foundation.mjs`). Audit: `docs/release/v5-lean-audit.md`.
+
+### Acceptance and evidence
+- End-to-end journeys for V5-03/04/05/06/07/13/15/16/17/18/19/20 through the real `bin/ukit` and installed hooks (`tests/e2e/journeys/v5AcceptanceA.test.js`, `v5AcceptanceB.test.js`).
+- Linux: the four linux prebuilds (arm64/x64, gnu/musl) pass `tests/native` (160/160 each) in local Docker containers (x64 emulated); cgroup CPU/memory limits are read correctly in a constrained container. Not GitHub-hosted runners; Windows not executed.
+- Coordinator: the N=2 queue gap is fixed and measured (queued 23–193 ms, was ~10 s; makespan within noise of uncontrolled).
+
+### Tests
+- Test helper children that never exit on their own (hang workers, lock holders) now exit when the spawning test process dies, so a killed vitest run leaves no orphan node processes (verified on macOS and in Linux containers).
+
 ## 5.2.1 - 2026-12-08
 
 ### UVE
