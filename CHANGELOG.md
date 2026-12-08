@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.12 - 2026-12-08
+
+### UVE gate: rerun on 5.2.11 rules, still CLOSED (win32-x64)
+- All 20 shards of `uve-shadow.yml` run 48058226449 (`ci/uve-shadow` @90839ebd, `missRule: isolation-rerun-v2`) are in the ledger: `docs/release/uve-evidence/shadow-ci-<platform>-r48058226449-shard{1..4}.json`. Each platform has 48 comparisons on the current rules (24 from this run plus 24 from earlier evidence on the same rules hash), 0 errored.
+  - **darwin-arm64** 0 confirmed misses (33 detected), **linux-arm64-gnu** 0 (28), **linux-x64-gnu** 0 (28), **win32-arm64** 0 (30).
+  - **win32-x64**: **1 new confirmed miss** in shard 3: mutation #14 (`execution-contracts.mjs`, supported versions) -> `tests/core/stateFileLocks.test.js`, alone under the mutation fail/fail/pass/pass/fail (3/5), alone on the baseline 5/5 pass. Under `isolation-rerun-v2` that is a confirmed miss (3 > 0), and the job failed. With the 5.2.11 miss (#9) the ledger now counts 2 on win32-x64.
+- The miss is kept as recorded. It looks like a Windows lock-timing flake rather than a selection hole: in the same shard the same file failed alone on the unmutated baseline 1/5 under #15 and 5/5 under #17, and its static imports (`fileOps.js`, `output/index.js`, `compact/threshold.js`, `compact-threshold.mjs`, `token-utils.mjs`) do not reach `execution-contracts.mjs`. A test that flakes on Windows can still be counted as a miss under the rule; that closes the gate, it never opens it.
+- `gate.json` stays **CLOSED** on every platform (one confirmed miss anywhere closes all). `run --changed` keeps running the full set; release always runs the full suite.
+
+### Cross-platform CI on the shipped 5.2.11
+- `cross-platform-ci.yml` run 48059915409 on 90839ebd (v5.2.11, ref `ci/xp-5.2.11`, dispatched with `ci-check`): **PASS** on windows-latest, windows-11-arm, macos-latest, ubuntu-latest and ubuntu-24.04-arm. Every job passed HOME isolation, hooks native gates, artifact checks, `npm pack` dry-run, a real v3 -> candidate upgrade through the old updater, and the User Layer check. Evidence: `docs/release/uve-evidence/ci-cross-platform-2026-12-08-v5211.json`. darwin-x64 has no runner.
+
 ## 5.2.11 - 2026-12-08
 
 ### UVE gate: Windows evidence added, gate CLOSED on every platform

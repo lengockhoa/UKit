@@ -1,0 +1,19 @@
+{
+  "run": 48059915409,
+  "url": "https://github.com/lengockhoa/UKit/actions/runs/48059915409",
+  "commit": "90839ebd",
+  "ref": "ci/xp-5.2.11",
+  "release": "5.2.11",
+  "dispatch": "ci-check run --explicit (owner directive 2026-12-08: no real Windows host, use ci-check)",
+  "verdict": "PASS",
+  "billedMinutesEquivalent": 28,
+  "jobs": [
+    { "runner": "windows-latest", "conclusion": "success", "durationS": 175, "vitestFiles": "2 + 23 + 2 passed" },
+    { "runner": "windows-11-arm", "conclusion": "success", "vitestFiles": "2 + 23 + 2 passed" },
+    { "runner": "macos-latest", "conclusion": "success", "durationS": 117, "vitestFiles": "2 + 23 + 2 passed" },
+    { "runner": "ubuntu-latest", "conclusion": "success", "durationS": 72, "vitestFiles": "2 + 23 + 2 passed" },
+    { "runner": "ubuntu-24.04-arm", "conclusion": "success", "vitestFiles": "2 + 23 + 2 passed" }
+  ],
+  "stagesPassedOnEveryJob": ["checkout", "pythonNodeSetup", "homeIsolation", "documentationRegistry", "hooks (native gates)", "artifactChecks", "npmPack dry-run", "real v3 -> candidate upgrade via old updater", "userLayerSafety"],
+  "notCovered": "darwin-x64 (no runner in the matrix); full core suite is not run in this workflow (release:verify runs it on darwin-arm64)"
+}

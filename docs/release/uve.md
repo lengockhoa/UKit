@@ -166,3 +166,8 @@ opens only when the entry for the platform it runs on is open (a record without 
   (reproduced alone under the mutation within 3 reruns, alone on baseline 3/3 pass, as implied by `isolation-rerun-v1`; per-run detail not recorded at 7c2f7211). `gate.json`: **CLOSED on every platform** (a miss anywhere closes all). Not reclassified by hand. Flake signs: the same file
   failed alone on baseline (fail, pass, pass) under #10 in that shard, is a baseline failure in win32-x64 shards 1, 3 and 4, and its static imports do not reach `skillProfile.js`. The harness now reruns both
   sides 5 times and confirms when mutated failures > baseline failures (`uve-shadow-confirm.mjs`); reopening needs a new shadow run.
+- **Rerun on isolation-rerun-v2 (5.2.12)** (run 48058226449 @90839ebd, `uve-evidence/shadow-ci-<platform>-r48058226449-shard{1..4}.json`, 20 shards): 48 comparisons per platform on the
+  current rules, 0 errored. darwin-arm64, linux-arm64-gnu, linux-x64-gnu, win32-arm64: 0 confirmed misses. win32-x64: **1 new confirmed miss**, #14 (`execution-contracts.mjs`) ->
+  `tests/core/stateFileLocks.test.js` (alone mutated 3/5 fail, baseline 0/5). Same file failed alone on the baseline 1/5 (#15) and 5/5 (#17) in that shard and its static imports do not reach
+  `execution-contracts.mjs`, so it looks like a Windows lock-timing flake; kept as recorded. `gate.json` stays **CLOSED everywhere** (2 confirmed misses on win32-x64). Known limit of the rule
+  (Sol F-67031952): an order-dependent regression that does not reproduce alone on either side is reported `unconfirmedOutside` and does not close the gate.
