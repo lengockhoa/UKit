@@ -1,18 +1,18 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=2c6d5f9f2639b5798ae73b0fc05b66f6feb44823 files=84 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=96c7f2ca07e6c2d378e01058d249fc5857ffd92d files=84 -->
 
 Generated skeleton for `template_project/.claude/ukit/runtime` (84 files, built 2026-12-09). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
-- `template_project/.claude/ukit/runtime/mission/store.mjs`: Mission store (WP1). Contract, for other workers: Root: <projectRoot>/.ukit/storage/mission/ ; per mission: <mid>/{journal*.jsonl,events*.jsonl, graph.json,meta.json,pending.jsonl,claims/...
 - `template_project/.claude/ukit/runtime/mission/plan.mjs`: Mission plan state (durable multi-step continuation). Contract: One canonical representation: typed events appended to <mid>/events.jsonl through store.appendEvent; readPlan() folds
+- `template_project/.claude/ukit/runtime/mission/store.mjs`: Mission store (WP1). Contract, for other workers: Root: <projectRoot>/.ukit/storage/mission/ ; per mission: <mid>/{journal*.jsonl,events*.jsonl, graph.json,meta.json,pending.jsonl,claims/...
 - `template_project/.claude/ukit/runtime/resumable-run.mjs`: TASK-006 (C52 M04.1, SPEC §5 FR-012..FR-014): the compact resumable run record (C10). One versioned, bounded, redacted record per taskId persisted under `.ukit/storage/runs/<safeTaskId>.j...
 - `template_project/.claude/ukit/runtime/memory-recall.mjs`: Memory recall engine (release 3.5.1) - the ONE ranking implementation used by the CLI (src/core/memory/retrieval.js, memoryHit.js) and, through the byte-identical shipped mirror template_...
 
 ## Key files
 - `template_project/.claude/ukit/runtime/execution-ledger.mjs` exports appendDecision, appendDecisionReceipt, buildPlaybookTrace, checkpointPredecessorLink, emitTerminalOutcome, evaluateCompletion; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, decideExpansion, endJob, foldPlan; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/store.mjs` exports appendEvent, appendEvents, appendEventsLocked, appendJsonlSync, claimPromptId, drainSpool; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, endJob, foldPlan, intendMutation; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` exports acquireTaskClaim, archiveCycleSnapshot, archiveSnapshotTaskTerminal, countActiveTaskClaims, delegatedClaimOwner, delegatedClaimTargets; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/compact-threshold.mjs` exports buildCompactPressureState, buildCompactThresholds, buildThresholdCompactPlan, detectLatestCompactBoundaryAt, isHardCapExceeded, readCompactPressureState; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/memory-recall.mjs` exports collapseTwins, demoteByValidity, docTermStats, docTokens, dropSuperseded, expandMemorySources; imported by 5+ file(s)

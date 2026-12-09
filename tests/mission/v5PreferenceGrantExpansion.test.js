@@ -83,6 +83,20 @@ describe('V5-15 optional expansion', () => {
     expect(st.milestones.map((m) => m.id)).toEqual(['fix']);
     expect(await decideExpansion({ ...c, id: 'rw', decision: 'accepted' })).toEqual({ ok: false, reason: 'already-declined' });
   });
+  it('the bounded expansion list never evicts an accepted entry, so its milestone survives 21 later proposals + a revision', async () => {
+    const c = await setup('codex');
+    await setPlan({ ...c, objective: 'fix', milestones: [{ id: 'fix', title: 'fix' }] });
+    await proposeExpansion({ ...c, id: 'rw', title: 'rewrite' });
+    await decideExpansion({ ...c, id: 'rw', decision: 'accepted' });
+    for (let i = 0; i < 21; i += 1) await proposeExpansion({ ...c, id: `p${i}`, title: `idea ${i}` });
+    let st = read(c);
+    expect(st.expansions).toHaveLength(20);
+    expect(st.expansions.find((x) => x.id === 'rw')).toMatchObject({ status: 'accepted' });
+    expect(st.expansions.some((x) => x.id === 'p0' || x.id === 'p1')).toBe(false); // oldest undecided evicted
+    await setPlan({ ...c, objective: 'fix r2', milestones: [{ id: 'fix', title: 'fix' }] });
+    st = read(c);
+    expect(st.milestones.map((m) => m.id)).toEqual(['fix', 'x-rw']);
+  });
   it('without a plan, grant and propose refuse (no-plan) instead of reporting a record the fold would drop', async () => {
     const c = await setup('codex');
     expect(await grantRelease({ ...c, version: '1.0.0' })).toEqual({ ok: false, reason: 'no-plan' });

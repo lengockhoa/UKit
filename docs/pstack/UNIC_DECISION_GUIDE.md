@@ -214,6 +214,7 @@ Auto Decision (V5-03/14) config toggles, default on for the safe set:
 | `decisionPlane.accept.equivalenceMargin` | `0.05` | Owner-preference keys whose top two scores are within this margin are offered as a simple choice list (Recommended first) instead of auto-applied. |
 | `decisionPlane.accept.inline` | `true` | On a cache miss both the route helper (`route-task.mjs`) and the hook (`skill-router.sh`) ask the gateway inline so the decision applies the same turn. The hook's ask is bounded by its remaining deadline and `hookInlineMs`; a slower answer is cached by the detached pass and applies one prompt late. `false` = cache-only. |
 | `decisionPlane.accept.hookInlineMs` | `1500` | Upper bound (ms) for the hook's inline gateway ask; the remaining hook deadline minus a publish reserve also caps it. |
+| `decisionPlane.accept.preferences` | `{}` | Established defaults: decision key → saved value. Settles only a genuine tie (top two within `equivalenceMargin`) and only when the saved value is one of the tied options; the high-risk guard still applies. Applied with receipt reason `saved-preference`; otherwise the simple choice list is shown. |
 
 Applied decisions and offered choice lists each append one reason row to `decisions.tsv`.
 Keys touching publish, auth, data loss or destructive operations stay `applyClass: 'advisory'`

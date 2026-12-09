@@ -228,6 +228,13 @@ function lastOwnerStop(projectRoot, missionId) {
   try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
 }
 
+// Bounded expansion list: only undecided/declined entries are evicted (oldest first); an accepted one backs its x-<id> milestone.
+const EXPANSION_CAP = 20;
+function capExpansions(list) {
+  let drop = list.length - EXPANSION_CAP;
+  if (drop <= 0) return list;
+  return list.filter((x) => (drop > 0 && x.status !== 'accepted' ? (drop -= 1, false) : true));
+}
 // A plan revision keeps owner-accepted expansion milestones (the owner already widened the scope) unless it restates them.
 function keepAccepted(ms, prev) {
   const ids = new Set(ms.map((m) => m.id));
@@ -292,7 +299,7 @@ function applyPlanEvents(st, events) {
         break;
       case 'planblocker.set': st.blockers = { ...st.blockers, [d.id]: { id: d.id, cause: d.cause, prerequisite: d.prerequisite, milestone: d.milestone || '', ts: e.ts } }; break;
       case 'expansion.propose':
-        if (!st.expansions.some((x) => x.id === d.id)) st.expansions = [...st.expansions, { ...d, status: 'proposed', ts: e.ts }].slice(-20);
+        if (!st.expansions.some((x) => x.id === d.id)) st.expansions = capExpansions([...st.expansions, { ...d, status: 'proposed', ts: e.ts }]);
         break;
       case 'expansion.decide': {
         const x = st.expansions.find((y) => y.id === d.id);
