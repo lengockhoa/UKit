@@ -1,5 +1,5 @@
 {
- "note": "Range seeds for trace-master build. Sources: docs/release/v5-acceptance-matrix.md and the 2026-12-07 gap ledger sections 2-3. Theme-level evidence: nothing here is `done`.",
+ "note": "Range seeds for trace-master build. Sources: docs/release/v5-acceptance-matrix.md and the 2026-12-07 gap ledger sections 2-3. Mostly theme-level evidence; per-requirement `done` only where a named test proves it (UVE 141-160).",
  "seeds": [
   {
    "row": "V5-01",
@@ -401,10 +401,209 @@
   {
    "row": "UVE",
    "from": 141,
+   "to": 141,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned",
+    "test:tests/index/uve/uveCoverageLane.test.js#promotes an unaffected/cached test that executed the changed file"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 142,
+   "to": 142,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#records a passing observed run, skips multi-file, failed and unobserved batches",
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 143,
+   "to": 143,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 144,
+   "to": 144,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": "file/config reads are not traced (code execution only)"
+  },
+  {
+   "row": "UVE",
+   "from": 145,
+   "to": 145,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": "setup/fixture modules are recorded as executed sources when they run in the instrumented process; no dedicated fixture-init test"
+  },
+  {
+   "row": "UVE",
+   "from": 146,
+   "to": 146,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": "node runtimes (vitest/jest) only; pytest/cargo learning not implemented"
+  },
+  {
+   "row": "UVE",
+   "from": 147,
+   "to": 147,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": "database/queue/cache/service dependencies are not recorded"
+  },
+  {
+   "row": "UVE",
+   "from": 148,
+   "to": 148,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#never demotes"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 149,
+   "to": 149,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#never demotes",
+    "test:tests/index/uve/uveCoverageLane.test.js#promotes an unaffected/cached test that executed the changed file"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 150,
+   "to": 150,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#records a passing observed run, skips multi-file, failed and unobserved batches",
+    "test:tests/index/uve/uveCoverageLane.test.js#a map from another instrumentation"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 151,
+   "to": 151,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#a map from another instrumentation"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 152,
+   "to": 152,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#coverageEnv only instruments single-file node batches"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 153,
+   "to": 153,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#coverageEnv only instruments single-file node batches",
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 154,
+   "to": 154,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": "no sampled profiling lane; coverage is complete per process, used only to add tests"
+  },
+  {
+   "row": "UVE",
+   "from": 155,
+   "to": 155,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 156,
+   "to": 156,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": "plugin/setup-file code is recorded when executed in the instrumented process; no dedicated test"
+  },
+  {
+   "row": "UVE",
+   "from": 157,
+   "to": 157,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#records a passing observed run, skips multi-file, failed and unobserved batches",
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 158,
+   "to": 158,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#records a passing observed run, skips multi-file, failed and unobserved batches"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 159,
+   "to": 159,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#promotes an unaffected/cached test that executed the changed file",
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 160,
    "to": 160,
-   "status": "open",
-   "refs": [],
-   "gap": "uve-coverage.mjs exists (commit 778fe46e, tests/index/uve/uveCoverage.test.js) but is not wired into planWithUve, so runtime coverage is not collected or merged into the graph in real plans; fixture-init tracking absent"
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCoverageLane.test.js#dynamic import + spawned child are learned"
+   ],
+   "gap": ""
   },
   {
    "row": "UVE",

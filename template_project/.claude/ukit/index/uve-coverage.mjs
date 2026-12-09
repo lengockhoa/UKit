@@ -1,11 +1,40 @@
 // UVE runtime coverage evidence (add-only). Dependency-free, pure except collectCoverage (reads files only).
 // A test's V8 coverage (NODE_V8_COVERAGE, one dir per test-file run) says which source files it really executed.
 // That can only ADD required seeds (covered-but-not-imported); it can never mark a test unaffected.
-// Map shape: { version: 1, tests: { [testRel]: { testHash, sources: { [srcRel]: contentHash } } } }
+// Map shape: { version: 1, instrument, tests: { [testRel]: { testHash, sources: { [srcRel]: contentHash } } } }
+// Coverage is OBSERVED evidence, never an exhaustive proof: an unobserved dependency is not impossible, so the map can
+// only promote tests to required. Collection is opt-in (`test-batches run --learn-coverage` or test-batches.json
+// `learnCoverage: true`): one test file per fresh process so every observation belongs to exactly one test identity.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+
+// Instrumentation identity: a map recorded by a different tool or Node major is ignored (revalidated by a new learning run).
+export const INSTRUMENT = Object.freeze({ tool: 'inspector-precise-v1', node: process.versions.node.split('.')[0] });
+const sameInstrument = (a) => Boolean(a && a.tool === INSTRUMENT.tool && String(a.node) === INSTRUMENT.node);
+export const COVERAGE_MAP_REL = '.ukit/storage/uve/coverage.json';
+export const LEARN_ADAPTERS = Object.freeze(['vitest', 'jest']);
+
+// Preloaded into every Node process of a learning batch (runner, workers, and the children tests spawn — NODE_OPTIONS is
+// inherited). NODE_V8_COVERAGE alone loses runner workers that are terminated by signal, so precise coverage is taken via
+// the inspector and flushed on exit and on SIGTERM (then the signal is re-raised so termination is unchanged).
+export const COVERAGE_PRELOAD = String.raw`import inspector from 'node:inspector';
+import fs from 'node:fs';
+const dir = process.env.UKIT_UVE_COV_DIR;
+if (dir) {
+  let s = null;
+  try { s = new inspector.Session(); s.connect(); s.post('Profiler.enable'); s.post('Profiler.startPreciseCoverage', { callCount: true, detailed: false }); } catch { s = null; }
+  let done = false;
+  const flush = () => {
+    if (done || !s) return; done = true;
+    try { s.post('Profiler.takePreciseCoverage', (err, r) => { if (err || !r) return; try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(dir + '/cov-' + process.pid + '-' + Date.now() + '.json', JSON.stringify({ result: r.result.filter((x) => typeof x.url === 'string' && x.url.startsWith('file:') && !x.url.includes('/node_modules/')) })); } catch {} }); } catch {}
+  };
+  process.on('exit', flush);
+  const onTerm = () => { flush(); process.removeListener('SIGTERM', onTerm); process.kill(process.pid, 'SIGTERM'); };
+  process.on('SIGTERM', onTerm);
+}
+`;
 
 const posix = (p) => String(p).split(path.sep).join('/');
 export function hashFile(root, rel) {
@@ -24,7 +53,7 @@ export function executedFiles({ root, coverageDir }) {
       if (typeof sc.url !== 'string' || !sc.url.startsWith('file://')) continue;
       let abs; try { abs = fileURLToPath(sc.url); } catch { continue; }
       const rel = posix(path.relative(rootAbs, abs));
-      if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split('/').includes('node_modules')) continue;
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split('/').includes('node_modules') || rel.startsWith('.ukit/')) continue; // runtime state/instrumentation, never a source
       const ran = (sc.functions ?? []).some((f) => (f.ranges ?? []).some((r) => r.count > 0));
       if (ran) out.add(rel);
     }
@@ -42,7 +71,38 @@ export function collectCoverage({ root, runs, previous = null }) {
     for (const s of executedFiles({ root, coverageDir })) { if (s === testFile) continue; const h = hashFile(root, s); if (h) sources[s] = h; }
     tests[posix(testFile)] = { testHash, sources };
   }
-  return { version: 1, tests };
+  return { version: 1, instrument: { ...INSTRUMENT }, tests };
+}
+
+export function readCoverageMap(root) {
+  try { const m = JSON.parse(fs.readFileSync(path.join(root, COVERAGE_MAP_REL), 'utf8')); return m?.version === 1 && m.tests ? m : null; } catch { return null; }
+}
+
+/**
+ * Merge one learning run into the stored map. Only single-file, complete, passing batches whose coverage actually
+ * observed the test file itself are recorded (a crash, a failure or missing instrumentation stores nothing).
+ * batches: [{ files, covDir }], fileOk(file) -> bool. `isSafeDir(dir)` guards the store location (symlink/outside root).
+ */
+export function learnFromBatches({ root, batches, fileOk, isSafeDir = () => true }) {
+  const runs = [];
+  const skipped = [];
+  for (const b of batches ?? []) {
+    if (!b?.covDir || (b.files ?? []).length !== 1) { if (b?.files?.length) skipped.push(...b.files.map((f) => ({ file: f, reason: 'multi-file batch: attribution not exact' }))); continue; }
+    const f = posix(b.files[0]);
+    if (!fileOk(f)) { skipped.push({ file: f, reason: 'batch incomplete or failed' }); continue; }
+    if (!executedFiles({ root, coverageDir: b.covDir }).includes(f)) { skipped.push({ file: f, reason: 'instrumentation did not observe the test file' }); continue; }
+    runs.push({ testFile: f, coverageDir: b.covDir });
+  }
+  const prev = readCoverageMap(root);
+  const map = collectCoverage({ root, runs, previous: sameInstrument(prev?.instrument) ? prev : null });
+  const file = path.join(root, COVERAGE_MAP_REL);
+  if (!runs.length) return { recorded: 0, skipped, file: null };
+  if (!isSafeDir(path.dirname(file))) return { recorded: 0, skipped, file: null, reason: 'unsafe store' };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(map)}\n`);
+  fs.renameSync(tmp, file);
+  return { recorded: runs.length, skipped, file: COVERAGE_MAP_REL };
 }
 
 /**
@@ -50,8 +110,9 @@ export function collectCoverage({ root, runs, previous = null }) {
  * or a recorded source that is NOT in changedFiles now hashes differently (drift the map never saw).
  * Returns [{ test, source, reason }] sorted. Add-only: callers must union these into required, never subtract.
  */
-export function coverageSeeds({ root, changedFiles, coverageMap }) {
+export function coverageSeeds({ root, changedFiles, coverageMap, requireInstrument = false }) {
   if (coverageMap?.version !== 1 || !coverageMap.tests) return [];
+  if (requireInstrument && !sameInstrument(coverageMap.instrument)) return []; // other tool / Node major: revalidate first
   const changed = new Set((changedFiles ?? []).map(posix));
   const seeds = [];
   for (const [test, ent] of Object.entries(coverageMap.tests)) {
@@ -63,4 +124,36 @@ export function coverageSeeds({ root, changedFiles, coverageMap }) {
     for (const s of hit) seeds.push({ test, source: s, reason: `runtime coverage: ${test} executed ${s}` });
   }
   return seeds.sort((a, b) => (a.test + a.source < b.test + b.source ? -1 : 1));
+}
+
+/**
+ * Add-only plan merge: a test whose recorded run executed a changed file is promoted to required (cached evidence is
+ * keyed by the static closure, so it cannot vouch for a runtime-only edge). Records plan.coverage with the dynamic edges
+ * the static graph did not have (missingEdges). Never demotes anything; a missing/stale map leaves the plan unchanged.
+ */
+export function applyCoverage(plan, { root, coverageMap }) {
+  if (!coverageMap) { plan.coverage = { status: 'none' }; return plan; }
+  if (!sameInstrument(coverageMap.instrument)) { plan.coverage = { status: 'stale-instrument', recorded: coverageMap.instrument ?? null, current: { ...INSTRUMENT } }; return plan; }
+  const seeds = coverageSeeds({ root, changedFiles: plan.changed, coverageMap });
+  const promoted = [];
+  const missingEdges = [];
+  for (const { test, source, reason } of seeds) {
+    const e = plan.files?.[test];
+    if (!e) continue;
+    const staticLink = e.reasons.some((r) => r.includes(source) && !/^no import path/.test(r));
+    if (!staticLink) missingEdges.push({ test, source });
+    if (e.status === 'unaffected' || e.status === 'cached') {
+      plan.files[test] = { ...e, status: 'required', reasons: [`${reason} (was ${e.status})`, ...e.reasons] };
+      promoted.push(test);
+    } else if (!e.reasons.includes(reason)) plan.files[test] = { ...e, reasons: [...e.reasons, reason] }; // explain only
+  }
+  const uniq = [...new Set(promoted)];
+  if (uniq.length) {
+    const c = { executed: 0, cached: 0, unaffected: 0, required: 0 };
+    for (const v of Object.values(plan.files)) c[v.status] += 1;
+    plan.counts = c;
+    plan.order = [...(plan.order ?? []), ...uniq.filter((f) => !(plan.order ?? []).includes(f)).sort()];
+  }
+  plan.coverage = { status: 'applied', seeds: seeds.length, promoted: uniq, missingEdges };
+  return plan;
 }

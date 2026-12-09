@@ -286,11 +286,13 @@ export async function selectTestsViaUve({ rootDir, changed, uvePlan, timeoutMs =
       if (!idx.ok || !changed.length) return { ok: false };
       const universe = idx.files.map((f) => f.filePath).filter(isTestLikeFile);
       plan = await uve.planWithUve({ root: rootDir, universe, changed, index: idx, nativeOptions: { timeoutMs } });
+      const cov = await import('./uve-coverage.mjs');
+      cov.applyCoverage(plan, { root: rootDir, coverageMap: cov.readCoverageMap(rootDir) }); // add-only runtime-coverage lane
     }
     if (!plan?.files) return { ok: false };
     const direct = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required' && plan.files[f].reasons.some((r) => /^(is itself|imports \(transitively\)|test file changed|tests-map)/.test(r) || /^changed /.test(r))));
     const ordered = (plan.order ?? []).filter((f) => plan.files[f]?.status === 'required');
-    const tests = ordered.filter((f) => direct.has(f) || plan.files[f].reasons.some((r) => / -> |is itself|test file changed/.test(r)));
+    const tests = ordered.filter((f) => direct.has(f) || plan.files[f].reasons.some((r) => / -> |is itself|test file changed|^runtime coverage: /.test(r)));
     // Cached dependents still depend on the change (and run when the gate is closed): list them after the required ones.
     const cachedDependents = Object.keys(plan.files).filter((f) => plan.files[f].status === 'cached' && plan.files[f].reasons.some((r) => /^(is itself|imports \(transitively\))/.test(r) || / -> /.test(r))).sort();
     tests.push(...cachedDependents);

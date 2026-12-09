@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.15 - 2026-12-09
+
+### UVE runtime coverage lane (requirements 141-160)
+- `test-batches.mjs run --learn-coverage` (or `learnCoverage: true` in `.ukit/storage/test-batches.json`) learns which source files each test executes: one file per fresh process (vitest/jest), inspector precise coverage through a `NODE_OPTIONS --import` preload, so workers, dynamic imports and spawned Node children are observed. Only complete, passing, single-file runs that observed the test file are recorded in `.ukit/storage/uve/coverage.json` (content hashes + instrument identity; a map from another instrument or Node major is ignored until relearned).
+- `plan --changed` and verification-plan merge the map add-only: an unaffected or cached test that executed a changed file becomes required with reason `runtime coverage: …`; nothing is demoted. Runtime-only edges are listed in `plan.coverage.missingEdges`.
+- Not covered yet: file/config reads, DB/queue/service dependencies, non-Node runtimes. Tests: `tests/index/uve/uveCoverageLane.test.js`.
+
 ## 5.2.14 - 2026-12-09
 
 ### Decisions and release grant (V5-14)

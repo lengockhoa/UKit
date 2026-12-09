@@ -3,6 +3,8 @@
 //
 //   node .claude/ukit/index/test-batches.mjs plan   [opts]   discover + print the batch plan (runs nothing)
 //   node .claude/ukit/index/test-batches.mjs run    [opts]   run the FULL suite: sequential fresh-process batches
+//     run --learn-coverage   (vitest/jest) one file per batch + inspector coverage -> .ukit/storage/uve/coverage.json; the
+//                            `--changed` plan then promotes tests whose recorded run executed a changed file (add-only)
 //   node .claude/ukit/index/test-batches.mjs audit  [opts]   design-time audit: case budgets, fixture teardown, real paths
 //   node .claude/ukit/index/test-batches.mjs detect-leaks --file <test file> [opts]   in-process memory growth evidence
 //
@@ -19,10 +21,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, adapterManifest } from './test-batches-adapters.mjs';
 import { declaredSize } from './test-speed-audit.mjs';
 import * as uve from './uve.mjs';
+import * as cov from './uve-coverage.mjs';
 import { DEFAULT_RECYCLE, shouldRecycle } from './uve-worker-hygiene.mjs';
 
 export { ADAPTERS, adapterManifest };
@@ -66,7 +69,7 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 export function parseArgs(argv) {
   const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false, since: null,
     batchCases: null, batchFiles: null, workers: null, heavyMb: null, timeoutMs: null, file: null, python: null,
-    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, explain: null, criticalFreeMb: null, focus: [], failFast: false, extra: [], errors: [] };
+    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, explain: null, criticalFreeMb: null, focus: [], failFast: false, learnCoverage: false, extra: [], errors: [] };
   const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -82,6 +85,7 @@ export function parseArgs(argv) {
       case '--changed': out.changed = true; break;
       case '--focus': out.focus.push(next()); break;
       case '--fail-fast': out.failFast = true; break;
+      case '--learn-coverage': out.learnCoverage = true; break;
       case '--explain': out.explain = argv[i + 1] && !argv[i + 1].startsWith('--') ? next() : true; break;
       case '--since': out.since = next(); break;
       case 'gate': if (out.mode === 'uve') { out.uveSub = 'gate'; break; } out.errors.push(`unknown argument: ${a}`); break;
@@ -704,6 +708,18 @@ export function compileCacheEnv(ctx, adapter, env = process.env) {
   return { NODE_COMPILE_CACHE: path.join(ctx.root, '.ukit', 'storage', 'cache', 'node-compile') };
 }
 
+// Learning batches only (ctx.learnCoverage, node adapters): preload the inspector-coverage hook via NODE_OPTIONS so the
+// runner, its workers and any child the test spawns report what they executed into <batch>/cov.
+export function coverageEnv(ctx, adapter, batch, dir) {
+  if (!ctx?.learnCoverage || !cov.LEARN_ADAPTERS.includes(adapter?.name) || (batch.files ?? []).length !== 1) return { env: {}, dir: null };
+  const preload = path.join(ctx.pluginDir, 'ukit-uve-coverage.mjs');
+  if (!fs.existsSync(preload)) fs.writeFileSync(preload, cov.COVERAGE_PRELOAD);
+  const covDir = path.join(dir, 'cov');
+  fs.mkdirSync(covDir, { recursive: true });
+  const base = process.env.NODE_OPTIONS ?? '';
+  return { env: { NODE_OPTIONS: `${base} --import ${JSON.stringify(pathToFileURL(preload).href)}`.trim(), UKIT_UVE_COV_DIR: covDir }, dir: covDir };
+}
+
 export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {}) {
   const dir = path.join(ctx.runDir, `batch-${String(batch.index).padStart(3, '0')}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -712,8 +728,9 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   const tmp = path.join(dir, 'tmp');
   fs.mkdirSync(tmp, { recursive: true });
   const command = adapter.batchCommand(batch.workers != null ? { ...ctx, workers: batch.workers } : ctx, batch.selectors ?? batch.files, report);
+  const covEnv = coverageEnv(ctx, adapter, batch, dir);
   const t0 = Date.now();
-  let proc = await spawnBatch({ ...command, env: { ...compileCacheEnv(ctx, adapter), ...command.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap });
+  let proc = await spawnBatch({ ...command, env: { ...compileCacheEnv(ctx, adapter), ...command.env, ...covEnv.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap });
   const durationMs = Date.now() - t0;
   const log = (() => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } })();
   const parsed = adapter.parseReport(ctx, batch.files, report);
@@ -736,6 +753,7 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
     liveThreads: parsed.session?.liveThreads ?? [], liveChildren: parsed.session?.liveChildren ?? [],
     logTail: crashed ? log.slice(-2000) : undefined,
+    ...(covEnv.dir ? { covDir: covEnv.dir } : {}),
   };
   const reportedFiles = new Set(result.results.map((r) => r.file));
   result.msPerTest = result.results.length ? Math.round(durationMs / result.results.length) : null;
@@ -787,6 +805,7 @@ const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 
 export function makeContext(args, root) {
   const config = loadProjectConfig(root);
+  const learn = args.mode === 'run' && !args.changed && (args.learnCoverage === true || config.learnCoverage === true);
   const storage = path.join(root, '.ukit', 'storage', 'test-batches');
   const runId = `${args.mode}-${stamp()}`;
   const runDir = path.resolve(root, args.out ?? path.join(storage, 'runs', runId));
@@ -801,18 +820,20 @@ export function makeContext(args, root) {
     extra: args.extra.length ? args.extra : (config.extraArgs ?? []),
     python: args.python ?? config.python ?? null,
     resourceWarnings: args.resourceWarnings || config.resourceWarnings === true,
-    splitOversized: args.splitOversized || config.splitOversized === true,
+    splitOversized: !learn && (args.splitOversized || config.splitOversized === true),
     timeoutMs: args.timeoutMs ?? config.timeoutMs ?? DEFAULTS.timeoutMs,
     heavyMb: args.heavyMb ?? config.heavyMb ?? DEFAULTS.heavyMb,
-    batchFiles: args.batchFiles ?? config.batchFiles ?? DEFAULTS.batchFiles,
+    batchFiles: learn ? 1 : args.batchFiles ?? config.batchFiles ?? DEFAULTS.batchFiles,
     batchCases: args.batchCases ?? config.batchCases ?? null,
-    workers: (() => { const w = args.workers ?? config.workers ?? 1; return Number.isInteger(w) && w >= 1 ? w : 1; })(),
+    workers: learn ? 1 : (() => { const w = args.workers ?? config.workers ?? 1; return Number.isInteger(w) && w >= 1 ? w : 1; })(),
     criticalFreeMb: args.criticalFreeMb ?? config.criticalFreeMb ?? DEFAULTS.criticalFreeMb,
-    persistentWorkers: args.persistentWorkers ?? (typeof config.persistentWorkers === 'boolean' ? config.persistentWorkers : DEFAULTS.persistentWorkers),
-    fixtureAffinity: args.fixtureAffinity ?? (typeof config.fixtureAffinity === 'boolean' ? config.fixtureAffinity : DEFAULTS.fixtureAffinity),
+    persistentWorkers: learn ? false : args.persistentWorkers ?? (typeof config.persistentWorkers === 'boolean' ? config.persistentWorkers : DEFAULTS.persistentWorkers),
+    fixtureAffinity: learn ? false : args.fixtureAffinity ?? (typeof config.fixtureAffinity === 'boolean' ? config.fixtureAffinity : DEFAULTS.fixtureAffinity),
     guard: [...(config.guard ?? []), ...args.guard],
     focus: parseFocus([...args.focus, ...(process.env.UKIT_TEST_FOCUS ? [process.env.UKIT_TEST_FOCUS] : [])].join(',')),
     failFast: args.failFast === true,
+    // Runtime-coverage learning (UVE add-only lane): one test file per fresh process, inspector preload in every Node child.
+    learnCoverage: learn,
   };
 }
 
@@ -959,6 +980,12 @@ async function runSuiteInner(ctx, framework, deps = {}) {
   summary.isolationPolicy = policy;
   if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty };
   summary.fileResults = uve.fileResultsOf(batchResults);
+  if (ctx.learnCoverage) {
+    try {
+      summary.coverageLearning = cov.learnFromBatches({ root: ctx.root, batches: batchResults, fileOk: (f) => uve.fileOk(summary.fileResults[f]), isSafeDir: (d) => uve.stateDirSafe(ctx.root, d) });
+    } catch (e) { summary.coverageLearning = { recorded: 0, error: String(e?.message ?? e).slice(0, 200) }; }
+    for (const b of batchResults) if (b.covDir) fs.rmSync(b.covDir, { recursive: true, force: true });
+  }
   if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
   summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
@@ -1334,6 +1361,7 @@ export async function uveChanged(ctx, args, framework, root) {
   let plan;
   if (!ch.ok) plan = await uve.planWithUve({ root, universe, changed: [], runner, index: { ok: false, reason: ch.reason } });
   else plan = await uve.planWithUve({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
+  if (ch.ok) cov.applyCoverage(plan, { root, coverageMap: cov.readCoverageMap(root) }); // add-only runtime-coverage lane
   const gate = uve.gateForPurpose(uve.readGate(root), uve.purposeFromEnv());
   const selection = uve.selectExecution(plan, gate);
   const out = { framework, frameworkVersion: disc.version, plan, selection: { execute: selection.execute.length, wouldSkip: selection.wouldSkip.length, skipped: selection.skipped.length, cached: selection.cached.length, gateOpen: gate.open, gateReason: gate.reason } };
