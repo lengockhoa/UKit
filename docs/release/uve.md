@@ -185,6 +185,8 @@ opens only when the entry for the platform it runs on is open (a record without 
 
 ## Selection safety policy (341-360)
 
+Security threats, trust boundaries and residual risks (requirements 421-440): [uve-threat-model.md](uve-threat-model.md).
+
 Selection correctness is a safety property, so every exclusion carries a proof obligation:
 
 - A test is excluded only with a reason in the plan (`unaffected` import-graph proof or `cached` hash-keyed evidence); missing coverage, a missing/invalid index or invalid selection metadata expands scope to `required`, never to "unaffected". Global fixtures, runner config and security/auth/storage-schema changes are broad invalidators. Past passes expire with their evidence key; the full universe always runs with `run` and no selection.

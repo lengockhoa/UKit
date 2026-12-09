@@ -1563,6 +1563,18 @@ entries:
     archive_policy: never
     notes: UVE ranker evaluation and 1k-100k scale benchmark; maintainer-only, not shipped to user projects
 
+  - id: docs-release-uve-threat-model
+    path: docs/release/uve-threat-model.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/uve-threat-model.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE threat model (requirements 421-440) with mitigations, test refs and residual risks; maintainer-only, not shipped to user projects
+
   - id: docs-release-uve-semantic
     path: docs/release/uve-semantic.md
     class: canonical
