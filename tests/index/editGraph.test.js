@@ -202,12 +202,16 @@ describe('index integration', () => {
     await expect(fs.stat(path.join(proj, '.cache', 'index', 'edit-graph.json'))).rejects.toThrow();
   });
 
-  test('artifact on this repo stays under 450 KB (~260 B per indexed file)', async () => {
+  // Budget is per indexed file (a fixed total broke on plain repo growth: 400 KB -> 450 KB -> over again at 1.8k files).
+  test('artifact on this repo stays under ~260 B per indexed file', async () => {
     const root = path.resolve(import.meta.dirname, '..', '..');
     const { default: fsSync } = await import('node:fs');
     const target = path.join(root, '.cache', 'index', 'edit-graph.json');
     if (!fsSync.existsSync(target)) return;
-    expect((await fs.stat(target)).size).toBeLessThan(450 * 1024);
+    const size = (await fs.stat(target)).size;
+    const files = Object.keys(JSON.parse(fsSync.readFileSync(target, 'utf8')).files || {}).length;
+    expect(files).toBeGreaterThan(0);
+    expect(size / files).toBeLessThan(260);
   });
 });
 
