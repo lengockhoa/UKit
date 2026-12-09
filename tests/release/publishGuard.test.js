@@ -867,8 +867,10 @@ describe('verify-release persists per-phase native-exit evidence', () => {
     const evidence = result.stdout.match(/run evidence ([^\n]+)/)[1];
     roots.push(evidence);
     const run = JSON.parse(fs.readFileSync(path.join(evidence, 'result.json'), 'utf8'));
-    // DAG: sibling cheap phases may have finished too; the offending phase must be recorded.
-    const offending = [...run.phases, ...(run.discardedPhases ?? [])].find((phase) => phase.label === releaseSteps[0].label);
+    // DAG: sibling cheap phases may have finished too; the offending phase (the one that mutated, docs:render:check)
+    // must be recorded. Not releaseSteps[0]: whether that sibling saw the drift depends on scheduling/concurrency.
+    const mutator = releaseSteps.find((step) => step.args?.includes('docs:render:check'));
+    const offending = [...run.phases, ...(run.discardedPhases ?? [])].find((phase) => phase.label === mutator.label);
     expect(offending).toBeTruthy();
     expect(offending.candidateBefore).toBe(run.candidate);
     expect(offending.candidateAfter).not.toBe(run.candidate);
