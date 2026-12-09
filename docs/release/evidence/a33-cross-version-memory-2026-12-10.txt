@@ -1,0 +1,12 @@
+# A33 cross-version memory survival, one-time run (old @ngockhoale/ukit@5.2.24 -> worktree 5.2.25), 2026-12-10
+# command: npx vitest run tests/integration/a33CrossVersionMemory.test.js --reporter=verbose
+ RUN  v2.1.9 <WORKTREE>
+ ✓ tests/integration/a33CrossVersionMemory.test.js > A33 cross-version memory survival (old published CLI -> current) > old and current versions differ and old setup is as expected
+ ✓ tests/integration/a33CrossVersionMemory.test.js > A33 cross-version memory survival (old published CLI -> current) > every record written by the old CLI survives the update with identical content
+ ✓ tests/integration/a33CrossVersionMemory.test.js > A33 cross-version memory survival (old published CLI -> current) > forgotten state and supersession links survive the update
+ ✓ tests/integration/a33CrossVersionMemory.test.js > A33 cross-version memory survival (old published CLI -> current) > project id is unchanged by the update
+ ✓ tests/integration/a33CrossVersionMemory.test.js > A33 cross-version memory survival (old published CLI -> current) > current CLI recall returns old-version records, honours forget and supersession 383ms
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  00:11:02
+   Duration  2.88s (transform 130ms, setup 6ms, collect 203ms, tests 2.54s, environment 0ms, prepare 24ms)
