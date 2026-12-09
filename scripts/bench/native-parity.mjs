@@ -80,13 +80,16 @@ function relList(root, files) {
   return files.map((f) => ({ path: path.relative(root, f.absolutePath ?? path.join(root, f.path)).split(path.sep).join('/'), sha256: f.sha256 ?? null }));
 }
 
+// The 10 min timeout keeps the bench from stalling. Under /usr/bin/time it kills `time`, not the measured child, which can
+// outlive a timed-out run (spawnSync has no process-group kill; a wrapper would skew the wall times measured here).
+// A timed-out run reports timedOut: true.
 function timeRun(cmd, args, input) {
   const t0 = performance.now();
   let r;
   const wrap = process.platform === 'darwin' ? ['-l'] : process.platform === 'linux' ? ['-v'] : null;
   if (wrap && fs.existsSync('/usr/bin/time')) r = spawnSync('/usr/bin/time', [...wrap, cmd, ...args], { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000 });
   else r = spawnSync(cmd, args, { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000 });
-  return { wallMs: performance.now() - t0, status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', ...(wrap ? parseTimeOutput(r.stderr) : { peakRssKb: UNKNOWN, source: UNKNOWN }) };
+  return { wallMs: performance.now() - t0, status: r.status, ...(r.error?.code === 'ETIMEDOUT' ? { timedOut: true } : {}), stdout: r.stdout ?? '', stderr: r.stderr ?? '', ...(wrap ? parseTimeOutput(r.stderr) : { peakRssKb: UNKNOWN, source: UNKNOWN }) };
 }
 
 function resolvePrebuild() {

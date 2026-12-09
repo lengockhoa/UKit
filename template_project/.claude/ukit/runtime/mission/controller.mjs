@@ -64,12 +64,12 @@ export async function renewController(args = {}) {
 
 export async function releaseController({ projectRoot, missionId, sessionKey, generation = null } = {}) {
   try {
-    return await mutate(projectRoot, missionId, (cur) => {
+    return await mutate(projectRoot, missionId, (cur, write) => {
       if (!cur) return { ok: true, released: false };
       if (cur.owner !== sessionKey) return { ok: false, reason: 'not-holder' };
       if (generation !== null && Number(generation) !== cur.generation) return { ok: false, reason: 'stale-generation' };
       // Keep the record with an expired heartbeat so the next grant continues the generation counter.
-      fs.writeFileSync(file(projectRoot, missionId), `${JSON.stringify({ ...cur, heartbeat: 0 })}\n`);
+      write({ ...cur, heartbeat: 0 });
       return { ok: true, released: true };
     });
   } catch { return { ok: false, reason: 'busy' }; }

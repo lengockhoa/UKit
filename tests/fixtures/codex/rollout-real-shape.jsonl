@@ -1,0 +1,17 @@
+{"timestamp":"2026-12-09T11:00:00.000Z","type":"session_meta","payload":{"id":"sess-real","cwd":"__CWD__"}}
+{"timestamp":"2026-12-09T11:00:01.000Z","type":"response_item","payload":{"type":"function_call","name":"spawn_agent","call_id":"call_r1","arguments":"{\"fork_context\":true,\"message\":\"Review src/slug.js\"}"}}
+{"timestamp":"2026-12-09T11:00:02.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_r1","output":"{\"agent_id\":\"agent-1\",\"nickname\":\"Gauss\"}"}}
+{"timestamp":"2026-12-09T11:00:03.000Z","type":"response_item","payload":{"type":"function_call","name":"spawn_agent","call_id":"call_r2","arguments":"{\"fork_context\":true,\"message\":\"Write the tests\"}"}}
+{"timestamp":"2026-12-09T11:00:04.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_r2","output":"{\"agent_id\":\"agent-2\",\"nickname\":\"Noether\"}"}}
+{"timestamp":"2026-12-09T11:00:05.000Z","type":"response_item","payload":{"type":"function_call","name":"spawn_agent","call_id":"call_r3","arguments":"{\"fork_context\":true,\"message\":\"Still running\"}"}}
+{"timestamp":"2026-12-09T11:00:06.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_r3","output":"{\"agent_id\":\"agent-3\",\"nickname\":\"Euler\"}"}}
+{"timestamp":"2026-12-09T11:00:07.000Z","type":"response_item","payload":{"type":"function_call","name":"spawn_agent","call_id":"call_r4","arguments":"{\"fork_context\":true,\"message\":\"Closed early\"}"}}
+{"timestamp":"2026-12-09T11:00:08.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_r4","output":"{\"agent_id\":\"agent-4\",\"nickname\":\"Hilbert\"}"}}
+{"timestamp":"2026-12-09T11:00:09.000Z","type":"response_item","payload":{"type":"function_call","name":"wait_agent","call_id":"call_w1","arguments":"{\"targets\":[\"agent-1\",\"agent-2\"],\"timeout_ms\":10000}"}}
+{"timestamp":"2026-12-09T11:00:10.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_w1","output":"{\"status\":{},\"timed_out\":true}"}}
+{"timestamp":"2026-12-09T11:00:11.000Z","type":"response_item","payload":{"type":"function_call","name":"wait_agent","call_id":"call_w2","arguments":"{\"targets\":[\"agent-1\",\"agent-2\"],\"timeout_ms\":15000}"}}
+{"timestamp":"2026-12-09T11:00:12.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_w2","output":"{\"status\":{\"agent-1\":{\"completed\":\"### HANDOFF done\"},\"agent-2\":{\"failed\":\"tests could not run\"}}}"}}
+{"timestamp":"2026-12-09T11:00:13.000Z","type":"response_item","payload":{"type":"function_call","name":"close_agent","call_id":"call_c1","arguments":"{\"target\":\"agent-1\"}"}}
+{"timestamp":"2026-12-09T11:00:14.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_c1","output":"{\"previous_status\":{\"completed\":\"### HANDOFF done\"}}"}}
+{"timestamp":"2026-12-09T11:00:15.000Z","type":"response_item","payload":{"type":"function_call","name":"close_agent","call_id":"call_c4","arguments":"{\"target\":\"agent-4\"}"}}
+{"timestamp":"2026-12-09T11:00:16.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_c4","output":"{\"previous_status\":\"running\"}"}}

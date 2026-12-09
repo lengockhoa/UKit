@@ -23,6 +23,8 @@ All notable changes to UKit are documented here.
 - `ukit mission reconcile-codex` (also run by `restore`) recovers sub-agent dispatches from this project's Codex session rollouts, idempotently. omp task payloads are parsed explicitly; an unknown shape is recorded as unknown (V5-02, V5-04).
 
 ### Fixes
+- Codex rollout recovery now ends sub-agents the way real Codex reports them (`wait_agent` status, `close_agent`), so recovered dispatches no longer stay running and fill the subagent cap; an open recovered spawn is not double-counted while dispatches are recorded by hand, and `ukit mission restore` never re-activates a goal that close-check already closed (V5-02/V5-04).
+- The controller lease release writes atomically, like grant and renew (V5-08).
 - Two sessions of one mission that reused a host tool-use id merged their dispatches: the second start was deduped away and its end could close the first session's dispatch. Dispatch dedupe keys now include the session (V5-02 A05).
 - The same defect text sent again after its fix was verified now reopens the work instead of being deduped. Steering dedupe applies only while the matched work is still open, including the fix task an earlier identical report created (V5-01).
 - Memory recall parses the store once per recall instead of twice (V5-17).
@@ -30,7 +32,7 @@ All notable changes to UKit are documented here.
 
 ### Docs
 - CHANGELOG entries 3.5.21–3.5.40 moved to `docs/archive/CHANGELOG-3.5.21-3.5.40.md`, keeping the package under its size ceiling. Entries 3.5.41–5.0.15 moved to `docs/archive/CHANGELOG-3.5.41-5.0.15.md` for the same reason.
-- The native-parity bench now bounds each timed child run (10 min) so a hung binary cannot stall it.
+- The native-parity bench bounds each timed run (10 min) so a hung binary cannot stall it; a timed-out run is marked `timedOut` (the measured child under `/usr/bin/time` may outlive it).
 - V5 trace ledger updated for the requirements above. New tests: A33 memory survival across a project refresh, A33 restore of a v5.2.24 mission journal, decision accept-cache lifecycle (legacy shape, STOP, duplicates).
 - Removed the unshipped `src/core/agentRuntime/context.js` and its tests; a repo guard now fails on unreachable or unexplained test-only `src/` modules (V5-13).
 
