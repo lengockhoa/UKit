@@ -4,7 +4,7 @@ import { cleanRoots, setup, loadGraph } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { captureStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { goalStatus, staleDispatches } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
-import { taskRevision } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
+import { taskRevision, mutateGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { renderRestore } from '../../template_project/.claude/ukit/runtime/mission/restore.mjs';
 
@@ -44,6 +44,19 @@ describe.each([['hook', prompt], ['codex cli', codex]])('task revision via %s pa
     expect(reviseEvents(c)).toHaveLength(before);
     expect(taskRevision((await loadGraph(c)).state.tasks['T-1'])).toBe(2);
     expect(Object.keys((await loadGraph(c)).state.reqs)).toHaveLength(reqsBefore);
+  });
+  it('the same defect text after verification reopens the work (not deduped)', async () => {
+    const c = await steerSetup(send);
+    const DEFECT = 'The CSV export on the reports page is broken, it crashes when clicked.';
+    await send(c, DEFECT);
+    await mutateGraph(c, (gr) => { for (const id of Object.keys(gr.state.acs)) gr.recordEvidence(id, { kind: 'test', ref: 'r1', missionId: c.missionId }); return true; });
+    const before = await loadGraph(c);
+    expect(Object.values(before.state.tasks).every((t) => t.status === 'verified')).toBe(true);
+    const reqsBefore = Object.keys(before.state.reqs).length;
+    await send(c, DEFECT);
+    const after = await loadGraph(c);
+    expect(Object.keys(after.state.reqs).length).toBeGreaterThan(reqsBefore);
+    expect(Object.values(after.state.tasks).some((t) => !['verified', 'done', 'cancelled'].includes(t.status))).toBe(true);
   });
 });
 

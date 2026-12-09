@@ -41,6 +41,7 @@ import path from 'node:path';
 export const EDGE_TYPES = ['DEPENDS_ON', 'BLOCKS', 'IMPLEMENTS', 'RELATES_TO', 'MODIFIES', 'SUPERSEDES', 'REGRESSES', 'VERIFIED_BY'];
 const SETTABLE = new Set(['pending', 'ready', 'in_progress', 'blocked', 'done_unverified', 'invalidated', 'cancelled']);
 const READY_FROM = new Set(['pending', 'ready', 'invalidated']);
+const OPEN_STEER = new Set(['pending', 'ready', 'in_progress', 'blocked']);
 const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit', 'review']);
 const BIND_LRU = 2000;
 // Effective prompt revision of a task (absent = 1, the original). Content identity (id/title/reqIds) never changes.
@@ -341,7 +342,8 @@ export function createGraph(snap) {
         const steerKey = targets.length ? steerKeyOf(prompt.text) : null;
         const targetTasks = steerKey ? targets.flatMap((tid) => g.tasksForReq(tid)) : [];
         const steered = STEER_TYPES.has(type) ? targetTasks.filter((t) => t.status !== 'cancelled') : [];
-        if (steerKey && targetTasks.some((t) => (t.steerKeys || []).includes(steerKey))) {
+        // Only while the matched work is still open: the same defect text after verification reopens the work.
+        if (steerKey && targetTasks.some((t) => OPEN_STEER.has(t.status) && (t.steerKeys || []).includes(steerKey))) {
           return { relation, reqIds: [], taskIds: [], acIds: [], workstream: target?.ws, deduped: true };
         }
         if (!ws) ws = g.addWorkstream((extracted.requirements[0]?.text || prompt.text).slice(0, 60));
