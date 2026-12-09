@@ -70,6 +70,10 @@ describe('playbook-registry.mjs resolves identically (behavioral parity)', () =>
     'the app hangs sometimes after ~10 minutes',
     'summarize this repo',
     'push to git',
+    // V5-06: negated release words are a work boundary, not a ship order (canonical drifted once).
+    'fix the login crash, do not release anything',
+    'add a CSV export button; no deploy needed',
+    'update the parser to fix the crash',
   ];
 
   it('resolvePlaybookId is identical on every fixture prompt', async () => {

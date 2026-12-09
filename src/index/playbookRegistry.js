@@ -133,6 +133,10 @@ function instructionAuditLead(text, competingIdx, { questionAsk = false } = {}) 
 }
 const AUTONOMOUS_TRIGGER_RE = /\b(finish (?:this|the) backlog|bounded (?:long )?goal|finish the (?:task|list|queue))\b/i;
 const RELEASE_TRIGGER_RE = /\b(publish|ship it|release|bump (?:the )?version|deploy|cut a release|tag (?:the )?release)\b/i;
+// A negated mention ("do not release anything", "without publishing", "no deploy needed", "không publish") is a
+// boundary on the work, not a ship order: it must not claim the release row nor make the route ambiguous.
+const NEGATED_RELEASE_RE = /(?:\b(?:do\s+not|don['’]?t|dont|never|without|avoid|no|not)\s+(?:[\w-]+\s+){0,2}?|(?<![\p{L}\p{N}_])(?:không|khong|đừng|dung|chưa|chua)\s+(?:[\p{L}-]+\s+){0,2}?)(?:publish\w*|release[sd]?|deploy\w*|ship\s+it|cut\s+a\s+release|bump\s+(?:the\s+)?version)\b/giu;
+const stripNegatedRelease = (text) => String(text ?? '').replace(NEGATED_RELEASE_RE, ' ');
 const HANDOFF_CYCLE_TRIGGER_RE = /\b(handoff|multi[- ]?task cycle|task pipeline|execute the plan|worktree)\b/i;
 
 // --- Routing-orchestration signals (reference/clone/SQL/reuse/run-all) -------
@@ -580,7 +584,7 @@ async function buildRouteSignals({
     disposable: (PROTOTYPE_TRIGGER_RE.test(signalText) || /\b(spike|disposable|throwaway)\b/i.test(signalText))
       && !WIRE_OR_SHIP_RE.test(signalText),
     wiredShipAsk: WIRE_OR_SHIP_RE.test(signalText),
-    releaseAsk: RELEASE_TRIGGER_RE.test(signalText),
+    releaseAsk: RELEASE_TRIGGER_RE.test(stripNegatedRelease(signalText)),
     checkGatesRelease: checkFirst && /(?:trước khi|truoc khi|before)\s+(?:[\w-]+\s+){0,2}(?:release|publish|ship|deploy|phát hành)/i.test(signalText),
     forensicsSignal: FORENSICS_TRIGGER_RE.test(signalText)
       || (INTERMITTENT_RE.test(signalText) && !TEST_HARNESS_RE.test(signalText)),
@@ -595,7 +599,7 @@ async function buildRouteSignals({
     // Competing asks: any of these anywhere blocks a weak match; a strong match must come first.
     instructionAudit: instructionAuditLead(signalText, [defectIdx,
     [...signalText.matchAll(new RegExp(CHECK_VERB_RE.source, 'giu'))].map((m) => m.index), changeIdx, createIdx,
-      signalText.search(RELEASE_TRIGGER_RE), signalText.search(PERFORMANCE_TRIGGER_RE),
+      stripNegatedRelease(signalText).search(RELEASE_TRIGGER_RE), signalText.search(PERFORMANCE_TRIGGER_RE),
       signalText.search(FORENSICS_TRIGGER_RE), signalText.search(REFACTOR_TRIGGER_RE),
       signalText.search(DATA_MOVE_RE), signalText.search(/\bmemory usage\b/i),
       signalText.search(/\b(?:resume|left off|pick up where)\b|làm tiếp/i)], { questionAsk }),

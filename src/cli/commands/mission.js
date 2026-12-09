@@ -198,7 +198,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
 
     if (sub === 'guard') {
       // V5-09 Codex (no hooks): `ukit mission guard <command>` BEFORE git commit/push/tag or npm publish. Exit 1 = refused: do not run it.
-      const [plan, store2] = await Promise.all([load(projectRoot, 'plan.mjs'), Promise.resolve(store)]);
+      const plan = await load(projectRoot, 'plan.mjs');
       if (!plan?.guardCommand) { fail('guard runtime unavailable (run `ukit install`).'); return; }
       const cmd = argv.slice(1).join(' ').trim();
       if (!cmd) { fail('guard needs the command: ukit mission guard <command>'); return; }

@@ -2,6 +2,7 @@
 // Records the (redacted) prompt into the mission journal, classifies it into the requirement graph, and mirrors
 // todo/task tool calls into graph task status. Emits nothing to the model except one short drift line when the
 // drift signature changes. Advisory: always code 0, fail-open, deadline-bounded. Logic: ukit/runtime/mission/hooks.mjs.
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -21,7 +22,9 @@ export async function runHook(ctx = {}) {
       await mod.approvalDelayStep({ projectRoot: ctx.projectRoot || process.cwd(), payload: ctx.payload });
       return NONE;
     }
-    if (['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit'].includes(ev)) {
+    // Marker dir pre-check before any import: no open approval wait anywhere -> nothing to close.
+    const anyApprovalOpen = () => { try { return fs.readdirSync(path.join(ctx.projectRoot || process.cwd(), '.ukit', 'storage', 'mission-approval')).some((f) => f.endsWith('.open')); } catch { return false; } };
+    if (['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit'].includes(ev) && anyApprovalOpen()) {
       const mod = await import(hooksUrl());
       if (mod.hasApprovalMarker(ctx.projectRoot || process.cwd(), ctx.payload)) await mod.approvalDelayStep({ projectRoot: ctx.projectRoot || process.cwd(), payload: ctx.payload });
     }
