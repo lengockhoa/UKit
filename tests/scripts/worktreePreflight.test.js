@@ -130,8 +130,9 @@ afterAll(() => {
   // suite runs; the invariant is that THIS fixture never registered anything there.
   void originalWorktrees;
   expect(sourceWorktrees()).not.toContain(sandbox);
-  // Same retry policy as the worktree removal above: a just-exited git child can still hold a dir entry (ENOTEMPTY).
-  fs.rmSync(sandbox, { recursive: true, maxRetries: 10, retryDelay: 100 });
+  // A just-exited git child or a detached post-install writer can still add a dir entry (ENOTEMPTY);
+  // retry long enough (~10 s) for that writer to finish — the sandbox must still end up removed.
+  fs.rmSync(sandbox, { recursive: true, maxRetries: 50, retryDelay: 200 });
   expect(fs.existsSync(sandbox)).toBe(false);
   console.log(`[worktree-preflight fixture] cleaned sandbox ${sandbox}; source registrations unchanged`);
 });
