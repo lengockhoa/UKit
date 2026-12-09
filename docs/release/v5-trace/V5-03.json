@@ -91,7 +91,11 @@
     "r76": "doc:scripts/bench/v5-03-accept-ab.mjs",
     "r77": "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#default config: a cache miss never asks the gateway inside the hook",
     "r78": "test:tests/e2e/journeys/v5AcceptanceA11.test.js#each of three assignments records its own lane, tier and effort",
-    "r79": "test:tests/e2e/journeys/v5AcceptanceA11.test.js#justified escalation: the looping assignment gets the escalated lane with the fix-loop reason; unrelated dispatches keep theirs"
+    "r79": "test:tests/e2e/journeys/v5AcceptanceA11.test.js#justified escalation: the looping assignment gets the escalated lane with the fix-loop reason; unrelated dispatches keep theirs",
+    "r80": "test:tests/decision/acceptLifecycle.test.js#reads a legacy entry and applies it with UNKNOWN provenance",
+    "r81": "test:tests/decision/acceptLifecycle.test.js#a corrupt cache file reads as a miss",
+    "r82": "test:tests/decision/acceptStopAndGateway.test.js#is applied to the route as data but cannot start any tool, shell, edit or subagent",
+    "r83": "test:tests/decision/acceptStopAndGateway.test.js#does not stop other sessions"
   },
   "requirements": [
     {"id":"001","textSha":"2b83902bc22f03c6","status":"partial","evidence":["r1","r2"],"gap":"slow gateway answer lands one prompt late; 23 keys advisory-only"},
@@ -521,11 +525,11 @@
     {"id":"425","textSha":"64ba0b4fa136512d","status":"done","evidence":["r9","r10"],"gap":""},
     {"id":"426","textSha":"8a9059480979452e","status":"done","evidence":["r11","r12","r13"],"gap":""},
     {"id":"427","textSha":"65a0c75cab2faf55","status":"partial","evidence":["r14","r15"],"gap":"candidate change and plan revision re-open decisions; accepted owner steering arriving mid-decision is not exercised as an invalidation of a pending recommendation"},
-    {"id":"428","textSha":"3d635fd0617de276","status":"partial","evidence":["r16"],"gap":"reads a decision cached by the same runtime; no test reads decision data persisted by an earlier UKit version after the runtime change"},
+    {"id":"428","textSha":"3d635fd0617de276","status":"done","evidence":["r16","r80","r81"],"gap":""},
     {"id":"429","textSha":"01b9016f6e06a1fe","status":"partial","evidence":["r17"],"gap":"controlled publication-not-eligible + independent progress only; no live applicable permission rejection followed by an eligible continuation in a safe environment"},
     {"id":"430","textSha":"6756e47dc74c6753","status":"partial","evidence":["r18","r19"],"gap":"replay idempotency and late result applied once are tested for dispatch/jobs; controller change and duplicate callback at the unic-decision accept seam are not exercised"},
     {"id":"431","textSha":"88c2abd6cc2fdb4d","status":"partial","evidence":["r18","r20"],"gap":"late subagent/job results under STOP are tested; a late unic-decision recommendation arriving at a stopped task is not"},
-    {"id":"432","textSha":"1e177fe4ebcba7aa","status":"partial","evidence":["r21"],"gap":"STOP denies new dispatch; no test sends a decision recommendation after STOP and proves it cannot dispatch through an expired controller"},
+    {"id":"432","textSha":"1e177fe4ebcba7aa","status":"done","evidence":["r21","r82","r83"],"gap":""},
     {"id":"433","textSha":"d2402abc4ca1eb7e","status":"done","evidence":["r5","r22"],"gap":""},
     {"id":"434","textSha":"7320627b8292d680","status":"done","evidence":["r23","r24"],"gap":""},
     {"id":"435","textSha":"0ecae4732c942f2b","status":"done","evidence":["r25","r26"],"gap":""},

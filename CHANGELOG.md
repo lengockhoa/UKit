@@ -15,14 +15,23 @@ All notable changes to UKit are documented here.
 - New managed `rust` skill for the Cargo workflow: `--locked`, toolchain channel, `-p` and `--manifest-path`, declared features only, target discovery, and source inspection. The router selects it for `.rs` files, `Cargo.toml` and cargo prompts (V5-16).
 - Cargo verification plans add `--locked` when `Cargo.lock` is committed and use a nested crate's `rust-toolchain` channel (`cargo +<channel> test`). Code behind `cfg(feature = …)` gets one extra run with exactly its declared features, never `--all-features` (V5-16).
 
+- Dispatch scheduling: at most `orchestration.heavyJobCap` (default 1) heavy jobs (full test suite, release verify, build, bench) run at once, and two running dispatches may not write the same declared file; the denial names the owner. `ukit mission schedule-report [--json]` derives peak concurrency, admissions, denials and waits from the journal (V5-04).
+- Observed quota or capacity failures (429, rate limit, overloaded, usage limit) mark the worker tier unavailable for `orchestration.routeCooldownMs` (default 15 min); later dispatches route around it, and a success or the cooldown restores it (V5-05).
+- Ad-hoc worktrees created from a main-checkout session bind to that session only with proof: a claim written at `git worktree add` plus a HEAD that descends from the session base. Unprovable or foreign worktrees stay unbound with a reason. `ukit mission worktree claim|status` for Codex (V5-15 A25).
+- `ukit mission close-check` reconciles every captured requirement: satisfied by current evidence, deferred or cancelled with a reason, or superseded. Anything else blocks closure and is listed (V5-10 A38).
+- Codex jobs: `ukit mission job start … --pid N` records the process and its start time; `job status|reconcile` detect dead or reused pids. `ukit mission controller acquire|renew|release|status` adds an opt-in session controller lease with a generation fence on dispatch, job start and close (V5-08).
+- `ukit mission reconcile-codex` (also run by `restore`) recovers sub-agent dispatches from this project's Codex session rollouts, idempotently. omp task payloads are parsed explicitly; an unknown shape is recorded as unknown (V5-02, V5-04).
+
 ### Fixes
 - Two sessions of one mission that reused a host tool-use id merged their dispatches: the second start was deduped away and its end could close the first session's dispatch. Dispatch dedupe keys now include the session (V5-02 A05).
 - The same defect text sent again after its fix was verified now reopens the work instead of being deduped. Steering dedupe applies only while the matched work is still open, including the fix task an earlier identical report created (V5-01).
+- Memory recall parses the store once per recall instead of twice (V5-17).
 - The mission spool drain removes leftover `pending.jsonl.*.tmp` files older than one minute.
 
 ### Docs
 - CHANGELOG entries 3.5.21–3.5.40 moved to `docs/archive/CHANGELOG-3.5.21-3.5.40.md`, keeping the package under its size ceiling.
-- V5 trace ledger updated for the requirements above.
+- V5 trace ledger updated for the requirements above. New tests: A33 memory survival across a project refresh, A33 restore of a v5.2.24 mission journal, decision accept-cache lifecycle (legacy shape, STOP, duplicates).
+- Removed the unshipped `src/core/agentRuntime/context.js` and its tests; a repo guard now fails on unreachable or unexplained test-only `src/` modules (V5-13).
 
 ## 5.2.24 - 2026-12-09
 

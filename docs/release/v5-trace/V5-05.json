@@ -25,7 +25,9 @@
     "r10": "test:tests/mission/routeFallback.test.js#records substitute provenance, later dispatch returns to preferred, in-flight keeps provenance",
     "r11": "test:tests/mission/routeFallback.test.js#the Director is never rerouted",
     "r12": "test:tests/mission/routeFallback.test.js#a prohibited route is never chosen (by tier, model id or omp role)",
-    "r13": "test:tests/mission/routeFallback.test.js#no eligible route denies the dispatch, records it closed, never silently picks"
+    "r13": "test:tests/mission/routeFallback.test.js#no eligible route denies the dispatch, records it closed, never silently picks",
+    "r14": "test:tests/mission/routeObserved.test.js#hook path: 429 failure records route.unavailable",
+    "r15": "test:tests/mission/routeObserved.test.js#a successful dispatch on the tier clears an unexpired marker"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r1","r2","r3"],"gap":"lane is advisory (host owns the model); A12 across hosts and A33 not executed"},
@@ -229,7 +231,7 @@
     {"id":"199","textSha":"63794372a2223cf6","status":"partial","evidence":["r7","r8","r9"],"gap":"role flow selected and persisted on the plan (controlled tests); signals are caller-supplied, order is advisory to the host, no live 3-host run"},
     {"id":"200","textSha":"9154645e44161717","status":"partial","evidence":["r7","r8","r9"],"gap":"role flow selected and persisted on the plan (controlled tests); signals are caller-supplied, order is advisory to the host, no live 3-host run"},
     {"id":"201","textSha":"e129d2c661fd914a","status":"partial","evidence":["r10","r11","r12","r13"],"gap":"runtime fallback decides on config-declared availability; observed quota/capacity failures do not yet update it; host still picks the actual model"},
-    {"id":"202","textSha":"51404de65de78133","status":"partial","evidence":["r10","r11","r12","r13"],"gap":"runtime fallback decides on config-declared availability; observed quota/capacity failures do not yet update it; host still picks the actual model"},
+    {"id":"202","textSha":"51404de65de78133","status":"partial","evidence":["r10","r11","r12","r13","r14","r15"],"gap":"observed quota/capacity failures mark the tier unavailable for a cooldown and route around it (hook + Codex CLI); missing-model and permission-denied are not observed, only static config"},
     {"id":"203","textSha":"79d40e67f19c8897","status":"partial","evidence":["r10","r11","r12","r13"],"gap":"runtime fallback decides on config-declared availability; observed quota/capacity failures do not yet update it; host still picks the actual model"},
     {"id":"204","textSha":"7e5e76738757c7fb","status":"partial","evidence":["r10","r11","r12","r13"],"gap":"runtime fallback decides on config-declared availability; observed quota/capacity failures do not yet update it; host still picks the actual model"},
     {"id":"205","textSha":"75ee045eb26f319d","status":"partial","evidence":["r10","r11","r12","r13"],"gap":"runtime fallback decides on config-declared availability; observed quota/capacity failures do not yet update it; host still picks the actual model"},
