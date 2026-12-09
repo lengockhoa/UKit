@@ -311,10 +311,13 @@ it('prevents a delayed same-session claimant from overwriting the winning route'
         child.on('error', reject); child.on('close', status => resolve({ status, stdout, stderr })); child.stdin.end(payload);
       });
       const first = run({ NODE_OPTIONS: `--require=${preload}`, MARKER: marker, GATE: gate });
-      for (let i = 0; i < 100; i++) {
-        try { await readFile(marker); break; } catch { await new Promise(resolve => setTimeout(resolve, 20)); }
+      // Wait for the first claimant to commit (marker) — condition-based, not a fixed 2 s budget: under release-load
+      // contention the bash + hook-chain spawn can exceed 2 s. If the child exits without committing, fail with its stderr.
+      let firstDone = null; first.then((r) => { firstDone = r; });
+      for (let i = 0; i < 1000 && !firstDone; i++) {
+        try { await readFile(marker); break; } catch { await new Promise(resolve => setTimeout(resolve, 10)); }
       }
-      await readFile(marker);
+      await readFile(marker).catch((e) => { throw new Error(`first claimant never committed: ${firstDone ? `exit ${firstDone.status} ${firstDone.stderr}` : e.message}`); });
       const contended = path.join(projectRoot, 'contended');
       const second = run({ NODE_OPTIONS: `--require=${contendPreload}`, CONTEND: contended });
       // Release the held lock as soon as the second process has hit it (or after a 5 s safety cap).
@@ -328,7 +331,7 @@ it('prevents a delayed same-session claimant from overwriting the winning route'
       expect(route.taskInstanceId).toBe(authority.owner.taskInstanceId);
       expect((await resolveCursorApplicability({ projectRoot, sessionId: 'same' })).status).toBe('OWNED');
     } finally { await rm(projectRoot, { recursive: true, force: true }); }
-  }, 15000);
+  }, 30000);
 it('does not replace existing authority when the immutable binding is missing', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-missing-binding-'));
     try {
