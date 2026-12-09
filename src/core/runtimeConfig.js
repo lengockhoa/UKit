@@ -1142,6 +1142,10 @@ export function validateRuntimeConfig(config) {
     if (maxSub !== undefined && !(Number.isInteger(maxSub) && maxSub >= 1 && maxSub <= 8)) {
       errors.push('orchestration.maxConcurrentSubagents must be an integer between 1 and 8.');
     }
+    const heavyCap = config.orchestration.heavyJobCap;
+    if (heavyCap !== undefined && !(Number.isInteger(heavyCap) && heavyCap >= 1 && heavyCap <= 8)) {
+      errors.push('orchestration.heavyJobCap must be an integer between 1 and 8.');
+    }
     if (config.orchestration.allowUnsafeEval !== undefined) {
       pushBooleanError(errors, config.orchestration.allowUnsafeEval, 'orchestration.allowUnsafeEval');
     }

@@ -21,6 +21,7 @@ import { appendEvent, readEvents, readKeyedEvents, readActive, ensureMission, mi
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
+import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute } from './route-fallback.mjs';
@@ -402,7 +403,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       let routeFallback = null; let routeBlocked = null;
       if (wr.blocked) routeBlocked = { preferred: wr.preferred, reason: wr.reason };
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: declaredFiles(p, batch ? (p.task || p.prompt || p.assignment || '') : (input.prompt || '')), ...bound });
       started.push(ids[i]);
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
@@ -412,6 +413,13 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       if (res?.routeBlocked) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `No eligible worker route: ${routeBlocked.preferred} tier is ${routeBlocked.reason} and every substitute tier is unavailable or prohibited. Do not retry; run it inline or wait for capacity.` };
+        return res;
+      }
+      if (res?.heavyDenied || res?.fileConflict) {
+        for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: res.heavyDenied
+          ? `${res.heavyRunning} heavy job(s) already running (heavyJobCap ${res.heavyCap}${res.owner ? `, owner dispatch ${res.owner}` : ''}); wait for it to finish before starting another full suite/build/release verify, or run it inline later.`
+          : `File ${res.file} is being written by running dispatch ${res.owner}; wait for it to finish (edits to one file are serialized) or assign disjoint files.` };
         return res;
       }
       if (res?.overCap) {

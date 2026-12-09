@@ -31,6 +31,7 @@ export function printMissionHelp(log = console.log) {
   log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
+  log('  schedule-report [--json]  scheduling/resource evidence: peak concurrency, heavy admissions/denials, file-conflict denials, waits (from the journal)');
   log('  dispatch start <id> "<brief>" [--background] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
   log('  job start <id> "<command>" | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex)');
@@ -171,7 +172,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -266,7 +267,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       // V5-02/04/08/20 on Codex (no tool hooks): the same runtime steps the Claude/omp hooks call, driven from the CLI.
       const rest = argv.slice(1);
       const bg = flag(rest, '--background') === true;
-      const agent = flag(rest, '--agent'); const model = flag(rest, '--model');
+      const agent = flag(rest, '--agent'); const model = flag(rest, '--model'); const filesArg = flag(rest, '--files');
       const [op, id, ...words] = rest;
       const STATUS = ['completed', 'failed', 'killed'];
       if (!['start', 'end'].includes(op) || !id) { fail(`${sub} start|end <id> ...`); return; }
@@ -296,12 +297,25 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       // the cap) would be deduped as a replay and never run, so it is refused here instead of being reported as admitted.
       const prev = missionId ? goalMod.goalStatus(projectRoot, missionId, sessionKey)?.dispatches.find((d) => d.toolUseId === id) : null;
       if (prev && prev.status !== 'running') { fail(`dispatch id ${id} was already used (${prev.status}); start it with a new id.`); return; }
-      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: 'codex', tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof model === 'string' ? { model } : {}) } } });
+      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: 'codex', tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean) } : {}) } } });
       if (!res?.ok) { fail(`dispatch ${id} not recorded (${res?.reason || 'error'}).`); return; }
       const v = res.verdict || {};
       if (v.permissionDecision === 'deny') { log(safe(`[UKit] mission: dispatch ${id} REFUSED - ${v.permissionDecisionReason} Do not spawn it.`)); process.exitCode = 1; return; }
       log(`[UKit] mission: dispatch ${id} on goal ${res.goalId}${res.activated ? ' (goal activated)' : ''}${bg ? `, background job ${res.jobStarted ? 'started' : 'not started'}` : ''}; run \`ukit mission dispatch end ${id}\` when it finishes.`);
       if (v.additionalContext) log(safe(v.additionalContext));
+      return;
+    }
+
+    if (sub === 'schedule-report') {
+      // V5-04 section 22: scheduling/resource evidence derived only from recorded dispatch events.
+      const sm = await load(projectRoot, 'schedule.mjs');
+      if (!sm?.scheduleReport) { fail('schedule runtime unavailable (run `ukit install`).'); return; }
+      if (!missionId) { log('[UKit] mission: none active (nothing captured yet).'); return; }
+      const r = sm.scheduleReport({ projectRoot, missionId });
+      if (argv.includes('--json')) { log(safe(JSON.stringify(r, null, 2))); return; }
+      log(`[UKit] mission ${r.missionId}: ${r.dispatches} dispatch(es), ${r.admitted} admitted, ${r.denied.total} denied; peak concurrency ${r.peakConcurrency}`);
+      log(`[UKit]   heavy: ${r.heavy.admitted} admitted, ${r.heavy.denied} denied; file conflicts denied: ${r.fileConflicts.denied}`);
+      log(`[UKit]   waits: ${r.waits.samples ? `${r.waits.samples} sample(s), max ${r.waits.maxMs} ms, total ${r.waits.totalMs} ms` : 'no measured waits'}`);
       return;
     }
 

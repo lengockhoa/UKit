@@ -10,6 +10,7 @@
 //       (force:true) does, and it also ends the matching plan job.
 //   closeGoal({projectRoot, missionId, sessionKey, reason})  the next dispatch after a close opens a new goal.
 //   goalStatus(projectRoot, missionId, sessionKey) -> {goalId, promptId, dispatches[], openJobs[]} | null
+import { fileConflict } from './schedule.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -157,7 +158,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
@@ -183,11 +184,15 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       }
       const known = view.dispatches;
       const replay = known.some((x) => x.toolUseId === tid);
-      const running = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS).length;
-      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40) } } : {}) };
+      const live = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS);
+      const running = live.length;
+      const fileList = Array.isArray(files) ? files.map((f) => clean(f, 200)).filter(Boolean).slice(0, 20) : [];
+      const conflict = !replay ? fileConflict(fileList, live) : null;
+      const heavyRunning = live.filter((x) => x.heavy).length;
+      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40) } } : {}) };
       batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
-      const endEv = (why) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why } });
+      const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}) } });
       if (!replay && stopNow) {
         // V5-09: a standing owner STOP refuses every new start; record it closed so it never holds a slot.
         out.ownerStop = true;
@@ -196,6 +201,15 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
         // V5-05: no eligible worker route; the dispatch is recorded with its reason and closed at once (no silent pick).
         out.routeBlocked = true;
         batch.push(endEv('route-blocked'));
+      } else if (heavy && Number.isFinite(heavyCap) && !replay && heavyRunning >= heavyCap) {
+        // V5-04: heavy jobs (full suite / release verify / build / bench) are admitted up to orchestration.heavyJobCap at once.
+        const owner = live.find((x) => x.heavy)?.toolUseId || null;
+        Object.assign(out, { heavyDenied: true, heavyRunning, heavyCap, owner });
+        batch.push(endEv('heavy-cap', { owner }));
+      } else if (conflict) {
+        // V5-04: one running dispatch owns a file for writing; an overlapping second one is serialized (denied, retry after the owner ends).
+        Object.assign(out, { fileConflict: true, owner: conflict.owner, file: conflict.file });
+        batch.push(endEv('file-conflict', conflict));
       } else if (Number.isFinite(cap) && !replay && running >= cap) {
         // The call is denied and never runs: record it, but close it at once so it holds no slot.
         Object.assign(out, { overCap: true, running, cap });
@@ -210,6 +224,8 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     if (out.ownerStop) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
     else if (out.routeBlocked) { out.jobStarted = false; out.jobReason = 'route-blocked'; }
     else if (out.overCap) { out.jobStarted = false; out.jobReason = 'over-cap'; }
+    else if (out.heavyDenied) { out.jobStarted = false; out.jobReason = 'heavy-cap'; }
+    else if (out.fileConflict) { out.jobStarted = false; out.jobReason = 'file-conflict'; }
     else if (background) {
       const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(description, 80), owner: out.goalId });
       out.jobStarted = Boolean(j?.ok); if (!j?.ok) out.jobReason = j?.reason;
