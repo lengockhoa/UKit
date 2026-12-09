@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.18 - 2026-12-09
+
+### UVE evidence safety (repo-wide review, requirement 481)
+- Full `test-batches run` freezes every file's evidence key before execution; a file whose inputs change during the run gets no cached evidence.
+- A run whose verdict is `UNSAFE` (guarded path changed) never records pass evidence, in both full and `--changed` modes.
+- A batch whose runner exits non-zero while every reported test passed (vitest unhandled error, jest teardown/coverage threshold) is now `FAIL`, never `PASS`.
+- `run --changed` commits the native impact checkpoint only when the git changed-file set after the run equals the planned one, so a file edited mid-run outside the plan cannot be persisted as verified.
+- Known limits (documented, unchanged): environment-variable values are not part of the evidence key; `uve-preflight.mjs` ships without a production caller.
+
+### V5 trace
+- V5-03 421-500 re-audited against real evidence; V5-04 301-320 host-lane probe recorded (7 lanes launched, 5 proven overlapping; eight-way proof not met).
+
 ## 5.2.17 - 2026-12-09
 
 ### UVE benchmarks (requirements 774, 780, 795)

@@ -209,7 +209,11 @@
     "r182": "commit:11217a71",
     "r183": "commit:f8e39294",
     "r184": "commit:15b4887b",
-    "r185": "commit:6d2b57f8"
+    "r185": "commit:6d2b57f8",
+    "r186": "commit:a94b2fda",
+    "r187": "commit:8ac1d96d",
+    "r188": "test:tests/index/uve/uveFullRunFrozenKeys.test.js#a runner that exits 1 with every test passing (unhandled error) is FAIL, never PASS, and leaves no evidence",
+    "r189": "test:tests/index/uve/uveFullRunFrozenKeys.test.js#changedSetStable: false once a file outside the planned changed set is edited (checkpoint must not commit)"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1"],"gap":"selection gate closed; the core promise (skip proven-unaffected tests) is not active"},
@@ -692,7 +696,7 @@
     {"id":"478","textSha":"46f2e5814ba6be95","status":"partial","evidence":["r63","r64"],"gap":"reason/failure lines tested; progress conciseness for non-experts not tested"},
     {"id":"479","textSha":"d02bfc4a8ba353fc","status":"done","evidence":["r65","r66"],"gap":""},
     {"id":"480","textSha":"db720617ea90a92c","status":"partial","evidence":["r67","r68","r69"],"gap":"plan/post-edit/verification-plan paths only; \"all workflows\" rests on full suite + release:verify, no single acceptance test"},
-    {"id":"481","textSha":"f0d1e3cdf465a62b","status":"open","evidence":[],"gap":"final repo-wide review of capability 21 not done"},
+    {"id":"481","textSha":"f0d1e3cdf465a62b","status":"done","evidence":["r186","r187","r188","r189"],"gap":""},
     {"id":"482","textSha":"732318b704bf39f6","status":"done","evidence":["r181","r182"],"gap":""},
     {"id":"483","textSha":"ea19f5958de34ef9","status":"done","evidence":["r181"],"gap":""},
     {"id":"484","textSha":"61c9d7f279783ed8","status":"partial","evidence":["r166","r181"],"gap":"benchmark corpus 29/29 detected, but the selection gate is closed by 2 confirmed win32-x64 misses that are not yet reproduced or fixed"},

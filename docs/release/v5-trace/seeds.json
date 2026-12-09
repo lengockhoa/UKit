@@ -9907,6 +9907,19 @@
    "status": "open",
    "refs": [],
    "gap": "no trace of a real long-task decision through live unic-decision to actual dispatch and verified effect (no live decision evidence in docs/release/evidence or tests)"
+  },
+  {
+   "row": "UVE",
+   "from": 481,
+   "to": 481,
+   "status": "done",
+   "refs": [
+    "commit:a94b2fda",
+    "commit:8ac1d96d",
+    "test:tests/index/uve/uveFullRunFrozenKeys.test.js#a runner that exits 1 with every test passing (unhandled error) is FAIL, never PASS, and leaves no evidence",
+    "test:tests/index/uve/uveFullRunFrozenKeys.test.js#changedSetStable: false once a file outside the planned changed set is edited (checkpoint must not commit)"
+   ],
+   "gap": ""
   }
  ]
 }
