@@ -189,7 +189,8 @@ const argv = process.argv.slice(2);
 const arg = (n, d = null) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
 const toPosix = (p) => p.split(path.sep).join('/');
 
-function sh(root, cmd, args, o = {}) { return spawnSync(cmd, args, { cwd: root, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, ...o }); }
+// Every child is bounded (scripts toolchain rule): 30 min default — above the slowest measured full run (18.2 min); callers may tighten.
+function sh(root, cmd, args, o = {}) { return spawnSync(cmd, args, { cwd: root, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: 30 * 60 * 1000, ...o }); }
 
 async function waitForLock() {
   const t0 = Date.now();
