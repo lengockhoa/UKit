@@ -306,9 +306,12 @@ const REQUESTED_SCOPE_TO_POLICY = { project: 'repo' };
 // so existing test imports keep working.
 export function resetRecordIndexForTests() {}
 
-export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks, homeDir, now } = {}) {
+// `v2Query` = an already-loaded queryV2Records() result for the same
+// projectRoot/projectId/homeDir (getContextInjection passes its own so one
+// recall reads config + store once, not twice).
+export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks, homeDir, now, v2Query } = {}) {
   const startedAt = Date.now();
-  const { state, records, policy, generation, indexStage, config } = await queryV2Records(projectRoot, { projectId, homeDir });
+  const { state, records, policy, generation, indexStage, config } = v2Query ?? await queryV2Records(projectRoot, { projectId, homeDir });
   const effective = resolveEffectiveScope(
     { projectId: projectId ?? null },
     REQUESTED_SCOPE_TO_POLICY[scope] ?? scope,
@@ -668,7 +671,8 @@ export async function getContextInjection(
     homeDir,
   } = {},
 ) {
-  const { state, records, policy } = await queryV2Records(projectRoot, { projectId, homeDir });
+  const v2Query = await queryV2Records(projectRoot, { projectId, homeDir });
+  const { state, records, policy } = v2Query;
   const v2Active = !v2AllowsLegacyFallback(state);
   const items = v2Active ? [] : await listMemoryItems(projectRoot, { homeDir });
   const pressureState = await readCompactPressureState(projectRoot);
@@ -677,7 +681,7 @@ export async function getContextInjection(
     limit,
     pressureState,
   });
-  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases, homeDir });
+  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases, homeDir, v2Query });
   const eligibleCtx = { projectId: projectId ?? null, projectAliases, includeUser: recallPlan.includeUserMemory };
   // Markdown-source hits (read-only bullets) are cited data with provenance
   // `path:line`; they are never records and carry no evidence/freshness.
