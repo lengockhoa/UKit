@@ -30,27 +30,30 @@ export function recordCause({ projectRoot, missionId, id, text = '' } = {}) {
   return emit(projectRoot, missionId, 'diagnosis.cause', { id: clean(id, 60), text: clean(text) });
 }
 
-// Automatic quota/capacity delay (dispatch path; hosts with no hook path keep `ukit mission delay`): a failed dispatch whose
-// result classifies as quota/capacity opens one `auto-quota:<toolUseId>` interval; the next completed dispatch closes every open one.
-// Approval waits stay manual: no PermissionRequest/Notification hook is wired in settings.json.
-const AUTO = 'auto-quota:';
-export function openAutoDelays(projectRoot, missionId) {
+// Automatic delays. quota: a failed dispatch whose result classifies as quota/capacity opens one `auto-quota:<toolUseId>` interval;
+// the next completed dispatch closes every open one. approval (Claude Code/omp `Notification` hook -> mission-capture): a permission
+// prompt opens `auto-approval:<session>`; the next Pre/PostToolUse(Failure) or UserPromptSubmit of that session closes it.
+// Codex has no hooks: approval waits there stay manual (`ukit mission delay start approval`).
+const AUTO = { quota: 'auto-quota:', approval: 'auto-approval:' };
+export function openAutoDelays(projectRoot, missionId, kind = 'quota') {
+  const prefix = AUTO[kind] || AUTO.quota;
   const open = new Set();
   for (const e of readEventsOfKinds(projectRoot, missionId, ['delay.start', 'delay.end'])) {
     const id = e?.data?.id;
-    if (typeof id !== 'string' || !id.startsWith(AUTO)) continue;
+    if (typeof id !== 'string' || !id.startsWith(prefix)) continue;
     if (e.kind === 'delay.start') open.add(id); else open.delete(id);
   }
   return [...open];
 }
-export async function autoDelayStart({ projectRoot, missionId, toolUseId, reason = 'quota' } = {}) {
-  const id = `${AUTO}${clean(toolUseId, 50)}`;
-  if (openAutoDelays(projectRoot, missionId).includes(id)) return { ok: true, skipped: 'open' };
-  return recordDelayStart({ projectRoot, missionId, id, reason: 'quota', note: `auto: ${clean(reason, 20)} failure on dispatch` });
+export async function autoDelayStart({ projectRoot, missionId, toolUseId, reason = 'quota', kind = 'quota' } = {}) {
+  const id = `${AUTO[kind] || AUTO.quota}${clean(toolUseId, 50)}`;
+  if (openAutoDelays(projectRoot, missionId, kind).includes(id)) return { ok: true, skipped: 'open' };
+  const note = kind === 'approval' ? `auto: ${clean(reason, 60)}` : `auto: ${clean(reason, 20)} failure on dispatch`;
+  return recordDelayStart({ projectRoot, missionId, id, reason: kind === 'approval' ? 'approval' : 'quota', note });
 }
-export async function autoDelayEnd({ projectRoot, missionId } = {}) {
-  const open = openAutoDelays(projectRoot, missionId);
-  for (const id of open) await recordDelayEnd({ projectRoot, missionId, id, note: 'auto: next dispatch completed' });
+export async function autoDelayEnd({ projectRoot, missionId, kind = 'quota' } = {}) {
+  const open = openAutoDelays(projectRoot, missionId, kind);
+  for (const id of open) await recordDelayEnd({ projectRoot, missionId, id, note: kind === 'approval' ? 'auto: approval resolved' : 'auto: next dispatch completed' });
   return { ok: true, closed: open.length };
 }
 

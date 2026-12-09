@@ -575,6 +575,36 @@ export async function ompJobNoticeStep({ projectRoot, payload, config } = {}) {
   } catch { return { ok: false }; }
 }
 
+// Approval wait (V5-19/A31). ASSUMPTION: Claude Code's Notification payload shape is not evidenced in this repo; a permission prompt is
+// recognised by `notification_type === 'permission_prompt'` OR a `message` matching /permission/i. A marker file lets other hook
+// events bail cheaply (no mission import) when no approval wait is open for the session.
+export const approvalMarker = (projectRoot, sessionKey) => path.join(projectRoot, '.ukit', 'storage', 'mission-approval', `${sessionKey}.open`);
+export const hasApprovalMarker = (projectRoot, payload) => { try { return fs.existsSync(approvalMarker(projectRoot, sessionKeyOf(payload))); } catch { return false; } };
+export async function approvalDelayStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return { ok: true };
+    const sessionKey = sessionKeyOf(payload);
+    const isPrompt = payload?.notification_type === 'permission_prompt' || /permission/i.test(String(payload?.message || ''));
+    if (payload?.hook_event_name === 'Notification') {
+      if (!isPrompt) return { ok: true, skipped: 'not-permission' };
+      const missionId = existingMissionId(projectRoot, sessionKey);
+      if (!missionId) return { ok: true, skipped: 'no-mission' };
+      const { autoDelayStart } = await import('./delay.mjs');
+      const r = await autoDelayStart({ projectRoot, missionId, toolUseId: sessionKey, reason: payload?.message || 'permission prompt', kind: 'approval' });
+      const m = approvalMarker(projectRoot, sessionKey);
+      fs.mkdirSync(path.dirname(m), { recursive: true }); fs.writeFileSync(m, missionId);
+      return r;
+    }
+    const m = approvalMarker(projectRoot, sessionKey);
+    if (!fs.existsSync(m)) return { ok: true, skipped: 'none-open' };
+    const missionId = fs.readFileSync(m, 'utf8').trim() || existingMissionId(projectRoot, sessionKey);
+    fs.rmSync(m, { force: true });
+    if (!missionId) return { ok: true };
+    const { autoDelayEnd } = await import('./delay.mjs');
+    return await autoDelayEnd({ projectRoot, missionId, kind: 'approval' });
+  } catch { return { ok: false }; }
+}
+
 async function notificationStep({ projectRoot, sessionKey, text }) {
   try {
     const missionId = existingMissionId(projectRoot, sessionKey);

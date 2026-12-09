@@ -12,6 +12,19 @@ const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 export async function runHook(ctx = {}) {
   let timer;
   try {
+    // V5-19 approval wait: Notification opens it; Pre/PostToolUse(Failure)/UserPromptSubmit of the session close it (marker-gated, cheap).
+    const ev = ctx.payload?.hook_event_name;
+    const hooksUrl = () => pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'mission', 'hooks.mjs')).href;
+    // omp forwards only async-job notices under this name (ukit_omp_jobs, no permission prompt) -> those skip this branch; degrades silently.
+    if (ev === 'Notification' && !Array.isArray(ctx.payload?.ukit_omp_jobs)) {
+      const mod = await import(hooksUrl());
+      await mod.approvalDelayStep({ projectRoot: ctx.projectRoot || process.cwd(), payload: ctx.payload });
+      return NONE;
+    }
+    if (['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit'].includes(ev)) {
+      const mod = await import(hooksUrl());
+      if (mod.hasApprovalMarker(ctx.projectRoot || process.cwd(), ctx.payload)) await mod.approvalDelayStep({ projectRoot: ctx.projectRoot || process.cwd(), payload: ctx.payload });
+    }
     // Cheap path: the PostToolUse(Bash) step acts only on a background launch; everything else bails before any import.
     if (ctx.payload?.tool_name === 'Bash') {
       const p = ctx.payload;
