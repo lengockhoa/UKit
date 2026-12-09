@@ -2289,10 +2289,332 @@
   {
    "row": "UVE",
    "from": 771,
+   "to": 771,
+   "status": "partial",
+   "refs": [
+    "test:tests/native/impactParity.native.test.js#cold -> warm -> modified through a cycle, with early cutoff",
+    "test:tests/index/uve/uveNativeReal.test.js#cold state is uncertain (conservative)"
+   ],
+   "gap": "no single dedicated kernel validation suite; coverage spread over files"
+  },
+  {
+   "row": "UVE",
+   "from": 772,
+   "to": 772,
+   "status": "partial",
+   "refs": [
+    "test:tests/native/impactCheckpoint.test.js#8 concurrent writers: generation advances only by committed writers",
+    "test:tests/native/impactLockOwner.test.js#exactly one of two reclaimers of the same dead lock succeeds"
+   ],
+   "gap": "two whole uve run controllers racing on one project not tested"
+  },
+  {
+   "row": "UVE",
+   "from": 773,
+   "to": 773,
+   "status": "done",
+   "refs": [
+    "commit:5800fb44",
+    "doc:docs/release/evidence/impact-bench.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 774,
+   "to": 774,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/uve-coordinator-contention.json",
+    "doc:docs/release/evidence/uve-coordinator-contention-n2-2026-12-08.json"
+   ],
+   "gap": "N=2/3/4 only; no N=1 baseline isolating lease overhead"
+  },
+  {
+   "row": "UVE",
+   "from": 775,
+   "to": 775,
+   "status": "done",
+   "refs": [
+    "commit:933479d5",
+    "doc:docs/release/uve-evidence/scale-2026-12-07.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 776,
+   "to": 776,
+   "status": "done",
+   "refs": [
+    "commit:5800fb44",
+    "doc:docs/release/evidence/impact-bench.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 777,
+   "to": 777,
+   "status": "done",
+   "refs": [
+    "commit:933479d5",
+    "doc:docs/release/uve-evidence/scale-2026-12-07.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 778,
+   "to": 778,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/scale-2026-12-07.json",
+    "doc:docs/release/evidence/impact-bench.json"
+   ],
+   "gap": "incremental scan 27 vs 165 ms but graph warm/cold ratio 0.91-0.99"
+  },
+  {
+   "row": "UVE",
+   "from": 779,
+   "to": 779,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/uve-persistent-affinity-bench.json",
+    "test:tests/index/testBatchesAffinity.test.js#uses the reused result when clean"
+   ],
+   "gap": "single run per mode; persistent run INCOMPLETE"
+  },
+  {
+   "row": "UVE",
+   "from": 780,
+   "to": 780,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/uve-persistent-affinity-bench.json",
+    "test:tests/index/testBatchesAffinity.test.js#co-schedules shared-fixture files, is deterministic and coverage-complete"
+   ],
+   "gap": "no plain-vitest arm; single run within noise"
+  },
+  {
+   "row": "UVE",
+   "from": 781,
+   "to": 781,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/benchmark/reference-full-run-warm.json"
+   ],
+   "gap": "warm runs measured but cached=0 (evidence corpus not reused)"
+  },
+  {
+   "row": "UVE",
+   "from": 782,
+   "to": 782,
+   "status": "done",
+   "refs": [
+    "commit:3c4f69da",
+    "doc:docs/release/uve-evidence/recovery-2026-12-07.json",
+    "test:tests/native/impactRecovery.test.js#a lock + tmp left by a SIGKILLed owner does not stop recovery"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 783,
+   "to": 783,
+   "status": "done",
+   "refs": [
+    "commit:3c4f69da",
+    "doc:docs/release/uve-evidence/recovery-2026-12-07.json",
+    "test:tests/native/impactRecovery.test.js#deleting the whole disposable cache rebuilds from generation 1 and is consistent"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 784,
+   "to": 784,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uveWorkerProtocol.test.js#malformed frame is rejected but valid frames still count",
+    "test:tests/index/uveWorkerProtocol.test.js#test output imitating a final ok frame (stdout and stderr) cannot produce PASS"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 785,
+   "to": 785,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uveWorkerProtocol.test.js#crash mid-batch (SIGKILL) -> infra-failure, never ok",
+    "test:tests/index/uveWorkerProtocol.test.js#timeout -> timeout status, process tree killed",
+    "test:tests/index/uveWorkerProtocol.test.js#cancel via AbortSignal -> cancelled"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 786,
+   "to": 786,
+   "status": "done",
+   "refs": [
+    "test:tests/native/impactCheckpoint.test.js#8 concurrent writers: generation advances only by committed writers, no torn state",
+    "test:tests/index/uve/uveAdversarial.test.js#interleaved writers of one key leave a single valid record and no tmp files"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 787,
+   "to": 787,
+   "status": "done",
+   "refs": [
+    "test:tests/index/testBatchesAffinity.test.js#recycles on contamination: fresh rerun is authoritative and worker is retired",
+    "test:tests/index/uveWorkerProtocol.test.js#detects leaked timer, global and env"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 788,
+   "to": 788,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveTriggers.test.js#non-literal dynamic import in a changed file",
+    "test:tests/native/impactScopedUncertainty.test.js#a dynamic owner is never proven unaffected when something changed"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 789,
+   "to": 789,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uvePlanInvariant.test.js#discovered-but-unindexed test is required even with no changes",
+    "test:tests/index/uve/uveEmptyInventory.test.js#is INCOMPLETE with a non-zero exit, never PASS"
+   ],
+   "gap": "no test edits runner include/config and asserts no test drops from accounting"
+  },
+  {
+   "row": "UVE",
+   "from": 790,
+   "to": 790,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveSafetyPolicy.test.js#a change to an exported module makes the integration test that consumes it (transitively) required",
+    "test:tests/index/uve/uveTriggers.test.js#a shared helper imported by tests (non-trigger path) makes all importing tests required via closure"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 791,
+   "to": 791,
+   "status": "done",
+   "refs": [
+    "commit:b56155a9",
+    "doc:docs/release/uve-evidence/shadow-2026-12-08-v4.json",
+    "test:tests/index/uve/uveGateEvaluate.test.js#legacy/mutable evidence (no immutable snapshot) does not count"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 792,
+   "to": 792,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveGateEvaluate.test.js#evaluate with a miss: closed, missed recorded",
+    "test:tests/bench/uveShadowConfirm.test.js#a failure that reproduces alone under the mutation and passes on baseline is a confirmed miss"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 793,
+   "to": 793,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/benchmark-protocol-v1.json",
+    "test:tests/bench/uveBenchmarkScorer.test.js#timing summary is self-sufficient"
+   ],
+   "gap": "protocol spec/reviewed-case inputs not committed (were in /tmp)"
+  },
+  {
+   "row": "UVE",
+   "from": 794,
+   "to": 794,
+   "status": "done",
+   "refs": [
+    "commit:c16854d0",
+    "doc:docs/release/uve-evidence/benchmark/timing/01-warm-revert-01bc6691.json",
+    "doc:docs/release/uve-benchmark-report.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 795,
+   "to": 795,
+   "status": "partial",
+   "refs": [
+    "test:tests/release/releaseDag.test.js#runs phases concurrently, records canonical order with timestamps and per-phase logs"
+   ],
+   "gap": "no committed artifact pairing release wall time with CPU-seconds"
+  },
+  {
+   "row": "UVE",
+   "from": 796,
+   "to": 796,
+   "status": "done",
+   "refs": [
+    "commit:933479d5",
+    "doc:docs/release/uve-evidence/scale-2026-12-07.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 797,
+   "to": 797,
+   "status": "done",
+   "refs": [
+    "commit:933479d5",
+    "doc:docs/release/uve-evidence/scale-2026-12-07.json",
+    "test:tests/index/uve/uveSafetyPolicy.test.js#a lockfile change (dependency integrity) forces every test required"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 798,
+   "to": 798,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-lean-audit.md"
+   ],
+   "gap": "dead src modules removed; obsolete verification paths not inventoried/removed"
+  },
+  {
+   "row": "UVE",
+   "from": 799,
+   "to": 799,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/ci-cross-platform-2026-12-08-v5211.json",
+    "doc:docs/release/uve-evidence/fresh-install-native-2026-12-09.json"
+   ],
+   "gap": "selection gate CLOSED (2 win32-x64 misses); no single all-gates record on one candidate"
+  },
+  {
+   "row": "UVE",
+   "from": 800,
    "to": 800,
    "status": "open",
    "refs": [],
-   "gap": "775/780/790/795/800 benches and completion claim not done"
+   "gap": "Capability 21 not complete: 12 items in 771-800 partial, selection gate closed"
   },
   {
    "row": "UVE-P2",
