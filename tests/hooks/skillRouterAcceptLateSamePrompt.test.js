@@ -1,7 +1,7 @@
 // V5-03: a gateway answer that lands after the prompt's route was emitted applies at the next
 // PreToolUse of the SAME prompt (carried route), never to another prompt, never under STOP.
 // Stub cache data only; no gateway. 4 cases (app-heavy budget).
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,12 +12,18 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const HOOK = path.join(ROOT, 'template_project/.claude/hooks/skill-router.sh');
 const P = 'Fix this writeFileAtomic EACCES bug';
 const CFG = { routing: { routeSchema: { stage: 'default' } }, decisionPlane: { stage: 'canary', accept: { enabled: true } } };
-let dir;
+let dir; let snap;
+// The template runtime is copied once; each test clones that prepared snapshot.
+beforeAll(() => {
+  snap = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-accept-late-snap-'));
+  fs.mkdirSync(path.join(snap, '.claude', 'skills', 'debugging-toolkit'), { recursive: true });
+  fs.writeFileSync(path.join(snap, '.claude', 'skills', 'debugging-toolkit', 'SKILL.md'), '# debugging-toolkit\n');
+  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit'), path.join(snap, '.claude', 'ukit'), { recursive: true });
+});
+afterAll(() => { fs.rmSync(snap, { recursive: true, force: true }); });
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-accept-late-'));
-  fs.mkdirSync(path.join(dir, '.claude', 'skills', 'debugging-toolkit'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '.claude', 'skills', 'debugging-toolkit', 'SKILL.md'), '# debugging-toolkit\n');
-  fs.cpSync(path.join(ROOT, 'template_project/.claude/ukit'), path.join(dir, '.claude', 'ukit'), { recursive: true });
+  fs.cpSync(snap, dir, { recursive: true });
   fs.mkdirSync(path.join(dir, '.ukit', 'storage'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"x"}\n');
   fs.writeFileSync(path.join(dir, '.ukit', 'storage', 'config.json'), JSON.stringify(CFG));

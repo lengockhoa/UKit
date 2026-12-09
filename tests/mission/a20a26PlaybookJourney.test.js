@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { routeInProcess } from '../helpers/routerInProcess.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { runMission } from '../../src/cli/commands/mission.js';
@@ -13,12 +13,19 @@ import { readPlan, nextStep } from '../../template_project/.claude/ukit/runtime/
 import { checkReply, parseReplyContract } from '../../template_project/.claude/ukit/runtime/playbook-reply.mjs';
 import { deriveVerificationPlan } from '../../src/index/verificationPlan.js';
 
-let root; let home; let n = 0;
+let root; let home; let snap; let n = 0;
+// Template + playbooks are copied once; each test clones the prepared snapshot.
+beforeAll(() => {
+  snap = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-pj-snap-'));
+  fs.cpSync(path.resolve('template_project/.claude'), path.join(snap, 'root', '.claude'), { recursive: true });
+  fs.cpSync(path.resolve('template_user/playbooks'), path.join(snap, 'home', '.ukit', 'playbooks'), { recursive: true });
+});
+afterAll(() => { fs.rmSync(snap, { recursive: true, force: true }); });
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-pj-'));
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-pjh-'));
-  fs.cpSync(path.resolve('template_project/.claude'), path.join(root, '.claude'), { recursive: true });
-  fs.cpSync(path.resolve('template_user/playbooks'), path.join(home, '.ukit', 'playbooks'), { recursive: true });
+  fs.cpSync(path.join(snap, 'root'), root, { recursive: true });
+  fs.cpSync(path.join(snap, 'home'), home, { recursive: true });
 });
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); });
 
