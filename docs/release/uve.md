@@ -182,3 +182,12 @@ opens only when the entry for the platform it runs on is open (a record without 
   `tests/core/stateFileLocks.test.js` (alone mutated 3/5 fail, baseline 0/5). Same file failed alone on the baseline 1/5 (#15) and 5/5 (#17) in that shard and its static imports do not reach
   `execution-contracts.mjs`, so it looks like a Windows lock-timing flake; kept as recorded. `gate.json` stays **CLOSED everywhere** (2 confirmed misses on win32-x64). Known limit of the rule
   (Sol F-67031952): an order-dependent regression that does not reproduce alone on either side is reported `unconfirmedOutside` and does not close the gate.
+
+## Selection safety policy (341-360)
+
+Selection correctness is a safety property, so every exclusion carries a proof obligation:
+
+- A test is excluded only with a reason in the plan (`unaffected` import-graph proof or `cached` hash-keyed evidence); missing coverage, a missing/invalid index or invalid selection metadata expands scope to `required`, never to "unaffected". Global fixtures, runner config and security/auth/storage-schema changes are broad invalidators. Past passes expire with their evidence key; the full universe always runs with `run` and no selection.
+- Selection is deterministic and is never labelled "proven safe" when probabilistic (LLM/coverage hints only add scope). Production PASS is refused when mandatory evidence is missing, invalid or contradictory (gate).
+- Flaky tests (351-354): the runner never retries on its own. If the project configures retries (e.g. vitest `retry`), a test that failed then passed is reported in `summary.flaky` (`file`, `test`, `attempts`, `initial: failed`) separately from `counts`, shown as FLAKY in the text summary, and its file is never recorded as UVE evidence or learned coverage (`evidenceOk`), so a retry can never become a cached pass.
+- Critical tests are never auto-quarantined: there is no quarantine feature; a flaky test stays in the universe and keeps being reported.

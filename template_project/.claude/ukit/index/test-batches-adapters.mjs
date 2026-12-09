@@ -320,7 +320,10 @@ export function parseJestLikeReport(root, files, json) {
     const asserts = suite.assertionResults ?? [];
     for (const a of asserts) {
       const id = `${file} > ${[...(a.ancestorTitles ?? []), a.title].join(' > ')}`;
-      results.push({ id, file, outcome: map[a.status] ?? 'error' });
+      // A passed test with recorded failure messages passed only on a retry (vitest `retry`): the initial failed
+      // attempt(s) are kept apart from the final outcome, never merged into a clean pass (requirements 351-353).
+      const failedAttempts = a.status === 'passed' && Array.isArray(a.failureMessages) ? a.failureMessages.length : 0;
+      results.push({ id, file, outcome: map[a.status] ?? 'error', ...(failedAttempts > 0 ? { flaky: { attempts: failedAttempts + 1, initial: 'failed' } } : {}) });
     }
     if (suite.status === 'failed' && suite.message && !asserts.some((a) => a.status === 'failed')) {
       fileErrors.push({ file, message: tail(suite.message, 600) });

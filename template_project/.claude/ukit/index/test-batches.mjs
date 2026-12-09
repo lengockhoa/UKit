@@ -507,6 +507,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
   const failedIds = [];
   const outcomeById = new Map();
   const fileErrors = [];
+  const flaky = []; // passed only after a retry: reported beside, never inside, the clean results
   const heavy = [];
   const warnings = [];
   const completed = [];
@@ -524,6 +525,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
         counts[prev] -= 1;
         if (prev === 'failed' || prev === 'error') failedIds.splice(failedIds.indexOf(r.id), 1);
       }
+      if (r.flaky) flaky.push({ file: r.file, test: r.id, attempts: r.flaky.attempts, initial: r.flaky.initial, batch: br.index });
       outcomeById.set(r.id, r.outcome);
       counts[r.outcome] = (counts[r.outcome] ?? 0) + 1;
       if (r.outcome === 'failed' || r.outcome === 'error') failedIds.push(r.id);
@@ -566,7 +568,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
     durationMs: finishedAt && startedAt ? Date.parse(finishedAt) - Date.parse(startedAt) : null,
     inventory: { files: inventory.files.length, tests: total, idLevel: Boolean(inventory.ids), duplicateIds: inventory.duplicates },
     batches: { planned: batches.length, completed: completed.length, incomplete, notRun },
-    counts, reported: outcomeById.size, failedIds, fileErrors, infraFailures, unaccounted, unaccountedFiles,
+    counts, reported: outcomeById.size, failedIds, flaky, fileErrors, infraFailures, unaccounted, unaccountedFiles,
     maxBatchRssMb: toMb(maxRss), heavy, warnings, isolation: guard ? { guarded: guard.roots, changed: unsafe } : null,
     deferred, verdict, exitCode: EXIT[verdict],
     ...(failFast && notRun.length ? { failFast: { stoppedAfterBatch: Math.max(0, ...batchResults.map((r) => r.index)), notRunBatches: notRun, notRunFiles: batches.filter((b) => notRun.includes(b.index)).flatMap((b) => b.files) } } : {}),
@@ -723,6 +725,10 @@ export function coverageEnv(ctx, adapter, batch, dir) {
   const base = process.env.NODE_OPTIONS ?? '';
   return { env: { NODE_OPTIONS: `${base} --import ${JSON.stringify(pathToFileURL(preload).href)}`.trim(), UKIT_UVE_COV_DIR: covDir }, dir: covDir };
 }
+
+// Evidence gate used by this runner: UVE's fileOk plus "no test needed a retry". Retries never become a cached pass.
+// Critical tests are never auto-quarantined: there is no quarantine feature, a flaky test stays in the universe and is reported.
+export const evidenceOk = (r) => uve.fileOk(r) && !r?.flaky;
 
 export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {}) {
   const dir = path.join(ctx.runDir, `batch-${String(batch.index).padStart(3, '0')}`);
@@ -984,9 +990,11 @@ async function runSuiteInner(ctx, framework, deps = {}) {
   summary.isolationPolicy = policy;
   if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty };
   summary.fileResults = uve.fileResultsOf(batchResults);
+  // Flaky (passed only on retry) files are never clean evidence: fileOk() alone would accept them, evidenceOk() does not.
+  for (const x of summary.flaky) if (summary.fileResults[x.file]) summary.fileResults[x.file].flaky = (summary.fileResults[x.file].flaky ?? 0) + 1;
   if (ctx.learnCoverage) {
     try {
-      summary.coverageLearning = cov.learnFromBatches({ root: ctx.root, batches: batchResults, fileOk: (f) => uve.fileOk(summary.fileResults[f]), isSafeDir: (d) => uve.stateDirSafe(ctx.root, d), exclude: [ctx.runDir, ctx.pluginDir], provenance: { runner: framework, runnerVersion: runnerVersion(ctx.root, framework), node: process.versions.node, runId: ctx.runId } });
+      summary.coverageLearning = cov.learnFromBatches({ root: ctx.root, batches: batchResults, fileOk: (f) => evidenceOk(summary.fileResults[f]), isSafeDir: (d) => uve.stateDirSafe(ctx.root, d), exclude: [ctx.runDir, ctx.pluginDir], provenance: { runner: framework, runnerVersion: runnerVersion(ctx.root, framework), node: process.versions.node, runId: ctx.runId } });
     } catch (e) { summary.coverageLearning = { recorded: 0, error: String(e?.message ?? e).slice(0, 200) }; }
     for (const b of batchResults) if (b.covDir) fs.rmSync(b.covDir, { recursive: true, force: true });
   }
@@ -1340,6 +1348,8 @@ export function renderSummary(s) {
   L.push(`  workers ${s.workers ?? 1}`);
   if (s.failFirst) L.push(`  ${s.failFirst}`);
   L.push(`  duration ${Math.round((s.durationMs ?? 0) / 1000)} s · max batch RSS ${s.maxBatchRssMb ?? 'unknown'} MB`);
+  if (s.flaky?.length) L.push(`  FLAKY (passed only on retry, not cached as evidence): ${s.flaky.length}`);
+  for (const x of (s.flaky ?? []).slice(0, 20)) L.push(`    flaky ${x.test} (${x.attempts} attempts, first ${x.initial})`);
   for (const id of s.failedIds.slice(0, 50)) L.push(`  FAILED ${id}`);
   if (s.failedIds.length > 50) L.push(`  … ${s.failedIds.length - 50} more failed ids in summary.json`);
   for (const e of s.fileErrors) L.push(`  FILE ERROR ${e.file}: ${e.message.split('\n')[0]}`);
@@ -1384,7 +1394,7 @@ export async function uveChanged(ctx, args, framework, root) {
   const rec = uve.reconcileReceipt(selection.execute, summary);
   for (const f of selection.execute) plan.files[f] = { ...plan.files[f], status: 'executed' };
   plan.counts = uve.assertInvariant(universe, plan.files);
-  out.uveEvidence = uve.recordEvidence(root, plan, summary, rec.passed.filter((f) => uve.fileOk(summary.fileResults[f])), { runner });
+  out.uveEvidence = uve.recordEvidence(root, plan, summary, rec.passed.filter((f) => evidenceOk(summary.fileResults[f])), { runner });
   // Warm the native checkpoint ("last verified state") only after a clean PASS on a tree that did not move during the run.
   if (rec.verdict === 'PASS' && !out.uveEvidence.invalidated?.length && uve.planStillCurrent(root, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
   return { ...out, runId: summary.runId, runDir: '', counts: summary.counts, failedIds: summary.failedIds, verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
@@ -1419,7 +1429,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       });
       result.runDir = toPosix(path.relative(root, ctx.runDir));
       if (result.fileResults) {
-        const passed = Object.keys(result.fileResults).filter((f) => uve.fileOk(result.fileResults[f]));
+        const passed = Object.keys(result.fileResults).filter((f) => evidenceOk(result.fileResults[f]));
         result.uveEvidence = uve.recordEvidence(root, null, result, passed, { runner: { name: chosen.framework, version: result.frameworkVersion } });
       }
     }
