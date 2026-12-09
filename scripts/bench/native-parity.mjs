@@ -84,8 +84,8 @@ function timeRun(cmd, args, input) {
   const t0 = performance.now();
   let r;
   const wrap = process.platform === 'darwin' ? ['-l'] : process.platform === 'linux' ? ['-v'] : null;
-  if (wrap && fs.existsSync('/usr/bin/time')) r = spawnSync('/usr/bin/time', [...wrap, cmd, ...args], { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  else r = spawnSync(cmd, args, { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (wrap && fs.existsSync('/usr/bin/time')) r = spawnSync('/usr/bin/time', [...wrap, cmd, ...args], { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000 });
+  else r = spawnSync(cmd, args, { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000 });
   return { wallMs: performance.now() - t0, status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', ...(wrap ? parseTimeOutput(r.stderr) : { peakRssKb: UNKNOWN, source: UNKNOWN }) };
 }
 
