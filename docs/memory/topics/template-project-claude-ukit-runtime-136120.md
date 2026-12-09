@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=1b2ab5daf8b51e8589bf14108fe00774f59369ca files=84 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=2c6d5f9f2639b5798ae73b0fc05b66f6feb44823 files=84 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (84 files, built 2026-12-08). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (84 files, built 2026-12-09). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/mission/store.mjs`: Mission store (WP1). Contract, for other workers: Root: <projectRoot>/.ukit/storage/mission/ ; per mission: <mid>/{journal*.jsonl,events*.jsonl, graph.json,meta.json,pending.jsonl,claims/...
@@ -16,7 +16,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (84 files, built 
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` exports acquireTaskClaim, archiveCycleSnapshot, archiveSnapshotTaskTerminal, countActiveTaskClaims, delegatedClaimOwner, delegatedClaimTargets; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/compact-threshold.mjs` exports buildCompactPressureState, buildCompactThresholds, buildThresholdCompactPlan, detectLatestCompactBoundaryAt, isHardCapExceeded, readCompactPressureState; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/memory-recall.mjs` exports collapseTwins, demoteByValidity, docTermStats, docTokens, dropSuperseded, expandMemorySources; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/mission/hooks.mjs` exports bashJobStep, captureStep, dispatchStep, englishBriefAdvisory, isBackgroundBashResult, missionEnabled; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/mission/hooks.mjs` exports assignmentKey, bashJobStep, captureStep, dispatchStep, englishBriefAdvisory, isBackgroundBashResult; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/safe-patch-core.mjs` exports buildLineWindow, classifySafePatchRisk, countOccurrences, inferAdhocWorktree, inferSessionWorktree, isOsTempPath; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/goal.mjs` exports closeGoal, dispatchAsync, dispatchEnd, dispatchStart, foldCached, goalStatus; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/handoff-provenance.mjs` exports adoptLegacyHandoffRun, authorityPath, bindHandoffRun, claimHandoffResume, currentHandoffRecovery, describeLegacyHandoffCursor; imported by 5+ file(s)
