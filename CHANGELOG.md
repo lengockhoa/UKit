@@ -11,6 +11,10 @@ All notable changes to UKit are documented here.
 - `run --changed` commits the native impact checkpoint only when the git changed-file set after the run equals the planned one, so a file edited mid-run outside the plan cannot be persisted as verified.
 - Known limits (documented, unchanged): environment-variable values are not part of the evidence key; `uve-preflight.mjs` ships without a production caller.
 
+### Fixes
+- The episode CLI version probe now waits 5s instead of 2s, so a loaded host no longer times out the probe and accepts a PATH `ukit` that is older than the project runtime.
+- The handoff same-session race test waits for its marker by condition instead of a fixed 2s sleep.
+
 ### V5 trace
 - V5-03 421-500 re-audited against real evidence; V5-04 301-320 host-lane probe recorded (7 lanes launched, 5 proven overlapping; eight-way proof not met).
 
