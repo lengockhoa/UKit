@@ -421,6 +421,11 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       if (wr.blocked) routeBlocked = { preferred: wr.preferred, reason: wr.reason };
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
       res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: declaredFiles(batch ? p : input, it.text), ...bound });
+      if (res?.controllerHeld) {
+        for (const id of started) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' };
+        return res;
+      }
       started.push(ids[i]);
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });

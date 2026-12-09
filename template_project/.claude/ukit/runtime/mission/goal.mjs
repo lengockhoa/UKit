@@ -20,6 +20,8 @@ import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
 import { startSpan } from '../hook-span.mjs';
 import { classifyCapacityFailure, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
+import { processIdentity, processLiveness } from './hostproc.mjs';
+import { guardController } from './controller.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const GOAL_KIND_LIST = ['goal.activate', 'goal.close', 'goal.stop', 'goal.resume', 'dispatch', 'dispatch.end', 'dispatch.async', 'goal.job', 'goal.job.end', 'goal.work'];
@@ -106,19 +108,38 @@ export function goalStatus(projectRoot, missionId, sessionKey) {
 
 // V5-08: a background shell command is goal work. Attaches only to an existing, un-stopped goal (never activates one).
 // taskId = the host's background task id (PostToolUse launch ack); its <task-notification> ends it.
-export async function jobStart({ projectRoot, missionId, sessionKey, engine = null, taskId, toolUseId = '', command = '', now = Date.now() } = {}) {
+// pid = the real OS pid of the launched process (Codex has no host task id): recorded with its start time so a reused pid is never
+// mistaken for the job. `proc.status` is 'unknown' when the identity cannot be read (win32, process already gone).
+export async function jobStart({ projectRoot, missionId, sessionKey, engine = null, taskId, toolUseId = '', command = '', pid = null, probe, controllerGeneration = null, now = Date.now() } = {}) {
   try {
     const tid = clean(taskId, 80);
     if (!projectRoot || !missionId || !sessionKey || !tid) return { ok: false, reason: 'invalid' };
+    const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration, now });
+    if (!gate.ok) return { ok: false, reason: gate.reason };
     const g = goalStatus(projectRoot, missionId, sessionKey);
     if (!g) return { ok: true, skipped: 'no-goal' };
     if (g.stopped) return { ok: true, skipped: 'goal-stopped' };
     if (g.jobs.some((x) => x.taskId === tid)) return { ok: true, duplicate: true, goalId: g.goalId };
-    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now } });
+    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
     if (!ev.ok) return { ok: false, reason: ev.reason };
     const j = await startJob({ projectRoot, missionId, jobId: `bash-${tid}`, kind: 'bash', key: tid, hostId: tid, blocks: clean(command, 80), owner: g.goalId });
     return { ok: true, goalId: g.goalId, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
   } catch { return { ok: false, reason: 'error' }; }
+}
+
+// Liveness of every goal job by its recorded process identity: alive | dead | reused | unknown (no verified pid).
+export function jobLiveness({ projectRoot, missionId, sessionKey, probe } = {}) {
+  const g = goalStatus(projectRoot, missionId, sessionKey);
+  return (g?.jobs || []).map((j) => ({ taskId: j.taskId, status: j.status, pid: j.proc?.pid ?? null, liveness: j.status === 'running' ? processLiveness(j.proc, probe ? { probe } : {}) : 'ended' }));
+}
+
+// Settle running jobs whose process is provably gone (dead, or the pid now belongs to another process) as failed. UNKNOWN is left running.
+export async function reconcileJobs({ projectRoot, missionId, sessionKey, probe } = {}) {
+  const out = [];
+  for (const j of jobLiveness({ projectRoot, missionId, sessionKey, probe })) {
+    if (j.liveness === 'dead' || j.liveness === 'reused') { const r = await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'failed' }); out.push({ ...j, settled: Boolean(r.ok) }); } else out.push({ ...j, settled: false });
+  }
+  return out;
 }
 
 export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed' } = {}) {
@@ -159,9 +180,12 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
+    // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
+    const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration, now });
+    if (!gate.ok) return { ok: false, reason: gate.reason, controllerHeld: true };
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
     // A dispatch.end spooled on a lock timeout must land before the slots are counted, or the finished agent keeps
     // its slot until STALE_RUNNING_MS (live run 2026-12-09: the cap behaved as 7). No-op when nothing is spooled.
@@ -295,7 +319,9 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
   } catch { return { ok: false, reason: 'error' }; }
 }
 
-export async function closeGoal({ projectRoot, missionId, sessionKey, reason = '' } = {}) {
+export async function closeGoal({ projectRoot, missionId, sessionKey, reason = '', controllerGeneration = null } = {}) {
+  const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration });
+  if (!gate.ok) return { ok: false, closed: false, reason: gate.reason };
   const g = goalStatus(projectRoot, missionId, sessionKey);
   if (!g) return { ok: true, closed: false };
   const r = await appendEvent(projectRoot, missionId, { kind: 'goal.close', dedupeKey: `goal.close:${g.goalId}`, sessionKey, data: { goalId: g.goalId, reason: clean(reason, 120) } });

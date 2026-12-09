@@ -35,7 +35,9 @@ export function printMissionHelp(log = console.log) {
   log('  dispatch start <id> "<brief>" [--background] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
   log('  reconcile-codex [--since <iso>]  record sub-agent dispatches missing from this project\'s Codex session rollouts ($CODEX_HOME or ~/.codex; idempotent)');
-  log('  job start <id> "<command>" | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex)');
+  log('  job start <id> "<command>" [--pid N] | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex); --pid records the OS process + start time');
+  log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');
+  log('  controller acquire [--ttl-min N] | renew | release | status   session-level controller lease: only the holder may dispatch/close; takeover after expiry bumps the generation');
   log('  delay start <id> <quota|approval|other> [note] | delay end <id> | delay report   record/summarize quota or approval waits (UNKNOWN when unrecorded)');
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
@@ -173,7 +175,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -283,6 +285,16 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
     if (sub === 'dispatch' || sub === 'job') {
       // V5-02/04/08/20 on Codex (no tool hooks): the same runtime steps the Claude/omp hooks call, driven from the CLI.
       const rest = argv.slice(1);
+      if (sub === 'job' && ['status', 'reconcile'].includes(rest[0])) {
+        const [gm, hp] = await Promise.all([load(projectRoot, 'goal.mjs'), load(projectRoot, 'hostproc.mjs')]);
+        if (!gm?.jobLiveness || !hp) { fail('job runtime unavailable (run `ukit install`).'); return; }
+        if (!missionId) { fail('job status needs an active mission.'); return; }
+        const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : gm.jobLiveness({ projectRoot, missionId, sessionKey });
+        if (!rows.length) log('[UKit] mission: no goal jobs.');
+        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.settled ? ' -> settled failed' : ''}`));
+        return;
+      }
+      const pidFlag = flag(rest, '--pid');
       const bg = flag(rest, '--background') === true;
       const agent = flag(rest, '--agent'); const model = flag(rest, '--model'); const filesArg = flag(rest, '--files');
       const [op, id, ...words] = rest;
@@ -305,7 +317,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!text) { fail(`${sub} start needs a ${sub === 'dispatch' ? 'brief' : 'command'}.`); return; }
       if (sub === 'job') {
         if (!missionId) { fail('job start needs an active mission (capture the prompt first).'); return; }
-        const r = await goalMod.jobStart({ projectRoot, missionId, sessionKey, engine: 'codex', taskId: id, command: text });
+        const r = await goalMod.jobStart({ projectRoot, missionId, sessionKey, engine: 'codex', taskId: id, command: text, pid: typeof pidFlag === 'string' ? Number(pidFlag) : null });
         if (!r?.ok) { fail(`job ${id} start failed (${r?.reason || 'error'}).`); return; }
         log(r.skipped ? `[UKit] mission: job ${id} not attached (${r.skipped}; a goal starts at the first dispatch).` : `[UKit] mission: job ${id} ${r.duplicate ? 'already open' : 'started'} on goal ${r.goalId}.`);
         return;
@@ -333,6 +345,22 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       log(`[UKit] mission ${r.missionId}: ${r.dispatches} dispatch(es), ${r.admitted} admitted, ${r.denied.total} denied; peak concurrency ${r.peakConcurrency}`);
       log(`[UKit]   heavy: ${r.heavy.admitted} admitted, ${r.heavy.denied} denied; file conflicts denied: ${r.fileConflicts.denied}`);
       log(`[UKit]   waits: ${r.waits.samples ? `${r.waits.samples} sample(s), max ${r.waits.maxMs} ms, total ${r.waits.totalMs} ms` : 'no measured waits'}`);
+      return;
+    }
+
+    if (sub === 'controller') {
+      const ctl = await load(projectRoot, 'controller.mjs');
+      if (!ctl) { fail('controller runtime unavailable (run `ukit install`).'); return; }
+      const rest = argv.slice(1); const op = rest[0] || 'status';
+      if (!missionId) { fail('controller needs an active mission.'); return; }
+      const base = { projectRoot, missionId, sessionKey };
+      if (op === 'status') { const st = ctl.controllerStatus(projectRoot, missionId); log(safe(st.held ? `[UKit] mission: controller ${st.owner} generation ${st.generation} ${st.active ? 'active' : 'expired'}` : '[UKit] mission: no controller lease (unfenced).')); return; }
+      const min = Number(flag(rest, '--ttl-min'));
+      const r = op === 'acquire' ? await ctl.acquireController({ ...base, ...(Number.isFinite(min) && min > 0 ? { ttlMs: min * 60000 } : {}) })
+        : op === 'renew' ? await ctl.renewController(base) : op === 'release' ? await ctl.releaseController(base) : null;
+      if (!r) { fail('controller acquire|renew|release|status'); return; }
+      if (!r.ok) { fail(safe(`controller ${op} refused (${r.reason}${r.holder ? `; held by ${r.holder.owner} generation ${r.holder.generation}` : ''}).`)); return; }
+      log(`[UKit] mission: controller ${op} ok${r.generation ? ` (generation ${r.generation}${r.tookOver ? ', took over' : ''})` : ''}.`);
       return;
     }
 
