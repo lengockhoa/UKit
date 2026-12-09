@@ -1,6 +1,5 @@
 // Pure (I/O-free) predicate that decides whether a file path is sensitive (.env*, key/cert files, credential files,
-// id_rsa-style SSH keys, .ssh/.aws/.gnupg dirs). Single definition used by the delegation candidate mapper
-// (src/core/agentRuntime/context.js).
+// id_rsa-style SSH keys, .ssh/.aws/.gnupg dirs). Repo-only (not packaged); kept as gold/blind index retrieval target.
 export function isSensitivePath(value) {
   const normalized = String(value ?? '').replace(/\\/g, '/');
   const segments = normalized.split('/');

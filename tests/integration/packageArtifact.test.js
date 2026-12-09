@@ -949,7 +949,6 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 3.5.4: no importer in the packed graph (bin, src/cli, template_project, packed scripts);
     // reachable only from tests and repo-only scripts/bench. Flag-wired modules (decisionRuntime.*,
     // experiments.*, learning.overlays/candidates) have a config key but no loader in the package.
-    '!src/core/agentRuntime/context.js',
     '!src/core/observability/evaluation/scorecard.js',
     '!src/core/observability/evaluation/replay.js',
     '!src/index/sensitivePath.js',

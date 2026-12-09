@@ -68,7 +68,6 @@
     "!src/diagnostics/ompStallSnapshot.js",
     "!src/skill/auditSkill.js",
     "!src/core/observability/evaluation/perturbation.js",
-    "!src/core/agentRuntime/context.js",
     "!src/core/observability/evaluation/scorecard.js",
     "!src/core/observability/evaluation/replay.js",
     "!src/index/sensitivePath.js",

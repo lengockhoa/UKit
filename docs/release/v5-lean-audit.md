@@ -60,7 +60,6 @@ pass 2). `src/core/memory/recordIndex.js` no longer exists. Disposition of each 
 | `src/core/experiments/scorecard.js` | — | `scripts/audit/instruction-audit.mjs` (`scorecard` command, dynamic `import(path.join(...))`) | KEPT | Real repo-script caller; the dead-code resolver does not follow `path.join` dynamic imports, so it is a false "test-only". |
 | `src/index/importResolution.js` | 482 | `scripts/bench/uve-shadow.mjs` mutation M4 | KEPT | Target of the UVE shadow mutation corpus; removing it would invalidate the recorded shadow evidence. Not shipped. |
 | `src/index/sensitivePath.js` | 21 | `scripts/bench/indexBlind.json` bv13, `baselines/index-gold.json` | KEPT | Gold/blind index retrieval targets; excluded from the npm package (`!src/index/sensitivePath.js`). |
-| `src/core/agentRuntime/context.js` | 571 | gold corpus only | KEPT, excluded from package | No runtime caller. Its tests are spread across five files, three of them round-bug files that also cover other modules; deleting it needs those suites split first. Already excluded from the npm package, so it costs nothing at install time. Deletion is deferred, not decided. |
+| `src/core/agentRuntime/context.js` | 571 | none | DELETED (pass 4) | No runtime caller. Deleted with its three dedicated test files (`context`, `contextManifest`, `contextPackCandidates`); the two round-bug files were split (their unrelated tests stay), and the package.json / packageArtifact exclusions were removed. |
 
-Result: nothing shipped in the npm package is test-only. The open item is `agentRuntime/context.js`, and deleting it
-first needs a test split.
+Result: nothing shipped in the npm package is test-only. Pass 4 deleted `agentRuntime/context.js`; the five remaining test-only modules above are the full allow-list, enforced by `tests/audit/deadModulesRepoGuard.test.js` (import-graph walk from bin/scripts/template entries; fails on any new unreachable or unlisted test-only `src/` module).

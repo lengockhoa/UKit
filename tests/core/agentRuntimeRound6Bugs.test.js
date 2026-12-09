@@ -8,7 +8,6 @@ import { detectHost, probeHostAdapter } from '../../src/core/agentRuntime/adapte
 import { registryCode } from '../../src/core/agentRuntime/telemetry.js';
 import { SCHEMA_VERSION } from '../../src/core/observability/schema/constants.js';
 import { validateSemanticRecord } from '../../src/core/observability/schema/validate.js';
-import { compileRuntimeContext } from '../../src/core/agentRuntime/context.js';
 import { reconcileOwnedOperations } from '../../src/core/agentRuntime/recovery.js';
 import { writeOperationState, deriveOperationState } from '../../src/core/agentRuntime/eventStore.js';
 
@@ -63,17 +62,8 @@ describe('round 6: prototype-key lookups', () => {
   });
 });
 
-describe('round 6: context + recovery', () => {
+describe('round 6: recovery', () => {
   const task = { id: 't', goal: 'g' };
-  it('compileRuntimeContext: ttlMs NaN does not disable staleness', () => {
-    const now = 1_700_000_000_000;
-    const res = compileRuntimeContext({
-      task, budget: 4096, now,
-      evidence: [{ source: 's', ref: 'r', content: 'old', observedAt: now - 3 * 3600_000, ttlMs: NaN }],
-    });
-    expect(res.ok).toBe(true);
-    expect(JSON.stringify(res)).not.toContain('old');
-  });
   it('reconcile: state file terminal + empty journal still backfills terminal', async () => {
     await writeOperationState(dir, 'op-x', { state: 'completed' });
     const out = await reconcileOwnedOperations({
