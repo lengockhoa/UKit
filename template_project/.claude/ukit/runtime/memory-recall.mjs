@@ -50,7 +50,7 @@ const RELATIVE_CUTOFF = 0.35;
 // reorder documents that already match (it never surfaces a non-matching one,
 // unlike the additive type/evidence/recency bonuses removed in 3.5.1). A
 // curated rule or decision outranks an episode with the same lexical match.
-const TYPE_PRIOR = Object.freeze({
+export const TYPE_PRIOR = Object.freeze({
   project_rule: 1.2, procedure: 1.1, derived_fact: 1.1, markdown: 1.1,
 });
 // Core/detail twins (3.5.4): a capped-core one-liner ends in "Detail: <file>" and

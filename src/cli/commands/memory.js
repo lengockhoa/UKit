@@ -1030,7 +1030,9 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
   if (subcommand === 'recall') {
-    const query = rest.join(' ').trim();
+    const explain = rest.includes('--explain');
+    const asJson = rest.includes('--json');
+    const query = rest.filter((arg) => arg !== '--explain' && arg !== '--json').join(' ').trim();
     if (!query) {
       throw new Error('Missing task/query. Usage: ukit memory recall <task>');
     }
@@ -1046,6 +1048,16 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     }
 
     const projectContext = await detectProjectContext(projectRoot, { homeDir });
+    if (explain) {
+      const { diagnoseRecall, formatRecallDiagnosis } = await import('../../core/memory/recallDiagnose.js');
+      const diag = await diagnoseRecall(query, {
+        projectRoot, homeDir,
+        projectId: projectContext.project.id ?? null,
+        projectAliases: projectContext.project.aliases ?? [],
+      });
+      console.log(asJson ? JSON.stringify(diag, null, 2) : formatRecallDiagnosis(diag));
+      return;
+    }
     const injection = await getContextInjection(query, projectContext.project.id ?? null, {
       projectAliases: projectContext.project.aliases ?? [],
       projectRoot,
@@ -1159,7 +1171,7 @@ export function printMemoryHelp() {
   console.log('  list --pending     List pending pattern candidates awaiting approval');
   console.log('  search <query>     Search memory summaries and content (prints freshness tag + citation)');
   console.log('  expand <id>        Print the MemoryHit block (citation/freshness/reasons) + related ids');
-  console.log('  recall <task>      Print a compact previous-context block for the current task');
+  console.log('  recall <task>      Print a compact previous-context block for the current task (--explain [--json]: why each hit ranked)');
   console.log('  forget <id>        Archive one memory item by id');
   console.log('  purge <id>         Remove a v2 record + tombstone it, and sweep prompt-cache entries');
   console.log('  export             Print all memory as JSON');
