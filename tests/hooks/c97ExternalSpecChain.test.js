@@ -22,6 +22,7 @@ const RUNNER = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime',
 const CHAIN_FILES = [
   '.claude/ukit/runtime/text-profile.mjs',
   '.claude/ukit/runtime/safe-patch-core.mjs',
+  '.claude/ukit/runtime/mission/worktree-binding.mjs', // imported by safe-patch-core (V5-15)
   '.claude/ukit/runtime/async-lock.mjs',
   '.claude/ukit/index/stale-spec-check.mjs',
   '.claude/hooks/stale-spec-guard.mjs',
