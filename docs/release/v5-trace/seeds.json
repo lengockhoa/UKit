@@ -2314,12 +2314,12 @@
    "row": "UVE",
    "from": 773,
    "to": 773,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "commit:5800fb44",
     "doc:docs/release/evidence/impact-bench.json"
    ],
-   "gap": ""
+   "gap": "handshake/first/warm call medians in one session; no measurement on a fresh uninitialized machine"
   },
   {
    "row": "UVE",
@@ -2548,13 +2548,13 @@
    "row": "UVE",
    "from": 794,
    "to": 794,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "commit:c16854d0",
     "doc:docs/release/uve-evidence/benchmark/timing/01-warm-revert-01bc6691.json",
     "doc:docs/release/uve-benchmark-report.md"
    ],
-   "gap": ""
+   "gap": "measures index, plan and test run wall time only; LLM analysis, review and packaging time not measured"
   },
   {
    "row": "UVE",
