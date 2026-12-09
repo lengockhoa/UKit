@@ -10880,6 +10880,2739 @@
     "doc:docs/release/evidence/v5-04-live-8way-2026-12-09.json"
    ],
    "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 100,
+   "to": 100,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/evidenceBinding.test.js#foreign-mission receipt is rejected and never verifies"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 162,
+   "to": 162,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/masterR2Intake.test.js#VI master: at most one normalization is stored, the second is refused; EN needs none"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 163,
+   "to": 163,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/masterR2Intake.test.js#VI master: at most one normalization is stored, the second is refused; EN needs none"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 164,
+   "to": 164,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/language.test.js#stores once, hits by sha, refuses a second store"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 188,
+   "to": 188,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/masterFileRef.test.js#reads a file inside the root and refuses outside",
+    "commit:17884762"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 253,
+   "to": 253,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/ownerStopTask.test.js#STOP lists running dispatches, writes a checkpoint, stops the goal"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 254,
+   "to": 254,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 269,
+   "to": 269,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied with a short reason"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 337,
+   "to": 337,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/closure.test.js#refuses a requirement whose source prompt is not readable in full"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 375,
+   "to": 375,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/evidenceBinding.test.js#foreign-mission receipt is rejected and never verifies"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 2,
+   "to": 2,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/goal.test.js#first dispatch activates exactly one goal bound to the user prompt",
+    "test:tests/e2e/journeys/v5Journey.test.js#first Agent dispatch creates exactly one Goal",
+    "commit:272f4537"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 59,
+   "to": 59,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/v5Journey.test.js#long EN and VI masters keep their tail requirements"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 64,
+   "to": 64,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/goal.test.js#first dispatch activates exactly one goal bound to the user prompt",
+    "test:tests/mission/v5GoalReplayEscalation.test.js#a replayed launch event and a reopened session keep the original Goal"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 80,
+   "to": 80,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 85,
+   "to": 85,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/goal.test.js#parallel dispatches reuse the same goal"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 96,
+   "to": 96,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/goal.test.js#parallel dispatches reuse the same goal"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 98,
+   "to": 98,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/ownerStopTask.test.js#a STOP recorded while the dispatch waits for the mission lock refuses that dispatch"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 160,
+   "to": 160,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 172,
+   "to": 172,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied with a short reason"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 213,
+   "to": 213,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/goalJobs.test.js#replayed launch and duplicate notification are idempotent"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 226,
+   "to": 226,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#a plan blocker is named as the remaining dependency"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 227,
+   "to": 227,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/ownerStopTask.test.js#journal STOP blocks the gate and a new background dispatch job"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 265,
+   "to": 265,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#a dev-only mission closes on its own verification with no publication obligation"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 267,
+   "to": 267,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#a release mission stays open without a publish receipt",
+    "test:tests/mission/stopObligations.test.js#a dev-only mission closes on its own verification with no publication obligation"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 293,
+   "to": 293,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#a dev-only mission closes on its own verification with no publication obligation"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 304,
+   "to": 304,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/ownerStopTask.test.js#journal STOP blocks the gate and a new background dispatch job"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 309,
+   "to": 309,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP, resumes explicitly, replay is idempotent"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 314,
+   "to": 314,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/ownerStopTask.test.js#lifts the STOP"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 361,
+   "to": 361,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 362,
+   "to": 362,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 363,
+   "to": 363,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 364,
+   "to": 364,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 365,
+   "to": 365,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 366,
+   "to": 366,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 367,
+   "to": 367,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 368,
+   "to": 368,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 369,
+   "to": 369,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 370,
+   "to": 370,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 371,
+   "to": 371,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 372,
+   "to": 372,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 373,
+   "to": 373,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 374,
+   "to": 374,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 375,
+   "to": 375,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 376,
+   "to": 376,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 377,
+   "to": 377,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 378,
+   "to": 378,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 379,
+   "to": 379,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 380,
+   "to": 380,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-02",
+   "from": 411,
+   "to": 411,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#a dev-only mission closes on its own verification with no publication obligation"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 413,
+   "to": 413,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#a release mission stays open without a publish receipt"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 428,
+   "to": 428,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5GoalReplayEscalation.test.js#a replayed launch event and a reopened session keep the original Goal",
+    "test:tests/mission/goalJobs.test.js#replayed launch and duplicate notification are idempotent"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 441,
+   "to": 441,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 442,
+   "to": 442,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 443,
+   "to": 443,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 444,
+   "to": 444,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 445,
+   "to": 445,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 446,
+   "to": 446,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 447,
+   "to": 447,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 448,
+   "to": 448,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 449,
+   "to": 449,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 450,
+   "to": 450,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 451,
+   "to": 451,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 452,
+   "to": 452,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 453,
+   "to": 453,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 454,
+   "to": 454,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 455,
+   "to": 455,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 456,
+   "to": 456,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 457,
+   "to": 457,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 458,
+   "to": 458,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 459,
+   "to": 459,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 460,
+   "to": 460,
+   "status": "open",
+   "refs": [],
+   "gap": "No continuation-efficiency measurement (latency, turns, duplicate work) is recorded in the repo."
+  },
+  {
+   "row": "V5-02",
+   "from": 486,
+   "to": 486,
+   "status": "open",
+   "refs": [],
+   "gap": "No unrelated-Goal coexistence/placement logic or A05 test exists; Goal is bound per session/mission only."
+  },
+  {
+   "row": "V5-05",
+   "from": 43,
+   "to": 43,
+   "status": "done",
+   "refs": [
+    "commit:fec429a2",
+    "commit:38a79ee4",
+    "test:tests/core/directorLanes.test.js#defaults to claude-code with host-default"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "from": 44,
+   "to": 44,
+   "status": "done",
+   "refs": [
+    "commit:fec429a2",
+    "commit:38a79ee4",
+    "test:tests/core/directorLanes.test.js#defaults to claude-code with host-default"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "from": 142,
+   "to": 142,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#three workload classes",
+    "commit:fec429a2"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "from": 143,
+   "to": 143,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#three workload classes",
+    "commit:fec429a2"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "from": 144,
+   "to": 144,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#three workload classes",
+    "commit:fec429a2"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "from": 162,
+   "to": 162,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#three workload classes",
+    "commit:fec429a2"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "from": 163,
+   "to": 163,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#three workload classes",
+    "commit:fec429a2"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "from": 164,
+   "to": 164,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5GoalReplayEscalation.test.js#the same file failing twice escalates exactly one tier",
+    "commit:2fc64d95"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "from": 181,
+   "to": 181,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 182,
+   "to": 182,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 183,
+   "to": 183,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 184,
+   "to": 184,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 185,
+   "to": 185,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 186,
+   "to": 186,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 187,
+   "to": 187,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 188,
+   "to": 188,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 189,
+   "to": 189,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 190,
+   "to": 190,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 191,
+   "to": 191,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 192,
+   "to": 192,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 193,
+   "to": 193,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 194,
+   "to": 194,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 195,
+   "to": 195,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 196,
+   "to": 196,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 197,
+   "to": 197,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 198,
+   "to": 198,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 199,
+   "to": 199,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 200,
+   "to": 200,
+   "status": "open",
+   "refs": [],
+   "gap": "No BA/Tester/Implement/QC role-flow selection, skipping or reordering logic found in the repo."
+  },
+  {
+   "row": "V5-05",
+   "from": 201,
+   "to": 201,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 202,
+   "to": 202,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 203,
+   "to": 203,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 204,
+   "to": 204,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 205,
+   "to": 205,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 206,
+   "to": 206,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 207,
+   "to": 207,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 208,
+   "to": 208,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 209,
+   "to": 209,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 210,
+   "to": 210,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 211,
+   "to": 211,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 212,
+   "to": 212,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 213,
+   "to": 213,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 214,
+   "to": 214,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 215,
+   "to": 215,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 216,
+   "to": 216,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 217,
+   "to": 217,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 218,
+   "to": 218,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 219,
+   "to": 219,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 220,
+   "to": 220,
+   "status": "open",
+   "refs": [],
+   "gap": "No runtime fallback to an eligible substitute route on unavailable provider/capacity/model/permission found; lane selection is advisory only."
+  },
+  {
+   "row": "V5-05",
+   "from": 381,
+   "to": 381,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 382,
+   "to": 382,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 383,
+   "to": 383,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 384,
+   "to": 384,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 385,
+   "to": 385,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 386,
+   "to": 386,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 387,
+   "to": 387,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 388,
+   "to": 388,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 389,
+   "to": 389,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 390,
+   "to": 390,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 391,
+   "to": 391,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 392,
+   "to": 392,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 393,
+   "to": 393,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 394,
+   "to": 394,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 395,
+   "to": 395,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 396,
+   "to": 396,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 397,
+   "to": 397,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 398,
+   "to": 398,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 399,
+   "to": 399,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 400,
+   "to": 400,
+   "status": "open",
+   "refs": [],
+   "gap": "No flexible BA/Tester/Implement/QC contribution logic or tests (selection, skip, reorder, QC on integrated candidate) exist."
+  },
+  {
+   "row": "V5-05",
+   "from": 401,
+   "to": 401,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 402,
+   "to": 402,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 403,
+   "to": 403,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 404,
+   "to": 404,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 405,
+   "to": 405,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 406,
+   "to": 406,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 407,
+   "to": 407,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 408,
+   "to": 408,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 409,
+   "to": 409,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 410,
+   "to": 410,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 411,
+   "to": 411,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 412,
+   "to": 412,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 413,
+   "to": 413,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 414,
+   "to": 414,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 415,
+   "to": 415,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 416,
+   "to": 416,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 417,
+   "to": 417,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 418,
+   "to": 418,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 419,
+   "to": 419,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-05",
+   "from": 420,
+   "to": 420,
+   "status": "open",
+   "refs": [],
+   "gap": "No fallback-substitute logic for removed worker routes, restored capacity, or prohibited-option checks; in-flight provenance not tested."
+  },
+  {
+   "row": "V5-07",
+   "from": 62,
+   "to": 62,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solAdvisor.test.js#carries a long master whole, including its tail requirement"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 63,
+   "to": 63,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solAdvisor.test.js#labels later prompts STEERING after the ORIGINAL"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 67,
+   "to": 67,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solAdvisor.test.js#sends the original and every later prompt verbatim"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 97,
+   "to": 97,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#replay of an unchanged state keeps a resolved critical finding resolved"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 105,
+   "to": 105,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewConvergence.test.js#advisor guard drops semantic duplicates unless escalated"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 107,
+   "to": 107,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewConvergence.test.js#malformed or old-schema output is rejected, never approval"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 123,
+   "to": 123,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewConvergence.test.js#a false positive rejected with evidence is withdrawn by Sol"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 124,
+   "to": 124,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewAdvisorContract.test.js#a real bug found by Sol is fixed by Opus"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 143,
+   "to": 143,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#replay of an unchanged state keeps a resolved critical finding resolved",
+    "test:tests/hooks/solFindingLifecycle.test.js#a changed candidate gets a fresh review"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 144,
+   "to": 144,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#replay of an unchanged state keeps a resolved critical finding resolved",
+    "test:tests/hooks/solFindingLifecycle.test.js#a changed candidate gets a fresh review"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 158,
+   "to": 158,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#replay of an unchanged state keeps a resolved critical finding resolved"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 162,
+   "to": 162,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#an unavailable reviewer is reported truthfully",
+    "test:tests/hooks/solReviewUnavailable.test.js#quota failure: unavailable result",
+    "test:tests/hooks/solAdvisor.test.js#timeout kills the child and reports unavailable (timeout)",
+    "test:tests/hooks/solAdvisor.test.js#missing Codex CLI"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 166,
+   "to": 166,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewUnavailable.test.js#3 consecutive unavailable failures: early return says continue, not blocker"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 167,
+   "to": 167,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solAdvisor.test.js#identical question on an unchanged state returns the cached answer with no model call"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 187,
+   "to": 187,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solAdvisor.test.js#owner STOP refuses to start; STOP during a call cancels it"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 202,
+   "to": 202,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#keeps the ukit:advisor output contract"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 203,
+   "to": 203,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#keeps the ukit:advisor output contract"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 222,
+   "to": 222,
+   "status": "open",
+   "refs": [],
+   "gap": "no recorded measurement of Sol review/remediation elapsed time at equivalent review requirements"
+  },
+  {
+   "row": "V5-07",
+   "from": 260,
+   "to": 260,
+   "status": "open",
+   "refs": [],
+   "gap": "no recorded measurement of Sol review/remediation elapsed time at equivalent review requirements"
+  },
+  {
+   "row": "V5-07",
+   "from": 305,
+   "to": 305,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewConvergence.test.js#advisor guard drops semantic duplicates unless escalated"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 306,
+   "to": 306,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewConvergence.test.js#OUT_OF_SCOPE / OPTIONAL_IMPROVEMENT defer a non-blocking finding"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 323,
+   "to": 323,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewAdvisorContract.test.js#a real bug found by Sol is fixed by Opus"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 325,
+   "to": 325,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewConvergence.test.js#a false positive rejected with evidence is withdrawn by Sol"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 343,
+   "to": 343,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewAdvisorContract.test.js#Sol answers late on an old diff while Opus kept editing: the result is rejected as stale"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 362,
+   "to": 362,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#replay of an unchanged state keeps a resolved critical finding resolved",
+    "test:tests/hooks/solAdvisor.test.js#identical question on an unchanged state returns the cached answer with no model call"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 363,
+   "to": 363,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#an unavailable reviewer is reported truthfully",
+    "test:tests/hooks/solReviewUnavailable.test.js#quota failure: unavailable result"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 364,
+   "to": 364,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solFindingLifecycle.test.js#an unavailable reviewer is reported truthfully"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 366,
+   "to": 366,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewUnavailable.test.js#a later successful round clears the marker"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 384,
+   "to": 384,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewAdvisorContract.test.js#Owner STOP cancels the running review, a late verdict is ignored, and the Stop gate does not restart the task"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 385,
+   "to": 385,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewAdvisorContract.test.js#Owner STOP cancels the running review, a late verdict is ignored, and the Stop gate does not restart the task"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 495,
+   "to": 495,
+   "status": "open",
+   "refs": [],
+   "gap": "no recorded measurement of Sol review/remediation elapsed time at equivalent review requirements"
+  },
+  {
+   "row": "V5-08",
+   "from": 121,
+   "to": 121,
+   "status": "partial",
+   "refs": [
+    "test:tests/handoff/taskClaimWiring.test.mjs#long-running task: session activity renews the lease past the TTL; a silent session loses it"
+   ],
+   "gap": "task-claim lease + generation fence covers handoff workers; no session-level controller lease for the mission scheduler"
+  },
+  {
+   "row": "V5-08",
+   "from": 125,
+   "to": 125,
+   "status": "partial",
+   "refs": [
+    "test:tests/handoff/taskClaimWiring.test.mjs#long-running task: session activity renews the lease past the TTL; a silent session loses it"
+   ],
+   "gap": "task-claim lease + generation fence covers handoff workers; no session-level controller lease for the mission scheduler"
+  },
+  {
+   "row": "V5-08",
+   "from": 153,
+   "to": 153,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/plan.test.js#candidate change invalidates only evidence and jobs bound to the old candidate",
+    "commit:4f7cfa0d",
+    "commit:81217736"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "from": 165,
+   "to": 165,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/ownerStopEngines.test.js#only an explicit resume order lifts the refusal",
+    "commit:4f7cfa0d",
+    "commit:81217736"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "from": 321,
+   "to": 321,
+   "status": "partial",
+   "refs": [
+    "test:tests/handoff/taskClaimWiring.test.mjs#long-running task: session activity renews the lease past the TTL; a silent session loses it"
+   ],
+   "gap": "task-claim lease + generation fence covers handoff workers; no session-level controller lease for the mission scheduler"
+  },
+  {
+   "row": "V5-08",
+   "from": 325,
+   "to": 325,
+   "status": "partial",
+   "refs": [
+    "test:tests/handoff/taskClaimWiring.test.mjs#long-running task: session activity renews the lease past the TTL; a silent session loses it"
+   ],
+   "gap": "task-claim lease + generation fence covers handoff workers; no session-level controller lease for the mission scheduler"
+  },
+  {
+   "row": "V5-09",
+   "from": 83,
+   "to": 83,
+   "status": "done",
+   "refs": [
+    "commit:0c837d87",
+    "test:tests/mission/stopObligations.test.js#records a late result at its origin without lifting STOP"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "from": 86,
+   "to": 86,
+   "status": "done",
+   "refs": [
+    "commit:0c837d87",
+    "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "from": 103,
+   "to": 103,
+   "status": "done",
+   "refs": [
+    "commit:0c837d87",
+    "test:tests/mission/ownerStopEngines.test.js#only an explicit resume order lifts the refusal"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "from": 123,
+   "to": 123,
+   "status": "done",
+   "refs": [
+    "commit:0c837d87",
+    "test:tests/mission/stopObligations.test.js#a dev-only mission closes on its own verification with no publication obligation"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "from": 281,
+   "to": 281,
+   "status": "done",
+   "refs": [
+    "commit:0c837d87",
+    "test:tests/mission/stopObligations.test.js#records a late result at its origin without lifting STOP"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "from": 286,
+   "to": 286,
+   "status": "done",
+   "refs": [
+    "commit:0c837d87",
+    "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "from": 301,
+   "to": 301,
+   "status": "done",
+   "refs": [
+    "commit:0c837d87",
+    "test:tests/mission/ownerStopEngines.test.js#only an explicit resume order lifts the refusal"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "from": 321,
+   "to": 321,
+   "status": "done",
+   "refs": [
+    "commit:0c837d87",
+    "test:tests/mission/stopObligations.test.js#a dev-only mission closes on its own verification with no publication obligation"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "from": 67,
+   "to": 67,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/evidenceBinding.test.js#foreign-mission receipt is rejected",
+    "test:tests/mission/evidenceBinding.test.js#stale review on changed files does not count"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "from": 165,
+   "to": 165,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#refuses any phase that did not end in native exit 0"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 84,
+   "to": 84,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/interruptedUpdate.test.js#re-run converges",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 86,
+   "to": 86,
+   "status": "done",
+   "refs": [
+    "test:tests/core/updateProvenanceRollback.test.js#rolls back global on install failure when previous is published and not linked",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 126,
+   "to": 126,
+   "status": "done",
+   "refs": [
+    "test:tests/native/prebuildsInstall.test.js#detects libc from the node report",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 147,
+   "to": 147,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#refuses candidate drift between the verified run and the current bytes",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 183,
+   "to": 183,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 282,
+   "to": 282,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/interruptedUpdate.test.js#killed at checkpoint %s, re-run converges",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 283,
+   "to": 283,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/interruptedUpdate.test.js#killed at checkpoint %s, re-run converges",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 284,
+   "to": 284,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/interruptedUpdate.test.js#killed three times in a row",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 285,
+   "to": 285,
+   "status": "done",
+   "refs": [
+    "test:tests/core/updateProvenanceRollback.test.js#rolls back global on install failure when previous is published and not linked",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 325,
+   "to": 325,
+   "status": "done",
+   "refs": [
+    "test:tests/native/prebuildsInstall.test.js#missing prebuild for the platform => skipped, nothing written",
+    "test:tests/native/prebuildsInstall.test.js#unsupported platform and absent prebuilds dir",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 327,
+   "to": 327,
+   "status": "done",
+   "refs": [
+    "test:tests/release/nativeTargetVerifiedClaims.test.js#no manifest target carries a verified flag without an evidence file naming it",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 343,
+   "to": 343,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#refuses candidate drift between the verified run and the current bytes",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 344,
+   "to": 344,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#refuses candidate drift between the verified run and the current bytes",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "from": 383,
+   "to": 383,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish",
+    "commit:a9a45387"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "from": 246,
+   "to": 246,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5PreferenceGrantExpansion.test.js#a saved preference among the tied options applies automatically",
+    "test:tests/mission/v5PreferenceGrantExpansion.test.js#a preference outside the tie"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "from": 282,
+   "to": 282,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5DecisionGrantScope.test.js#a genuine tie yields exactly one simple choice",
+    "test:tests/decision/autoDecision.test.js#emits a simple choice list instead of applying when scores are near-tied"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "from": 286,
+   "to": 286,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs",
+    "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "from": 322,
+   "to": 322,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "from": 362,
+   "to": 362,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence",
+    "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "from": 422,
+   "to": 422,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5DecisionGrantScope.test.js#a clear recommendation applies automatically with a receipt",
+    "commit:3534d512"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "from": 426,
+   "to": 426,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5DecisionGrantScope.test.js#evidence bound to a different candidate is not a grant",
+    "test:tests/mission/v5LifecycleReassess.test.js#changed input (new candidate) re-opens the publish decision"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "from": 47,
+   "to": 47,
+   "status": "done",
+   "refs": [
+    "test:tests/index/verificationPlanCargo.test.js#a mixed repo (no root Cargo.toml) verifies the nested crate through --manifest-path",
+    "test:tests/index/verificationPlanCargo.test.js#adds nothing for a non-Rust project",
+    "commit:83cc2f8d"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "from": 62,
+   "to": 62,
+   "status": "done",
+   "refs": [
+    "test:tests/index/verificationPlanCargo.test.js#routes an integration test file to cargo test --test",
+    "test:tests/index/verificationPlanCargo.test.js#routes a src module to a crate-scoped filter inside a workspace member",
+    "commit:79e90902"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "from": 63,
+   "to": 63,
+   "status": "open",
+   "refs": [],
+   "gap": "No rust-toolchain/lockfile/target/feature policy handling in the cargo verification plan."
+  },
+  {
+   "row": "V5-16",
+   "from": 67,
+   "to": 67,
+   "status": "open",
+   "refs": [],
+   "gap": "No test that all-features/default features are not assumed; plan runs plain cargo test only."
+  },
+  {
+   "row": "V5-16",
+   "from": 82,
+   "to": 82,
+   "status": "open",
+   "refs": [],
+   "gap": "No Rust-specific managed Skill exists under template_project/.claude/skills."
+  },
+  {
+   "row": "V5-16",
+   "from": 83,
+   "to": 83,
+   "status": "open",
+   "refs": [],
+   "gap": "No Rust skill or Playbook content for Cargo workflow/target discovery."
+  },
+  {
+   "row": "V5-16",
+   "from": 84,
+   "to": 84,
+   "status": "open",
+   "refs": [],
+   "gap": "No managed Rust skill; no tree-sitter-style source inspection added."
+  },
+  {
+   "row": "V5-16",
+   "from": 127,
+   "to": 127,
+   "status": "done",
+   "refs": [
+    "test:tests/native/nativeStrip.test.js#matches the JS reference byte for byte on edge-case sources",
+    "test:tests/native/nativeStrip.test.js#buildCodeIndex imports are identical with native and UKIT_NATIVE=0"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "from": 163,
+   "to": 163,
+   "status": "done",
+   "refs": [
+    "test:tests/native/prebuildsInstall.test.js#manifest lists all targets and its version equals package.json",
+    "commit:97672b73"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "from": 164,
+   "to": 164,
+   "status": "done",
+   "refs": [
+    "test:tests/native/prebuildsInstall.test.js#checksum mismatch in the package => skipped, nothing copied",
+    "test:tests/native/prebuildsInstall.test.js#post-install tampering => checksum-mismatch",
+    "commit:97672b73"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "from": 182,
+   "to": 182,
+   "status": "done",
+   "refs": [
+    "test:tests/native/prebuildsInstall.test.js#missing prebuild for the platform => skipped, nothing written",
+    "test:tests/native/prebuildsInstall.test.js#missing or invalid packageRoot => specific reason code with an English detail",
+    "commit:97672b73"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "from": 185,
+   "to": 185,
+   "status": "done",
+   "refs": [
+    "test:tests/native/nativeGrep.test.js#failing binary: nativeGrepFiles resolves null and the content lane still answers via JS"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 62,
+   "to": 62,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 63,
+   "to": 63,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 65,
+   "to": 65,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 66,
+   "to": 66,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 67,
+   "to": 67,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 122,
+   "to": 122,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/memoryCommand.test.js#forgets a session memory item by id",
+    "test:tests/memory/v5Scenarios.test.js#a forgotten record is never recalled",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 124,
+   "to": 124,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a forgotten record is never recalled",
+    "test:tests/core/topicPages.test.js#a forgotten record is scrubbed from the page",
+    "test:tests/core/memoryLifecycle.test.js#deletePromptCacheEntries drops entries whose metadata.selectedIds intersect purged ids",
+    "test:tests/memory/staleGold.test.js#forgotten record is absent while its sibling stays recallable",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 137,
+   "to": 137,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a forgotten record is never recalled",
+    "test:tests/core/topicPages.test.js#a forgotten record is scrubbed from the page",
+    "test:tests/core/memoryLifecycle.test.js#deletePromptCacheEntries drops entries whose metadata.selectedIds intersect purged ids",
+    "test:tests/memory/staleGold.test.js#forgotten record is absent while its sibling stays recallable",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 143,
+   "to": 143,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/bm25Cache.test.js#a warm cache reuses every entry",
+    "test:tests/memory/bm25Cache.test.js#cold, warm and rebuild rankings are identical",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 144,
+   "to": 144,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/bm25Cache.test.js#a warm cache reuses every entry",
+    "test:tests/memory/bm25Cache.test.js#cold, warm and rebuild rankings are identical",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 145,
+   "to": 145,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/bm25Cache.test.js#ignores a corrupt or foreign-fingerprint",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 147,
+   "to": 147,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/bm25Cache.test.js#cold, warm and rebuild rankings are identical",
+    "test:tests/memory/staleGold.test.js#persisted incremental index ranks every stale query identically",
+    "test:tests/memory/staleGold.test.js#forgotten record is absent while its sibling stays recallable",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 204,
+   "to": 204,
+   "status": "open",
+   "refs": [
+    "commit:146543bf"
+   ],
+   "gap": "No retrieval diagnosis tool tracing a wrong-scope/stale hit to its source link without raw content was found."
+  },
+  {
+   "row": "V5-17",
+   "from": 214,
+   "to": 214,
+   "status": "open",
+   "refs": [
+    "commit:146543bf"
+   ],
+   "gap": "No retrieval diagnosis tool tracing a wrong-scope/stale hit to its source link without raw content was found."
+  },
+  {
+   "row": "V5-17",
+   "from": 262,
+   "to": 262,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 263,
+   "to": 263,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 264,
+   "to": 264,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 265,
+   "to": 265,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 266,
+   "to": 266,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a moved project keeps its identity",
+    "test:tests/memory/v5Scenarios.test.js#a nearby copy with the same name",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 285,
+   "to": 285,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#an updated decision supersedes",
+    "test:tests/memory/staleGold.test.js#supersede chain A -> B -> C returns only C",
+    "test:tests/memory/bm25Cache.test.js#a superseded record never outranks",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 322,
+   "to": 322,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/memoryCommand.test.js#forgets a session memory item by id",
+    "test:tests/memory/v5Scenarios.test.js#a forgotten record is never recalled",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 323,
+   "to": 323,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/v5Scenarios.test.js#a forgotten record is never recalled",
+    "test:tests/core/topicPages.test.js#a forgotten record is scrubbed from the page",
+    "test:tests/core/memoryLifecycle.test.js#deletePromptCacheEntries drops entries whose metadata.selectedIds intersect purged ids",
+    "test:tests/memory/staleGold.test.js#forgotten record is absent while its sibling stays recallable",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 325,
+   "to": 325,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/staleGold.test.js#forgotten record is absent while its sibling stays recallable",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 343,
+   "to": 343,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/bm25Cache.test.js#cold, warm and rebuild rankings are identical",
+    "test:tests/memory/staleGold.test.js#persisted incremental index ranks every stale query identically",
+    "test:tests/memory/staleGold.test.js#forgotten record is absent while its sibling stays recallable",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 344,
+   "to": 344,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/bm25Cache.test.js#a warm cache reuses every entry",
+    "test:tests/memory/bm25Cache.test.js#cold, warm and rebuild rankings are identical",
+    "commit:146543bf"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 404,
+   "to": 404,
+   "status": "open",
+   "refs": [
+    "commit:146543bf"
+   ],
+   "gap": "No retrieval diagnosis tool tracing a wrong-scope/stale hit to its source link without raw content was found."
+  },
+  {
+   "row": "V5-17",
+   "from": 406,
+   "to": 406,
+   "status": "open",
+   "refs": [
+    "commit:146543bf"
+   ],
+   "gap": "No retrieval diagnosis tool tracing a wrong-scope/stale hit to its source link without raw content was found."
+  },
+  {
+   "row": "V5-17",
+   "from": 407,
+   "to": 407,
+   "status": "open",
+   "refs": [
+    "commit:146543bf"
+   ],
+   "gap": "No retrieval diagnosis tool tracing a wrong-scope/stale hit to its source link without raw content was found."
+  },
+  {
+   "row": "V5-18",
+   "from": 83,
+   "to": 83,
+   "status": "done",
+   "refs": [
+    "test:tests/index/worktreeSnapshot.test.js#rename: new path answers, old path is gone",
+    "commit:d264ca45"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "from": 123,
+   "to": 123,
+   "status": "done",
+   "refs": [
+    "test:tests/index/worktreeSnapshot.test.js#ambiguous anchor and ambiguous old text are refused, file untouched",
+    "commit:d264ca45"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "from": 163,
+   "to": 163,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-18",
+   "from": 164,
+   "to": 164,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-18",
+   "from": 165,
+   "to": 165,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-18",
+   "from": 166,
+   "to": 166,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-18",
+   "from": 167,
+   "to": 167,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-18",
+   "from": 362,
+   "to": 362,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-18",
+   "from": 363,
+   "to": 363,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-18",
+   "from": 364,
+   "to": 364,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-18",
+   "from": 365,
+   "to": 365,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-18",
+   "from": 366,
+   "to": 366,
+   "status": "open",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "Rust inspector/parity/RSS measurement and V5-16 integration not implemented; Rust not on the hot path."
+  },
+  {
+   "row": "V5-19",
+   "from": 102,
+   "to": 102,
+   "status": "done",
+   "refs": [
+    "test:tests/observability/v5Telemetry.test.js#a replayed hook record is deduped in the timeline",
+    "commit:031d4f64"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "from": 122,
+   "to": 122,
+   "status": "done",
+   "refs": [
+    "test:tests/observability/v5Telemetry.test.js#an unmeasured metric is no_data, never 0",
+    "commit:031d4f64"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "from": 143,
+   "to": 143,
+   "status": "done",
+   "refs": [
+    "test:tests/observability/v5Telemetry.test.js#a secret-like value in span/observed attributes is redacted before it can be written",
+    "commit:031d4f64"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "from": 206,
+   "to": 206,
+   "status": "open",
+   "refs": [],
+   "gap": "No committed run or measurement (quota/approval delay A31, diagnosis-time comparison) exists in docs/release/evidence."
+  },
+  {
+   "row": "V5-19",
+   "from": 247,
+   "to": 247,
+   "status": "open",
+   "refs": [],
+   "gap": "No committed run or measurement (quota/approval delay A31, diagnosis-time comparison) exists in docs/release/evidence."
+  },
+  {
+   "row": "V5-19",
+   "from": 284,
+   "to": 284,
+   "status": "open",
+   "refs": [],
+   "gap": "No committed run or measurement (quota/approval delay A31, diagnosis-time comparison) exists in docs/release/evidence."
+  },
+  {
+   "row": "V5-19",
+   "from": 327,
+   "to": 327,
+   "status": "open",
+   "refs": [],
+   "gap": "No committed run or measurement (quota/approval delay A31, diagnosis-time comparison) exists in docs/release/evidence."
+  },
+  {
+   "row": "V5-19",
+   "from": 406,
+   "to": 406,
+   "status": "open",
+   "refs": [],
+   "gap": "No committed run or measurement (quota/approval delay A31, diagnosis-time comparison) exists in docs/release/evidence."
   }
  ]
 }

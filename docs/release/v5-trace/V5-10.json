@@ -15,7 +15,10 @@
   "refs": {
     "r1": "commit:57afa80e",
     "r2": "commit:c360f227",
-    "r3": "test:tests/mission/closure.test.js#lists unverified and unmapped requirements"
+    "r3": "test:tests/mission/closure.test.js#lists unverified and unmapped requirements",
+    "r4": "test:tests/mission/evidenceBinding.test.js#foreign-mission receipt is rejected",
+    "r5": "test:tests/mission/evidenceBinding.test.js#stale review on changed files does not count",
+    "r6": "test:tests/release/publishGuard.test.js#refuses any phase that did not end in native exit 0"
   },
   "requirements": [
     {"id":"L001","textSha":"33b1f854b9ba9200","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
@@ -84,7 +87,7 @@
     {"id":"L064","textSha":"cb3b8c28dace6aba","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
     {"id":"L065","textSha":"92dae8282f091777","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
     {"id":"L066","textSha":"f37cef005663bb93","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
-    {"id":"L067","textSha":"90713f8557d691e6","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
+    {"id":"L067","textSha":"90713f8557d691e6","status":"done","evidence":["r4","r5"],"gap":""},
     {"id":"L068","textSha":"301a92712d002db4","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
     {"id":"L069","textSha":"2ccb2316a5fb079e","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
     {"id":"L070","textSha":"613fa452bd9a408f","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
@@ -182,7 +185,7 @@
     {"id":"L162","textSha":"be173bdb17bdac1c","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
     {"id":"L163","textSha":"2af1f0b48627036b","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
     {"id":"L164","textSha":"b922727b1b1a325f","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
-    {"id":"L165","textSha":"b16ede1383135823","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
+    {"id":"L165","textSha":"b16ede1383135823","status":"done","evidence":["r6"],"gap":""},
     {"id":"L166","textSha":"0f2b2d5c1cb8cb34","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
     {"id":"L167","textSha":"2fb8a0c22877d8ac","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
     {"id":"L168","textSha":"6f78059798e539a1","status":"partial","evidence":["r1","r2","r3"],"gap":"closure never reconciled against all owner requirements (this ledger is the first per-requirement map); A38 claim audit not run"},
