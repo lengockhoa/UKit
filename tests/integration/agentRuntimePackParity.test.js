@@ -16,9 +16,8 @@ const PACKAGE_ROOT = path.resolve(
 // by string); reachable only from tests and repo-only scripts. They are deliberately excluded from
 // the tarball (package.json `files` negations + APPROVED_PACK_EXCLUSIONS). Anything else in the
 // directory must ship. Adding a module to this list needs the same evidence the exclusion needs.
-const REPO_ONLY = [
-  'context.js', // tests only; its former decisionRuntime.context flag was removed in 3.5.6
-];
+// context.js was the last entry; V5-13 (e72c43e7) deleted it with its tests, so today every module ships.
+const REPO_ONLY = [];
 
 const AGENT_RUNTIME_DIR = path.join(PACKAGE_ROOT, 'src', 'core', 'agentRuntime');
 
