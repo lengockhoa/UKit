@@ -33,6 +33,8 @@ export function printMissionHelp(log = console.log) {
   log('  dispatch start <id> "<brief>" [--background] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
   log('  job start <id> "<command>" | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex)');
+  log('  delay start <id> <quota|approval|other> [note] | delay end <id> | delay report   record/summarize quota or approval waits (UNKNOWN when unrecorded)');
+  log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
   log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref]');
@@ -168,7 +170,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -398,6 +400,19 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!rs) { fail('restore runtime unavailable.'); return; }
       const out = await store.withMissionLock(projectRoot, missionId, async () => rs.renderRestore({ projectRoot, missionId, sessionKey, git: await git(), maxChars: hooks?.COMBINED_RESTORE_CAP ?? 6000 }), { deadlineMs: 800 }).catch(() => null);
       log(out?.ok && out.value?.text ? safe(out.value.text) : '[UKit] mission: nothing to restore.');
+      return;
+    }
+    if (sub === 'delay' || sub === 'diagnosis') {
+      const dl = await load(projectRoot, 'delay.mjs');
+      if (!dl) { fail('delay runtime unavailable (run `ukit install`).'); return; }
+      const [op, id, ...rest] = argv.slice(1); const ctx = { projectRoot, missionId, id };
+      const ok = (r, what) => (r?.ok ? log(`[UKit] mission ${sub}: ${what}.`) : fail(`${sub} ${what} failed (${r?.reason || 'invalid'}).`));
+      if (sub === 'delay' && op === 'start') { ok(await dl.recordDelayStart({ ...ctx, reason: rest[0], note: rest.slice(1).join(' ') }), `start ${id}`); return; }
+      if (sub === 'delay' && op === 'end') { ok(await dl.recordDelayEnd({ ...ctx, note: rest.join(' ') }), `end ${id}`); return; }
+      if (sub === 'diagnosis' && op === 'failure') { ok(await dl.recordFailure({ ...ctx, text: rest.join(' ') }), `failure ${id}`); return; }
+      if (sub === 'diagnosis' && op === 'cause') { ok(await dl.recordCause({ ...ctx, text: rest.join(' ') }), `cause ${id}`); return; }
+      if (op === 'report' || op === undefined) { log(safe(JSON.stringify(dl.summarizeMissionDelays(projectRoot, missionId), null, 2))); return; }
+      fail('usage: delay start <id> <quota|approval|other> [note] | delay end <id> | diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>" | delay report');
       return;
     }
     if (sub === 'plan') {

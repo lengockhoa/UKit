@@ -1200,7 +1200,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
   if (early) return early;
   const setJob = (patch) => mutate(projectRoot, sessionId, (s) => {
     const j = s.tasks[taskId]?.jobs.find((x) => x.id === jobId);
-    if (j) Object.assign(j, patch);
+    if (j) { Object.assign(j, patch); if (patch.status && patch.status !== 'running' && !j.endedAt) j.endedAt = new Date().toISOString(); }
   });
 
   const failRound = (patch) => { setJob(patch); mutate(projectRoot, sessionId, (s) => { const ph = s.tasks[taskId] && ensureLedger(s.tasks[taskId], phase); if (ph) { ph.failStreak = (ph.failStreak || 0) + 1; ph.failKey = key; ph.failUnavailable = isReviewerUnavailable(patch.reason); if (ph.failUnavailable) { const tk = s.tasks[taskId]; if (tk[phase]) tk[phase].reviewerUnavailable = { at: new Date().toISOString(), reason: String(patch.reason).slice(0, 200) }; } } }); return isReviewerUnavailable(patch.reason) ? { status: 'unavailable', unavailableReason: reviewerUnavailableCode(patch.reason), reason: patch.reason, note: UNAVAILABLE_NOTE } : { status: patch.status, reason: patch.reason }; };
@@ -1270,7 +1270,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     let result;
     mutate(projectRoot, sessionId, (s) => {
       const t = s.tasks[taskId];
-      const j = t.jobs.find((x) => x.id === jobId); if (j) j.status = 'done';
+      const j = t.jobs.find((x) => x.id === jobId); if (j) { j.status = 'done'; j.endedAt = new Date().toISOString(); }
       const ph = ensureLedger(t, phase);
       const material = ph.lastKey !== key;
       const candidateChanged = ph.lastCandidate !== candidate;
@@ -1403,6 +1403,31 @@ async function advise(o, root, out) {
   return undefined;
 }
 
+// Elapsed-time measurement from persisted state only (never invented): a value is null when its timestamps were not
+// recorded (e.g. jobs written before endedAt existed). Pure; `now` only closes still-running intervals when given.
+const tms = (x) => { const n = Date.parse(x || ''); return Number.isFinite(n) ? n : null; };
+const span = (a, b) => { const x = tms(a); const y = tms(b); return x !== null && y !== null && y >= x ? y - x : null; };
+const sumKnown = (list) => (list.some((v) => v !== null) ? list.reduce((a, v) => a + (v || 0), 0) : null);
+export function computeSolTiming(s, { now = null } = {}) {
+  const rounds = []; const remediation = [];
+  const tasks = Object.values(s?.tasks || {}).filter(Boolean);
+  for (const t of tasks) for (const j of t.jobs || []) {
+    const end = j.endedAt || (j.status === 'running' && now ? new Date(now).toISOString() : null);
+    rounds.push({ id: j.id, phase: j.phase, status: j.status, startedAt: j.startedAt || null, endedAt: j.endedAt || null, ms: span(j.startedAt, end) });
+  }
+  for (const l of Object.values(s?.advisor || {})) {
+    for (const c of l?.calls || []) rounds.push({ id: c.id, phase: c.stage || 'advise', status: c.status, startedAt: c.at || null, endedAt: null, ms: Number.isFinite(c.ms) ? c.ms : null });
+    for (const f of l?.findings || []) {
+      const closed = f.status === 'resolved' || f.status === 'dismissed';
+      remediation.push({ id: f.id, status: f.status, openedAt: f.firstSeen || null, closedAt: closed ? f.at || null : null, ms: closed ? span(f.firstSeen, f.at) : null });
+    }
+  }
+  const reviewMs = sumKnown(rounds.map((r) => r.ms));
+  const remediationMs = sumKnown(remediation.map((r) => r.ms));
+  return { rounds, remediation, reviewMs, remediationMs, totalMs: reviewMs === null && remediationMs === null ? null : (reviewMs || 0) + (remediationMs || 0),
+    unknown: { rounds: rounds.filter((r) => r.ms === null).length, remediation: remediation.filter((r) => r.closedAt && r.ms === null).length, openFindings: remediation.filter((r) => !r.closedAt).length } };
+}
+
 // Concise "what is the reviewer doing / what next" answer, derived only from persisted state. Fail-open.
 export function reviewerStatus(s) {
   try {
@@ -1434,7 +1459,7 @@ async function main(argv) {
   if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}` }, 2);
   if (cmd === 'status') {
     const s = readSolState(root, sid);
-    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, reviewer: reviewerStatus(s), tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
+    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, reviewer: reviewerStatus(s), timing: computeSolTiming(s, { now: Date.now() }), tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
   }
   if (cmd === 'cancel') return out({ status: 'cancelled', ...cancelSession(root, sid, 'cli-cancel') }, 4);
   if (cmd === 'preflight') {
