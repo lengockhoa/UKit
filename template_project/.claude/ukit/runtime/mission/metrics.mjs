@@ -120,3 +120,14 @@ export function continuationEfficiency({ projectRoot, missionId } = {}) {
   } catch { /* advisory: return what was derived */ }
   return out;
 }
+
+// Deterministic comparison of two continuationEfficiency results (baseline `a`, candidate `b`). Only recorded fields are
+// diffed; a side that lacks a value (null) yields delta null, never an estimate. delta = b - a (negative = candidate lower).
+const dl = (x, y) => (Number.isFinite(x) && Number.isFinite(y) ? y - x : null);
+export function compareEfficiency(a, b) {
+  const pick = (r) => ({ turns: r?.turns ?? null, turnsToCompletion: r?.completion?.turnsToCompletion ?? null, closed: Boolean(r?.completion?.closed), latencySamples: r?.latency?.samples ?? null, medianLatencyMs: r?.latency?.medianMs ?? null, maxLatencyMs: r?.latency?.maxMs ?? null, totalLatencyMs: r?.latency?.totalMs ?? null, duplicateDispatches: r?.duplicates?.dispatches ?? null, duplicateVerifications: r?.duplicates?.verifications ?? null });
+  const A = pick(a); const B = pick(b);
+  const delta = {};
+  for (const k of Object.keys(A)) if (k !== 'closed') delta[k] = dl(A[k], B[k]);
+  return { baseline: { missionId: a?.missionId ?? null, ...A }, candidate: { missionId: b?.missionId ?? null, ...B }, delta };
+}

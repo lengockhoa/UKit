@@ -27,7 +27,7 @@ export function printMissionHelp(log = console.log) {
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
-  log('  metrics [--all] [--json]  continuation efficiency from the journal: turns to completion, idle gaps after terminal events, duplicate dispatches/verifications');
+  log('  metrics [--all] [--json] | metrics --compare <a> <b> [--json]  continuation efficiency from the journal: turns to completion, idle gaps after terminal events, duplicate dispatches/verifications');
   log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
@@ -393,6 +393,25 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       // Continuation efficiency derived from the recorded journal (turns, idle gaps, duplicate work). `--all` = every mission.
       const mm = await load(projectRoot, 'metrics.mjs');
       if (!mm?.continuationEfficiency) { fail('metrics runtime unavailable (run `ukit install`).'); return; }
+      const ci = argv.indexOf('--compare');
+      if (ci >= 0) {
+        // Two recorded runs: mission ids (derived from their journals) or JSON files saved from `metrics --json`.
+        const refs = argv.slice(ci + 1, ci + 3);
+        if (refs.length !== 2 || refs.some((r) => r.startsWith('--'))) { fail('metrics --compare <baseline> <candidate> (mission ids or saved `metrics --json` files)'); return; }
+        const load1 = async (r) => {
+          if (/^M-/.test(r)) return mm.continuationEfficiency({ projectRoot, missionId: r });
+          try { return JSON.parse(await fsp.readFile(path.resolve(projectRoot, r), 'utf8')); } catch { return null; }
+        };
+        const [a, b] = await Promise.all(refs.map(load1));
+        if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) { fail('metrics --compare: cannot read both runs'); return; }
+        const cmp = mm.compareEfficiency(a, b);
+        if (argv.includes('--json')) { log(safe(JSON.stringify(cmp, null, 2))); return; }
+        const f = (v) => (v === null ? 'n/a' : v > 0 ? `+${v}` : String(v));
+        log(`[UKit] metrics compare ${cmp.baseline.missionId || refs[0]} -> ${cmp.candidate.missionId || refs[1]} (delta = candidate - baseline; n/a = not recorded)`);
+        log(`[UKit]   turns ${f(cmp.delta.turns)}; turns to completion ${f(cmp.delta.turnsToCompletion)}; median latency ${f(cmp.delta.medianLatencyMs)} ms; max latency ${f(cmp.delta.maxLatencyMs)} ms`);
+        log(`[UKit]   duplicate dispatches ${f(cmp.delta.duplicateDispatches)}; duplicate verifications ${f(cmp.delta.duplicateVerifications)}`);
+        return;
+      }
       let ids = missionId ? [missionId] : [];
       if (argv.includes('--all')) { try { ids = (await fsp.readdir(store.missionRoot(projectRoot), { withFileTypes: true })).filter((d) => d.isDirectory() && /^M-/.test(d.name)).map((d) => d.name).sort(); } catch { ids = []; } }
       if (!ids.length) { log('[UKit] mission: none active (nothing captured yet).'); return; }
