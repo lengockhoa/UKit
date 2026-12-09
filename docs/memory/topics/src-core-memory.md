@@ -1,7 +1,7 @@
 # Topic: src/core/memory
-<!-- ukit-topic dir=src/core/memory fingerprint=29e27de52f4aa7ea5376aa2e1695a694c792a30a files=32 -->
+<!-- ukit-topic dir=src/core/memory fingerprint=3fd09c23ff7bb5f115bec2eaa703b109296715cd files=33 -->
 
-Generated skeleton for `src/core/memory` (32 files, built 2026-12-07). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/memory` (33 files, built 2026-12-09). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/core/memory/topicPages.js`: Topic pages (3.5.5, decision D3'): per-module "mental model" pages under docs/memory/topics/<slug>.md. A page is a DETERMINISTIC skeleton built from the index (symbols), the edit graph (m...
@@ -25,7 +25,7 @@ Generated skeleton for `src/core/memory` (32 files, built 2026-12-07). Facts bel
 - `src/core/memory/memoryFreshness.js` exports fileFingerprint, resolveRecordFreshness; imported by 5+ file(s)
 - `src/core/memory/migrate.js` exports needsMigration, runMigration; imported by 5+ file(s)
 - `src/core/memory/policy.js` exports eligible, resolveEffectiveScope; imported by 5+ file(s)
-- ... 18 more file(s) under `src/core/memory`.
+- ... 19 more file(s) under `src/core/memory`.
 
 ## Entry points (imported from outside the module)
 - `src/core/memory/topicPages.js` used by `src/cli/commands/memory.js`, `tests/core/memoryRound9Bugs.test.js`
@@ -40,7 +40,7 @@ Generated skeleton for `src/core/memory` (32 files, built 2026-12-07). Facts bel
 ## Mirrors and tests
 - mirror: `src/core/memory/memoryCheck.js` -> `template_project/.claude/ukit/runtime/memory-check.mjs`
 - mirror: `src/core/memory/topicPages.js` -> `template_project/.claude/ukit/runtime/memory-topics.mjs`
-- tests (67): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryScopeBinding.test.js`, ...
+- tests (71): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryScopeBinding.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
@@ -52,7 +52,7 @@ Generated skeleton for `src/core/memory` (32 files, built 2026-12-07). Facts bel
 - [docs/memory/memory-system.md:8] [2026-11-15] Index ranking and note validity 3.5.3: the scoring functions in src/index/queryIndex.js and template_project/.claude/ukit/index/lib/index-core.mjs must stay equivalent and are judged only on scripts/bench/index-gol...
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 32 file(s) under `src/core/memory`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 33 file(s) under `src/core/memory`
 - notes: docs/MEMORY.md:17, docs/MEMORY.md:18, docs/MEMORY.md:22, docs/memory/memory-system.md:10, docs/memory/memory-system.md:5, docs/memory/memory-system.md:6, docs/memory/memory-system.md:8
 
 ## Agent notes (fill in; kept across rebuilds)

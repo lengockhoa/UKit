@@ -1413,7 +1413,7 @@ function plainCodeContract(contract, state) {
     && (state?.routingContext?.mutationOrder === false || state?.routingContext?.planOnly === true);
 }
 
-function bashWorkspaceScope(command, projectRoot, shellCwd) {
+function bashWorkspaceScope(command, projectRoot, shellCwd, sessionKey) {
   const here = { root: projectRoot, foreign: false };
   const match = String(command || '').match(/^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;)/);
   // The host reports the shell's cwd: a session that already `cd`-ed into a linked worktree
@@ -1434,7 +1434,7 @@ function bashWorkspaceScope(command, projectRoot, shellCwd) {
   if (!top || commonDir(target) !== sessionCommon) return { root: projectRoot, foreign: true };
   const topReal = real(top);
   if (!topReal || topReal === real(projectRoot)) return here;
-  const bound = readBoundWorktree(projectRoot, cwdDir);
+  const bound = readBoundWorktree(projectRoot, cwdDir, sessionKey);
   if (bound && topReal !== bound) return { root: projectRoot, foreign: true };
   return { root: topReal, foreign: false };
 }
@@ -3648,7 +3648,7 @@ export async function recordExecutionReceipt({
   const toolInput = payload.tool_input || {};
   const evidence = receiptEvidenceAttestation(payload, toolInput);
   const bashScope = toolName === 'Bash'
-    ? bashWorkspaceScope(toolInput.command, projectRoot, payload.cwd)
+    ? bashWorkspaceScope(toolInput.command, projectRoot, payload.cwd, payload?.session_id || payload?.sessionId)
     : { root: projectRoot, foreign: false };
   const workspaceRoot = bashScope.root;
   const workspaceFp = workspaceFingerprint(workspaceRoot);

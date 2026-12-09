@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/hooks
-<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=51b44322d46db39b895560f75e6dc7f723c8ed98 files=40 -->
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=f6748016013e185a533677700aa61111c8dc1013 files=40 -->
 
 Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12-09). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -30,8 +30,8 @@ Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/hooks/edit-hint.mjs` used by `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/hooks/editHint.test.js` (+2)
-- `template_project/.claude/hooks/mission-capture.mjs` used by `tests/mission/dispatchCap.test.js`, `tests/mission/goal.test.js`, `tests/mission/goalJobs.test.js` (+2)
-- `template_project/.claude/hooks/owner-stop-gate.mjs` used by `tests/contract/v4StopReplacement.test.js`, `tests/hooks/ownerStopPreToolGate.test.js`, `tests/hooks/ownerStopRouterKeepPath.test.js` (+2)
+- `template_project/.claude/hooks/mission-capture.mjs` used by `tests/mission/a05UnrelatedGoal.test.js`, `tests/mission/a25AdhocWorktree.test.js`, `tests/mission/dispatchCap.test.js` (+2)
+- `template_project/.claude/hooks/owner-stop-gate.mjs` used by `tests/contract/v4StopReplacement.test.js`, `tests/decision/acceptStopAndGateway.test.js`, `tests/hooks/ownerStopPreToolGate.test.js` (+2)
 - `template_project/.claude/hooks/delegation-gate.mjs` used by `tests/hooks/delegationGate.test.js`
 - `template_project/.claude/hooks/block-dangerous.mjs` used by `tests/hooks/blockDangerousHeredoc.test.js`, `tests/hooks/guardRound1Bugs.test.js`
 - `template_project/.claude/hooks/record-execution.mjs` used by `tests/handoff/taskClaimWiring.test.mjs`, `tests/hooks/adaptiveDecompositionWiring.test.js`
@@ -39,7 +39,7 @@ Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12
 - `template_project/.claude/hooks/security-batch-guard.mjs` used by `tests/hooks/round11SolFixes.test.js`, `tests/security/batch-guard-hook.test.js`
 
 ## Mirrors and tests
-- tests (82): `tests/cli/hookChainDoctor.test.js`, `tests/contract/v4StopReplacement.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/core/observability/c91Observability.test.js`, `tests/core/observability/outcomes.test.js`, `tests/core/observability/sessionBoot.test.js`, `tests/docs/memoryInventory.test.js`, ...
+- tests (82): `tests/cli/hookChainDoctor.test.js`, `tests/contract/v4StopReplacement.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/core/observability/c91Observability.test.js`, `tests/core/observability/outcomes.test.js`, `tests/core/observability/sessionBoot.test.js`, `tests/decision/acceptStopAndGateway.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:21] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs + template_project/.claude/hooks/edit-hint.mjs attach notes by the paths a note names; bench scripts/bench/edit-hint-history.mjs. Detail: docs/me...
