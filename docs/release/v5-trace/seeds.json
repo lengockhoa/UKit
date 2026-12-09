@@ -2410,7 +2410,7 @@
    "refs": [
     "doc:docs/release/uve-evidence/benchmark/reference-full-run-warm.json"
    ],
-   "gap": "warm runs measured but cached=0 (evidence corpus not reused)"
+   "gap": "warm re-run (2026-12-09, 200-case synthetic, 3 runs) recognises cached=10/10 files but the selection gate is closed, so cached files still execute; reuse waits on the gate (799)"
   },
   {
    "row": "UVE",
@@ -2546,7 +2546,7 @@
     "doc:docs/release/uve-evidence/benchmark-protocol-v1.json",
     "test:tests/bench/uveBenchmarkScorer.test.js#timing summary is self-sufficient"
    ],
-   "gap": "protocol spec/reviewed-case inputs not committed (were in /tmp)"
+   "gap": "reviewed-case and spec inputs were in /tmp and are gone; only their sha256 is recorded in benchmark-protocol-v1.json, they cannot be re-committed"
   },
   {
    "row": "UVE",
