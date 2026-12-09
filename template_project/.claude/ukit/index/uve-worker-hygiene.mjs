@@ -59,6 +59,7 @@ export function detectLeaks(before, after) {
   return { clean: findings.length === 0, findings, unobservable };
 }
 
+// KEEP (test-only export): only coverage of the leak-detection contract (uveWorkerProtocol.test.js; docs/release/uve-isolation.md).
 // Run `action` between two snapshots. A synchronous/async action's own awaited work is finished before `after`.
 export async function checkAction(action, { settleMs = 0 } = {}) {
   const before = snapshotRuntime();

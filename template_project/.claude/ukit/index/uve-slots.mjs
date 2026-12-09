@@ -186,6 +186,7 @@ export function reclaimStale(dir, host = os.hostname(), startOf = procStartTime)
   return n;
 }
 
+// KEEP (test-only export): only coverage of the queued-work cancel contract (uveCoordinator.test.js).
 /** Remove only the queue entry with this ticket (queued-work cancel). */
 export function cancelQueued(dir, ticket) {
   const file = path.join(dirs(dir).queue, `${ticket}.q`);

@@ -75,12 +75,14 @@ export function validateResponse(res, req) {
 
 // ------------------------------------------------------------------ framing (JSONL on the control channel)
 
+// KEEP (test-only export): only coverage of the max-frame-size protocol contract (uveWorkerProtocol.test.js).
 export function encodeFrame(frame) {
   const line = JSON.stringify(frame);
   if (Buffer.byteLength(line) > MAX_MESSAGE_BYTES) throw new Error(`frame exceeds ${MAX_MESSAGE_BYTES} bytes — chunk it`);
   return `${line}\n`;
 }
 
+// KEEP (test-only export): only coverage of the gapless chunking contract (uveWorkerProtocol.test.js).
 // Split a large result list into frames that each fit MAX_MESSAGE_BYTES. Final frame carries the status + count.
 export function chunkResults(base, results, { maxBytes = MAX_MESSAGE_BYTES } = {}) {
   const frames = [];
@@ -245,6 +247,7 @@ export async function executeRequest(req, { ctx, worker = null, signal, kill, di
 // Explicit retry policy: { maxAttempts, retryOn:['infra-failure'] }. Default (no policy) = exactly one attempt.
 // `timeout`/`cancelled` are uncertain actions and are retried only when listed. Each retry gets a NEW attemptId;
 // every attempt's response is kept in `attempts`.
+// KEEP (test-only export): only coverage of the no-silent-retry/new-attemptId contract (uveWorkerProtocol.test.js).
 export async function executeWithPolicy(req, opts = {}, policy = null) {
   const max = policy && Number.isInteger(policy.maxAttempts) && policy.maxAttempts > 1 ? policy.maxAttempts : 1;
   const retryOn = new Set(policy?.retryOn ?? []);
@@ -259,6 +262,7 @@ export async function executeWithPolicy(req, opts = {}, policy = null) {
   return { final: attempts[attempts.length - 1], attempts };
 }
 
+// KEEP (test-only export): request constructor used by uveWorkerProtocol/Receipts/uveTrust tests.
 export function makeRequest(fields) {
   return { protocol: PROTOCOL_VERSION, requestId: newId('req'), attemptId: newId('attempt'), actionId: newId('act'), projectId: 'local', snapshotId: 'snap-local', candidateId: newId('cand'), inputs: {}, env: {}, timeoutMs: 600_000, ...fields };
 }

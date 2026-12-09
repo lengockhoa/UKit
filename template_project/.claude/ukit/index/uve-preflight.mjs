@@ -40,4 +40,5 @@ export function checkVerifyEnvironment(rootDir) {
   return res;
 }
 
+// KEEP (test-only export): covered by uvePreflight.test.js as the failing-checks view of checkVerifyEnvironment.
 export const environmentFailures = (rootDir) => checkVerifyEnvironment(rootDir).filter((c) => !c.ok);
