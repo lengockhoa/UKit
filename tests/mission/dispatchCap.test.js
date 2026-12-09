@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { dispatchStart, resolveSubagentCap, resolveParallelDefault, STALE_RUNNING_MS } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
-import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { readEvents, missionDir } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
 
 afterEach(cleanRoots);
 const hook = (c, payload, env) => runHook({ projectRoot: c.projectRoot, deadlineMs: 6000, env, payload: { session_id: c.sessionKey, ...payload } });
@@ -77,6 +79,19 @@ describe('subagent cap', () => {
     expect(r.overCap).toBeUndefined();
     expect((await dispatchStart({ ...base, toolUseId: 'new2' })).overCap).toBeUndefined();
     expect(await dispatchStart({ ...base, toolUseId: 'new3' })).toMatchObject({ overCap: true, running: 2, cap: 2 });
+  });
+  // Live 8-agent run 2026-12-09: a finished agent's dispatch.end was spooled to pending.jsonl on a lock timeout and
+  // nothing drained it, so the slot stayed taken and the 8th real agent was denied (cap behaved as 7).
+  it('a spooled dispatch.end frees its slot before the next start counts', async () => {
+    const c = await setup();
+    const base = { projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, cap: 2 };
+    await dispatchStart({ ...base, toolUseId: 's1' });
+    await dispatchStart({ ...base, toolUseId: 's2' });
+    const goalId = dispatches(c)[0].data.goalId;
+    fs.writeFileSync(path.join(missionDir(c.projectRoot, c.missionId), 'pending.jsonl'), `${JSON.stringify({ kind: 'dispatch.end', dedupeKey: 'dispatch.end:s1', sessionKey: c.sessionKey, data: { goalId, toolUseId: 's1', status: 'completed' } })}\n`);
+    expect((await dispatchStart({ ...base, toolUseId: 's3' })).overCap).toBeUndefined();
+    expect(fs.existsSync(path.join(missionDir(c.projectRoot, c.missionId), 'pending.jsonl'))).toBe(false);
+    expect(await dispatchStart({ ...base, toolUseId: 's4' })).toMatchObject({ overCap: true, running: 2 });
   });
   it('library flags overCap and still records the dispatch', async () => {
     const c = await setup();

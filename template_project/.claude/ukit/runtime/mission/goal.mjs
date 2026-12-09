@@ -13,7 +13,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { appendEvent, appendEventsLocked, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
+import { appendEvent, appendEventsLocked, drainSpool, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
@@ -161,6 +161,9 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
+    // A dispatch.end spooled on a lock timeout must land before the slots are counted, or the finished agent keeps
+    // its slot until STALE_RUNNING_MS (live run 2026-12-09: the cap behaved as 7). No-op when nothing is spooled.
+    await drainSpool(projectRoot, missionId);
     let out = null;
     const r = await withMissionLock(projectRoot, missionId, async () => {
       // Read the standing STOP under the lock so a STOP recorded while we waited for it is honoured.
