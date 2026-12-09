@@ -17,7 +17,7 @@ All notable changes to UKit are documented here.
 
 ### Fixes
 - Two sessions of one mission that reused a host tool-use id merged their dispatches: the second start was deduped away and its end could close the first session's dispatch. Dispatch dedupe keys now include the session (V5-02 A05).
-- The same defect text sent again after its fix was verified now reopens the work instead of being deduped. Steering dedupe applies only while the matched tasks are still open (V5-01).
+- The same defect text sent again after its fix was verified now reopens the work instead of being deduped. Steering dedupe applies only while the matched work is still open, including the fix task an earlier identical report created (V5-01).
 - The mission spool drain removes leftover `pending.jsonl.*.tmp` files older than one minute.
 
 ### Docs

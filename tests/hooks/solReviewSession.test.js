@@ -6,9 +6,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve('.');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RT = path.join(ROOT, 'template_project/.claude/ukit/runtime');
 const imp = (p) => import(pathToFileURL(path.join(RT, p)).href);
 const sol = await imp('sol-review.mjs');

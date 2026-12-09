@@ -57,6 +57,14 @@ describe.each([['hook', prompt], ['codex cli', codex]])('task revision via %s pa
     const after = await loadGraph(c);
     expect(Object.keys(after.state.reqs).length).toBeGreaterThan(reqsBefore);
     expect(Object.values(after.state.tasks).some((t) => !['verified', 'done', 'cancelled'].includes(t.status))).toBe(true);
+    // Repeating it while the reopened work is still open is a no-op again.
+    const reqsReopened = Object.keys(after.state.reqs).length;
+    const tasksReopened = Object.keys(after.state.tasks).length;
+    await send(c, DEFECT);
+    await send(c, DEFECT);
+    const again = await loadGraph(c);
+    expect(Object.keys(again.state.reqs)).toHaveLength(reqsReopened);
+    expect(Object.keys(again.state.tasks)).toHaveLength(tasksReopened);
   });
 });
 
