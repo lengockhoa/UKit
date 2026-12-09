@@ -7,8 +7,17 @@
 //   thrash({projectRoot, missionId, now?}) -> boolean            >=3 compactions in 10 min OR <5 tool calls between the last two
 //   repeatedInjection({projectRoot, missionId}) -> {repeated, count, bytes}   same non-deduped hash injected consecutively
 //   readMetrics(projectRoot, missionId) -> {compactions[], toolCalls, injections[]}
+//   continuationEfficiency({projectRoot, missionId}) -> {missionId, turns, completion, latency, duplicates}   (continuation efficiency)
+//        Pure derivation from the recorded journal + events; nothing is stored and nothing is estimated.
+//        turns        = user prompts journaled (origin 'user'); completion = {closed, closedAt, turnsToCompletion} where completion is the
+//                       mission's own goal.close with reason 'closure-verified' (null/false when the journal has none).
+//        latency      = gaps between a terminal event (dispatch.end / job.end) and the next dispatch START after it: {samples, medianMs, maxMs, totalMs, gaps[]}.
+//                       A gap is only measured when no dispatch of the mission is still running (otherwise nothing was idle).
+//        duplicates   = dispatches repeating an earlier task+revision (same taskId@taskRevision) and AC evidence repeating
+//                       an earlier AC+kind at the same task revision with a different ref.
 import path from 'node:path';
-import { missionDir, readJsonFile, writeJsonAtomicFile } from './store.mjs';
+import { listPrompts } from './journal.mjs';
+import { missionDir, readEvents, readJsonFile, writeJsonAtomicFile } from './store.mjs';
 
 export const THRASH_WINDOW_MS = 10 * 60 * 1000;
 export const THRASH_COMPACTIONS = 3;
@@ -61,4 +70,53 @@ export function repeatedInjection({ projectRoot, missionId } = {}) {
     for (let i = inj.length - 1; i >= 0 && inj[i].hash === last.hash; i -= 1) count += 1;
     return { repeated: count >= 2, count, bytes: last.size * count };
   } catch { return { repeated: false, count: 0, bytes: 0 }; }
+}
+
+const median = (xs) => { if (!xs.length) return null; const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2); };
+
+export function continuationEfficiency({ projectRoot, missionId } = {}) {
+  const out = { missionId: missionId || null, turns: 0, completion: { closed: false, closedAt: null, turnsToCompletion: null }, latency: { samples: 0, medianMs: null, maxMs: null, totalMs: 0, gaps: [] }, duplicates: { dispatches: 0, verifications: 0, items: [] } };
+  try {
+    if (!projectRoot || !missionId) return out;
+    const events = readEvents(projectRoot, missionId);
+    const prompts = listPrompts(projectRoot, missionId, { origin: 'user' });
+    out.turns = prompts.length;
+    const close = events.find((e) => e.kind === 'goal.close' && e.data?.reason === 'closure-verified');
+    if (close) out.completion = { closed: true, closedAt: close.ts, turnsToCompletion: prompts.filter((p) => p.ts <= close.ts).length };
+
+    const rev = new Map(); const acTask = new Map(); const dispSeen = new Map(); const evSeen = new Map();
+    const running = new Set(); const dupItems = [];
+    let idleSince = null;
+    const revOf = (t) => rev.get(t) || 1;
+    for (const e of events) {
+      const d = e.data || {};
+      if (e.kind === 'task.revise' && d.id) rev.set(d.id, revOf(d.id) + 1);
+      else if (e.kind === 'ac.add' && d.ac?.id) acTask.set(d.ac.id, d.ac.taskId);
+      else if (e.kind === 'ac.update' && d.evidence && acTask.has(d.id)) {
+        const key = `${d.id}|${d.evidence.kind}@${acTask.get(d.id)}r${revOf(acTask.get(d.id))}`;
+        const n = (evSeen.get(key) || 0) + 1; evSeen.set(key, n);
+        if (n > 1) { out.duplicates.verifications += 1; dupItems.push({ type: 'verification', key, seq: e.seq }); }
+      } else if (e.kind === 'dispatch') {
+        const sid = `${e.sessionKey}:${d.toolUseId}`;
+        if (idleSince != null && !running.size) {
+          const ms = Math.max(0, e.ts - idleSince);
+          out.latency.gaps.push(ms);
+        }
+        idleSince = null;
+        running.add(sid);
+        if (d.taskId && Number.isInteger(d.taskRevision)) {
+          const key = `${d.taskId}@r${d.taskRevision}`;
+          const n = (dispSeen.get(key) || 0) + 1; dispSeen.set(key, n);
+          if (n > 1) { out.duplicates.dispatches += 1; dupItems.push({ type: 'dispatch', key, seq: e.seq }); }
+        }
+      } else if (e.kind === 'dispatch.end') {
+        running.delete(`${e.sessionKey}:${d.toolUseId}`);
+        if (!running.size) idleSince = e.ts;
+      }
+    }
+    const gaps = out.latency.gaps;
+    out.latency = { samples: gaps.length, medianMs: median(gaps), maxMs: gaps.length ? Math.max(...gaps) : null, totalMs: gaps.reduce((a, b) => a + b, 0), gaps };
+    out.duplicates.items = dupItems.slice(0, 20);
+  } catch { /* advisory: return what was derived */ }
+  return out;
 }

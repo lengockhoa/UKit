@@ -185,9 +185,9 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const replay = known.some((x) => x.toolUseId === tid);
       const running = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS).length;
       const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40) } } : {}) };
-      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } });
+      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
-      const endEv = (why) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why } });
+      const endEv = (why) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why } });
       if (!replay && stopNow) {
         // V5-09: a standing owner STOP refuses every new start; record it closed so it never holds a slot.
         out.ownerStop = true;
@@ -218,18 +218,22 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
   } catch { return { ok: false, reason: 'error' }; }
 }
 
+// A host tool-use id is only unique within its own session: another session of the same mission may reuse it. When the caller
+// names its session, only that session's events for the id count (a foreign end/async must never touch another session's dispatch).
+const ownEvents = (evs, sessionKey) => (sessionKey == null ? evs : evs.filter((e) => e.sessionKey === sessionKey));
+
 // V5-04: the host launched the agent asynchronously (Claude Code `isAsync`/`async_launched` ack) even though the call did
 // not ask for run_in_background. The dispatch keeps its slot as background work until its task-notification ends it.
 export async function dispatchAsync({ projectRoot, missionId, toolUseId, sessionKey = null } = {}) {
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid) return { ok: false, reason: 'invalid' };
-    const evs = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
+    const evs = ownEvents(readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' }), sessionKey);
     const disp = evs.find((e) => e.kind === 'dispatch');
     if (!disp) return { ok: false, reason: 'unknown-dispatch' };
     if (evs.some((e) => e.kind === 'dispatch.end')) return { ok: true, skipped: 'ended' };
     if (disp.data.background || evs.some((e) => e.kind === 'dispatch.async')) return { ok: true, skipped: 'background-launch-ack' };
-    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.async', dedupeKey: `dispatch.async:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid } });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.async', dedupeKey: `dispatch.async:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid } });
     const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(disp.data.description, 80), owner: disp.data.goalId });
     return { ok: Boolean(r.ok), async: true, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
   } catch { return { ok: false, reason: 'error' }; }
@@ -239,12 +243,12 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
-    const evs = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
+    const evs = ownEvents(readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' }), sessionKey);
     const disp = evs.find((e) => e.kind === 'dispatch');
     if (!disp) return { ok: false, reason: 'unknown-dispatch' };
     const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
     if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
-    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null } : {}) } });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null } : {}) } });
     // A dispatch the owner's STOP asked to stop ends as cancelled even if the host reports it completed.
     const stopAsked = goalStatus(projectRoot, missionId, sessionKey ?? disp.sessionKey)?.dispatches.find((x) => x.toolUseId === tid)?.stopRequested === true;
     if (bg) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid });

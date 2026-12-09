@@ -27,6 +27,7 @@ export function printMissionHelp(log = console.log) {
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
+  log('  metrics [--all] [--json]  continuation efficiency from the journal: turns to completion, idle gaps after terminal events, duplicate dispatches/verifications');
   log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
@@ -170,7 +171,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -301,6 +302,23 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (v.permissionDecision === 'deny') { log(safe(`[UKit] mission: dispatch ${id} REFUSED - ${v.permissionDecisionReason} Do not spawn it.`)); process.exitCode = 1; return; }
       log(`[UKit] mission: dispatch ${id} on goal ${res.goalId}${res.activated ? ' (goal activated)' : ''}${bg ? `, background job ${res.jobStarted ? 'started' : 'not started'}` : ''}; run \`ukit mission dispatch end ${id}\` when it finishes.`);
       if (v.additionalContext) log(safe(v.additionalContext));
+      return;
+    }
+
+    if (sub === 'metrics') {
+      // Continuation efficiency derived from the recorded journal (turns, idle gaps, duplicate work). `--all` = every mission.
+      const mm = await load(projectRoot, 'metrics.mjs');
+      if (!mm?.continuationEfficiency) { fail('metrics runtime unavailable (run `ukit install`).'); return; }
+      let ids = missionId ? [missionId] : [];
+      if (argv.includes('--all')) { try { ids = (await fsp.readdir(store.missionRoot(projectRoot), { withFileTypes: true })).filter((d) => d.isDirectory() && /^M-/.test(d.name)).map((d) => d.name).sort(); } catch { ids = []; } }
+      if (!ids.length) { log('[UKit] mission: none active (nothing captured yet).'); return; }
+      const rows = ids.map((id) => mm.continuationEfficiency({ projectRoot, missionId: id }));
+      if (argv.includes('--json')) { log(safe(JSON.stringify(argv.includes('--all') ? rows : rows[0], null, 2))); return; }
+      for (const r of rows) {
+        log(`[UKit] mission ${r.missionId}: ${r.turns} turn(s); ${r.completion.closed ? `closed after ${r.completion.turnsToCompletion} turn(s)` : 'not closed in journal'}`);
+        log(`[UKit]   continuation latency: ${r.latency.samples ? `${r.latency.samples} gap(s), median ${r.latency.medianMs} ms, max ${r.latency.maxMs} ms` : 'no measured gaps'}`);
+        log(`[UKit]   duplicate work: ${r.duplicates.dispatches} dispatch(es), ${r.duplicates.verifications} verification(s)`);
+      }
       return;
     }
 
