@@ -1,5 +1,5 @@
 // V5-05 observed route availability: quota/capacity failures on dispatch end mark the tier unavailable for a cooldown.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { resolveWorkerRoute, classifyCapacityFailure, observedUnavailable, routeCooldownMs } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
 import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
@@ -7,7 +7,7 @@ import { dispatchEnd } from '../../template_project/.claude/ukit/runtime/mission
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { validateRuntimeConfig } from '../../src/core/runtimeConfig.js';
 
-afterEach(cleanRoots);
+afterEach(() => { vi.useRealTimers(); cleanRoots(); });
 
 describe('classifyCapacityFailure', () => {
   it.each([['HTTP 429 Too Many Requests', 'capacity'], ['API rate limit reached', 'capacity'], ['Overloaded_error', 'capacity'], ['You exceeded your quota', 'quota'], ['usage limit reached', 'quota']])('%s -> %s', (t, r) => {
@@ -79,7 +79,8 @@ describe('dispatch wiring (hook path + CLI path)', () => {
     expect(kinds(c, 'route.unavailable')[0].data).toMatchObject({ tier: pref, reason: 'quota' });
     await pre(c, 'b');
     expect(dispatchOf(c, 'b').tier).not.toBe(pref);
-    await new Promise((r) => setTimeout(r, 1600));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 1600); // past the 1500 ms cooldown without a real wait
     await pre(c, 'c');
     expect(dispatchOf(c, 'c').tier).toBe(pref);
   });
