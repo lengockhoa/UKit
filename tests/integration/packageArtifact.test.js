@@ -821,9 +821,9 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   3.10.x CHANGELOG entries; measured 11,829,968 before the 3.10.2 entry. Raised once -> 11,845,000.
     // 2026-12-05 v4 M6 Edit|Write in-proc port: new shipped hooks/stale-spec-guard.mjs + pre-edit-backup.mjs
     //   (~4.4 KB) + runHook exports in the index scripts; measured 11,848,078. Raised once -> 11,860,000.
-    // 2026-12-09 5.2.22 EXEC-05 rules/playbooks/edit-hint + V5-03 accept: measured 11,880,367.
-    //   Raised once -> 11,890,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_890_000);
+    // 2026-12-09 5.2.22: ceiling kept at 11,860,000 (not raised); CHANGELOG 3.5.9-3.5.20 moved to
+    //   docs/archive/ to make room for the EXEC-05 rules/playbooks.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_860_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
