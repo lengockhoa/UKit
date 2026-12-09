@@ -1,0 +1,116 @@
+{
+  "generatedAt": "2026-12-09T06:52:38.933Z",
+  "host": {
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memGB": 24,
+    "platform": "darwin/arm64",
+    "node": "v22.22.1"
+  },
+  "candidate": "b8c20cbc4a5e9a7f82a0e842a2017bfb0ff1191c73c2e3ec27a8940fd6d2ecc8",
+  "result": "passed",
+  "exit": 0,
+  "criticalPathWallMs": 449462,
+  "cpuSeconds": 2195,
+  "cpuUserSeconds": 1420.02,
+  "cpuSysSeconds": 774.98,
+  "sumOfPhaseWallMs": 1272829,
+  "parallelism": {
+    "cpuToWall": 4.88,
+    "phaseOverlap": 2.83
+  },
+  "phases": [
+    {
+      "label": "Test design audit (files changed since last tag)",
+      "elapsedMs": 1121,
+      "startedAt": "2026-12-09T06:45:09.802Z",
+      "finishedAt": "2026-12-09T06:45:11.015Z"
+    },
+    {
+      "label": "Dead-code check (no orphan src modules)",
+      "elapsedMs": 1289,
+      "startedAt": "2026-12-09T06:45:09.962Z",
+      "finishedAt": "2026-12-09T06:45:11.328Z"
+    },
+    {
+      "label": "Rendered instructions up to date (fix: yarn docs:render)",
+      "elapsedMs": 442,
+      "startedAt": "2026-12-09T06:45:10.124Z",
+      "finishedAt": "2026-12-09T06:45:10.652Z"
+    },
+    {
+      "label": "Live documentation preflight (headers, budgets, current status)",
+      "elapsedMs": 1281,
+      "startedAt": "2026-12-09T06:45:10.284Z",
+      "finishedAt": "2026-12-09T06:45:11.648Z"
+    },
+    {
+      "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+      "elapsedMs": 812,
+      "startedAt": "2026-12-09T06:45:10.922Z",
+      "finishedAt": "2026-12-09T06:45:11.822Z"
+    },
+    {
+      "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+      "elapsedMs": 10969,
+      "startedAt": "2026-12-09T06:45:11.564Z",
+      "finishedAt": "2026-12-09T06:45:22.625Z"
+    },
+    {
+      "label": "Artifact smoke",
+      "elapsedMs": 21127,
+      "startedAt": "2026-12-09T06:52:00.854Z",
+      "finishedAt": "2026-12-09T06:52:22.085Z"
+    },
+    {
+      "label": "Doc contracts",
+      "elapsedMs": 1255,
+      "startedAt": "2026-12-09T06:45:11.250Z",
+      "finishedAt": "2026-12-09T06:45:12.610Z"
+    },
+    {
+      "label": "Handoff isolated lane",
+      "elapsedMs": 144489,
+      "startedAt": "2026-12-09T06:45:22.867Z",
+      "finishedAt": "2026-12-09T06:47:47.484Z"
+    },
+    {
+      "label": "Core test suite (lane 1/5)",
+      "elapsedMs": 410474,
+      "startedAt": "2026-12-09T06:45:23.020Z",
+      "finishedAt": "2026-12-09T06:52:13.597Z"
+    },
+    {
+      "label": "Core test suite (lane 2/5)",
+      "elapsedMs": 426712,
+      "startedAt": "2026-12-09T06:45:31.969Z",
+      "finishedAt": "2026-12-09T06:52:38.772Z"
+    },
+    {
+      "label": "Core test suite (lane 3/5)",
+      "elapsedMs": 250932,
+      "startedAt": "2026-12-09T06:47:47.828Z",
+      "finishedAt": "2026-12-09T06:51:58.892Z"
+    },
+    {
+      "label": "Core test suite (lane 4/5)",
+      "elapsedMs": 281,
+      "startedAt": "2026-12-09T06:51:59.280Z",
+      "finishedAt": "2026-12-09T06:51:59.686Z"
+    },
+    {
+      "label": "Core test suite (lane 5/5)",
+      "elapsedMs": 278,
+      "startedAt": "2026-12-09T06:52:00.070Z",
+      "finishedAt": "2026-12-09T06:52:00.486Z"
+    },
+    {
+      "label": "Local package dry-run",
+      "elapsedMs": 1367,
+      "startedAt": "2026-12-09T06:52:13.930Z",
+      "finishedAt": "2026-12-09T06:52:15.406Z"
+    }
+  ],
+  "method": "/usr/bin/time -p around node scripts/release/verify-release.mjs: real = critical path; user+sys = CPU of every reaped descendant. Per-phase wall from result.json.",
+  "limits": "single run on one host; CPU of descendants that are not reaped through the tree (detached daemons) is not counted."
+}
