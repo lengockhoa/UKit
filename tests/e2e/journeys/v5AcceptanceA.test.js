@@ -31,7 +31,7 @@ const answer = (extra = {}) => ({ status: 'accepted', contractVersion: 'decision
 function routeWith(s, cliBody, env = {}) {
   const cfgFile = path.join(s.project, '.ukit/storage/config.json');
   const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
-  fs.writeFileSync(cfgFile, JSON.stringify({ ...cfg, decisionPlane: { stage: 'canary', accept: { enabled: true } } }));
+  fs.writeFileSync(cfgFile, JSON.stringify({ ...cfg, decisionPlane: { stage: 'canary', accept: { enabled: true, hookInline: true } } }));
   const cli = path.join(s.base, 'decision-cli.mjs');
   fs.writeFileSync(cli, cliBody);
   const r = spawnSync('sh', ['-c', hookCommand(s, 'UserPromptSubmit', null)], {

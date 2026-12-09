@@ -10723,6 +10723,75 @@
     "doc:docs/release/evidence/v5-03-live-decision-trace-hook-2026-12-09.json"
    ],
    "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 335,
+   "to": 335,
+   "status": "done",
+   "refs": [
+    "commit:a9e57657",
+    "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[334-336] outputs integrate in dependency order and the combined candidate uses the FINAL contract (shared file + dependent output)"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 336,
+   "to": 336,
+   "status": "done",
+   "refs": [
+    "commit:a9e57657",
+    "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[334-336] outputs integrate in dependency order and the combined candidate uses the FINAL contract (shared file + dependent output)",
+    "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[337-338] changing the contract input re-evaluates the dependent and keeps the independent evidence"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 340,
+   "to": 340,
+   "status": "partial",
+   "refs": [
+    "commit:a9e57657",
+    "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[339-340,420] integrated verification runs on the combined candidate through bin/ukit: A10 passes only when the observed chain is consistent"
+   ],
+   "gap": "A10 chain observed on an installed project (claims, plan order, cap, worktree landing, mission verify/close-check through bin/ukit), but workers are scripted, the heavy-job memory budget is checked at planner level only, and no live 8-agent host run exists."
+  },
+  {
+   "row": "V5-04",
+   "from": 420,
+   "to": 420,
+   "status": "done",
+   "refs": [
+    "commit:a9e57657",
+    "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[339-340,420] integrated verification runs on the combined candidate through bin/ukit: A10 passes only when the observed chain is consistent"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 460,
+   "to": 460,
+   "status": "done",
+   "refs": [
+    "commit:a9e57657",
+    "doc:docs/release/evidence/v5-03-accept-ab-2026-12-09.json",
+    "doc:scripts/bench/v5-03-accept-ab.mjs",
+    "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#default config: a cache miss never asks the gateway inside the hook"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 493,
+   "to": 493,
+   "status": "partial",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA11.test.js#each of three assignments records its own lane, tier and effort",
+    "test:tests/e2e/journeys/v5AcceptanceA11.test.js#justified escalation: the looping assignment gets the escalated lane with the fix-loop reason; unrelated dispatches keep theirs"
+   ],
+   "gap": "A06/A07 tested (installed hook, stub), A25 scope tested, A11 one-journey route test on an installed project (lane/tier/effort per assignment, risk floor, modelTiers, fix-loop escalation with lease); A08 has no journey-level test; A13 one-journey evidence not found; A11 escalation lease is seeded through the installed escalation code, not produced by a live fix loop"
   }
  ]
 }

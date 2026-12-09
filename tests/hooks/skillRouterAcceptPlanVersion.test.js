@@ -125,12 +125,23 @@ function fakeCli(body) {
   fs.writeFileSync(file, body);
   return file;
 }
+const HOOK_INLINE = { ...ENABLED, decisionPlane: { ...ENABLED.decisionPlane, accept: { enabled: true, hookInline: true } } };
 describe('skill-router hook: same-turn inline accept', () => {
+  // V5-03 #460: default hook path is cache-only (measured A/B); the inline ask is opt-in.
+  it('default config: a cache miss never asks the gateway inside the hook', () => {
+    setConfig(ENABLED);
+    const marker = path.join(dir, 'inline-default-called');
+    const cli = fakeCli(`let s = ''; process.stdin.on('data', (d) => { s += d; }); process.stdin.on('end', async () => { if (/"batchId":"route-accept-(?!detached-)/.test(s)) (await import('node:fs')).writeFileSync(${JSON.stringify(marker)}, '1'); process.stdout.write('{}'); });`);
+    const { summary } = runHook({ UKIT_DECISION_CLI_PATH: cli });
+    expect(summary.decisionPlane.accept).toMatchObject({ applied: false, reason: 'unavailable' });
+    expect(fs.existsSync(marker)).toBe(false);
+  });
+
   it('a timely gateway answer on a cache miss changes intent.kind in the same turn and is cached', () => {
     setConfig(BASE_CFG);
     const before = runHook().summary.intent.kind;
     const target = before === 'investigation' ? 'review' : 'investigation';
-    setConfig(ENABLED);
+    setConfig(HOOK_INLINE);
     const cli = fakeCli(`process.stdin.resume(); process.stdin.on('end', () => process.stdout.write(${JSON.stringify(JSON.stringify(cached(target)))}));`);
     const { summary } = runHook({ UKIT_DECISION_CLI_PATH: cli });
     expect(summary.intent.kind).toBe(target);
@@ -142,7 +153,7 @@ describe('skill-router hook: same-turn inline accept', () => {
   it('a gateway slower than the inline budget keeps the deterministic route (hook still returns)', () => {
     setConfig(BASE_CFG);
     const before = runHook().summary.intent.kind;
-    setConfig({ ...ENABLED, decisionPlane: { ...ENABLED.decisionPlane, accept: { enabled: true, hookInlineMs: 400 } } });
+    setConfig({ ...ENABLED, decisionPlane: { ...ENABLED.decisionPlane, accept: { enabled: true, hookInline: true, hookInlineMs: 400 } } });
     const pidFile = path.join(dir, 'slow-cli.pid');
     const cli = fakeCli(`(await import('node:fs')).appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n'); setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify(cached('review')))}), 5000);`);
     const t0 = Date.now();
@@ -156,7 +167,7 @@ describe('skill-router hook: same-turn inline accept', () => {
   });
 
   it('a PreToolUse payload (tool_name set) never asks the gateway inline', () => {
-    setConfig(ENABLED);
+    setConfig(HOOK_INLINE);
     const marker = path.join(dir, 'inline-called');
     // Only the inline ask (batchId route-accept-<ts>) counts; the detached --decision-shadow child
     // (route-shadow-* and its accept refresh route-accept-detached-*) legitimately calls the same CLI

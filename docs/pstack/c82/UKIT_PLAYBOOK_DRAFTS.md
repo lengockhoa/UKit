@@ -810,7 +810,7 @@ settles, or a real dead end. Everything else: do it, report it.
   runs for the package — otherwise the dry-run is the cheapest failure surface and
   stays.
 - **Redirect:** parity fails → not a retry loop: report "not shipped" with the exact
-  missing step (owner §4). Steps 1-6 are UKit-only (5.2.21); on another repo the file
+  missing step (owner §4). Steps 1-6 are UKit-only (5.2.22); on another repo the file
   points at that repo's own release steps, run in dependency order, publishing only
   when the ask grants it.
 - **stop|pause:** stop conditions are explicit — any missing step before `npm publish`

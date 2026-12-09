@@ -2,9 +2,21 @@
 
 All notable changes to UKit are documented here.
 
-## 5.2.21 - 2026-12-09
+## 5.2.22 - 2026-12-09
 
 ### Fixes
+- The combined `decide` request asked only for each answer's `value`, so the route `intent.kind` answer carried no probability and the accept policy (selected-label probability ≥ 0.8) refused every answer as `no-confidence`. The accept question now opts in (`askProbabilities`) to an optional `<key>#probabilities` field (one number 0..1 per allowed value). It is validated fail-closed and the answer is kept either way: the distribution is dropped when a label is unknown, a number is out of range, the sum is not about 1, or the top label is not the chosen value. A kept distribution is marked `uncalibrated`. Other batches (review findings, route shadow) are unchanged.
+- The accept policy now refuses any answer marked `uncalibrated` with the new reason `uncalibrated` (UNIC_DECISION_SPEC §7/§11: uncalibrated output must not cross a hard threshold). The stated probability is kept on the receipt as shadow evidence, nothing is applied, and a near-tied stated distribution does not offer the owner a choice list. Applying a model-stated distribution needs a held-out calibration that marks it `eligible`; this release does not include one, so auto-accept still does not apply live gateway answers.
+
+### Changes
+- The prompt hook's inline gateway ask is now opt-in: `decisionPlane.accept.hookInline` (default `false`). A live A/B on the real hook and gateway (`scripts/bench/v5-03-accept-ab.mjs`, evidence `docs/release/evidence/v5-03-accept-ab-2026-12-09.json`) showed that the inline ask delivered 0 of 4 answers in the same turn, because the gateway takes 1.7–3 s against ~1.9 s of hook budget, while adding ~1.8 s to every prompt (median hook 2.07 s vs 0.22 s). Cache-only delivered sooner (median 3.5 s, a lower bound because it needs the same prompt again, vs 5.4 s). Both arms delivered an accepted answer for 3 of 4 eligible prompts; the A/B ran before the `uncalibrated` gate, and every such answer matched the deterministic kind, so it measures delivery time only, not a change of action. The route helper (`route-task.mjs`) still asks inline (`accept.inline`).
+
+### V5 trace
+- V5-03 #460 done: the delivery-time choice above, measured on the same workload with policy checked per row.
+- V5-04 335, 336 and 420 done, 340 partial: `tests/e2e/journeys/v5AcceptanceA10.test.js` (7) runs A10 on an installed project through `bin/ukit`, the installed hooks, task claims, `test-batches`, `land-worktree` with real git worktrees and `mission verify`/`close-check`. 340 stays partial: the workers are scripted, the heavy-job memory budget is checked at planner level only, and there has been no live 8-agent host run.
+- A11 (task-specific route) runs on an installed project: `tests/e2e/journeys/v5AcceptanceA11.test.js` (7) puts a narrow investigation, an implementation and a high-risk schema migration under one main task. Each dispatch records its own lane, tier and effort (`find-cause`/code, `local-fix`/code, `shared-edit`/smart/high with the risk codes as the reason). The routed tier stays smart when a cheaper subagent model is requested: the cheaper model is recorded as `requestedTier` and the hook advises a smart-tier agent (advisory, not enforced), `modelTiers` aliases decide `requestedTier`, and the fix-loop escalation applies only to the looping assignment with an active lease. Not proven: the tier is advisory, not enforced (the cheaper model still runs); the dispatch record names no concrete model per lane, there is no provider-unavailable fallback, and the escalation lease is seeded through the installed escalation code rather than produced by a live fix loop.
+
+### Fixes — follow-through and end-to-end delivery (EXEC-05)
 - Follow-through after a fix. Code fact: up to 3.10.4 a Stop hook (`completion-gate.sh`) blocked an unfinished completion; 4.0.0 made it `exit 0` and removed the Stop hook, and no later rule said what "related" work to finish after the reported line, while "Keep scope tight" and "no unrelated changes" favoured asking. (A 3.10.4 headless replay also stopped after the first fix, so how much the old gate caused V3's behaviour is unverified.) A new shared rule, EXEC-05, is now in CLAUDE.md, AGENTS.md, `.omp/RULES.md` and the bug-fix playbook. The agent now:
   - names the root cause as a searchable pattern and looks for it in one parallel read-only batch (callers, sibling paths, shared helper or contract);
   - fixes each lead with the same confirmed cause one at a time, and adds any new lead a fix exposes;
@@ -21,7 +33,7 @@ All notable changes to UKit are documented here.
 - Speed: one read batch per round, reuse evidence already gathered, rerun a check only when an edit since its last run can change it; small-feature now says its test budget limits where new tests go, not which affected tests run.
 - No Stop gate, no new command and no new review round. Unedited `~/.ukit/playbooks` refresh on `ukit update` through new shipped hashes.
 
-### Evidence
+### Evidence (follow-through)
 A/B replay on the same base (registry 5.2.20 against this candidate, which differs only by this patch). Same prompt, Claude Code sonnet, isolated HOME:
 
 | Fixture | 5.2.20 | Candidate |
