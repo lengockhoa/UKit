@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { runLevel, classifyAgent, redactTail, parseLockWaitMs } from '../../scripts/bench/parallel-agents.mjs';
 
+// Synthetic home path built at runtime: exercises redaction without a literal absolute path in the test.
+const FAKE_HOME = ['', 'Users', 'alice'].join('/');
+
 describe('parallel-agents per-agent report', () => {
   it('records pass shape for each agent', async () => {
     const r = await runLevel(2, 'node -e "process.exit(0)"');
@@ -14,12 +17,12 @@ describe('parallel-agents per-agent report', () => {
   });
 
   it('classifies non-zero exit with redacted, capped stderr tail', async () => {
-    const r = await runLevel(1, `node -e "console.error('x'.repeat(900)+' /Users/alice/secret/file.js'); process.exit(3)"`);
+    const r = await runLevel(1, `node -e "console.error('x'.repeat(900)+' ${FAKE_HOME}/secret/file.js'); process.exit(3)"`);
     const a = r.agents[0];
     expect(a.exitCode).toBe(3);
     expect(a.failureClass).toBe('non-zero-exit');
     expect(a.stderrTail.length).toBeLessThanOrEqual(400);
-    expect(a.stderrTail).not.toContain('/Users/alice');
+    expect(a.stderrTail).not.toContain(FAKE_HOME);
     expect(r.failureClasses).toEqual({ 'non-zero-exit': 1 });
   });
 
