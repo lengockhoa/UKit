@@ -29,6 +29,7 @@ import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
 import { addEvidence } from './plan.mjs';
+import { recordSessionBase, claimWorktree, worktreeAddPath } from './worktree-binding.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
 import { bindDelivery, detectLanguage, getNormalized, languageInstruction } from './language.mjs';
 
@@ -128,6 +129,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
     const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop });
     if (!r?.ok || system) return '';
+    if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
     if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey });
     if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
@@ -490,6 +492,26 @@ export function isBackgroundBashResult(payload) {
   if (payload.tool_input?.run_in_background === true) return true;
   return Boolean(a && (a.state === 'running' || OMP_END[a.state]));
 }
+// V5-15 (A25): true when the session cwd is the project root itself (absent cwd = process cwd, the Codex case).
+function isMainCheckout(projectRoot, cwd) {
+  try {
+    const here = fs.realpathSync(typeof cwd === 'string' && path.isAbsolute(cwd) ? cwd : process.cwd());
+    return here === fs.realpathSync(projectRoot);
+  } catch { return false; }
+}
+
+// PostToolUse(Bash `git worktree add`): write the creation claim for the session that ran it.
+export function worktreeClaimStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return null;
+    const cwd = typeof payload?.cwd === 'string' && path.isAbsolute(payload.cwd) ? payload.cwd : process.cwd();
+    const target = worktreeAddPath(payload?.tool_input?.command, cwd);
+    if (!target) return null;
+    const sessionKey = sessionKeyOf(payload);
+    return claimWorktree({ projectRoot, sessionKey, missionId: existingMissionId(projectRoot, sessionKey), worktree: target });
+  } catch { return null; }
+}
+
 export async function bashJobStep({ projectRoot, payload, config } = {}) {
   try {
     if (!isBackgroundBashResult(payload)) return { ok: true, skipped: true };

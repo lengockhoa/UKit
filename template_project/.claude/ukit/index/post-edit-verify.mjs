@@ -206,7 +206,7 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
   if (config.enabled === false || config.backupEnabled === false) return { status: 'disabled' };
   const filePath = getFilePath(payload);
   if (!filePath) return { status: 'skipped', reason: 'no-file' };
-  const resolved = resolveEditTarget(projectRoot, filePath, { allowedWorktree: readBoundWorktree(projectRoot, payload?.cwd) });
+  const resolved = resolveEditTarget(projectRoot, filePath, { allowedWorktree: readBoundWorktree(projectRoot, payload?.cwd, payload?.session_id || payload?.sessionId) });
   if (!(await pathExists(resolved.absolute))) return { status: 'skipped', reason: 'missing-after', file: resolved.relative };
 
   const latest = await findLatestBackup(projectRoot, resolved.key);

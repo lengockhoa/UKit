@@ -52,7 +52,7 @@ export async function backupIfNeeded({ projectRoot, payload }) {
   await pruneOldBackups(projectRoot, config);
   const filePath = getFilePath(payload);
   if (!filePath) return { status: 'skipped', reason: 'no-file' };
-  const resolved = resolveEditTarget(projectRoot, filePath, { allowedWorktree: readBoundWorktree(projectRoot, payload?.cwd) });
+  const resolved = resolveEditTarget(projectRoot, filePath, { allowedWorktree: readBoundWorktree(projectRoot, payload?.cwd, payload?.session_id || payload?.sessionId) });
   if (!(await pathExists(resolved.absolute))) return { status: 'skipped', reason: 'new-file', file: resolved.relative };
   const profile = await analyzeTextFile(resolved.absolute);
   const risk = classifySafePatchRisk(resolved.relative, profile, config);

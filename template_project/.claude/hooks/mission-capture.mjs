@@ -15,6 +15,11 @@ export async function runHook(ctx = {}) {
     // Cheap path: the PostToolUse(Bash) step acts only on a background launch; everything else bails before any import.
     if (ctx.payload?.tool_name === 'Bash') {
       const p = ctx.payload;
+      if (p.hook_event_name === 'PostToolUse' && /\bgit\s+(?:-C\s+\S+\s+)?worktree\s+add\b/.test(String(p.tool_input?.command || ''))) {
+        const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'mission', 'hooks.mjs')).href);
+        mod.worktreeClaimStep({ projectRoot: ctx.projectRoot || process.cwd(), payload: p });
+        return NONE;
+      }
       const a = [p.tool_response, p.tool_output, p.tool_result].some((r) => (r?.async || r?.details?.async)?.jobId); // omp background shape
       if (!(['PostToolUse', 'PostToolUseFailure'].includes(p.hook_event_name) && (p.tool_input?.run_in_background === true || p.tool_input?.async === true || a))) return NONE;
     } else if (ctx.payload?.hook_event_name === 'PostToolUseFailure' && !['Agent', 'Task'].includes(ctx.payload?.tool_name)) {

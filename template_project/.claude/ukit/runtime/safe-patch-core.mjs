@@ -3,6 +3,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { bindSessionWorktree, claimOwners } from './mission/worktree-binding.mjs';
 
 export const DEFAULT_SAFE_PATCH_CONFIG = {
   enabled: true,
@@ -135,8 +136,8 @@ function listedLinkedWorktrees(projectRoot) {
   }
 }
 
-export function readBoundWorktree(projectRoot, cwd) {
-  return readWorktreeBinding(projectRoot, cwd).worktree;
+export function readBoundWorktree(projectRoot, cwd, sessionKey) {
+  return readWorktreeBinding(projectRoot, cwd, sessionKey).worktree;
 }
 
 function missionStartMs(root) {
@@ -170,13 +171,15 @@ function worktreeCreatedMs(worktree) {
  * only such worktree. Zero, several, or unprovable creation time stay unbound with a reason, so a
  * foreign or pre-existing worktree never satisfies the current task.
  */
-export function inferAdhocWorktree(projectRoot) {
+export function inferAdhocWorktree(projectRoot, sessionKey = null) {
   try {
     const root = fsSync.realpathSync(projectRoot);
     const start = missionStartMs(root);
     if (start === null) return { worktree: null, source: 'adhoc', reason: 'adhoc-no-mission' };
     const candidates = [];
+    const owners = claimOwners(root);
     for (const wt of listedLinkedWorktrees(root)) {
+      if (owners[wt]) continue; // claimed worktrees bind only through their claim (own session), never by inference
       const created = worktreeCreatedMs(wt);
       if (created === null) return { worktree: null, source: 'adhoc', reason: 'adhoc-creation-unprovable' };
       if (created >= start) candidates.push(wt);
@@ -221,12 +224,22 @@ function sessionCwd(cwd) {
   return typeof cwd === 'string' && path.isAbsolute(cwd) ? cwd : process.cwd();
 }
 
-function inferUnboundWorktree(root, cwd) {
-  const own = inferSessionWorktree(root, sessionCwd(cwd));
-  return own ? { worktree: own, source: 'session', reason: 'session-in-linked-worktree' } : inferAdhocWorktree(root);
+function bindSessionWorktreeSync(root, rawKey) {
+  const sessionKey = String(rawKey || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+  return sessionKey ? bindSessionWorktree({ projectRoot: root, sessionKey }) : null;
 }
 
-export function readWorktreeBinding(projectRoot, cwd) {
+function inferUnboundWorktree(root, cwd, sessionKey) {
+  // V5-15 (A25): a claim written at creation by this session, with provable provenance, wins over inference.
+  if (sessionKey) {
+    const claimed = bindSessionWorktreeSync(root, sessionKey);
+    if (claimed?.worktree) return claimed;
+  }
+  const own = inferSessionWorktree(root, sessionCwd(cwd));
+  return own ? { worktree: own, source: 'session', reason: 'session-in-linked-worktree' } : inferAdhocWorktree(root, sessionKey);
+}
+
+export function readWorktreeBinding(projectRoot, cwd, sessionKey) {
   // Primary binding: the task allocation intent written by allocateTaskWorktree
   // (.ukit/storage/runs/worktree-allocations/<cycle>-<TASK>.json, relativePath under the root).
   // Exactly one allocation = a bound task; several = unbound (ambiguous, never guessed).
@@ -238,7 +251,7 @@ export function readWorktreeBinding(projectRoot, cwd) {
     try { cursor = fsSync.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8'); } catch { /* no handoff run */ }
     let intents = [];
     try { intents = fsSync.readdirSync(dir).filter((f) => f.endsWith('.json')); } catch { /* none */ }
-    if (!cursor || !intents.length) return inferUnboundWorktree(root, cwd);
+    if (!cursor || !intents.length) return inferUnboundWorktree(root, cwd, sessionKey);
     // Intents are never deleted (recovery debt), so only the live run's cycle counts: a finished or
     // blocked run, or an intent left from an older cycle, must not keep binding later work.
     const phase = /^Phase:[ \t]*(\S+)/m.exec(cursor)?.[1];

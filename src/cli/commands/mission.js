@@ -172,7 +172,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -191,6 +191,22 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       } catch { return {}; }
     };
 
+    if (sub === 'worktree') {
+      // V5-15 A25 (Codex/hookless path): `worktree claim <path>` writes the creation claim; `worktree status` reports every linked worktree's verdict.
+      const wb = await load(projectRoot, 'worktree-binding.mjs');
+      if (!wb) { fail('worktree runtime unavailable (run `ukit install`).'); return; }
+      if (argv[1] === 'claim') {
+        if (!argv[2]) { fail('worktree claim needs a path: ukit mission worktree claim <path>'); return; }
+        const r = wb.claimWorktree({ projectRoot, sessionKey, missionId, worktree: path.resolve(argv[2]) });
+        log(r.claimed ? `[UKit] mission: worktree claimed (${path.basename(r.worktree)}).` : `[UKit] mission: worktree NOT claimed (${r.reason}${r.owner ? `: ${r.owner}` : ''}); stays unbound.`);
+        if (!r.claimed) process.exitCode = 1;
+        return;
+      }
+      const rows = wb.reportWorktrees({ projectRoot, sessionKey });
+      if (!rows.length) { log('[UKit] mission: no linked worktrees.'); return; }
+      for (const r of rows) log(`[UKit] mission: worktree ${path.basename(r.path)}: ${r.worktree ? 'bound' : 'unbound'} (${r.reason})`);
+      return;
+    }
     if (sub === 'capture') {
       const mi = argv.indexOf('--master');
       let text;
