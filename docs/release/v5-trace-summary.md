@@ -20,7 +20,7 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | V5-09 | P-1162 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
 | V5-10 | P-1164 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
 | V5-11 | P-1165 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
-| V5-12 | **MISSING INPUT** | n/a | 0 | 0 | 0 | 0 |
+| V5-12 | master-r2.md#L119-127 | line-numbered (LNNN, non-blank line ordinal) | 5 | 0 | 5 | 0 |
 | V5-13 | P-1167 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
 | V5-14 | P-1168 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
 | V5-15 | P-1169 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
@@ -28,12 +28,9 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | V5-17 | P-1172 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
 | V5-18 | P-1173 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
 | V5-19 | P-1174 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
-| V5-20 | **MISSING INPUT** | n/a | 0 | 0 | 0 | 0 |
-| **Total** | | | 10491 | 0 | 10201 | 290 |
-
-## Missing input
-
-- **V5-12** (Measured speed (register only)): per-row master not found in the mission prompts or transcript (only the register row exists); owner to resend.
-- **V5-20** (Language policy (register only)): per-row master not found in the mission prompts or transcript (only the register row exists); owner to resend.
+| V5-20 | master-r2.md#L199-207 | line-numbered (LNNN, non-blank line ordinal) | 5 | 0 | 5 | 0 |
+| **Total** | | | 10501 | 0 | 10211 | 290 |
 
 Rows V5-09..V5-19 (and UVE part 2) carry no printed requirement numbers; their ids are non-blank line ordinals and seed ranges for them are row-wide.
+
+V5-12 and V5-20 come from a line range of the owner's master-r2 (see Master column), not a standalone prompt. Their short r2 sections hold about 5 line-ordinal requirements each (one per non-blank line), not 500.

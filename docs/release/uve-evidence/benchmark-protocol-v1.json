@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "kind": "uve-benchmark-protocol",
+  "version": 1,
+  "frozenAt": "2026-12-08T15:20:00Z",
+  "frozenBefore": "any blind selection run and any scoring; per-case labels had been read during case review (known cases), see blindness",
+  "spec": { "path": "/tmp/v5drafts/bench/advisor-prompt.md", "sha256": "4f5e6f8a467ece50d51c696e630d282b5911023d48ca5e168fa43edf2311aa50" },
+  "inputs": {
+    "reviewedCases": { "path": "/tmp/v5drafts/bench/reviewed-cases.json", "sha256": "8f1a68e9e0ea968bf82e776f95fa71a433b702c7317c61f9cb29967d19983944", "schema": 2, "cases": 29, "positive": 23, "negative": 6, "verified": { "ran": 5, "static-only": 24 } },
+    "originalDraft": { "path": "/tmp/v5drafts/real-cases.draft.json", "sha256": "ceec80722b077ecc4f1cbe00c5bd12071d26a20e6687a19ee80782809967cb39", "schema": 1, "note": "identical bytes to owner copy docs/review/uve-semantic-real-cases.draft.json and w522e/tests/fixtures/uve-semantic/real-cases.draft.json (untracked); first id env-breaker-threshold renamed const-breaker-threshold in schema 2" },
+    "manifest": { "path": "scripts/bench/data/uve-real-cases.v3.json", "sha256": "209db6ae781ed3b40428b2fad7c58eb391746f848e1449f3790c42c9289debae", "cases": 40, "original": 29, "mirrorVariants": 2, "pairedNew": 9 }
+  },
+  "revisions": {
+    "caseSource": "90839ebdeb577cee61efba2f7dcd42b8b4217cb7 (cases mined here; anchors verified unique here)",
+    "replay": "90839ebdeb577cee61efba2f7dcd42b8b4217cb7 checked out at /Volumes/KHOA_EXTENAL/ukit-release-tmp/uvereplay, then `ukit install --tools=all` (live .claude/ mirror + .ukit/storage, both gitignored); git status clean",
+    "uveImplementation": "template_project/.claude/ukit/index/uve.mjs rulesHash c9cd04ff83966e4b119bffc384dc7bec2c0ebe372620252bf2832fc2627ee042, byte-identical at 90839ebd and de51f00d and in the installed .claude/ukit/index copy; last changed in db3cb49f",
+    "deliverables": "de51f00d315f861025815ba736129ce90139d56a worktree /Volumes/KHOA_EXTENAL/ukit-release-tmp/uvebench (uncommitted)"
+  },
+  "host": { "os": "macOS 15.2 (Darwin 24.2.0)", "arch": "arm64 (Apple M4, 10 cores)", "memGiB": 24, "node": "v22.22.1", "vitest": "2.1.9", "workers": 3, "workersSource": ".ukit/storage/test-batches.json {workers:3} (same value as the owner checkout); vitest maxWorkers 3" },
+  "unit": "test file (UVE selects files; vitest titles recorded as evidence only)",
+  "cohorts": {
+    "knownCases": "the 29 reviewed cases: blinded replay of KNOWN cases (labels were seen by the reviewer and by this harness author); never called an independent holdout",
+    "mirrorVariants": "2 variants (env-salvaged-tool-name, env-ledger-sweep-probability) editing template + live mirror; parent link kept; labelState unlabelled-candidate",
+    "pairedNew": "9 new cases mined after reviewing the 29 (positive/negative pairs on the same change area); these form the holdout for selection, but their labels were written by the same author before selection ran",
+    "realChange": "timing cohort + regression sample built from source-only reverts of recent commits (section timing)"
+  },
+  "split": { "rule": "by mechanismGroup, never by case; all timeout-suffix settings cases are one group", "dev": ["G-settings-timeout", "G-config-json", "G-pm-detect"], "blind": "all other groups", "note": "dev groups were used to build and probe the harness; the selector itself was never modified or tuned" },
+  "resultStates": {
+    "verified-behavioral-failure": "positive file fails under the mutation, passes on base and after restore, retry agrees; mechanismClass runtime",
+    "verified-consistency-failure": "same, mechanismClass contract or parity (source/doc/mirror pin)",
+    "discovered-failure": "an unlabelled (candidate/discovery) file failing the same way; counts as a change-attributable failure",
+    "observed-negative": "negative file passes on base, mutated and restored runs with >0 executed tests",
+    "negative-failed": "a labelled negative fails reproducibly: the label is wrong",
+    "mutation-survived": "positive file passes under the mutation",
+    "baseline-failure": "file not green on the unmutated replay tree",
+    "wrong-failure": "collection error / missing report under the mutation (not the claimed assertion)",
+    "flaky": "first mutated run and bounded retry disagree, or restore run not green",
+    "timeout": "per-command timeout (15 min) hit",
+    "stale-mutation": "anchor does not match exactly once",
+    "platform-unavailable": "precondition not satisfiable on this host",
+    "candidate-green / discovery-green": "unlabelled file stayed green (not a negative label)"
+  },
+  "retries": "1 bounded retry, only for labelled files whose first mutated run disagrees with the label; first-run results kept",
+  "verification": "per case: anchor count == 1 (and decoded JSON for settings.json); one base run over the union of all labelled + discovery files; per case mutate -> run labelled+discovery files -> optional retry -> restore -> git status clean -> rerun; discovery files = index tests-map + grep hits not already labelled, capped at 30 per case (truncation recorded)",
+  "selection": {
+    "inputs": "diff of the mutated tree (git), the repo, the vitest inventory, and the installed index (.cache/index refreshed incrementally after each edit). No labels: cases pass through projectChange() (id, path, from, to, mirror) only",
+    "order": "sha256(id) ascending",
+    "policy": "planWithUve from the installed .claude/ukit/index/uve.mjs; semantic lane off (replay config); native impact from .claude/ukit/native; status=required is the selection; cached evidence moved aside during selection (the warm native checkpoint is kept)",
+    "freeze": "selections file written with digest = sha256(canonical cases) before score reads labels; score refuses a digest mismatch",
+    "leakage": "tests/bench/uveBenchmarkLeakage.test.js: projectChange drops labels; select path never reads labels; no case-specific lookup tables in uve.mjs (rulesHash unchanged)"
+  },
+  "scoring": {
+    "changeLevelDetection": "cases with >=1 verified failing file whose selection contains >=1 failing file / cases with >=1 verified failing file",
+    "falseGreen": "case with verified failing files and none selected",
+    "failureLevelRecall": "failing files selected / failing files",
+    "witnessCoverage": "verified positive witnesses selected / verified positive witnesses",
+    "knownNegativeSelections": "observed negatives selected / observed negatives (cost signal, not an error)",
+    "cost": "selected files and reference per-file ms (ref-inst full run) vs universe",
+    "baselines": { "importPath": "index tests-map for the changed file (+ live mirror)", "grep": "test files mentioning the file stem or a token removed by the edit", "selectAll": "all files" },
+    "uncertainty": "Wilson 95% interval on every rate"
+  },
+  "timing": {
+    "primaryWorkflow": "`node .claude/ukit/index/test-batches.mjs run --changed --json` in the installed replay tree after an incremental index refresh, gate as shipped (CLOSED on darwin-arm64 => full set executes), workers 3",
+    "states": { "warm": "native checkpoint, uve evidence, env.json, node compile cache, test history as left by a previous PASS-or-INCOMPLETE run (owner's normal state)", "cold": "those five state paths moved aside for the run and restored after" },
+    "split": "indexMs (refresh) / planMs (plan --changed) / runWallMs (run --changed end to end, includes its own planning)",
+    "p95": "nearest rank over first runs of distinct changes, warm and cold never pooled; target strictly < 600 s",
+    "sample": "target 30 distinct; resources allow fewer (each run executes ~1159 files, ~13 min): reported as preliminary with exact counts",
+    "contamination": "no run starts while /tmp/v5drafts/release-verify.lock exists; load average recorded per run; runs are sequential, never concurrent with other bench runs",
+    "secondary": "gate-open required-only cost is estimated from reference per-file durations (labelled estimate, not the normal workflow)"
+  },
+  "corrections": [
+    { "at": "2026-12-08 (before the first successful select run)", "what": "refresh-index rewrites tracked docs/memory/topics/*.md (ignored by UVE via GENERATED_PATHS); the harness now restores that directory (git checkout) before every cleanliness check instead of aborting. No effect on selection inputs: UVE ignores those paths." },
+    { "at": "2026-12-08 (after verify, before any timing run)", "what": "timing mode refreshes the index again after undoing a change, so the next run starts from an index that matches the clean tree. Scoring and selections unaffected." }
+  ]
+}

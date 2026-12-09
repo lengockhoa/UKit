@@ -42,6 +42,7 @@ Caveats: only 3 of 6 mutations were caught by any test, so recall rests on 6 fai
 ## Timings (`uve-evidence/core-2026-12-07.json`)
 `plan --changed` for a 1-line `src/index/sensitivePath.js` edit: 0.55-0.66 s, 435 required / 602 unaffected of 1037. `test-batches plan` (collection only): 57 s.
 A full-suite run time was not measured.
+**2026-12-09 benchmark v1** (`uve-benchmark-report.md`, evidence `uve-evidence/benchmark/`): 29/29 faulty changes detected, 0 false greens, cost ratio 0.963 vs select-all; end-to-end `run --changed` 8 runs (darwin-arm64, gate closed → 1159/1159 files): p50 14.3 min, p95 = max 18.2 min, index + plan 1.4–2.0 s. The 10-minute target is not met.
 
 ## Recovery bench (`scripts/bench/uve-recovery.mjs`, raw: `uve-evidence/recovery-2026-12-07.json`)
 Darwin arm64, 10 cores, Node 22.22.1, 5000 files (~2 KB each), 6 writers, one run per scenario, so indicative only. Wall = recovery process
@@ -79,6 +80,7 @@ Lock-owner tests: `tests/native/impactLockOwner.test.js` (5 cases: dead pid < 1 
 Regression tests: `tests/native/impactRecovery.test.js` (14 cases: corruption kinds, cache deletion, dead-owner lock, no pass/fail evidence, racing/killed writers; both engines).
 
 ## Open gaps
+(Dated note, 2026-12-09: this paragraph is from the first 2026-12-07 run. A gate record now exists, `uve-evidence/gate.json`, and it is CLOSED on every platform; see "Gate production" below.)
 No gate written; larger seeded set needed. Index must be refreshed after each edit or everything is `required` (by design). Python/cargo adapters use the
 file universe but the import graph is JS/TS only, so non-JS projects fall to all-required. Plain `run` records receipts only, not a UVE plan.
 

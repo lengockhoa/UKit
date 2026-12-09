@@ -5667,7 +5667,7 @@ function resolveEscalationSettings(config = null) {
  * The reason is prefixed `stuck-risk:` / `risk-floor:` so consumers can tell the kinds apart from
  * repeat-count escalation. `complexityEvidence` is the only input that may ask for High effort.
  */
-function computeEscalation({
+export function computeEscalation({
   modelTier = null,
   repeatCount = null,
   config = null,

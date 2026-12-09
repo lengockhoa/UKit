@@ -1527,6 +1527,18 @@ entries:
     archive_policy: never
     notes: UVE core design and evidence summary; maintainer-only, not shipped to user projects
 
+  - id: docs-release-uve-benchmark-report
+    path: docs/release/uve-benchmark-report.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/uve-benchmark-report.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UVE 29-case benchmark v1 report (detection, cost, timing verdicts); maintainer-only, not shipped to user projects
+
   - id: docs-release-uve-isolation
     path: docs/release/uve-isolation.md
     class: canonical

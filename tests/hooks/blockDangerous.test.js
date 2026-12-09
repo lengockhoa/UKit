@@ -88,8 +88,16 @@ describe('block-dangerous.mjs (CLI via test helper)', () => {
   });
 
   it('allows rm -rf of an allowlisted safe cleanup directory (node_modules)', () => {
-    const result = runHook('rm -rf node_modules');
-    expect(result.status).toBe(0);
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-nm-'));
+    try {
+      fs.mkdirSync(path.join(project, 'node_modules'));
+      const env = { ...process.env, CLAUDE_PROJECT_DIR: project };
+      const result = runHook('rm -rf node_modules', { env, cwd: project });
+      expect(result.status).toBe(0);
+      expect(result.stderr).not.toMatch(/BLOCKED/);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it('still allows a plain ls -la (no dangerous words)', () => {
@@ -120,10 +128,20 @@ describe('block-dangerous.mjs (CLI via test helper)', () => {
   });
 
   it('still allows a quote-spliced rm targeting an allowlisted dir', () => {
-    const result = runHook("r''m -rf node_modules");
-    expect(result.status).toBe(0);
-    expect(result.stdout.trim()).toBe('');
-    expect(result.stderr).not.toMatch(/BLOCKED/);
+    // Fixture project with a REAL node_modules dir: the containment gate
+    // (TASK-013) correctly blocks a symlinked node_modules (git worktrees often
+    // symlink it), so the repo checkout itself is not a deterministic fixture.
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-splice-'));
+    try {
+      fs.mkdirSync(path.join(project, 'node_modules'));
+      const env = { ...process.env, CLAUDE_PROJECT_DIR: project };
+      const result = runHook("r''m -rf node_modules", { env, cwd: project });
+      expect(result.status).toBe(0);
+      expect(result.stdout.trim()).toBe('');
+      expect(result.stderr).not.toMatch(/BLOCKED/);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it('allows rm -rf of an allowlisted safe cleanup directory with a ./ prefix (./dist)', () => {

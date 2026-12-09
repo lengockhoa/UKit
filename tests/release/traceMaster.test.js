@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { parseMaster, textSha, applySeeds, makeResolver, verifyRows, renderSummary, readRows, buildRows, collectMasters, main, MISSING_ROWS } from '../../scripts/release/trace-master.mjs';
+import { parseMaster, textSha, applySeeds, makeResolver, verifyRows, renderSummary, readRows, buildRows, collectMasters, parseExtracts, main } from '../../scripts/release/trace-master.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..', '..');
 const roots = [];
@@ -73,14 +73,14 @@ describe('verify and summary', () => {
     expect(msg).toMatch(/003: open without a gap/); expect(msg).toMatch(/004: bad text-sha/); expect(msg).toMatch(/004: unknown evidence key r9/);
   });
   it('summary totals match the rows and flag missing-input rows', () => {
-    const miss = { ...rowOf({ row: 'V5-12', requirements: [], refs: {} }), missingInput: MISSING_ROWS['V5-12'] };
+    const miss = { ...rowOf({ row: 'V5-12', requirements: [], refs: {} }), missingInput: 'master not found; owner to resend' };
     const md = renderSummary([rowOf(), miss]);
     expect(md).toMatch(/\| V5-01 \| P-1 \|[^\n]*\| 1 \| 1 \| 0 \| 0 \|/); expect(md).toContain('**MISSING INPUT**'); expect(md).toContain('owner to resend');
   });
 });
 
 describe('build and committed ledger', () => {
-  it('builds from a prompts dir, keeps raw text out of the row files, and flags V5-12/V5-20 as missing input', () => {
+  it('builds from a prompts dir, keeps raw text out of the row files', () => {
     const root = tmp(); const prompts = path.join(root, 'prompts'); fs.mkdirSync(prompts);
     fs.writeFileSync(path.join(prompts, 'P-1.txt'), `# UKit v5 - V5-01 of 20 - Title\n\n${numbered(60, ' SECRET-OWNER-PHRASE')}\n`);
     fs.writeFileSync(path.join(prompts, 'P-2.txt'), `# UKit v5 - V5-01 of 20 - Title\n\n${numbered(60, ' SECRET-OWNER-PHRASE')}\n`);
@@ -88,11 +88,24 @@ describe('build and committed ledger', () => {
     fs.writeFileSync(path.join(out, 'seeds.json'), JSON.stringify({ seeds: [{ row: 'V5-01', from: 1, to: 30, status: 'partial', refs: [`commit:${head}`], gap: 'g' }] }));
     const { byRow } = collectMasters({ promptsDir: prompts });
     const rows = buildRows({ byRow, seeds: JSON.parse(fs.readFileSync(path.join(out, 'seeds.json'), 'utf8')).seeds, root: repo });
-    expect(rows.map((r) => r.row)).toEqual(['V5-01', 'V5-12', 'V5-20']);
+    expect(rows.map((r) => r.row)).toEqual(['V5-01']);
     expect(rows[0].sources).toHaveLength(1); expect(rows[0].sources[0].identicalCaptures).toEqual(['P-2']);
     expect(rows[0].requirements).toHaveLength(60);
-    expect(rows[1].missingInput).toBeTruthy(); expect(rows[1].requirements).toEqual([]);
     expect(JSON.stringify(rows)).not.toContain('SECRET-OWNER-PHRASE');
+  });
+  it('extracts rows from a line range of one master file, stores only the range and shas', () => {
+    const root = tmp(); const file = path.join(root, 'master.md');
+    const lines = ['intro line', '# V5-12 - Speed', 'SECRET-A first', '', 'SECRET-B second', '# V5-20 - Lang', 'SECRET-C third', 'tail'];
+    fs.writeFileSync(file, lines.join('\n'));
+    expect(parseExtracts('V5-12@2-5,V5-20@6-7')).toEqual([{ row: 'V5-12', from: 2, to: 5 }, { row: 'V5-20', from: 6, to: 7 }]);
+    expect(() => parseExtracts('V5-12@5-2')).toThrow(/bad --extract/); expect(() => parseExtracts('nope')).toThrow(/bad --extract/);
+    const { byRow } = collectMasters({ masterFile: file, extracts: parseExtracts('V5-12@2-5,V5-20@6-7') });
+    const rows = buildRows({ byRow, seeds: [{ row: 'V5-12', status: 'partial', refs: [], gap: 'g' }], root: repo, onlyFound: true });
+    expect(rows.map((r) => r.row)).toEqual(['V5-12', 'V5-20']);
+    expect(rows[0].sources[0].ref).toBe('master.md#L2-5'); expect(rows[0].requirements.map((r) => r.id)).toEqual(['L001', 'L002', 'L003']);
+    expect(rows[0].missingInput).toBeNull(); expect(rows[1].requirements[0].status).toBe('open');
+    expect(JSON.stringify(rows)).not.toContain('SECRET');
+    expect(() => collectMasters({ masterFile: file, extracts: parseExtracts('V5-12@2-99') })).toThrow(/beyond/);
   });
   it('the committed ledger verifies, is fresh, has no done without evidence, and covers every row', () => {
     const out = path.join(repo, 'docs/release/v5-trace');
@@ -100,7 +113,8 @@ describe('build and committed ledger', () => {
     const names = rows.map((r) => r.row);
     for (let i = 1; i <= 20; i++) expect(names).toContain(`V5-${String(i).padStart(2, '0')}`);
     expect(names).toContain('UVE');
-    expect(rows.filter((r) => r.missingInput).map((r) => r.row)).toEqual(['V5-12', 'V5-20']);
+    expect(rows.filter((r) => r.missingInput)).toEqual([]);
+    for (const n of ['V5-12', 'V5-20']) expect(rows.find((r) => r.row === n).requirements.length).toBeGreaterThan(0);
     const { errors } = verifyRows(rows, repo);
     expect(errors).toEqual([]);
     expect(fs.readFileSync(path.join(repo, 'docs/release/v5-trace-summary.md'), 'utf8')).toBe(renderSummary(rows));

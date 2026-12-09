@@ -157,7 +157,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
@@ -180,7 +180,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const known = view.dispatches;
       const replay = known.some((x) => x.toolUseId === tid);
       const running = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS).length;
-      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}) };
+      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}) };
       batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
       const endEv = (why) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why } });

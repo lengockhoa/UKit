@@ -218,7 +218,20 @@
    "refs": [
     "commit:a9a45387"
    ],
-   "gap": "Windows clean consumer not run; A33 not run on 5.1.0 -> candidate; 5.1.1 unpublished"
+   "gap": "registry consumer on Windows not shown (5.2.11 CI run 48059915409 ran a real v3 -> candidate upgrade on windows-latest and windows-11-arm, not a registry consumer install); A33 not run on 5.1.0 -> candidate; 5.1.1 was unpublished then, since superseded by later releases"
+  },
+  {
+   "row": "V5-12",
+   "from": 1,
+   "to": 9999,
+   "status": "partial",
+   "refs": [
+    "commit:6e848da2",
+    "commit:3351a0e8",
+    "doc:docs/release/v5-speed.md",
+    "file:scripts/bench/e2e-completion.mjs"
+   ],
+   "gap": "matrix row V5-12 is partial: n=4 scaling not re-measured after 5.0.6 (v5 scaled worse at n=4, 3.12x vs 2.19x); no eight-worker run; the 9-hook chain result is inconclusive (+-20 ms); measurements ran on a noisy host (load 2-13); the 5.0.x T22 reruns are not on the current candidate; no live waiting-task diagnosis (pending job, stale receipt, replayed notification, unavailable metric) is recorded"
   },
   {
    "row": "V5-13",
@@ -264,7 +277,7 @@
     "commit:5b5bbc2e",
     "commit:97672b73"
    ],
-   "gap": "Windows never executed; linux binaries not re-checked for the 5.1.1 rebuild; A27 native gain ~1.1x only"
+   "gap": "Windows native suites now executed in CI (5.2.6 run 48008619444: win32 304 of 326 passed, 22 skipped); linux prebuilds checked from the npm registry in 4 containers (5.2.5 linux-npm-consumer-2026-12-08.json: arm64/x64, gnu/musl); a registry consumer on Windows is still not shown; A27 native gain ~1.1x only"
   },
   {
    "row": "V5-17",
@@ -300,6 +313,21 @@
     "test:tests/observability/v5Telemetry.test.js#an unmeasured metric is no_data, never 0"
    ],
    "gap": "A31 with quota/approval delay not exercised; span overhead measured on a loaded host only"
+  },
+  {
+   "row": "V5-20",
+   "from": 1,
+   "to": 9999,
+   "status": "partial",
+   "refs": [
+    "commit:df28e569",
+    "commit:c474ddfa",
+    "commit:93a98bd2",
+    "commit:f0245bf5",
+    "test:tests/mission/language.test.js#flags Vietnamese",
+    "test:tests/e2e/journeys/v5AcceptanceB.test.js#a VI master binds delivery vi"
+   ],
+   "gap": "matrix row V5-20 is partial: Codex has no PreToolUse hook, so the Vietnamese-brief advisory reaches the agent only when it runs the verb; the r2 acceptance (equivalent EN and VI masters with a late condition, one normalization at most) is checked at e2e level only, not as one live run across delegation and review"
   },
   {
    "row": "UVE",
@@ -376,7 +404,7 @@
    "to": 160,
    "status": "open",
    "refs": [],
-   "gap": "no runtime coverage collection or merge into the graph; fixture-init tracking absent"
+   "gap": "uve-coverage.mjs exists (commit 778fe46e, tests/index/uve/uveCoverage.test.js) but is not wired into planWithUve, so runtime coverage is not collected or merged into the graph in real plans; fixture-init tracking absent"
   },
   {
    "row": "UVE",
@@ -415,7 +443,7 @@
     "test:tests/index/uve/uvePlanInvariant.test.js#transitive consumer is required, unrelated is unaf",
     "test:tests/index/uve/uveAuthority.test.js#native certain: unaffected only when native proves"
    ],
-   "gap": "proof gate never satisfied; v5/gate criteria unmerged"
+   "gap": "proof gate never satisfied: gate.json is CLOSED on every platform (2 confirmed misses on win32-x64); the v5/gate criteria are merged (v5/gate is an ancestor of HEAD)"
   },
   {
    "row": "UVE",
@@ -454,7 +482,7 @@
    "to": 320,
    "status": "partial",
    "refs": [],
-   "gap": "post-edit-verify does not call UVE; distinct-candidate coexistence untested under 2 agents"
+   "gap": "post-edit-verify calls selectTestsViaUve (post-edit-verify.mjs selectTestsForEdit), but only on the opt-in --json path, never in the Claude hook path (3000 ms hook deadline); distinct-candidate coexistence untested under 2 agents"
   },
   {
    "row": "UVE",
@@ -493,7 +521,7 @@
    "refs": [
     "doc:docs/release/uve-scale.md"
    ],
-   "gap": "shared-core change at 100k slower than cold full run, not investigated"
+   "gap": "shared-core 100k slowdown (446 s vs 307 s) investigated and not reproduced (scale-shared-core-2026-12-08.json: full 133-140 s, selected 156-159 s); 100k has only 2 reps on one machine"
   },
   {
    "row": "UVE",
@@ -581,7 +609,7 @@
    "refs": [
     "doc:docs/release/uve-isolation.md"
    ],
-   "gap": "reuse not wired into runSuite; v5/pworker unmerged"
+   "gap": "persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"
   },
   {
    "row": "UVE",

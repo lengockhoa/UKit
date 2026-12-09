@@ -17,6 +17,9 @@ export async function runHook(ctx = {}) {
       const p = ctx.payload;
       const a = [p.tool_response, p.tool_output, p.tool_result].some((r) => (r?.async || r?.details?.async)?.jobId); // omp background shape
       if (!(['PostToolUse', 'PostToolUseFailure'].includes(p.hook_event_name) && (p.tool_input?.run_in_background === true || p.tool_input?.async === true || a))) return NONE;
+    } else if (ctx.payload?.hook_event_name === 'PostToolUseFailure' && !['Agent', 'Task'].includes(ctx.payload?.tool_name)) {
+      // PostToolUseFailure matches every tool: only a failed dispatch (escalation evidence) needs the mission module.
+      return NONE;
     }
     const projectRoot = ctx.projectRoot || process.cwd();
     const payload = ctx.payload && typeof ctx.payload === 'object' ? ctx.payload : {};

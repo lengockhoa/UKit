@@ -27,6 +27,8 @@
 //        a milestone-scoped blocker parks only that milestone; independent milestones keep running
 //   readPlan(projectRoot, missionId, {now?}) -> state | null
 //   nextStep(state) -> {kind:'stopped'|'blocked'|'await-job'|'recover-job'|'action'|'milestone'|'complete', ...}
+//        await-job carries ready:{milestone, action} when every running job gates a named milestone (blocks = id) and
+//        another open milestone is independent of them.
 //   publishDecision(state, {version, registryVersion?, requiredEvidence?}) ->
 //        {decision:'already-published'|'published-unverified'|'stopped'|'eligible'|'not-eligible', missing[]}
 //        Evidence kinds come from the plan's releaseGates (default release-verify + review). The review evidence must be
@@ -374,7 +376,19 @@ export function nextStep(st) {
   const shippedAt = Math.max(0, ...st.releases.filter((r) => r.verifiedRef).map((r) => r.verifiedAt || r.ts || 0));
   const live = st.jobs.filter((j) => !j.stale && !(['failure', 'timeout', 'cancelled'].includes(j.status) && !j.derived && (j.endedAt || 0) < shippedAt));
   const running = live.filter((j) => j.status === 'running');
-  if (running.length) return { kind: 'await-job', jobs: running.map((j) => ({ jobId: j.jobId, kind: j.kind, hostId: j.hostId || '', blocks: j.blocks || '', deadlineAt: j.deadlineAt })) };
+  if (running.length) {
+    const out = { kind: 'await-job', jobs: running.map((j) => ({ jobId: j.jobId, kind: j.kind, hostId: j.hostId || '', blocks: j.blocks || '', deadlineAt: j.deadlineAt })) };
+    // V5-03 independent branch: when every running job names the milestone it gates (blocks === milestone id), an open
+    // milestone that no job gates may proceed while they run. A job without a milestone gate blocks everything.
+    const ids = new Set(st.milestones.map((x) => x.id));
+    if (running.every((j) => ids.has(j.blocks))) {
+      const waiting = new Set(running.map((j) => j.blocks));
+      const free = st.milestones.filter((x) => !parked.has(x.id) && !waiting.has(x.id) && !['done', 'blocked'].includes(x.status));
+      const r = free.find((x) => x.status === 'in_progress') || free[0];
+      if (r) out.ready = { milestone: r.id, action: `${r.status === 'in_progress' ? 'Continue' : 'Start'} ${r.id}: ${r.title}` };
+    }
+    return out;
+  }
   for (const ident of [...new Set(live.map((j) => `${j.kind}\u0000${j.key || ''}`))]) {
     const ofKind = live.filter((j) => `${j.kind}\u0000${j.key || ''}` === ident);
     const last = ofKind[ofKind.length - 1];
@@ -452,7 +466,7 @@ export function renderPlan(st, maxChars = 900) {
   if (st.lastVerified) L.push(`- last verified: ${st.lastVerified.action.slice(0, 140)}`);
   const n = nextStep(st);
   const nx = n.kind === 'action' || n.kind === 'milestone' ? n.action
-    : n.kind === 'await-job' ? `await ${n.jobs.map((j) => j.jobId).join(', ')} (host notification), then validate result`
+    : n.kind === 'await-job' ? `await ${n.jobs.map((j) => j.jobId).join(', ')} (host notification), then validate result${n.ready ? `; meanwhile ${n.ready.action}` : ''}`
       : n.kind === 'recover-job' ? `${n.strategy} ${n.job.kind} (${n.job.jobId} ${n.job.status})`
         : n.kind === 'reconcile-job' ? `check host task ${n.job.hostId || n.job.jobId} (${n.job.kind}) before any retry; endJob with its real outcome`
         : n.kind === 'reconcile-mutation' ? `reconcile ${n.mutations.map((m) => `${m.id} (${m.action})`).join(', ')} against the real target; never replay`

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -105,8 +105,20 @@ describe('block-dangerous.mjs — module verdicts (direct host, no chain marker)
     });
   });
 
+  // Fixture project with real allowlisted dirs: a symlinked node_modules (git
+  // worktrees) is correctly denied by the containment gate, so the repo
+  // checkout is not a deterministic projectRoot for the allow corpus.
+  let safeProject;
+  beforeAll(() => {
+    safeProject = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-safe-'));
+    for (const dir of ['dist', 'build', 'node_modules']) fs.mkdirSync(path.join(safeProject, dir));
+  });
+  afterAll(() => {
+    if (safeProject) fs.rmSync(safeProject, { recursive: true, force: true });
+  });
+
   it.each(SAFE_CORPUS)('allows: %s', (command) => {
-    return runModule(command).then((v) => {
+    return runModule(command, { projectRoot: safeProject }).then((v) => {
       expect(v.code).toBe(0);
       expect(v.stdout).toBe('');
       expect(v.stderr).toBe('');

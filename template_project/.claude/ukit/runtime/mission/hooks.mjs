@@ -21,7 +21,7 @@ import { appendEvent, readEvents, readKeyedEvents, readActive, ensureMission, mi
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { buildWorkingMemory } from './working.mjs';
-import { dispatchStart, dispatchEnd, dispatchAsync, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
+import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
@@ -247,8 +247,27 @@ const DISPATCH_TOOLS = new Set(['Agent', 'Task']);
 // V5-02: an agent dispatch activates (or joins) the session's main-task goal; its result/notification ends it.
 const TIER_RANK = { lite: 1, code: 2, smart: 3 };
 
+// Failure key of an assignment: the first file path or `symbol` it names, else its normalized opening. Same key = same target.
+export function assignmentKey(text) {
+  const t = String(text || '');
+  const target = /`([A-Za-z_$][\w$.]{2,60})`/.exec(t)?.[1] || /(?:^|[\s("'])((?:[\w.-]+\/)*[\w.-]+\.(?:m?[jt]sx?|json|md|py|rs|go|java|css|html))(?=$|[\s)"',:;.])/i.exec(t)?.[1];
+  return crypto.createHash('sha1').update((target || t.toLowerCase().replace(/\s+/g, ' ').slice(0, 120)).toLowerCase()).digest('hex').slice(0, 12);
+}
+
 // V5-05: lane for ONE assignment, from the existing router + contract map (no new classifier). Fail-open: null.
-async function assignmentLane(projectRoot, text, requestedModel, config) {
+// failures = earlier dispatches of this goal that ended failed on the same key; at orchestration.escalation.debugLoopThreshold the
+// tier rises exactly one rung (cap smart) via the router's own computeEscalation, with the recorded reason.
+async function assignmentLane(projectRoot, text, requestedModel, config, failures = 0) {
+  const l = await baseAssignmentLane(projectRoot, text, requestedModel, config);
+  if (!l || !failures) return l;
+  try {
+    const { computeEscalation } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-task.mjs')).href);
+    const e = computeEscalation({ modelTier: l.tier, repeatCount: failures, config, targetFile: null });
+    if (e && e.escalatedTier !== l.tier) return { ...l, tier: e.escalatedTier, escalatedFrom: l.tier, effort: e.escalatedTier === 'smart' ? 'high' : l.effort, reason: `escalated: ${e.escalationReason.replace(/ file=null$/, '')} failed=${failures}${l.reason ? `; ${l.reason}` : ''}` };
+  } catch { /* keep the base lane */ }
+  return l;
+}
+async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
   try {
     if (!text) return null;
     const { routeTask } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-task.mjs')).href);
@@ -315,13 +334,15 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
     // omp `task` carries a batch tasks[]: each assignment is its own dispatch (id = toolUseId:index), laned from its own text.
     const batch = Array.isArray(input.tasks) && input.tasks.length ? input.tasks : null;
     const ids = batch ? batch.map((_, i) => `${toolUseId}:${i}`) : [toolUseId];
-    if (payload.hook_event_name === 'PostToolUse') {
+    if (payload.hook_event_name === 'PostToolUse' || payload.hook_event_name === 'PostToolUseFailure') {
       const r = payload.tool_response ?? payload.tool_result;
+      // A host failure event (or an error result) ends the dispatch as failed: that is the evidence the same-target escalation counts.
+      const endStatus = payload.hook_event_name === 'PostToolUseFailure' || r?.is_error === true || r?.status === 'failed' ? 'failed' : 'completed';
       const observedModel = typeof r?.model === 'string' ? r.model : (typeof r?.usage?.model === 'string' ? r.usage.model : '');
       if (!toolUseId) return { ok: false };
       let last = { ok: false };
       if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
-      for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: 'completed', observedModel });
+      for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel });
       return last;
     }
     const cap = resolveSubagentCap(cfg);
@@ -332,8 +353,10 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       const p = parts[i];
       const text = batch ? `${p.name || p.description || ''}\n${p.task || p.prompt || p.assignment || ''}`.trim() : `${input.description || ''}\n${input.prompt || ''}`.trim();
       const model = p.model || input.model || '';
-      const l = await assignmentLane(projectRoot, text, model, cfg);
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier });
+      const akey = assignmentKey(text);
+      const failures = (goalStatus(projectRoot, missionId, sessionKey)?.dispatches || []).filter((d) => d.status === 'failed' && d.key === akey).length;
+      const l = await assignmentLane(projectRoot, text, model, cfg, failures);
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom });
       started.push(ids[i]);
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });

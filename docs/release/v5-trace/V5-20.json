@@ -1,12 +1,30 @@
 {
   "row": "V5-20",
-  "title": "Language policy (register only)",
-  "idScheme": "n/a",
-  "sources": [],
+  "title": "V5-20 — Execute in English and report the final result in Vietnamese",
+  "idScheme": "line-numbered (LNNN, non-blank line ordinal)",
+  "sources": [
+    {
+      "ref": "master-r2.md#L199-207",
+      "sha256": "e1f2fcf38ad07325481d239cf977d861a13e67405e197a55c3075e8680e2db79",
+      "bytes": 1433,
+      "requirements": 5
+    }
+  ],
   "warnings": [],
-  "missingInput": "per-row master not found in the mission prompts or transcript (only the register row exists); owner to resend",
-  "refs": {},
+  "missingInput": null,
+  "refs": {
+    "r1": "commit:df28e569",
+    "r2": "commit:c474ddfa",
+    "r3": "commit:93a98bd2",
+    "r4": "commit:f0245bf5",
+    "r5": "test:tests/mission/language.test.js#flags Vietnamese",
+    "r6": "test:tests/e2e/journeys/v5AcceptanceB.test.js#a VI master binds delivery vi"
+  },
   "requirements": [
-
+    {"id":"L001","textSha":"a6425880fe82e0f1","status":"partial","evidence":["r1","r2","r3","r4","r5","r6"],"gap":"matrix row V5-20 is partial: Codex has no PreToolUse hook, so the Vietnamese-brief advisory reaches the agent only when it runs the verb; the r2 acceptance (equivalent EN and VI masters with a late condition, one normalization at most) is checked at e2e level only, not as one live run across delegation and review"},
+    {"id":"L002","textSha":"217348254c29b7af","status":"partial","evidence":["r1","r2","r3","r4","r5","r6"],"gap":"matrix row V5-20 is partial: Codex has no PreToolUse hook, so the Vietnamese-brief advisory reaches the agent only when it runs the verb; the r2 acceptance (equivalent EN and VI masters with a late condition, one normalization at most) is checked at e2e level only, not as one live run across delegation and review"},
+    {"id":"L003","textSha":"8d6efcfc72ac32f8","status":"partial","evidence":["r1","r2","r3","r4","r5","r6"],"gap":"matrix row V5-20 is partial: Codex has no PreToolUse hook, so the Vietnamese-brief advisory reaches the agent only when it runs the verb; the r2 acceptance (equivalent EN and VI masters with a late condition, one normalization at most) is checked at e2e level only, not as one live run across delegation and review"},
+    {"id":"L004","textSha":"1779cfb5cf7aa593","status":"partial","evidence":["r1","r2","r3","r4","r5","r6"],"gap":"matrix row V5-20 is partial: Codex has no PreToolUse hook, so the Vietnamese-brief advisory reaches the agent only when it runs the verb; the r2 acceptance (equivalent EN and VI masters with a late condition, one normalization at most) is checked at e2e level only, not as one live run across delegation and review"},
+    {"id":"L005","textSha":"26ebc639551647a7","status":"partial","evidence":["r1","r2","r3","r4","r5","r6"],"gap":"matrix row V5-20 is partial: Codex has no PreToolUse hook, so the Vietnamese-brief advisory reaches the agent only when it runs the verb; the r2 acceptance (equivalent EN and VI masters with a late condition, one normalization at most) is checked at e2e level only, not as one live run across delegation and review"}
   ]
 }

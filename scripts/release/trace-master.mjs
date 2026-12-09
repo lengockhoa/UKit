@@ -12,6 +12,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 //          evidence[], gap} per requirement. Raw master text is never written: only a sha256 prefix of the
 //          normalised requirement text, plus the master's own short title. Evidence and status come from
 //          <out>/seeds.json (range seeds), so regeneration is deterministic.
+//          --master-file <md> --extract <ROW@a-b[,ROW@a-b]>   Adds rows cut from a line range of one master file
+//          (V5-12/V5-20 live inside the owner's master-r2.md). Without --prompts-dir only those rows are rebuilt and
+//          the other row files stay as they are. Rows are line-numbered; only the file name and range are recorded.
 //   verify [--out <dir>] [--root <repo>]   Re-resolves every evidence ref mechanically; exit 1 on any failure.
 //   summary [--out <dir>] [--check]        Writes (or with --check compares) the generated summary md.
 //
@@ -25,11 +28,9 @@ export const STATUSES = ['done', 'partial', 'open'];
 export const TEXT_SHA_LEN = 16;
 export const DEFAULT_OUT = 'docs/release/v5-trace';
 export const SUMMARY_FILE = 'docs/release/v5-trace-summary.md';
-export const MISSING_ROWS = {
-  'V5-12': 'per-row master not found in the mission prompts or transcript (only the register row exists); owner to resend',
-  'V5-20': 'per-row master not found in the mission prompts or transcript (only the register row exists); owner to resend',
-};
-const ROW_MISSING_TITLE = { 'V5-12': 'Measured speed (register only)', 'V5-20': 'Language policy (register only)' };
+// Rows with no capturable master input (none today: V5-12/V5-20 come from --master-file/--extract).
+export const MISSING_ROWS = {};
+const ROW_MISSING_TITLE = {};
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 export const textSha = (text) => sha(text.replace(/\s+/g, ' ').trim()).slice(0, TEXT_SHA_LEN);
@@ -154,8 +155,23 @@ function readTranscriptArgs(file, lineNo) {
 }
 
 /** Collect master texts keyed by row: [{row, ref, text}] */
-export function collectMasters({ promptsDir, transcript, uveLines = [], uvePart2Line }) {
+export function parseExtracts(spec) {
+  return String(spec ?? '').split(',').filter(Boolean).map((x) => {
+    const m = /^(V5-\d\d)@(\d+)-(\d+)$/.exec(x.trim());
+    if (!m || +m[2] > +m[3]) throw new Error(`bad --extract entry "${x}" (want V5-NN@from-to)`);
+    return { row: m[1], from: +m[2], to: +m[3] };
+  });
+}
+
+export function collectMasters({ promptsDir, transcript, uveLines = [], uvePart2Line, masterFile, extracts = [] }) {
   const found = []; const warnings = [];
+  if (masterFile && extracts.length) {
+    const lines = readFileSync(masterFile, 'utf8').split(/\r?\n/);
+    for (const e of extracts) {
+      if (e.to > lines.length) throw new Error(`${e.row}: range ${e.from}-${e.to} is beyond the ${lines.length} lines of ${path.basename(masterFile)}`);
+      found.push({ row: e.row, ref: `${path.basename(masterFile)}#L${e.from}-${e.to}`, text: lines.slice(e.from - 1, e.to).join('\n') });
+    }
+  }
   if (promptsDir) {
     for (const f of readdirSync(promptsDir).filter((x) => /^P-\d+\.txt$/.test(x)).sort()) {
       const text = readFileSync(path.join(promptsDir, f), 'utf8');
@@ -178,7 +194,7 @@ export function collectMasters({ promptsDir, transcript, uveLines = [], uvePart2
   return { byRow, warnings };
 }
 
-export function buildRows({ byRow, seeds, root }) {
+export function buildRows({ byRow, seeds, root, onlyFound = false }) {
   const resolve = makeResolver(root);
   const rows = [];
   for (const [row, list] of byRow) {
@@ -197,7 +213,7 @@ export function buildRows({ byRow, seeds, root }) {
     const { requirements, refs } = applySeeds(row, merged, seeds, resolve);
     rows.push({ row, title: titleOf(list[0].text), idScheme: merged.kind === 'numbered' ? 'numbered (NNN)' : 'line-numbered (LNNN, non-blank line ordinal)', sources, warnings: [...new Set(merged.warnings)], missingInput: null, refs, requirements });
   }
-  for (const [row, why] of Object.entries(MISSING_ROWS)) {
+  for (const [row, why] of onlyFound ? [] : Object.entries(MISSING_ROWS)) {
     if (!rows.some((r) => r.row === row)) rows.push({ row, title: ROW_MISSING_TITLE[row], idScheme: 'n/a', sources: [], warnings: [], missingInput: why, refs: {}, requirements: [] });
   }
   return rows.sort((a, b) => a.row.localeCompare(b.row));
@@ -250,6 +266,8 @@ export function renderSummary(rows) {
   const warn = rows.filter((r) => r.warnings?.length);
   if (warn.length) { L.push('## Parse warnings', ''); for (const r of warn) L.push(`- ${r.row}: ${r.warnings.join('; ')}`); L.push(''); }
   L.push('Rows V5-09..V5-19 (and UVE part 2) carry no printed requirement numbers; their ids are non-blank line ordinals and seed ranges for them are row-wide.', '');
+  const ext = rows.filter((r) => r.sources?.some((s) => /#L\d+-\d+$/.test(s.ref)));
+  if (ext.length) L.push(`${ext.map((r) => r.row).join(' and ')} come from a line range of the owner's master-r2 (see Master column), not a standalone prompt. Their short r2 sections hold about 5 line-ordinal requirements each (one per non-blank line), not 500.`, '');
   return L.join('\n');
 }
 
@@ -266,13 +284,14 @@ export function main(argv, cwd = process.cwd()) {
   const root = path.resolve(a.root ?? cwd); const out = path.resolve(root, a.out ?? DEFAULT_OUT);
   const summaryPath = path.resolve(root, a.summary ?? SUMMARY_FILE);
   if (cmd === 'build') {
-    if (!a['prompts-dir']) { console.error('build needs --prompts-dir'); return 2; }
+    if (!a['prompts-dir'] && !(a['master-file'] && a.extract)) { console.error('build needs --prompts-dir or --master-file with --extract'); return 2; }
+    const partial = !a['prompts-dir'];
     const seeds = JSON.parse(readFileSync(path.join(out, 'seeds.json'), 'utf8')).seeds;
-    const { byRow } = collectMasters({ promptsDir: a['prompts-dir'], transcript: a.transcript, uveLines: a['uve-lines'] ? String(a['uve-lines']).split(',').map(Number) : [], uvePart2Line: a['uve-part2-line'] ? Number(a['uve-part2-line']) : undefined });
-    const rows = buildRows({ byRow, seeds, root });
+    const { byRow } = collectMasters({ promptsDir: a['prompts-dir'], masterFile: a['master-file'], extracts: a.extract ? parseExtracts(a.extract) : [], transcript: a.transcript, uveLines: a['uve-lines'] ? String(a['uve-lines']).split(',').map(Number) : [], uvePart2Line: a['uve-part2-line'] ? Number(a['uve-part2-line']) : undefined });
+    const rows = buildRows({ byRow, seeds, root, onlyFound: partial });
     mkdirSync(out, { recursive: true });
     for (const r of rows) writeFileSync(path.join(out, `${r.row}.json`), serializeRow(r));
-    writeFileSync(summaryPath, renderSummary(rows));
+    writeFileSync(summaryPath, renderSummary(partial ? readRows(out) : rows));
     console.log(`built ${rows.length} rows, ${rows.reduce((n, r) => n + r.requirements.length, 0)} requirements`);
     return 0;
   }
