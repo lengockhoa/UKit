@@ -5,6 +5,7 @@
 //
 //   setPlan({projectRoot, missionId, objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}], maxJobAttempts?})
 //        after: optional milestone ids this milestone depends on (used only to offer a ready branch during a running job)
+//        roleSignals?|roleFlow?: V5-05 role flow (roleflow.mjs selectRoleFlow) persisted on the plan as st.roleFlow
 //   updateMilestone({..., id, status, note?, evidenceRefs?})       status: pending|in_progress|partial|done|unknown|blocked
 //   setCandidate({..., id, version?, ref?})                          changing it marks candidate-bound evidence/jobs stale
 //   addEvidence({..., kind, ref, ok=true, summary?, candidate?})     candidate defaults to the current candidate ('' = unbound)
@@ -53,6 +54,7 @@ import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readAc
 import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
 import { redactText } from './redact.mjs';
+import { selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
 
 export const PLAN_VERSION = 1;
 export const DEFAULT_MAX_JOB_ATTEMPTS = 2;
@@ -71,7 +73,7 @@ async function emit(projectRoot, missionId, kind, data) {
   return { ok: Boolean(r?.ok), reason: r?.reason };
 }
 
-export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates } = {}) {
+export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow } = {}) {
   if (!objective || !Array.isArray(milestones)) return { ok: false, reason: 'invalid' };
   const ms = milestones.filter((m) => m && m.id).slice(0, 40).map((m) => ({
     id: clean(m.id, 40), title: clean(m.title || m.id, 160), acceptance: clean(m.acceptance || '', 400),
@@ -83,6 +85,7 @@ export async function setPlan({ projectRoot, missionId, objective, scope = '', r
     revision: Number.isFinite(revision) ? revision : null, milestones: ms,
     maxJobAttempts: Number.isInteger(maxJobAttempts) && maxJobAttempts > 0 ? maxJobAttempts : DEFAULT_MAX_JOB_ATTEMPTS,
     releaseGates: Array.isArray(releaseGates) && releaseGates.length ? releaseGates.slice(0, 8).map((g) => clean(g, 40)) : null,
+    roleFlow: roleSignals ? selectRoleFlow(roleSignals) : sanitizeRoleFlow(roleFlow), // V5-05: persisted so restore shows it
   });
 }
 export async function updateMilestone({ projectRoot, missionId, id, status, note, evidenceRefs } = {}) {
@@ -252,7 +255,7 @@ function applyPlanEvents(st, events) {
       st = {
         v: PLAN_VERSION, objective: d.objective, scope: d.scope, revision: d.revision ?? ((prev?.revision || 0) + 1),
         milestones: keepAccepted((d.milestones || []).map((m) => ({ ...m, evidenceRefs: [] })), prev), maxJobAttempts: d.maxJobAttempts || DEFAULT_MAX_JOB_ATTEMPTS,
-        releaseGates: d.releaseGates || prev?.releaseGates || DEFAULT_RELEASE_GATES, mutations: prev?.mutations || [], decisions: prev?.decisions || {}, suspended: null,
+        releaseGates: d.releaseGates || prev?.releaseGates || DEFAULT_RELEASE_GATES, mutations: prev?.mutations || [], decisions: prev?.decisions || {}, suspended: null, roleFlow: d.roleFlow || prev?.roleFlow || null,
         candidate: prev?.candidate || null, candidates: prev?.candidates || [], evidence: prev?.evidence || [], jobs: prev?.jobs || [],
         releases: prev?.releases || [], expansions: prev?.expansions || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, blockers: prev?.blockers || {}, updatedAt: e.ts,
       };
@@ -517,6 +520,8 @@ export function renderPlan(st, maxChars = 900) {
   const done = st.milestones.filter((m) => m.status === 'done').length;
   L.push(`PLAN r${st.revision ?? '?'}: ${st.objective.slice(0, 160)} — milestones ${done}/${st.milestones.length} done${st.complete ? ' (complete)' : ' (parent active)'}`);
   L.push(`- ${st.milestones.map((m) => `${m.id}:${m.status}`).join(' ')}`.slice(0, 260));
+  const rfl = renderRoleFlow(st.roleFlow);
+  if (rfl) L.push(rfl);
   if (st.candidate) L.push(`- candidate ${st.candidate.id.slice(0, 16)}${st.candidate.version ? ` (${st.candidate.version})` : ''}`);
   const rel = st.releases[st.releases.length - 1];
   if (rel) L.push(`- last release ${rel.version}@${rel.tag}${rel.gitHead ? ` ${rel.gitHead.slice(0, 8)}` : ''}${rel.verifiedRef ? ' (post-publish verified)' : ' (post-publish UNVERIFIED)'} — intermediate unless all milestones are done`);
