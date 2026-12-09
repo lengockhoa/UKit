@@ -8899,6 +8899,178 @@
     "commit:f12a36b0"
    ],
    "gap": "test-only modules now 6, all dispositioned (pass 3); agentRuntime/context.js (571 lines, unshipped) deletion deferred pending test split; A23 not run as a test; UVE ~3.5k lines without a dedicated lean pass"
+  },
+  {
+   "row": "V5-04",
+   "from": 301,
+   "to": 301,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/v5-04-host-lanes-2026-12-09.json"
+   ],
+   "gap": "host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 302,
+   "to": 302,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/v5-04-host-lanes-2026-12-09.json"
+   ],
+   "gap": "host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 303,
+   "to": 303,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/v5-04-host-lanes-2026-12-09.json"
+   ],
+   "gap": "host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 304,
+   "to": 304,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/v5-04-host-lanes-2026-12-09.json"
+   ],
+   "gap": "host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 305,
+   "to": 305,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/v5-04-host-lanes-2026-12-09.json"
+   ],
+   "gap": "host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 307,
+   "to": 307,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/v5-04-host-lanes-2026-12-09.json"
+   ],
+   "gap": "host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 306,
+   "to": 306,
+   "status": "open",
+   "refs": [],
+   "gap": "UKit scheduler launch path not exercised (host Agent tool used); host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 308,
+   "to": 308,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 309,
+   "to": 309,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 310,
+   "to": 310,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 311,
+   "to": 311,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 312,
+   "to": 312,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 313,
+   "to": 313,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 314,
+   "to": 314,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 315,
+   "to": 315,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 316,
+   "to": 316,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 317,
+   "to": 317,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 318,
+   "to": 318,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 319,
+   "to": 319,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-04",
+   "from": 320,
+   "to": 320,
+   "status": "open",
+   "refs": [],
+   "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
   }
  ]
 }

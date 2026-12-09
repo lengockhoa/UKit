@@ -1,0 +1,18 @@
+{
+  "generatedAt": "2026-12-09",
+  "purpose": "V5-04 301-320 eight-way probe on the live Claude Code host (Agent tool background subagents), one shared root task (V5 verification of HEAD 11217a71 / 5.2.17)",
+  "host": { "engine": "Claude Code", "launchPath": "host Agent tool (run_in_background), NOT the UKit scheduler", "model": "unic-lite lanes" },
+  "lanesLaunched": 7,
+  "lanes": [
+    { "lane": "decision", "result": "24 files, 358 passed, 2 skipped" },
+    { "lane": "uve", "result": "39 files, 441 passed, 2 todo" },
+    { "lane": "mission", "startS": 1796800887, "endS": 1796800951, "result": "41 files, 566 passed" },
+    { "lane": "cli", "startS": 1796800895, "endS": 1796800944, "result": "32 files, 478 passed" },
+    { "lane": "release+memory", "startS": 1796800897, "endS": 1796800941, "result": "17 passed + 1 skipped files, 206 passed, 1 skipped" },
+    { "lane": "consistency", "startS": 1796800899, "endS": 1796800949, "result": "98/101 files; 5 failures = rendered-instruction drift in the untracked .claude/CLAUDE/AGENTS render of the dev worktree (re-render -> 101/101, 1285 passed); not a product defect" },
+    { "lane": "trace+dead-code", "startS": 1796800903, "endS": 1796800947, "result": "trace PASS 0 errors; 31 files, 483 passed" }
+  ],
+  "observedOverlap": "the 5 lanes with parsed timestamps are all active in [1796800903, 1796800941] s (38 s); decision/uve lanes were launched in the same batch but their timestamps were not captured, so proven simultaneous active count is 5 (7 launched)",
+  "verdict": "eight-way proof NOT met: 7 launched, 5 proven overlapping, host Agent tool rather than the UKit scheduler; no queue-at-cap, nested-launch or reconnect reconciliation exercised",
+  "limits": "timestamps from `date +%s%3N` on zsh/macOS rendered a literal suffix; seconds parsed, sub-second lost"
+}
