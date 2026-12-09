@@ -4,19 +4,17 @@ All notable changes to UKit are documented here.
 
 ## 5.2.13 - 2026-12-09
 
-### UVE benchmark v1: 29 real cases (repo-only, not shipped)
-- `scripts/bench/uve-benchmark.mjs` + manifest `scripts/bench/data/uve-real-cases.v3.json` (40 changes: 29 original cases, 2 mirror variants, 9 paired-new). Modes: anchors, verify, select (label-blind, digest frozen before scoring), score, timing, summarize. Protocol frozen first: `docs/release/uve-evidence/benchmark-protocol-v1.json`. Leakage + scorer tests: `tests/bench/uveBenchmark{Leakage,Scorer}.test.js`.
-- Verdicts in `docs/release/uve-benchmark-report.md`: 29/29 faulty changes detected, 0 false greens, but UVE selects ~96% of the suite (cost ratio 0.963), so it is no faster than select-all today. Timing (8 runs, darwin-arm64, full suite because the gate is closed): p50 14.3 min, p95 = max 18.2 min, fastest 12.8 min, so the 10-minute end-to-end target is not met. Decision: use UVE for early feedback only; release policy unchanged (full suite).
-- 11 case labels corrected by experiment (8 missing hidden files, 1 negative that actually fails, 2 mirror cases that prove parity only). `uve.mjs` and the gate are unchanged.
+### UVE benchmark v1 (repo-only, not shipped)
+- 29 real cases (`scripts/bench/uve-benchmark.mjs`, frozen protocol, leakage + scorer tests). Report `docs/release/uve-benchmark-report.md`: 29/29 detected, 0 false greens, cost ratio 0.963 (≈ select-all); 8 timing runs p50 14.3 / p95 18.2 min, so the 10-minute target is not met. UVE stays early feedback only; release policy unchanged. `uve.mjs` and the gate are unchanged.
 
-### Test fixtures: rm allowlist tests no longer depend on the checkout layout
-- `blockDangerous`, `blockDangerousModule` and `guardRound1Bugs` used the repo checkout as the project root and expected `rm -rf node_modules` to be allowed. In a git worktree `node_modules` is a symlink to another tree, and the containment gate (TASK-013) correctly denies it. The tests now use a temp project with real `node_modules`/`dist`/`build`; the hook is unchanged (194/194).
+### Test fixtures
+- rm-allowlist hook tests use a temp project instead of the checkout (a worktree's symlinked `node_modules` is correctly denied); hook unchanged.
 
 ### V5 acceptance
-- **V5-03:** `nextStep` reports a ready milestone while dependency jobs run (`await-job.ready`), only when every running job names the milestone it gates and the candidate provably does not depend on a waiting one: its declared `after` ids are all done, or (no `after`) it comes before every waiting milestone in plan order. A downstream milestone is never offered, and a job without a gate still blocks all. Tests: changed candidate re-opens the publish decision, plan revision is reassessed (`tests/mission/v5LifecycleReassess.test.js`).
-- **V5-05:** a failed Agent/Task dispatch is recorded via the `PostToolUseFailure` chain; after `debugLoopThreshold` failures of the same assignment the lane escalates one tier (cap smart, effort high) with a recorded reason. Failures of other tools exit before the mission module is imported.
-- **V5-02 / V5-10 / V5-14 / V5-15:** acceptance tests for goal replay, closure claim audit and decision grant scope (`tests/mission/v5*.test.js`). Product gaps kept open: candidate-bound release grant, established-default registry key, backlog-expansion API.
-- **Trace:** V5-12 and V5-20 rows extracted from the master file (no raw text stored); stale claims in the acceptance matrix and `uve.md` corrected. `trace-master.mjs verify` PASS.
+- **V5-03:** `nextStep` reports a ready milestone while dependency jobs run (`await-job.ready`), only when every running job names the milestone it gates and the candidate provably does not depend on a waiting one: its declared `after` ids are all done, or (no `after`) it comes before every waiting milestone in plan order. A downstream milestone is never offered, and a job without a gate still blocks all.
+- **V5-05:** a failed Agent/Task dispatch is recorded via the `PostToolUseFailure` chain; repeated failures of the same assignment escalate one tier (cap smart) with a recorded reason. Other tools' failures exit before any import.
+- **V5-02/10/14/15:** acceptance tests (goal replay, closure claim audit, grant scope). Open gaps: candidate-bound release grant, established-default key, backlog-expansion API.
+- **Trace:** V5-12/V5-20 rows extracted (no raw text); stale matrix and `uve.md` claims corrected.
 
 ## 5.2.12 - 2026-12-08
 
