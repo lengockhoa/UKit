@@ -6499,6 +6499,11 @@ export function compactRouteSummary(routeSummary = null) {
       ...(routeSummary.escalatedVerificationDepth != null ? {
         escalatedVerificationDepth: routeSummary.escalatedVerificationDepth,
       } : {}),
+      // The escalation is a lease (attempts + TTL); without it on disk a reader cannot tell a live
+      // escalation from a spent one (the dispatch hook and the next emission's preserve both need it).
+      ...(routeSummary.escalationLease && typeof routeSummary.escalationLease === 'object' ? {
+        escalationLease: routeSummary.escalationLease,
+      } : {}),
     } : {}),
     // FR-005: riskEscalation is the Stop-gate carrier (FR-006) — it must survive
     // skill-router-state.json compaction. Conditional spread keeps stage-off

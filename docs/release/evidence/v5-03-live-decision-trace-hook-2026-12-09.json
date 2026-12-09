@@ -1,11 +1,11 @@
 {
   "schema": "ukit.v5-03.live-decision-trace.v1",
-  "measuredAt": "2026-12-09T10:19:20.361Z",
+  "measuredAt": "2026-12-09T10:28:26.305Z",
   "node": "v22.22.1",
   "decision": {
     "calls": [
       {
-        "batchId": "fix-loop-escalation-mxfz7l4a",
+        "batchId": "fix-loop-escalation-mxfzjadd",
         "questions": [
           "lane.deepening.v1",
           "verification.depth.v1"
@@ -27,7 +27,7 @@
             "degraded": false
           }
         },
-        "wallMs": 3885,
+        "wallMs": 2546,
         "exit": 0,
         "signal": null,
         "status": "accepted",
@@ -54,7 +54,7 @@
     "escalatedVerificationDepth": "runnable",
     "escalateReason": "fix-loop: fixLoopCount=2 threshold=2 fingerprint-joined laneDeepening=find-cause verificationDepth=runnable",
     "modelLaneUsed": true,
-    "decideWallMs": 3887
+    "decideWallMs": 2550
   },
   "receipts": [
     "decision-plane\troute-applied\tstage=default\tfix-loop escalate lane=find-cause depth=runnable loop=2 slow keys=lane.deepening.v1,verification.depth.v1\taccepted agree=model"
@@ -73,13 +73,13 @@
       {
         "kind": "dispatch",
         "data": {
-          "goalId": "G-c9e556996e",
+          "goalId": "G-a41715b41c",
           "toolUseId": "toolu_v503_trace",
           "description": "footer",
           "subagentType": "bug-debugger",
           "model": "unic-code",
           "background": false,
-          "startedAt": 1796811564346,
+          "startedAt": 1796812108948,
           "lane": "find-cause",
           "tier": "code",
           "laneReason": "lane local-fix->find-cause fix-loop: fixLoopCount=2 threshold=2 fingerprint-joined laneDeepening=find-cause verification",
@@ -91,7 +91,7 @@
       {
         "kind": "dispatch.end",
         "data": {
-          "goalId": "G-c9e556996e",
+          "goalId": "G-a41715b41c",
           "toolUseId": "toolu_v503_trace",
           "status": "completed"
         }

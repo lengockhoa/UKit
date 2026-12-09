@@ -84,7 +84,7 @@
     "r69": "doc:docs/release/evidence/v5-03-live-decision-trace-2026-12-09.json",
     "r70": "test:tests/mission/v5DecisionToDispatch.test.js#a model lane-deepening answer escalates the route",
     "r71": "commit:c0ab32c0",
-    "r72": "test:tests/mission/v5EscalatedLaneDispatch.test.js#stage default: the persisted escalatedLane becomes the dispatch lane",
+    "r72": "test:tests/mission/v5EscalatedLaneDispatch.test.js#gets the escalated lane, tier and reason",
     "r73": "doc:docs/release/evidence/v5-03-live-decision-trace-hook-2026-12-09.json"
   },
   "requirements": [

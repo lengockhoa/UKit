@@ -268,12 +268,15 @@ async function assignmentLane(projectRoot, text, requestedModel, config, failure
   return l;
 }
 // V5-03 #500: the fix-loop decision persisted on this session's route state (routeSummary.escalatedLane, set by
-// applyFixLoopEscalation after a lane-deepening decision) reaches the real dispatch. Only when the escalation stage
-// is canary/default (shadow/off never change an action), only for a known contract lane (never 'blocked'), only from
-// this session's own committed route state, and the tier never drops below the base assignment. Fail-open: base lane.
+// applyFixLoopEscalation after a lane-deepening decision) reaches the real dispatch of the LOOPING work. Applied only
+// when: the escalation stage is canary/default (shadow/off never change an action); the route state is this session's
+// own committed record; the escalation lease is active (attempts left, TTL not passed); the dispatch's own base lane is
+// the lane that escalated (lease.baseLane) — an unrelated dispatch (review, read-only, another lane) keeps its lane;
+// the escalated lane is a known contract lane (never 'blocked'). The tier never drops. Fail-open: base lane.
+const NEVER_DEEPEN = new Set(['review-release', 'informational']);
 async function applyRouteEscalation(projectRoot, payload, config, l) {
   try {
-    if (!l?.lane) return l;
+    if (!l?.lane || NEVER_DEEPEN.has(l.lane)) return l;
     const { resolveRouteStage } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-resolver.mjs')).href);
     if (!['canary', 'default'].includes(resolveRouteStage(config, 'escalation'))) return l;
     const sessionId = payload?.session_id || payload?.sessionId;
@@ -281,14 +284,19 @@ async function applyRouteEscalation(projectRoot, payload, config, l) {
     const { readRouteState } = await import(pathToFileURL(path.join(HERE, '..', 'execution-ledger.mjs')).href);
     const state = await readRouteState(projectRoot, payload);
     if (!state || state.routePublicationIncomplete) return l;
-    const own = String(state.sessionId || state.session_id || '');
-    if (own !== String(sessionId)) return l;
-    const lane = state.routeSummary?.escalatedLane;
+    if (String(state.sessionId || state.session_id || '') !== String(sessionId)) return l;
+    const rs = state.routeSummary || {};
+    const lane = rs.escalatedLane;
+    const lease = rs.escalationLease;
+    const { isEscalationLeaseActive } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'fix-loop-escalation.mjs')).href);
+    if (!isEscalationLeaseActive(lease)) return l;
+    const baseLane = lease.baseLane || rs.executionMode;
+    if (baseLane !== l.lane || (lease.toLane && lease.toLane !== lane)) return l;
     const { MODEL_TIER_BY_CONTRACT } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'execution-contracts.mjs')).href);
     const laneTier = typeof lane === 'string' ? MODEL_TIER_BY_CONTRACT[lane] : null;
     if (!laneTier || lane === l.lane) return l;
     const tier = (TIER_RANK[laneTier] || 0) > (TIER_RANK[l.tier] || 0) ? laneTier : l.tier;
-    const why = String(state.routeSummary.escalateReason || 'fix-loop: lane deepened');
+    const why = String(rs.escalateReason || 'fix-loop: lane deepened');
     // escalatedFrom keeps its tier meaning; the lane change is named first in the (120-char) reason.
     return { ...l, lane, tier, ...(tier !== l.tier ? { escalatedFrom: l.tier } : {}), reason: `lane ${l.lane}->${lane} ${why}${l.reason ? `; ${l.reason}` : ''}` };
   } catch { return l; }

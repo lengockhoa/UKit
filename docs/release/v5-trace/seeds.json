@@ -10718,7 +10718,7 @@
    "status": "done",
    "refs": [
     "commit:c0ab32c0",
-    "test:tests/mission/v5EscalatedLaneDispatch.test.js#stage default: the persisted escalatedLane becomes the dispatch lane",
+    "test:tests/mission/v5EscalatedLaneDispatch.test.js#gets the escalated lane, tier and reason",
     "test:tests/mission/v5DecisionToDispatch.test.js#a model lane-deepening answer escalates the route",
     "doc:docs/release/evidence/v5-03-live-decision-trace-hook-2026-12-09.json"
    ],
