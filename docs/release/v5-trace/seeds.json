@@ -1286,13 +1286,13 @@
    "row": "UVE",
    "from": 349,
    "to": 349,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "commit:85570df3",
     "test:tests/index/uve/uveSafetyPolicy.test.js#a lockfile change (dependency integrity) forces every test required",
     "test:tests/index/uve/uveSafetyPolicy.test.js#an auth source change without native proof is never skipped"
    ],
-   "gap": ""
+   "gap": "under native proof an auth source change keeps native-impact authority; no rule forces broader selection for security/auth changes (only the semantic ranker trigger)"
   },
   {
    "row": "UVE",
@@ -1354,13 +1354,13 @@
    "row": "UVE",
    "from": 355,
    "to": 355,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "commit:85570df3",
     "test:tests/index/uve/uveSafetyPolicy.test.js#a renamed test file (same content) is required, never falsely cached",
     "test:tests/index/uve/uveSafetyPolicy.test.js#old-path evidence is not reused for a different file"
    ],
-   "gap": ""
+   "gap": "rename is safe (never falsely cached) but failure history is not carried to the new path"
   },
   {
    "row": "UVE",
@@ -2124,11 +2124,11 @@
    "row": "UVE",
    "from": 755,
    "to": 755,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/release/nativeImpactActivation.test.js#upgraded project (older install without native binary, then update) reports the same"
    ],
-   "gap": ""
+   "gap": "proves update keeps native activation; compatibility with the natural-language workflow not separately tested"
   },
   {
    "row": "UVE",
@@ -2301,12 +2301,14 @@
    "row": "UVE",
    "from": 772,
    "to": 772,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/uve/uveConcurrentRuns.test.js#both PASS, every stored record is integrity-valid and no tmp file is left",
+    "test:tests/index/uve/uveConcurrentRuns.test.js#a genuine failure fails both racing runs and is never stored as passing evidence",
     "test:tests/native/impactCheckpoint.test.js#8 concurrent writers: generation advances only by committed writers",
     "test:tests/native/impactLockOwner.test.js#exactly one of two reclaimers of the same dead lock succeeds"
    ],
-   "gap": "two whole uve run controllers racing on one project not tested"
+   "gap": ""
   },
   {
    "row": "UVE",

@@ -15,6 +15,8 @@ const evidenceFor = (key) => {
 
 describe('native target verified claims need evidence (UVE 765)', () => {
   it('no manifest target carries a verified flag without an evidence file naming it', () => {
+    // Regression guard: today no target has a `verified` field, so the inner expect only fires once one is added.
+    expect(Object.keys(manifest.targets).length).toBeGreaterThan(0);
     for (const [key, t] of Object.entries(manifest.targets)) {
       if (t.verified === true) expect(evidenceFor(key).length, `${key} marked verified without evidence`).toBeGreaterThan(0);
     }
