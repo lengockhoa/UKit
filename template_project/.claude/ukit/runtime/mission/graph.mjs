@@ -90,11 +90,11 @@ export function approxSpan(text, reqText, from = 0) {
 
 export function createGraph(snap) {
   const s = {
-    v: 1, rev: 0, lastSeq: 0, counters: { R: 0, T: 0, AC: 0, W: 0, ev: 0 },
+    v: 1, rev: 0, lastSeq: 0, lastId: null, counters: { R: 0, T: 0, AC: 0, W: 0, ev: 0 },
     reqs: {}, tasks: {}, acs: {}, edges: [], workstreams: {}, blockers: {},
   };
   if (snap && typeof snap === 'object') {
-    Object.assign(s, { rev: snap.rev || 0, lastSeq: snap.lastSeq || 0 });
+    Object.assign(s, { rev: snap.rev || 0, lastSeq: snap.lastSeq || 0, lastId: typeof snap.lastId === 'string' ? snap.lastId : null });
     Object.assign(s.counters, snap.counters || {});
     for (const k of ['reqs', 'tasks', 'acs', 'workstreams', 'blockers']) s[k] = { ...(snap[k] || {}) };
     s.edges = Array.isArray(snap.edges) ? [...snap.edges] : [];
@@ -412,7 +412,7 @@ export function createGraph(snap) {
       const dr = drop(c.reqs); const dt = drop(c.tasks); const da = drop(c.acs);
       const pick = (obj, skip) => Object.fromEntries(Object.entries(obj).filter(([k]) => !skip.has(k)));
       return {
-        v: 1, rev: s.rev, lastSeq: s.lastSeq, counters: s.counters,
+        v: 1, rev: s.rev, lastSeq: s.lastSeq, lastId: s.lastId ?? null, counters: s.counters,
         reqs: pick(s.reqs, dr), tasks: pick(s.tasks, dt),
         // ac.reqId is derivable from its task (first reqId) and restored on load; keeps 1000-task snapshots small
         acs: Object.fromEntries(Object.entries(s.acs).filter(([k]) => !da.has(k)).map(([k, a]) => {
@@ -430,16 +430,24 @@ export function createGraph(snap) {
 
 // Tail-only read after the snapshot seq: a long mission journal is GBs, and a full readEvents
 // on every prompt capture/compact/TodoWrite cost ~10 s to return a handful of events. The tail is
-// trusted only when it anchors at the snapshot seq and is gap-free; otherwise full read (same result).
-function readEventsSince(projectRoot, missionId, sinceSeq) {
-  if (sinceSeq > 0) {
+// trusted only when it anchors at the snapshot event (same seq AND same id — a seq regression after lost
+// meta.json reuses seqs) and is gap-free; otherwise full read (same result). No recorded id -> full read.
+function readEventsSince(projectRoot, missionId, sinceSeq, sinceId) {
+  if (sinceSeq > 0 && typeof sinceId === 'string' && sinceId) {
     try {
       const tail = readEventsTail(projectRoot, missionId, sinceSeq);
-      if (tail && tail.anchorSeq === sinceSeq && Array.isArray(tail.events)
+      if (tail && tail.anchorSeq === sinceSeq && tail.anchorId === sinceId && Array.isArray(tail.events)
         && tail.events.every((e, i) => e.seq === sinceSeq + i + 1)) return tail.events;
     } catch { /* fall through to the full read */ }
   }
   return readEvents(projectRoot, missionId, sinceSeq);
+}
+
+// Advance lastSeq/lastId to the newest event seen (the snapshot anchor checked by the next tail read).
+function noteLast(g, events) {
+  for (const e of events || []) {
+    if (Number.isFinite(e?.seq) && e.seq >= g.state.lastSeq) { g.state.lastSeq = e.seq; g.state.lastId = e.id ?? null; }
+  }
 }
 
 export async function loadGraph({ projectRoot, missionId } = {}) {
@@ -451,9 +459,9 @@ export async function loadGraph({ projectRoot, missionId } = {}) {
       const b = JSON.parse(fs.readFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), 'utf8'));
       for (const [iid, v] of Object.entries(b)) g.apply('bind', { iid, taskId: v.taskId, reqIds: v.reqIds });
     } catch { /* no bindings yet */ }
-    const events = readEventsSince(projectRoot, missionId, g.state.lastSeq);
+    const events = readEventsSince(projectRoot, missionId, g.state.lastSeq, g.state.lastId);
     for (const e of events) if (e.kind !== 'prompt' && e.data) { g.apply(e.kind, e.data); g.state.lastSeq = Math.max(g.state.lastSeq, e.seq); }
-    for (const e of events) g.state.lastSeq = Math.max(g.state.lastSeq, e.seq);
+    noteLast(g, events);
     g.reclassifyLive();
     return g;
   } catch { return createGraph(); }
@@ -469,7 +477,8 @@ export async function persistGraph(graph, { projectRoot, missionId, expectGraphS
     const r = await appendEvents(projectRoot, missionId, graph.drainEvents().map((ev) => ({ kind: ev.kind, dedupeKey: ev.dedupeKey, data: ev.data })),
       Number.isFinite(expectGraphSeq) ? { expectGraphSeq, conflictKinds: GRAPH_EVENT_KINDS } : {});
     if (r.conflict) return { ok: false, conflict: true, events: 0, spooled: 0 };
-    for (const e of r.events) { events += 1; graph.state.lastSeq = Math.max(graph.state.lastSeq, e.seq); }
+    for (const e of r.events) events += 1;
+    noteLast(graph, r.events);
     spooled += r.spooled || 0;
     const closed = graph.closedItems();
     const base = path.join(missionDir(projectRoot, missionId), 'graph-archive');

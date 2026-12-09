@@ -5,10 +5,10 @@ All notable changes to UKit are documented here.
 ## 5.2.19 - 2026-12-09
 
 ### Fixes
-- Mission graph load (every prompt capture, TodoWrite sync and pre-compact) now reads only the journal events after the graph snapshot instead of the whole journal. It uses the tail only when it anchors at the snapshot sequence and has no gaps, and falls back to the full read otherwise. On a 2 GB, 8.2M-event mission the load drops from 13.5 s / +4.4 GB RSS to 2.2 s / +1.5 GB.
+- Mission graph load (every prompt capture, TodoWrite sync and pre-compact) now reads only the journal events after the graph snapshot instead of the whole journal. It uses the tail only when it anchors at the snapshot event (same sequence and event id) and has no gaps, and falls back to the full read otherwise; the snapshot now records the anchor event id. On a 2 GB, 8.2M-event mission the load drops from 14.1 s / +3.8 GB RSS (full read) to 2.4 s / +509 MB (tail read), both measured in the same run (`docs/release/evidence/v5-03-lifecycle-metrics-2026-12-09.json`, m449).
 
 ### V5 trace
-- V5-03 #500: one real fix-loop decision traced live (`gpt-6-luna` via the UNIC gateway → `find-cause` escalation → decisions.tsv receipt → dispatch with lane + reason → completed), plus a focused regression test.
+- V5-03 #500: one real fix-loop decision traced live (`gpt-6-luna` via the UNIC gateway → `find-cause` escalation → decisions.tsv receipt → dispatch with lane + reason → completed), plus a focused regression test. Still partial: the lane is passed to the dispatch by the test/bench; the production dispatch hook does not yet consume `escalatedLane`.
 - V5-03 444/445/446/449/456: lifecycle metrics measured from the real mission journal, decisions.tsv and 188 transcripts (`scripts/bench/v5-03-lifecycle-metrics.mjs`).
 - V5-03 494-498: Vietnamese final report `docs/release/v5-final-report-vi.md`. It states honestly that the route stage is still shadow, so no model decision changed an action on real data.
 - V5-04 321-340 and 381-420 audited per id against the existing tests (17 covered, 39 partial, 4 with no test).

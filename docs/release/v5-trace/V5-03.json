@@ -584,6 +584,6 @@
     {"id":"497","textSha":"4edbfabc6946c830","status":"done","evidence":["r65","r68"],"gap":""},
     {"id":"498","textSha":"d94ab50987d78e56","status":"done","evidence":["r65","r68"],"gap":""},
     {"id":"499","textSha":"2c53b50d1698def8","status":"partial","evidence":["r47","r28","r37"],"gap":"provenance kept in trace/matrix/decisions.tsv; V5-03 rows 421-500 carried a seeding-error gap until corrected"},
-    {"id":"500","textSha":"aea7eadd43b61b29","status":"done","evidence":["r65","r69","r70"],"gap":""}
+    {"id":"500","textSha":"aea7eadd43b61b29","status":"partial","evidence":["r65","r69","r70"],"gap":"Decision → escalatedLane → receipt is proven live and by test, but production dispatch (mission/hooks.mjs assignmentLane) never reads routeSummary.escalatedLane: the test and bench pass the lane to dispatchStart by hand. Needs production wiring + a test of that path."}
   ]
 }

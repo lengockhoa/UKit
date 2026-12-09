@@ -1,6 +1,6 @@
 # UKit v5 — báo cáo cuối V5-03 (Auto Decision theo vòng đời task)
 
-Ngày đo: 2026-12-09. Ứng viên cuối: **5.2.18** (npm `latest` = 5.2.18, integrity
+Ngày đo: 2026-12-09. Ứng viên của báo cáo này: **5.2.19** (bản nền đã ship: 5.2.18, npm `latest` = 5.2.18, integrity
 `sha512-S5CJj/X1Ig1sLGBa8SU1IjZK3ZYkl0bLwaTDo3Boyzu3mAoe2mFsWod5nKpAT0Nqx5gQLUvd4akliwbRZbkj5g==`,
 GH Release Latest v5.2.18 @cbe70d9a). Số liệu bên dưới lấy từ dữ liệu chạy thật của repo này. Chỗ nào không quan sát được thì ghi
 `UNKNOWN`, không coi là 0.
@@ -22,6 +22,7 @@ Nguồn dữ liệu:
   - `dispatchStart` của mission ghi event `dispatch` có `lane=find-cause` và `laneReason`. `dispatchEnd` ghi `completed`.
   - Cả 8 check đọc lại từ đĩa đều PASS.
   - Giới hạn: dispatch được ghi qua đúng API mà hook PreToolUse/SubagentStop gọi, nhưng không có agent host thật được khởi chạy trong lần đo này.
+  - **Chưa xong (500 = partial):** lane `find-cause` được test/bench tự truyền vào `dispatchStart`. Hook dispatch production (`assignmentLane` trong `mission/hooks.mjs`) chưa đọc `routeSummary.escalatedLane`, nên quyết định chưa tự đi tới dispatch thật. Cần nối đường này và có test cho nó.
 - **Lane/tier của dispatch thật.** Journal có 241 dispatch, mỗi dispatch mang lane/tier/effort do router chọn
   (ví dụ review 5.0.0: `lane=find-cause tier=code requestedTier=smart`).
 - **Đường shadow/policy:** 1346 dòng `route-shadow`, 765 dòng `review-policy` (deterministic), 111 dòng completion-gate.
@@ -40,7 +41,7 @@ Nguồn dữ liệu:
 | 446 câu hỏi preference cho owner (AskUserQuestion) | 26 (25 được trả lời) | 188 transcript |
 | 446 permission bị từ chối / owner từ chối tool call | 8 / 13 | permission được duyệt: UNKNOWN (host không ghi lại) |
 | 446 hook chặn (không cần owner) | 329 | |
-| 449 replay mission thật (loadGraph) | **13.5 s, +4.4 GB RSS → 2.2 s, +1.5 GB** sau fix 5.2.19 | 11 741 req, 2 630 439 edge. Nguyên nhân: `readEvents` đọc toàn bộ journal 2 GB (9.7 s) chỉ để lấy 23 event sau snapshot. Đã sửa bằng tail-read (`readEventsTail` + kiểm anchor/liên tục, fallback full read). Xem mục 4 |
+| 449 replay mission thật (loadGraph) | **full read 14.1 s, +3.8 GB RSS; tail read 2.4 s, +509 MB** (đo cùng lần, cùng journal; `m449.tailPath` / `m449.fullReadPath`) | 11 741 req, 2 630 439 edge. Nguyên nhân: `readEvents` đọc toàn bộ journal 2 GB (9.7 s) chỉ để lấy 23 event sau snapshot. Đã sửa bằng tail-read (`readEventsTail` + kiểm anchor/liên tục, fallback full read). Xem mục 4 |
 | 449 invalidation | 123 task cancelled, 0 AC stale | |
 | 456 chờ provider (tool result → assistant) | n=56 667, p50 5.1 s, tổng 150.9 h | |
 | 456 chờ test (Bash test-like) | n=9 348, p50 2.4 s, p90 46.5 s, tổng 64.4 h | |
@@ -59,7 +60,7 @@ Nguồn dữ liệu:
 
 ## 3. Ứng viên cuối và kết quả kiểm chứng (496, 497)
 
-- Ứng viên: 5.2.18, fingerprint `f14c0263…`.
+- Bản nền đã ship: 5.2.18, fingerprint `f14c0263…` (ứng viên 5.2.19 ghi trong CHANGELOG/STATUS khi ship).
 - `yarn release:verify` PASS (538.4 s); review độc lập APPROVED trên cùng fingerprint.
 - Đã ship đủ chuỗi: push → tag → GH Release Latest → npm publish → `verify-release --post-publish` PASS.
 - Consumer test 5.1.4→5.2.18 PASS. npm channel `latest`, integrity như ở đầu báo cáo.
@@ -70,6 +71,6 @@ Nguồn dữ liệu:
 |---|---|---|
 | V5-03 auto-decision đổi hành động trên route | Route escalation chỉ ở default/shadow. Chưa có dữ liệu thật nào cho thấy model đổi hành động. | Bật `routing.escalation.stage` applied cho repo thật, rồi chạy lại `v5-03-lifecycle-metrics.mjs` và so `actionChanging` |
 | 460 chọn thay đổi theo thời gian giao hàng đo được | Chưa có 2 cách triển khai thay thế được đo trên cùng workload | Cần một cặp biến thể A/B trên cùng task fixture |
-| 449 chi phí replay | Mission lâu đời mang 2.63 triệu edge `RELATES_TO` từ lỗi fan-out trước fix 95209109. Lỗi đã dừng phát sinh (≈5 edge/req sau fix). Từ 5.2.19 journal không còn bị đọc lại toàn bộ (13.5 s → 2.2 s), nhưng snapshot 187 MB vẫn bị parse ở mỗi lần capture/compact. | Một bước compaction edge cho mission cũ (migration riêng, có test và backup) hoặc bắt đầu mission mới |
+| 449 chi phí replay | Mission lâu đời mang 2.63 triệu edge `RELATES_TO` từ lỗi fan-out trước fix 95209109. Lỗi đã dừng phát sinh (≈5 edge/req sau fix). Từ 5.2.19 journal không còn bị đọc lại toàn bộ (14.1 s → 2.4 s, đo trong evidence m449; snapshot cũ chưa có anchor id đi full read một lần rồi được ghi lại), nhưng snapshot 187 MB vẫn bị parse ở mỗi lần capture/compact. | Một bước compaction edge cho mission cũ (migration riêng, có test và backup) hoặc bắt đầu mission mới |
 | V5-04 306-320 bằng chứng 8 luồng chạy thật | Host chưa quan sát được 8 subagent cùng chạy hữu ích trên một task | Chạy trên host cho phép ≥8 agent đồng thời |
 | UVE 500/800 | Selection gate còn đóng (2 miss win32-x64) | Owner dispatch `uve-shadow.yml` và có kết quả không miss |

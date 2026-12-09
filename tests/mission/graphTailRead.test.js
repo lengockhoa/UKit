@@ -54,6 +54,71 @@ describe('loadGraph tail read', () => {
     const snap = readSnapshot(c.projectRoot, c.missionId);
     const g = await loadGraph(c);
     expect(g.state.lastSeq).toBe(snap.lastSeq);
-    expect(texts(g)).toHaveLength(Object.keys(snap.reqs || {}).length || texts(g).length);
+    expect(snap.lastId).toEqual(expect.any(String));
+    expect(Object.keys(snap.reqs || {}).length).toBeGreaterThan(0);
+    expect(texts(g)).toHaveLength(Object.keys(snap.reqs).length);
+  });
+});
+
+// Oracle: a snapshot without lastId always takes the full-read path, so tail vs oracle must be deep-equal.
+const view = (g) => ({ lastSeq: g.state.lastSeq, reqs: g.state.reqs, tasks: g.state.tasks, acs: g.state.acs, edges: g.state.edges });
+async function expectTailEqualsFull(c) {
+  const tail = view(await loadGraph(c));
+  const snap = readSnapshot(c.projectRoot, c.missionId);
+  const { lastId, ...noId } = snap;
+  writeSnapshot(c.projectRoot, c.missionId, noId);
+  const full = view(await loadGraph(c));
+  writeSnapshot(c.projectRoot, c.missionId, snap);
+  expect(tail).toEqual(full);
+  return tail;
+}
+const mdir = (c) => missionDir(c.projectRoot, c.missionId);
+
+describe('loadGraph tail read edge cases (deep-equal with the full read)', () => {
+  it('rotated segments: the tail spans a segment boundary', async () => {
+    const c = await setup('sR');
+    await feed(c, 'Add a CSV export button to the reports page.');
+    await appendUnsnapshotted(c, 'Add pagination to the audit table.');
+    const live = path.join(mdir(c), 'events.jsonl');
+    const lines = fs.readFileSync(live, 'utf8').split('\n').filter(Boolean);
+    expect(lines.length).toBeGreaterThan(2);
+    const cut = lines.length - 1; // last event alone in the live segment, the rest rotated
+    fs.writeFileSync(path.join(mdir(c), 'events.0000.jsonl'), `${lines.slice(0, cut).join('\n')}\n`);
+    fs.writeFileSync(live, `${lines.slice(cut).join('\n')}\n`);
+    const g = await expectTailEqualsFull(c);
+    expect(JSON.stringify(g.reqs)).toMatch(/pagination/);
+  });
+
+  it('seq regression after a lost meta.json: same anchor seq, different id -> full read', async () => {
+    const c = await setup('sQ');
+    await feed(c, 'Add a CSV export button to the reports page.');
+    const snap = readSnapshot(c.projectRoot, c.missionId);
+    // meta lost/rewound: the next appended event reuses the snapshot seq with a different id
+    fs.writeFileSync(path.join(mdir(c), 'meta.json'), JSON.stringify({ seq: snap.lastSeq - 1, ring: [] }));
+    const g0 = await loadGraph(c);
+    g0.applyPrompt({ promptId: 'P-reg', text: 'Add pagination to the audit table.' });
+    const r = await appendEvents(c.projectRoot, c.missionId, g0.drainEvents());
+    expect(r.events[0].seq).toBe(snap.lastSeq);
+    expect(r.events[0].id).not.toBe(snap.lastId);
+    await expectTailEqualsFull(c);
+  });
+
+  it('duplicate id re-appended later is folded the same way as the full read', async () => {
+    const c = await setup('sD');
+    await feed(c, 'Add a CSV export button to the reports page.');
+    const live = path.join(mdir(c), 'events.jsonl');
+    const lines = fs.readFileSync(live, 'utf8').split('\n').filter(Boolean);
+    const last = JSON.parse(lines.at(-1));
+    fs.appendFileSync(live, `${JSON.stringify({ ...last, seq: last.seq + 1 })}\n`);
+    await expectTailEqualsFull(c);
+  });
+
+  it('snapshot ahead of the journal: no anchor match -> full read', async () => {
+    const c = await setup('sA');
+    await feed(c, 'Add a CSV export button to the reports page.');
+    const snap = readSnapshot(c.projectRoot, c.missionId);
+    writeSnapshot(c.projectRoot, c.missionId, { ...snap, lastSeq: snap.lastSeq + 5, lastId: 'not-in-journal' });
+    const g = await expectTailEqualsFull(c);
+    expect(g.lastSeq).toBe(snap.lastSeq + 5);
   });
 });

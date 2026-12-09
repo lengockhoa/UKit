@@ -10,6 +10,7 @@
 //   456 wait attribution: provider / tool-test / review / owner / permission / queue
 // Usage: node scripts/bench/v5-03-lifecycle-metrics.mjs --mission <dir> --decisions <tsv> --transcripts <dir> [--out f.json]
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -170,16 +171,36 @@ const m456 = {
 
 // ── 449 replay + stale invalidation (read-only fold of the real journal) ─────
 const { loadGraph } = await import(path.join(repo, 'template_project/.claude/ukit/runtime/mission/graph.mjs'));
+const { readEventsTail } = await import(path.join(repo, 'template_project/.claude/ukit/runtime/mission/store.mjs'));
 const projectRoot = path.resolve(missionDir, '../../../..');
 const missionId = path.basename(missionDir);
-const mem0 = process.memoryUsage().rss;
-const r0 = performance.now();
-const g = await loadGraph({ projectRoot, missionId });
-const replayMs = Math.round(performance.now() - r0);
+async function timedLoad(root) {
+  const mem0 = process.memoryUsage().rss;
+  const r0 = performance.now();
+  const g = await loadGraph({ projectRoot: root, missionId });
+  return { g, ms: Math.round(performance.now() - r0), rssDeltaMB: Math.round((process.memoryUsage().rss - mem0) / 1048576) };
+}
+// Tail path: a read-only shadow root whose event segments are symlinks to the real journal and whose graph.json
+// is the real snapshot stamped with the anchor id (what the next persistGraph writes). The real mission is untouched.
+const snapReal = JSON.parse(fs.readFileSync(path.join(missionDir, 'graph.json'), 'utf8'));
+const anchor = readEventsTail(projectRoot, missionId, snapReal.lastSeq);
+const shadow = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-v503-shadow-'));
+const shadowMission = path.join(shadow, '.ukit/storage/mission', missionId);
+fs.mkdirSync(shadowMission, { recursive: true });
+for (const f of fs.readdirSync(missionDir)) if (/^events(\.\d+)?\.jsonl$/.test(f)) fs.symlinkSync(path.join(missionDir, f), path.join(shadowMission, f));
+try { fs.copyFileSync(path.join(missionDir, 'bindings.json'), path.join(shadowMission, 'bindings.json')); } catch { /* none */ }
+fs.writeFileSync(path.join(shadowMission, 'graph.json'), JSON.stringify({ ...snapReal, lastId: snapReal.lastId ?? anchor.anchorId }));
+let tailRun; let fullRun;
+try {
+  tailRun = await timedLoad(shadow);
+  fullRun = await timedLoad(projectRoot);
+} finally { fs.rmSync(shadow, { recursive: true, force: true }); }
+const g = fullRun.g;
 const st = g.state || {};
 const m449 = {
-  definition: 'replay = loadGraph (snapshot + tail fold + reclassify) on the real mission, read-only; invalidation = task.update invalidated / ac.update stale events emitted over the mission lifetime.',
-  replayWallMs: replayMs, rssDeltaMB: Math.round((process.memoryUsage().rss - mem0) / 1048576),
+  definition: 'replay = loadGraph (snapshot + event fold + reclassify) on the real mission, read-only. tailPath = snapshot carries the anchor id -> only events after the snapshot seq are read; fullReadPath = snapshot without an anchor id (pre-5.2.19 snapshots) -> whole journal read. invalidation = task.update invalidated / ac.update stale events emitted over the mission lifetime.',
+  tailPath: { wallMs: tailRun.ms, rssDeltaMB: tailRun.rssDeltaMB, anchored: anchor.anchorSeq === snapReal.lastSeq, sameLastSeq: tailRun.g.state.lastSeq === fullRun.g.state.lastSeq, sameReqCount: Object.keys(tailRun.g.state.reqs || {}).length === Object.keys(st.reqs || {}).length },
+  fullReadPath: { wallMs: fullRun.ms, rssDeltaMB: fullRun.rssDeltaMB },
   reqs: Object.keys(st.reqs || {}).length, tasks: Object.keys(st.tasks || {}).length, edges: (st.edges || []).length,
   taskStatusEvents: taskStatus, acStatusEvents: acStatus,
 };

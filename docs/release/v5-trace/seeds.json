@@ -9904,9 +9904,9 @@
    "row": "V5-03",
    "from": 500,
    "to": 500,
-   "status": "open",
+   "status": "partial",
    "refs": [],
-   "gap": "no trace of a real long-task decision through live unic-decision to actual dispatch and verified effect (no live decision evidence in docs/release/evidence or tests)"
+   "gap": "Decision → escalatedLane → receipt is proven live and by test, but production dispatch (mission/hooks.mjs assignmentLane) never reads routeSummary.escalatedLane: the test and bench pass the lane to dispatchStart by hand. Needs production wiring + a test of that path."
   },
   {
    "row": "UVE",
@@ -10045,13 +10045,13 @@
    "row": "V5-03",
    "from": 500,
    "to": 500,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "commit:f76b72d4",
     "doc:docs/release/evidence/v5-03-live-decision-trace-2026-12-09.json",
     "test:tests/mission/v5DecisionToDispatch.test.js#a model lane-deepening answer escalates the route"
    ],
-   "gap": ""
+   "gap": "Decision → escalatedLane → receipt is proven live and by test, but production dispatch (mission/hooks.mjs assignmentLane) never reads routeSummary.escalatedLane: the test and bench pass the lane to dispatchStart by hand. Needs production wiring + a test of that path."
   },
   {
    "row": "V5-04",
