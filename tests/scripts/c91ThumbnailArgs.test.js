@@ -33,7 +33,9 @@ function runThumbnail(args) {
   return spawnSync(pySite.python, [TRACKED_SCRIPT, 'deck.pptx', ...args], {
     encoding: 'utf8',
     timeout: 30_000,
-    env: process.env,
+    // No bytecode: the script lives in the tracked template tree, and a __pycache__ written there
+    // mutates the release candidate fingerprint mid-verify.
+    env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
   });
 }
 
