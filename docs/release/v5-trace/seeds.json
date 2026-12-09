@@ -1286,21 +1286,24 @@
    "row": "UVE",
    "from": 349,
    "to": 349,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "doc:docs/release/uve.md"
+    "commit:85570df3",
+    "test:tests/index/uve/uveSafetyPolicy.test.js#a lockfile change (dependency integrity) forces every test required",
+    "test:tests/index/uve/uveSafetyPolicy.test.js#an auth source change without native proof is never skipped"
    ],
-   "gap": "no test proves security/auth changes are high-impact by default (only trigger/seed rules)"
+   "gap": ""
   },
   {
    "row": "UVE",
    "from": 350,
    "to": 350,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content, transitive import content"
+    "commit:85570df3",
+    "test:tests/index/uve/uveSafetyPolicy.test.js#a change to an exported module makes the integration test that consumes it (transitively) required"
    ],
-   "gap": "no explicit downstream-integration test for public API / storage schema changes"
+   "gap": ""
   },
   {
    "row": "UVE",
@@ -1351,9 +1354,13 @@
    "row": "UVE",
    "from": 355,
    "to": 355,
-   "status": "partial",
-   "refs": [],
-   "gap": "no rename-provenance test; content-hash keys give a renamed file a new key (history not carried)"
+   "status": "done",
+   "refs": [
+    "commit:85570df3",
+    "test:tests/index/uve/uveSafetyPolicy.test.js#a renamed test file (same content) is required, never falsely cached",
+    "test:tests/index/uve/uveSafetyPolicy.test.js#old-path evidence is not reused for a different file"
+   ],
+   "gap": ""
   },
   {
    "row": "UVE",
@@ -1391,9 +1398,11 @@
    "to": 359,
    "status": "partial",
    "refs": [
-    "doc:docs/release/uve.md"
+    "commit:85570df3",
+    "test:tests/index/uve/uveSafetyPolicy.test.js#a semantic-added test is labeled as ranker-added",
+    "test:tests/index/uve/uveSafetyPolicy.test.js#plan authority is never upgraded by the semantic lane"
    ],
-   "gap": "doc statement only; no test asserting labels"
+   "gap": "plan text does not print an explicit \"advisory\" label for ranker additions (needs uve.mjs; frozen for shadow evidence; it.todo)"
   },
   {
    "row": "UVE",
