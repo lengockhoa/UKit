@@ -56,7 +56,7 @@ describe('combined decide: optional per-label probabilities', () => {
     });
   }
 
-  it('end to end with the accept policy: confident -> applied; low -> low-confidence; none -> no-confidence', () => {
+  it('end to end with the accept policy: a stated (uncalibrated) distribution never crosses the hard threshold (spec §7/§11)', () => {
     const accept = (dist) => {
       const args = { [KIND.decisionKey]: 'fix', [NOUL.decisionKey]: true };
       if (dist) args[P] = dist;
@@ -66,8 +66,29 @@ describe('combined decide: optional per-label probabilities', () => {
         policy: { enabled: true, threshold: 0.8 },
       });
     };
-    expect(accept({ fix: 0.92, feature: 0.05, docs: 0.03 })).toMatchObject({ applied: true, value: 'fix' });
-    expect(accept({ fix: 0.6, feature: 0.3, docs: 0.1 })).toMatchObject({ applied: false, reason: 'low-confidence' });
+    const high = accept({ fix: 0.92, feature: 0.05, docs: 0.03 });
+    expect(high).toMatchObject({ applied: false, value: 'feature', reason: 'uncalibrated' });
+    // the stated probability stays on the receipt as shadow evidence for held-out calibration
+    expect(high.receipt).toMatchObject({ applied: false, appliedValue: 'feature', confidence: 0.92 });
+    expect(accept({ fix: 0.6, feature: 0.3, docs: 0.1 })).toMatchObject({ applied: false, reason: 'uncalibrated' });
     expect(accept(null)).toMatchObject({ applied: false, reason: 'no-confidence' });
+  });
+
+  it('a near-tied stated distribution is not an owner choice list: no equivalent-options from uncalibrated output', () => {
+    const args = { [KIND.decisionKey]: 'fix', [NOUL.decisionKey]: true, [P]: { fix: 0.5, feature: 0.47, docs: 0.03 } };
+    const o = decideAcceptance({
+      result: { ...parse(args), status: 'accepted' },
+      decisionKey: KIND.decisionKey, candidates: KIND.candidates, deterministicValue: 'feature',
+      policy: { enabled: true, threshold: 0.8, equivalenceMargin: 0.05 },
+    });
+    expect(o).toMatchObject({ applied: false, value: 'feature', reason: 'uncalibrated' });
+    expect(o.choice).toBeUndefined();
+    expect(o.receipt.choice).toBeUndefined();
+  });
+
+  it('calibration-eligible probabilities keep the existing threshold behaviour', () => {
+    const result = { status: 'accepted', answers: [{ decisionKey: KIND.decisionKey, value: 'fix', validationStatus: 'valid', calibration: 'eligible', probabilities: { fix: 0.9, feature: 0.1 }, confidence: null }] };
+    expect(decideAcceptance({ result, decisionKey: KIND.decisionKey, candidates: KIND.candidates, deterministicValue: 'feature', policy: { enabled: true, threshold: 0.8 } }))
+      .toMatchObject({ applied: true, value: 'fix' });
   });
 });

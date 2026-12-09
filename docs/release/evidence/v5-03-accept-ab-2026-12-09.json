@@ -57,7 +57,7 @@
     "eligible": 4
   },
   "anyApplied": true,
-  "scope": "one host, one gateway session, this prompt set; cache-only delivery needs the identical prompt again and excludes owner think time (lower bound); no-confidence = the gateway answer carried no confidence, so the accept policy (threshold 0.8) refused it",
+  "scope": "one host, one gateway session, this prompt set; cache-only delivery needs the identical prompt again and excludes owner think time (lower bound). Measured before the 5.2.22 `uncalibrated` gate: every applied row has appliedValue equal to previousValue, so this compares answer delivery time only, not a change of action. Under the shipped 5.2.22 policy these stated (uncalibrated) distributions are recorded but not applied.",
   "rows": [
     {
       "prompt": 0,

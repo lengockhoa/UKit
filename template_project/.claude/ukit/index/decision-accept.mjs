@@ -12,7 +12,7 @@ export const ACCEPT_DECISION_KEYS = Object.freeze(['route.intent-kind.v1']);
 export const ACCEPT_FALLBACK_REASONS = Object.freeze([
   'accept-disabled', 'unavailable', 'not-accepted', 'no-answer', 'invalid-answer',
   'off-candidate', 'no-confidence', 'low-confidence', 'guard-blocked', 'no-baseline',
-  'equivalent-options',
+  'equivalent-options', 'uncalibrated',
 ]);
 // Applied-outcome reasons (receipt.reason on applied:true): a clear recommendation carries null.
 export const ACCEPT_APPLIED_REASONS = Object.freeze(['saved-preference']);
@@ -103,6 +103,13 @@ export function decideAcceptance({ decisionKey, deterministicValue, candidates =
   if (!answer) return fallback('no-answer');
   if (answer.validationStatus !== 'valid' || typeof answer.value !== 'string') return fallback('invalid-answer');
   if (!candidates.includes(answer.value)) return fallback('off-candidate');
+  // UNIC_DECISION_SPEC §7/§11: output marked 'uncalibrated' (e.g. a model-stated distribution) MUST NOT
+  // cross a hard threshold, and its near-ties are not evidence of equivalent options. The stated
+  // probability is still recorded on the receipt (shadow evidence for held-out calibration).
+  if (answer.calibration === 'uncalibrated') {
+    const stated = answer.probabilities?.[answer.value];
+    return fallback('uncalibrated', Number.isFinite(stated) ? stated : null);
+  }
   if (ownerPreference ?? OWNER_PREFERENCE_KEYS.includes(decisionKey)) {
     const eq = detectEquivalence({ probabilities: answer.probabilities, candidates, margin: policy.equivalenceMargin });
     // V5-14: a valid saved owner preference among the tied options settles the tie without asking again

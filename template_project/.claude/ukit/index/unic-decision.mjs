@@ -147,11 +147,11 @@ export function encodeBatch({ model, statePacket, questions }) {
     };
   }
   const required = Object.keys(properties);
-  // V5-03 #460: the accept policy thresholds the selected label's probability (spec §9/§11), so a
-  // choice question that opts in (askProbabilities: true — the accept question) also gets an
-  // OPTIONAL per-label distribution field. Without it every answer carried no probability and the
-  // policy could only refuse (no-confidence). Optional: a model that omits it still answers;
-  // parseBatchResponse validates it and marks it 'uncalibrated'. Other batches are unchanged.
+  // V5-03 #460: a choice question that opts in (askProbabilities: true — the accept question) also
+  // gets an OPTIONAL per-label distribution field. Optional: a model that omits it still answers;
+  // parseBatchResponse validates it and marks it 'uncalibrated'. Spec §7/§11: an uncalibrated
+  // distribution never crosses the hard accept threshold — it is recorded on the receipt as shadow
+  // evidence for held-out calibration. Other batches are unchanged.
   for (const q of questions) {
     if (q.kind !== 'choice' || q.askProbabilities !== true) continue;
     properties[probabilityField(q.decisionKey)] = {
@@ -382,7 +382,7 @@ export function parseBatchResponse(response, questions) {
           probabilities,
           confidence: null,
           actProbability: null,
-          // model-stated distribution: usable by the accept threshold, never claimed calibrated
+          // model-stated distribution: recorded, never claimed calibrated; the accept policy refuses it at the hard threshold
           calibration: probabilities ? 'uncalibrated' : 'unknown',
           validationStatus: 'valid',
           fallbackCode: null,
