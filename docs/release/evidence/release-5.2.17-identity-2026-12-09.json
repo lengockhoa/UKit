@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "kind": "ukit-release-identity",
+ "version": "5.2.17",
+ "sourceCommit": "11217a71",
+ "tag": "v5.2.17",
+ "candidateFingerprint": "67e9d8ab761d76ad9e7f944ad659cb22416b3905ef74ad0be60a61df9daddbed",
+ "review": { "verdict": "APPROVED", "reviewer": "claude-opus-5-5 (different from executor)", "reviewedAt": "2026-12-09T06:54:15Z", "requiredFindings": 0, "candidate": "67e9d8ab761d76ad9e7f944ad659cb22416b3905ef74ad0be60a61df9daddbed" },
+ "releaseVerify": {
+  "result": "passed", "wallSeconds": 452.9, "phases": 15, "candidate": "67e9d8ab761d76ad9e7f944ad659cb22416b3905ef74ad0be60a61df9daddbed",
+  "candidateBeforeEqualsAfterEveryPhase": true,
+  "coreSuite": { "chunks": 37, "filesPassed": 1170, "filesSkipped": 2, "filesFailed": 0, "testsPassed": 17903, "testsSkipped": 9 },
+  "handoffIsolated": { "tests": 339, "pass": 339, "fail": 0 },
+  "consistency": { "files": 101, "testsPassed": 1287, "skipped": 4 },
+  "docContracts": { "testsPassed": 35 },
+  "artifactSmoke": { "testsPassed": 44 },
+  "testDesignAudit": "PASS",
+  "note": "release verification runs the full suite; UVE selection is not used by the release gate"
+ },
+ "nativeArtifacts": {
+  "targets": ["darwin-arm64", "darwin-x64", "linux-x64-gnu", "linux-arm64-gnu", "linux-x64-musl", "linux-arm64-musl", "win32-x64", "win32-arm64"],
+  "sha256sumsCheck": "8/8 OK (shasum -a 256 -c prebuilds/SHA256SUMS at 11217a71)",
+  "inPackedTarball": 8
+ },
+ "package": {
+  "localPack": { "shasum": "f4a364baa320c95ce0c1c760924f465fef88b13d", "integrity": "sha512-PaI3Q7tsH4jaokDZXBcfwd2Nw9WJP3Veo1ulsHIaatqE2vL3CBsl6dPhJQBWMjePHEUj5BdsuzBgdYZ5ITLzVA==", "entries": 909, "unpackedSize": 17954634 },
+  "registry": { "version": "5.2.17", "distTags": { "latest": "5.2.17", "next": "4.0.0" }, "shasum": "f4a364baa320c95ce0c1c760924f465fef88b13d", "integrity": "sha512-PaI3Q7tsH4jaokDZXBcfwd2Nw9WJP3Veo1ulsHIaatqE2vL3CBsl6dPhJQBWMjePHEUj5BdsuzBgdYZ5ITLzVA==", "fileCount": 909, "unpackedSize": 17954634 },
+  "localEqualsRegistry": true
+ },
+ "githubRelease": { "tag": "v5.2.17", "latest": true, "publishedAt": "2026-12-09T07:01:02Z" },
+ "postPublish": "node scripts/release/verify-release.mjs --post-publish: All release checks passed (package.json = npm registry = 5.2.17)",
+ "consumer": { "path": "fresh git repo, npx @ngockhoale/ukit@5.1.4 install --tools=all, then @5.2.17 update, then doctor", "install": 0, "update": 0, "doctor": 0, "doctorWarnings": ["verification-map recipes: 2 harness scripts absent from package.json (warning, consumer has no package.json)"] },
+ "limits": [
+  "single macOS darwin-arm64 host for release:verify and consumer test; win32/linux binaries verified by checksum and earlier CI runs, not re-executed for this release",
+  "UVE selection gate is closed (2 win32-x64 misses); UVE remains early feedback only",
+  "10-minute verification target not met (benchmark p50 14.3 min, p95 18.2 min)"
+ ]
+}
