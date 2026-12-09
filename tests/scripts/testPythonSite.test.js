@@ -75,6 +75,9 @@ describe('provisioned test Python venv', () => {
         encoding: 'utf8',
       }).stdout.trim();
       fs.symlinkSync(fs.realpathSync(exe), interp);
+      // Make it a real isolated venv: without pyvenv.cfg a base interpreter that has the packages in its own
+      // site-packages (e.g. Homebrew python with lxml/Pillow installed) would pass the probe.
+      fs.writeFileSync(path.join(fake, 'pyvenv.cfg'), `home = ${path.dirname(fs.realpathSync(exe))}\ninclude-system-site-packages = false\n`);
       expect(() => resolveTestPythonSite({ env: { ...process.env, UKIT_TEST_VENV: fake } })).toThrow(
         /failed the import probe.*yarn test:python:setup/s,
       );
