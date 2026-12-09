@@ -1,0 +1,184 @@
+{
+  "schema": "ukit.v5-03.lifecycle-metrics.v1",
+  "measuredAt": "2026-12-09T09:26:31.601Z",
+  "node": "v22.22.1",
+  "source": {
+    "missionSegments": 505,
+    "journalMB": 2016,
+    "events": 8207818,
+    "prompts": {
+      "user": 429,
+      "system": 1588
+    },
+    "releases": 12,
+    "mutationIntents": 23,
+    "mutationReceipts": 24,
+    "transcripts": 188
+  },
+  "eventKinds": {
+    "prompt": 2017,
+    "ws.add": 108,
+    "req.add": 11776,
+    "task.add": 11181,
+    "ac.add": 11180,
+    "edge.add": 2739918,
+    "req.update": 5428999,
+    "task.update": 123,
+    "plan.set": 1,
+    "release.record": 12,
+    "evidence.add": 119,
+    "decision.record": 12,
+    "planblocker.set": 4,
+    "next.set": 24,
+    "job.start": 562,
+    "job.end": 458,
+    "candidate.set": 10,
+    "mutation.intent": 23,
+    "mutation.receipt": 24,
+    "milestone.update": 3,
+    "plan.suspend": 3,
+    "planblocker.clear": 2,
+    "goal.activate": 2,
+    "dispatch": 241,
+    "dispatch.end": 238,
+    "goal.job": 337,
+    "goal.job.end": 223,
+    "dispatch.async": 194,
+    "playbook.injected": 16,
+    "goal.work": 8
+  },
+  "m444": {
+    "definition": "admitted = dispatch/job start event; verified result = its completed end event (mission journal). Comparable classes are reported separately, never pooled.",
+    "dispatchForeground": {
+      "n": 41,
+      "p50s": 75.7,
+      "p90s": 962.2,
+      "maxs": 3545.9,
+      "totalH": 4.89
+    },
+    "dispatchBackground": {
+      "n": 193,
+      "p50s": 248.2,
+      "p90s": 868.6,
+      "maxs": 8626.9,
+      "totalH": 22.41
+    },
+    "reviewDispatch": {
+      "n": 56,
+      "p50s": 228.2,
+      "p90s": 639.6,
+      "maxs": 2850.2,
+      "totalH": 4.9
+    },
+    "releaseVerifyJobs": {
+      "n": 13,
+      "p50s": 897.9,
+      "p90s": 1256.7,
+      "maxs": 2210.9,
+      "totalH": 3.12
+    },
+    "bashBackgroundJobs": {
+      "n": 222,
+      "p50s": 435.6,
+      "p90s": 898.2,
+      "maxs": 4077.6,
+      "totalH": 32.81
+    },
+    "dispatchByStatus": {
+      "completed": 234,
+      "killed": 3,
+      "open": 4
+    }
+  },
+  "m445": {
+    "definition": "model call = a decision-plane receipt whose stage is not deterministic; action-changing = an *-applied receipt whose answer came from the model (agree=model). Shadow rows never change action by construction.",
+    "rows": 2222,
+    "byDecision": {
+      "review-review-policy": 765,
+      "route-shadow": 1346,
+      "completion-gate-gate-release": 111
+    },
+    "modelAnswered": 509,
+    "modelCalls": 1457,
+    "actionChanging": 0,
+    "shadowAgree": 292,
+    "shadowDisagree": 217,
+    "unavailable": 24,
+    "deterministicOnly": 765,
+    "appliedRows": 0
+  },
+  "m446": {
+    "definition": "owner preference question = AskUserQuestion tool call; permission request = host permission denial surfaced as a tool error; hook block = UKit/host hook refusal (no owner interaction).",
+    "ownerPreferenceQuestions": 26,
+    "answered": 25,
+    "permissionDenials": 8,
+    "ownerRejectedToolCalls": 13,
+    "hookBlocks": 329,
+    "permissionPromptsApproved": "UNKNOWN (host does not journal approved prompts)"
+  },
+  "m449": {
+    "definition": "replay = loadGraph (snapshot + tail fold + reclassify) on the real mission, read-only; invalidation = task.update invalidated / ac.update stale events emitted over the mission lifetime.",
+    "replayWallMs": 13457,
+    "rssDeltaMB": 4460,
+    "reqs": 11741,
+    "tasks": 11141,
+    "edges": 2630439,
+    "taskStatusEvents": {
+      "cancelled": 123
+    },
+    "acStatusEvents": {}
+  },
+  "m456": {
+    "definition": "provider = tool_result/hook return → next assistant message (model latency incl. queue at the provider); tool-test/other = tool_use → tool_result for Bash test-like vs other commands; review/agent = Agent tool calls; owner = AskUserQuestion; permission waits are folded into tool time (host does not separate them) → UNKNOWN; queue = background job start→end from the mission journal.",
+    "provider": {
+      "n": 56667,
+      "p50s": 5.1,
+      "p90s": 15.8,
+      "maxs": 877.8,
+      "totalH": 150.86
+    },
+    "toolTest": {
+      "n": 9348,
+      "p50s": 2.4,
+      "p90s": 46.5,
+      "maxs": 4683.5,
+      "totalH": 64.41
+    },
+    "toolOther": {
+      "n": 47063,
+      "p50s": 0.5,
+      "p90s": 1.8,
+      "maxs": 4682.2,
+      "totalH": 100.76
+    },
+    "reviewAgent": {
+      "n": 651,
+      "p50s": 0.2,
+      "p90s": 0.6,
+      "maxs": 57.5,
+      "totalH": 0.09
+    },
+    "otherAgent": {
+      "n": 1696,
+      "p50s": 0.3,
+      "p90s": 0.6,
+      "maxs": 27.9,
+      "totalH": 0.35
+    },
+    "owner": {
+      "n": 25,
+      "p50s": 296.2,
+      "p90s": 19775.4,
+      "maxs": 361153.9,
+      "totalH": 124.64
+    },
+    "permission": "UNKNOWN",
+    "queueBackgroundJobs": {
+      "n": 456,
+      "p50s": 364,
+      "p90s": 929.7,
+      "maxs": 8626.5,
+      "totalH": 61.79
+    }
+  }
+}

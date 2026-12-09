@@ -31,7 +31,7 @@
 //   drainEvents() -> pending events (used by persistGraph)
 import { classifyKind, classifyPrompt, isRestrictionReq } from './classify.mjs';
 import {
-  appendEvents, appendJsonlSync, missionDir, readEvents, readSnapshot, writeSnapshot,
+  appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readSnapshot, writeSnapshot,
 } from './store.mjs';
 import { bindFiles, candidateOf } from './evidence.mjs';
 import crypto from 'node:crypto';
@@ -428,6 +428,20 @@ export function createGraph(snap) {
   return g;
 }
 
+// Tail-only read after the snapshot seq: a long mission journal is GBs, and a full readEvents
+// on every prompt capture/compact/TodoWrite cost ~10 s to return a handful of events. The tail is
+// trusted only when it anchors at the snapshot seq and is gap-free; otherwise full read (same result).
+function readEventsSince(projectRoot, missionId, sinceSeq) {
+  if (sinceSeq > 0) {
+    try {
+      const tail = readEventsTail(projectRoot, missionId, sinceSeq);
+      if (tail && tail.anchorSeq === sinceSeq && Array.isArray(tail.events)
+        && tail.events.every((e, i) => e.seq === sinceSeq + i + 1)) return tail.events;
+    } catch { /* fall through to the full read */ }
+  }
+  return readEvents(projectRoot, missionId, sinceSeq);
+}
+
 export async function loadGraph({ projectRoot, missionId } = {}) {
   try {
     const snap = readSnapshot(projectRoot, missionId);
@@ -437,7 +451,7 @@ export async function loadGraph({ projectRoot, missionId } = {}) {
       const b = JSON.parse(fs.readFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), 'utf8'));
       for (const [iid, v] of Object.entries(b)) g.apply('bind', { iid, taskId: v.taskId, reqIds: v.reqIds });
     } catch { /* no bindings yet */ }
-    const events = readEvents(projectRoot, missionId, g.state.lastSeq);
+    const events = readEventsSince(projectRoot, missionId, g.state.lastSeq);
     for (const e of events) if (e.kind !== 'prompt' && e.data) { g.apply(e.kind, e.data); g.state.lastSeq = Math.max(g.state.lastSeq, e.seq); }
     for (const e of events) g.state.lastSeq = Math.max(g.state.lastSeq, e.seq);
     g.reclassifyLive();
