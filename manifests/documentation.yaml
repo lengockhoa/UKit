@@ -1647,6 +1647,18 @@ entries:
     archive_policy: never
     notes: UKit v5 measured speed vs 4.0.1 (end-to-end lifecycle, parallel agents, hooks, recorder) for V5-12; maintainer-only, not shipped to user projects
 
+  - id: docs-release-v5-final-report-vi
+    path: docs/release/v5-final-report-vi.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-final-report-vi.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 V5-03 Vietnamese final report (implemented paths, measured lifecycle metrics, final candidate, blockers 494-498); maintainer-only, not shipped to user projects
+
   - id: docs-release-3-4-79-queue-lifecycle-migration
     path: docs/release/3.4.79-QUEUE-LIFECYCLE-MIGRATION.md
     class: canonical
