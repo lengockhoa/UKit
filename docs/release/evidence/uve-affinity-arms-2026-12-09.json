@@ -1,0 +1,175 @@
+{
+  "generatedAt": "2026-12-09T06:44:46.717Z",
+  "host": {
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memGB": 24,
+    "platform": "darwin/arm64",
+    "node": "v22.22.1"
+  },
+  "params": {
+    "casesPerProject": 2000,
+    "reps": 3,
+    "interleaved": true,
+    "workload": "scripts/bench/uve-scale.mjs synthetic project (shared JSON fixtures)"
+  },
+  "arms": {
+    "plain-vitest": {
+      "medianMs": 2699,
+      "minMs": 2646,
+      "maxMs": 2714,
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    "file-isolation": {
+      "medianMs": 14990,
+      "minMs": 14986,
+      "maxMs": 15316,
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    "fixture-affinity": {
+      "medianMs": 15056,
+      "minMs": 14982,
+      "maxMs": 15096,
+      "verdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    }
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "arm": "plain-vitest",
+      "wallMs": 2699,
+      "exit": 0,
+      "signal": null,
+      "verdict": "PASS",
+      "counts": null
+    },
+    {
+      "rep": 0,
+      "arm": "file-isolation",
+      "wallMs": 15316,
+      "exit": 0,
+      "signal": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 2000,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    {
+      "rep": 0,
+      "arm": "fixture-affinity",
+      "wallMs": 15056,
+      "exit": 0,
+      "signal": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 2000,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    {
+      "rep": 1,
+      "arm": "fixture-affinity",
+      "wallMs": 14982,
+      "exit": 0,
+      "signal": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 2000,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    {
+      "rep": 1,
+      "arm": "file-isolation",
+      "wallMs": 14990,
+      "exit": 0,
+      "signal": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 2000,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    {
+      "rep": 1,
+      "arm": "plain-vitest",
+      "wallMs": 2646,
+      "exit": 0,
+      "signal": null,
+      "verdict": "PASS",
+      "counts": null
+    },
+    {
+      "rep": 2,
+      "arm": "plain-vitest",
+      "wallMs": 2714,
+      "exit": 0,
+      "signal": null,
+      "verdict": "PASS",
+      "counts": null
+    },
+    {
+      "rep": 2,
+      "arm": "file-isolation",
+      "wallMs": 14986,
+      "exit": 0,
+      "signal": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 2000,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    {
+      "rep": 2,
+      "arm": "fixture-affinity",
+      "wallMs": 15096,
+      "exit": 0,
+      "signal": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 2000,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    }
+  ],
+  "limits": "single host, synthetic project, wall-clock only; arms run sequentially so OS cache state differs slightly between arms.",
+  "finding": "On this synthetic 2000-case project (shared JSON fixtures) plain vitest (one process, its own worker pool) is ~5.6x faster than test-batches fresh-process batching; fixture affinity is within noise of file isolation (15056 vs 14990 ms median). Batching buys isolation and accounting, not speed, on small fast suites; affinity shows no measurable gain here."
+}
