@@ -73985,6 +73985,966 @@
     "test:tests/mission/a02a03RestoreChildren.test.js#restore lists every active child, flags pre-steering workers stale, shows the changed acceptance, and is idempotent"
    ],
    "gap": "A02/A03 restore scenario with several active children run through the hook and Codex CLI paths (controlled): every child listed, pre-steering workers flagged stale, changed acceptance shown, repeat restore deduped; no real jobs, late prior-revision results or compaction reset"
+  },
+  {
+   "row": "V5-03",
+   "from": 341,
+   "to": 341,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 342,
+   "to": 342,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 343,
+   "to": 343,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 344,
+   "to": 344,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 345,
+   "to": 345,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 346,
+   "to": 346,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 347,
+   "to": 347,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 348,
+   "to": 348,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 349,
+   "to": 349,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 350,
+   "to": 350,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 351,
+   "to": 351,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 352,
+   "to": 352,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 353,
+   "to": 353,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 354,
+   "to": 354,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 355,
+   "to": 355,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 356,
+   "to": 356,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 357,
+   "to": 357,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 358,
+   "to": 358,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 359,
+   "to": 359,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 360,
+   "to": 360,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 361,
+   "to": 361,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 362,
+   "to": 362,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 363,
+   "to": 363,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 364,
+   "to": 364,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 365,
+   "to": 365,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 366,
+   "to": 366,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 367,
+   "to": 367,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 368,
+   "to": 368,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 369,
+   "to": 369,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 370,
+   "to": 370,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 371,
+   "to": 371,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 372,
+   "to": 372,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 373,
+   "to": 373,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 374,
+   "to": 374,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 375,
+   "to": 375,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 376,
+   "to": 376,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 377,
+   "to": 377,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 378,
+   "to": 378,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 379,
+   "to": 379,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 380,
+   "to": 380,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 381,
+   "to": 381,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 382,
+   "to": 382,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 383,
+   "to": 383,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 384,
+   "to": 384,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 385,
+   "to": 385,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 386,
+   "to": 386,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 387,
+   "to": 387,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 388,
+   "to": 388,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 389,
+   "to": 389,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 390,
+   "to": 390,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 391,
+   "to": 391,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 392,
+   "to": 392,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 393,
+   "to": 393,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 394,
+   "to": 394,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 395,
+   "to": 395,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 396,
+   "to": 396,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 397,
+   "to": 397,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 398,
+   "to": 398,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 399,
+   "to": 399,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 400,
+   "to": 400,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 401,
+   "to": 401,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 402,
+   "to": 402,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 403,
+   "to": 403,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 404,
+   "to": 404,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 405,
+   "to": 405,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 406,
+   "to": 406,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 407,
+   "to": 407,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 408,
+   "to": 408,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 409,
+   "to": 409,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 410,
+   "to": 410,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 411,
+   "to": 411,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 412,
+   "to": 412,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 413,
+   "to": 413,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 414,
+   "to": 414,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 415,
+   "to": 415,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 416,
+   "to": 416,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 417,
+   "to": 417,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 418,
+   "to": 418,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 419,
+   "to": 419,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
+  },
+  {
+   "row": "V5-03",
+   "from": 420,
+   "to": 420,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
+    "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
+    "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+   ],
+   "gap": "A08 journey tested on an installed project (Claude router hook injects playbook, reply-check accepts/rejects; Codex CLI reply-check); held-out overlap guard added (H050 = D061 recorded); no fresh owner-labeled held-out set, so no uncontaminated playbook figure"
   }
  ]
 }
