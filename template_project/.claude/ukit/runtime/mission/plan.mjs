@@ -3,7 +3,8 @@
 //   them into the plan state. Every human-readable view (restore PLAN section, `ukit mission plan`) is derived from it.
 //   A plan exists only when someone calls setPlan — small/read-only tasks never pay for it. Milestone ids/titles are DATA.
 //
-//   setPlan({projectRoot, missionId, objective, scope?, revision?, milestones:[{id,title,acceptance?,status?}], maxJobAttempts?})
+//   setPlan({projectRoot, missionId, objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}], maxJobAttempts?})
+//        after: optional milestone ids this milestone depends on (used only to offer a ready branch during a running job)
 //   updateMilestone({..., id, status, note?, evidenceRefs?})       status: pending|in_progress|partial|done|unknown|blocked
 //   setCandidate({..., id, version?, ref?})                          changing it marks candidate-bound evidence/jobs stale
 //   addEvidence({..., kind, ref, ok=true, summary?, candidate?})     candidate defaults to the current candidate ('' = unbound)
@@ -28,7 +29,8 @@
 //   readPlan(projectRoot, missionId, {now?}) -> state | null
 //   nextStep(state) -> {kind:'stopped'|'blocked'|'await-job'|'recover-job'|'action'|'milestone'|'complete', ...}
 //        await-job carries ready:{milestone, action} when every running job gates a named milestone (blocks = id) and
-//        another open milestone is independent of them.
+//        another open milestone provably does not depend on them: its declared `after` ids are all done, or (no `after`)
+//        it comes before every waiting milestone in plan order. Independence is never guessed from "no job names it".
 //   publishDecision(state, {version, registryVersion?, requiredEvidence?}) ->
 //        {decision:'already-published'|'published-unverified'|'stopped'|'eligible'|'not-eligible', missing[]}
 //        Evidence kinds come from the plan's releaseGates (default release-verify + review). The review evidence must be
@@ -68,6 +70,7 @@ export async function setPlan({ projectRoot, missionId, objective, scope = '', r
   const ms = milestones.filter((m) => m && m.id).slice(0, 40).map((m) => ({
     id: clean(m.id, 40), title: clean(m.title || m.id, 160), acceptance: clean(m.acceptance || '', 400),
     status: MILESTONE_STATUS.has(m.status) ? m.status : 'pending', note: clean(m.note || '', 300),
+    ...(Array.isArray(m.after) && m.after.length ? { after: m.after.slice(0, 20).map((x) => clean(x, 40)).filter(Boolean) } : {}),
   }));
   return emit(projectRoot, missionId, 'plan.set', {
     v: PLAN_VERSION, objective: clean(objective, 600), scope: clean(scope, 600),
@@ -379,11 +382,18 @@ export function nextStep(st) {
   if (running.length) {
     const out = { kind: 'await-job', jobs: running.map((j) => ({ jobId: j.jobId, kind: j.kind, hostId: j.hostId || '', blocks: j.blocks || '', deadlineAt: j.deadlineAt })) };
     // V5-03 independent branch: when every running job names the milestone it gates (blocks === milestone id), an open
-    // milestone that no job gates may proceed while they run. A job without a milestone gate blocks everything.
+    // milestone that provably does not depend on a waiting one may proceed while they run. Proof is either declared
+    // dependencies (`after`, all done) or plan order (it precedes every waiting milestone). A job without a milestone
+    // gate blocks everything.
     const ids = new Set(st.milestones.map((x) => x.id));
     if (running.every((j) => ids.has(j.blocks))) {
       const waiting = new Set(running.map((j) => j.blocks));
-      const free = st.milestones.filter((x) => !parked.has(x.id) && !waiting.has(x.id) && !['done', 'blocked'].includes(x.status));
+      const status = new Map(st.milestones.map((x) => [x.id, x.status]));
+      const firstWaiting = Math.min(...st.milestones.map((x, i) => (waiting.has(x.id) ? i : Infinity)));
+      const independent = (x, i) => (Array.isArray(x.after) && x.after.length
+        ? x.after.every((d) => status.get(d) === 'done')
+        : i < firstWaiting);
+      const free = st.milestones.filter((x, i) => !parked.has(x.id) && !waiting.has(x.id) && !['done', 'blocked'].includes(x.status) && independent(x, i));
       const r = free.find((x) => x.status === 'in_progress') || free[0];
       if (r) out.ready = { milestone: r.id, action: `${r.status === 'in_progress' ? 'Continue' : 'Start'} ${r.id}: ${r.title}` };
     }

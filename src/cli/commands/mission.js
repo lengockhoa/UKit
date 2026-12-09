@@ -71,7 +71,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe }) 
   }
   if (sub === 'set') {
     const file = args[0];
-    if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?}]}'); return; }
+    if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}]}'); return; }
     let body;
     try { body = JSON.parse(await fsp.readFile(path.resolve(projectRoot, file), 'utf8')); } catch (e) { fail(`plan set: cannot read ${file} (${String(e?.message || e).slice(0, 80)})`); return; }
     done(await plan.setPlan({ ...ctx, ...body }), 'set');
