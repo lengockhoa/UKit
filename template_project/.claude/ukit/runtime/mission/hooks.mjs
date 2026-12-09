@@ -23,6 +23,7 @@ import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
+import { resolveWorkerRoute } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
@@ -395,12 +396,22 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
         const t = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id] || activeTaskOf(gr);
         if (t) bound = { taskId: t.id, taskRevision: taskRevision(t) };
       } catch { /* dispatch is recorded without a task binding */ }
-      const l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures));
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, ...bound });
+      let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures));
+      // V5-05 runtime fallback: worker route only (the Director is never rerouted); provenance goes on the dispatch event.
+      const wr = resolveWorkerRoute({ config: cfg, tier: l?.tier });
+      let routeFallback = null; let routeBlocked = null;
+      if (wr.blocked) routeBlocked = { preferred: wr.preferred, reason: wr.reason };
+      else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, ...bound });
       started.push(ids[i]);
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.' };
+        return res;
+      }
+      if (res?.routeBlocked) {
+        for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `No eligible worker route: ${routeBlocked.preferred} tier is ${routeBlocked.reason} and every substitute tier is unavailable or prohibited. Do not retry; run it inline or wait for capacity.` };
         return res;
       }
       if (res?.overCap) {

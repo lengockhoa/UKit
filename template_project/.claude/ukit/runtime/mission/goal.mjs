@@ -157,7 +157,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
@@ -184,7 +184,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const known = view.dispatches;
       const replay = known.some((x) => x.toolUseId === tid);
       const running = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS).length;
-      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}) };
+      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40) } } : {}) };
       batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
       const endEv = (why) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why } });
@@ -192,6 +192,10 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
         // V5-09: a standing owner STOP refuses every new start; record it closed so it never holds a slot.
         out.ownerStop = true;
         batch.push(endEv('owner-stop'));
+      } else if (routeBlocked && !replay) {
+        // V5-05: no eligible worker route; the dispatch is recorded with its reason and closed at once (no silent pick).
+        out.routeBlocked = true;
+        batch.push(endEv('route-blocked'));
       } else if (Number.isFinite(cap) && !replay && running >= cap) {
         // The call is denied and never runs: record it, but close it at once so it holds no slot.
         Object.assign(out, { overCap: true, running, cap });
@@ -204,6 +208,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     if (!r.ok || !out) return { ok: false, reason: r.reason || 'lock' };
     // startJob only sees STOP through an existing plan; check the journal directly so a plan-less mission also refuses.
     if (out.ownerStop) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
+    else if (out.routeBlocked) { out.jobStarted = false; out.jobReason = 'route-blocked'; }
     else if (out.overCap) { out.jobStarted = false; out.jobReason = 'over-cap'; }
     else if (background) {
       const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(description, 80), owner: out.goalId });
