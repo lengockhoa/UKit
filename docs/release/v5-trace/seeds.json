@@ -123148,6 +123148,789 @@
     "test:tests/mission/a31ApprovalDelay.test.js#permission Notification -> PostToolUse totals approval delay"
    ],
    "gap": "quota and Claude approval waits auto-recorded; Codex approval manual (no hook); no live A31 measured run"
+  },
+  {
+   "row": "V5-01",
+   "from": 461,
+   "to": 461,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 462,
+   "to": 462,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 469,
+   "to": 469,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 470,
+   "to": 470,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 471,
+   "to": 471,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-01",
+   "from": 477,
+   "to": 477,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/a33GlobalUpdate.test.js#global install in the prefix now equals the candidate package.json version"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); clean registry consumer install/update/doctor is run per release (5.1.4 -> candidate) but the run output is not stored as an evidence file; Windows registry consumer not shown"
+  },
+  {
+   "row": "V5-01",
+   "from": 478,
+   "to": 478,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/a33GlobalUpdate.test.js#global install in the prefix now equals the candidate package.json version"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); clean registry consumer install/update/doctor is run per release (5.1.4 -> candidate) but the run output is not stored as an evidence file; Windows registry consumer not shown"
+  },
+  {
+   "row": "V5-01",
+   "from": 479,
+   "to": 479,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/a33GlobalUpdate.test.js#global install in the prefix now equals the candidate package.json version"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); clean registry consumer install/update/doctor is run per release (5.1.4 -> candidate) but the run output is not stored as an evidence file; Windows registry consumer not shown"
+  },
+  {
+   "row": "V5-01",
+   "from": 480,
+   "to": 480,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066",
+    "test:tests/integration/a33GlobalUpdate.test.js#global install in the prefix now equals the candidate package.json version"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); clean registry consumer install/update/doctor is run per release (5.1.4 -> candidate) but the run output is not stored as an evidence file; Windows registry consumer not shown"
+  },
+  {
+   "row": "V5-01",
+   "from": 481,
+   "to": 481,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 482,
+   "to": 482,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 483,
+   "to": 483,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 484,
+   "to": 484,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 485,
+   "to": 485,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 486,
+   "to": 486,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 487,
+   "to": 487,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 488,
+   "to": 488,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 489,
+   "to": 489,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 490,
+   "to": 490,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 491,
+   "to": 491,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 492,
+   "to": 492,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 493,
+   "to": 493,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 494,
+   "to": 494,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 495,
+   "to": 495,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 496,
+   "to": 496,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 497,
+   "to": 497,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 498,
+   "to": 498,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 499,
+   "to": 499,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-01",
+   "from": 500,
+   "to": 500,
+   "status": "partial",
+   "refs": [
+    "commit:b5058066"
+   ],
+   "gap": "integ511 shipped in v5.2.27 (b5058066); remaining items are the final V5-01 owner reconciliation/report and live host runs (sol-review on a live host, live restore), not yet produced"
+  },
+  {
+   "row": "V5-02",
+   "from": 461,
+   "to": 461,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 462,
+   "to": 462,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 469,
+   "to": 469,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 470,
+   "to": 470,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 471,
+   "to": 471,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 465,
+   "to": 465,
+   "status": "partial",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/integration/a33GlobalUpdate.test.js#global install in the prefix now equals the candidate package.json version"
+   ],
+   "gap": "isolated installed candidate and clean consumer install/update are run per release (5.1.4 -> candidate) but run output is not stored as an evidence file; no live installed Goal workflow in a host session"
+  },
+  {
+   "row": "V5-02",
+   "from": 477,
+   "to": 477,
+   "status": "partial",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/integration/a33GlobalUpdate.test.js#global install in the prefix now equals the candidate package.json version"
+   ],
+   "gap": "isolated installed candidate and clean consumer install/update are run per release (5.1.4 -> candidate) but run output is not stored as an evidence file; no live installed Goal workflow in a host session"
+  },
+  {
+   "row": "V5-02",
+   "from": 478,
+   "to": 478,
+   "status": "partial",
+   "refs": [
+    "commit:c360f227",
+    "test:tests/integration/a33GlobalUpdate.test.js#global install in the prefix now equals the candidate package.json version"
+   ],
+   "gap": "isolated installed candidate and clean consumer install/update are run per release (5.1.4 -> candidate) but run output is not stored as an evidence file; no live installed Goal workflow in a host session"
+  },
+  {
+   "row": "V5-02",
+   "from": 421,
+   "to": 421,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/masterR2Intake.test.js#mandatory appendix requirement keeps literals verbatim, has a task, a span and a sha-verified side file",
+    "test:tests/mission/masterIntake.test.js#spans index the full stored text of a long master (tail requirement)"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 423,
+   "to": 423,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a02a03RestoreChildren.test.js#restore lists every active child, flags pre-steering workers stale, shows the changed acceptance",
+    "test:tests/mission/a02a03RestoreJourney.test.js#only the affected task is revised; its running child is STALE"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 427,
+   "to": 427,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP, resumes explicitly",
+    "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 432,
+   "to": 432,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a33Predecessor.test.js#reads every predecessor event and session binding",
+    "test:tests/mission/scheduleEvidence.test.js#an older journal without caps still reads UNKNOWN"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 433,
+   "to": 433,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/missionDispatch.test.js#first dispatch activates one goal; the second joins it; end frees the slot",
+    "test:tests/mission/goal.test.js#foreground PostToolUse ends the dispatch on the same goal"
+   ]
+  },
+  {
+   "row": "V5-04",
+   "from": 397,
+   "to": 397,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchSlotRace.test.js#same task keeps goalId across tier escalation and role change",
+    "test:tests/mission/dispatchSlotRace.test.js#concurrent escalation starts share one goalId"
+   ]
+  },
+  {
+   "row": "V5-04",
+   "from": 405,
+   "to": 405,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchSlotRace.test.js#racing from empty at cap 2 admits exactly 2",
+    "test:tests/mission/dispatchSlotRace.test.js#a loser holds no slot: after one ends, a retry is admitted"
+   ]
+  },
+  {
+   "row": "V5-04",
+   "from": 411,
+   "to": 411,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchSlotRace.test.js#two sessions (tasks) of one repo mission do not share slots",
+    "test:tests/mission/dispatchSlotRace.test.js#concurrent racing in two sessions admits cap in each"
+   ]
+  },
+  {
+   "row": "V5-03",
+   "from": 423,
+   "to": 423,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/acceptOwnerLifecycle.test.js#routine explicit owner instruction (decision plane off) routes end to end with zero model calls"
+   ]
+  },
+  {
+   "row": "V5-03",
+   "from": 427,
+   "to": 427,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/acceptOwnerLifecycle.test.js#accept path: pending recommendation for an earlier prompt is invalidated by an owner steering prompt",
+    "test:tests/decision/acceptOwnerLifecycle.test.js#full route derivation after steering: stale cached answer for the old prompt is not applied"
+   ]
+  },
+  {
+   "row": "V5-03",
+   "from": 431,
+   "to": 431,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/acceptStopAndGateway.test.js#is applied to the route as data but cannot start any tool, shell, edit or subagent"
+   ]
+  },
+  {
+   "row": "UVE",
+   "from": 742,
+   "to": 742,
+   "status": "done",
+   "refs": [
+    "test:tests/release/migrationPreservation.test.js#user test file and custom vitest.config are byte-identical"
+   ]
+  },
+  {
+   "row": "UVE",
+   "from": 743,
+   "to": 743,
+   "status": "done",
+   "refs": [
+    "test:tests/release/migrationPreservation.test.js#user test file and custom vitest.config are byte-identical",
+    "test:tests/release/migrationPreservation.test.js#package.json is byte-identical incl. release check script"
+   ]
+  },
+  {
+   "row": "UVE",
+   "from": 751,
+   "to": 751,
+   "status": "done",
+   "refs": [
+    "test:tests/release/migrationPreservation.test.js#package.json is byte-identical incl. release check script",
+    "test:tests/release/migrationPreservation.test.js#user-created scripts/ files are byte-identical"
+   ]
+  },
+  {
+   "row": "UVE",
+   "from": 753,
+   "to": 753,
+   "status": "done",
+   "refs": [
+    "test:tests/release/migrationPreservation.test.js#user-created scripts/ files are byte-identical"
+   ]
+  },
+  {
+   "row": "UVE",
+   "from": 754,
+   "to": 754,
+   "status": "done",
+   "refs": [
+    "test:tests/release/migrationPreservation.test.js#owner policy PROJECT_IMPORTANT.md (STOP/security) is byte-identical"
+   ]
+  },
+  {
+   "row": "UVE",
+   "from": 752,
+   "to": 752,
+   "status": "partial",
+   "refs": [
+    "test:tests/release/migrationPreservation.test.js#package.json is byte-identical incl. release check script"
+   ],
+   "gap": "user release check script is preserved byte-for-byte across ukit update; parity-before-replacement of a UKit-provided substitute is not asserted"
+  },
+  {
+   "row": "UVE",
+   "from": 755,
+   "to": 755,
+   "status": "partial",
+   "refs": [
+    "test:tests/release/migrationPreservation.test.js#owner docs/MEMORY.md decision is preserved",
+    "test:tests/release/nativeImpactActivation.test.js#upgraded project (older install without native binary, then update) reports the same"
+   ],
+   "gap": "owner memory/decisions and native activation survive update; compatibility with the natural-language workflow is not separately tested"
   }
  ]
 }
