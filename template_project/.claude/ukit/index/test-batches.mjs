@@ -756,6 +756,12 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   // pytest: 1 = test failures, 5 = nothing collected; 2/3/4 = interrupted/internal/usage error → incomplete.
   const crashed = Boolean(proc.error || proc.timedOut || proc.signal || !parsed.ok
     || proc.code == null || (proc.code > 1 && proc.code !== 5));
+  // A runner that exits non-zero with every reported test passing (e.g. vitest unhandled error, jest teardown or coverage
+  // threshold) is a failed run, never a pass: attach the exit to every batch file so the verdict and receipt both fail.
+  if (!crashed && proc.code !== 0 && proc.code !== 5 && !(parsed.fileErrors ?? []).length
+    && !(parsed.results ?? []).some((r) => r.outcome === 'failed' || r.outcome === 'error')) {
+    parsed.fileErrors = batch.files.map((file) => ({ file, message: `runner exited ${proc.code} with no failing test (unhandled error, teardown or threshold failure)` }));
+  }
   const result = {
     index: batch.index, files: batch.files, cases: batch.cases, ...(batch.split ? { split: batch.split } : {}), durationMs, exitCode: proc.code, signal: proc.signal,
     timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, error: crashed ? (proc.error ?? (proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : parsed.error ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
@@ -1382,6 +1388,14 @@ export function freezeFullRunKeys(ctx, framework, root) {
   } catch { return null; }
 }
 
+// True when the git changed-file set after the run equals the planned one (generated paths ignored, as in planning).
+export function changedSetStable(root, args, plan) {
+  const now = uve.gitChangedFiles(root, { since: args.since });
+  if (!now.ok || now.head !== plan.head) return false;
+  const norm = (xs) => [...new Set((xs ?? []).map(toPosix))].filter((f) => !uve.isGeneratedPath(f)).sort().join('\n');
+  return norm(now.files) === norm(plan.changed);
+}
+
 // `plan|run --changed`: UVE selection on top of the same discovery/batching/runner as the full modes.
 export async function uveChanged(ctx, args, framework, root) {
   const adapter = ADAPTERS[framework];
@@ -1412,9 +1426,12 @@ export async function uveChanged(ctx, args, framework, root) {
   const rec = uve.reconcileReceipt(selection.execute, summary);
   for (const f of selection.execute) plan.files[f] = { ...plan.files[f], status: 'executed' };
   plan.counts = uve.assertInvariant(universe, plan.files);
-  out.uveEvidence = uve.recordEvidence(root, plan, summary, rec.passed.filter((f) => evidenceOk(summary.fileResults[f])), { runner });
+  // Never record pass evidence from an UNSAFE run (guarded path changed), same rule as the full run.
+  if (rec.verdict !== 'UNSAFE') out.uveEvidence = uve.recordEvidence(root, plan, summary, rec.passed.filter((f) => evidenceOk(summary.fileResults[f])), { runner });
   // Warm the native checkpoint ("last verified state") only after a clean PASS on a tree that did not move during the run.
-  if (rec.verdict === 'PASS' && !out.uveEvidence.invalidated?.length && uve.planStillCurrent(root, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
+  // planStillCurrent re-hashes only the planned changed set; a file edited mid-run outside that set (whose dependents were
+  // skipped/cached) would be persisted as verified by the commit's whole-tree hash, so the changed-file set must also match.
+  if (rec.verdict === 'PASS' && !out.uveEvidence?.invalidated?.length && uve.planStillCurrent(root, plan) && changedSetStable(root, args, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
   return { ...out, runId: summary.runId, runDir: '', counts: summary.counts, failedIds: summary.failedIds, verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
 }
 
