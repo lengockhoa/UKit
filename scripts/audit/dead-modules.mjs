@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SKIP = new Set(['node_modules', '.git', '.cache', '.claude', '.ukit', 'coverage']);
+const SKIP = new Set(['node_modules', '.git', '.cache', '.ukit', 'coverage']);
 const CODE = /\.(?:m?js|cjs)$/;
 const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\(\s*)['"]([^'"]+)['"]/g;
 
@@ -74,6 +74,23 @@ function manifestEntries(root) {
   return [...found];
 }
 
+const STR_PATH = /['"`]([^'"`\n]*\.(?:m?js|cjs))['"`]/g;
+const JOIN_CALL = /path\.(?:join|resolve)\(([^)\n]*)\)/g;
+
+// Rare live callers the static walker cannot follow: a src module named by a string literal
+// (repo-root "src/x.js" or file-relative "./x.js"), by path.join/resolve('..','x.js') segments,
+// or by a template literal "./cmd/${name}.js" (-> every module in that directory).
+function stringTargets(root, from, str, srcAbs) {
+  const dyn = str.indexOf('${');
+  const rest = dyn >= 0 ? str.slice(0, dyn) : str;
+  const bases = [path.resolve(path.dirname(from), rest), path.resolve(root, rest)];
+  const hits = [];
+  for (const f of srcAbs) {
+    if (dyn >= 0 ? bases.some((b) => f.startsWith(b)) : bases.includes(f)) hits.push(f);
+  }
+  return hits;
+}
+
 export function analyze(root = ROOT) {
   const group = (d) => walk(path.join(root, d));
   const src = group('src').filter((f) => CODE.test(f));
@@ -81,30 +98,48 @@ export function analyze(root = ROOT) {
     ...group('bin'), ...group('scripts'), ...group('template_project'), ...manifestEntries(root),
   ]);
   const tests = new Set(group('tests'));
-  const edges = (f) => {
+  const edges = (f, withStrings = false) => {
     const out = new Set();
-    for (const m of fs.readFileSync(f, 'utf8').matchAll(SPEC)) {
+    const text = fs.readFileSync(f, 'utf8');
+    for (const m of text.matchAll(SPEC)) {
       const r = resolveSpec(f, m[1]);
       if (r) out.add(r);
     }
+    if (!withStrings) return out;
+    // Rare live callers the static walker cannot follow: string-referenced paths.
+    for (const m of text.matchAll(STR_PATH)) {
+      for (const h of stringTargets(root, f, m[1], src)) if (h !== f) out.add(h);
+    }
+    for (const m of text.matchAll(JOIN_CALL)) {
+      const parts = [...m[1].matchAll(/['"]([^'"]*)['"]/g)].map((x) => x[1]);
+      for (const h of stringTargets(root, f, parts.join('/'), src)) if (h !== f) out.add(h);
+    }
     return out;
   };
-  const reach = (starts) => {
+  const reach = (starts, withStrings = false) => {
     const seen = new Set(starts);
     const q = [...starts];
-    while (q.length) for (const n of edges(q.pop())) if (!seen.has(n)) { seen.add(n); q.push(n); }
+    while (q.length) for (const n of edges(q.pop(), withStrings)) if (!seen.has(n)) { seen.add(n); q.push(n); }
     return seen;
   };
   const prod = reach(entries);
+  const prodStr = reach(entries, true);
   const withTests = reach([...entries, ...tests]);
   const rel = (f) => path.relative(root, f).split(path.sep).join('/');
   const unreachable = [];
   const testOnly = [];
+  const stringReferenced = [];
   for (const f of src) {
     if (prod.has(f)) continue;
-    (withTests.has(f) ? testOnly : unreachable).push(rel(f));
+    // A string-referenced module has a rare live caller: never "unreachable"/removable.
+    if (prodStr.has(f)) stringReferenced.push(rel(f));
+    if (withTests.has(f)) testOnly.push(rel(f));
+    else if (!prodStr.has(f)) unreachable.push(rel(f));
   }
-  return { entries: entries.size, srcModules: src.length, unreachable: unreachable.sort(), testOnly: testOnly.sort() };
+  return {
+    entries: entries.size, srcModules: src.length, unreachable: unreachable.sort(),
+    testOnly: testOnly.sort(), stringReferenced: stringReferenced.sort(),
+  };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
