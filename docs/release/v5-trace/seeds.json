@@ -2564,11 +2564,13 @@
    "row": "UVE",
    "from": 795,
    "to": 795,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "commit:d5051c48",
+    "doc:docs/release/evidence/release-wall-vs-cpu-2026-12-09.json",
     "test:tests/release/releaseDag.test.js#runs phases concurrently, records canonical order with timestamps and per-phase logs"
    ],
-   "gap": "no committed artifact pairing release wall time with CPU-seconds"
+   "gap": ""
   },
   {
    "row": "UVE",

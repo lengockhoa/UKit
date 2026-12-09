@@ -202,7 +202,9 @@
     "r175": "doc:docs/release/evidence/uve-coordinator-contention-n1-2026-12-09.json",
     "r176": "commit:b6ccc1d9",
     "r177": "commit:f9840900",
-    "r178": "doc:docs/release/evidence/uve-affinity-arms-2026-12-09.json"
+    "r178": "doc:docs/release/evidence/uve-affinity-arms-2026-12-09.json",
+    "r179": "commit:d5051c48",
+    "r180": "doc:docs/release/evidence/release-wall-vs-cpu-2026-12-09.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1"],"gap":"selection gate closed; the core promise (skip proven-unaffected tests) is not active"},
@@ -999,7 +1001,7 @@
     {"id":"792","textSha":"15f7e57dc613d256","status":"done","evidence":["r162","r163"],"gap":""},
     {"id":"793","textSha":"bfba184e9dc432d5","status":"partial","evidence":["r164","r165"],"gap":"protocol spec/reviewed-case inputs not committed (were in /tmp)"},
     {"id":"794","textSha":"99c27dbb870b4282","status":"partial","evidence":["r166","r167","r168"],"gap":"measures index, plan and test run wall time only; LLM analysis, review and packaging time not measured"},
-    {"id":"795","textSha":"6466e8bc3fa7cfe5","status":"partial","evidence":["r169"],"gap":"no committed artifact pairing release wall time with CPU-seconds"},
+    {"id":"795","textSha":"6466e8bc3fa7cfe5","status":"done","evidence":["r179","r180","r169"],"gap":""},
     {"id":"796","textSha":"19c06031684ee7ac","status":"done","evidence":["r139","r35"],"gap":""},
     {"id":"797","textSha":"d2fb95e379c32d82","status":"done","evidence":["r139","r35","r104"],"gap":""},
     {"id":"798","textSha":"7d2d5a7869d02174","status":"partial","evidence":["r170"],"gap":"dead src modules removed; obsolete verification paths not inventoried/removed"},

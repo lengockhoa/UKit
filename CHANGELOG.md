@@ -7,7 +7,7 @@ All notable changes to UKit are documented here.
 ### UVE benchmarks (requirements 774, 780, 795)
 - 774: N=1 coordinator baseline (`docs/release/evidence/uve-coordinator-contention-n1-2026-12-09.json`, 5 reps): 8040 ms uncontrolled vs 7958 ms coordinated median, 0 failures; lease overhead is within noise. Completes the 1/2/3/4-session series.
 - 780: new `scripts/bench/uve-affinity-arms.mjs` (plain vitest vs file isolation vs fixture affinity, interleaved, 3 reps; `uve-affinity-arms-2026-12-09.json`): plain vitest 2.7 s, file isolation 15.0 s, fixture affinity 15.1 s on a 2000-case synthetic project. Fresh-process batching buys isolation and accounting, not speed, on small fast suites; affinity shows no measurable gain there.
-- 795: new `scripts/bench/release-wall-vs-cpu.mjs` measures release critical-path wall time (`/usr/bin/time` real + per-phase timeline from result.json) separately from total CPU-seconds (user+sys of the reaped tree); artifact `release-wall-vs-cpu-2026-12-09.json`.
+- 795: new `scripts/bench/release-wall-vs-cpu.mjs` measures release critical-path wall time (`/usr/bin/time` real + per-phase timeline from result.json) separately from total CPU-seconds (user+sys of the reaped tree); artifact `release-wall-vs-cpu-2026-12-09.json`: one passing release:verify took 449 s wall and 2195 CPU-seconds (cpu/wall 4.88, phase overlap 2.83).
 
 ## 5.2.16 - 2026-12-09
 
