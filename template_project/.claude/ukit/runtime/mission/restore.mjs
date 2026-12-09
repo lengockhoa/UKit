@@ -69,7 +69,11 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const goal = goalStatus(projectRoot, missionId, sessionKey);
     if (goal) {
       L.push(`${renderGoal(goal)}${goal.stopped ? ' [STOPPED]' : ''}`);
-      for (const d of staleDispatches(g, goal.dispatches).slice(0, 5)) L.push(`- STALE dispatch ${d.toolUseId}: launched under ${d.taskId} r${d.launchedRevision}, task now r${d.currentRevision} (worker saw older requirements)`);
+      const stale = staleDispatches(g, goal.dispatches);
+      const staleIds = new Set(stale.map((d) => d.toolUseId));
+      const running = goal.dispatches.filter((d) => d.status === 'running');
+      if (running.length) L.push(`- active children (${running.length}): ${running.slice(0, 12).map((d) => `${d.toolUseId}${d.taskId ? `@${d.taskId} r${d.taskRevision ?? '?'}` : ''}${staleIds.has(d.toolUseId) ? ' STALE' : ''}`).join(', ')}${running.length > 12 ? ` (+${running.length - 12} more)` : ''}`);
+      for (const d of stale.slice(0, 5)) L.push(`- STALE dispatch ${d.toolUseId}: launched under ${d.taskId} r${d.launchedRevision}, task now r${d.currentRevision} (worker saw older requirements)`);
       if (goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
       for (const j of goal.openJobs.slice(0, 5)) L.push(`- open job ${j.taskId || j.toolUseId}${j.description ? `: ${clip(j.description, 60)}` : ''}`);
     }
