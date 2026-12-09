@@ -328,7 +328,11 @@ function spool(projectRoot, mid, input) {
     lines.push(JSON.stringify({ ...input, spooledAt: Date.now() }));
     const kept = lines.slice(-SPOOL_CAP);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${kept.join('\n')}\n`);
+    // Write-then-rename: a drain renaming pending.jsonl never claims a truncated or half-written file. If the drain
+    // claimed the old file between our read and this rename, the re-written lines are replayed and deduped by id.
+    const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpFile, `${kept.join('\n')}\n`);
+    fs.renameSync(tmpFile, file);
     return true;
   } catch { return false; }
 }
