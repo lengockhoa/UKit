@@ -163,7 +163,8 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
     // A dispatch.end spooled on a lock timeout must land before the slots are counted, or the finished agent keeps
     // its slot until STALE_RUNNING_MS (live run 2026-12-09: the cap behaved as 7). No-op when nothing is spooled.
-    await drainSpool(projectRoot, missionId);
+    // Short deadline: on a contended lock the hook budget goes to the cap check below; the next start drains.
+    await drainSpool(projectRoot, missionId, { deadlineMs: 150 });
     let out = null;
     const r = await withMissionLock(projectRoot, missionId, async () => {
       // Read the standing STOP under the lock so a STOP recorded while we waited for it is honoured.

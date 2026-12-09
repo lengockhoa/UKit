@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  ensureMission, appendJsonlSync, readJsonl, appendEvent, readEvents, missionDir, withMissionLock, SPOOL_CAP,
+  ensureMission, appendJsonlSync, readJsonl, appendEvent, readEvents, missionDir, withMissionLock, SPOOL_CAP, drainSpool,
 } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 const roots = [];
@@ -75,5 +75,28 @@ describe('mission store', () => {
     const lines = fs.readFileSync(path.join(missionDir(root, missionId), 'pending.jsonl'), 'utf8').split('\n').filter(Boolean);
     expect(lines.length).toBe(SPOOL_CAP);
     expect(JSON.parse(lines[0]).dedupeKey).toBe('s20');
+  }, 30000);
+  it('drain keeps the spooled time, claims the file atomically and applies a leftover claim', async () => {
+    const root = tmp();
+    const { missionId } = ensureMission({ projectRoot: root });
+    const dir = missionDir(root, missionId);
+    let release;
+    const held = new Promise((r) => { release = r; });
+    const holder = withMissionLock(root, missionId, () => held);
+    await new Promise((r) => setTimeout(r, 50));
+    const before = Date.now();
+    expect((await appendEvent(root, missionId, { kind: 'k', dedupeKey: 'late' }, { deadlineMs: 0 })).spooled).toBe(true);
+    release();
+    await holder;
+    // a claim left by a crashed drain is still applied
+    fs.writeFileSync(path.join(dir, 'pending.draining-1-1.jsonl'), `${JSON.stringify({ kind: 'k', dedupeKey: 'orphan' })}\n`);
+    expect(await drainSpool(root, missionId)).toBe(2);
+    const ev = readEvents(root, missionId).filter((e) => e.kind === 'k');
+    expect(ev).toHaveLength(2);
+    const late = ev.find((e) => e.spooledAt != null);
+    expect(late.spooledAt).toBeGreaterThanOrEqual(before);
+    expect(late.spooledAt).toBeLessThanOrEqual(late.ts);
+    expect(fs.readdirSync(dir).filter((n) => n.startsWith('pending'))).toEqual([]);
+    expect(await drainSpool(root, missionId)).toBe(0);
   }, 30000);
 });

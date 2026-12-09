@@ -285,6 +285,8 @@ function applyEventLocked(projectRoot, mid, input) {
     v: 1, seq, id, ts: Date.now(), hostTs: input.hostTs ?? null, missionId: mid,
     sessionKey: input.sessionKey ?? null, engine: input.engine ?? null,
     kind: input.kind, ref: input.ref ?? {}, data: input.data ?? {},
+    // A drained spool entry keeps the time it was spooled (ts is the time it reached the journal).
+    ...(Number.isFinite(input.spooledAt) ? { spooledAt: input.spooledAt } : {}),
   };
   if (!appendJsonlSync(path.join(dir, 'events'), event)) return { ok: false, reason: 'write' };
   meta.seq = seq;
@@ -323,7 +325,7 @@ function spool(projectRoot, mid, input) {
   const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');
   try {
     const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
-    lines.push(JSON.stringify(input));
+    lines.push(JSON.stringify({ ...input, spooledAt: Date.now() }));
     const kept = lines.slice(-SPOOL_CAP);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, `${kept.join('\n')}\n`);
@@ -397,17 +399,30 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600,
   } catch { return { ok: false, events: [], spooled: 0, reason: 'error' }; }
 }
 
-export async function drainSpool(projectRoot, mid) {
+// spool() writes without the lock, so the drain claims pending.jsonl by renaming it under the lock (an atomic move):
+// an entry spooled after the rename starts a fresh pending.jsonl instead of being deleted unread. A claimed file left
+// by a crashed drain is applied on the next drain (the dedupe ring drops repeats).
+const CLAIMED_SPOOL = /^pending\.draining-\d+-\d+\.jsonl$/;
+export async function drainSpool(projectRoot, mid, { deadlineMs = 600 } = {}) {
   try {
-    const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');
-    if (!fs.existsSync(file)) return 0;
+    const dir = missionDir(projectRoot, mid);
+    const file = path.join(dir, 'pending.jsonl');
+    const leftover = () => fs.readdirSync(dir).filter((n) => CLAIMED_SPOOL.test(n));
+    if (!fs.existsSync(file) && !leftover().length) return 0;
     const r = await withMissionLock(projectRoot, mid, () => {
-      const items = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+      if (fs.existsSync(file)) fs.renameSync(file, path.join(dir, `pending.draining-${Date.now()}-${process.pid}.jsonl`));
       let n = 0;
-      for (const it of items) if (applyEventLocked(projectRoot, mid, it).ok) n += 1;
-      fs.unlinkSync(file);
+      for (const name of leftover().sort()) {
+        const p = path.join(dir, name);
+        for (const l of fs.readFileSync(p, 'utf8').split('\n')) {
+          if (!l) continue;
+          let it = null; try { it = JSON.parse(l); } catch { /* torn line */ }
+          if (it && applyEventLocked(projectRoot, mid, it).ok) n += 1;
+        }
+        fs.unlinkSync(p);
+      }
       return n;
-    });
+    }, { deadlineMs });
     return r.ok ? r.value : 0;
   } catch { return 0; }
 }

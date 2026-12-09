@@ -5,10 +5,11 @@ All notable changes to UKit are documented here.
 ## 5.2.24 - 2026-12-09
 
 ### Fixes
-- Subagent cap: when the mission journal lock timed out, a finished agent’s `dispatch.end` was spooled to `pending.jsonl` and nothing drained it, so the slot stayed taken until the 6 h stale cutoff (live 8-agent run: the cap behaved as 7 and the 8th real agent was denied). `dispatchStart` now drains the spool before counting running dispatches. Regression test in tests/mission/dispatchCap.test.js.
+- Subagent cap: when the mission journal lock timed out, a finished agent’s `dispatch.end` was spooled to `pending.jsonl` and nothing drained it, so the slot stayed taken until the 6 h stale cutoff (live 8-agent run: the cap behaved as 7 and the 8th real agent was denied). `dispatchStart` now drains the spool before counting running dispatches (150 ms lock wait, so a contended lock leaves the hook budget to the cap check). Regression test in tests/mission/dispatchCap.test.js.
+- The spool drain claims `pending.jsonl` by an atomic rename under the lock, so an entry spooled (without the lock) during a drain is no longer deleted unread; a claim left by a crashed drain is applied on the next drain. Spooled entries keep their `spooledAt` time, and the overlap bench uses it instead of the drain time.
 
 ### Evidence
-- V5-04 live eight-way run through the real hook path (Claude Code Agent tool → PreToolUse mission-capture → dispatchStart, cap 8): 8 overlapping agents held for 1.6 s, the 9th denied, all 8 completed (docs/release/evidence/v5-04-live-8way-2026-12-09.json). New scripts/bench/v5-04-dispatch-overlap.mjs measures overlap from the mission journal. Trace V5-04 301-309 and 319-320 done; 310-312 and 317-318 partial (deny instead of queue; lightweight read-only workloads); 313-316 open (nested launch, interruption/takeover not exercised).
+- V5-04 live eight-way run through the real hook path (Claude Code Agent tool → PreToolUse mission-capture → dispatchStart, cap 8): 8 overlapping agents held for 1.6 s, the 9th denied, all 8 completed (docs/release/evidence/v5-04-live-8way-2026-12-09.json). New scripts/bench/v5-04-dispatch-overlap.mjs measures overlap from the mission journal. Trace V5-04 301-306, 308 and 319-320 done; 307 and 309 partial (no per-agent outcome, no host capacity/provider record); 310-312 and 317-318 partial (deny instead of queue; lightweight read-only workloads); 313-316 open (nested launch, interruption/takeover not exercised).
 
 ## 5.2.23 - 2026-12-09
 

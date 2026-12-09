@@ -10809,6 +10809,28 @@
   },
   {
    "row": "V5-04",
+   "from": 307,
+   "to": 307,
+   "status": "partial",
+   "refs": [
+    "commit:e25f1765",
+    "doc:docs/release/evidence/v5-04-live-8way-2026-12-09.json"
+   ],
+   "gap": "live run 2026-12-09 records start/end per agent and one aggregate outcome; no per-agent useful-outcome record"
+  },
+  {
+   "row": "V5-04",
+   "from": 309,
+   "to": 309,
+   "status": "partial",
+   "refs": [
+    "commit:e25f1765",
+    "doc:docs/release/evidence/v5-04-live-8way-2026-12-09.json"
+   ],
+   "gap": "live run 2026-12-09 records the cap (8), config and model; host capacity (CPU/memory) and provider conditions were not recorded"
+  },
+  {
+   "row": "V5-04",
    "from": 310,
    "to": 312,
    "status": "partial",

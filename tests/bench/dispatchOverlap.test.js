@@ -19,4 +19,9 @@ describe('dispatch overlap measurement', () => {
     expect(measureOverlap(events).peakConcurrent).toBe(1);
     expect(measureOverlap(events, { since: 25 })).toMatchObject({ dispatches: 1, peakConcurrent: 1 });
   });
+  it('a drained end counts at its spooled time, not the drain time', () => {
+    const late = { ...ev('dispatch.end', 'a', 900), spooledAt: 20 };
+    const events = [ev('dispatch', 'a', 10), late, ev('dispatch', 'b', 30), ev('dispatch.end', 'b', 40)];
+    expect(measureOverlap(events).peakConcurrent).toBe(1);
+  });
 });

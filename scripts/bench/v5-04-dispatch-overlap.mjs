@@ -26,14 +26,16 @@ export function measureOverlap(events, { since = 0, until = Infinity, session = 
   const ends = new Map();
   const denied = [];
   for (const e of events) {
-    if (e.ts < since || e.ts > until) continue;
+    // A drained spool entry reached the journal late; its spooledAt is when the host actually reported it.
+    const at = Number.isFinite(e.spooledAt) ? e.spooledAt : e.ts;
+    if (at < since || at > until) continue;
     if (session && e.sessionKey && e.sessionKey !== session) continue;
     const id = e.data?.toolUseId;
     if (!id) continue;
-    if (e.kind === 'dispatch') starts.set(id, e);
+    if (e.kind === 'dispatch') starts.set(id, { ...e, ts: at });
     else {
-      if (e.data?.reason === 'over-cap') denied.push({ toolUseId: id, ts: e.ts });
-      if (!ends.has(id)) ends.set(id, e);
+      if (e.data?.reason === 'over-cap') denied.push({ toolUseId: id, ts: at });
+      if (!ends.has(id)) ends.set(id, { ...e, ts: at });
     }
   }
   const intervals = [];
