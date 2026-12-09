@@ -1403,6 +1403,23 @@ async function advise(o, root, out) {
   return undefined;
 }
 
+// Concise "what is the reviewer doing / what next" answer, derived only from persisted state. Fail-open.
+export function reviewerStatus(s) {
+  try {
+    const t = s?.tasks?.[s?.activeTaskId];
+    if (!t || t.cancelled) return { state: 'idle', nextAction: 'No active reviewed task: nothing to do until a plan review is requested.' };
+    const job = (t.jobs || []).find((j) => j.status === 'running');
+    if (job) return { state: 'running', nextAction: `Wait for job ${job.id} (${job.phase}) running since ${job.startedAt || 'unknown'}.` };
+    const open = ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => f.id));
+    const un = ['plan', 'final'].map((ph) => t[ph]?.reviewerUnavailable).find(Boolean);
+    const last = (t.jobs || [])[(t.jobs || []).length - 1];
+    if (un && last && last.status !== 'done' && !t.final?.verdict) return { state: 'unavailable', nextAction: `Reviewer unavailable (${reviewerUnavailableCode(un.reason)}): continue with your own verification.` };
+    if (open.length) return { state: 'findings-open', nextAction: `Resolve or dismiss ${open.length} open finding${open.length > 1 ? 's' : ''} (${open.slice(0, 5).join(', ')}) with --resolve/--dismiss.` };
+    if (t.final?.verdict) return { state: 'done', nextAction: `Final review verdict ${t.final.verdict}: no further reviewer action.` };
+    return { state: 'idle', nextAction: t.plan?.verdict ? 'Plan reviewed: implement, then request the final review.' : 'Request a plan review.' };
+  } catch { return { state: 'idle', nextAction: 'Reviewer status unavailable: continue with your own verification.' }; }
+}
+
 async function main(argv) {
   const o = parseArgs(argv);
   const cmd = o._[0];
@@ -1417,7 +1434,7 @@ async function main(argv) {
   if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}` }, 2);
   if (cmd === 'status') {
     const s = readSolState(root, sid);
-    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
+    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, reviewer: reviewerStatus(s), tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
   }
   if (cmd === 'cancel') return out({ status: 'cancelled', ...cancelSession(root, sid, 'cli-cancel') }, 4);
   if (cmd === 'preflight') {
