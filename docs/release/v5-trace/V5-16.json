@@ -32,7 +32,9 @@
     "r17": "test:tests/native/nativeGrep.test.js#failing binary: nativeGrepFiles resolves null and the content lane still answers via JS",
     "r18": "test:tests/index/verificationPlanCargo.test.js#a committed Cargo.lock makes every cargo command --locked",
     "r19": "test:tests/index/verificationPlanCargo.test.js#a nested crate pins its own rust-toolchain channel",
-    "r20": "test:tests/index/verificationPlanCargo.test.js#feature-gated code gets one extra run with exactly its declared features, never --all-features"
+    "r20": "test:tests/index/verificationPlanCargo.test.js#feature-gated code gets one extra run with exactly its declared features, never --all-features",
+    "r21": "test:tests/index/routeCatalogRust.test.js#is registered with the managed skill path",
+    "r22": "test:tests/index/routeCatalogRust.test.js#does not route unrelated files or prompts"
   },
   "requirements": [
     {"id":"L001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r1","r2","r3"],"gap":"Windows native suites now executed in CI (5.2.6 run 48008619444: win32 304 of 326 passed, 22 skipped); linux prebuilds checked from the npm registry in 4 containers (5.2.5 linux-npm-consumer-2026-12-08.json: arm64/x64, gnu/musl); a registry consumer on Windows is still not shown; A27 native gain ~1.1x only"},
@@ -116,9 +118,9 @@
     {"id":"L079","textSha":"d47b8c78a5efc37e","status":"partial","evidence":["r1","r2","r3"],"gap":"Windows native suites now executed in CI (5.2.6 run 48008619444: win32 304 of 326 passed, 22 skipped); linux prebuilds checked from the npm registry in 4 containers (5.2.5 linux-npm-consumer-2026-12-08.json: arm64/x64, gnu/musl); a registry consumer on Windows is still not shown; A27 native gain ~1.1x only"},
     {"id":"L080","textSha":"c9d13e0f7bd04e49","status":"partial","evidence":["r1","r2","r3"],"gap":"Windows native suites now executed in CI (5.2.6 run 48008619444: win32 304 of 326 passed, 22 skipped); linux prebuilds checked from the npm registry in 4 containers (5.2.5 linux-npm-consumer-2026-12-08.json: arm64/x64, gnu/musl); a registry consumer on Windows is still not shown; A27 native gain ~1.1x only"},
     {"id":"L081","textSha":"136d142e8bb19720","status":"partial","evidence":["r1","r2","r3"],"gap":"Windows native suites now executed in CI (5.2.6 run 48008619444: win32 304 of 326 passed, 22 skipped); linux prebuilds checked from the npm registry in 4 containers (5.2.5 linux-npm-consumer-2026-12-08.json: arm64/x64, gnu/musl); a registry consumer on Windows is still not shown; A27 native gain ~1.1x only"},
-    {"id":"L082","textSha":"7407e7c464433d7b","status":"open","evidence":[],"gap":"No Rust-specific managed Skill exists under template_project/.claude/skills."},
-    {"id":"L083","textSha":"69c198a58f9d31ec","status":"open","evidence":[],"gap":"No Rust skill or Playbook content for Cargo workflow/target discovery."},
-    {"id":"L084","textSha":"dc5b18e5d370615e","status":"open","evidence":[],"gap":"No managed Rust skill; no tree-sitter-style source inspection added."},
+    {"id":"L082","textSha":"7407e7c464433d7b","status":"done","evidence":["r21","r22"],"gap":""},
+    {"id":"L083","textSha":"69c198a58f9d31ec","status":"done","evidence":["r21","r22"],"gap":""},
+    {"id":"L084","textSha":"dc5b18e5d370615e","status":"partial","evidence":["r21"],"gap":"skill guides precise inspection (cargo metadata/rust-analyzer/tree-sitter when installed); no built-in parser integration"},
     {"id":"L085","textSha":"f3c1963ead26e418","status":"partial","evidence":["r1","r2","r3"],"gap":"Windows native suites now executed in CI (5.2.6 run 48008619444: win32 304 of 326 passed, 22 skipped); linux prebuilds checked from the npm registry in 4 containers (5.2.5 linux-npm-consumer-2026-12-08.json: arm64/x64, gnu/musl); a registry consumer on Windows is still not shown; A27 native gain ~1.1x only"},
     {"id":"L086","textSha":"d94612a9e54ba040","status":"partial","evidence":["r1","r2","r3"],"gap":"Windows native suites now executed in CI (5.2.6 run 48008619444: win32 304 of 326 passed, 22 skipped); linux prebuilds checked from the npm registry in 4 containers (5.2.5 linux-npm-consumer-2026-12-08.json: arm64/x64, gnu/musl); a registry consumer on Windows is still not shown; A27 native gain ~1.1x only"},
     {"id":"L087","textSha":"d1573907abe47ad5","status":"partial","evidence":["r1","r2","r3"],"gap":"Windows native suites now executed in CI (5.2.6 run 48008619444: win32 304 of 326 passed, 22 skipped); linux prebuilds checked from the npm registry in 4 containers (5.2.5 linux-npm-consumer-2026-12-08.json: arm64/x64, gnu/musl); a registry consumer on Windows is still not shown; A27 native gain ~1.1x only"},

@@ -38,7 +38,9 @@
     "r23": "test:tests/hooks/solReviewUnavailable.test.js#a later successful round clears the marker",
     "r24": "test:tests/hooks/solReviewAdvisorContract.test.js#Owner STOP cancels the running review, a late verdict is ignored, and the Stop gate does not restart the task",
     "r25": "test:tests/hooks/solReviewSession.test.js#status CLI prints reviewer",
-    "r26": "test:tests/hooks/solReviewSession.test.js#unavailable reviewer"
+    "r26": "test:tests/hooks/solReviewSession.test.js#unavailable reviewer",
+    "r27": "test:tests/hooks/solReviewTiming.test.js#computes per-round, remediation and total from recorded timestamps",
+    "r28": "test:tests/hooks/solReviewTiming.test.js#reports null (not 0) when nothing was recorded"
   },
   "requirements": [
     {"id":"001","textSha":"1cc8fc0c64aef677","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
@@ -262,7 +264,7 @@
     {"id":"219","textSha":"3717664d1e537cbb","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"220","textSha":"c11492345a93e904","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"221","textSha":"47449c2c844b4a88","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
-    {"id":"222","textSha":"41d483d9b66b5c1b","status":"open","evidence":[],"gap":"no recorded measurement of Sol review/remediation elapsed time at equivalent review requirements"},
+    {"id":"222","textSha":"41d483d9b66b5c1b","status":"partial","evidence":["r27","r28"],"gap":"elapsed-time plumbing exists (status.timing); no live A14 comparison recorded"},
     {"id":"223","textSha":"63b655c9946ebdcf","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"224","textSha":"390dd2c3ba092cec","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"225","textSha":"63a09ac2a58dc6a4","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
@@ -300,7 +302,7 @@
     {"id":"257","textSha":"9a9dd90a2abf9965","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"258","textSha":"569939d77b67ffd0","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"259","textSha":"96d0f888a99b20ed","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
-    {"id":"260","textSha":"1b7a147750150f1a","status":"open","evidence":[],"gap":"no recorded measurement of Sol review/remediation elapsed time at equivalent review requirements"},
+    {"id":"260","textSha":"1b7a147750150f1a","status":"partial","evidence":["r27","r28"],"gap":"elapsed-time plumbing exists (status.timing); no live A14 comparison recorded"},
     {"id":"261","textSha":"2cd45c87deff7165","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"262","textSha":"5a5a314645944d8c","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"263","textSha":"a63f35975d6b9d8b","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
@@ -535,7 +537,7 @@
     {"id":"492","textSha":"6d6b9d61b60be4c4","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"493","textSha":"e417c78f23315acc","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"494","textSha":"176209907f52d32d","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
-    {"id":"495","textSha":"fc402dd25a6efc52","status":"open","evidence":[],"gap":"no recorded measurement of Sol review/remediation elapsed time at equivalent review requirements"},
+    {"id":"495","textSha":"fc402dd25a6efc52","status":"partial","evidence":["r27","r28"],"gap":"elapsed-time plumbing exists (status.timing); no live A14 comparison recorded"},
     {"id":"496","textSha":"7c53b91410342dd9","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"497","textSha":"b700dd260704c180","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"498","textSha":"50c93dbe703774a0","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
