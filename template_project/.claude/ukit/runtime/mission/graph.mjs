@@ -250,6 +250,8 @@ export function createGraph(snap) {
         // Foreign receipt: evidence minted under another mission never verifies an AC here.
         if (evidence.missionId && g.missionId && evidence.missionId !== g.missionId) { g.lastRejection = 'foreign-mission'; return false; }
         const ref = String(evidence.ref);
+        // A38: a result recorded as UNKNOWN/unavailable (live run, gateway, ...) is the absence of evidence, never proof.
+        if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { g.lastRejection = 'unavailable-evidence'; return false; }
         // Replay: same kind+ref on this AC credits once.
         if ((ac.evidence || []).some((e) => e.kind === evidence.kind && e.ref === ref)) return true;
         const mid = evidence.missionId || g.missionId || null;
