@@ -75985,6 +75985,922 @@
     "test:tests/mission/scheduleEvidence.test.js#a dispatch recorded with lane and tier reports them"
    ],
    "gap": "section-22 evidence report derived from the journal (ukit mission schedule-report --evidence [--json]): per-dispatch lane/tier/heavy/files/start/end/outcome/denial, peak concurrency, heavy-cap hits, same-file denials, queue waits, idle gaps, UNKNOWN when unrecorded; cap values in force not journaled; no CPU/memory measurement; per-id mapping to section-22 text not reviewed"
+  },
+  {
+   "row": "V5-02",
+   "from": 341,
+   "to": 341,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 342,
+   "to": 342,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 343,
+   "to": 343,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 344,
+   "to": 344,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 345,
+   "to": 345,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 346,
+   "to": 346,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 347,
+   "to": 347,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 348,
+   "to": 348,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 349,
+   "to": 349,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 350,
+   "to": 350,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 351,
+   "to": 351,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 352,
+   "to": 352,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 353,
+   "to": 353,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 354,
+   "to": 354,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 355,
+   "to": 355,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 356,
+   "to": 356,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 357,
+   "to": 357,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 358,
+   "to": 358,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 359,
+   "to": 359,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 360,
+   "to": 360,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 381,
+   "to": 381,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 382,
+   "to": 382,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 383,
+   "to": 383,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 384,
+   "to": 384,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 385,
+   "to": 385,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 386,
+   "to": 386,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 387,
+   "to": 387,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 388,
+   "to": 388,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 389,
+   "to": 389,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 390,
+   "to": 390,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 391,
+   "to": 391,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 392,
+   "to": 392,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 393,
+   "to": 393,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 394,
+   "to": 394,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 395,
+   "to": 395,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 396,
+   "to": 396,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 397,
+   "to": 397,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 398,
+   "to": 398,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 399,
+   "to": 399,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 400,
+   "to": 400,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 401,
+   "to": 401,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 402,
+   "to": 402,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 403,
+   "to": 403,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 404,
+   "to": 404,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 405,
+   "to": 405,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 406,
+   "to": 406,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 407,
+   "to": 407,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 408,
+   "to": 408,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 409,
+   "to": 409,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 410,
+   "to": 410,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 412,
+   "to": 412,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 414,
+   "to": 414,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 415,
+   "to": 415,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 416,
+   "to": 416,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 417,
+   "to": 417,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 418,
+   "to": 418,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 419,
+   "to": 419,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 420,
+   "to": 420,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B",
+    "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result",
+    "test:tests/mission/a22Scenario.test.js#bounded attempts, blocked state visible, resume on clear"
+   ],
+   "gap": "A05 and A22 named scenario tests run on the hook and Codex CLI paths (controlled; duplicate failure notifications are one result, bounded retry/reassign/escalate, visible blocked state, resume on clear); no real Codex subagent spawned"
+  },
+  {
+   "row": "V5-02",
+   "from": 441,
+   "to": 441,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 442,
+   "to": 442,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 443,
+   "to": 443,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 444,
+   "to": 444,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 445,
+   "to": 445,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 446,
+   "to": 446,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 447,
+   "to": 447,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 448,
+   "to": 448,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 449,
+   "to": 449,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 450,
+   "to": 450,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 451,
+   "to": 451,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 452,
+   "to": 452,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 453,
+   "to": 453,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 454,
+   "to": 454,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 455,
+   "to": 455,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 456,
+   "to": 456,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 457,
+   "to": 457,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 458,
+   "to": 458,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 459,
+   "to": 459,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 460,
+   "to": 460,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/metricsCompare.test.js#compares two recorded runs from saved --json files, deterministically",
+    "test:tests/mission/metricsCompare.test.js#diffs recorded fields as candidate - baseline"
+   ],
+   "gap": "metrics --compare diffs two recorded runs deterministically (candidate - baseline, unrecorded = n/a); only synthetic fixture journals compared, no real current-vs-candidate run recorded"
   }
  ]
 }
