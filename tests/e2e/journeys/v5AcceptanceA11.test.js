@@ -140,13 +140,25 @@ describe('A11 task-specific route (installed PreToolUse, one main task)', () => 
     expect(d.mig.lane).not.toBe('find-cause');
   }, TIMEOUT * 5);
 
-  it('escalation without current evidence does not apply: shadow stage, or no lease', () => {
+  it('escalation without current evidence does not apply: shadow stage, lease dropped, or no escalation', () => {
     const s = cloneSandbox(golden);
     startMain(s);
     writeEscalation(s);
     patchConfig(s, (c) => ({ ...c, routing: { ...c.routing, escalation: { stage: 'shadow' } } }));
     agent(s, 'shadow', IMPLEMENT);
     expect(dispatches(s).shadow.lane).toBe('local-fix');
+    // escalatedLane kept on the route state, lease removed -> no current evidence -> router lane
+    const s3 = cloneSandbox(golden);
+    startMain(s3);
+    expect(writeEscalation(s3).escalatedLane).toBe('find-cause');
+    const f = path.join(s3.project, '.claude/ukit/skill-router-state.json');
+    const st = JSON.parse(fs.readFileSync(f, 'utf8'));
+    expect(st.routeSummary.escalatedLane).toBe('find-cause');
+    expect(st.routeSummary.escalationLease).toBeTruthy();
+    delete st.routeSummary.escalationLease;
+    fs.writeFileSync(f, JSON.stringify(st));
+    agent(s3, 'droppedlease', IMPLEMENT);
+    expect(dispatches(s3).droppedlease.lane).toBe('local-fix');
     const s2 = cloneSandbox(golden);
     startMain(s2);
     agent(s2, 'nolease', IMPLEMENT);
