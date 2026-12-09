@@ -10,7 +10,7 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | UVE-P2 | transcript-line-21513 | line-numbered (LNNN, non-blank line ordinal) | 691 | 0 | 691 | 0 |
 | UVE | P-1351, transcript-line-21858, transcript-line-22023 | numbered (NNN) | 800 | 96 | 702 | 2 |
 | V5-01 | P-1113 | numbered (NNN) | 500 | 13 | 487 | 0 |
-| V5-02 | P-1118 | numbered (NNN) | 500 | 19 | 438 | 43 |
+| V5-02 | P-1118 | numbered (NNN) | 500 | 21 | 479 | 0 |
 | V5-03 | P-1119 | numbered (NNN) | 500 | 42 | 458 | 0 |
 | V5-04 | P-1121 | numbered (NNN) | 500 | 46 | 450 | 4 |
 | V5-05 | P-1158 | numbered (NNN) | 500 | 8 | 492 | 0 |
@@ -26,10 +26,10 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | V5-15 | P-1169 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
 | V5-16 | P-1171 | line-numbered (LNNN, non-blank line ordinal) | 500 | 11 | 489 | 0 |
 | V5-17 | P-1172 | line-numbered (LNNN, non-blank line ordinal) | 500 | 27 | 473 | 0 |
-| V5-18 | P-1173 | line-numbered (LNNN, non-blank line ordinal) | 500 | 2 | 488 | 10 |
+| V5-18 | P-1173 | line-numbered (LNNN, non-blank line ordinal) | 500 | 2 | 498 | 0 |
 | V5-19 | P-1174 | line-numbered (LNNN, non-blank line ordinal) | 500 | 3 | 497 | 0 |
 | V5-20 | master-r2.md#L199-207 | line-numbered (LNNN, non-blank line ordinal) | 5 | 0 | 5 | 0 |
-| **Total** | | | 10501 | 329 | 10113 | 59 |
+| **Total** | | | 10501 | 331 | 10164 | 6 |
 
 Rows V5-09..V5-19 (and UVE part 2) carry no printed requirement numbers; their ids are non-blank line ordinals and seed ranges for them are row-wide.
 

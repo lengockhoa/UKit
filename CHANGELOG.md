@@ -2,6 +2,27 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.25 - 2026-12-09
+
+### Features
+- `ukit memory recall --explain [--json] "<task>"` shows why a memory was recalled: score parts (bm25 × type prior), identity/project match, source link, superseded-by, and counts of forgotten or superseded records. Forgotten content is never printed (V5-17).
+- Sol review `status` adds `reviewer: {state, nextAction}` (idle, running, unavailable, findings-open, done) and `timing` (per-round review time, finding remediation time, total). A missing timestamp reports `null`, never 0 (V5-07).
+- Mission tasks carry a `revision`. A refines, defect or supersedes prompt bumps it; the same steering text sent again is a no-op. Each dispatch records the task and revision it ran under, and `ukit mission restore` flags a worker still running on an older revision as `STALE dispatch` (V5-01).
+- Worker route fallback: when the chosen worker tier is marked unavailable or prohibited in `orchestration.routeFallback`, the dispatch takes the nearest eligible tier and records `{from, to, reason}` on its event. The Director is never rerouted, a prohibited route is never picked, and with no eligible route the dispatch is denied with a reason (V5-05).
+- Mission plans can carry a role flow (BA, Implement, Tester, QC). Every skipped role records a reason, QC runs on the integrated candidate, and the Director owns integration. `ukit mission plan` and `ukit mission restore` show it (V5-05).
+- `ukit mission metrics [--all] [--json]` derives continuation efficiency from the mission journal: turns to verified completion, idle gaps between dispatches, and duplicate dispatches or verifications at the same task revision (V5-02).
+- `ukit mission delay start|end|report` and `ukit mission diagnosis failure|cause` record quota or approval waits and diagnosis time. The report gives UNKNOWN when nothing was recorded (V5-19).
+- New managed `rust` skill for the Cargo workflow: `--locked`, toolchain channel, `-p` and `--manifest-path`, declared features only, target discovery, and source inspection. The router selects it for `.rs` files, `Cargo.toml` and cargo prompts (V5-16).
+- Cargo verification plans add `--locked` when `Cargo.lock` is committed and use a nested crate's `rust-toolchain` channel (`cargo +<channel> test`). Code behind `cfg(feature = …)` gets one extra run with exactly its declared features, never `--all-features` (V5-16).
+
+### Fixes
+- Two sessions of one mission that reused a host tool-use id merged their dispatches: the second start was deduped away and its end could close the first session's dispatch. Dispatch dedupe keys now include the session (V5-02 A05).
+- The mission spool drain removes leftover `pending.jsonl.*.tmp` files older than one minute.
+
+### Docs
+- CHANGELOG entries 3.5.21–3.5.40 moved to `docs/archive/CHANGELOG-3.5.21-3.5.40.md`, keeping the package under its size ceiling.
+- V5 trace ledger updated for the requirements above.
+
 ## 5.2.24 - 2026-12-09
 
 ### Fixes

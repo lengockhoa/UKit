@@ -14868,6 +14868,619 @@
     "test:tests/mission/delay.test.js#records and summarizes from the mission journal"
    ],
    "gap": "delay/diagnosis recording + summary exist; not auto-triggered on real quota/approval waits; no A31 measured run"
+  },
+  {
+   "row": "V5-02",
+   "from": 80,
+   "to": 80,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#one mission, two sessions: same host tool id never merges or ends the other session dispatch"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 160,
+   "to": 160,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#one mission, two sessions: same host tool id never merges or ends the other session dispatch"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "from": 361,
+   "to": 361,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 362,
+   "to": 362,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 363,
+   "to": 363,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 364,
+   "to": 364,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 365,
+   "to": 365,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 366,
+   "to": 366,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 367,
+   "to": 367,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 368,
+   "to": 368,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 369,
+   "to": 369,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 370,
+   "to": 370,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 371,
+   "to": 371,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 372,
+   "to": 372,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 373,
+   "to": 373,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 374,
+   "to": 374,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 375,
+   "to": 375,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 376,
+   "to": 376,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 377,
+   "to": 377,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 378,
+   "to": 378,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 379,
+   "to": 379,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 380,
+   "to": 380,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 486,
+   "to": 486,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/a05UnrelatedGoal.test.js#two missions: dispatch and evidence of A never count for B; A goal untouched",
+    "test:tests/mission/a05UnrelatedGoal.test.js#ukit mission capture/dispatch/close-check for session B never touches session A"
+   ],
+   "gap": "A05 named scenario covered on hook + Codex CLI paths (controlled); no live host session with a real Codex subagent"
+  },
+  {
+   "row": "V5-02",
+   "from": 441,
+   "to": 441,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 442,
+   "to": 442,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 443,
+   "to": 443,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 444,
+   "to": 444,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 445,
+   "to": 445,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 446,
+   "to": 446,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 447,
+   "to": 447,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 448,
+   "to": 448,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 449,
+   "to": 449,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 450,
+   "to": 450,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 451,
+   "to": 451,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 452,
+   "to": 452,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 453,
+   "to": 453,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 454,
+   "to": 454,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 455,
+   "to": 455,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 456,
+   "to": 456,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 457,
+   "to": 457,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 458,
+   "to": 458,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 459,
+   "to": 459,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-02",
+   "from": 460,
+   "to": 460,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/continuationMetrics.test.js#latency = end of last running dispatch to next dispatch start; overlapping work is not idle",
+    "test:tests/mission/continuationMetrics.test.js#duplicate dispatches = same task+revision repeated; a new revision is not a duplicate",
+    "test:tests/mission/continuationMetrics.test.js#turns to completion counts user prompts up to the verified close"
+   ],
+   "gap": "continuation-efficiency metrics derived from the journal (ukit mission metrics); no current-vs-candidate comparison run recorded"
+  },
+  {
+   "row": "V5-18",
+   "from": 163,
+   "to": 163,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
+  },
+  {
+   "row": "V5-18",
+   "from": 164,
+   "to": 164,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
+  },
+  {
+   "row": "V5-18",
+   "from": 165,
+   "to": 165,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
+  },
+  {
+   "row": "V5-18",
+   "from": 166,
+   "to": 166,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
+  },
+  {
+   "row": "V5-18",
+   "from": 167,
+   "to": 167,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
+  },
+  {
+   "row": "V5-18",
+   "from": 362,
+   "to": 362,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
+  },
+  {
+   "row": "V5-18",
+   "from": 363,
+   "to": 363,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
+  },
+  {
+   "row": "V5-18",
+   "from": 364,
+   "to": 364,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
+  },
+  {
+   "row": "V5-18",
+   "from": 365,
+   "to": 365,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
+  },
+  {
+   "row": "V5-18",
+   "from": 366,
+   "to": 366,
+   "status": "partial",
+   "refs": [
+    "test:tests/bench/nativeParity.test.js#counts exact-correct, missing, stale, misplaced",
+    "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+    "file:docs/release/evidence/v5-18-native-parity.json"
+   ],
+   "gap": "native discover vs JS measured (parity 9/9, no >=2x win -> keep JS); no AST/outline op in native to compare; one platform, small scale"
   }
  ]
 }
