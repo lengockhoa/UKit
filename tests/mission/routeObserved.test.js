@@ -75,11 +75,11 @@ describe('dispatch wiring (hook path + CLI path)', () => {
     const c = await setup();
     await pre(c, 'a');
     const pref = dispatchOf(c, 'a').tier;
-    await end(c, 'a', 'failed', { resultText: 'Your usage limit was reached', cooldownMs: 50 });
+    await end(c, 'a', 'failed', { resultText: 'Your usage limit was reached', cooldownMs: 1500 });
     expect(kinds(c, 'route.unavailable')[0].data).toMatchObject({ tier: pref, reason: 'quota' });
     await pre(c, 'b');
     expect(dispatchOf(c, 'b').tier).not.toBe(pref);
-    await new Promise((r) => setTimeout(r, 80));
+    await new Promise((r) => setTimeout(r, 1600));
     await pre(c, 'c');
     expect(dispatchOf(c, 'c').tier).toBe(pref);
   });
