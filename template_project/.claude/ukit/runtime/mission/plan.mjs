@@ -53,6 +53,7 @@ import path from 'node:path';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
+import { guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
 import { selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
 
@@ -67,13 +68,22 @@ const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'eviden
 const clean = (s, n = 300) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
 
+// V5-08: opt-in session-controller fence for plan-level writes. Callers that pass `sessionKey` are refused while another
+// session holds an active controller lease (or with a superseded `controllerGeneration`); no lease / no sessionKey = unchanged.
+async function planFence(a = {}) {
+  if (!a?.sessionKey) return null;
+  const gate = await guardController({ projectRoot: a.projectRoot, missionId: a.missionId, sessionKey: a.sessionKey, generation: a.controllerGeneration ?? null });
+  return gate.ok ? null : { ok: false, reason: gate.reason, controllerHeld: true };
+}
+
 async function emit(projectRoot, missionId, kind, data) {
   if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
   const r = await appendEvent(projectRoot, missionId, { kind, dedupeKey: `${kind}:${nonce()}`, data });
   return { ok: Boolean(r?.ok), reason: r?.reason };
 }
 
-export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow } = {}) {
+export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow, sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!objective || !Array.isArray(milestones)) return { ok: false, reason: 'invalid' };
   const ms = milestones.filter((m) => m && m.id).slice(0, 40).map((m) => ({
     id: clean(m.id, 40), title: clean(m.title || m.id, 160), acceptance: clean(m.acceptance || '', 400),
@@ -88,22 +98,26 @@ export async function setPlan({ projectRoot, missionId, objective, scope = '', r
     roleFlow: roleSignals ? selectRoleFlow(roleSignals) : sanitizeRoleFlow(roleFlow), // V5-05: persisted so restore shows it
   });
 }
-export async function updateMilestone({ projectRoot, missionId, id, status, note, evidenceRefs } = {}) {
+export async function updateMilestone({ projectRoot, missionId, id, status, note, evidenceRefs, sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !MILESTONE_STATUS.has(status)) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'milestone.update', { id: clean(id, 40), status, note: clean(note || '', 300), evidenceRefs: (evidenceRefs || []).slice(0, 8).map((r) => clean(r, 200)) });
 }
-export async function setCandidate({ projectRoot, missionId, id, version = '', ref = '' } = {}) {
+export async function setCandidate({ projectRoot, missionId, id, version = '', ref = '', sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200) });
 }
-export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', candidate } = {}) {
+export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!kind || !ref) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: candidate === undefined ? null : clean(candidate, 80) });
 }
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
 const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
-export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', now = Date.now() } = {}) {
+export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', now = Date.now(), sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !kind) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId, { now });
   if (stopStands(projectRoot, missionId, st)) return { ok: false, reason: 'owner-stop' };
@@ -117,21 +131,24 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   const r = await emit(projectRoot, missionId, 'job.start', { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt });
   return { ...r, attempt };
 }
-export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '' } = {}) {
+export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !JOB_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
   const jid = clean(jobId, 80);
   const evs = readKeyedEvents(projectRoot, missionId, jid, { field: 'jobId', kinds: /^job\.(start|end)$/, open: 'job.start' });
   if (evs.some((e) => e.kind === 'job.end') && !readPlan(projectRoot, missionId)?.jobs.some((x) => x.jobId === jid && x.derived)) return { ok: true, duplicate: true }; // a replayed result never ends a job twice
   return emit(projectRoot, missionId, 'job.end', { jobId: clean(jobId, 80), outcome, ref: clean(ref, 200) });
 }
-export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '' } = {}) {
+export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '', sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!version) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId);
   const prev = st?.releases.find((r) => r.version === version && r.tag === tag);
   if (prev && (prev.verifiedRef || !verifiedRef)) return { ok: true, duplicate: true };
   return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef, 200) });
 }
-export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '' } = {}) {
+export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !action) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId);
   if (stopStands(projectRoot, missionId, st)) return { ok: false, reason: 'owner-stop' };
@@ -140,7 +157,8 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };
   return emit(projectRoot, missionId, 'mutation.intent', { id: clean(id, 80), action: clean(action, 200), target: clean(target, 200), head: clean(head, 64) });
 }
-export async function confirmMutation({ projectRoot, missionId, id, outcome, ref = '' } = {}) {
+export async function confirmMutation({ projectRoot, missionId, id, outcome, ref = '', sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !MUTATION_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
   // A receipt confirms a recorded intent. No intent → explicit error (never a fabricated success event); an
   // identical repeat is idempotent; a conflicting receipt for an already-settled mutation is refused.
@@ -152,41 +170,49 @@ export async function confirmMutation({ projectRoot, missionId, id, outcome, ref
   }
   return emit(projectRoot, missionId, 'mutation.receipt', { id: clean(id, 80), outcome, ref: clean(ref, 200) });
 }
-export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false } = {}) {
+export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !decision) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true });
 }
-export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '' } = {}) {
+export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '', sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!version || !action) return { ok: false, reason: 'invalid' };
   if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' }; // a plan-less fold drops it
   return addEvidence({ projectRoot, missionId, kind: 'release-grant', ref: `${clean(action, 40)}@${clean(version, 40)}`, summary: by ? `granted by ${by}` : '', candidate });
 }
 const EXPANSION_DECISIONS = new Set(['accepted', 'declined']);
-export async function proposeExpansion({ projectRoot, missionId, id, title, evidence = '', modules = [], value = '', scope = '' } = {}) {
+export async function proposeExpansion({ projectRoot, missionId, id, title, evidence = '', modules = [], value = '', scope = '', sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !title) return { ok: false, reason: 'invalid' };
   if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' };
   return emit(projectRoot, missionId, 'expansion.propose', { id: clean(id, 40), title: clean(title, 160), evidence: clean(evidence, 400), modules: (Array.isArray(modules) ? modules : []).slice(0, 20).map((m) => clean(m, 120)).filter(Boolean), value: clean(value, 240), scope: clean(scope, 240) });
 }
-export async function decideExpansion({ projectRoot, missionId, id, decision } = {}) {
+export async function decideExpansion({ projectRoot, missionId, id, decision, sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !EXPANSION_DECISIONS.has(decision)) return { ok: false, reason: 'invalid' };
   const x = readPlan(projectRoot, missionId)?.expansions.find((e) => e.id === clean(id, 40));
   if (!x) return { ok: false, reason: 'unknown-expansion' };
   if (x.status !== 'proposed') return x.status === decision ? { ok: true, duplicate: true } : { ok: false, reason: `already-${x.status}` };
   return emit(projectRoot, missionId, 'expansion.decide', { id: x.id, decision });
 }
-export async function suspend({ projectRoot, missionId, reason } = {}) {
+export async function suspend({ projectRoot, missionId, reason, sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!reason) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'plan.suspend', { reason: clean(reason, 240) });
 }
-export async function setNext({ projectRoot, missionId, action, verified } = {}) {
+export async function setNext({ projectRoot, missionId, action, verified, sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!action && !verified) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'next.set', { action: clean(action || '', 300), verified: verified === undefined ? null : clean(verified, 300) });
 }
-export async function setPlanBlocker({ projectRoot, missionId, id, cause, prerequisite, milestone = '' } = {}) {
+export async function setPlanBlocker({ projectRoot, missionId, id, cause, prerequisite, milestone = '', sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !cause) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'planblocker.set', { id: clean(id, 40), cause: clean(cause, 240), prerequisite: clean(prerequisite || '', 240), milestone: clean(milestone, 40) });
 }
-export async function clearPlanBlocker({ projectRoot, missionId, id } = {}) {
+export async function clearPlanBlocker({ projectRoot, missionId, id, sessionKey = null, controllerGeneration = null } = {}) {
+  { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'planblocker.clear', { id: clean(id, 40) });
 }

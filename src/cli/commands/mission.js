@@ -64,13 +64,14 @@ function gitHead(cwd) {
   try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
 }
 
-async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe }) {
+async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null }) {
   const sub = (args.shift() || 'show').toLowerCase();
-  const ctx = { projectRoot, missionId };
+  const ctx = { projectRoot, missionId, sessionKey };
   const done = (r, what) => {
     if (r?.ok) { log(`[UKit] mission plan: ${what}.`); return; }
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
     if (r?.reason === 'owner-stop') { fail(`refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with \`ukit mission plan receipt <id> success|failure|absent\`.`); return; }
+    if (r?.controllerHeld) { fail(`refused (${r.reason}): another session holds the controller lease for this mission (or this session's generation is stale); only the controller may write plan state.`); return; }
     fail(`plan ${what} failed (${r?.reason || 'error'}).`);
   };
   if (sub === 'show' || sub === 'json') {
@@ -461,6 +462,9 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]'); return; }
       if (!KINDS.includes(kind)) { fail(`unknown evidence kind ${kind} (expected ${KINDS.join('|')}).`); return; }
       if (!missionId) { fail('verify needs an active mission (nothing captured yet).'); return; }
+      const ctl = await load(projectRoot, 'controller.mjs');
+      const gate = ctl ? await ctl.guardController({ projectRoot, missionId, sessionKey }) : { ok: true };
+      if (!gate.ok) { fail(`refused (${gate.reason}): another session holds the controller lease for this mission; only the controller may record evidence.`); return; }
       let ok = []; let refused = []; let unknown = false;
       const m = await graphMod.mutateGraph({ projectRoot, missionId }, (g) => {
         const st = g.state;
@@ -553,7 +557,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
     if (sub === 'plan') {
       const plan = await load(projectRoot, 'plan.mjs');
       if (!plan) { fail('plan runtime unavailable (run `ukit install`).'); return; }
-      await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe });
+      await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe, sessionKey });
       return;
     }
     if (sub === 'checkpoint') {

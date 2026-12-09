@@ -181,7 +181,7 @@ async function checkPendingPlaybook({ projectRoot, missionId, payload }) {
   const verdict = checkReply(parseReplyContract(raw), reply);
   if (!verdict.checked) return '';
   await addEvidence({
-    projectRoot, missionId, kind: 'playbook-reply', ref: act.id, ok: verdict.ok,
+    projectRoot, missionId, sessionKey: sessionKeyOf(payload), kind: 'playbook-reply', ref: act.id, ok: verdict.ok,
     summary: verdict.ok ? 'Reply contract sections present' : `missing: ${verdict.missing.join('; ')}`,
   });
   if (verdict.ok) return '';
@@ -219,7 +219,7 @@ export async function replyCheckStep({ projectRoot, payload, replyText, playbook
     if (missionId) {
       if (rec?.id === act.id) writeActiveFile(projectRoot, missionId, { ...rec, checked: true });
       await addEvidence({
-        projectRoot, missionId, kind: 'playbook-reply', ref: act.id, ok: verdict.ok,
+        projectRoot, missionId, sessionKey: sessionKeyOf(payload), kind: 'playbook-reply', ref: act.id, ok: verdict.ok,
         summary: verdict.ok ? 'Reply contract sections present' : `missing: ${verdict.missing.join('; ')}`,
       });
     }
