@@ -20,8 +20,7 @@ export function classifyCapacityFailure(text) {
   if (/\b429\b|\b529\b|rate[ _-]?limit|overloaded|over capacity|at capacity|too many requests/i.test(t)) return 'capacity';
   return null;
 }
-// Conservative classifier for observed route failures that are NOT capacity -> 'missing-model' | 'permission-denied' | null.
-// Local OS errors (EACCES/EPERM, ssh publickey) are not route failures and are never classified.
+// Non-capacity route failure -> missing-model | permission-denied | null (local OS errors never).
 export function classifyRouteFailure(text) {
   const t = String(text ?? '').slice(0, 4000);
   if (!t || /\b(EACCES|EPERM)\b|publickey/i.test(t)) return null;

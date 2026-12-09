@@ -110,7 +110,6 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
           ? `release-receipt-missing: publish intent ${un.id} is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation ${un.id} success|absent before any retry`
           : `release-receipt-missing: ${pubReq.id} asks to publish; no publish receipt recorded`);
       } else if (!rels.some((r) => r.verifiedRef)) {
-        // package proof only (upload accepted): registry proof (post-publish verify) is still missing
         rep.release = { code: 'release-registry-proof-missing', requirement: pubReq.id, missing: ['registry'] };
         rep.items.push(`release-registry-proof-missing: ${pubReq.id}: publish receipt is package proof only; record registry proof (post-publish verify ref) via recordRelease`);
       } else if (needsConsumerProof(pubReq.text, plan) && !rels.some((r) => r.verifiedRef && r.consumerRef)) {

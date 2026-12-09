@@ -299,7 +299,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     try {
       const tier = clean(disp.data.tier, 20);
       if (r.ok && !r.duplicate && tier) {
-        // missing-model / permission-denied record the observation too, but only quota/capacity open a delay (V5-19 block below).
+        // only quota/capacity open a delay (below)
         const reason = status === 'failed' ? (classifyCapacityFailure(resultText) || classifyRouteFailure(resultText)) : null;
         if (reason) {
           let ms = cooldownMs;

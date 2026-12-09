@@ -59,8 +59,7 @@ export function hasAcceptCachedResult(rootDir, promptText) {
   return readAcceptCacheEntry(rootDir, promptText) !== null;
 }
 
-// V5-03 controller fence (opt-in): the session controller lease (generation + holder) observed for the
-// active mission. null when no mission/lease exists -> nothing to fence, behaviour unchanged.
+// V5-03 fence: active mission controller lease, or null (no lease -> unchanged).
 export function observeAcceptController(rootDir) {
   try {
     const mid = readActive(rootDir)?.activeMissionId;
@@ -78,7 +77,7 @@ function controllerChanged(bound, rootDir) {
   return !now || now.missionId !== bound.missionId || now.owner !== bound.owner || now.generation !== bound.generation;
 }
 
-// `controller` = lease observed at LAUNCH (defaults to now for callers that write at launch time).
+// controller = lease at launch.
 export function writeAcceptCachedResult(rootDir, promptText, result, controller = undefined) {
   try {
     if (!DEFINITIVE_STATUSES.has(result?.status)) return;
@@ -219,7 +218,6 @@ export function applyRouteDecisionAccept({ rootDir, config, routeSummary, prompt
     guard: (value) => !(highRisk && value === 'informational'),
   });
   if (fenced) {
-    // deterministic fallback stays; record why the late answer was refused
     outcome.reason = 'controller-changed';
     outcome.receipt.reason = 'controller-changed';
   }
