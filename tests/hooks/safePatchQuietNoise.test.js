@@ -32,8 +32,9 @@ describe('safe patch noise', () => {
   it.each([
     ['/tmp/ukit-scratch.txt'],
     ['/private/tmp/ukit-scratch.txt'],
-    [path.join(os.tmpdir(), 'ukit-scratch.txt')],
-  ])('OS temp target %s is skipped silently', (target) => {
+    // stable label: os.tmpdir() differs per runner process, so it must not be in the test id
+    ['os.tmpdir()', path.join(os.tmpdir(), 'ukit-scratch.txt')],
+  ].map((row) => (row.length === 1 ? [row[0], row[0]] : row)))('OS temp target %s is skipped silently', (_label, target) => {
     const r = run(target);
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');
