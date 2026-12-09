@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.16 - 2026-12-09
+
+### UVE flaky-test policy (requirements 351-354)
+- `test-batches` now reports tests that passed only on a retry (vitest/jest `retry`: a passed test with recorded failure messages) in `summary.flaky` and a FLAKY summary line, separate from the clean counts. A retried pass is never recorded as UVE evidence or learned into the coverage map (`evidenceOk` = `fileOk` and not flaky). Real failures still fail the run; there is no quarantine mechanism. Tests: `tests/index/uve/uveFlakyPolicy.test.js`.
+
+### UVE security (requirements 421-440)
+- New `docs/release/uve-threat-model.md` (assets, trust boundaries, mitigations with code + test refs, residual risks) and adversarial suite `tests/index/uve/uveAdversarial.test.js`: prompt injection in source/test text, forged and corrupted evidence, cross-project reuse, secret-like env values, symlinked stores, interleaved writers, foreign-platform artifacts. Known residual: `writeGate`/ledger lack a symlink check (it.todo).
+- V5 trace: UVE 341-360 and 421-440 tracked per requirement; V5-04 A24 worker comparison and UVE 461-480 evidence added.
+
 ## 5.2.15 - 2026-12-09
 
 ### UVE runtime coverage lane (requirements 141-160)

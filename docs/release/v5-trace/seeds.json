@@ -1203,12 +1203,207 @@
   {
    "row": "UVE",
    "from": 341,
-   "to": 360,
+   "to": 341,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/uve.md",
+    "test:tests/index/uve/uvePlanInvariant.test.js#sum of statuses equals the universe"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 342,
+   "to": 342,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uvePlanInvariant.test.js#assertInvariant throws on a dropped"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 343,
+   "to": 343,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveEvidence.test.js#input change (fixture) makes the old record unreachable by key"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 344,
+   "to": 344,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uvePlanInvariant.test.js#discovered-but-unindexed test is required even with no changes"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 345,
+   "to": 345,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveSemanticLane.test.js#applied: valid add promotes",
+    "test:tests/index/uve/uvePlanInvariant.test.js#ranker can only add"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 346,
+   "to": 346,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveReceiptGate.test.js#run returns too few results (planned file missing): not PASS"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 347,
+   "to": 347,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveTriggers.test.js#index older than the change (stale)"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 348,
+   "to": 348,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content, transitive import content, lockfile, config, fixtures"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 349,
+   "to": 349,
    "status": "partial",
    "refs": [
-    "test:tests/index/uve/uveEmptyInventory.test.js#is INCOMPLETE with a non-zero exit, never PASS"
+    "doc:docs/release/uve.md"
    ],
-   "gap": "no flaky detection/quarantine policy"
+   "gap": "no test proves security/auth changes are high-impact by default (only trigger/seed rules)"
+  },
+  {
+   "row": "UVE",
+   "from": 350,
+   "to": 350,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content, transitive import content"
+   ],
+   "gap": "no explicit downstream-integration test for public API / storage schema changes"
+  },
+  {
+   "row": "UVE",
+   "from": 351,
+   "to": 351,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveFlakyPolicy.test.js#351/352 a test that failed then passed on retry is flagged flaky"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 352,
+   "to": 352,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveFlakyPolicy.test.js#a genuinely failed test keeps failing the run"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 353,
+   "to": 353,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveFlakyPolicy.test.js#353 retry attempts are summarised in summary.flaky"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 354,
+   "to": 354,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveFlakyPolicy.test.js#354 there is no quarantine mechanism",
+    "doc:docs/release/uve.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 355,
+   "to": 355,
+   "status": "partial",
+   "refs": [],
+   "gap": "no rename-provenance test; content-hash keys give a renamed file a new key (history not carried)"
+  },
+  {
+   "row": "UVE",
+   "from": 356,
+   "to": 356,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveCachedSafety.test.js#closed gate runs required + cached + unaffected (full set)"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 357,
+   "to": 357,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveReceiptGate.test.js#a forced-all plan skips nothing even with an open gate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 358,
+   "to": 358,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveGateEvaluate.test.js#release purpose ignores an open gate; daily honours it"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 359,
+   "to": 359,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve.md"
+   ],
+   "gap": "doc statement only; no test asserting labels"
+  },
+  {
+   "row": "UVE",
+   "from": 360,
+   "to": 360,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveReceiptGate.test.js#crashed process (incomplete batch) cannot be PASS"
+   ],
+   "gap": ""
   },
   {
    "row": "UVE",
@@ -1239,12 +1434,220 @@
   {
    "row": "UVE",
    "from": 421,
+   "to": 421,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "doc:docs/release/uve-threat-model.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 422,
+   "to": 422,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#injection text in test/source comments leaves every plan status identical"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 423,
+   "to": 423,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#a semantic decider echoing injected instructions cannot demote"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 424,
+   "to": 424,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#malformed shape",
+    "test:tests/index/uveSemantic.test.js#adds valid ids, rejects fabricated ids"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 425,
+   "to": 425,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#command-like or out-of-universe id"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 426,
+   "to": 426,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#is never recorded as evidence"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 427,
+   "to": 427,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#corrupted evidence object",
+    "test:tests/index/uve/uveTrust.test.js#a hand-written pass record with no integrity is rejected"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 428,
+   "to": 428,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#a genuine record copied from an identical project",
+    "test:tests/index/uve/uveTrust.test.js#a record copied from another project is rejected"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 429,
+   "to": 429,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#secret-like env values change no evidence key"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 430,
+   "to": 430,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-threat-model.md"
+   ],
+   "gap": "structural only (no elevation, env filtered); no dedicated test"
+  },
+  {
+   "row": "UVE",
+   "from": 431,
+   "to": 431,
+   "status": "partial",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#coverage map is not learned through a symlinked store",
+    "test:tests/index/uve/uveTrust.test.js#evidence store behind a symlink"
+   ],
+   "gap": "writeGate/ledger have no stateDirSafe check (it.todo; uve.mjs frozen for shadow evidence)"
+  },
+  {
+   "row": "UVE",
+   "from": 432,
+   "to": 432,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#interleaved writers of one key"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 433,
+   "to": 433,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveAdversarial.test.js#artifact built for another platform is refused"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 434,
+   "to": 434,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uveSemantic.test.js#keeps mandatory security tests regardless of model output"
+   ],
+   "gap": "policy item; no dedicated test"
+  },
+  {
+   "row": "UVE",
+   "from": 435,
+   "to": 435,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-threat-model.md"
+   ],
+   "gap": "policy item; no dedicated test"
+  },
+  {
+   "row": "UVE",
+   "from": 436,
+   "to": 436,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-threat-model.md"
+   ],
+   "gap": "policy item; no dedicated test"
+  },
+  {
+   "row": "UVE",
+   "from": 437,
+   "to": 437,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-threat-model.md"
+   ],
+   "gap": "policy item; no dedicated test"
+  },
+  {
+   "row": "UVE",
+   "from": 438,
+   "to": 438,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveReceiptGate.test.js#a forced-all plan skips nothing even with an open gate"
+   ],
+   "gap": "policy item; no dedicated test"
+  },
+  {
+   "row": "UVE",
+   "from": 439,
+   "to": 439,
+   "status": "done",
+   "refs": [
+    "commit:3bc19f17",
+    "test:tests/index/uve/uveTrust.test.js#a forged record with a recomputed integrity but no UVE receipt is rejected",
+    "test:tests/index/uve/uveAdversarial.test.js#corrupted evidence object"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 440,
    "to": 440,
    "status": "partial",
    "refs": [
-    "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content"
+    "doc:docs/release/uve-threat-model.md"
    ],
-   "gap": "no UVE threat model; no tamper/path-escape suite for evidence/gate files"
+   "gap": "security verification only via release:verify + independent review of the shipping candidate"
   },
   {
    "row": "UVE",
