@@ -80,6 +80,16 @@ export const ROUTE_CATALOG = [
     ],
   },
   {
+    id: 'rust',
+    path: '.claude/skills/rust/SKILL.md',
+    order: 4.6,
+    signals: [
+      { type: 'prompt', regex: /\b(rust|rustc|rustup|rustfmt|cargo|clippy|crates?|cargo\.toml|cargo\.lock|rust-toolchain)\b/i, score: 5 },
+      { type: 'command', regex: /\b(cargo|rustc|rustup|rustfmt|clippy-driver)\b/i, score: 4 },
+      { type: 'file', regex: /\.rs$|(?:^|\/)(?:Cargo\.(?:toml|lock)|rust-toolchain(?:\.toml)?)$/i, score: 5 },
+    ],
+  },
+  {
     id: 'sql-optimization-patterns',
     path: '.claude/skills/sql-optimization-patterns/SKILL.md',
     order: 16,

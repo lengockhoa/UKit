@@ -852,6 +852,18 @@ items:
     packs:
       - core
 
+  - id: rust-skill
+    type: skill
+    sourceTemplate: .claude/skills/rust/SKILL.md
+    targetPath: .claude/skills/rust/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: sql-optimization-patterns-skill
     type: skill
     sourceTemplate: .claude/skills/sql-optimization-patterns/SKILL.md
