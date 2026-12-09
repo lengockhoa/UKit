@@ -2,6 +2,22 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.27 - 2026-12-10
+
+### Features
+- `ukit mission schedule-report --evidence` reports the dispatch cap and heavy-job cap in force, read from the journal; older journals still read UNKNOWN (V5-04).
+- Observed dispatch failures are classified: model-not-found records `missing-model` and a 403/permission refusal records `permission-denied` as route-unavailable observations. Only quota/capacity opens a quota delay (V5-05).
+- Release closure distinguishes package, registry and consumer proof: a bare publish receipt no longer closes a release requirement, which needs registry proof and, when a consumer/update test is required, consumer proof. `ukit mission plan release` accepts `--consumer-ref` (V5-10 A38).
+- A late `unic-decision` accept answer is bound to the session controller lease seen at launch and refused with `controller-changed` when the lease changed before accept. No lease = unchanged behaviour (V5-03).
+- `scripts/bench/mission-intake.mjs` measures mission master intake (wall time, journal size, requirements kept) (V5-01).
+- `scripts/bench/parallel-agents.mjs` records per-agent exit code, redacted stderr tail, timings and a failure class (V5-12).
+
+### Fixes
+- `tests/mission/store.test.js` concurrent-append case uses a generous lock deadline; under host contention the 600 ms default fails open by design (spooled), which made the n=8 parallel bench flaky (V5-12).
+
+### Docs
+- New tests: A33 global update (published 5.1.0 installed with `npm install -g --prefix <tmp>`, then the candidate, then `ukit update`; memory survives), A38 release proof kinds, accept controller fence, intake perf, parallel-agents report.
+
 ## 5.2.26 - 2026-12-10
 
 ### Features

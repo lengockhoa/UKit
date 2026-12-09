@@ -21,7 +21,7 @@
 //        without a receipt is UNKNOWN: nextStep demands reconciliation against the real target, never a replay.
 //        intendMutation refuses on owner STOP, an unreconciled intent, or an already-succeeded id (no replay).
 //   recordDecision({..., id, decision, scope?, rejected?})           scoped decisions incl. rejected experiments
-//   recordRelease({..., version, tag?, gitHead?, integrity?, candidate?, verifiedRef?})   idempotent per version+tag;
+//   recordRelease({..., version, tag?, gitHead?, integrity?, candidate?, verifiedRef?, consumerRef?})   idempotent per version+tag;
 //        verifiedRef = post-publish verification evidence (artifact matches the qualified candidate)
 //   grantRelease({..., action, version, candidate?, by?})            V5-14 candidate-bound grant (evidence kind
 //        'release-grant', ref '<action>@<version>'). Required only when the plan's releaseGates name 'release-grant';
@@ -139,13 +139,13 @@ export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '',
   if (evs.some((e) => e.kind === 'job.end') && !readPlan(projectRoot, missionId)?.jobs.some((x) => x.jobId === jid && x.derived)) return { ok: true, duplicate: true }; // a replayed result never ends a job twice
   return emit(projectRoot, missionId, 'job.end', { jobId: clean(jobId, 80), outcome, ref: clean(ref, 200) });
 }
-export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '', consumerRef = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!version) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId);
   const prev = st?.releases.find((r) => r.version === version && r.tag === tag);
-  if (prev && (prev.verifiedRef || !verifiedRef)) return { ok: true, duplicate: true };
-  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef, 200) });
+  if (prev && (prev.verifiedRef || !verifiedRef) && (prev.consumerRef || !consumerRef)) return { ok: true, duplicate: true };
+  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200) });
 }
 export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -308,7 +308,10 @@ function applyPlanEvents(st, events) {
       case 'release.record': {
         const i = st.releases.findIndex((r) => r.version === d.version && r.tag === d.tag);
         if (i < 0) st.releases = [...st.releases, { ...d, ts: e.ts }].slice(-20);
-        else if (d.verifiedRef && !st.releases[i].verifiedRef) st.releases[i] = { ...st.releases[i], ...d, ts: st.releases[i].ts, verifiedAt: e.ts };
+        else {
+          const o = st.releases[i]; const newV = d.verifiedRef && !o.verifiedRef; const newC = d.consumerRef && !o.consumerRef;
+          if (newV || newC) st.releases[i] = { ...o, ...d, verifiedRef: o.verifiedRef || d.verifiedRef || '', consumerRef: o.consumerRef || d.consumerRef || '', ts: o.ts, ...(newV ? { verifiedAt: e.ts } : {}) };
+        }
         break;
       }
       case 'mutation.intent': {

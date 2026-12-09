@@ -50,7 +50,7 @@ describe('scheduleEvidence via hook path', () => {
     expect(row(ev, 'a').durationMs).toBe('UNKNOWN');
     expect(row(ev, 'a').outcome).toBe('running-or-unrecorded-end');
     expect(ev.unknown.join('|')).toMatch(/end time/);
-    expect(ev.unknown.join('|')).toMatch(/heavyJobCap and dispatch cap values/);
+    expect(ev.caps.heavyJobCap).toEqual(expect.any(Number)); // hook path records the caps in force (older journals: see caps test)
     expect(ev.queueWaits).toMatchObject({ samples: 0, totalMs: 'UNKNOWN', maxMs: 'UNKNOWN' });
     for (const r of ev.dispatchRows) { if (r.lane === 'UNKNOWN') expect(r.lane).toBe('UNKNOWN'); }
   });
@@ -100,7 +100,9 @@ describe('scheduleEvidence via Codex CLI', () => {
     expect(j.dispatchRows.find((r) => r.toolUseId === 'f1')).toMatchObject({ outcome: 'completed', declaredFiles: ['src/q.js'] });
     lines.length = 0; await run('schedule-report', '--evidence');
     expect(lines.join('\n')).toMatch(/schedule evidence - 4 dispatch\(es\), peak concurrency \d+, heavy-cap hits 1, same-file denials 1/);
-    expect(lines.join('\n')).toMatch(/UNKNOWN: heavyJobCap/);
+    // the CLI dispatch path records the caps in force, so they are no longer UNKNOWN
+    expect(lines.join('\n')).not.toMatch(/UNKNOWN: heavyJobCap/);
+    expect(j.caps.heavyJobCap).toEqual(expect.any(Number));
   });
 });
 
@@ -111,5 +113,24 @@ describe('scheduleEvidence lane/tier', () => {
     await dispatchStart({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, toolUseId: 'lt', description: 'review', lane: 'review-release', tier: 'smart' });
     const r = row(scheduleEvidence(c), 'lt');
     expect(r).toMatchObject({ lane: 'review-release', tier: 'smart' });
+  });
+});
+
+describe('scheduleEvidence caps in force', () => {
+  it('records dispatch cap and heavy cap on the dispatch event and reports them', async () => {
+    const { dispatchStart } = await import('../../template_project/.claude/ukit/runtime/mission/goal.mjs');
+    const c = await setup();
+    await dispatchStart({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, toolUseId: 'cp', description: 'x', cap: 3, heavyCap: 2 });
+    const ev = scheduleEvidence(c);
+    expect(ev.caps).toEqual({ dispatchCap: 3, heavyJobCap: 2 });
+    expect(ev.unknown.join('|')).not.toMatch(/heavyJobCap/);
+  });
+  it('an older journal without caps still reads UNKNOWN', async () => {
+    const { dispatchStart } = await import('../../template_project/.claude/ukit/runtime/mission/goal.mjs');
+    const c = await setup();
+    await dispatchStart({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, toolUseId: 'old', description: 'x' });
+    const ev = scheduleEvidence(c);
+    expect(ev.caps).toEqual({ dispatchCap: 'UNKNOWN', heavyJobCap: 'UNKNOWN' });
+    expect(ev.unknown.join('|')).toMatch(/heavyJobCap/);
   });
 });

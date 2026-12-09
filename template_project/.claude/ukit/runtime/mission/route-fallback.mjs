@@ -20,6 +20,15 @@ export function classifyCapacityFailure(text) {
   if (/\b429\b|\b529\b|rate[ _-]?limit|overloaded|over capacity|at capacity|too many requests/i.test(t)) return 'capacity';
   return null;
 }
+// Conservative classifier for observed route failures that are NOT capacity -> 'missing-model' | 'permission-denied' | null.
+// Local OS errors (EACCES/EPERM, ssh publickey) are not route failures and are never classified.
+export function classifyRouteFailure(text) {
+  const t = String(text ?? '').slice(0, 4000);
+  if (!t || /\b(EACCES|EPERM)\b|publickey/i.test(t)) return null;
+  if (/model[_ ]not[_ ]found|model\b[^\n]{0,80}\b(not found|does not exist|not exist|is not available|unavailable)\b|\b(unknown|invalid) model\b/i.test(t)) return 'missing-model';
+  if (/\b403\b|\bforbidden\b|permission[_ ]denied|not allowed|not permitted to (use|access)/i.test(t)) return 'permission-denied';
+  return null;
+}
 // Fold journal events (seq order) into {<tier>: {reason, until}} holding only unexpired entries; a later route.available clears.
 export function observedUnavailable(events, now = Date.now()) {
   const m = {};

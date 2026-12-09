@@ -53,53 +53,113 @@ function parseLevels(raw) {
   return levels;
 }
 
-function runLevel(n, cmd) {
+const STDERR_TAIL_MAX = 400;
+const RAW_KEEP = 8192;
+const LOCK_TIMEOUT_RE = /(lock[^\n]{0,80}(time(d)? ?out|timeout|could not (be )?acquire|failed to acquire|ELOCKED|EEXIST|stale))|((time(d)? ?out|timeout)[^\n]{0,80}lock)/i;
+const LOCK_WAIT_RE = /lock[^\n]{0,60}?(?:wait(?:ed)?|after|took)[^\d\n]{0,20}(\d+(?:\.\d+)?)\s*ms/i;
+
+// Redact absolute host paths, home dir, emails and token-looking values from a stderr tail.
+export function redactTail(text, max = STDERR_TAIL_MAX) {
+  let out = String(text || '');
+  const home = os.homedir();
+  if (home && home.length > 1) out = out.split(home).join('<home>');
+  out = out
+    .replace(/\/(?:Users|home|var\/folders|private|Volumes|tmp)\/[^\s'"`:)]*/g, '<path>')
+    .replace(/[A-Za-z]:\\[^\s'"`]*/g, '<path>')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '<email>')
+    .replace(/\b(?:sk|ghp|npm|xox[a-z])[-_][A-Za-z0-9_-]{12,}/g, '<token>')
+    .replace(/((?:token|secret|password|api[_-]?key)\s*[=:]\s*)\S+/gi, '$1<redacted>');
+  return out.length > max ? out.slice(-max) : out;
+}
+
+// Failure classification: lock-timeout / non-zero-exit / crash / timeout; null = success.
+export function classifyAgent({ exitCode, signal, spawnError, timedOut, output }) {
+  if (timedOut) return 'timeout';
+  if (spawnError || (signal && exitCode == null)) return 'crash';
+  if (exitCode === 0) return null;
+  if (LOCK_TIMEOUT_RE.test(output || '')) return 'lock-timeout';
+  return 'non-zero-exit';
+}
+
+export function parseLockWaitMs(output) {
+  const m = LOCK_WAIT_RE.exec(output || '');
+  return m ? Number(m[1]) : null; // null = command did not report a lock wait
+}
+
+export function runLevel(n, cmd, { timeoutMs = LEVEL_TIMEOUT_MS } = {}) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     let live = 0;
     let highWater = 0;
-    let failures = 0;
     let settled = 0;
     let timedOut = false;
     let finished = false;
     const children = [];
+    const agents = [];
+    const finalize = (i, extra) => {
+      const rec = agents[i];
+      const output = rec.raw;
+      const endedAtMs = Date.now() - t0;
+      const failureClass = classifyAgent({ ...extra, output, timedOut: extra.timedOut });
+      agents[i] = {
+        agent: i + 1,
+        exitCode: extra.exitCode ?? null,
+        signal: extra.signal ?? null,
+        stderrTail: redactTail(rec.err),
+        lockWaitMs: parseLockWaitMs(output),
+        startMs: rec.startMs,
+        endMs: endedAtMs,
+        durationMs: endedAtMs - rec.startMs,
+        outcome: failureClass ? 'fail' : 'pass',
+        failureClass,
+      };
+    };
     // BUG-C22-21: per-level deadline — kill stragglers and resolve marked-failed.
     const deadline = setTimeout(() => {
       timedOut = true;
-      for (const child of children) {
+      children.forEach((child, i) => {
         if (!child.ukitSettled) {
           child.ukitSettled = true;
           settled += 1;
-          failures += 1;
+          finalize(i, { exitCode: null, signal: 'SIGKILL', timedOut: true });
           try {
             process.kill(-child.pid, 'SIGKILL'); // kill the whole process tree
           } catch {
             try { child.kill('SIGKILL'); } catch { /* already gone */ }
           }
         }
-      }
+      });
       maybeFinish();
-    }, LEVEL_TIMEOUT_MS);
+    }, timeoutMs);
     deadline.unref();
     for (let i = 0; i < n; i += 1) {
-      const child = spawn(cmd, { shell: true, stdio: 'ignore', detached: true });
+      const child = spawn(cmd, { shell: true, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+      agents[i] = { raw: '', err: '', startMs: Date.now() - t0 };
       live += 1;
       highWater = Math.max(highWater, live);
       children.push(child);
-      child.on('error', () => {
+      const keep = (prev, chunk) => (prev + chunk).slice(-RAW_KEEP);
+      child.stdout.on('data', (d) => { agents[i].raw = keep(agents[i].raw, d.toString()); });
+      child.stderr.on('data', (d) => {
+        const t = d.toString();
+        agents[i].raw = keep(agents[i].raw, t);
+        agents[i].err = keep(agents[i].err, t);
+      });
+      child.on('error', (e) => {
         if (child.ukitSettled) return;
         child.ukitSettled = true;
         live -= 1;
         settled += 1;
-        failures += 1;
+        agents[i].err = keep(agents[i].err, String(e && e.message));
+        finalize(i, { exitCode: null, spawnError: true });
         maybeFinish();
       });
-      child.on('exit', (code) => {
+      child.on('close', (code, signal) => {
         if (child.ukitSettled) return;
         child.ukitSettled = true;
         live -= 1;
         settled += 1;
-        if (code !== 0) failures += 1;
+        finalize(i, { exitCode: code, signal });
         maybeFinish();
       });
     }
@@ -109,9 +169,12 @@ function runLevel(n, cmd) {
         finished = true;
         clearTimeout(deadline);
         if (timedOut) {
-          console.error(`[bench] level n=${n}: deadline ${LEVEL_TIMEOUT_MS}ms exceeded — unsettled children killed and counted as failures`);
+          console.error(`[bench] level n=${n}: deadline ${timeoutMs}ms exceeded — unsettled children killed and counted as failures`);
         }
-        resolve({ n, wallClockMs: Date.now() - t0, failures, concurrencyHighWaterMark: highWater, timedOut });
+        const failures = agents.filter((a) => a.outcome === 'fail').length;
+        const failureClasses = {};
+        for (const a of agents) if (a.failureClass) failureClasses[a.failureClass] = (failureClasses[a.failureClass] || 0) + 1;
+        resolve({ n, wallClockMs: Date.now() - t0, failures, failureClasses, agents, concurrencyHighWaterMark: highWater, timedOut });
       }
     }
   });
@@ -178,8 +241,8 @@ async function main() {
 
   const result = {
     cpuCount,
-    levels: rows.map(({ n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark, timedOut, unmeasurable }) => ({
-      n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark, timedOut, unmeasurable,
+    levels: rows.map(({ n, wallClockMs, slowdownFactor, perRunCost, failures, failureClasses, agents, concurrencyHighWaterMark, timedOut, unmeasurable }) => ({
+      n, wallClockMs, slowdownFactor, perRunCost, failures, failureClasses, agents, concurrencyHighWaterMark, timedOut, unmeasurable,
     })),
     recommended,
     measurementConditions: { loadAvgStart, loadAvgEnd, startedAt, finishedAt, cpuCount },
@@ -209,6 +272,12 @@ async function main() {
     fs.writeFileSync(outPath, body);
   } catch (err) {
     fail(`cannot write --out ${outPath}: ${err.message}`);
+  }
+
+  for (const r of result.levels) {
+    for (const a of r.agents.filter((x) => x.outcome === 'fail')) {
+      console.log(`n=${r.n} agent ${a.agent}: FAIL class=${a.failureClass} exit=${a.exitCode} signal=${a.signal} lockWaitMs=${a.lockWaitMs} ${a.startMs}-${a.endMs}ms stderrTail=${JSON.stringify(a.stderrTail)}`);
+    }
   }
 
   const totalFailures = result.levels.reduce((s, r) => s + r.failures, 0);

@@ -19,7 +19,7 @@ import { listPrompts } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
 import { startSpan } from '../hook-span.mjs';
-import { classifyCapacityFailure, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
+import { classifyCapacityFailure, classifyRouteFailure, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
 import { processIdentity, processLiveness } from './hostproc.mjs';
 import { autoDelayStart, autoDelayEnd } from './delay.mjs';
 import { guardController } from './controller.mjs';
@@ -220,7 +220,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const conflict = !replay ? fileConflict(fileList, live) : null;
       const heavyRunning = live.filter((x) => x.heavy).length;
       const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40) } } : {}) };
-      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } });
+      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
       const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}) } });
       if (!replay && stopNow) {
@@ -299,7 +299,8 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     try {
       const tier = clean(disp.data.tier, 20);
       if (r.ok && !r.duplicate && tier) {
-        const reason = status === 'failed' ? classifyCapacityFailure(resultText) : null;
+        // missing-model / permission-denied record the observation too, but only quota/capacity open a delay (V5-19 block below).
+        const reason = status === 'failed' ? (classifyCapacityFailure(resultText) || classifyRouteFailure(resultText)) : null;
         if (reason) {
           let ms = cooldownMs;
           if (!(ms > 0)) { try { ms = routeCooldownMs(JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'))); } catch { ms = routeCooldownMs(null); } }

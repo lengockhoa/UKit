@@ -1,7 +1,7 @@
 // V5-05 runtime fallback: pure decision + dispatch wiring (hook path shared by the Codex CLI `ukit mission dispatch start`).
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
-import { resolveWorkerRoute } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
+import { resolveWorkerRoute, classifyRouteFailure, classifyCapacityFailure } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
 import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
@@ -76,5 +76,23 @@ describe('dispatch wiring', () => {
     expect(dispatchOf(c, 'blocked').routeBlocked).toMatchObject({ preferred: pref, reason: 'quota' });
     const end = readEvents(c.projectRoot, c.missionId).find((e) => e.kind === 'dispatch.end' && e.data.toolUseId === 'blocked');
     expect(end.data.reason).toBe('route-blocked');
+  });
+});
+
+describe('classifyRouteFailure', () => {
+  it.each([
+    ['{"error":{"code":"model_not_found"}}', 'missing-model'],
+    ['The model claude-x does not exist', 'missing-model'],
+    ['model gpt-9 not found', 'missing-model'],
+    ['HTTP 403 Forbidden', 'permission-denied'],
+    ['permission denied for this deployment', 'permission-denied'],
+    ['You are not allowed to use this tier', 'permission-denied'],
+  ])('%s -> %s', (t, r) => { expect(classifyRouteFailure(t)).toBe(r); });
+  it('ordinary or local failures are not classified; capacity stays with the capacity classifier', () => {
+    expect(classifyRouteFailure('')).toBeNull();
+    expect(classifyRouteFailure('EACCES: permission denied, open /tmp/x')).toBeNull();
+    expect(classifyRouteFailure('TypeError: x is undefined at line 4030')).toBeNull();
+    expect(classifyRouteFailure('429 rate limit')).toBeNull();
+    expect(classifyCapacityFailure('model_not_found')).toBeNull();
   });
 });

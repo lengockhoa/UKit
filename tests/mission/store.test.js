@@ -53,7 +53,8 @@ describe('mission store', () => {
     const r2 = await appendEvent(root, missionId, { kind: 'k', dedupeKey: 'same' });
     expect(r1.duplicate).toBe(false);
     expect(r2.duplicate).toBe(true);
-    const all = await Promise.all([1, 2, 3, 4, 5].map((n) => appendEvent(root, missionId, { kind: 'k', dedupeKey: `n${n}` })));
+    const all = await Promise.all([1, 2, 3, 4, 5].map((n) => appendEvent(root, missionId, { kind: 'k', dedupeKey: `n${n}` }, { deadlineMs: 10_000 })));
+    // Generous deadline: under host contention the 600 ms default can expire and fail open (spooled); this test checks ordering, not the deadline.
     expect(all.every((r) => r.ok)).toBe(true);
     expect(readEvents(root, missionId).map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6]);
   });

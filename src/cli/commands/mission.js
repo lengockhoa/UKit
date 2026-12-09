@@ -111,7 +111,8 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   }
   if (sub === 'release') {
     const vr = flag(args, '--verified-ref');
-    const r = await plan.recordRelease({ ...ctx, version: args[0], tag: args[1] || 'latest', gitHead: args[2] || '', verifiedRef: typeof vr === 'string' ? vr : '' });
+    const cr = flag(args, '--consumer-ref');
+    const r = await plan.recordRelease({ ...ctx, version: args[0], tag: args[1] || 'latest', gitHead: args[2] || '', verifiedRef: typeof vr === 'string' ? vr : '', consumerRef: typeof cr === 'string' ? cr : '' });
     done(r, r?.duplicate ? `release ${args[0]} already recorded` : `release ${args[0]} recorded`);
     return;
   }

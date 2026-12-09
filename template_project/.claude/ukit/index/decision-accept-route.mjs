@@ -7,6 +7,8 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolveAcceptPolicy, decideAcceptance } from './decision-accept.mjs';
+import { readActive } from '../runtime/mission/store.mjs';
+import { controllerStatus } from '../runtime/mission/controller.mjs';
 import { ROUTE_CONTRACT_VERSION, ROUTE_SHADOW_QUESTIONS, resolveDecisionPlaneStage } from './route-resolver.mjs';
 
 // v4 M3 S3 (hook/helper path): opt-in accept of the typed intent.kind decision.
@@ -57,7 +59,27 @@ export function hasAcceptCachedResult(rootDir, promptText) {
   return readAcceptCacheEntry(rootDir, promptText) !== null;
 }
 
-export function writeAcceptCachedResult(rootDir, promptText, result) {
+// V5-03 controller fence (opt-in): the session controller lease (generation + holder) observed for the
+// active mission. null when no mission/lease exists -> nothing to fence, behaviour unchanged.
+export function observeAcceptController(rootDir) {
+  try {
+    const mid = readActive(rootDir)?.activeMissionId;
+    if (!mid) return null;
+    const st = controllerStatus(rootDir, mid);
+    return st.held ? { missionId: mid, owner: st.owner, generation: st.generation } : null;
+  } catch {
+    return null;
+  }
+}
+
+function controllerChanged(bound, rootDir) {
+  if (!bound) return false; // no lease at launch -> not fenced
+  const now = observeAcceptController(rootDir);
+  return !now || now.missionId !== bound.missionId || now.owner !== bound.owner || now.generation !== bound.generation;
+}
+
+// `controller` = lease observed at LAUNCH (defaults to now for callers that write at launch time).
+export function writeAcceptCachedResult(rootDir, promptText, result, controller = undefined) {
   try {
     if (!DEFINITIVE_STATUSES.has(result?.status)) return;
     const file = acceptCachePath(rootDir);
@@ -70,6 +92,7 @@ export function writeAcceptCachedResult(rootDir, promptText, result) {
       contractVersion: result.contractVersion ?? null,
       observedModel: result.observedModel ?? null,
       answers: (Array.isArray(result.answers) ? result.answers : []).filter((a) => a?.decisionKey === ACCEPT_KEY),
+      controller: controller === undefined ? observeAcceptController(rootDir) : controller,
     };
     const keys = Object.keys(entries).slice(-ACCEPT_CACHE_MAX_ENTRIES);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -114,6 +137,7 @@ export async function fetchAcceptDecisionInline({ rootDir, config, routeSummary,
   if (!resolveAcceptPolicy(config, stage).enabled) return { status: 'unavailable', fallbackCode: 'accept-disabled' };
   if (!Number.isFinite(deadlineMs) || deadlineMs < 300) return { status: 'unavailable', fallbackCode: 'no-budget' };
   // the adapter's own cumulative deadline sits below the kill timer (spawn + parse headroom)
+  const launchController = observeAcceptController(rootDir);
   const batch = buildAcceptBatch({ routeSummary, routingContext, deadlineMs: Math.max(200, deadlineMs - 250) });
   if (!batch) return { status: 'unavailable', fallbackCode: 'no-question' };
   const promptText = routingContext?.lastExplicitUserPromptText || routingContext?.promptText || '';
@@ -133,7 +157,7 @@ export async function fetchAcceptDecisionInline({ rootDir, config, routeSummary,
       child.stdin.end(JSON.stringify(batch));
     } catch { finish({ status: 'unavailable', fallbackCode: 'adapter-spawn-failed' }); }
   });
-  writeAcceptCachedResult(rootDir, promptText, result);
+  writeAcceptCachedResult(rootDir, promptText, result, launchController);
   return result;
 }
 
@@ -160,6 +184,19 @@ export async function logAcceptOutcome(rootDir, outcome, stage) {
   }
 }
 
+async function logControllerRefusal(rootDir, outcome, stage) {
+  try {
+    const { appendDecisionReceipt } = await import('../runtime/execution-ledger.mjs');
+    await appendDecisionReceipt(rootDir, {
+      kind: 'fallback', boundary: 'route', stage, outcomeClass: 'accept-refused',
+      checkpoint: 'reason=controller-changed', latencyClass: 'fast', decisionKeys: [outcome.receipt.decisionKey],
+      agreement: 'unknown', fallbackCode: 'controller-changed',
+    });
+  } catch {
+    // receipt loss is advisory
+  }
+}
+
 /**
  * Apply the accept policy to a finalized route summary (mutates intent.kind + decisionPlane.accept
  * only when applied/recorded). Returns the outcome or null when the policy is not enabled.
@@ -171,19 +208,25 @@ export function applyRouteDecisionAccept({ rootDir, config, routeSummary, prompt
   const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY);
   const highRisk = routeSummary?.riskFloor?.floor === 'high-risk';
   const result = cachedResult === undefined ? readAcceptCachedResult(rootDir, promptText) : cachedResult;
+  const fenced = cachedResult === undefined && result && controllerChanged(result.controller, rootDir);
   const outcome = decideAcceptance({
     decisionKey: ACCEPT_KEY,
     deterministicValue: routeSummary?.intent?.kind ?? null,
     candidates: question?.candidates ?? [],
-    result,
+    result: fenced ? null : result,
     policy,
     // a model answer may never relax a high-risk route to read-only informational
     guard: (value) => !(highRisk && value === 'informational'),
   });
+  if (fenced) {
+    // deterministic fallback stays; record why the late answer was refused
+    outcome.reason = 'controller-changed';
+    outcome.receipt.reason = 'controller-changed';
+  }
   if (outcome.applied) routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };
   routeSummary.decisionPlane = { ...(routeSummary.decisionPlane ?? { stage }), accept: outcome.receipt };
   // callers that can await (route-task) use outcome.logged; the hook fires and forgets.
-  Object.defineProperty(outcome, 'logged', { value: logAcceptOutcome(rootDir, outcome, stage), enumerable: false });
+  Object.defineProperty(outcome, 'logged', { value: fenced ? logControllerRefusal(rootDir, outcome, stage) : logAcceptOutcome(rootDir, outcome, stage), enumerable: false });
   return outcome;
 }
 

@@ -98,4 +98,20 @@ describe('dispatch wiring (hook path + CLI path)', () => {
     await pre(c, 'c');
     expect(dispatchOf(c, 'c').tier).toBe(pref);
   });
+  it.each([['model_not_found: the model does not exist', 'missing-model'], ['HTTP 403 Forbidden', 'permission-denied']])('%s records route.unavailable %s but opens no quota delay', async (text, reason) => {
+    const c = await setup();
+    await pre(c, 'a');
+    const pref = dispatchOf(c, 'a').tier;
+    await end(c, 'a', 'failed', { resultText: text, cooldownMs: 600000 });
+    expect(kinds(c, 'route.unavailable')[0].data).toMatchObject({ tier: pref, reason });
+    expect(kinds(c, 'delay.start')).toHaveLength(0);
+    await pre(c, 'b');
+    expect(dispatchOf(c, 'b').routeFallback).toMatchObject({ from: pref, reason });
+  });
+  it('a quota failure still opens a delay', async () => {
+    const c = await setup();
+    await pre(c, 'a');
+    await end(c, 'a', 'failed', { resultText: 'quota exceeded', cooldownMs: 600000 });
+    expect(readEvents(c.projectRoot, c.missionId).some((e) => /delay/.test(e.kind))).toBe(true);
+  });
 });

@@ -8,7 +8,7 @@ import { runHook as gate } from '../../template_project/.claude/hooks/owner-stop
 import { closureCheck, wantsPublish } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { listPrompts, recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
-import { clearPlanBlocker, confirmMutation, foldPlan, intendMutation, readPlan, reconcile, setPlan, setPlanBlocker, standingOwnerStop } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+import { clearPlanBlocker, confirmMutation, foldPlan, intendMutation, readPlan, recordRelease, reconcile, setPlan, setPlanBlocker, standingOwnerStop } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { playbookStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 
@@ -96,6 +96,9 @@ describe('obligations by task kind', () => {
     expect(await intendMutation({ ...P(c), id: 'pub-1', action: 'npm publish' })).toMatchObject({ ok: false, reason: 'unreconciled-intent' });
     expect(readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'mutation.intent')).toHaveLength(1);
     await confirmMutation({ ...P(c), id: 'pub-1', outcome: 'success', ref: 'npm@1.0.0' });
+    // V5-10: a publish receipt is package proof only; registry proof (post-publish verify) closes it
+    expect((await check(c)).release).toMatchObject({ code: 'release-registry-proof-missing' });
+    await recordRelease({ ...P(c), version: '1.0.0', verifiedRef: 'post-publish.json' });
     expect((await check(c)).verdict).toBe('closable');
   });
   it('a plan blocker is named as the remaining dependency', async () => {

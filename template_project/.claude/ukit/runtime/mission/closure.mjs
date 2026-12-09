@@ -17,6 +17,8 @@ import { readActive } from './store.mjs';
 // A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
 const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b[^.\n]{0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
 const NEGATED_RE = /\b(?:don'?t|do not|never|without|no|not)\b[^.\n]{0,20}\bpublish|(?:không|đừng|chưa)\s[^.\n]{0,15}(?:publish|phát hành|xuất bản|đẩy|đăng)/iu;
+const CONSUMER_RE = /\bconsumer\b|\bukit update\b|\b(install|update|upgrade)[- ]test\b/i;
+const needsConsumerProof = (text, plan) => CONSUMER_RE.test(text || '') || (plan?.milestones || []).some((m) => CONSUMER_RE.test(`${m.title || ''}`)) || CONSUMER_RE.test(plan?.objective || '');
 export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '');
 
 export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex' } = {}) {
@@ -100,12 +102,20 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     const pubReq = reqs.find((r) => wantsPublish(r.text));
     if (pubReq) {
       const pubs = (plan?.mutations || []).filter((m) => /publish/i.test(m.action));
-      if (!pubs.some((m) => m.status === 'success') && !(plan?.releases || []).some((r) => r.verifiedRef)) {
+      const rels = plan?.releases || [];
+      if (!pubs.some((m) => m.status === 'success') && !rels.some((r) => r.verifiedRef)) {
         const un = pubs.find((m) => m.status === 'unknown');
         rep.release = { code: 'release-receipt-missing', requirement: pubReq.id, unreceipted: un?.id || null };
         rep.items.push(un
           ? `release-receipt-missing: publish intent ${un.id} is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation ${un.id} success|absent before any retry`
           : `release-receipt-missing: ${pubReq.id} asks to publish; no publish receipt recorded`);
+      } else if (!rels.some((r) => r.verifiedRef)) {
+        // package proof only (upload accepted): registry proof (post-publish verify) is still missing
+        rep.release = { code: 'release-registry-proof-missing', requirement: pubReq.id, missing: ['registry'] };
+        rep.items.push(`release-registry-proof-missing: ${pubReq.id}: publish receipt is package proof only; record registry proof (post-publish verify ref) via recordRelease`);
+      } else if (needsConsumerProof(pubReq.text, plan) && !rels.some((r) => r.verifiedRef && r.consumerRef)) {
+        rep.release = { code: 'release-consumer-proof-missing', requirement: pubReq.id, missing: ['consumer'] };
+        rep.items.push(`release-consumer-proof-missing: ${pubReq.id}: registry proof recorded but no consumer install/update proof; record consumerRef via recordRelease`);
       }
     }
     if (!rep.requirements.total && !Object.keys(g.state.reqs).length) rep.items.push('no requirements recorded');

@@ -125,11 +125,14 @@ export function scheduleEvidence({ projectRoot, missionId } = {}) {
   if (rows.some((r) => r.lane === UNK)) unknown.push('lane (not recorded on some dispatches)');
   if (rows.some((r) => r.tier === UNK)) unknown.push('tier (not recorded on some dispatches)');
   if (rows.some((r) => r.endedAt === UNK)) unknown.push('end time (dispatch still running or end never recorded)');
-  unknown.push('heavyJobCap and dispatch cap values in force (not recorded in the journal)');
+  const lastOf = (f) => { for (const s of [...starts.values()].reverse()) if (Number.isFinite(s.data[f])) return s.data[f]; return UNK; };
+  const caps = { dispatchCap: lastOf('cap'), heavyJobCap: lastOf('heavyCap') };
+  if (caps.dispatchCap === UNK || caps.heavyJobCap === UNK) unknown.push('heavyJobCap and dispatch cap values in force (not recorded in the journal)');
   return {
     ...base,
     schema: 'ukit.schedule-evidence.v1',
     dispatchRows: rows,
+    caps,
     peak: { concurrency: peak, at: peakAt ?? UNK },
     heavyCapHits: rows.filter((r) => r.denial?.reason === 'heavy-cap').map((r) => ({ toolUseId: r.toolUseId, heavy: r.heavy, owner: r.denial.owner })),
     sameFileConflictsDenied: rows.filter((r) => r.denial?.reason === 'file-conflict').map((r) => ({ toolUseId: r.toolUseId, file: r.denial.file, owner: r.denial.owner })),
