@@ -219,6 +219,17 @@ export function createGraph(snap) {
       emit('edge.add', { edge });
       return edge;
     },
+    // Owner-visible disposition (V5-10 closure reconcile): a deferred/cancelled requirement needs a reason; tasks of a cancelled one are cancelled too.
+    deferRequirement(id, reason) {
+      if (!s.reqs[id] || !String(reason || '').trim()) return false;
+      emit('req.update', { id, patch: { status: 'deferred', reason: String(reason).slice(0, 200) } }); return true;
+    },
+    cancelRequirement(id, reason) {
+      if (!s.reqs[id] || !String(reason || '').trim()) return false;
+      emit('req.update', { id, patch: { status: 'cancelled', reason: String(reason).slice(0, 200) } });
+      for (const t of g.tasksForReq(id)) if (t.status !== 'verified' && t.status !== 'cancelled') emit('task.update', { id: t.id, patch: { status: 'cancelled', ts: Date.now() } });
+      return true;
+    },
     setReqStatus(id, status) { if (!s.reqs[id]) return false; emit('req.update', { id, patch: { status } }); return true; },
     setTaskStatus(taskId, status, { owner, paths } = {}) {
       try {
@@ -244,7 +255,7 @@ export function createGraph(snap) {
         const mid = evidence.missionId || g.missionId || null;
         const root = g.projectRoot;
         const bound = evidence.files && root ? bindFiles(root, evidence.files) : null;
-        const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now() };
+        const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now(), taskRevision: taskRevision(s.tasks[ac.taskId]) };
         if (mid) rec.missionId = mid;
         const cand = evidence.candidate || (root ? candidateOf(root) : null);
         if (cand) rec.candidate = cand;

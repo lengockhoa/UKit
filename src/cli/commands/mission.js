@@ -366,6 +366,8 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       else {
         log(`[UKit] mission close-check: ${rep.verdict} (${rep.requirements.satisfied}/${rep.requirements.total} requirement(s) satisfied)`);
         for (const i of rep.items) log(safe(`[UKit]   - ${i}`));
+        for (const d of rep.deferred || []) log(safe(`[UKit]   deferred: ${d.id} (${d.reason})`));
+        for (const d of rep.cancelled || []) log(safe(`[UKit]   cancelled: ${d.id} (${d.reason})`));
         for (const w of rep.warnings) log(`[UKit]   warning: ${w.id} ${w.code}`);
         if (closed) log('[UKit] mission: goal closed (closure-verified).');
       }

@@ -8,7 +8,7 @@
 //   {promptId,start,end} when the extractor located the sentence: refusal then = overlap with a [REDACTED:..] marker in the stored
 //   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
 import { candidateOf, evidenceStale } from './evidence.mjs';
-import { isLiveReq, loadGraph } from './graph.mjs';
+import { isLiveReq, loadGraph, taskRevision } from './graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { readPlan, standingOwnerStop } from './plan.mjs';
@@ -34,6 +34,9 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       const evs = ac.evidence || [];
       if (ac.status !== 'verified' || !evs.length) continue;
       const verdicts = evs.map((e) => evidenceStale(projectRoot, e, curCand));
+      // Evidence minted for an older revision of the task (steering bumped it since) no longer counts.
+      const rev = taskRevision(g.state.tasks[ac.taskId]);
+      if (evs.every((e) => Number.isInteger(e.taskRevision) && e.taskRevision < rev)) { staleAcs.set(ac.id, { files: [], reason: 'revision-changed' }); continue; }
       if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: verdicts.some((v) => v.reason) ? 'candidate-changed' : undefined });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
     }
@@ -44,6 +47,19 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       if (reqId) { missing.add(reqId); const o = staleOf.get(reqId) || { files: [] }; o.files.push(...files); if (reason) o.reason = reason; staleOf.set(reqId, o); }
     }
     rep.stale = [];
+    // Reconcile every captured requirement: satisfied (below), deferred/cancelled with a reason, or superseded/answered; anything else was dropped.
+    rep.deferred = []; rep.cancelled = []; rep.superseded = []; rep.dropped = [];
+    for (const r of Object.values(g.state.reqs)) {
+      if (!r) continue;
+      if (r.status === 'superseded' || r.status === 'answered') { rep.superseded.push({ id: r.id, by: r.supersededBy || null }); continue; }
+      if (r.status === 'deferred' || r.status === 'cancelled') {
+        const reason = String(r.reason || '').trim();
+        if (!reason) rep.dropped.push({ id: r.id, reason: `${r.status}-without-reason` });
+        else (r.status === 'deferred' ? rep.deferred : rep.cancelled).push({ id: r.id, reason });
+        continue;
+      }
+      if (r.status !== 'active' && r.status !== 'conflict') rep.dropped.push({ id: r.id, reason: 'unknown-status' });
+    }
     const reqs = Object.values(g.state.reqs).filter(isLiveReq);
     rep.requirements.total = reqs.length;
     const promptCache = new Map();
@@ -92,7 +108,8 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
           : `release-receipt-missing: ${pubReq.id} asks to publish; no publish receipt recorded`);
       }
     }
-    if (!rep.requirements.total) rep.items.push('no requirements recorded');
+    if (!rep.requirements.total && !Object.keys(g.state.reqs).length) rep.items.push('no requirements recorded');
+    for (const d of rep.dropped) rep.items.push(`${d.id}: dropped requirement (${d.reason}); satisfy, defer or cancel it with an owner-visible reason`);
     for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : 'no verified AC evidence'}`);
     for (const x of rep.stale) rep.items.push(`${x.id}: stale evidence (${[x.reason, ...x.files].filter(Boolean).join(', ')})`);
     for (const x of rep.refused) rep.items.push(`${x.id}: refused (${x.reason}, ${x.promptId})`);
@@ -100,7 +117,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     if (rep.ownerStop) rep.items.push(`standing owner STOP (${rep.ownerStop.promptId})`);
     if (rep.goalStopped) rep.items.push(`goal ${rep.goalStopped.goalId} is stopped; resume it explicitly before closing`);
     for (const b of rep.blockers) rep.items.push(`plan blocker ${b.id}`);
-    rep.status = rep.refused.length ? 'refused' : (rep.goalStopped || rep.ownerStop) ? 'stopped' : rep.items.length ? (rep.unverified.length || !rep.requirements.total ? 'unverified' : 'open') : 'ok';
+    rep.status = rep.refused.length ? 'refused' : (rep.goalStopped || rep.ownerStop) ? 'stopped' : rep.items.length ? (rep.unverified.length || rep.dropped.length || !Object.keys(g.state.reqs).length ? 'unverified' : 'open') : 'ok';
     if (!rep.items.length) rep.verdict = 'closable';
     return rep;
   } catch (e) {
