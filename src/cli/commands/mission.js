@@ -31,7 +31,7 @@ export function printMissionHelp(log = console.log) {
   log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
-  log('  schedule-report [--json]  scheduling/resource evidence: peak concurrency, heavy admissions/denials, file-conflict denials, waits (from the journal)');
+  log('  schedule-report [--json] [--evidence]  scheduling/resource evidence: peak concurrency, heavy admissions/denials, file-conflict denials, waits (from the journal)');
   log('  dispatch start <id> "<brief>" [--background] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
   log('  reconcile-codex [--since <iso>]  record sub-agent dispatches missing from this project\'s Codex session rollouts ($CODEX_HOME or ~/.codex; idempotent)');
@@ -357,6 +357,14 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const sm = await load(projectRoot, 'schedule.mjs');
       if (!sm?.scheduleReport) { fail('schedule runtime unavailable (run `ukit install`).'); return; }
       if (!missionId) { log('[UKit] mission: none active (nothing captured yet).'); return; }
+      if (argv.includes('--evidence') && sm.scheduleEvidence) {
+        const ev = sm.scheduleEvidence({ projectRoot, missionId });
+        if (argv.includes('--json')) { log(safe(JSON.stringify(ev, null, 2))); return; }
+        log(`[UKit] mission ${ev.missionId}: schedule evidence - ${ev.dispatches} dispatch(es), peak concurrency ${ev.peak.concurrency}, heavy-cap hits ${ev.heavyCapHits.length}, same-file denials ${ev.sameFileConflictsDenied.length}, idle gaps ${ev.idleGaps.length}`);
+        for (const d of ev.dispatchRows) log(safe(`[UKit]   ${d.toolUseId} lane=${d.lane} tier=${d.tier} heavy=${d.heavy} files=${d.declaredFiles.join(',') || '-'} start=${d.startedAt} end=${d.endedAt} outcome=${d.outcome}${d.denial ? ` (${d.denial.reason})` : ''}`));
+        for (const u of ev.unknown) log(safe(`[UKit]   UNKNOWN: ${u}`));
+        return;
+      }
       const r = sm.scheduleReport({ projectRoot, missionId });
       if (argv.includes('--json')) { log(safe(JSON.stringify(r, null, 2))); return; }
       log(`[UKit] mission ${r.missionId}: ${r.dispatches} dispatch(es), ${r.admitted} admitted, ${r.denied.total} denied; peak concurrency ${r.peakConcurrency}`);

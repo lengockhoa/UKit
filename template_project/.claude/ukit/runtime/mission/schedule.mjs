@@ -78,3 +78,63 @@ export function scheduleReport({ projectRoot, missionId } = {}) {
   let cur = 0; for (const [, d] of marks) { cur += d; if (cur > rep.peakConcurrency) rep.peakConcurrency = cur; }
   return rep;
 }
+
+// V5-04 section 22: the full evidence report. Everything is derived from recorded dispatch/dispatch.end events;
+// a value the journal does not hold is the string 'UNKNOWN' (never estimated).
+const UNK = 'UNKNOWN';
+export function scheduleEvidence({ projectRoot, missionId } = {}) {
+  const base = scheduleReport({ projectRoot, missionId });
+  const evs = readEventsOfKinds(projectRoot, missionId, ['dispatch', 'dispatch.end']);
+  const starts = new Map(); const ends = new Map();
+  for (const e of evs) {
+    const k = `${e.sessionKey}|${e.data.toolUseId}`;
+    if (e.kind === 'dispatch' && !starts.has(k)) starts.set(k, e);
+    else if (e.kind === 'dispatch.end' && !ends.has(k)) ends.set(k, e);
+  }
+  const rows = []; const marks = [];
+  for (const [k, s] of starts) {
+    const d = s.data; const end = ends.get(k);
+    const startMs = Number(d.startedAt) || s.ts;
+    const denied = end && DENY_REASONS.has(end.data.reason) ? end.data.reason : null;
+    rows.push({
+      toolUseId: d.toolUseId,
+      lane: d.lane ?? UNK, tier: d.tier ?? UNK,
+      heavy: d.heavy ? d.heavy : false,
+      declaredFiles: Array.isArray(d.files) ? d.files : [],
+      background: Boolean(d.background),
+      startedAt: startMs,
+      endedAt: end ? end.ts : UNK,
+      durationMs: end ? Math.max(0, end.ts - startMs) : UNK,
+      outcome: denied ? 'denied' : end ? (end.data.status || UNK) : 'running-or-unrecorded-end',
+      denial: denied ? { reason: denied, owner: end.data.owner ?? null, file: end.data.file ?? null } : null,
+    });
+    if (!denied) { marks.push([startMs, 1]); if (end) marks.push([end.ts, -1]); }
+  }
+  rows.sort((a, b) => a.startedAt - b.startedAt);
+  marks.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  // Idle gaps: spans with zero admitted dispatches running between the first admitted start and the last known end.
+  // A dispatch with no recorded end counts as still running, so no idle gap is reported after its start.
+  const idleGaps = []; let cur = 0; let idleSince = null; let peakAt = null; let peak = 0;
+  for (const [t, d] of marks) {
+    if (d === -1 && cur === 1) idleSince = t;
+    if (d === 1 && cur === 0 && idleSince !== null) { if (t > idleSince) idleGaps.push({ fromTs: idleSince, toTs: t, ms: t - idleSince }); idleSince = null; }
+    cur += d;
+    if (cur > peak) { peak = cur; peakAt = t; }
+  }
+  const unknown = [];
+  if (rows.some((r) => r.lane === UNK)) unknown.push('lane (not recorded on some dispatches)');
+  if (rows.some((r) => r.tier === UNK)) unknown.push('tier (not recorded on some dispatches)');
+  if (rows.some((r) => r.endedAt === UNK)) unknown.push('end time (dispatch still running or end never recorded)');
+  unknown.push('heavyJobCap and dispatch cap values in force (not recorded in the journal)');
+  return {
+    ...base,
+    schema: 'ukit.schedule-evidence.v1',
+    dispatchRows: rows,
+    peak: { concurrency: peak, at: peakAt ?? UNK },
+    heavyCapHits: rows.filter((r) => r.denial?.reason === 'heavy-cap').map((r) => ({ toolUseId: r.toolUseId, heavy: r.heavy, owner: r.denial.owner })),
+    sameFileConflictsDenied: rows.filter((r) => r.denial?.reason === 'file-conflict').map((r) => ({ toolUseId: r.toolUseId, file: r.denial.file, owner: r.denial.owner })),
+    queueWaits: base.waits.samples ? base.waits : { samples: 0, totalMs: UNK, maxMs: UNK, items: [] },
+    idleGaps,
+    unknown,
+  };
+}
