@@ -1011,6 +1011,9 @@ export function validateRuntimeConfig(config) {
           if (accept.enabled !== undefined) pushBooleanError(errors, accept.enabled, 'decisionPlane.accept.enabled');
           if (accept.inline !== undefined) pushBooleanError(errors, accept.inline, 'decisionPlane.accept.inline');
           if (accept.hookInlineMs !== undefined) pushPositiveNumberError(errors, accept.hookInlineMs, 'decisionPlane.accept.hookInlineMs');
+          if (accept.preferences !== undefined && (!isPlainObject(accept.preferences) || Object.values(accept.preferences).some((v) => typeof v !== 'string' || !v))) {
+            errors.push('decisionPlane.accept.preferences must be an object of decision key -> non-empty value.');
+          }
           for (const k of ['confidenceThreshold', 'equivalenceMargin']) {
             if (accept[k] !== undefined && !(Number.isFinite(accept[k]) && accept[k] >= 0 && accept[k] <= 1)) {
               errors.push(`decisionPlane.accept.${k} must be a number between 0 and 1.`);

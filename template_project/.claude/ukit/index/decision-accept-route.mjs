@@ -145,7 +145,7 @@ export async function logAcceptOutcome(rootDir, outcome, stage) {
     await appendDecisionReceipt(rootDir, outcome.applied
       ? {
         kind: 'applied', boundary: 'route', stage, outcomeClass: 'accept-applied',
-        checkpoint: `reason=confident-in-candidate prev=${r.previousValue} new=${r.appliedValue} conf=${r.confidence} model=${r.observedModel}`,
+        checkpoint: `reason=${r.reason || 'confident-in-candidate'} prev=${r.previousValue} new=${r.appliedValue} conf=${r.confidence} model=${r.observedModel}`,
         latencyClass: 'fast', decisionKeys: [r.decisionKey], agreement: 'disagree',
       }
       : {

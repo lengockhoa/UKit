@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.14 - 2026-12-09
+
+### Decisions and release grant (V5-14)
+- Established default: `decisionPlane.accept.preferences` maps a decision key to a saved value. On a genuine tie the saved value applies automatically when it is one of the tied options and the guard allows it (reason `saved-preference` on the receipt); otherwise the one simple choice is shown as before.
+- Candidate-bound release grant: `ukit mission plan grant <version> [--by owner]` records `release-grant` evidence bound to the current candidate and version. A plan that lists `release-grant` in `releaseGates` blocks only publication until the grant exists; independent milestones keep moving.
+
+### Optional expansion (V5-15)
+- `ukit mission plan expansion propose|accepted|declined` records a wider rewrite as an optional item with evidence, modules, value and scope. It never holds the accepted scope open; an accepted one becomes milestone `x-<id>`.
+
+### Package
+- Four repo-only scripts (trace-master, field telemetry/replay, test-speed inventory) are excluded from the npm tarball; size ceilings unchanged.
+
 ## 5.2.13 - 2026-12-09
 
 ### UVE benchmark v1 (repo-only, not shipped)

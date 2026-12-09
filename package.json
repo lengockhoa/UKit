@@ -1,6 +1,6 @@
 {
   "name": "@ngockhoale/ukit",
-  "version": "5.2.13",
+  "version": "5.2.14",
   "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex and omp (Oh My Pi).",
   "license": "MIT",
   "type": "module",
@@ -39,6 +39,10 @@
     "!scripts/dev/advisor-live-eval.mjs",
     "!scripts/measure-decision-gateway.mjs",
     "!scripts/probe/codex-capability-probe.mjs",
+    "!scripts/release/trace-master.mjs",
+    "!scripts/audit/field-telemetry.mjs",
+    "!scripts/audit/field-replay.mjs",
+    "!scripts/audit/test-speed-inventory.mjs",
     "!scripts/install/generate-semantic-engine.mjs",
     "!scripts/install/sync-installed-mirror.mjs",
     "!scripts/test/run-handoff-isolated.mjs",

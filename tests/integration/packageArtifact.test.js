@@ -924,6 +924,12 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/dev/advisor-live-eval.mjs',
     '!scripts/measure-decision-gateway.mjs',
     '!scripts/probe/codex-capability-probe.mjs',
+    // 5.2.14 size recovery (ceilings unchanged): repo-only maintainer tooling — V5 trace generator and
+    // field-telemetry/replay + test-speed inventory audits; imported only by each other and repo tests.
+    '!scripts/release/trace-master.mjs',
+    '!scripts/audit/field-telemetry.mjs',
+    '!scripts/audit/field-replay.mjs',
+    '!scripts/audit/test-speed-inventory.mjs',
     // 3.5.3: the repo-only Release Policy overlay (rendered into this checkout's own CLAUDE.md/AGENTS.md).
     // It must never reach installed projects; the renderer skips the overlay when the file is absent.
     '!template_project/instructions/overlays/repo.md',

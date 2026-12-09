@@ -22,6 +22,12 @@
 //   recordDecision({..., id, decision, scope?, rejected?})           scoped decisions incl. rejected experiments
 //   recordRelease({..., version, tag?, gitHead?, integrity?, candidate?, verifiedRef?})   idempotent per version+tag;
 //        verifiedRef = post-publish verification evidence (artifact matches the qualified candidate)
+//   grantRelease({..., action, version, candidate?, by?})            V5-14 candidate-bound grant (evidence kind
+//        'release-grant', ref '<action>@<version>'). Required only when the plan's releaseGates name 'release-grant';
+//        a grant for another version, action or candidate never authorizes this one.
+//   proposeExpansion({..., id, title, evidence?, modules?, value?, scope?}) / decideExpansion({..., id, decision})
+//        V5-15 optional broader work found mid-task. A proposal never enters milestones, nextStep or closure (the
+//        accepted scope is not held open); only an owner 'accepted' decision appends it as milestone 'x-<id>'.
 //   suspend({..., reason})   honest suspended state when the host stops with work left; cleared by the next plan event
 //   setNext({..., action, verified?})                                last verified action + next eligible action
 //   setPlanBlocker({..., id, cause, prerequisite, milestone?}) / clearPlanBlocker({..., id})
@@ -55,7 +61,7 @@ const MILESTONE_STATUS = new Set(['pending', 'in_progress', 'partial', 'done', '
 const JOB_OUTCOMES = new Set(['success', 'failure', 'timeout', 'cancelled']);
 const MUTATION_OUTCOMES = new Set(['success', 'failure', 'absent']);
 const DEFAULT_RELEASE_GATES = ['release-verify', 'review'];
-const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'decision.record', 'plan.suspend'];
+const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'decision.record', 'plan.suspend', 'expansion.propose', 'expansion.decide'];
 const clean = (s, n = 300) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
 
@@ -147,6 +153,24 @@ export async function recordDecision({ projectRoot, missionId, id, decision, sco
   if (!id || !decision) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true });
 }
+export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '' } = {}) {
+  if (!version || !action) return { ok: false, reason: 'invalid' };
+  if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' }; // a plan-less fold drops it
+  return addEvidence({ projectRoot, missionId, kind: 'release-grant', ref: `${clean(action, 40)}@${clean(version, 40)}`, summary: by ? `granted by ${by}` : '', candidate });
+}
+const EXPANSION_DECISIONS = new Set(['accepted', 'declined']);
+export async function proposeExpansion({ projectRoot, missionId, id, title, evidence = '', modules = [], value = '', scope = '' } = {}) {
+  if (!id || !title) return { ok: false, reason: 'invalid' };
+  if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' };
+  return emit(projectRoot, missionId, 'expansion.propose', { id: clean(id, 40), title: clean(title, 160), evidence: clean(evidence, 400), modules: (Array.isArray(modules) ? modules : []).slice(0, 20).map((m) => clean(m, 120)).filter(Boolean), value: clean(value, 240), scope: clean(scope, 240) });
+}
+export async function decideExpansion({ projectRoot, missionId, id, decision } = {}) {
+  if (!id || !EXPANSION_DECISIONS.has(decision)) return { ok: false, reason: 'invalid' };
+  const x = readPlan(projectRoot, missionId)?.expansions.find((e) => e.id === clean(id, 40));
+  if (!x) return { ok: false, reason: 'unknown-expansion' };
+  if (x.status !== 'proposed') return x.status === decision ? { ok: true, duplicate: true } : { ok: false, reason: `already-${x.status}` };
+  return emit(projectRoot, missionId, 'expansion.decide', { id: x.id, decision });
+}
 export async function suspend({ projectRoot, missionId, reason } = {}) {
   if (!reason) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'plan.suspend', { reason: clean(reason, 240) });
@@ -204,6 +228,13 @@ function lastOwnerStop(projectRoot, missionId) {
   try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
 }
 
+// A plan revision keeps owner-accepted expansion milestones (the owner already widened the scope) unless it restates them.
+function keepAccepted(ms, prev) {
+  const ids = new Set(ms.map((m) => m.id));
+  const kept = (prev?.milestones || []).filter((m) => m.id.startsWith('x-') && !ids.has(m.id) && (prev.expansions || []).some((x) => `x-${x.id}` === m.id && x.status === 'accepted'));
+  return [...ms, ...kept];
+}
+
 // Raw (time-independent, serializable) fold step: applies events in seq order to `st` (null = no plan yet) and returns it.
 // Pure and incremental: applying events to a state equals folding the whole log (the cached plan fold relies on this).
 function applyPlanEvents(st, events) {
@@ -213,15 +244,16 @@ function applyPlanEvents(st, events) {
       const prev = st;
       st = {
         v: PLAN_VERSION, objective: d.objective, scope: d.scope, revision: d.revision ?? ((prev?.revision || 0) + 1),
-        milestones: (d.milestones || []).map((m) => ({ ...m, evidenceRefs: [] })), maxJobAttempts: d.maxJobAttempts || DEFAULT_MAX_JOB_ATTEMPTS,
+        milestones: keepAccepted((d.milestones || []).map((m) => ({ ...m, evidenceRefs: [] })), prev), maxJobAttempts: d.maxJobAttempts || DEFAULT_MAX_JOB_ATTEMPTS,
         releaseGates: d.releaseGates || prev?.releaseGates || DEFAULT_RELEASE_GATES, mutations: prev?.mutations || [], decisions: prev?.decisions || {}, suspended: null,
         candidate: prev?.candidate || null, candidates: prev?.candidates || [], evidence: prev?.evidence || [], jobs: prev?.jobs || [],
-        releases: prev?.releases || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, blockers: prev?.blockers || {}, updatedAt: e.ts,
+        releases: prev?.releases || [], expansions: prev?.expansions || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, blockers: prev?.blockers || {}, updatedAt: e.ts,
       };
       continue;
     }
     if (!st) continue;
     st.updatedAt = e.ts;
+    if (!st.expansions) st.expansions = []; // fold snapshots written before 5.2.14
     st.suspended = e.kind === 'plan.suspend' ? { reason: d.reason, ts: e.ts } : null;
     switch (e.kind) {
       case 'milestone.update': {
@@ -259,6 +291,17 @@ function applyPlanEvents(st, events) {
         if (d.verified) st.lastVerified = { action: d.verified, ts: e.ts };
         break;
       case 'planblocker.set': st.blockers = { ...st.blockers, [d.id]: { id: d.id, cause: d.cause, prerequisite: d.prerequisite, milestone: d.milestone || '', ts: e.ts } }; break;
+      case 'expansion.propose':
+        if (!st.expansions.some((x) => x.id === d.id)) st.expansions = [...st.expansions, { ...d, status: 'proposed', ts: e.ts }].slice(-20);
+        break;
+      case 'expansion.decide': {
+        const x = st.expansions.find((y) => y.id === d.id);
+        if (x && x.status === 'proposed') {
+          x.status = d.decision; x.decidedAt = e.ts;
+          if (d.decision === 'accepted' && !st.milestones.some((m) => m.id === `x-${x.id}`)) st.milestones = [...st.milestones, { id: `x-${x.id}`, title: x.title, acceptance: x.value || '', status: 'pending', note: 'owner-accepted expansion', evidenceRefs: [] }];
+        }
+        break;
+      }
       case 'planblocker.clear': { const b = { ...st.blockers }; delete b[d.id]; st.blockers = b; break; }
       default: break;
     }
@@ -279,6 +322,7 @@ function finalizePlan(raw, now) {
     return { ...j, stale };
   });
   st.blockers = Object.values(st.blockers);
+  st.expansions = st.expansions || [];
   st.decisions = Object.values(st.decisions);
   st.complete = st.milestones.length > 0 && st.milestones.every((m) => m.status === 'done');
   return st;
@@ -427,7 +471,9 @@ export function publishDecision(st, { version, registryVersion, requiredEvidence
   if (st.ownerStop) return { decision: 'stopped', missing: [] };
   requiredEvidence = requiredEvidence || st.releaseGates || DEFAULT_RELEASE_GATES;
   const cur = st.candidate?.id || '';
-  const missing = requiredEvidence.filter((k) => !st.evidence.some((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur));
+  // A release grant authorizes one action on one version of one candidate (V5-14): ref must be publish@<version>.
+  const fits = (x, k) => x.kind === k && x.ok && !x.stale && x.candidate === cur && (k !== 'release-grant' || x.ref === `publish@${version}`);
+  const missing = requiredEvidence.filter((k) => !st.evidence.some((x) => fits(x, k)));
   if (!cur) missing.unshift('candidate');
   return { decision: missing.length ? 'not-eligible' : 'eligible', missing };
 }
@@ -473,6 +519,8 @@ export function renderPlan(st, maxChars = 900) {
     L.push(`- SUSPENDED: ${st.suspended.reason.slice(0, 140)} — ${unsure ? 'a recorded job may still be alive (reconcile its host id)' : 'nothing is running'}; resumes at the next host invocation`);
   }
   for (const j of st.jobs.filter((x) => x.status === 'running' || (!x.stale && ['failure', 'timeout'].includes(x.status))).slice(-3)) L.push(`- job ${j.jobId} ${j.kind} ${j.status}${j.derived ? ` (${j.derived})` : ''}${j.blocks ? ` blocks: ${j.blocks.slice(0, 60)}` : ''}`);
+  const optional = st.expansions.filter((x) => x.status === 'proposed');
+  if (optional.length) L.push(`- optional expansion awaiting owner decision (does not hold this scope open): ${optional.map((x) => `${x.id} ${x.title.slice(0, 60)}`).join('; ')}`.slice(0, 260));
   if (st.lastVerified) L.push(`- last verified: ${st.lastVerified.action.slice(0, 140)}`);
   const n = nextStep(st);
   const nx = n.kind === 'action' || n.kind === 'milestone' ? n.action

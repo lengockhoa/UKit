@@ -38,6 +38,8 @@ export function printMissionHelp(log = console.log) {
   log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref]');
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"]');
   log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected]');
+  log('  plan grant <version> [--action publish] [--by owner]  V5-14 grant bound to the current candidate (needed when releaseGates name release-grant)');
+  log('  plan expansion propose <id> "<title>" [--evidence e] [--modules a,b] [--value v] [--scope s] | expansion accepted|declined <id>');
   log('  plan blocker set <id> "<cause>" "<prerequisite>" [--milestone M] | blocker clear <id> | suspend "<reason>"');
   log('  plan reconcile [--candidate c] [--version v] [--registry-version v] [--live-jobs id1,id2]');
 }
@@ -121,6 +123,24 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe }) 
   if (sub === 'decision') {
     const rejected = flag(args, '--rejected') === true; const scope = flag(args, '--scope');
     done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: typeof scope === 'string' ? scope : '', rejected }), `decision ${args[0]} recorded`);
+    return;
+  }
+  if (sub === 'grant') {
+    const action = flag(args, '--action'); const by = flag(args, '--by');
+    done(await plan.grantRelease({ ...ctx, version: args[0], action: typeof action === 'string' ? action : 'publish', by: typeof by === 'string' ? by : '' }), `release grant ${args[0]} recorded`);
+    return;
+  }
+  if (sub === 'expansion') {
+    const op = args.shift();
+    if (op === 'propose') {
+      const s = (v) => (typeof v === 'string' ? v : '');
+      const evidence = s(flag(args, '--evidence')); const modules = s(flag(args, '--modules')).split(',').filter(Boolean);
+      const value = s(flag(args, '--value')); const scope = s(flag(args, '--scope'));
+      done(await plan.proposeExpansion({ ...ctx, id: args[0], title: args.slice(1).join(' '), evidence, modules, value, scope }), `expansion ${args[0]} proposed (optional; the accepted scope stays closable)`);
+      return;
+    }
+    if (op === 'accepted' || op === 'declined') { done(await plan.decideExpansion({ ...ctx, id: args[0], decision: op }), `expansion ${args[0]} ${op}`); return; }
+    fail('plan expansion propose|accepted|declined');
     return;
   }
   if (sub === 'suspend') { done(await plan.suspend({ ...ctx, reason: args.join(' ') }), 'suspended'); return; }

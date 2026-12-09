@@ -14,6 +14,8 @@ export const ACCEPT_FALLBACK_REASONS = Object.freeze([
   'off-candidate', 'no-confidence', 'low-confidence', 'guard-blocked', 'no-baseline',
   'equivalent-options',
 ]);
+// Applied-outcome reasons (receipt.reason on applied:true): a clear recommendation carries null.
+export const ACCEPT_APPLIED_REASONS = Object.freeze(['saved-preference']);
 export const DEFAULT_EQUIVALENCE_MARGIN = 0.05;
 
 // V5-03/14 apply policy. Mirrors the registry metadata (src/decision/registry.js `applyClass` /
@@ -52,6 +54,9 @@ export function resolveAcceptPolicy(config = null, planeStage = 'off') {
     keys: ACCEPT_DECISION_KEYS,
     equivalenceMargin: Number.isFinite(raw?.equivalenceMargin) && raw.equivalenceMargin >= 0 && raw.equivalenceMargin < 0.5
       ? raw.equivalenceMargin : DEFAULT_EQUIVALENCE_MARGIN,
+    // V5-14 saved owner preferences ({decisionKey: value}); used only to settle a genuine tie.
+    preferences: raw?.preferences && typeof raw.preferences === 'object' && !Array.isArray(raw.preferences)
+      ? Object.fromEntries(Object.entries(raw.preferences).filter(([k, v]) => typeof k === 'string' && typeof v === 'string' && v)) : {},
   };
 }
 
@@ -100,6 +105,17 @@ export function decideAcceptance({ decisionKey, deterministicValue, candidates =
   if (!candidates.includes(answer.value)) return fallback('off-candidate');
   if (ownerPreference ?? OWNER_PREFERENCE_KEYS.includes(decisionKey)) {
     const eq = detectEquivalence({ probabilities: answer.probabilities, candidates, margin: policy.equivalenceMargin });
+    // V5-14: a valid saved owner preference among the tied options settles the tie without asking again
+    // (the high-risk guard still applies); otherwise the owner gets one simple choice.
+    const saved = policy.preferences?.[decisionKey];
+    if (eq && saved && eq.options.includes(saved) && (typeof guard !== 'function' || guard(saved) === true)) {
+      return {
+        applied: true,
+        value: saved,
+        reason: 'saved-preference',
+        receipt: receiptOf({ ...base, applied: true, reason: 'saved-preference', appliedValue: saved, confidence: answer.probabilities?.[saved] ?? null }),
+      };
+    }
     if (eq) {
       return fallback('equivalent-options', null, {
         kind: 'simple-choice',
