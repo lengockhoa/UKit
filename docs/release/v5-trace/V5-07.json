@@ -36,7 +36,9 @@
     "r21": "test:tests/hooks/solReviewConvergence.test.js#OUT_OF_SCOPE / OPTIONAL_IMPROVEMENT defer a non-blocking finding",
     "r22": "test:tests/hooks/solReviewAdvisorContract.test.js#Sol answers late on an old diff while Opus kept editing: the result is rejected as stale",
     "r23": "test:tests/hooks/solReviewUnavailable.test.js#a later successful round clears the marker",
-    "r24": "test:tests/hooks/solReviewAdvisorContract.test.js#Owner STOP cancels the running review, a late verdict is ignored, and the Stop gate does not restart the task"
+    "r24": "test:tests/hooks/solReviewAdvisorContract.test.js#Owner STOP cancels the running review, a late verdict is ignored, and the Stop gate does not restart the task",
+    "r25": "test:tests/hooks/solReviewSession.test.js#status CLI prints reviewer",
+    "r26": "test:tests/hooks/solReviewSession.test.js#unavailable reviewer"
   },
   "requirements": [
     {"id":"001","textSha":"1cc8fc0c64aef677","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
@@ -264,7 +266,7 @@
     {"id":"223","textSha":"63b655c9946ebdcf","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"224","textSha":"390dd2c3ba092cec","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"225","textSha":"63a09ac2a58dc6a4","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
-    {"id":"226","textSha":"0f355aeff044c0b8","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
+    {"id":"226","textSha":"0f355aeff044c0b8","status":"done","evidence":["r25","r26"],"gap":""},
     {"id":"227","textSha":"ef98eb37c4777b3c","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"228","textSha":"e90aea22f0470ddc","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},
     {"id":"229","textSha":"677f49270c2a8036","status":"partial","evidence":["r1","r2","r3"],"gap":"no live A14 run (master + steering + finding on a real diff) recorded as evidence"},

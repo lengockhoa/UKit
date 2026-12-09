@@ -13613,6 +13613,141 @@
    "status": "open",
    "refs": [],
    "gap": "No committed run or measurement (quota/approval delay A31, diagnosis-time comparison) exists in docs/release/evidence."
+  },
+  {
+   "row": "V5-01",
+   "from": 309,
+   "to": 309,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/taskRevision.test.js#dispatch records the task revision; steering afterwards makes it stale",
+    "test:tests/mission/taskRevision.test.js#restore output flags the stale worker"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 310,
+   "to": 310,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/taskRevision.test.js#restore output flags the stale worker"
+   ],
+   "gap": "stale workers are detected and surfaced on restore; no automatic fence/cancel of the stale dispatch"
+  },
+  {
+   "row": "V5-01",
+   "from": 314,
+   "to": 314,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/taskRevision.test.js#dispatch records the task revision; steering afterwards makes it stale"
+   ],
+   "gap": "dispatch carries taskRevision so a late result is attributable; no automatic reconcile of the late result"
+  },
+  {
+   "row": "V5-01",
+   "from": 86,
+   "to": 86,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/taskRevision.test.js#original task starts at revision 1 and a refining prompt bumps it once"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "from": 88,
+   "to": 88,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/taskRevision.test.js#the exact same steering again is idempotent: no second bump, no duplicate event"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "from": 226,
+   "to": 226,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solReviewSession.test.js#status CLI prints reviewer",
+    "test:tests/hooks/solReviewSession.test.js#unavailable reviewer"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "from": 63,
+   "to": 63,
+   "status": "done",
+   "refs": [
+    "test:tests/index/verificationPlanCargo.test.js#a committed Cargo.lock makes every cargo command --locked",
+    "test:tests/index/verificationPlanCargo.test.js#a nested crate pins its own rust-toolchain channel"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "from": 67,
+   "to": 67,
+   "status": "done",
+   "refs": [
+    "test:tests/index/verificationPlanCargo.test.js#feature-gated code gets one extra run with exactly its declared features, never --all-features"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 204,
+   "to": 204,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/recallDiagnose.test.js#reports score components, identity match and source for a normal hit"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 214,
+   "to": 214,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/recallDiagnose.test.js#never prints forgotten record content, only counts",
+    "test:tests/memory/recallDiagnose.test.js#flags a wrong-scope (unbound project) hit"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 404,
+   "to": 404,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/recallDiagnose.test.js#flags a wrong-scope (unbound project) hit",
+    "test:tests/memory/recallDiagnose.test.js#reports superseded-by for a replaced record and keeps it out of hits"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 406,
+   "to": 406,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/recallDiagnose.test.js#never prints forgotten record content, only counts"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "from": 407,
+   "to": 407,
+   "status": "partial",
+   "refs": [
+    "test:tests/memory/recallDiagnose.test.js#reports score components, identity match and source for a normal hit"
+   ],
+   "gap": "diagnosis tool exists (ukit memory recall --explain); A31 live run on a real project not recorded"
   }
  ]
 }
