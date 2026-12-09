@@ -2592,6 +2592,7 @@ async function refreshAcceptCache({ rootDir, config, routeSummary, routingContex
   if (!resolveAcceptPolicy(config, stage).enabled) return;
   const promptText = routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '';
   const batch = buildAcceptBatch({
+    origin: 'detached',
     routeSummary,
     routingContext,
     deadlineMs: Math.min(Number.isFinite(config?.decisionPlane?.timeoutMs) ? config.decisionPlane.timeoutMs : 2000, DECISION_SHADOW_TIMEOUT_CAP_MS),

@@ -158,9 +158,10 @@ describe('skill-router hook: same-turn inline accept', () => {
   it('a PreToolUse payload (tool_name set) never asks the gateway inline', () => {
     setConfig(ENABLED);
     const marker = path.join(dir, 'inline-called');
-    // Only the inline ask (batchId route-accept-*) counts; the detached --decision-shadow child
-    // (batchId route-shadow-*) legitimately calls the same CLI and may finish before this assertion.
-    const cli = fakeCli(`let s = ''; process.stdin.on('data', (d) => { s += d; }); process.stdin.on('end', async () => { if (/"batchId":"route-accept-/.test(s)) (await import('node:fs')).writeFileSync(${JSON.stringify(marker)}, '1'); process.stdout.write('{}'); });`);
+    // Only the inline ask (batchId route-accept-<ts>) counts; the detached --decision-shadow child
+    // (route-shadow-* and its accept refresh route-accept-detached-*) legitimately calls the same CLI
+    // and may finish before this assertion under load.
+    const cli = fakeCli(`let s = ''; process.stdin.on('data', (d) => { s += d; }); process.stdin.on('end', async () => { if (/"batchId":"route-accept-(?!detached-)/.test(s)) (await import('node:fs')).writeFileSync(${JSON.stringify(marker)}, '1'); process.stdout.write('{}'); });`);
     try {
       execFileSync(HOOK, [], {
         cwd: dir,

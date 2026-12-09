@@ -87,12 +87,13 @@ export function writeAcceptCachedResult(rootDir, promptText, result) {
 // deterministic route stands and the detached --decision-shadow pass fills the cache as before.
 // Returns the typed result ({status,...}) or {status:'unavailable', fallbackCode}.
 const DEFAULT_CLI_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'unic-decision.mjs');
-export function buildAcceptBatch({ routeSummary, routingContext, deadlineMs }) {
+export function buildAcceptBatch({ routeSummary, routingContext, deadlineMs, origin = 'inline' }) {
   const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY);
   if (!question || !routeSummary?.intent?.kind) return null;
   const { family, ...wire } = question;
   return {
-    batchId: `route-accept-${Date.now().toString(36)}`,
+    // origin tags the batch so receipts/tests tell the hook's inline ask from the detached refresh.
+    batchId: `route-accept-${origin === 'detached' ? 'detached-' : ''}${Date.now().toString(36)}`,
     boundary: 'route',
     deadlineMs,
     statePacket: {
