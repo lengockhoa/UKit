@@ -23,7 +23,7 @@ Nguồn dữ liệu:
   - Cả 8 check đọc lại từ đĩa đều PASS.
   - Giới hạn: dispatch được ghi qua đúng API mà hook PreToolUse/SubagentStop gọi, nhưng không có agent host thật được khởi chạy trong lần đo này.
   - **Chưa xong (500 = partial):** lane `find-cause` được test/bench tự truyền vào `dispatchStart`. Hook dispatch production (`assignmentLane` trong `mission/hooks.mjs`) chưa đọc `routeSummary.escalatedLane`, nên quyết định chưa tự đi tới dispatch thật. Cần nối đường này và có test cho nó.
-- **Lane/tier của dispatch thật.** Journal có 241 dispatch, mỗi dispatch mang lane/tier/effort do router chọn
+- **Lane/tier của dispatch thật.** Journal có 242 dispatch, mỗi dispatch mang lane/tier/effort do router chọn
   (ví dụ review 5.0.0: `lane=find-cause tier=code requestedTier=smart`).
 - **Đường shadow/policy:** 1346 dòng `route-shadow`, 765 dòng `review-policy` (deterministic), 111 dòng completion-gate.
 
@@ -32,7 +32,7 @@ Nguồn dữ liệu:
 | Chỉ số | Giá trị đo | Ghi chú |
 |---|---|---|
 | 444 dispatch foreground: admitted→completed | n=41, p50 75.7 s, p90 962 s | journal mission |
-| 444 dispatch background | n=193, p50 248 s, p90 869 s | |
+| 444 dispatch background | n=194, p50 252.4 s, p90 869 s | |
 | 444 review dispatch | n=56, p50 228 s, p90 640 s | |
 | 444 release-verify/full-suite job | n=13, p50 898 s, p90 1257 s | |
 | 445 lần gọi model (stage ≠ deterministic) | 1457 | model trả lời 509; không dùng được (timeout/unsupported) 24 |
@@ -41,12 +41,12 @@ Nguồn dữ liệu:
 | 446 câu hỏi preference cho owner (AskUserQuestion) | 26 (25 được trả lời) | 188 transcript |
 | 446 permission bị từ chối / owner từ chối tool call | 8 / 13 | permission được duyệt: UNKNOWN (host không ghi lại) |
 | 446 hook chặn (không cần owner) | 329 | |
-| 449 replay mission thật (loadGraph) | **full read 14.1 s, +3.8 GB RSS; tail read 2.4 s, +509 MB** (đo cùng lần, cùng journal; `m449.tailPath` / `m449.fullReadPath`) | 11 741 req, 2 630 439 edge. Nguyên nhân: `readEvents` đọc toàn bộ journal 2 GB (9.7 s) chỉ để lấy 23 event sau snapshot. Đã sửa bằng tail-read (`readEventsTail` + kiểm anchor/liên tục, fallback full read). Xem mục 4 |
+| 449 replay mission thật (loadGraph) | **full read 14.1 s, +3.8 GB RSS; tail read 2.4 s, +509 MB** (đo cùng lần, cùng journal; `m449.tailPath` / `m449.fullReadPath`) | 11 742 req, 2 630 440 edge. Nguyên nhân: `readEvents` đọc toàn bộ journal 2 GB (9.7 s) chỉ để lấy 23 event sau snapshot. Đã sửa bằng tail-read (`readEventsTail` + kiểm anchor/liên tục, fallback full read). Xem mục 4 |
 | 449 invalidation | 123 task cancelled, 0 AC stale | |
-| 456 chờ provider (tool result → assistant) | n=56 667, p50 5.1 s, tổng 150.9 h | |
-| 456 chờ test (Bash test-like) | n=9 348, p50 2.4 s, p90 46.5 s, tổng 64.4 h | |
+| 456 chờ provider (tool result → assistant) | n=56 774, p50 5.1 s, tổng 151.0 h | |
+| 456 chờ test (Bash test-like) | n=9 362, p50 2.4 s, p90 46.4 s, tổng 64.4 h | |
 | 456 chờ owner (AskUserQuestion) | n=25, p50 296 s, p90 5.5 h, tổng 124.6 h | thời gian chờ dài nhất trên mỗi câu hỏi |
-| 456 queue job nền | n=456, p50 364 s, tổng 61.8 h | |
+| 456 queue job nền | n=462, p50 360 s, tổng 61.9 h | |
 | 456 chờ permission | UNKNOWN | host gộp vào thời gian tool |
 
 Đánh giá (495):

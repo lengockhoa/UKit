@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, feed, setup } from './_wp3-helpers.js';
-import { loadGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
+import { createGraph, loadGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { appendEvents, missionDir, readSnapshot, writeSnapshot } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 afterEach(cleanRoots);
@@ -89,18 +89,23 @@ describe('loadGraph tail read edge cases (deep-equal with the full read)', () =>
     expect(JSON.stringify(g.reqs)).toMatch(/pagination/);
   });
 
-  it('seq regression after a lost meta.json: same anchor seq, different id -> full read', async () => {
+  it('seq regression after a lost meta.json: reused anchor seq with a different id -> full read', async () => {
     const c = await setup('sQ');
     await feed(c, 'Add a CSV export button to the reports page.');
     const snap = readSnapshot(c.projectRoot, c.missionId);
-    // meta lost/rewound: the next appended event reuses the snapshot seq with a different id
+    // Events after the snapshot that the snapshot never folded (seq > snapshot seq, older in the file).
+    await appendUnsnapshotted(c, 'Add pagination to the audit table.');
+    // meta lost/rewound below the snapshot: new events reuse seqs, one lands exactly on the snapshot seq.
     fs.writeFileSync(path.join(mdir(c), 'meta.json'), JSON.stringify({ seq: snap.lastSeq - 1, ring: [] }));
-    const g0 = await loadGraph(c);
-    g0.applyPrompt({ promptId: 'P-reg', text: 'Add pagination to the audit table.' });
+    const g0 = createGraph();
+    g0.applyPrompt({ promptId: 'P-reg', text: 'Rename the settings tab to preferences everywhere.' });
     const r = await appendEvents(c.projectRoot, c.missionId, g0.drainEvents());
+    expect(r.events.length).toBeGreaterThan(1);
     expect(r.events[0].seq).toBe(snap.lastSeq);
     expect(r.events[0].id).not.toBe(snap.lastId);
-    await expectTailEqualsFull(c);
+    // Seq-only anchoring would accept the tail (anchor seq matches, contiguous) and drop the pagination events.
+    const g = await expectTailEqualsFull(c);
+    expect(JSON.stringify(g.reqs)).toMatch(/pagination/);
   });
 
   it('duplicate id re-appended later is folded the same way as the full read', async () => {
