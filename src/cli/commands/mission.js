@@ -32,7 +32,7 @@ export function printMissionHelp(log = console.log) {
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
   log('  schedule-report [--json] [--evidence]  scheduling/resource evidence: peak concurrency, heavy admissions/denials, file-conflict denials, waits (from the journal)');
-  log('  dispatch start <id> "<brief>" [--background] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
+  log('  dispatch start <id> "<brief>" [--background] [--task T-n] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
   log('  reconcile-codex [--since <iso>]  record sub-agent dispatches missing from this project\'s Codex session rollouts ($CODEX_HOME or ~/.codex; idempotent)');
   log('  guard <command>  Codex: run BEFORE git commit/push/tag or npm publish; exit 1 = refused (owner STOP or release gate unmet)');
@@ -313,7 +313,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       }
       const pidFlag = flag(rest, '--pid');
       const bg = flag(rest, '--background') === true;
-      const agent = flag(rest, '--agent'); const model = flag(rest, '--model'); const filesArg = flag(rest, '--files');
+      const agent = flag(rest, '--agent'); const model = flag(rest, '--model'); const filesArg = flag(rest, '--files'); const taskArg = flag(rest, '--task');
       const [op, id, ...words] = rest;
       const STATUS = ['completed', 'failed', 'killed'];
       if (!['start', 'end'].includes(op) || !id) { fail(`${sub} start|end <id> ...`); return; }
@@ -343,7 +343,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       // the cap) would be deduped as a replay and never run, so it is refused here instead of being reported as admitted.
       const prev = missionId ? goalMod.goalStatus(projectRoot, missionId, sessionKey)?.dispatches.find((d) => d.toolUseId === id) : null;
       if (prev && prev.status !== 'running') { fail(`dispatch id ${id} was already used (${prev.status}); start it with a new id.`); return; }
-      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: 'codex', tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean) } : {}) } } });
+      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: 'codex', tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof taskArg === 'string' ? { task_id: taskArg } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean) } : {}) } } });
       if (!res?.ok) { fail(`dispatch ${id} not recorded (${res?.reason || 'error'}).`); return; }
       const v = res.verdict || {};
       if (v.permissionDecision === 'deny') { log(safe(`[UKit] mission: dispatch ${id} REFUSED - ${v.permissionDecisionReason} Do not spawn it.`)); process.exitCode = 1; return; }

@@ -76,7 +76,9 @@ export function parseReplyContract(raw) {
   } catch { return { ok: false, fields: [], alternatives: null, reason: 'parse-error' }; }
 }
 
-const missingOf = (fields, low) => fields.filter((f) => !f.anchors.some((a) => low.includes(a))).map((f) => f.label);
+// An anchor stem must start a word: "verif" must not be satisfied by "unverified", nor "cause" by "because".
+const hasAnchor = (low, a) => { for (let i = low.indexOf(a); i !== -1; i = low.indexOf(a, i + 1)) { if (i === 0 || !/\p{L}/u.test(low[i - 1])) return true; } return false; };
+const missingOf = (fields, low) => fields.filter((f) => !f.anchors.some((a) => hasAnchor(low, a))).map((f) => f.label);
 
 export function checkReply(contract, text) {
   if (!contract?.ok) return { ok: true, missing: [], checked: false };

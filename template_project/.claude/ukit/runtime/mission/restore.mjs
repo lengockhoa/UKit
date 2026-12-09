@@ -66,16 +66,25 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     if (plan) L.push(renderPlan(plan, 900));
 
     // Session Goal (V5-02): identity, stop state and open jobs survive a new session.
-    const goal = goalStatus(projectRoot, missionId, sessionKey);
+    // A new session (resume after exit/compaction under a different session id) has no goal of its own yet: show the
+    // mission's goal from the predecessor session(s) so its children are not silently lost (A02).
+    const own = goalStatus(projectRoot, missionId, sessionKey);
+    const goal = own || goalStatus(projectRoot, missionId, null);
     if (goal) {
-      L.push(`${renderGoal(goal)}${goal.stopped ? ' [STOPPED]' : ''}`);
+      L.push(`${renderGoal(goal)}${goal.stopped ? ' [STOPPED]' : ''}${own ? '' : ' [from a previous session]'}`);
       const stale = staleDispatches(g, goal.dispatches);
       const staleIds = new Set(stale.map((d) => d.toolUseId));
-      const running = goal.dispatches.filter((d) => d.status === 'running');
-      if (running.length) L.push(`- active children (${running.length}): ${running.slice(0, 12).map((d) => `${d.toolUseId}${d.taskId ? `@${d.taskId} r${d.taskRevision ?? '?'}` : ''}${staleIds.has(d.toolUseId) ? ' STALE' : ''}`).join(', ')}${running.length > 12 ? ` (+${running.length - 12} more)` : ''}`);
       for (const d of stale.slice(0, 5)) L.push(`- STALE dispatch ${d.toolUseId}: launched under ${d.taskId} r${d.launchedRevision}, task now r${d.currentRevision} (worker saw older requirements)`);
       if (goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
       for (const j of goal.openJobs.slice(0, 5)) L.push(`- open job ${j.taskId || j.toolUseId}${j.description ? `: ${clip(j.description, 60)}` : ''}`);
+      // V5-01 A02/A03: every child dispatch (not only background ones) with its state and next action, so a new session
+      // can tell which workers are live, which finished and what to do with each. Running first, then the newest ended.
+      const kids = [...goal.dispatches.filter((d) => d.status === 'running'), ...goal.dispatches.filter((d) => d.status !== 'running').reverse()];
+      const nextOf = (d) => (d.status === 'running' ? (d.stopRequested ? 'stop requested: confirm it ended' : 'await its result (do not relaunch)')
+        : d.status === 'completed' ? 'integrate and verify its result' : d.status === 'failed' ? 'diagnose; retry or escalate once' : 'decide whether to relaunch');
+      if (kids.length) L.push(`CHILDREN (${kids.length}):`);
+      for (const d of kids.slice(0, 8)) L.push(`- ${d.toolUseId} [${d.status}${d.background ? ', background' : ''}]${d.taskId ? ` ${d.taskId} r${d.taskRevision ?? 1}` : ''}${staleIds.has(d.toolUseId) ? ' STALE' : ''}${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${nextOf(d)}`);
+      if (kids.length > 8) L.push(`- +${kids.length - 8} more dispatches (ukit mission status)`);
     }
 
     const task = activeTaskOf(g);
