@@ -2,6 +2,31 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.26 - 2026-12-10
+
+### Features
+- Quota waits are recorded automatically: a dispatch that fails on quota or capacity opens a delay, and the next successful dispatch closes it. Works on the Claude hook and the Codex/omp CLI path (V5-19).
+- Approval waits are recorded automatically on Claude Code through a Notification hook: a permission prompt opens the delay and the next tool call or prompt closes it. Codex has no such hook and stays manual (V5-19).
+- A slow `unic-decision` answer that lands after the prompt was routed now applies at the next PreToolUse of the same prompt, from the cache only and through the same accept policy. A different prompt never receives it (V5-03).
+- `ukit mission guard "<command>"` refuses `git commit/push/tag` and `npm/yarn/pnpm publish` while an owner STOP stands, and refuses a publish while the plan's release gates are unmet. Codex instructions now require it before those commands. It is instruction-enforced: nothing blocks a direct command (V5-09).
+- Owner STOP names background jobs that are still alive (UKit cannot kill them) and settles jobs whose process is gone (V5-09).
+- `ukit mission restore` lists every child dispatch with its state, task, revision, a STALE mark when the task was steered after launch, and the next action. A new session after compaction shows the mission goal from the previous session (V5-01).
+- `ukit mission schedule-report --evidence [--json]`: per-dispatch lane, tier, heavy flag, declared files, start/end, outcome and denial, plus peak concurrency, heavy-cap hits, same-file denials, queue waits and idle gaps. Anything not recorded reads UNKNOWN (V5-04).
+- `ukit mission metrics --compare <a> <b> [--json]` diffs two recorded runs (mission ids or saved `--json` files) as candidate minus baseline (V5-02).
+- `ukit mission dispatch start` accepts `--task T-n`.
+- The session controller lease now also fences every plan write and evidence writes (`ukit mission plan …`, `ukit mission verify`, playbook-reply evidence). It stays opt-in: with no lease nothing changes (V5-08).
+
+### Fixes
+- Evidence recorded as `UNKNOWN` or `unavailable` no longer verifies an acceptance criterion; `ukit mission verify` refuses it with the reason (V5-10 A38).
+- Playbook routing: a negated release word ("do not publish") no longer adds the release playbook, and "update X to fix the crash" resolves to bug-fix instead of an ambiguous list (V5-06).
+- Reply-contract checks match a section anchor only at a word start, so "unverified" no longer satisfies "verified" (V5-06).
+- The dead-module audit follows string-referenced callers (`path.join`, template paths, hook entries) and the template runtime, so a module with a rare live caller is never reported as removable (V5-13 A23).
+
+### Docs
+- `docs/pstack/UNIC_DECISION_SPEC.md` §10.1 lists every advisory decision key with its reason; advisory keys never override STOP, permissions, safety or release gates.
+- New scenario and journey tests: A02/A03 restore, A08 playbook, A14 Sol review, A20/A26 playbooks, A22 repeated failure, A23 removal candidate, A31 quota and approval delay, A33 memory survival across a real 5.2.24 → current update, A38 claim audit; held-out corpus overlap guard; UVE unused-export guard.
+- V5 trace ledger updated with the new evidence; remaining gaps stay `partial`.
+
 ## 5.2.25 - 2026-12-09
 
 ### Features
