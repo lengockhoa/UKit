@@ -199,7 +199,7 @@ policy, never an unregistered generative judge.
     portableReasoningEfforts: ['low', 'medium', 'high', 'max'],
     leaseChoices: [1, 2, 5, 10],
     circuitBreaker: { failureThreshold: 3, cooldownMs: 30000 },
-    accept: { enabled: true, confidenceThreshold: 0.8, equivalenceMargin: 0.05, inline: true },
+    accept: { enabled: true, confidenceThreshold: 0.8, equivalenceMargin: 0.05, inline: true, hookInline: false },
     families: {},
   }
 }
@@ -210,10 +210,11 @@ Auto Decision (V5-03/14) config toggles, default on for the safe set:
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `decisionPlane.accept.enabled` | `true` | Apply eligible recommendations (registry `applyClass: 'apply'`; today `route.intent-kind.v1`). `false` = shadow/receipts only. |
-| `decisionPlane.accept.confidenceThreshold` | `0.8` | Minimum answer confidence to apply. |
+| `decisionPlane.accept.confidenceThreshold` | `0.8` | Minimum probability of the chosen label to apply. The accept question asks the model for an optional per-label distribution (`<key>#probabilities` in the combined `decide` tool, validated fail-closed, marked `uncalibrated`); without one the answer is refused as `no-confidence` (before 5.2.22 it was never requested, so nothing could apply). |
 | `decisionPlane.accept.equivalenceMargin` | `0.05` | Owner-preference keys whose top two scores are within this margin are offered as a simple choice list (Recommended first) instead of auto-applied. |
-| `decisionPlane.accept.inline` | `true` | On a cache miss both the route helper (`route-task.mjs`) and the hook (`skill-router.sh`) ask the gateway inline so the decision applies the same turn. The hook's ask is bounded by its remaining deadline and `hookInlineMs`; a slower answer is cached by the detached pass and applies one prompt late. `false` = cache-only. |
-| `decisionPlane.accept.hookInlineMs` | `1500` | Upper bound (ms) for the hook's inline gateway ask; the remaining hook deadline minus a publish reserve also caps it. |
+| `decisionPlane.accept.inline` | `true` | On a cache miss the route helper (`route-task.mjs`) asks the gateway inline so the decision applies the same turn. `false` = cache-only everywhere. |
+| `decisionPlane.accept.hookInline` | `false` | Opt-in: the hook (`skill-router.sh`) also asks inline, bounded by its remaining deadline and `hookInlineMs`. Off by default since 5.2.22 (V5-03 #460 A/B, `docs/release/evidence/v5-03-accept-ab-2026-12-09.json`): the gateway (1.7-3 s) rarely fits the 3 s hook deadline, so the inline ask delivered 0/4 same-turn while adding ~1.8 s to each prompt; cache-only (detached pass fills the cache, the next identical prompt applies it) delivered sooner. |
+| `decisionPlane.accept.hookInlineMs` | `1500` | Upper bound (ms) for the hook's inline gateway ask (only with `hookInline: true`); the remaining hook deadline minus a publish reserve also caps it. |
 | `decisionPlane.accept.preferences` | `{}` | Established defaults: decision key → saved value. Settles only a genuine tie (top two within `equivalenceMargin`) and only when the saved value is one of the tied options; the high-risk guard still applies. Applied with receipt reason `saved-preference`; otherwise the simple choice list is shown. |
 
 Applied decisions and offered choice lists each append one reason row to `decisions.tsv`.

@@ -461,8 +461,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       // when confident; near-tied owner-preference options become a simple choice list.
       // `enabled:false` restores shadow-only; `inline` fills the cache in the route helper so the
       // answer applies the same turn; the prompt hook asks inline too, bounded by its deadline and
-      // `hookInlineMs` (default 1500), so only a slower answer lands one prompt late.
-      accept: { enabled: true, confidenceThreshold: 0.8, equivalenceMargin: 0.05, inline: true },
+      // `hookInlineMs` (default 1500) — only when `hookInline:true`: V5-03 #460 measured the hook's
+      // inline ask as slower overall (gateway rarely fits the 3 s hook deadline), so the default
+      // hook path is cache-only (the next prompt applies the cached answer).
+      accept: { enabled: true, confidenceThreshold: 0.8, equivalenceMargin: 0.05, inline: true, hookInline: false },
       families: {},
       // M3 held-out canary promotion gate (src/decision/heldOutEval.js): agreement of the model with the
       // independent rule-based reference labels. Never relaxed by the evaluated model.
@@ -1010,6 +1012,7 @@ export function validateRuntimeConfig(config) {
         } else {
           if (accept.enabled !== undefined) pushBooleanError(errors, accept.enabled, 'decisionPlane.accept.enabled');
           if (accept.inline !== undefined) pushBooleanError(errors, accept.inline, 'decisionPlane.accept.inline');
+          if (accept.hookInline !== undefined) pushBooleanError(errors, accept.hookInline, 'decisionPlane.accept.hookInline');
           if (accept.hookInlineMs !== undefined) pushPositiveNumberError(errors, accept.hookInlineMs, 'decisionPlane.accept.hookInlineMs');
           if (accept.preferences !== undefined && (!isPlainObject(accept.preferences) || Object.values(accept.preferences).some((v) => typeof v !== 'string' || !v))) {
             errors.push('decisionPlane.accept.preferences must be an object of decision key -> non-empty value.');

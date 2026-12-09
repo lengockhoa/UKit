@@ -104,7 +104,8 @@ export function buildAcceptBatch({ routeSummary, routingContext, deadlineMs, ori
       execution: routeSummary?.executionMode ? { mode: routeSummary.executionMode } : {},
       riskSignals: routeSummary?.riskFloor?.codes ?? [],
     },
-    questions: [wire],
+    // #460: ask for the per-label distribution the accept threshold needs (unic-decision encodeBatch)
+    questions: [{ ...wire, askProbabilities: true }],
   };
 }
 

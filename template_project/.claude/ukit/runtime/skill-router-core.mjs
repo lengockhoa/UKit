@@ -448,6 +448,10 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // accept.hookInlineMs (default 1500). A timely answer applies to THIS route; a timeout / failure
   // keeps the deterministic value and the detached --decision-shadow pass fills the cache, so only
   // the slow case is still one prompt late. accept.inline === false restores cache-only.
+  // V5-03 #460 (measured A/B, docs/release/evidence/v5-03-accept-ab-2026-12-09.json): the gateway
+  // (1.7-3 s) almost never fits the ~1.9 s left inside the 3 s hook deadline, so the inline ask
+  // delivered 0 of 4 same-turn yet cost ~1.8 s on every owner prompt; cache-only delivered sooner.
+  // The hook's inline ask is therefore opt-in (accept.hookInline === true); default = cache-only.
   async function applyRouteAccept(routeSummary, routingContext, { promptEvent = false } = {}) {
     try {
       const accept = runtimeConfig?.decisionPlane?.accept;
@@ -457,7 +461,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       const mod = await import(pathToFileURL(modulePath).href);
       const promptText = routingContext?.lastExplicitUserPromptText || routingContext?.promptText || '';
       // owner prompts only: a tool call (PreToolUse) never waits on the network
-      if (promptEvent && accept?.inline !== false && typeof mod.fetchAcceptDecisionInline === 'function'
+      if (promptEvent && accept?.inline !== false && accept?.hookInline === true && typeof mod.fetchAcceptDecisionInline === 'function'
         && !mod.hasAcceptCachedResult(projectRoot, promptText)) {
         const cap = Number.isFinite(accept?.hookInlineMs) && accept.hookInlineMs > 0 ? accept.hookInlineMs : 1500;
         const remaining = HOOK_DEADLINE_MS - Math.round(process.uptime() * 1000) - 900;

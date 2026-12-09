@@ -169,7 +169,8 @@
       "enabled": true,
       "confidenceThreshold": 0.8,
       "equivalenceMargin": 0.05,
-      "inline": true
+      "inline": true,
+      "hookInline": false
     },
     "families": {},
     "heldOutEval": {

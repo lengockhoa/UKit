@@ -1,0 +1,423 @@
+{
+  "bench": "v5-03-accept-ab",
+  "requirement": "V5-03 #460",
+  "date": "2026-12-09",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10
+  },
+  "workload": {
+    "prompts": 6,
+    "hook": "template_project/.claude/hooks/skill-router.sh",
+    "gateway": "live unic-decision (no stub)"
+  },
+  "arms": {
+    "inline": "accept.hookInline=true (opt-in since #460; same-turn ask; budget = min(hookInlineMs 4000, hook deadline 3000 - elapsed - 900)); a missed inline answer falls back to the next turn",
+    "cache-only": "default since #460 (hook never waits; detached pass fills cache, next turn applies)"
+  },
+  "summary": {
+    "inline": {
+      "prompts": 6,
+      "eligible": 4,
+      "delivered": 3,
+      "applied": 3,
+      "policyReasons": [
+        "unavailable",
+        "applied"
+      ],
+      "deliveredSameTurn": 0,
+      "medianDeliveryMs": 5364,
+      "deliveryIsLowerBound": false,
+      "medianTurn1HookMs": 2072,
+      "policyOk": true
+    },
+    "cache-only": {
+      "prompts": 6,
+      "eligible": 4,
+      "delivered": 3,
+      "applied": 3,
+      "policyReasons": [
+        "applied",
+        "unavailable"
+      ],
+      "deliveredSameTurn": 0,
+      "medianDeliveryMs": 3500,
+      "deliveryIsLowerBound": true,
+      "medianTurn1HookMs": 217,
+      "policyOk": true
+    }
+  },
+  "comparablePairs": 2,
+  "fasterOnRepeatedPrompt": "cache-only",
+  "freshPromptSameTurn": {
+    "inline": 0,
+    "cache-only": 0,
+    "eligible": 4
+  },
+  "anyApplied": true,
+  "scope": "one host, one gateway session, this prompt set; cache-only delivery needs the identical prompt again and excludes owner think time (lower bound); no-confidence = the gateway answer carried no confidence, so the accept policy (threshold 0.8) refused it",
+  "rows": [
+    {
+      "prompt": 0,
+      "arm": "inline",
+      "deterministicKind": "investigation",
+      "turn1": {
+        "ms": 2211,
+        "receipt": true,
+        "kind": "investigation",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "investigation",
+        "previousValue": "investigation"
+      },
+      "cacheFillMs": null,
+      "turn2": {
+        "ms": 2035,
+        "receipt": true,
+        "kind": "investigation",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "investigation",
+        "previousValue": "investigation"
+      },
+      "gateway": null,
+      "appliedTurn": null,
+      "deliveryMs": null,
+      "policyOk": true
+    },
+    {
+      "prompt": 0,
+      "arm": "cache-only",
+      "deterministicKind": "investigation",
+      "turn1": {
+        "ms": 217,
+        "receipt": true,
+        "kind": "investigation",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "investigation",
+        "previousValue": "investigation"
+      },
+      "cacheFillMs": 3034,
+      "turn2": {
+        "ms": 250,
+        "receipt": true,
+        "kind": "investigation",
+        "applied": true,
+        "reason": null,
+        "appliedValue": "investigation",
+        "previousValue": "investigation"
+      },
+      "gateway": {
+        "status": "accepted",
+        "value": "investigation",
+        "observedModel": "gpt-6-luna"
+      },
+      "appliedTurn": 2,
+      "deliveryMs": 3501,
+      "policyOk": true
+    },
+    {
+      "prompt": 1,
+      "arm": "inline",
+      "deterministicKind": null,
+      "turn1": {
+        "ms": 167,
+        "receipt": false,
+        "kind": null,
+        "applied": false,
+        "reason": null,
+        "appliedValue": null,
+        "previousValue": null
+      },
+      "cacheFillMs": null,
+      "turn2": {
+        "ms": 191,
+        "receipt": false,
+        "kind": null,
+        "applied": false,
+        "reason": null,
+        "appliedValue": null,
+        "previousValue": null
+      },
+      "gateway": null,
+      "appliedTurn": null,
+      "deliveryMs": null,
+      "policyOk": true
+    },
+    {
+      "prompt": 1,
+      "arm": "cache-only",
+      "deterministicKind": null,
+      "turn1": {
+        "ms": 181,
+        "receipt": false,
+        "kind": null,
+        "applied": false,
+        "reason": null,
+        "appliedValue": null,
+        "previousValue": null
+      },
+      "cacheFillMs": null,
+      "turn2": {
+        "ms": 202,
+        "receipt": false,
+        "kind": null,
+        "applied": false,
+        "reason": null,
+        "appliedValue": null,
+        "previousValue": null
+      },
+      "gateway": null,
+      "appliedTurn": null,
+      "deliveryMs": null,
+      "policyOk": true
+    },
+    {
+      "prompt": 2,
+      "arm": "inline",
+      "deterministicKind": "review",
+      "turn1": {
+        "ms": 2072,
+        "receipt": true,
+        "kind": "review",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "review",
+        "previousValue": "review"
+      },
+      "cacheFillMs": 2835,
+      "turn2": {
+        "ms": 251,
+        "receipt": true,
+        "kind": "review",
+        "applied": true,
+        "reason": null,
+        "appliedValue": "review",
+        "previousValue": "review"
+      },
+      "gateway": {
+        "status": "accepted",
+        "value": "review",
+        "observedModel": "gpt-6-luna"
+      },
+      "appliedTurn": 2,
+      "deliveryMs": 5158,
+      "policyOk": true
+    },
+    {
+      "prompt": 2,
+      "arm": "cache-only",
+      "deterministicKind": "review",
+      "turn1": {
+        "ms": 275,
+        "receipt": true,
+        "kind": "review",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "review",
+        "previousValue": "review"
+      },
+      "cacheFillMs": 2602,
+      "turn2": {
+        "ms": 319,
+        "receipt": true,
+        "kind": "review",
+        "applied": true,
+        "reason": null,
+        "appliedValue": "review",
+        "previousValue": "review"
+      },
+      "gateway": {
+        "status": "accepted",
+        "value": "review",
+        "observedModel": "gpt-6-luna"
+      },
+      "appliedTurn": 2,
+      "deliveryMs": 3196,
+      "policyOk": true
+    },
+    {
+      "prompt": 3,
+      "arm": "inline",
+      "deterministicKind": "mutation",
+      "turn1": {
+        "ms": 2153,
+        "receipt": true,
+        "kind": "mutation",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "mutation",
+        "previousValue": "mutation"
+      },
+      "cacheFillMs": 2951,
+      "turn2": {
+        "ms": 260,
+        "receipt": true,
+        "kind": "mutation",
+        "applied": true,
+        "reason": null,
+        "appliedValue": "mutation",
+        "previousValue": "mutation"
+      },
+      "gateway": {
+        "status": "accepted",
+        "value": "mutation",
+        "observedModel": "gpt-6-luna"
+      },
+      "appliedTurn": 2,
+      "deliveryMs": 5364,
+      "policyOk": true
+    },
+    {
+      "prompt": 3,
+      "arm": "cache-only",
+      "deterministicKind": "mutation",
+      "turn1": {
+        "ms": 259,
+        "receipt": true,
+        "kind": "mutation",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "mutation",
+        "previousValue": "mutation"
+      },
+      "cacheFillMs": 2806,
+      "turn2": {
+        "ms": 435,
+        "receipt": true,
+        "kind": "mutation",
+        "applied": true,
+        "reason": null,
+        "appliedValue": "mutation",
+        "previousValue": "mutation"
+      },
+      "gateway": {
+        "status": "accepted",
+        "value": "mutation",
+        "observedModel": "gpt-6-luna"
+      },
+      "appliedTurn": 2,
+      "deliveryMs": 3500,
+      "policyOk": true
+    },
+    {
+      "prompt": 4,
+      "arm": "inline",
+      "deterministicKind": "investigation",
+      "turn1": {
+        "ms": 2128,
+        "receipt": true,
+        "kind": "investigation",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "investigation",
+        "previousValue": "investigation"
+      },
+      "cacheFillMs": 3020,
+      "turn2": {
+        "ms": 384,
+        "receipt": true,
+        "kind": "investigation",
+        "applied": true,
+        "reason": null,
+        "appliedValue": "investigation",
+        "previousValue": "investigation"
+      },
+      "gateway": {
+        "status": "accepted",
+        "value": "investigation",
+        "observedModel": "gpt-6-luna"
+      },
+      "appliedTurn": 2,
+      "deliveryMs": 5532,
+      "policyOk": true
+    },
+    {
+      "prompt": 4,
+      "arm": "cache-only",
+      "deterministicKind": "investigation",
+      "turn1": {
+        "ms": 458,
+        "receipt": true,
+        "kind": "investigation",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "investigation",
+        "previousValue": "investigation"
+      },
+      "cacheFillMs": null,
+      "turn2": {
+        "ms": 252,
+        "receipt": true,
+        "kind": "investigation",
+        "applied": false,
+        "reason": "unavailable",
+        "appliedValue": "investigation",
+        "previousValue": "investigation"
+      },
+      "gateway": null,
+      "appliedTurn": null,
+      "deliveryMs": null,
+      "policyOk": true
+    },
+    {
+      "prompt": 5,
+      "arm": "inline",
+      "deterministicKind": null,
+      "turn1": {
+        "ms": 169,
+        "receipt": false,
+        "kind": null,
+        "applied": false,
+        "reason": null,
+        "appliedValue": null,
+        "previousValue": null
+      },
+      "cacheFillMs": null,
+      "turn2": {
+        "ms": 203,
+        "receipt": false,
+        "kind": null,
+        "applied": false,
+        "reason": null,
+        "appliedValue": null,
+        "previousValue": null
+      },
+      "gateway": null,
+      "appliedTurn": null,
+      "deliveryMs": null,
+      "policyOk": true
+    },
+    {
+      "prompt": 5,
+      "arm": "cache-only",
+      "deterministicKind": null,
+      "turn1": {
+        "ms": 162,
+        "receipt": false,
+        "kind": null,
+        "applied": false,
+        "reason": null,
+        "appliedValue": null,
+        "previousValue": null
+      },
+      "cacheFillMs": null,
+      "turn2": {
+        "ms": 205,
+        "receipt": false,
+        "kind": null,
+        "applied": false,
+        "reason": null,
+        "appliedValue": null,
+        "previousValue": null
+      },
+      "gateway": null,
+      "appliedTurn": null,
+      "deliveryMs": null,
+      "policyOk": true
+    }
+  ]
+}

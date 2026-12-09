@@ -96,7 +96,7 @@ describe('decideAcceptance with owner preference', () => {
 describe('config defaults and validation', () => {
   it('ships accept enabled by default with documented toggles', () => {
     const accept = buildDefaultRuntimeConfig().decisionPlane.accept;
-    expect(accept).toEqual({ enabled: true, confidenceThreshold: 0.8, equivalenceMargin: 0.05, inline: true });
+    expect(accept).toEqual({ enabled: true, confidenceThreshold: 0.8, equivalenceMargin: 0.05, inline: true, hookInline: false });
     const tpl = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../template_project/ukit/storage/config.json'), 'utf8'));
     expect(tpl.decisionPlane.accept).toEqual(accept);
   });
