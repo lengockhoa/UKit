@@ -209,6 +209,23 @@ No answer directly mutates state. The adapter returns evidence; the owner commit
 
 Monotonic escalation remains deterministic: a model MAY recommend a higher level, but a lower recommendation cannot erase discovered risk during the same mutating run.
 
+### 10.1 Apply class: enforced vs advisory keys
+
+The registry marks each key `applyClass`. Exactly one key is `apply` (`route.intent-kind.v1`: owner-applied through `decideAcceptance`, same turn when the answer is available, or at the next PreToolUse of the SAME prompt when it lands late; never carried to a different prompt). Every other key is `advisory`: its answer is recorded as shadow/receipt only and never changes a route, plan, lane, verdict or gate. This is deliberate and follows §10 and §23: no registered advisory key has a safe, reversible, deterministic effect that the spec requires to be enforced, and a model answer never overrides STOP, permissions, safety or release gates. Each advisory key carries an `advisoryReason` in the registry; the reasons are:
+
+| Reason | Keys |
+|---|---|
+| preflight bundle is frozen per cache epoch and host-bound; deterministic policy stays authoritative, answer is shadow/receipt only | `preflight.execution-lane.v1`, `preflight.model-role.v1`, `preflight.reasoning-effort.v1`, `preflight.rigor.v1`, `preflight.capabilities.v1`, `preflight.verification-depth.v1`, `preflight.lease.v1` |
+| no safe runtime toggle maps onto this answer; deterministic risk floor stays authoritative, shadow/receipt only | `route.delegation-role.v1`, `route.rigor.v1` |
+| active capability set is owned by the deterministic resolver; shadow/receipt only | `capability.impact.v1` |
+| verification depth must never be lowered by a model answer; required-evidence plan stays deterministic | `verify.depth.v1` |
+| a model answer may only add tests to the plan; it can never remove or skip one, so the deterministic UVE plan stays authoritative | `uve.add-test.v1` |
+| continuation is owned by the run cursor and source-freshness checks; shadow/receipt only | `resume.next-action.v1` |
+| review verdicts stay human/reviewer-owned and are never auto-applied | `review.verdict.v1`, `review.finding-bucket.v1`, `review.panel-verdict.v1` |
+| sidecar/budget/compact policy keeps deterministic thresholds; no apply consumer, shadow/receipt only | `workflow.sidecar-lane.v1`, `workflow.sidecar-risk.v1`, `workflow.routing-needed.v1`, `workflow.step-budget.v1`, `workflow.compact-now.v1`, `workflow.summarize-vs-keep.v1` |
+| recall ordering must not change without measured retrieval; shadow/receipt only | `memory.relevance.v1` |
+| lesson classification may only downgrade via deterministic rules; no promotion consumer | `learn.candidate-class.v1` |
+
 ## 11. Probability Policy
 
 Each decision family defines thresholds from evaluation data, not from the model's `confidence` field. A typical policy has:

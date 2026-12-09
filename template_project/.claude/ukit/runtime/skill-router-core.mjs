@@ -484,6 +484,27 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     }
   }
 
+  // V5-03 late answer, same prompt: a PreToolUse in the same turn that carries the previous route
+  // forward (no re-route) applies a gateway answer that landed after the prompt's route was emitted.
+  // Keyed by the carried prompt (never another prompt), only when the earlier receipt was not
+  // applied, never under an owner STOP, never waits on the network (cache read only); the shared
+  // decideAcceptance policy (threshold, candidates, high-risk guard) re-runs now.
+  async function applyLateAcceptToCarriedRoute(routeSummary, promptText) {
+    try {
+      const accept = runtimeConfig?.decisionPlane?.accept;
+      if (accept?.enabled !== true || !routeSummary || typeof routeSummary !== 'object') return;
+      if (!payload.tool_name || !String(promptText || '').trim()) return;
+      if (routeSummary.decisionPlane?.accept?.applied === true || previous?.ownerControl?.kind === 'stop') return;
+      const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'decision-accept-route.mjs');
+      if (!(await pathExists(modulePath))) return;
+      const mod = await import(pathToFileURL(modulePath).href);
+      if (!mod.hasAcceptCachedResult(projectRoot, promptText)) return;
+      mod.applyRouteDecisionAccept({ rootDir: projectRoot, config: runtimeConfig, routeSummary, promptText });
+    } catch {
+      // advisory: carried route stands
+    }
+  }
+
   let playbookRegistryModule = null;
   let playbookRegistryLoadAttempted = false;
   async function loadPlaybookRegistry() {
@@ -5257,6 +5278,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     // route: completion-gate.sh reads routeSummary/requestKey from this state to decide
     // whether a Stop is premature. Downgrading to a route-less state here silently disarms
     // the gate mid-task, so carry the previous route forward until a real route replaces it.
+    if (previous?.routeSummary && !deliveryOnlyNoRoute) await applyLateAcceptToCarriedRoute(previous.routeSummary, previous.routingContext?.lastExplicitUserPromptText);
     await persistRouteState(JSON.stringify({
       ...(sessionId ? { sessionId } : {}),
       fingerprint,
