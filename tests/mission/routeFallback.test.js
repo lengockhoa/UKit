@@ -101,5 +101,8 @@ describe('classifyRouteFailure', () => {
     'Write not allowed outside the worktree',
     'the model output is unavailable',
     'bash: ./run.sh: Permission denied',
+    'AssertionError: expected status 403 but received 200',
+    'expected response code 403',
+    'HTTP 403 (test expects 200)',
   ])('ordinary text is never a route failure: %s', (t) => { expect(classifyRouteFailure(t)).toBeNull(); });
 });

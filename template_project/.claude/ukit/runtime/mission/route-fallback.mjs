@@ -26,7 +26,7 @@ export function classifyRouteFailure(text) {
   if (!t || /\b(EACCES|EPERM)\b|publickey/i.test(t)) return null;
   // API error shapes only
   if (/model_not_found|\bmodel not found\b|\b(unknown|invalid) model\b|\bmodel\s+['"`]?[\w.:/-]*[\d-][\w.:/-]*['"`]?\s+(?:was\s+)?(?:not found|does not exist)/i.test(t)) return 'missing-model';
-  if (/\b(?:HTTP|status|code)\W{0,3}403\b|"(?:code|status)"\s*:\s*"?403|\b403\s+Forbidden\b|permission_denied|permission denied for (?:this|the) (?:model|tier|deployment|api)|not (?:allowed|permitted) to (?:use|access) (?:this|the) (?:model|tier|deployment)/i.test(t)) return 'permission-denied';
+  if (/"(?:code|status)"\s*:\s*"?403|\b403\W{0,3}Forbidden\b|\bAPI error\W{0,3}(?:status\W{0,3})?403\b|permission_denied|permission denied for (?:this|the) (?:model|tier|deployment|api)|not (?:allowed|permitted) to (?:use|access) (?:this|the) (?:model|tier|deployment)/i.test(t)) return 'permission-denied';
   return null;
 }
 // Fold journal events (seq order) into {<tier>: {reason, until}} holding only unexpired entries; a later route.available clears.
