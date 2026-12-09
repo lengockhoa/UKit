@@ -57,23 +57,24 @@ function snapshotTree(root, exclude = () => false) {
 }
 
 /**
- * Repo-state snapshot for case 2, excluding host instrumentation lanes that
- * change independently of the bench: storage/cache/ (tee logs, exec-ledger,
- * hook-latency, prompt-cache) and storage/backups/ (safe-patch artifacts of
- * concurrent edit sessions), plus release/, mission/, observability/ and sol-review/ (written by the live
- * session and the release verifier's own log while the suite runs). The bench contract — never write repo memory
- * state — is still enforced over memory/, learning/, config.json, and every
- * other path the runner could plausibly touch.
+ * Repo-state snapshot for case 2. The bench contract is "never write the repo's memory state", so the
+ * snapshot covers exactly the memory-store lanes the runner's surfaces (`ukit memory search|add`,
+ * route-task, reinject-context) would write if they resolved the repo instead of the temp fixture:
+ * storage/memory/, storage/learning/ and storage/config.json.
+ * An allowlist, not a denylist: every other lane of the repo's .ukit/ (test-batches state, run
+ * receipts, rescue events, decisions.tsv, mission journal, caches, …) is written concurrently by the
+ * live agent session, other sessions and the suite runner itself, so a denylist kept missing one
+ * and flaked case 2 under load (5.2.22 release:verify run 2).
  */
+const GUARDED_LANES = [path.join('storage', 'memory'), path.join('storage', 'learning')];
+const GUARDED_FILES = [path.join('storage', 'config.json')];
 function snapshotRepoState(repoUkit) {
-  return snapshotTree(repoUkit, (rel) =>
-    // Lanes written by the live agent session / release run concurrently with the bench (its own verify log,
-    // mission journal, observability segments, Sol ledger, the verifier's release-freeze marker) — never bench output.
-    rel === path.join('storage', 'release-freeze.json') ||
-    ['cache', 'backups', 'release', 'mission', 'observability', 'sol-review'].some((name) => {
-      const lane = path.join('storage', name);
-      return rel === lane || rel.startsWith(`${lane}${path.sep}`);
-    }));
+  return snapshotTree(repoUkit, (rel) => {
+    if (GUARDED_FILES.includes(rel)) return false;
+    // keep walking the parents of a guarded lane, and everything inside it
+    return !GUARDED_LANES.some((lane) => rel === lane || rel.startsWith(`${lane}${path.sep}`)
+      || lane.startsWith(`${rel}${path.sep}`));
+  });
 }
 
 describe('repo isolation snapshot', () => {
@@ -177,7 +178,8 @@ describe('memory-bench runner', () => {
     expect(existedAfter).toBe(ukitExisted);
     if (isoBefore) {
       expect([...isoAfter.keys()].sort()).toEqual([...isoBefore.keys()].sort());
-      for (const [rel, mtime] of isoBefore) expect(isoAfter.get(rel)).toBe(mtime);
+      const changed = [...isoBefore].filter(([rel, mtime]) => isoAfter.get(rel) !== mtime).map(([rel]) => rel);
+      expect(changed).toEqual([]);
     }
     // Report must not reference the real user store (~/.ukit) or the repo's.
     const raw = fs.readFileSync(isoOut, 'utf8');

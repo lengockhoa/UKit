@@ -126,4 +126,19 @@ describe('user-layer playbook refresh (M4 seed-once masking)', { timeout: 60_000
       for (const h of hashes) expect(h).toMatch(/^[0-9a-f]{64}$/);
     }
   });
+
+  // 5.2.22 review: four playbooks shipped bytes the manifest never listed, so an unedited
+  // v3-era seed of them would be kept as an owner edit instead of being refreshed.
+  it('every currently shipped playbook byte-hash is listed in the manifest', async () => {
+    const data = JSON.parse(
+      await fs.readFile(path.join(PACKAGE_ROOT, 'src', 'core', 'data', 'userPlaybookShippedHashes.json'), 'utf8'),
+    );
+    const dir = path.join(PACKAGE_ROOT, 'template_user', 'playbooks');
+    const missing = [];
+    for (const name of await fs.readdir(dir)) {
+      const rel = `playbooks/${name}`;
+      if (!(data[rel] ?? []).includes(sha(await fs.readFile(path.join(dir, name))))) missing.push(rel);
+    }
+    expect(missing).toEqual([]);
+  });
 });

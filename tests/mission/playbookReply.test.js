@@ -4,7 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseReplyContract, checkReply, auditPlaybook, lastAssistantText } from '../../template_project/.claude/ukit/runtime/playbook-reply.mjs';
 
-const DIR = path.resolve('template_user/playbooks');
+import { fileURLToPath } from 'node:url';
+
+const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../template_user/playbooks');
 const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
 
 describe('parseReplyContract', () => {

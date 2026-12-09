@@ -17,6 +17,9 @@ const FIRST = 'Fix the bug in src/auth/login.js where the config merge crashes, 
 const SECOND = 'Add a retry to src/auth/login.js and run the tests';
 const SID = 'kill-session';
 const DEADLINE = '2500';
+// Arm/recovery runs are not kill cases: the default 3 s self-deadline killed them at load ~8 before the
+// sidecar was committed (ENOENT on kill-session.json). They get a generous deadline instead.
+const HEALTHY = { UKIT_HOOK_DEADLINE_MS: '30000' };
 // One routed-tree golden (template copy + git init once); every case clones it and gets its own bound helpers,
 // so the deadline-kill waits (inherent ~2.5 s each) run concurrently instead of back to back.
 const golden = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-deadline-golden-'));
@@ -82,7 +85,7 @@ function ctx() {
     return result;
   };
   const arm = async () => {
-    expect((await run('skill-router.sh', { session_id: SID, prompt: FIRST })).status).toBe(0);
+    expect((await run('skill-router.sh', { session_id: SID, prompt: FIRST }, HEALTHY)).status).toBe(0);
     const committed = JSON.parse(sidecarBytes());
     expect(committed.routeSummary?.executionContract?.completionEvidence?.length).toBeGreaterThan(0);
     expect(committed.routePublicationIncomplete).toBeUndefined();
@@ -113,7 +116,7 @@ describe.concurrent('skill-router deadline kill inside the pre-publication windo
     expect((await stop()).decision).not.toBe('block'); // v4: Stop never blocks
     // Recovery: the next prompt (hook healthy again) must not inherit the stale contract or its id.
     fs.cpSync(path.join(TEMPLATE, 'ukit/index/lib/index-core.mjs'), INDEX_CORE());
-    expect((await run('skill-router.sh', { session_id: SID, prompt: SECOND })).status).toBe(0);
+    expect((await run('skill-router.sh', { session_id: SID, prompt: SECOND }, HEALTHY)).status).toBe(0);
     const next = JSON.parse(sidecarBytes());
     expect(next.routePublicationIncomplete).toBeUndefined();
     expect(next.taskInstanceId).not.toBe(committed.taskInstanceId);
@@ -217,7 +220,7 @@ describe.concurrent('negative twins: no marker, committed route untouched', () =
   it('normal path: no marker, sidecar equals the shared document byte for byte', async () => {
     const { root, home, run, sidecarPath, sharedPath, sidecarBytes, reachedFile, stop, hangPrefix, INDEX_CORE, parkAfterGate, parkBeforeGate, killRun, arm, rewriteCommitted } = ctx();
     await arm();
-    expect((await run('skill-router.sh', { session_id: SID, prompt: SECOND })).status).toBe(0);
+    expect((await run('skill-router.sh', { session_id: SID, prompt: SECOND }, HEALTHY)).status).toBe(0);
     const bytes = sidecarBytes();
     expect(JSON.parse(bytes).routePublicationIncomplete).toBeUndefined();
     expect(fs.readFileSync(sharedPath(), 'utf8')).toBe(bytes);

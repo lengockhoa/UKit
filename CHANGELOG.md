@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.23 - 2026-12-09
+
+### Fixes
+- The user-playbook hash manifest (`src/core/data/userPlaybookShippedHashes.json`) lacked the shipped bytes of architecture-decision, autonomous-run, prototype and skill-evaluation, and the 5.2.20 bytes of feature-implementation and release. An unedited v3-era seed of those playbooks (no recorded hash) was kept as an owner edit instead of being refreshed. All six hashes are added, and a new test fails whenever a shipped playbook's bytes are missing from the manifest.
+
+### Tests
+- memoryBench case 2 (repo isolation) flaked under load: its snapshot excluded a growing list of lanes, and a lane written by a live session (not by the bench) changed an mtime. The snapshot now covers only the memory-store lanes the bench could write (storage/memory/, storage/learning/, storage/config.json), and a failure names the changed paths.
+- stopGateReceiptCapture "verdict history bound" timed out at 15 s under load: it ran 12 masked runs where 9 already overflow the 8-entry history; now 9 runs with a 40 s budget (each receipt fingerprints a real Git fixture; no mock).
+- routerDeadlineMarker: the arm and recovery router runs used the default 3 s hook self-deadline, so under load they were killed before the route was committed (ENOENT on kill-session.json). Only the kill cases keep the 2.5 s deadline; the other runs get 30 s.
+- tests/mission/playbookReply.test.js resolves the playbook directory from the test file instead of the working directory.
+
 ## 5.2.22 - 2026-12-09
 
 ### Fixes
