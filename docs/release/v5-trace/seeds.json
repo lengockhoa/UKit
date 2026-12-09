@@ -127,10 +127,515 @@
   {
    "row": "V5-04",
    "from": 301,
+   "to": 340,
+   "status": "open",
+   "refs": [],
+   "gap": "live eight-subagent proof (A9) and A10 not executed"
+  },
+  {
+   "row": "V5-04",
+   "from": 341,
+   "to": 341,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 342,
+   "to": 342,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 343,
+   "to": 343,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 344,
+   "to": 344,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 345,
+   "to": 345,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 346,
+   "to": 346,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 347,
+   "to": 347,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "heavy overlap observed only through scheduler peak RSS (no swap pressure reached); per-command budget admission not instrumented in this bench"
+  },
+  {
+   "row": "V5-04",
+   "from": 348,
+   "to": 348,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 349,
+   "to": 349,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 350,
+   "to": 350,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 351,
+   "to": 351,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 352,
+   "to": 352,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 353,
+   "to": 353,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "runner has no resume: recovery is a full rerun (valid results are rerun)"
+  },
+  {
+   "row": "V5-04",
+   "from": 354,
+   "to": 354,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 355,
+   "to": 355,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "swap sampled before/after only (0 MB); no in-run swap trace"
+  },
+  {
+   "row": "V5-04",
+   "from": 356,
+   "to": 356,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 357,
+   "to": 357,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "light assignments active during heavy work not counted by the bench"
+  },
+  {
+   "row": "V5-04",
+   "from": 358,
+   "to": 358,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 359,
+   "to": 359,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 360,
+   "to": 360,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "A24 passes on outcome preservation, but resume-only-missing (353) is unsupported"
+  },
+  {
+   "row": "V5-04",
+   "from": 361,
+   "to": 361,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "single fixture; not a real AI workload; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 362,
+   "to": 362,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "recorded for the test-scheduler bench only; the full task-delegation benchmark (361-380) is not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 363,
+   "to": 363,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "recorded for the test-scheduler bench only; the full task-delegation benchmark (361-380) is not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 364,
+   "to": 364,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "disk/provider not recorded; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 365,
+   "to": 365,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "warm only; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 366,
+   "to": 366,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 367,
+   "to": 367,
+   "status": "done",
+   "refs": [
+    "commit:106209be",
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 368,
+   "to": 368,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "eligibility timeline not recorded; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 369,
+   "to": 369,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "measures test execution only, not delegation→integration; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 370,
+   "to": 370,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "no worktree/provider/review time; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 371,
+   "to": 371,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "no merge/rework; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 372,
+   "to": 372,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "final checks not included; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 373,
+   "to": 373,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "3 repeats; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 374,
+   "to": 374,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "one host, no provider; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 375,
+   "to": 375,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "recorded for the test-scheduler bench only; the full task-delegation benchmark (361-380) is not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 376,
+   "to": 376,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "critical path not analysed; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 377,
+   "to": 377,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "4 vs 8 measured (4.7 s vs 3.3 s) on this fixture only; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 378,
+   "to": 378,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "8-worker speed shown for test execution only; full task-delegation benchmark (361-380) not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 379,
+   "to": 379,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "recorded for the test-scheduler bench only; the full task-delegation benchmark (361-380) is not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 380,
+   "to": 380,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
+    "doc:scripts/bench/v5-a24-workers.mjs",
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "recorded for the test-scheduler bench only; the full task-delegation benchmark (361-380) is not run"
+  },
+  {
+   "row": "V5-04",
+   "from": 381,
    "to": 420,
    "status": "open",
    "refs": [],
-   "gap": "no 1/4/8-worker fair comparison (n=4 max measured); A24 not executed"
+   "gap": "A11 routing proof and edge cases 401-420 not traced"
   },
   {
    "row": "V5-04",
