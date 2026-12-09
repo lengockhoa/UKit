@@ -80,6 +80,15 @@ describe('learnFromBatches (only complete single-file observations)', () => {
     learnFromBatches({ root: p.root, batches: b, fileOk: () => true });
     expect(Object.keys(readCoverageMap(p.root).tests)).toEqual(['t/a.test.js']);
   });
+  it('run/plugin dirs inside the repo are never sources; each entry keeps runner provenance', () => {
+    const p = mk({ 't/a.test.js': 'a', 'src/x.js': 'x', 'out/.plugin/ukit-uve-coverage.mjs': 'p' });
+    const b = [{ files: ['t/a.test.js'], covDir: covFor(p.root, ['t/a.test.js', 'src/x.js', 'out/.plugin/ukit-uve-coverage.mjs']) }];
+    learnFromBatches({ root: p.root, batches: b, fileOk: () => true, exclude: [path.join(p.root, 'out')], provenance: { runner: 'vitest', runnerVersion: '2.1.9', node: process.versions.node, runId: 'r1' } });
+    const e = readCoverageMap(p.root).tests['t/a.test.js'];
+    expect(Object.keys(e.sources)).toEqual(['src/x.js']);
+    expect(e.provenance).toMatchObject({ runner: 'vitest', runnerVersion: '2.1.9', runId: 'r1' });
+    expect(Number.isNaN(Date.parse(e.provenance.learnedAt))).toBe(false);
+  });
   it('coverageEnv only instruments single-file node batches of a learning run', () => {
     const p = mk({ 'x': '' }); const pluginDir = path.join(p.root, '.plugin'); fs.mkdirSync(pluginDir);
     const ctx = { learnCoverage: true, pluginDir };
@@ -120,6 +129,7 @@ describe('learning run end to end (real vitest, fixture repo)', () => {
     const map = readCoverageMap(p.root);
     expect(Object.keys(map.tests)).toEqual(['tests/dyn.test.js']);
     expect(Object.keys(map.tests['tests/dyn.test.js'].sources).sort()).toEqual(['src/child.js', 'src/dyn.js']);
+    expect(map.tests['tests/dyn.test.js'].provenance).toMatchObject({ runner: 'vitest', runId: sum.runId });
     fs.writeFileSync(path.join(p.root, 'src/child.js'), 'process.stdout.write("ok"); // edit\n');
     await sh([REFRESH, '--root', p.root, '--changed', 'src/child.js'], p.root);
     const j = JSON.parse((await sh([CLI, 'plan', '--changed', '--framework', 'vitest', '--root', p.root, '--json'], p.root)).stdout);

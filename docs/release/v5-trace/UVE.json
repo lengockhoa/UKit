@@ -53,7 +53,8 @@
     "r26": "test:tests/index/uve/uveCoverageLane.test.js#records a passing observed run, skips multi-file, failed and unobserved batches",
     "r27": "test:tests/index/uve/uveCoverageLane.test.js#never demotes",
     "r28": "test:tests/index/uve/uveCoverageLane.test.js#a map from another instrumentation",
-    "r29": "test:tests/index/uve/uveCoverageLane.test.js#coverageEnv only instruments single-file node batches"
+    "r29": "test:tests/index/uve/uveCoverageLane.test.js#coverageEnv only instruments single-file node batches",
+    "r30": "test:tests/index/uve/uveCoverageLane.test.js#run/plugin dirs inside the repo are never sources; each entry keeps runner provenance"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1"],"gap":"selection gate closed; the core promise (skip proven-unaffected tests) is not active"},
@@ -205,7 +206,7 @@
     {"id":"147","textSha":"429dc111ec8d4091","status":"partial","evidence":["r24"],"gap":"database/queue/cache/service dependencies are not recorded"},
     {"id":"148","textSha":"82f7c98d2122dfe4","status":"done","evidence":["r27"],"gap":""},
     {"id":"149","textSha":"8bf5ef86e5fd20fc","status":"done","evidence":["r27","r25"],"gap":""},
-    {"id":"150","textSha":"a0787d4629a52e1b","status":"done","evidence":["r26","r28"],"gap":""},
+    {"id":"150","textSha":"a0787d4629a52e1b","status":"done","evidence":["r26","r28","r30"],"gap":""},
     {"id":"151","textSha":"82e33e7380412985","status":"done","evidence":["r28"],"gap":""},
     {"id":"152","textSha":"97c45fda00dc4660","status":"done","evidence":["r29"],"gap":""},
     {"id":"153","textSha":"cad0b8bbd2adee46","status":"done","evidence":["r29","r24"],"gap":""},

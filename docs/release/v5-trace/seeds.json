@@ -498,7 +498,8 @@
    "status": "done",
    "refs": [
     "test:tests/index/uve/uveCoverageLane.test.js#records a passing observed run, skips multi-file, failed and unobserved batches",
-    "test:tests/index/uve/uveCoverageLane.test.js#a map from another instrumentation"
+    "test:tests/index/uve/uveCoverageLane.test.js#a map from another instrumentation",
+    "test:tests/index/uve/uveCoverageLane.test.js#run/plugin dirs inside the repo are never sources; each entry keeps runner provenance"
    ],
    "gap": ""
   },

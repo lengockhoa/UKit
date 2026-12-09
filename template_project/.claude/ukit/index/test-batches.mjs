@@ -710,6 +710,10 @@ export function compileCacheEnv(ctx, adapter, env = process.env) {
 
 // Learning batches only (ctx.learnCoverage, node adapters): preload the inspector-coverage hook via NODE_OPTIONS so the
 // runner, its workers and any child the test spawns report what they executed into <batch>/cov.
+function runnerVersion(root, name) {
+  try { return JSON.parse(fs.readFileSync(path.join(root, 'node_modules', name, 'package.json'), 'utf8')).version ?? null; } catch { return null; }
+}
+
 export function coverageEnv(ctx, adapter, batch, dir) {
   if (!ctx?.learnCoverage || !cov.LEARN_ADAPTERS.includes(adapter?.name) || (batch.files ?? []).length !== 1) return { env: {}, dir: null };
   const preload = path.join(ctx.pluginDir, 'ukit-uve-coverage.mjs');
@@ -982,7 +986,7 @@ async function runSuiteInner(ctx, framework, deps = {}) {
   summary.fileResults = uve.fileResultsOf(batchResults);
   if (ctx.learnCoverage) {
     try {
-      summary.coverageLearning = cov.learnFromBatches({ root: ctx.root, batches: batchResults, fileOk: (f) => uve.fileOk(summary.fileResults[f]), isSafeDir: (d) => uve.stateDirSafe(ctx.root, d) });
+      summary.coverageLearning = cov.learnFromBatches({ root: ctx.root, batches: batchResults, fileOk: (f) => uve.fileOk(summary.fileResults[f]), isSafeDir: (d) => uve.stateDirSafe(ctx.root, d), exclude: [ctx.runDir, ctx.pluginDir], provenance: { runner: framework, runnerVersion: runnerVersion(ctx.root, framework), node: process.versions.node, runId: ctx.runId } });
     } catch (e) { summary.coverageLearning = { recorded: 0, error: String(e?.message ?? e).slice(0, 200) }; }
     for (const b of batchResults) if (b.covDir) fs.rmSync(b.covDir, { recursive: true, force: true });
   }

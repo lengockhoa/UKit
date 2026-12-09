@@ -1,7 +1,7 @@
 // UVE runtime coverage evidence (add-only). Dependency-free, pure except collectCoverage (reads files only).
 // A test's V8 coverage (NODE_V8_COVERAGE, one dir per test-file run) says which source files it really executed.
 // That can only ADD required seeds (covered-but-not-imported); it can never mark a test unaffected.
-// Map shape: { version: 1, instrument, tests: { [testRel]: { testHash, sources: { [srcRel]: contentHash } } } }
+// Map shape: { version: 1, instrument, tests: { [testRel]: { testHash, sources: { [srcRel]: contentHash }, provenance?: { runner, runnerVersion, node, runId, learnedAt } } } }
 // Coverage is OBSERVED evidence, never an exhaustive proof: an unobserved dependency is not impossible, so the map can
 // only promote tests to required. Collection is opt-in (`test-batches run --learn-coverage` or test-batches.json
 // `learnCoverage: true`): one test file per fresh process so every observation belongs to exactly one test identity.
@@ -42,11 +42,12 @@ export function hashFile(root, rel) {
 }
 
 // Source files (repo-relative, posix) that executed code in one NODE_V8_COVERAGE dir. node_modules / node: / outside root ignored.
-export function executedFiles({ root, coverageDir }) {
+export function executedFiles({ root, coverageDir, exclude = [] }) {
   const out = new Set();
   let names = [];
   try { names = fs.readdirSync(coverageDir).filter((n) => n.endsWith('.json')); } catch { return []; }
   const rootAbs = path.resolve(root);
+  const skip = exclude.filter(Boolean).map((d) => path.resolve(rootAbs, d));
   for (const n of names) {
     let j; try { j = JSON.parse(fs.readFileSync(path.join(coverageDir, n), 'utf8')); } catch { continue; }
     for (const sc of j?.result ?? []) {
@@ -54,6 +55,7 @@ export function executedFiles({ root, coverageDir }) {
       let abs; try { abs = fileURLToPath(sc.url); } catch { continue; }
       const rel = posix(path.relative(rootAbs, abs));
       if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split('/').includes('node_modules') || rel.startsWith('.ukit/')) continue; // runtime state/instrumentation, never a source
+      if (skip.some((d) => abs === d || abs.startsWith(d + path.sep))) continue; // run/plugin dir (e.g. --out inside the repo): instrumentation, not a source
       const ran = (sc.functions ?? []).some((f) => (f.ranges ?? []).some((r) => r.count > 0));
       if (ran) out.add(rel);
     }
@@ -62,14 +64,14 @@ export function executedFiles({ root, coverageDir }) {
 }
 
 /** runs: [{ testFile, coverageDir }] -> coverage map keyed by content hash. */
-export function collectCoverage({ root, runs, previous = null }) {
+export function collectCoverage({ root, runs, previous = null, exclude = [], provenance = null }) {
   const tests = { ...(previous?.tests ?? {}) };
   for (const { testFile, coverageDir } of runs ?? []) {
     const testHash = hashFile(root, testFile);
     if (!testHash) continue;
     const sources = {};
-    for (const s of executedFiles({ root, coverageDir })) { if (s === testFile) continue; const h = hashFile(root, s); if (h) sources[s] = h; }
-    tests[posix(testFile)] = { testHash, sources };
+    for (const s of executedFiles({ root, coverageDir, exclude })) { if (s === testFile) continue; const h = hashFile(root, s); if (h) sources[s] = h; }
+    tests[posix(testFile)] = { testHash, sources, ...(provenance ? { provenance: { ...provenance } } : {}) };
   }
   return { version: 1, instrument: { ...INSTRUMENT }, tests };
 }
@@ -83,18 +85,18 @@ export function readCoverageMap(root) {
  * observed the test file itself are recorded (a crash, a failure or missing instrumentation stores nothing).
  * batches: [{ files, covDir }], fileOk(file) -> bool. `isSafeDir(dir)` guards the store location (symlink/outside root).
  */
-export function learnFromBatches({ root, batches, fileOk, isSafeDir = () => true }) {
+export function learnFromBatches({ root, batches, fileOk, isSafeDir = () => true, exclude = [], provenance = null }) {
   const runs = [];
   const skipped = [];
   for (const b of batches ?? []) {
     if (!b?.covDir || (b.files ?? []).length !== 1) { if (b?.files?.length) skipped.push(...b.files.map((f) => ({ file: f, reason: 'multi-file batch: attribution not exact' }))); continue; }
     const f = posix(b.files[0]);
     if (!fileOk(f)) { skipped.push({ file: f, reason: 'batch incomplete or failed' }); continue; }
-    if (!executedFiles({ root, coverageDir: b.covDir }).includes(f)) { skipped.push({ file: f, reason: 'instrumentation did not observe the test file' }); continue; }
+    if (!executedFiles({ root, coverageDir: b.covDir, exclude }).includes(f)) { skipped.push({ file: f, reason: 'instrumentation did not observe the test file' }); continue; }
     runs.push({ testFile: f, coverageDir: b.covDir });
   }
   const prev = readCoverageMap(root);
-  const map = collectCoverage({ root, runs, previous: sameInstrument(prev?.instrument) ? prev : null });
+  const map = collectCoverage({ root, runs, previous: sameInstrument(prev?.instrument) ? prev : null, exclude, provenance: provenance ? { ...provenance, learnedAt: provenance.learnedAt ?? new Date().toISOString() } : null });
   const file = path.join(root, COVERAGE_MAP_REL);
   if (!runs.length) return { recorded: 0, skipped, file: null };
   if (!isSafeDir(path.dirname(file))) return { recorded: 0, skipped, file: null, reason: 'unsafe store' };
