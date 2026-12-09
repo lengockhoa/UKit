@@ -407,6 +407,7 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600,
 // an entry spooled after the rename starts a fresh pending.jsonl instead of being deleted unread. A claimed file left
 // by a crashed drain is applied on the next drain (the dedupe ring drops repeats).
 const CLAIMED_SPOOL = /^pending\.draining-\d+-\d+\.jsonl$/;
+const STALE_SPOOL_TMP = /^pending\.jsonl\.\d+\.\d+\.tmp$/;
 export async function drainSpool(projectRoot, mid, { deadlineMs = 600 } = {}) {
   try {
     const dir = missionDir(projectRoot, mid);
@@ -424,6 +425,12 @@ export async function drainSpool(projectRoot, mid, { deadlineMs = 600 } = {}) {
           if (it && applyEventLocked(projectRoot, mid, it).ok) n += 1;
         }
         fs.unlinkSync(p);
+      }
+      // A spool that crashed between write and rename leaves pending.jsonl.<pid>.<ms>.tmp behind; a live writer
+      // renames within milliseconds, so only temp files older than a minute are removed.
+      for (const name of fs.readdirSync(dir).filter((x) => STALE_SPOOL_TMP.test(x))) {
+        const p = path.join(dir, name);
+        try { if (Date.now() - fs.statSync(p).mtimeMs > 60_000) fs.unlinkSync(p); } catch { /* raced */ }
       }
       return n;
     }, { deadlineMs });

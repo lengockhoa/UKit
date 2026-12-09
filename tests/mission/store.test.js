@@ -99,4 +99,18 @@ describe('mission store', () => {
     expect(fs.readdirSync(dir).filter((n) => n.startsWith('pending'))).toEqual([]);
     expect(await drainSpool(root, missionId)).toBe(0);
   }, 30000);
+  it('drain removes a stale spool temp file but keeps a fresh one', async () => {
+    const root = tmp();
+    const { missionId } = ensureMission({ projectRoot: root });
+    const dir = missionDir(root, missionId);
+    const stale = path.join(dir, 'pending.jsonl.1.1.tmp');
+    const fresh = path.join(dir, 'pending.jsonl.2.2.tmp');
+    fs.writeFileSync(stale, 'x\n'); fs.writeFileSync(fresh, 'y\n');
+    const old = (Date.now() - 120_000) / 1000;
+    fs.utimesSync(stale, old, old);
+    fs.writeFileSync(path.join(dir, 'pending.jsonl'), `${JSON.stringify({ kind: 'k', dedupeKey: 'a' })}\n`);
+    expect(await drainSpool(root, missionId)).toBe(1);
+    expect(fs.existsSync(stale)).toBe(false);
+    expect(fs.existsSync(fresh)).toBe(true);
+  });
 });
