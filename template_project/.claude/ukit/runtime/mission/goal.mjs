@@ -21,6 +21,7 @@ import { redactText } from './redact.mjs';
 import { startSpan } from '../hook-span.mjs';
 import { classifyCapacityFailure, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
 import { processIdentity, processLiveness } from './hostproc.mjs';
+import { autoDelayStart, autoDelayEnd } from './delay.mjs';
 import { guardController } from './controller.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
@@ -304,6 +305,14 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
         }
       }
     } catch { /* availability memory is advisory */ }
+    // V5-19: quota/capacity failure opens a delay interval (tier-independent); the next completed dispatch closes it.
+    try {
+      if (r.ok && !r.duplicate) {
+        const dr = status === 'failed' ? classifyCapacityFailure(resultText) : null;
+        if (dr) await autoDelayStart({ projectRoot, missionId, toolUseId: tid, reason: dr });
+        else if (status === 'completed') await autoDelayEnd({ projectRoot, missionId });
+      }
+    } catch { /* delay telemetry is advisory */ }
     // A dispatch the owner's STOP asked to stop ends as cancelled even if the host reports it completed.
     const stopAsked = goalStatus(projectRoot, missionId, sessionKey ?? disp.sessionKey)?.dispatches.find((x) => x.toolUseId === tid)?.stopRequested === true;
     if (bg) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid });

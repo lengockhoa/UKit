@@ -30,6 +30,30 @@ export function recordCause({ projectRoot, missionId, id, text = '' } = {}) {
   return emit(projectRoot, missionId, 'diagnosis.cause', { id: clean(id, 60), text: clean(text) });
 }
 
+// Automatic quota/capacity delay (dispatch path; hosts with no hook path keep `ukit mission delay`): a failed dispatch whose
+// result classifies as quota/capacity opens one `auto-quota:<toolUseId>` interval; the next completed dispatch closes every open one.
+// Approval waits stay manual: no PermissionRequest/Notification hook is wired in settings.json.
+const AUTO = 'auto-quota:';
+export function openAutoDelays(projectRoot, missionId) {
+  const open = new Set();
+  for (const e of readEventsOfKinds(projectRoot, missionId, ['delay.start', 'delay.end'])) {
+    const id = e?.data?.id;
+    if (typeof id !== 'string' || !id.startsWith(AUTO)) continue;
+    if (e.kind === 'delay.start') open.add(id); else open.delete(id);
+  }
+  return [...open];
+}
+export async function autoDelayStart({ projectRoot, missionId, toolUseId, reason = 'quota' } = {}) {
+  const id = `${AUTO}${clean(toolUseId, 50)}`;
+  if (openAutoDelays(projectRoot, missionId).includes(id)) return { ok: true, skipped: 'open' };
+  return recordDelayStart({ projectRoot, missionId, id, reason: 'quota', note: `auto: ${clean(reason, 20)} failure on dispatch` });
+}
+export async function autoDelayEnd({ projectRoot, missionId } = {}) {
+  const open = openAutoDelays(projectRoot, missionId);
+  for (const id of open) await recordDelayEnd({ projectRoot, missionId, id, note: 'auto: next dispatch completed' });
+  return { ok: true, closed: open.length };
+}
+
 const UNKNOWN = 'UNKNOWN';
 export function summarizeDelays(events = []) {
   const first = (m, id, ts) => { if (!m.has(id)) m.set(id, ts); };
