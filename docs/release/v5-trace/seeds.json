@@ -2490,12 +2490,12 @@
    "row": "UVE",
    "from": 789,
    "to": 789,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/index/uve/uvePlanInvariant.test.js#discovered-but-unindexed test is required even with no changes",
-    "test:tests/index/uve/uveEmptyInventory.test.js#is INCOMPLETE with a non-zero exit, never PASS"
+    "test:tests/index/uve/uveDiscoveryConfig.test.js#widening the vitest include accounts every newly discovered test and forces all of them required",
+    "test:tests/index/uve/uveDiscoveryConfig.test.js#narrowing the include still forces every remaining test required (config change is never proof of no impact)"
    ],
-   "gap": "no test edits runner include/config and asserts no test drops from accounting"
+   "gap": ""
   },
   {
    "row": "UVE",

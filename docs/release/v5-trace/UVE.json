@@ -194,7 +194,9 @@
     "r167": "doc:docs/release/uve-evidence/benchmark/timing/01-warm-revert-01bc6691.json",
     "r168": "doc:docs/release/uve-benchmark-report.md",
     "r169": "test:tests/release/releaseDag.test.js#runs phases concurrently, records canonical order with timestamps and per-phase logs",
-    "r170": "doc:docs/release/v5-lean-audit.md"
+    "r170": "doc:docs/release/v5-lean-audit.md",
+    "r171": "test:tests/index/uve/uveDiscoveryConfig.test.js#widening the vitest include accounts every newly discovered test and forces all of them required",
+    "r172": "test:tests/index/uve/uveDiscoveryConfig.test.js#narrowing the include still forces every remaining test required (config change is never proof of no impact)"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1"],"gap":"selection gate closed; the core promise (skip proven-unaffected tests) is not active"},
@@ -985,7 +987,7 @@
     {"id":"786","textSha":"cf60451ef4168730","status":"done","evidence":["r152","r153"],"gap":""},
     {"id":"787","textSha":"24cce2ca96595e4f","status":"done","evidence":["r154","r155"],"gap":""},
     {"id":"788","textSha":"0883e5f6d6c5780c","status":"done","evidence":["r156","r157"],"gap":""},
-    {"id":"789","textSha":"d5b87e3e9f487c05","status":"partial","evidence":["r72","r18"],"gap":"no test edits runner include/config and asserts no test drops from accounting"},
+    {"id":"789","textSha":"d5b87e3e9f487c05","status":"done","evidence":["r171","r172"],"gap":""},
     {"id":"790","textSha":"d9ed45b3f1f91c29","status":"done","evidence":["r106","r158"],"gap":""},
     {"id":"791","textSha":"cf45b3ef2edc3382","status":"done","evidence":["r159","r160","r161"],"gap":""},
     {"id":"792","textSha":"15f7e57dc613d256","status":"done","evidence":["r162","r163"],"gap":""},
