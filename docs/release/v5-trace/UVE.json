@@ -198,7 +198,11 @@
     "r171": "test:tests/index/uve/uveDiscoveryConfig.test.js#widening the vitest include accounts every newly discovered test and forces all of them required",
     "r172": "test:tests/index/uve/uveDiscoveryConfig.test.js#narrowing the include still forces every remaining test required (config change is never proof of no impact)",
     "r173": "test:tests/index/uve/uveConcurrentRuns.test.js#both PASS, every stored record is integrity-valid and no tmp file is left",
-    "r174": "test:tests/index/uve/uveConcurrentRuns.test.js#a genuine failure fails both racing runs and is never stored as passing evidence"
+    "r174": "test:tests/index/uve/uveConcurrentRuns.test.js#a genuine failure fails both racing runs and is never stored as passing evidence",
+    "r175": "doc:docs/release/evidence/uve-coordinator-contention-n1-2026-12-09.json",
+    "r176": "commit:b6ccc1d9",
+    "r177": "commit:f9840900",
+    "r178": "doc:docs/release/evidence/uve-affinity-arms-2026-12-09.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1"],"gap":"selection gate closed; the core promise (skip proven-unaffected tests) is not active"},
@@ -974,13 +978,13 @@
     {"id":"771","textSha":"4bdd64ceb9ac1752","status":"partial","evidence":["r132","r4"],"gap":"no single dedicated kernel validation suite; coverage spread over files"},
     {"id":"772","textSha":"b16201c44cfca1f0","status":"done","evidence":["r173","r174","r133","r134"],"gap":""},
     {"id":"773","textSha":"47e941dde272d5e2","status":"partial","evidence":["r135","r136"],"gap":"handshake/first/warm call medians in one session; no measurement on a fresh uninitialized machine"},
-    {"id":"774","textSha":"d74e47f2bb8179d8","status":"partial","evidence":["r137","r138"],"gap":"N=2/3/4 only; no N=1 baseline isolating lease overhead"},
+    {"id":"774","textSha":"d74e47f2bb8179d8","status":"done","evidence":["r176","r175","r137","r138"],"gap":""},
     {"id":"775","textSha":"9148b2bac80bb5c3","status":"done","evidence":["r139","r35"],"gap":""},
     {"id":"776","textSha":"4a37e8059e4ebaaf","status":"done","evidence":["r135","r136"],"gap":""},
     {"id":"777","textSha":"8b11c5f1c341e4a1","status":"done","evidence":["r139","r35"],"gap":""},
     {"id":"778","textSha":"da658b35181bfa55","status":"partial","evidence":["r35","r136"],"gap":"incremental scan 27 vs 165 ms but graph warm/cold ratio 0.91-0.99"},
     {"id":"779","textSha":"0c3ef7dfce1a0a56","status":"partial","evidence":["r140","r141"],"gap":"single run per mode; persistent run INCOMPLETE"},
-    {"id":"780","textSha":"3162472aa3eee964","status":"partial","evidence":["r140","r142"],"gap":"no plain-vitest arm; single run within noise"},
+    {"id":"780","textSha":"3162472aa3eee964","status":"done","evidence":["r177","r178","r140","r142"],"gap":""},
     {"id":"781","textSha":"c3040afef33a947e","status":"partial","evidence":["r143"],"gap":"warm runs measured but cached=0 (evidence corpus not reused)"},
     {"id":"782","textSha":"701a092bc2a702b8","status":"done","evidence":["r19","r144","r145"],"gap":""},
     {"id":"783","textSha":"3f3bbbcf3a95250e","status":"done","evidence":["r19","r144","r146"],"gap":""},

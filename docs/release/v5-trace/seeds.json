@@ -2325,12 +2325,14 @@
    "row": "UVE",
    "from": 774,
    "to": 774,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "commit:b6ccc1d9",
+    "doc:docs/release/evidence/uve-coordinator-contention-n1-2026-12-09.json",
     "doc:docs/release/evidence/uve-coordinator-contention.json",
     "doc:docs/release/evidence/uve-coordinator-contention-n2-2026-12-08.json"
    ],
-   "gap": "N=2/3/4 only; no N=1 baseline isolating lease overhead"
+   "gap": ""
   },
   {
    "row": "UVE",
@@ -2391,12 +2393,14 @@
    "row": "UVE",
    "from": 780,
    "to": 780,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "commit:f9840900",
+    "doc:docs/release/evidence/uve-affinity-arms-2026-12-09.json",
     "doc:docs/release/evidence/uve-persistent-affinity-bench.json",
     "test:tests/index/testBatchesAffinity.test.js#co-schedules shared-fixture files, is deterministic and coverage-complete"
    ],
-   "gap": "no plain-vitest arm; single run within noise"
+   "gap": ""
   },
   {
    "row": "UVE",
