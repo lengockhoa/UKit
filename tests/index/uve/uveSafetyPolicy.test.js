@@ -124,5 +124,6 @@ describe('359 probabilistic selection is never labeled proven safe', () => {
     expect(pl.authority).not.toMatch(/native|proven/);
     expect(pl.counts.unaffected).toBe(0);
   });
+  // 2026-12-09: uve.mjs is frozen while recorded shadow evidence depends on it; residual risk tracked in docs/release/uve-threat-model.md.
   it.todo('verification-plan text explicitly says "advisory" for semantic additions (plan text currently reports only `uve:<authority>`; labeling lives in plan.semantic/ranker fields and uve.mjs is frozen)');
 });

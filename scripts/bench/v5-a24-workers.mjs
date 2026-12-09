@@ -18,10 +18,10 @@ const outFile = path.resolve(opt('--out', path.join(repo, 'docs/release/uve-evid
 
 const swap = () => {
   if (process.platform !== 'darwin') return null;
-  const r = spawnSync('sysctl', ['vm.swapusage'], { encoding: 'utf8' });
+  const r = spawnSync('sysctl', ['vm.swapusage'], { encoding: 'utf8', timeout: 10000 });
   return (r.stdout || '').trim() || null;
 };
-const sh = (cmd, args, cwd) => spawnSync(cmd, args, { cwd, encoding: 'utf8' });
+const sh = (cmd, args, cwd) => spawnSync(cmd, args, { cwd, encoding: 'utf8', timeout: 600000 });
 
 // ---- fixture
 const FILES = 24, HEAVY = [3, 9, 15, 21]; // heavy file numbers; heavy MB alternate 150/300

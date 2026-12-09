@@ -9,7 +9,8 @@ All notable changes to UKit are documented here.
 
 ### UVE security (requirements 421-440)
 - New `docs/release/uve-threat-model.md` (assets, trust boundaries, mitigations with code + test refs, residual risks) and adversarial suite `tests/index/uve/uveAdversarial.test.js`: prompt injection in source/test text, forged and corrupted evidence, cross-project reuse, secret-like env values, symlinked stores, interleaved writers, foreign-platform artifacts. Known residual: `writeGate`/ledger lack a symlink check (it.todo).
-- V5 trace: UVE 341-360 and 421-440 tracked per requirement; V5-04 A24 worker comparison and UVE 461-480 evidence added.
+- UVE safety-policy suite (`tests/index/uve/uveSafetyPolicy.test.js`: auth/lockfile high-impact, exported-module and schema expansion, rename never falsely cached, semantic lane never upgrades authority) and `tests/release/nativeTargetVerifiedClaims.test.js` (no native target advertised verified without evidence, UVE 765).
+- V5 trace: UVE 341-360, 421-440 and 741-770 tracked per requirement; V5-04 A24 worker comparison and UVE 461-480 evidence added.
 
 ## 5.2.15 - 2026-12-09
 

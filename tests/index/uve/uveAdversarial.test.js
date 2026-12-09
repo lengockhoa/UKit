@@ -134,6 +134,7 @@ describe('431 state-dir containment', () => {
     const r = learnFromBatches({ root: p.root, batches: [{ files: ['tests/a.test.js'], covDir: cov }], fileOk: () => true, isSafeDir: (d) => stateDirSafe(p.root, d) });
     expect(r.file).toBeNull(); expect(fs.readdirSync(out)).toEqual([]);
   });
+  // 2026-12-09: uve.mjs is frozen while recorded shadow evidence depends on it; residual risk tracked in docs/release/uve-threat-model.md.
   it.todo('uve.mjs writeGate follows a symlinked gate.json / ledger dir out of the root (no stateDirSafe check) - needs a uve.mjs change');
 });
 
