@@ -17,7 +17,7 @@ import { readActive } from './store.mjs';
 // A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
 const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b[^.\n]{0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
 const NEGATED_RE = /\b(?:don'?t|do not|never|without|no|not)\b[^.\n]{0,20}\bpublish|(?:không|đừng|chưa)\s[^.\n]{0,15}(?:publish|phát hành|xuất bản|đẩy|đăng)/iu;
-const CONSUMER_RE = /\bconsumer\b|\bukit update\b|\b(install|update|upgrade)[- ]test\b/i;
+const CONSUMER_RE = /\bconsumer (?:install|update|upgrade|test)|\bukit update\b|\b(install|update|upgrade)[- ]test\b/i;
 const needsConsumerProof = (text, plan) => CONSUMER_RE.test(text || '') || (plan?.milestones || []).some((m) => CONSUMER_RE.test(`${m.title || ''}`)) || CONSUMER_RE.test(plan?.objective || '');
 export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '');
 

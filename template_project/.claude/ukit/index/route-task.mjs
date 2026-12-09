@@ -10,7 +10,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { resolveAcceptPolicy } from './decision-accept.mjs';
-import { applyRouteDecisionAccept, writeAcceptCachedResult, hasAcceptCachedResult, buildAcceptBatch, ACCEPT_KEY } from './decision-accept-route.mjs';
+import { applyRouteDecisionAccept, writeAcceptCachedResult, hasAcceptCachedResult, buildAcceptBatch, observeAcceptController, ACCEPT_KEY } from './decision-accept-route.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as indexCore from './lib/index-core.mjs';
 import {
@@ -2615,8 +2615,9 @@ async function refreshAcceptCache({ rootDir, config, routeSummary, routingContex
     deadlineMs: Math.min(Number.isFinite(config?.decisionPlane?.timeoutMs) ? config.decisionPlane.timeoutMs : 2000, DECISION_SHADOW_TIMEOUT_CAP_MS),
   });
   if (!batch) return;
+  const controller = observeAcceptController(rootDir);
   const result = await askUnicDecisionBatch({ rootDir, config, batch });
-  writeAcceptCachedResult(rootDir, promptText, result);
+  writeAcceptCachedResult(rootDir, promptText, result, controller);
 }
 
 // --- M04.1 resumable run emit (TASK-007, SPEC §5 FR-013..FR-015) --------------

@@ -95,4 +95,11 @@ describe('classifyRouteFailure', () => {
     expect(classifyRouteFailure('429 rate limit')).toBeNull();
     expect(classifyCapacityFailure('model_not_found')).toBeNull();
   });
+  it.each([
+    'Error at src/app.js:403:12',
+    'test failed: expected 403 got 200',
+    'Write not allowed outside the worktree',
+    'the model output is unavailable',
+    'bash: ./run.sh: Permission denied',
+  ])('ordinary text is never a route failure: %s', (t) => { expect(classifyRouteFailure(t)).toBeNull(); });
 });

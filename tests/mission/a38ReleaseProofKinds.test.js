@@ -43,6 +43,13 @@ describe('release proof kinds', () => {
     expect(r.release).toBeUndefined();
     expect(r.verdict).toBe('closable');
   });
+  it('merely mentioning consumers does not require consumer proof', async () => {
+    const c = await setup();
+    await req(c, 'fix the parser and publish to npm so consumers get the fix');
+    await receipt(c);
+    await recordRelease({ ...P(c), version: '1.0.0', verifiedRef: 'post-publish.json' });
+    expect((await check(c)).release).toBeUndefined();
+  });
   it('a consumer-named requirement stays open until consumer proof is recorded', async () => {
     const c = await setup();
     await req(c, 'publish to npm and run a consumer update test');

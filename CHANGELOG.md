@@ -7,15 +7,12 @@ All notable changes to UKit are documented here.
 ### Features
 - `schedule-report --evidence` shows the dispatch and heavy-job caps recorded on dispatch events; older journals read UNKNOWN (V5-04).
 - Observed route failures: model-not-found records `missing-model`, a 403/permission refusal `permission-denied`; only quota/capacity opens a quota delay (V5-05).
-- Release closure needs registry proof, plus consumer proof when a consumer/update test is required; a bare publish receipt no longer closes it. `mission plan release --consumer-ref` (V5-10).
+- Release closure needs registry proof, plus consumer proof when a consumer/update test is required; a bare publish receipt no longer closes it, also for existing missions (record `--verified-ref`). `mission plan release --consumer-ref` (V5-10).
 - A late `unic-decision` answer is refused (`controller-changed`) when the controller lease changed before accept (V5-03).
 - Benches: mission intake timing (V5-01); per-agent failure class in the parallel-agents bench (V5-12).
 
-### Fixes
-- Deflaked the concurrent-append store test: under load the 600 ms lock deadline fails open by design (V5-12).
-
-### Docs
-- New tests: A33 global update from published 5.1.0, A38 release proof kinds, accept controller fence, intake perf.
+### Tests
+- A33 global update from 5.1.0, A38 proof kinds, accept fence, intake perf; store test deflaked.
 
 ## 5.2.26 - 2026-12-10
 

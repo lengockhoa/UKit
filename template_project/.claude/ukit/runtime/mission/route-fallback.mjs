@@ -24,8 +24,9 @@ export function classifyCapacityFailure(text) {
 export function classifyRouteFailure(text) {
   const t = String(text ?? '').slice(0, 4000);
   if (!t || /\b(EACCES|EPERM)\b|publickey/i.test(t)) return null;
-  if (/model[_ ]not[_ ]found|model\b[^\n]{0,80}\b(not found|does not exist|not exist|is not available|unavailable)\b|\b(unknown|invalid) model\b/i.test(t)) return 'missing-model';
-  if (/\b403\b|\bforbidden\b|permission[_ ]denied|not allowed|not permitted to (use|access)/i.test(t)) return 'permission-denied';
+  // API error shapes only
+  if (/model_not_found|\bmodel not found\b|\b(unknown|invalid) model\b|\bmodel\s+['"`]?[\w.:/-]*[\d-][\w.:/-]*['"`]?\s+(?:was\s+)?(?:not found|does not exist)/i.test(t)) return 'missing-model';
+  if (/\b(?:HTTP|status|code)\W{0,3}403\b|"(?:code|status)"\s*:\s*"?403|\b403\s+Forbidden\b|permission_denied|permission denied for (?:this|the) (?:model|tier|deployment|api)|not (?:allowed|permitted) to (?:use|access) (?:this|the) (?:model|tier|deployment)/i.test(t)) return 'permission-denied';
   return null;
 }
 // Fold journal events (seq order) into {<tier>: {reason, until}} holding only unexpired entries; a later route.available clears.
