@@ -101,7 +101,9 @@
     "r86": "test:tests/decision/advisoryKeysDocumented.test.js#spec 10.1 lists every advisory key with its registry reason",
     "r87": "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected",
     "r88": "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly",
-    "r89": "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap"
+    "r89": "test:tests/decision/heldOutOverlapGuard.test.js#no held-out prompt overlaps the tuning corpus beyond the recorded known overlap",
+    "r90": "test:tests/decision/acceptControllerFence.test.js#lease takeover between launch and accept: refused with reason",
+    "r91": "test:tests/decision/acceptControllerFence.test.js#same holder re-granted after expiry (generation bump) is refused"
   },
   "requirements": [
     {"id":"001","textSha":"2b83902bc22f03c6","status":"partial","evidence":["r1","r2","r84","r85","r86"],"gap":"a late gateway answer now applies at the next PreToolUse of the same prompt (cache-only, shared accept policy); a turn with no further tool call still gets it one prompt late; the 24 advisory keys stay advisory by design (spec 10.1); no live gateway run"},
@@ -533,7 +535,7 @@
     {"id":"427","textSha":"65a0c75cab2faf55","status":"partial","evidence":["r14","r15"],"gap":"candidate change and plan revision re-open decisions; accepted owner steering arriving mid-decision is not exercised as an invalidation of a pending recommendation"},
     {"id":"428","textSha":"3d635fd0617de276","status":"done","evidence":["r16","r80","r81"],"gap":""},
     {"id":"429","textSha":"01b9016f6e06a1fe","status":"partial","evidence":["r17"],"gap":"controlled publication-not-eligible + independent progress only; no live applicable permission rejection followed by an eligible continuation in a safe environment"},
-    {"id":"430","textSha":"6756e47dc74c6753","status":"partial","evidence":["r18","r19"],"gap":"replay idempotency and late result applied once are tested for dispatch/jobs; controller change and duplicate callback at the unic-decision accept seam are not exercised"},
+    {"id":"430","textSha":"6756e47dc74c6753","status":"partial","evidence":["r18","r19","r90","r91"],"gap":"replay idempotency and late result applied once are tested for dispatch/jobs; accept entries are fenced to the controller lease (takeover or generation bump between launch and accept is refused; opt-in only when a lease was observed at launch); a duplicate callback at the accept seam is not exercised"},
     {"id":"431","textSha":"88c2abd6cc2fdb4d","status":"partial","evidence":["r18","r20"],"gap":"late subagent/job results under STOP are tested; a late unic-decision recommendation arriving at a stopped task is not"},
     {"id":"432","textSha":"1e177fe4ebcba7aa","status":"done","evidence":["r21","r82","r83"],"gap":""},
     {"id":"433","textSha":"d2402abc4ca1eb7e","status":"done","evidence":["r5","r22"],"gap":""},

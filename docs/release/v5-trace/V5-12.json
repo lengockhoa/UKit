@@ -17,13 +17,16 @@
     "r2": "commit:3351a0e8",
     "r3": "doc:docs/release/v5-speed.md",
     "r4": "file:scripts/bench/e2e-completion.mjs",
-    "r5": "commit:54c52781"
+    "r5": "commit:54c52781",
+    "r6": "commit:3ed750f5",
+    "r7": "test:tests/bench/parallelAgentsReport.test.js#classifies lock-timeout and reports lock wait",
+    "r8": "test:tests/mission/store.test.js#duplicate events are idempotent and seq is monotonic"
   },
   "requirements": [
-    {"id":"L001","textSha":"5ae59977429a34b8","status":"partial","evidence":["r1","r2","r3","r4","r5"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 run had 1/8 failure under contention (not isolated); single darwin-arm64 host; 9-hook chain result inconclusive"},
-    {"id":"L002","textSha":"62a5e66b530edefd","status":"partial","evidence":["r1","r2","r3","r4","r5"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 run had 1/8 failure under contention (not isolated); single darwin-arm64 host; 9-hook chain result inconclusive"},
-    {"id":"L003","textSha":"7d0772c2e3f08134","status":"partial","evidence":["r1","r2","r3","r4","r5"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 run had 1/8 failure under contention (not isolated); single darwin-arm64 host; 9-hook chain result inconclusive"},
-    {"id":"L004","textSha":"4f13b40f53231e41","status":"partial","evidence":["r1","r2","r3","r4","r5"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 run had 1/8 failure under contention (not isolated); single darwin-arm64 host; 9-hook chain result inconclusive"},
-    {"id":"L005","textSha":"d44613979a3c4538","status":"partial","evidence":["r1","r2","r3","r4","r5"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 run had 1/8 failure under contention (not isolated); single darwin-arm64 host; 9-hook chain result inconclusive"}
+    {"id":"L001","textSha":"5ae59977429a34b8","status":"partial","evidence":["r1","r2","r3","r4","r5","r6","r7","r8"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive"},
+    {"id":"L002","textSha":"62a5e66b530edefd","status":"partial","evidence":["r1","r2","r3","r4","r5","r6","r7","r8"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive"},
+    {"id":"L003","textSha":"7d0772c2e3f08134","status":"partial","evidence":["r1","r2","r3","r4","r5","r6","r7","r8"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive"},
+    {"id":"L004","textSha":"4f13b40f53231e41","status":"partial","evidence":["r1","r2","r3","r4","r5","r6","r7","r8"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive"},
+    {"id":"L005","textSha":"d44613979a3c4538","status":"partial","evidence":["r1","r2","r3","r4","r5","r6","r7","r8"],"gap":"n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive"}
   ]
 }
