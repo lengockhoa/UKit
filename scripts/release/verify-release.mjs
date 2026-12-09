@@ -15,6 +15,7 @@ const rootDir = process.cwd();
 
 const STEP_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_STEP_TIMEOUT_MS) || 10 * 60 * 1000; // 10 min
 const REGISTRY_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_REGISTRY_TIMEOUT_MS) || 60 * 1000; // 1 min
+const PACK_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_PACK_TIMEOUT_MS) || 3 * 60 * 1000;
 
 const postPublish = process.argv.includes('--post-publish');
 // Collect-all: run every phase to completion and report ALL failures (default: first failure aborts siblings).
@@ -32,6 +33,18 @@ if (postPublish) {
     console.error(
       `[release:verify] FAILED: registry version ${registryVersion} !== package.json ${localVersion}`,
     );
+    process.exit(1);
+  }
+  // Dist-tag `latest` and the published tarball integrity must match this exact candidate (local pack).
+  const meta = parseJson(await readBounded('npm', ['view', `@ngockhoale/ukit@${localVersion}`, 'dist-tags', 'dist.integrity', '--json'], REGISTRY_TIMEOUT_MS));
+  const packed = parseJson(await readBounded('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], PACK_TIMEOUT_MS));
+  const latest = meta?.['dist-tags']?.latest ?? '<unavailable>';
+  const published = meta?.['dist.integrity'] ?? '<unavailable>';
+  const local = (Array.isArray(packed) ? packed[0]?.integrity : null) ?? '<unavailable>';
+  console.log(`[release:verify] dist-tag latest = ${latest}`);
+  console.log(`[release:verify] integrity      = ${published === local ? 'match' : `registry ${published} != local pack ${local}`}`);
+  if (latest !== localVersion || published === '<unavailable>' || published !== local) {
+    console.error('[release:verify] FAILED: dist-tag latest or tarball integrity does not match this candidate');
     process.exit(1);
   }
 
@@ -269,5 +282,16 @@ function readRegistryVersion() {
       resolve(version.length > 0 ? version : '<unavailable>');
     });
     child.on('error', () => resolve('<unavailable>'));
+  });
+}
+
+function parseJson(text) { try { return JSON.parse(text); } catch { return null; } }
+function readBounded(command, args, timeoutMs) {
+  return new Promise((resolve) => {
+    const child = spawnBounded(command, args, { cwd: rootDir, env: { ...process.env, npm_config_cache: npmCacheDir }, stdio: ['ignore', 'pipe', 'ignore'] }, timeoutMs);
+    let stdout = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.on('exit', () => resolve(child.ukitTimedOut ? '' : stdout));
+    child.on('error', () => resolve(''));
   });
 }
