@@ -1364,6 +1364,24 @@ export function renderSummary(s) {
   return L.join('\n');
 }
 
+// Full `run`: freeze every discovered file's evidence key before execution, so recordEvidence can reject files whose
+// inputs moved during the run. Best effort: any failure returns null (no frozen plan; recordEvidence re-hashes as before).
+export function freezeFullRunKeys(ctx, framework, root) {
+  try {
+    const disc = ADAPTERS[framework].discover({ ...ctx, filesOnly: true });
+    if (!disc.ok) return null;
+    const idx = uve.loadIndex(root);
+    if (!idx.ok) return null;
+    const runner = { name: framework, version: disc.version };
+    const graph = uve.buildGraph(root, idx);
+    const hasher = uve.createHasher(root);
+    const shared = uve.sharedInputs(root, hasher, runner);
+    const files = {};
+    for (const f of (disc.files ?? []).map(toPosix)) files[f] = { key: uve.evidenceKey(f, graph, hasher, shared) ?? undefined };
+    return { runner, plan: { keysFrozen: true, files } };
+  } catch { return null; }
+}
+
 // `plan|run --changed`: UVE selection on top of the same discovery/batching/runner as the full modes.
 export async function uveChanged(ctx, args, framework, root) {
   const adapter = ADAPTERS[framework];
@@ -1424,13 +1442,17 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
     else if (args.mode === 'audit') result = auditProject(ctx, chosen.framework ?? null, { changedOnly: args.changed, since: args.since });
     else if (args.mode === 'detect-leaks') result = await detectLeaks(ctx, chosen.framework, args.file);
     else {
+      // Freeze evidence keys BEFORE the run (review F1): a file edited mid-run must not inherit a post-edit key.
+      const frozen = args.mode === 'run' ? freezeFullRunKeys(ctx, chosen.framework, root) : null;
       result = await runSuite(ctx, chosen.framework, {
         onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`),
       });
       result.runDir = toPosix(path.relative(root, ctx.runDir));
-      if (result.fileResults) {
+      // Never record pass evidence from an UNSAFE run (review F3).
+      if (result.fileResults && result.verdict !== 'UNSAFE') {
         const passed = Object.keys(result.fileResults).filter((f) => evidenceOk(result.fileResults[f]));
-        result.uveEvidence = uve.recordEvidence(root, null, result, passed, { runner: { name: chosen.framework, version: result.frameworkVersion } });
+        const runner = { name: chosen.framework, version: frozen?.runner.version ?? result.frameworkVersion };
+        result.uveEvidence = uve.recordEvidence(root, frozen?.plan ?? null, result, passed, { runner });
       }
     }
   } finally {
