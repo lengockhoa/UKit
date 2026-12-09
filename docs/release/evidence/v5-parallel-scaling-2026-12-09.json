@@ -1,0 +1,61 @@
+{
+  "cpuCount": 10,
+  "levels": [
+    {
+      "n": 1,
+      "wallClockMs": 2714,
+      "slowdownFactor": 1,
+      "perRunCost": 2714,
+      "failures": 0,
+      "concurrencyHighWaterMark": 1,
+      "timedOut": false,
+      "unmeasurable": false
+    },
+    {
+      "n": 2,
+      "wallClockMs": 4151,
+      "slowdownFactor": 1.5294767870302137,
+      "perRunCost": 2075.5,
+      "failures": 0,
+      "concurrencyHighWaterMark": 2,
+      "timedOut": false,
+      "unmeasurable": false
+    },
+    {
+      "n": 4,
+      "wallClockMs": 7227,
+      "slowdownFactor": 2.6628592483419307,
+      "perRunCost": 1806.75,
+      "failures": 0,
+      "concurrencyHighWaterMark": 4,
+      "timedOut": false,
+      "unmeasurable": false
+    },
+    {
+      "n": 8,
+      "wallClockMs": 13916,
+      "slowdownFactor": 5.127487103905675,
+      "perRunCost": 1739.5,
+      "failures": 1,
+      "concurrencyHighWaterMark": 8,
+      "timedOut": false,
+      "unmeasurable": false
+    }
+  ],
+  "recommended": 2,
+  "measurementConditions": {
+    "loadAvgStart": [
+      2.142578125,
+      1.908203125,
+      4.15283203125
+    ],
+    "loadAvgEnd": [
+      5.505859375,
+      2.6787109375,
+      4.36328125
+    ],
+    "startedAt": "2026-12-09T07:17:34.853Z",
+    "finishedAt": "2026-12-09T07:18:02.862Z",
+    "cpuCount": 10
+  }
+}

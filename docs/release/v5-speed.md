@@ -88,3 +88,18 @@ Bench: `scripts/bench/v5-a24-workers.mjs` drives the real `test-batches.mjs run 
 
 - Interruption: SIGKILL of the runner left no `summary.json` (no verdict, exit null, 2 of 3 batch dirs) so nothing can read as PASS; SIGKILL of a vitest child gave `INCOMPLETE`, exit 2, 32 of 53 passed. The runner has no resume flag; recovery is a full rerun (PASS, 15.5 s).
 - Limits: measures test-execution workers in the batch scheduler, not concurrent AI subagents; swap was 0 before/after (no pressure reached); peak RSS is the scheduler-reported per-batch peak; single host/fixture, no statistical claim.
+
+## Re-measure 2026-12-09 (5.2.17, n=1/2/4/8)
+
+Same 5-file mission workload and command as above, `--levels 1,2,4,8`, host load 2.1 at start, 5.5 at end. Artifact:
+`docs/release/evidence/v5-parallel-scaling-2026-12-09.json`.
+
+| n | wall | slowdown | per-run cost | failures |
+|---:|---:|---:|---:|---:|
+| 1 | 2714 ms | 1.00x | 2714 ms | 0 |
+| 2 | 4151 ms | 1.53x | 2076 ms | 0 |
+| 4 | 7227 ms | 2.66x | 1807 ms | 0 |
+| 8 | 13916 ms | 5.13x | 1740 ms | 1 of 8 |
+
+n=4 scaling improved from 3.12x (5.0.x) to 2.66x, still worse than 4.0.1's 2.19x. At n=8 one of eight runs failed under
+8-way contention (the bench exits 1), so n=8 is not a clean result; the failing test was not isolated in this run.
