@@ -19,6 +19,7 @@ import { listPrompts } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop } from './plan.mjs';
 import { redactText } from './redact.mjs';
 import { startSpan } from '../hook-span.mjs';
+import { classifyCapacityFailure, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const GOAL_KIND_LIST = ['goal.activate', 'goal.close', 'goal.stop', 'goal.resume', 'dispatch', 'dispatch.end', 'dispatch.async', 'goal.job', 'goal.job.end', 'goal.work'];
@@ -255,7 +256,7 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
   } catch { return { ok: false, reason: 'error' }; }
 }
 
-export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, observedModel = '' } = {}) {
+export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, observedModel = '', resultText = '', cooldownMs = null } = {}) {
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
@@ -265,6 +266,20 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
     if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
     const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null } : {}) } });
+    // V5-05 observed availability: a quota/capacity failure marks the tier unavailable for a cooldown; a success on it clears.
+    try {
+      const tier = clean(disp.data.tier, 20);
+      if (r.ok && !r.duplicate && tier) {
+        const reason = status === 'failed' ? classifyCapacityFailure(resultText) : null;
+        if (reason) {
+          let ms = cooldownMs;
+          if (!(ms > 0)) { try { ms = routeCooldownMs(JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'))); } catch { ms = routeCooldownMs(null); } }
+          await appendEvent(projectRoot, missionId, { kind: 'route.unavailable', dedupeKey: `route.unavailable:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { tier, reason, until: Date.now() + ms, toolUseId: tid } });
+        } else if (status === 'completed' && observedUnavailable(readEventsOfKinds(projectRoot, missionId, ['route.unavailable', 'route.available']))[tier]) {
+          await appendEvent(projectRoot, missionId, { kind: 'route.available', dedupeKey: `route.available:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { tier, toolUseId: tid } });
+        }
+      }
+    } catch { /* availability memory is advisory */ }
     // A dispatch the owner's STOP asked to stop ends as cancelled even if the host reports it completed.
     const stopAsked = goalStatus(projectRoot, missionId, sessionKey ?? disp.sessionKey)?.dispatches.find((x) => x.toolUseId === tid)?.stopRequested === true;
     if (bg) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid });

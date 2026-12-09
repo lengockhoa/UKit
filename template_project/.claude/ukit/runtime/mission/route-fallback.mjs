@@ -6,18 +6,46 @@ const DEFAULT_ORDER = ['lite', 'code', 'smart'];
 export const UNAVAILABLE_REASONS = ['capacity', 'quota', 'missing-model', 'permission-denied'];
 const reasonOf = (v) => (UNAVAILABLE_REASONS.includes(v) ? v : 'unavailable');
 
+// Observed availability (journal events route.unavailable {tier, reason, until} / route.available {tier}); see observedUnavailable.
+export const DEFAULT_ROUTE_COOLDOWN_MS = 15 * 60 * 1000;
+export function routeCooldownMs(config) {
+  const v = config?.orchestration?.routeCooldownMs;
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : DEFAULT_ROUTE_COOLDOWN_MS;
+}
+// Conservative classifier for a FAILED dispatch's result text -> 'quota' | 'capacity' | null.
+export function classifyCapacityFailure(text) {
+  const t = String(text ?? '').slice(0, 4000);
+  if (!t) return null;
+  if (/\b(quota|usage limit|insufficient[_ ]quota|credit balance)\b/i.test(t)) return 'quota';
+  if (/\b429\b|\b529\b|rate[ _-]?limit|overloaded|over capacity|at capacity|too many requests/i.test(t)) return 'capacity';
+  return null;
+}
+// Fold journal events (seq order) into {<tier>: {reason, until}} holding only unexpired entries; a later route.available clears.
+export function observedUnavailable(events, now = Date.now()) {
+  const m = {};
+  for (const e of events || []) {
+    const d = e?.data || {};
+    if (!d.tier) continue;
+    if (e.kind === 'route.unavailable' && Number.isFinite(d.until)) m[d.tier] = { reason: reasonOf(d.reason), until: d.until };
+    else if (e.kind === 'route.available') delete m[d.tier];
+  }
+  for (const k of Object.keys(m)) if (m[k].until <= now) delete m[k];
+  return m;
+}
+
 function tierNames(config, tier) {
   const t = config?.orchestration?.modelTiers?.[tier] || {};
   return [tier, t.claudeModel, t.genericModel, t.ompRole].filter((x) => typeof x === 'string' && x);
 }
 
 // Why `tier` cannot take the work, or null when eligible. Owner prohibition is checked first and is never overridable.
-export function routeIneligibility(config, tier) {
+export function routeIneligibility(config, tier, observed = null) {
   const rf = config?.orchestration?.routeFallback || {};
   const prohibited = Array.isArray(rf.prohibited) ? rf.prohibited.map(String) : [];
   if (tierNames(config, tier).some((n) => prohibited.includes(n))) return 'prohibited';
   const u = rf.unavailable;
   if (u && typeof u === 'object' && !Array.isArray(u) && Object.prototype.hasOwnProperty.call(u, tier) && u[tier] !== false) return reasonOf(u[tier]);
+  if (observed && Object.prototype.hasOwnProperty.call(observed, tier)) return reasonOf(observed[tier]?.reason);
   return null;
 }
 
@@ -32,15 +60,15 @@ function candidates(order, preferred) {
 //   {ok:true, tier, preferred, substituted:false}
 //   {ok:true, tier, preferred, substituted:true, fallback:{from, to, reason, skipped:[{tier,reason}]}}
 //   {ok:false, blocked:true, preferred, reason, skipped:[...]}   (no eligible route: explicit, never a silent pick)
-export function resolveWorkerRoute({ config = null, tier, role = 'worker' } = {}) {
+export function resolveWorkerRoute({ config = null, tier, role = 'worker', observed = null } = {}) {
   if (role === 'director') return { ok: true, tier: tier ?? null, preferred: tier ?? null, substituted: false, directorRerouted: false };
   if (!tier) return { ok: true, tier: null, preferred: null, substituted: false };
   const order = Array.isArray(config?.orchestration?.escalation?.tierOrder) && config.orchestration.escalation.tierOrder.length ? config.orchestration.escalation.tierOrder : DEFAULT_ORDER;
-  const why = routeIneligibility(config, tier);
+  const why = routeIneligibility(config, tier, observed);
   if (!why) return { ok: true, tier, preferred: tier, substituted: false };
   const skipped = [{ tier, reason: why }];
   for (const c of candidates(order, tier)) {
-    const w = routeIneligibility(config, c);
+    const w = routeIneligibility(config, c, observed);
     if (!w) return { ok: true, tier: c, preferred: tier, substituted: true, fallback: { from: tier, to: c, reason: why, skipped } };
     skipped.push({ tier: c, reason: w });
   }

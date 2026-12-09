@@ -17,14 +17,14 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { listPrompts, readPromptText, recordPrompt } from './journal.mjs';
 import { loadGraph, mutateGraph, taskRevision } from './graph.mjs';
-import { appendEvent, readEvents, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
+import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
-import { resolveWorkerRoute } from './route-fallback.mjs';
+import { resolveWorkerRoute, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
@@ -359,6 +359,14 @@ export function englishBriefAdvisory(projectRoot, missionId) {
   return base;
 }
 
+// Text of a failed dispatch result (host error field / tool response) for capacity classification.
+function failureText(payload, r) {
+  const parts = [payload?.error, payload?.error_message, typeof r === 'string' ? r : null, r?.error, r?.message, r?.result];
+  if (Array.isArray(r?.content)) for (const c of r.content) parts.push(c?.text);
+  else if (typeof r?.content === 'string') parts.push(r.content);
+  return parts.filter((x) => typeof x === 'string').join('\n').slice(0, 4000);
+}
+
 export async function dispatchStep({ projectRoot, payload, config } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
@@ -380,7 +388,8 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       if (!toolUseId) return { ok: false };
       let last = { ok: false };
       if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
-      for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel });
+      const resultText = endStatus === 'failed' ? failureText(payload, r) : '';
+      for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) });
       return last;
     }
     const cap = resolveSubagentCap(cfg);
@@ -401,7 +410,9 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       } catch { /* dispatch is recorded without a task binding */ }
       let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures));
       // V5-05 runtime fallback: worker route only (the Director is never rerouted); provenance goes on the dispatch event.
-      const wr = resolveWorkerRoute({ config: cfg, tier: l?.tier });
+      let observed = null;
+      try { observed = observedUnavailable(readEventsOfKinds(projectRoot, missionId, ['route.unavailable', 'route.available'])); } catch { /* static config only */ }
+      const wr = resolveWorkerRoute({ config: cfg, tier: l?.tier, observed });
       let routeFallback = null; let routeBlocked = null;
       if (wr.blocked) routeBlocked = { preferred: wr.preferred, reason: wr.reason };
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }

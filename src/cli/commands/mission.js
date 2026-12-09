@@ -294,7 +294,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         if (!STATUS.includes(status)) { fail(`unknown status ${status} (expected ${STATUS.join('|')}).`); return; }
         if (!missionId) { fail(`${sub} end needs an active mission.`); return; }
         const r = sub === 'dispatch'
-          ? await goalMod.dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true })
+          ? await goalMod.dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true, resultText: words.slice(1).join(' ') })
           : await goalMod.jobEnd({ projectRoot, missionId, sessionKey, taskId: id, status });
         if (!r?.ok) { fail(`${sub} ${id} end failed (${r?.reason || 'error'}).`); return; }
         log(`[UKit] mission: ${sub} ${id} ${r.skipped ? `not open (${r.skipped})` : r.duplicate ? 'already ended' : status}.`);

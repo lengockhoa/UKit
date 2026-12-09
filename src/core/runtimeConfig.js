@@ -1124,6 +1124,9 @@ export function validateRuntimeConfig(config) {
       && !VALID_PERMISSION_MODES.has(config.orchestration.permissionMode)) {
       errors.push(`orchestration.permissionMode must be one of: ${[...VALID_PERMISSION_MODES].join(', ')}.`);
     }
+    if (config.orchestration.routeCooldownMs !== undefined) {
+      pushPositiveNumberError(errors, config.orchestration.routeCooldownMs, 'orchestration.routeCooldownMs');
+    }
     const director = config.orchestration.director;
     if (director !== undefined) {
       if (!isPlainObject(director)) {
