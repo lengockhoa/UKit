@@ -10,7 +10,7 @@ const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
 describe('parseReplyContract', () => {
   it('extracts bug-fix fields', () => {
     const c = parseReplyContract(read('bug-fix.md'));
-    expect(c.fields.map((x) => x.label.split(' —')[0])).toEqual(['what was broken', 'root cause', 'fix', 'how verified']);
+    expect(c.fields.map((x) => x.label.split(' —')[0])).toEqual(['what was broken', 'root cause', 'fix', 'every same-cause path fixed', 'how verified']);
   });
   it('splits labelled alternatives (session-pickup)', () => {
     const c = parseReplyContract(read('session-pickup.md'));

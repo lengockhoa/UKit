@@ -26,6 +26,6 @@ in one focused file within budget, fixtures torn down. After the last edit run t
 tests of every path you touched (the budget limits where new tests go, not which
 affected tests run); skip a rerun only when no edit since then can change it.
 Reply: what was added, where it is wired, the result the user gets (shown
-working); what their goal still lacks → a concrete recommendation.
+working), what their goal still lacks → a concrete recommendation.
 Ask the human only for: irreversible writes, a genuine preference call no experiment
 settles, or a real dead end. Everything else: do it, report it.
