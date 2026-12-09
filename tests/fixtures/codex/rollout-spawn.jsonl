@@ -1,0 +1,10 @@
+{"timestamp":"2026-12-09T10:00:00.000Z","type":"session_meta","payload":{"id":"sess-1","cwd":"__CWD__"}}
+{"timestamp":"2026-12-09T10:00:01.000Z","type":"turn_context","payload":{"model":"x"}}
+not json at all
+{"timestamp":"2026-12-09T10:00:02.000Z","type":"response_item","payload":{"type":"function_call","name":"spawn_agent","call_id":"call_A","arguments":"{\"agent_type\":\"worker\",\"message\":\"Fix the parser\"}"}}
+{"timestamp":"2026-12-09T10:00:03.000Z","type":"response_item","payload":{"type":"function_call","name":"spawn_agent","call_id":"call_B","arguments":"{\"items\":[{\"type\":\"text\",\"text\":\"Review the diff\"}]}"}}
+{"timestamp":"2026-12-09T10:00:04.000Z","type":"response_item","payload":{"type":"function_call","name":"shell","call_id":"call_S","arguments":"{\"command\":[\"ls\"]}"}}
+{"timestamp":"2026-12-09T10:00:05.000Z","type":"response_item","payload":{"type":"function_call","name":"spawn_agent","call_id":"call_BAD","arguments":"{broken"}}
+{"timestamp":"2026-12-09T10:00:06.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_A","output":"{\"status\":\"completed\"}"}}
+{"timestamp":"2026-12-09T10:00:07.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_B","output":"{\"agent_id\":\"abc\"}"}}
+{"timestamp":"2026-12-09T10:00:08.000Z","type":"future_record","payload":{"x":1}}

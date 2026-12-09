@@ -30,6 +30,7 @@ import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
 import { addEvidence } from './plan.mjs';
 import { recordSessionBase, claimWorktree, worktreeAddPath } from './worktree-binding.mjs';
+import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
 import { bindDelivery, detectLanguage, getNormalized, languageInstruction } from './language.mjs';
 
@@ -246,6 +247,7 @@ export async function playbookStep({ projectRoot, payload, playbookId = null, pl
   } catch { return ''; }
 }
 
+const str = (v) => (typeof v === 'string' ? v : '');
 const DISPATCH_TOOLS = new Set(['Agent', 'Task']);
 
 // V5-02: an agent dispatch activates (or joins) the session's main-task goal; its result/notification ends it.
@@ -378,7 +380,8 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
     const toolUseId = payload.tool_use_id || payload.toolUseId || '';
     const engine = ['omp', 'codex'].includes(payload.ukit_harness) ? payload.ukit_harness : 'claude';
     // omp `task` carries a batch tasks[]: each assignment is its own dispatch (id = toolUseId:index), laned from its own text.
-    const batch = Array.isArray(input.tasks) && input.tasks.length ? input.tasks : null;
+    const shape = parseOmpTaskPayload(input);
+    const batch = shape.kind === 'batch' ? shape.items : null;
     const ids = batch ? batch.map((_, i) => `${toolUseId}:${i}`) : [toolUseId];
     if (payload.hook_event_name === 'PostToolUse' || payload.hook_event_name === 'PostToolUseFailure') {
       const r = payload.tool_response ?? payload.tool_result;
@@ -393,13 +396,14 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       return last;
     }
     const cap = resolveSubagentCap(cfg);
-    const parts = batch ? batch.map((t) => (t && typeof t === 'object' ? t : { task: String(t ?? '') })) : [input];
+    const parts = shape.items.map((it) => it.raw);
     const started = [];
     let res = null; let advisory = null;
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i];
-      const text = batch ? `${p.name || p.description || ''}\n${p.task || p.prompt || p.assignment || ''}`.trim() : `${input.description || ''}\n${input.prompt || ''}`.trim();
-      const model = p.model || input.model || '';
+      const it = shape.items[i];
+      const text = it.text;
+      const model = it.model || str(input.model);
       const akey = assignmentKey(text);
       const failures = (goalStatus(projectRoot, missionId, sessionKey)?.dispatches || []).filter((d) => d.status === 'failed' && d.key === akey).length;
       let bound = {};
@@ -416,7 +420,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       let routeFallback = null; let routeBlocked = null;
       if (wr.blocked) routeBlocked = { preferred: wr.preferred, reason: wr.reason };
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: declaredFiles(p, batch ? (p.task || p.prompt || p.assignment || '') : (input.prompt || '')), ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: declaredFiles(batch ? p : input, it.text), ...bound });
       started.push(ids[i]);
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
@@ -449,7 +453,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
     }
     // V5-20: subagent briefs are English. A Vietnamese brief gets an advisory pointing at the cached English
     // representation(s) of the owner's Vietnamese prompts (normalized/<sha>.json), or asks for one normalization first.
-    const viBrief = parts.some((p) => detectLanguage(batch ? `${p.name || p.description || ''}\n${p.task || p.prompt || p.assignment || ''}` : `${input.description || ''}\n${input.prompt || ''}`).lang === 'vi');
+    const viBrief = shape.items.some((it) => detectLanguage(it.text).lang === 'vi');
     if (viBrief) {
       const lang = englishBriefAdvisory(projectRoot, missionId);
       advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${lang}` : lang };

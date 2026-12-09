@@ -34,6 +34,7 @@ export function printMissionHelp(log = console.log) {
   log('  schedule-report [--json]  scheduling/resource evidence: peak concurrency, heavy admissions/denials, file-conflict denials, waits (from the journal)');
   log('  dispatch start <id> "<brief>" [--background] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
+  log('  reconcile-codex [--since <iso>]  record sub-agent dispatches missing from this project\'s Codex session rollouts ($CODEX_HOME or ~/.codex; idempotent)');
   log('  job start <id> "<command>" | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex)');
   log('  delay start <id> <quota|approval|other> [note] | delay end <id> | delay report   record/summarize quota or approval waits (UNKNOWN when unrecorded)');
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
@@ -172,7 +173,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -445,7 +446,19 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       log(r.value.length ? `[UKit] mission: re-chunked ${r.value.map((x) => `${x.base} (${x.split} split)`).join(', ')}.` : '[UKit] mission: journals already within the segment cap.');
       return;
     }
+    if (sub === 'reconcile-codex') {
+      const rest = argv.slice(1);
+      const since = flag(rest, '--since');
+      const cx = await load(projectRoot, 'codex-rollout.mjs');
+      if (!cx) { fail('codex-rollout runtime unavailable (run `ukit install`).'); return; }
+      const r = await cx.reconcileCodex({ projectRoot, sessionKey, since: typeof since === 'string' ? since : null });
+      if (!r.ok) { fail(`reconcile-codex failed (${r.reason || 'error'}).`); return; }
+      log(`[UKit] mission: reconcile-codex scanned ${r.files} rollout(s), ${r.matched} for this project; recorded ${r.started} new dispatch(es), ${r.ended} end(s); ${r.skippedRecords} unknown record(s) skipped${r.oversize ? `, ${r.oversize} oversize file(s) skipped` : ''}.`);
+      return;
+    }
     if (sub === 'restore') {
+      // Codex has no hooks: recover sub-agent dispatches from its own rollouts first (bounded, never throws).
+      try { const cx = await load(projectRoot, 'codex-rollout.mjs'); if (cx) await cx.reconcileCodex({ projectRoot, sessionKey }); } catch { /* advisory */ }
       const [rs, hooks] = await Promise.all([load(projectRoot, 'restore.mjs'), load(projectRoot, 'hooks.mjs')]);
       if (!rs) { fail('restore runtime unavailable.'); return; }
       const out = await store.withMissionLock(projectRoot, missionId, async () => rs.renderRestore({ projectRoot, missionId, sessionKey, git: await git(), maxChars: hooks?.COMBINED_RESTORE_CAP ?? 6000 }), { deadlineMs: 800 }).catch(() => null);
