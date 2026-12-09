@@ -9071,6 +9071,842 @@
    "status": "open",
    "refs": [],
    "gap": "not exercised: host probe 2026-12-09: 7 Claude Code Agent-tool lanes launched on one root task, 5 proven overlapping (38 s); not the UKit scheduler, 8-way not reached"
+  },
+  {
+   "row": "V5-03",
+   "from": 421,
+   "to": 421,
+   "status": "done",
+   "refs": [
+    "commit:3534d512",
+    "test:tests/decision/autoDecision.test.js#only keys with safe reversible recommendations are applyClass apply",
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#a confident answer on the apply key changes intent.kind the same turn and writes a decisions.tsv row"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 422,
+   "to": 422,
+   "status": "done",
+   "refs": [
+    "commit:348cc3af",
+    "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#a PreToolUse payload (tool_name set) never asks the gateway inline"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 423,
+   "to": 423,
+   "status": "partial",
+   "refs": [
+    "test:tests/decision/runtimeDecide.test.js#never calls the gateway for non-model_decision items (transport spy)"
+   ],
+   "gap": "non-model_decision items skip the gateway (transport spy), but no test drives a routine explicit owner instruction end to end and asserts zero model calls"
+  },
+  {
+   "row": "V5-03",
+   "from": 424,
+   "to": 424,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#a confident answer on the apply key changes intent.kind the same turn and writes a decisions.tsv row"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 425,
+   "to": 425,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/runtimeDecide.test.js#maps malformed gateway responses to code:invalid Fallback",
+    "test:tests/decision/decisionFailureInvalid.test.js#literal NaN/Infinity tokens (not valid JSON) are a malformed response"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 426,
+   "to": 426,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/decisionFailureMatrix.test.js#timeout: hanging endpoint -> typed timeout at the deadline, never retried",
+    "test:tests/decision/decisionFailureMatrix.test.js#connection refused: unavailable, bounded attempts, recovery after",
+    "test:tests/decision/preflight.test.js#rejects a model/effort combination the host does not support — never coerced"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 427,
+   "to": 427,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5LifecycleReassess.test.js#changed input (new candidate) re-opens the publish decision instead of reusing the old verdict",
+    "test:tests/mission/v5LifecycleReassess.test.js#changed scope (plan revision) is reassessed: a dropped milestone no longer drives next step"
+   ],
+   "gap": "candidate change and plan revision re-open decisions; accepted owner steering arriving mid-decision is not exercised as an invalidation of a pending recommendation"
+  },
+  {
+   "row": "V5-03",
+   "from": 428,
+   "to": 428,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#enabled + cached accepted decision changes intent.kind and records the receipt"
+   ],
+   "gap": "reads a decision cached by the same runtime; no test reads decision data persisted by an earlier UKit version after the runtime change"
+  },
+  {
+   "row": "V5-03",
+   "from": 429,
+   "to": 429,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence while independent milestones stay ready"
+   ],
+   "gap": "controlled publication-not-eligible + independent progress only; no live applicable permission rejection followed by an eligible continuation in a safe environment"
+  },
+  {
+   "row": "V5-03",
+   "from": 430,
+   "to": 430,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP, resumes explicitly, replay is idempotent",
+    "test:tests/mission/plan-boundaries.test.js#a deadline is not proof the worker stopped: reconcile the host id before retry, then apply the late result once"
+   ],
+   "gap": "replay idempotency and late result applied once are tested for dispatch/jobs; controller change and duplicate callback at the unic-decision accept seam are not exercised"
+  },
+  {
+   "row": "V5-03",
+   "from": 431,
+   "to": 431,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP, resumes explicitly, replay is idempotent",
+    "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result; replay is a no-op"
+   ],
+   "gap": "late subagent/job results under STOP are tested; a late unic-decision recommendation arriving at a stopped task is not"
+  },
+  {
+   "row": "V5-03",
+   "from": 432,
+   "to": 432,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/ownerStopTask.test.js#the mission hook denies a new subagent (foreground too) under a standing journal STOP; a resume allows it"
+   ],
+   "gap": "STOP denies new dispatch; no test sends a decision recommendation after STOP and proves it cannot dispatch through an expired controller"
+  },
+  {
+   "row": "V5-03",
+   "from": 433,
+   "to": 433,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#a confident answer on the apply key changes intent.kind the same turn and writes a decisions.tsv row",
+    "test:tests/decision/claudeCredentialIsolation.test.js#installed runtime: Claude-only env and Claude settings.json send zero requests"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 434,
+   "to": 434,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#default off, disabled accept, and shadow stage give an identical route",
+    "test:tests/decision/autoDecision.test.js#default config resolves an enabled policy at the default stage, off when disabled"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 435,
+   "to": 435,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/protocol.test.js#template unic-decision.mjs is behaviour-identical on every case",
+    "test:tests/decision/acceptPath.test.js#src re-exports the shipped module"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 436,
+   "to": 436,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "release gates recorded for 5.2.17; no V5-03 evidence record listing decision-slice fixtures, exact commands, expected outcomes and exit status"
+  },
+  {
+   "row": "V5-03",
+   "from": 437,
+   "to": 437,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "matrix labels the e2e as stub CLI/no network; no live host evidence exists, and replay vs controlled injection vs isolated adapter labels are not recorded per evidence item"
+  },
+  {
+   "row": "V5-03",
+   "from": 438,
+   "to": 438,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5ClosureClaimAudit.test.js#a stale review and a foreign receipt do not carry forward; fresh evidence does",
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 439,
+   "to": 439,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": "5.2.17 candidate passed release:verify + APPROVED review; the current wip/w522int HEAD (post-5.2.17 commits) has not been through release:verify and review"
+  },
+  {
+   "row": "V5-03",
+   "from": 440,
+   "to": 440,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "matrix gaps column keeps unproven items visible (late hook answer, advisory keys), but not at exact host/route/task boundaries (no per-host live record)"
+  },
+  {
+   "row": "V5-03",
+   "from": 441,
+   "to": 441,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "v5-speed compares 4.0.1 vs v5 on hooks/route/lifecycle, not decision paths under equivalent tasks and quality criteria"
+  },
+  {
+   "row": "V5-03",
+   "from": 442,
+   "to": 442,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "machine/node/version recorded; provider configuration class and decision fixture not recorded"
+  },
+  {
+   "row": "V5-03",
+   "from": 443,
+   "to": 443,
+   "status": "partial",
+   "refs": [
+    "test:tests/decision/shadow.test.js#100 routes → ≥90% batched receipts, shared batchId, <100ms median, zero rewrites"
+   ],
+   "gap": "only <100ms median with a fake transport; ready-input-to-selected-action time with the real provider not measured"
+  },
+  {
+   "row": "V5-03",
+   "from": 444,
+   "to": 444,
+   "status": "open",
+   "refs": [],
+   "gap": "admitted-task-to-verified-result time for comparable runs not measured"
+  },
+  {
+   "row": "V5-03",
+   "from": 445,
+   "to": 445,
+   "status": "open",
+   "refs": [],
+   "gap": "model recommendation calls per real run not counted; no attribution of which calls changed action"
+  },
+  {
+   "row": "V5-03",
+   "from": 446,
+   "to": 446,
+   "status": "open",
+   "refs": [],
+   "gap": "owner preference questions and permission requests not counted (separately or at all)"
+  },
+  {
+   "row": "V5-03",
+   "from": 447,
+   "to": 447,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#an explicit abstain is cached as definitive (no second ask) but never applied",
+    "commit:e5a85f5c"
+   ],
+   "gap": "abstain cache prevents a second ask (mechanism); duplicate attempts/reruns/repeated analysis not counted"
+  },
+  {
+   "row": "V5-03",
+   "from": 448,
+   "to": 448,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/v5-04-host-lanes-2026-12-09.json",
+    "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs"
+   ],
+   "gap": "host-lane overlap measured for V5-04 and independent-branch readiness tested; useful overlap during a decision/permission wait not measured"
+  },
+  {
+   "row": "V5-03",
+   "from": 449,
+   "to": 449,
+   "status": "open",
+   "refs": [],
+   "gap": "replay and stale-decision invalidation cost under representative load not measured"
+  },
+  {
+   "row": "V5-03",
+   "from": 450,
+   "to": 450,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-heldout-review.md"
+   ],
+   "gap": "held-out lane accuracy 91.7%; playbook figure contaminated (needs fresh held-out set); no baseline-vs-candidate quality comparison under the same proof obligations"
+  },
+  {
+   "row": "V5-03",
+   "from": 451,
+   "to": 451,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/runtimeDecide.test.js#never calls the gateway for non-model_decision items (transport spy)",
+    "test:tests/decision/autoDecision.test.js#records an applied decision with a short reason"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 452,
+   "to": 452,
+   "status": "done",
+   "refs": [
+    "commit:3534d512",
+    "commit:e5a85f5c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 453,
+   "to": 453,
+   "status": "done",
+   "refs": [
+    "commit:1a8d118c",
+    "commit:d764e59d",
+    "doc:docs/release/v5-lean-audit.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 454,
+   "to": 454,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-lean-audit.md",
+    "test:tests/decision/protocol.test.js#template unic-decision.mjs is behaviour-identical on every case"
+   ],
+   "gap": "src/decision protocol and template unic-decision.mjs remain two copies kept equal by a parity test, not a single source"
+  },
+  {
+   "row": "V5-03",
+   "from": 455,
+   "to": 455,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/autoDecision.test.js#records an applied decision with a short reason",
+    "test:tests/decision/decisionFailureMatrix.test.js#transport that throws an error containing the key does not leak it in the result"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 456,
+   "to": 456,
+   "status": "open",
+   "refs": [],
+   "gap": "no attribution of time to provider, queue, permission, test and review waits"
+  },
+  {
+   "row": "V5-03",
+   "from": 457,
+   "to": 457,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/gatewayMeasurement.test.js#returns null for empty input — never fabricates",
+    "test:tests/decision/gatewayMeasurement.test.js#returns literal unknown when usage absent or empty"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 458,
+   "to": 458,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "single darwin-arm64 host only; no cross-platform/resource-class performance comparison"
+  },
+  {
+   "row": "V5-03",
+   "from": 459,
+   "to": 459,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-speed.md"
+   ],
+   "gap": "v5-speed scopes its claims to the measured host/workload; no decision-path speed claim has been measured to scope"
+  },
+  {
+   "row": "V5-03",
+   "from": 460,
+   "to": 460,
+   "status": "open",
+   "refs": [],
+   "gap": "no alternative implementations compared by measured delivery time"
+  },
+  {
+   "row": "V5-03",
+   "from": 461,
+   "to": 461,
+   "status": "done",
+   "refs": [
+    "commit:3534d512",
+    "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#a timely gateway answer on a cache miss changes intent.kind in the same turn and is cached"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 462,
+   "to": 462,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/release-worktree.md"
+   ],
+   "gap": "release worktree procedure documented; no recorded check that this slice preserved unrelated active work"
+  },
+  {
+   "row": "V5-03",
+   "from": 463,
+   "to": 463,
+   "status": "partial",
+   "refs": [
+    "commit:97672b73",
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json"
+   ],
+   "gap": "manual-CI policy respected by practice (no new workflows, owner-dispatched uve-shadow) but no dedicated check proves it"
+  },
+  {
+   "row": "V5-03",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "commit:3534d512",
+    "test:tests/decision/protocol.test.js#template unic-decision.mjs is behaviour-identical on every case"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#a confident answer on the apply key changes intent.kind the same turn and writes a decisions.tsv row",
+    "test:tests/decision/claudeCredentialIsolation.test.js#installed runtime: Claude-only env and Claude settings.json send zero requests"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 467,
+   "to": 467,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-trace/V5-03.json",
+    "doc:docs/release/v5-acceptance-matrix.md"
+   ],
+   "gap": "slice evidence carried in trace/matrix docs only; no integration-task record links it"
+  },
+  {
+   "row": "V5-03",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 469,
+   "to": 469,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 470,
+   "to": 470,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5PreferenceGrantExpansion.test.js#blocks only publication until a grant for this version and candidate exists"
+   ],
+   "gap": "release-grant guard tested; 5.2.17 evidence does not record the guard being applied for that publication"
+  },
+  {
+   "row": "V5-03",
+   "from": 471,
+   "to": 471,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence while independent milestones stay ready"
+   ],
+   "gap": "mechanism tested; no recorded instance in this assignment of continuing work while a real release prerequisite waited"
+  },
+  {
+   "row": "V5-03",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 474,
+   "to": 474,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication"
+   ],
+   "gap": "reconciliation mechanism tested; no uncertain publication acknowledgment was recorded/reconciled against npm"
+  },
+  {
+   "row": "V5-03",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 478,
+   "to": 478,
+   "status": "partial",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#a confident answer on the apply key changes intent.kind the same turn and writes a decisions.tsv row",
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json"
+   ],
+   "gap": "Auto Decision proven via installed hook with stub gateway in tests; the clean-consumer check ran only install/update/doctor, no Auto Decision case"
+  },
+  {
+   "row": "V5-03",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json",
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 480,
+   "to": 480,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json"
+   ],
+   "gap": "release stages recorded for 5.2.17; V5-03 achieved-stage report (source vs package vs consumer for the decision slice) not yet written"
+  },
+  {
+   "row": "V5-03",
+   "from": 481,
+   "to": 481,
+   "status": "partial",
+   "refs": [
+    "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#a timely gateway answer on a cache miss changes intent.kind in the same turn and is cached",
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#a confident answer on the apply key changes intent.kind the same turn and writes a decisions.tsv row"
+   ],
+   "gap": "no live unic-decision gateway run recorded (all decision evidence uses stubs/fake transport); configured path proven only against stubs"
+  },
+  {
+   "row": "V5-03",
+   "from": 482,
+   "to": 482,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/runtimeDecide.test.js#never calls the gateway for non-model_decision items (transport spy)",
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#offline: gateway unreachable (stub CLI fails, no network) keeps the deterministic route deterministically",
+    "test:tests/mission/v5DecisionGrantScope.test.js#an unavailable service keeps the established deterministic default without asking"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 483,
+   "to": 483,
+   "status": "partial",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#a confident answer on the apply key changes intent.kind the same turn and writes a decisions.tsv row"
+   ],
+   "gap": "selected option changes intent.kind on the emitted route; effect on the downstream operation owner's executed work not verified"
+  },
+  {
+   "row": "V5-03",
+   "from": 484,
+   "to": 484,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5PreferenceGrantExpansion.test.js#a saved preference among the tied options applies automatically, with its reason on the receipt"
+   ],
+   "gap": "saved owner preference applies at decision time; preservation through execution not verified"
+  },
+  {
+   "row": "V5-03",
+   "from": 485,
+   "to": 485,
+   "status": "partial",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#a bug prompt injects the bug-fix playbook and records it on the mission",
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#reply-check records evidence: a contract-free reply fails, a covered reply passes",
+    "doc:docs/release/v5-heldout-review.md"
+   ],
+   "gap": "playbook injection + reply-check proven in installed hook; held-out playbook accuracy contaminated, fresh set needed"
+  },
+  {
+   "row": "V5-03",
+   "from": 486,
+   "to": 486,
+   "status": "partial",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#each dispatch record carries its own lane and effort"
+   ],
+   "gap": "dispatch records carry lane/effort; match to actual assignment and capability on a live host not verified"
+  },
+  {
+   "row": "V5-03",
+   "from": 487,
+   "to": 487,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5ClosureClaimAudit.test.js#a stale review and a foreign receipt do not carry forward; fresh evidence does"
+   ],
+   "gap": "stale evidence does not carry forward; candidate-identity-driven test selection for decision changes not verified"
+  },
+  {
+   "row": "V5-03",
+   "from": 488,
+   "to": 488,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5LifecycleReassess.test.js#changed input (new candidate) re-opens the publish decision instead of reusing the old verdict",
+    "test:tests/mission/v5ClosureClaimAudit.test.js#a stale review and a foreign receipt do not carry forward; fresh evidence does"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 489,
+   "to": 489,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#offline: gateway unreachable (stub CLI fails, no network) keeps the deterministic route deterministically",
+    "test:tests/mission/v5DecisionGrantScope.test.js#an unavailable service keeps the established deterministic default without asking",
+    "test:tests/decision/decisionFailureMatrix.test.js#timeout: hanging endpoint -> typed timeout at the deadline, never retried"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 490,
+   "to": 490,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs",
+    "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence while independent milestones stay ready"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 491,
+   "to": 491,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/autoDecision.test.js#rejects apply with a destructive/auth/publish constraint and unknown classes",
+    "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#never relaxes a high-risk route to informational",
+    "test:tests/mission/v5DecisionGrantScope.test.js#every decision key that touches publish/auth/destructive stays advisory (never auto-applied)"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 492,
+   "to": 492,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/autoDecision.test.js#emits a simple choice list instead of applying when scores are near-tied",
+    "test:tests/decision/autoDecision.test.js#applies when one candidate clearly wins",
+    "test:tests/decision/autoDecision.test.js#non-owner-preference callers never get a choice list",
+    "test:tests/mission/v5DecisionGrantScope.test.js#a genuine tie yields exactly one simple choice, Recommended first, and applies nothing"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 493,
+   "to": 493,
+   "status": "partial",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#a confident answer on the apply key changes intent.kind the same turn and writes a decisions.tsv row",
+    "test:tests/e2e/journeys/v5AcceptanceA.test.js#equivalent top options are advisory: nothing applied, owner picks",
+    "test:tests/mission/v5ClosureClaimAudit.test.js#a scoped change closes on its requirements while the wider rewrite sits in the backlog, not the graph",
+    "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence while independent milestones stay ready"
+   ],
+   "gap": "A06/A07 tested (installed hook, stub), A25 scope tested; A08 has no journey-level test; A11/A13 one-journey evidence not found"
+  },
+  {
+   "row": "V5-03",
+   "from": 494,
+   "to": 494,
+   "status": "open",
+   "refs": [],
+   "gap": "Vietnamese final report of implemented paths and observations not written yet"
+  },
+  {
+   "row": "V5-03",
+   "from": 495,
+   "to": 495,
+   "status": "open",
+   "refs": [],
+   "gap": "no measured reductions in elapsed time, model calls, reruns or owner interaction exist to report; final report pending"
+  },
+  {
+   "row": "V5-03",
+   "from": 496,
+   "to": 496,
+   "status": "open",
+   "refs": [],
+   "gap": "final candidate and verification results not yet stated in the Vietnamese final report"
+  },
+  {
+   "row": "V5-03",
+   "from": 497,
+   "to": 497,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/release-5.2.17-identity-2026-12-09.json"
+   ],
+   "gap": "5.2.17 npm version/latest/integrity/consumer evidence exists; Vietnamese final report stating it is pending"
+  },
+  {
+   "row": "V5-03",
+   "from": 498,
+   "to": 498,
+   "status": "open",
+   "refs": [],
+   "gap": "remaining blockers with prerequisites/resume conditions not yet stated in the Vietnamese final report"
+  },
+  {
+   "row": "V5-03",
+   "from": 499,
+   "to": 499,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/v5-trace/V5-03.json",
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "test:tests/decision/autoDecision.test.js#records an applied decision with a short reason"
+   ],
+   "gap": "provenance kept in trace/matrix/decisions.tsv; V5-03 rows 421-500 carried a seeding-error gap until corrected"
+  },
+  {
+   "row": "V5-03",
+   "from": 500,
+   "to": 500,
+   "status": "open",
+   "refs": [],
+   "gap": "no trace of a real long-task decision through live unic-decision to actual dispatch and verified effect (no live decision evidence in docs/release/evidence or tests)"
   }
  ]
 }
