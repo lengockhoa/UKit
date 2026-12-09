@@ -59,7 +59,10 @@ describe('Journey K: release post-publish parity', () => {
   function stubNpm(s, version) {
     const bindir = path.join(s.base, 'bin');
     fs.mkdirSync(bindir, { recursive: true });
-    fs.writeFileSync(path.join(bindir, 'npm'), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
+    // Registry version, then the post-publish dist-tag/integrity view and the local candidate pack (same integrity).
+    const view = JSON.stringify({ 'dist-tags': { latest: version }, 'dist.integrity': 'sha512-J' });
+    const pack = JSON.stringify([{ integrity: 'sha512-J' }]);
+    fs.writeFileSync(path.join(bindir, 'npm'), `#!/bin/sh\ncase "$1 $3" in\n  "view dist-tags") echo '${view}' ;;\n  "pack --json") echo '${pack}' ;;\n  *) echo ${version} ;;\nesac\n`, { mode: 0o755 });
     return `${bindir}${path.delimiter}${s.env.PATH}`;
   }
   const verify = (s, version) => spawnSync(process.execPath, [path.join(ROOT, 'scripts/release/verify-release.mjs'), '--post-publish'], {
