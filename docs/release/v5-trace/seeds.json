@@ -123931,6 +123931,42 @@
     "test:tests/release/nativeImpactActivation.test.js#upgraded project (older install without native binary, then update) reports the same"
    ],
    "gap": "owner memory/decisions and native activation survive update; compatibility with the natural-language workflow is not separately tested"
+  },
+  {
+   "row": "V5-02",
+   "from": 422,
+   "to": 422,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5ContinuityClosure.test.js#422: closure refuses while only the appendix requirement is unverified"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 424,
+   "to": 424,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5ContinuityClosure.test.js#424: steering keeps the root goal; old-revision evidence no longer satisfies the changed criterion"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 425,
+   "to": 425,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5ContinuityClosure.test.js#425: evidence of an unaffected task still counts after the steering"
+   ]
+  },
+  {
+   "row": "V5-02",
+   "from": 431,
+   "to": 431,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5ContinuityClosure.test.js#431: replayed launch and end keep the evidence, credit it once"
+   ]
   }
  ]
 }
