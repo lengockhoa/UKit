@@ -10792,6 +10792,72 @@
     "test:tests/e2e/journeys/v5AcceptanceA11.test.js#justified escalation: the looping assignment gets the escalated lane with the fix-loop reason; unrelated dispatches keep theirs"
    ],
    "gap": "A06/A07 tested (installed hook, stub), A25 scope tested, A11 one-journey route test on an installed project (lane/tier/effort per assignment, risk floor, modelTiers, fix-loop escalation with lease); A08 has no journey-level test; A13 one-journey evidence not found; A11 escalation lease is seeded through the installed escalation code, not produced by a live fix loop"
+  },
+  {
+   "row": "V5-04",
+   "from": 301,
+   "to": 309,
+   "status": "done",
+   "refs": [
+    "commit:e25f1765",
+    "test:tests/mission/dispatchCap.test.js#a spooled dispatch.end frees its slot before the next start counts",
+    "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied with a short reason",
+    "test:tests/bench/dispatchOverlap.test.js#counts eight overlapping dispatches and excludes an over-cap denial",
+    "doc:docs/release/evidence/v5-04-live-8way-2026-12-09.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 310,
+   "to": 312,
+   "status": "partial",
+   "refs": [
+    "commit:e25f1765",
+    "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied with a short reason",
+    "test:tests/mission/dispatchCap.test.js#a denied dispatch holds no slot",
+    "doc:docs/release/evidence/v5-04-live-8way-2026-12-09.json"
+   ],
+   "gap": "live run 2026-12-09: the ninth agent is denied (holds no slot), not queued; the caller relaunches it after a slot frees. No automatic queue/relaunch exists in UKit"
+  },
+  {
+   "row": "V5-04",
+   "from": 313,
+   "to": 314,
+   "status": "open",
+   "refs": [],
+   "gap": "nested launch from inside a subagent not exercised in the live 8-way run 2026-12-09"
+  },
+  {
+   "row": "V5-04",
+   "from": 315,
+   "to": 316,
+   "status": "open",
+   "refs": [],
+   "gap": "connectivity interruption / session takeover reconciliation not exercised in the live 8-way run 2026-12-09"
+  },
+  {
+   "row": "V5-04",
+   "from": 317,
+   "to": 318,
+   "status": "partial",
+   "refs": [
+    "commit:e25f1765",
+    "doc:docs/release/evidence/v5-04-live-8way-2026-12-09.json"
+   ],
+   "gap": "live run 2026-12-09: 8 overlapping agents completed and their results reached the root task, but they were lightweight read-only lookups (6-30 s), not integrated coding output with final acceptance"
+  },
+  {
+   "row": "V5-04",
+   "from": 319,
+   "to": 320,
+   "status": "done",
+   "refs": [
+    "commit:e25f1765",
+    "test:tests/bench/dispatchOverlap.test.js#counts eight overlapping dispatches and excludes an over-cap denial",
+    "doc:docs/release/evidence/v5-04-live-8way-2026-12-09.json"
+   ],
+   "gap": ""
   }
  ]
 }
