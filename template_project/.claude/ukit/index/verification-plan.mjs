@@ -44,7 +44,7 @@ async function defaultResolveContext(options) {
 const RISKY_SKILL_IDS = new Set(['discover-security', 'repo-maintenance']);
 // SPEC-typed-verdicts §2.5: commands matching a test runner can mint a
 // `test-verified` verdict; everything else a plan routes is `check-only`.
-const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:^|\s)cargo\s+(?:test|nextest)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?::[^\s]+)?(?:\s|$)/i;
+const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:^|\s)cargo\s+(?:\+[\w.\-]+\s+)?(?:test|nextest)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?::[^\s]+)?(?:\s|$)/i;
 const TRACKED_VERIFICATION_FILES = [
   'package.json',
   'package-lock.json',
@@ -446,31 +446,91 @@ async function findOwningCrate(rootDir, relativeFile) {
   return null;
 }
 
+// V5-16 L063/L067 project policy. A committed Cargo.lock means the lockfile is policy: run `--locked` so verification
+// never silently re-resolves dependencies. A rust-toolchain file in a nested crate is ignored by rustup when cargo runs
+// from the repo root, so its channel is pinned explicitly (`cargo +<channel>`). Default features never stand in for
+// every combination: a target that gates code on `cfg(feature = "x")` for a feature the crate declares also gets a run
+// with exactly those features enabled.
+async function readText(file) { try { return await fs.readFile(file, 'utf8'); } catch { return null; } }
+
+async function findUp(rootDir, startDir, names) {
+  let dir = startDir;
+  while (dir.startsWith(rootDir)) {
+    for (const name of names) { const text = await readText(path.join(dir, name)); if (text != null) return { dir, name, text }; }
+    if (dir === rootDir) break;
+    dir = path.dirname(dir);
+  }
+  return null;
+}
+
+export function parseToolchainChannel(name, text) {
+  if (name === 'rust-toolchain.toml' || /^\s*\[toolchain\]/m.test(text)) {
+    const m = /^\s*channel\s*=\s*["']([^"']+)["']/m.exec(text);
+    return m ? m[1].trim() : null;
+  }
+  const line = String(text).split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+  return line && /^[\w.\-]+$/.test(line) ? line : null;
+}
+
+export function parseCargoFeatures(toml) {
+  const section = /^\[features\][ \t]*\r?$([\s\S]*?)(?=^\s*\[|(?![\s\S]))/m.exec(String(toml ?? ''));
+  if (!section) return [];
+  return [...section[1].matchAll(/^\s*([A-Za-z0-9_\-]+)\s*=/gm)].map((m) => m[1]);
+}
+
+export function gatedFeatures(source) {
+  const out = new Set();
+  for (const attr of String(source ?? '').matchAll(/#!?\[cfg(?:_attr)?\(([^\]]*)\]/g)) {
+    for (const f of attr[1].matchAll(/feature\s*=\s*"([^"]+)"/g)) out.add(f[1]);
+  }
+  return [...out];
+}
+
+async function cargoPolicy(rootDir, crateDir) {
+  const lock = await findUp(rootDir, crateDir, ['Cargo.lock']);
+  const toolchain = await findUp(rootDir, crateDir, ['rust-toolchain.toml', 'rust-toolchain']);
+  const rootToolchain = toolchain && toolchain.dir === rootDir;
+  const channel = toolchain && !rootToolchain ? parseToolchainChannel(toolchain.name, toolchain.text) : null;
+  return { cargo: channel ? `cargo +${channel}` : 'cargo', locked: lock ? ' --locked' : '' };
+}
+
 export async function deriveCargoCommands({ rootDir, targets = [], risky = false, rootManifest = true } = {}) {
   const commands = [];
+  const featureCommands = [];
   const nestedFallbacks = [];
+  let rootPolicy = null;
   for (const target of targets.filter((file) => /\.rs$/i.test(file)).slice(0, 4)) {
     const found = await findOwningCrate(rootDir, target);
     if (!found) continue;
+    const { cargo, locked } = await cargoPolicy(rootDir, found.dir);
     // Without a root manifest cargo cannot run from the repo root: point it at the crate's manifest.
     const manifest = rootManifest ? '' : ` --manifest-path ${path.relative(rootDir, path.join(found.dir, 'Cargo.toml')).split(path.sep).join('/')}`;
-    const crate = { ...found, name: `${found.name}${manifest}` };
-    if (manifest) nestedFallbacks.push(`cargo test${manifest}`);
+    const crate = { ...found, name: `${found.name}${manifest}${locked}` };
+    if (manifest) nestedFallbacks.push(`${cargo} test${manifest}${locked}`);
     const relToCrate = path.relative(crate.dir, path.join(rootDir, target)).split(path.sep).join('/');
     const integration = /^tests\/([^/]+?)(?:\.rs|\/main\.rs)$/.exec(relToCrate);
     const stem = path.basename(relToCrate, '.rs');
+    let base;
     if (integration) {
-      commands.push(`cargo test -p ${crate.name} --test ${integration[1]}`);
+      base = `${cargo} test -p ${crate.name} --test ${integration[1]}`;
     } else if (/^src\//.test(relToCrate) && !['lib', 'main', 'mod'].includes(stem)) {
-      commands.push(`cargo test -p ${crate.name} ${stem}`);
+      base = `${cargo} test -p ${crate.name} ${stem}`;
     } else {
-      commands.push(`cargo test -p ${crate.name}`);
+      base = `${cargo} test -p ${crate.name}`;
     }
+    commands.push(base);
+    const declared = parseCargoFeatures(await readText(path.join(found.dir, 'Cargo.toml')));
+    const gated = gatedFeatures(await readText(path.join(rootDir, target))).filter((f) => declared.includes(f)).sort();
+    if (gated.length) featureCommands.push(base.replace(' test -p ', ` test --features ${gated.join(',')} -p `));
   }
+  if (rootManifest) rootPolicy = await cargoPolicy(rootDir, rootDir);
+  // Default-feature runs first (bounded to 2), then at most one feature-gated run for the edited code.
   const unique_ = [...new Set(commands)].slice(0, 2);
+  const withFeatures = [...unique_, ...[...new Set(featureCommands)].slice(0, 1)];
+  const rootFallback = rootPolicy ? `${rootPolicy.cargo} test${rootPolicy.locked}` : 'cargo test';
   return {
-    commands: unique_,
-    fallbackCommands: !rootManifest ? (risky ? [...new Set(nestedFallbacks)].slice(0, 2) : []) : (unique_.length === 0 || risky ? ['cargo test'] : []),
+    commands: withFeatures,
+    fallbackCommands: !rootManifest ? (risky ? [...new Set(nestedFallbacks)].slice(0, 2) : []) : (unique_.length === 0 || risky ? [rootFallback] : []),
   };
 }
 
