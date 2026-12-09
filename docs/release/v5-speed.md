@@ -75,3 +75,16 @@ Findings:
 - Incremental refresh reflects modify (symbol line moves), rename (old path gone, new path found) and delete (`removedFiles`), parsing 1 file and reusing the rest.
 - Honest limit: at this size (121 tiny files) incremental is not reliably faster than a full rebuild (a first assertion `incremental <= full` failed once at 98 vs 43 ms, so the test only logs the numbers). Run-to-run noise exceeds the difference; the advantage is expected only on larger repos and was not measured here.
 - No AST-aware rewriting exists. Transformations are anchor-based (`safe-patch.mjs`): a unique anchor and exactly one old-text occurrence inside the anchor window are required. Ambiguous anchor/old text and old text that no longer exists are refused with the file untouched. New optional `expectSha` (CLI `--expect-sha`, sha256 of the file bytes as read) refuses a stale snapshot, so a concurrent user edit is preserved.
+
+## V5-04 A24 + worker comparison (2026-12-09)
+
+Bench: `scripts/bench/v5-a24-workers.mjs` drives the real `test-batches.mjs run --framework vitest --workers N` on a disposable fixture (24 vitest files, 4 allocating 150/300 MB, 1 `it.skip`, 1 toggleable real failing case; 54 cases). Raw data: `docs/release/uve-evidence/v5-a24-workers-2026-12-09.json`. 1 host, 3 passing repeats per worker count.
+
+| Workers | Median wall (passing) | Reported peak RSS | Failing case | Passing |
+|---|---|---|---|---|
+| 1 | 15.4 s (3 sequential batches) | 385 MB | FAIL, exit 1 | PASS x3, 53 passed + 1 skipped |
+| 4 | 4.7 s | 389 MB | FAIL, exit 1 | PASS x3 |
+| 8 | 3.3 s | 388 MB | FAIL, exit 1 | PASS x3 |
+
+- Interruption: SIGKILL of the runner left no `summary.json` (no verdict, exit null, 2 of 3 batch dirs) so nothing can read as PASS; SIGKILL of a vitest child gave `INCOMPLETE`, exit 2, 32 of 53 passed. The runner has no resume flag; recovery is a full rerun (PASS, 15.5 s).
+- Limits: measures test-execution workers in the batch scheduler, not concurrent AI subagents; swap was 0 before/after (no pressure reached); peak RSS is the scheduler-reported per-batch peak; single host/fixture, no statistical claim.

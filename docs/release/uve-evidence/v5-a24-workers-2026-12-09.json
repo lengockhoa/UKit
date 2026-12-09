@@ -1,0 +1,1708 @@
+{
+  "generatedAt": "2026-12-09T05:55:25.370Z",
+  "bench": "scripts/bench/v5-a24-workers.mjs",
+  "requirement": "V5-04 A24 (341-360) + 1/4/8 worker comparison (366-367)",
+  "runner": "template_project/.claude/ukit/index/test-batches.mjs",
+  "runnerFlags": "--framework vitest --workers N --root <fixture> --out <dir> --json; UKIT_UVE_SLOTS=0",
+  "host": {
+    "cpus": 10,
+    "cpuModel": "Apple M4",
+    "totalMemMb": 24576,
+    "freeMemMbAtStart": 3942,
+    "node": "v22.22.1",
+    "os": "Darwin 24.2.0 arm64",
+    "loadavgAtStart": [
+      0.78125,
+      1.14013671875,
+      2.3857421875
+    ]
+  },
+  "fixture": {
+    "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-a24-zEAEwC",
+    "description": "24 vitest files; heavy files 3,9,15,21 alloc 150/300 MB for ~1.5 s; 1 it.skip (t05); 1 controlled real failing case (t01 'controlled-real-failure', toggled via tests/fail-toggle.json); node_modules symlinked from repo; git init + commit",
+    "expected": {
+      "files": 24,
+      "cases": 54,
+      "skipped": 1,
+      "failingToggle": "tests/fail-toggle.json"
+    }
+  },
+  "expectedPassingCounts": {
+    "files": 24,
+    "cases": 54,
+    "skipped": 1,
+    "passed": 53,
+    "failed": 0
+  },
+  "expectedFailingCounts": {
+    "failed": 1
+  },
+  "runs": [
+    {
+      "label": "w1-fail",
+      "workers": 1,
+      "wallMs": 15432,
+      "exitCode": 1,
+      "signal": null,
+      "killed": null,
+      "verdict": "FAIL",
+      "counts": {
+        "passed": 52,
+        "failed": 1,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [
+        "tests/t01.test.js > controlled-real-failure"
+      ],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001",
+        "batch-002",
+        "batch-003"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t01.test.js",
+          "tests/t02.test.js",
+          "tests/t03.test.js",
+          "tests/t04.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t09.test.js",
+          "tests/t10.test.js"
+        ],
+        [
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t14.test.js",
+          "tests/t15.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js"
+        ],
+        [
+          "tests/t21.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23,
+          "reported": 24,
+          "durationMs": 6588,
+          "msPerTest": 275,
+          "peakMb": 383,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21,
+          "reported": 21,
+          "durationMs": 4960,
+          "msPerTest": 236,
+          "peakMb": 231,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9,
+          "reported": 9,
+          "durationMs": 2989,
+          "msPerTest": 332,
+          "peakMb": 380,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 383,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/3: 24 results, 383 MB, 7 s",
+        "[test-batches] batch 2/3: 21 results, 231 MB, 5 s",
+        "[test-batches] batch 3/3: 9 results, 380 MB, 3 s"
+      ],
+      "variant": "failing"
+    },
+    {
+      "label": "w1-pass-r1",
+      "workers": 1,
+      "wallMs": 15462,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001",
+        "batch-002",
+        "batch-003"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t01.test.js",
+          "tests/t02.test.js",
+          "tests/t03.test.js",
+          "tests/t04.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t09.test.js",
+          "tests/t10.test.js"
+        ],
+        [
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t14.test.js",
+          "tests/t15.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js"
+        ],
+        [
+          "tests/t21.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23,
+          "reported": 24,
+          "durationMs": 6503,
+          "msPerTest": 271,
+          "peakMb": 380,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21,
+          "reported": 21,
+          "durationMs": 4971,
+          "msPerTest": 237,
+          "peakMb": 231,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9,
+          "reported": 9,
+          "durationMs": 3014,
+          "msPerTest": 335,
+          "peakMb": 385,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 385,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/3: 24 results, 380 MB, 7 s",
+        "[test-batches] batch 2/3: 21 results, 231 MB, 5 s",
+        "[test-batches] batch 3/3: 9 results, 385 MB, 3 s"
+      ],
+      "variant": "passing",
+      "repeat": 1
+    },
+    {
+      "label": "w1-pass-r2",
+      "workers": 1,
+      "wallMs": 15413,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001",
+        "batch-002",
+        "batch-003"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t01.test.js",
+          "tests/t02.test.js",
+          "tests/t03.test.js",
+          "tests/t04.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t09.test.js",
+          "tests/t10.test.js"
+        ],
+        [
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t14.test.js",
+          "tests/t15.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js"
+        ],
+        [
+          "tests/t21.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23,
+          "reported": 24,
+          "durationMs": 6552,
+          "msPerTest": 273,
+          "peakMb": 384,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21,
+          "reported": 21,
+          "durationMs": 4950,
+          "msPerTest": 236,
+          "peakMb": 234,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9,
+          "reported": 9,
+          "durationMs": 3015,
+          "msPerTest": 335,
+          "peakMb": 384,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 384,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/3: 24 results, 384 MB, 7 s",
+        "[test-batches] batch 2/3: 21 results, 234 MB, 5 s",
+        "[test-batches] batch 3/3: 9 results, 384 MB, 3 s"
+      ],
+      "variant": "passing",
+      "repeat": 2
+    },
+    {
+      "label": "w1-pass-r3",
+      "workers": 1,
+      "wallMs": 15429,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001",
+        "batch-002",
+        "batch-003"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t01.test.js",
+          "tests/t02.test.js",
+          "tests/t03.test.js",
+          "tests/t04.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t09.test.js",
+          "tests/t10.test.js"
+        ],
+        [
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t14.test.js",
+          "tests/t15.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js"
+        ],
+        [
+          "tests/t21.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23,
+          "reported": 24,
+          "durationMs": 6508,
+          "msPerTest": 271,
+          "peakMb": 380,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21,
+          "reported": 21,
+          "durationMs": 4982,
+          "msPerTest": 237,
+          "peakMb": 235,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9,
+          "reported": 9,
+          "durationMs": 2990,
+          "msPerTest": 332,
+          "peakMb": 384,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 384,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/3: 24 results, 380 MB, 7 s",
+        "[test-batches] batch 2/3: 21 results, 235 MB, 5 s",
+        "[test-batches] batch 3/3: 9 results, 384 MB, 3 s"
+      ],
+      "variant": "passing",
+      "repeat": 3
+    },
+    {
+      "label": "w4-fail",
+      "workers": 4,
+      "wallMs": 4728,
+      "exitCode": 1,
+      "signal": null,
+      "killed": null,
+      "verdict": "FAIL",
+      "counts": {
+        "passed": 52,
+        "failed": 1,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [
+        "tests/t01.test.js > controlled-real-failure"
+      ],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t21.test.js",
+          "tests/t09.test.js",
+          "tests/t03.test.js",
+          "tests/t15.test.js",
+          "tests/t04.test.js",
+          "tests/t07.test.js",
+          "tests/t14.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js",
+          "tests/t01.test.js",
+          "tests/t02.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t08.test.js",
+          "tests/t10.test.js",
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53,
+          "reported": 54,
+          "durationMs": 3815,
+          "msPerTest": 71,
+          "peakMb": 387,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 387,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/1: 54 results, 387 MB, 4 s"
+      ],
+      "variant": "failing"
+    },
+    {
+      "label": "w4-pass-r1",
+      "workers": 4,
+      "wallMs": 4739,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t01.test.js",
+          "tests/t09.test.js",
+          "tests/t21.test.js",
+          "tests/t03.test.js",
+          "tests/t15.test.js",
+          "tests/t16.test.js",
+          "tests/t02.test.js",
+          "tests/t04.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t17.test.js",
+          "tests/t19.test.js",
+          "tests/t24.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t10.test.js",
+          "tests/t11.test.js",
+          "tests/t14.test.js",
+          "tests/t18.test.js",
+          "tests/t20.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53,
+          "reported": 54,
+          "durationMs": 3805,
+          "msPerTest": 70,
+          "peakMb": 386,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 386,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/1: 54 results, 386 MB, 4 s"
+      ],
+      "variant": "passing",
+      "repeat": 1
+    },
+    {
+      "label": "w4-pass-r2",
+      "workers": 4,
+      "wallMs": 4685,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t09.test.js",
+          "tests/t21.test.js",
+          "tests/t15.test.js",
+          "tests/t03.test.js",
+          "tests/t12.test.js",
+          "tests/t01.test.js",
+          "tests/t02.test.js",
+          "tests/t04.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t10.test.js",
+          "tests/t11.test.js",
+          "tests/t13.test.js",
+          "tests/t14.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53,
+          "reported": 54,
+          "durationMs": 3800,
+          "msPerTest": 70,
+          "peakMb": 389,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 389,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/1: 54 results, 389 MB, 4 s"
+      ],
+      "variant": "passing",
+      "repeat": 2
+    },
+    {
+      "label": "w4-pass-r3",
+      "workers": 4,
+      "wallMs": 4736,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t09.test.js",
+          "tests/t21.test.js",
+          "tests/t15.test.js",
+          "tests/t03.test.js",
+          "tests/t04.test.js",
+          "tests/t01.test.js",
+          "tests/t02.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t10.test.js",
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t14.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53,
+          "reported": 54,
+          "durationMs": 3780,
+          "msPerTest": 70,
+          "peakMb": 387,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 387,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/1: 54 results, 387 MB, 4 s"
+      ],
+      "variant": "passing",
+      "repeat": 3
+    },
+    {
+      "label": "w8-fail",
+      "workers": 8,
+      "wallMs": 3349,
+      "exitCode": 1,
+      "signal": null,
+      "killed": null,
+      "verdict": "FAIL",
+      "counts": {
+        "passed": 52,
+        "failed": 1,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [
+        "tests/t01.test.js > controlled-real-failure"
+      ],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t09.test.js",
+          "tests/t21.test.js",
+          "tests/t03.test.js",
+          "tests/t15.test.js",
+          "tests/t17.test.js",
+          "tests/t20.test.js",
+          "tests/t01.test.js",
+          "tests/t02.test.js",
+          "tests/t04.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t10.test.js",
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t14.test.js",
+          "tests/t16.test.js",
+          "tests/t18.test.js",
+          "tests/t19.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53,
+          "reported": 54,
+          "durationMs": 2436,
+          "msPerTest": 45,
+          "peakMb": 389,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 389,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/1: 54 results, 389 MB, 2 s"
+      ],
+      "variant": "failing"
+    },
+    {
+      "label": "w8-pass-r1",
+      "workers": 8,
+      "wallMs": 3331,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t01.test.js",
+          "tests/t21.test.js",
+          "tests/t09.test.js",
+          "tests/t15.test.js",
+          "tests/t03.test.js",
+          "tests/t11.test.js",
+          "tests/t05.test.js",
+          "tests/t07.test.js",
+          "tests/t10.test.js",
+          "tests/t13.test.js",
+          "tests/t16.test.js",
+          "tests/t22.test.js",
+          "tests/t02.test.js",
+          "tests/t04.test.js",
+          "tests/t06.test.js",
+          "tests/t08.test.js",
+          "tests/t12.test.js",
+          "tests/t14.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53,
+          "reported": 54,
+          "durationMs": 2432,
+          "msPerTest": 45,
+          "peakMb": 386,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 386,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/1: 54 results, 386 MB, 2 s"
+      ],
+      "variant": "passing",
+      "repeat": 1
+    },
+    {
+      "label": "w8-pass-r2",
+      "workers": 8,
+      "wallMs": 3341,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t09.test.js",
+          "tests/t21.test.js",
+          "tests/t03.test.js",
+          "tests/t15.test.js",
+          "tests/t01.test.js",
+          "tests/t08.test.js",
+          "tests/t10.test.js",
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t18.test.js",
+          "tests/t24.test.js",
+          "tests/t02.test.js",
+          "tests/t04.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t14.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53,
+          "reported": 54,
+          "durationMs": 2446,
+          "msPerTest": 45,
+          "peakMb": 388,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 388,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/1: 54 results, 388 MB, 2 s"
+      ],
+      "variant": "passing",
+      "repeat": 2
+    },
+    {
+      "label": "w8-pass-r3",
+      "workers": 8,
+      "wallMs": 3343,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t21.test.js",
+          "tests/t09.test.js",
+          "tests/t03.test.js",
+          "tests/t15.test.js",
+          "tests/t01.test.js",
+          "tests/t05.test.js",
+          "tests/t19.test.js",
+          "tests/t02.test.js",
+          "tests/t04.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t10.test.js",
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t14.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t20.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 24,
+          "cases": 53,
+          "reported": 54,
+          "durationMs": 2434,
+          "msPerTest": 45,
+          "peakMb": 388,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 388,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/1: 54 results, 388 MB, 2 s"
+      ],
+      "variant": "passing",
+      "repeat": 3
+    }
+  ],
+  "interruption": {
+    "runs": [
+      {
+        "label": "interrupt-runner",
+        "workers": 1,
+        "wallMs": 7522,
+        "exitCode": null,
+        "signal": "SIGKILL",
+        "killed": "SIGKILL test-batches runner",
+        "verdict": null,
+        "counts": null,
+        "failedIds": null,
+        "problems": null,
+        "summaryJsonPresent": false,
+        "manifestPresent": true,
+        "batchDirsOnDisk": [
+          "batch-001",
+          "batch-002"
+        ],
+        "manifestBatches": [
+          {
+            "index": 1,
+            "files": 10,
+            "cases": 23
+          },
+          {
+            "index": 2,
+            "files": 10,
+            "cases": 21
+          },
+          {
+            "index": 3,
+            "files": 4,
+            "cases": 9
+          }
+        ],
+        "batchOrderFiles": [
+          [
+            "tests/t01.test.js",
+            "tests/t02.test.js",
+            "tests/t03.test.js",
+            "tests/t04.test.js",
+            "tests/t05.test.js",
+            "tests/t06.test.js",
+            "tests/t07.test.js",
+            "tests/t08.test.js",
+            "tests/t09.test.js",
+            "tests/t10.test.js"
+          ],
+          [
+            "tests/t11.test.js",
+            "tests/t12.test.js",
+            "tests/t13.test.js",
+            "tests/t14.test.js",
+            "tests/t15.test.js",
+            "tests/t16.test.js",
+            "tests/t17.test.js",
+            "tests/t18.test.js",
+            "tests/t19.test.js",
+            "tests/t20.test.js"
+          ],
+          [
+            "tests/t21.test.js",
+            "tests/t22.test.js",
+            "tests/t23.test.js",
+            "tests/t24.test.js"
+          ]
+        ],
+        "batchDetail": null,
+        "peakMbMax": null,
+        "peakSource": null,
+        "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+        "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+        "stderrTail": [
+          "[test-batches] batch 1/3: 24 results, 383 MB, 7 s"
+        ],
+        "variant": "interrupt-runner"
+      },
+      {
+        "label": "interrupt-vitest",
+        "workers": 1,
+        "wallMs": 10568,
+        "exitCode": 2,
+        "signal": null,
+        "killed": "SIGKILL vitest process(es) 43955",
+        "verdict": "INCOMPLETE",
+        "counts": {
+          "passed": 32,
+          "failed": 0,
+          "error": 0,
+          "skipped": 1,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "failedIds": [],
+        "problems": null,
+        "summaryJsonPresent": true,
+        "manifestPresent": true,
+        "batchDirsOnDisk": [
+          "batch-001",
+          "batch-002",
+          "batch-003"
+        ],
+        "manifestBatches": [
+          {
+            "index": 1,
+            "files": 10,
+            "cases": 23
+          },
+          {
+            "index": 2,
+            "files": 10,
+            "cases": 21
+          },
+          {
+            "index": 3,
+            "files": 4,
+            "cases": 9
+          }
+        ],
+        "batchOrderFiles": [
+          [
+            "tests/t01.test.js",
+            "tests/t02.test.js",
+            "tests/t03.test.js",
+            "tests/t04.test.js",
+            "tests/t05.test.js",
+            "tests/t06.test.js",
+            "tests/t07.test.js",
+            "tests/t08.test.js",
+            "tests/t09.test.js",
+            "tests/t10.test.js"
+          ],
+          [
+            "tests/t11.test.js",
+            "tests/t12.test.js",
+            "tests/t13.test.js",
+            "tests/t14.test.js",
+            "tests/t15.test.js",
+            "tests/t16.test.js",
+            "tests/t17.test.js",
+            "tests/t18.test.js",
+            "tests/t19.test.js",
+            "tests/t20.test.js"
+          ],
+          [
+            "tests/t21.test.js",
+            "tests/t22.test.js",
+            "tests/t23.test.js",
+            "tests/t24.test.js"
+          ]
+        ],
+        "batchDetail": [
+          {
+            "index": 1,
+            "files": 10,
+            "cases": 23,
+            "reported": 24,
+            "durationMs": 6477,
+            "msPerTest": 270,
+            "peakMb": 383,
+            "peakSource": "/usr/bin/time -l",
+            "complete": true,
+            "error": null,
+            "silentFiles": []
+          },
+          {
+            "index": 2,
+            "files": 10,
+            "cases": 21,
+            "reported": 0,
+            "durationMs": 115,
+            "msPerTest": null,
+            "peakMb": null,
+            "peakSource": "unknown",
+            "complete": false,
+            "error": "no JSON report written",
+            "silentFiles": [
+              "tests/t11.test.js",
+              "tests/t12.test.js",
+              "tests/t13.test.js",
+              "tests/t14.test.js",
+              "tests/t15.test.js",
+              "tests/t16.test.js",
+              "tests/t17.test.js",
+              "tests/t18.test.js",
+              "tests/t19.test.js",
+              "tests/t20.test.js"
+            ]
+          },
+          {
+            "index": 3,
+            "files": 4,
+            "cases": 9,
+            "reported": 9,
+            "durationMs": 3021,
+            "msPerTest": 336,
+            "peakMb": 384,
+            "peakSource": "/usr/bin/time -l",
+            "complete": true,
+            "error": null,
+            "silentFiles": []
+          }
+        ],
+        "peakMbMax": 384,
+        "peakSource": "/usr/bin/time -l",
+        "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+        "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+        "stderrTail": [
+          "[test-batches] batch 1/3: 24 results, 383 MB, 6 s",
+          "[test-batches] batch 2/3: 0 results, ? MB, 0 s INCOMPLETE (no JSON report written)",
+          "[test-batches] batch 3/3: 9 results, 384 MB, 3 s"
+        ],
+        "variant": "interrupt-vitest"
+      }
+    ],
+    "rerun": {
+      "label": "rerun-after-interrupt",
+      "workers": 1,
+      "wallMs": 15464,
+      "exitCode": 0,
+      "signal": null,
+      "killed": null,
+      "verdict": "PASS",
+      "counts": {
+        "passed": 53,
+        "failed": 0,
+        "error": 0,
+        "skipped": 1,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "failedIds": [],
+      "problems": null,
+      "summaryJsonPresent": true,
+      "manifestPresent": true,
+      "batchDirsOnDisk": [
+        "batch-001",
+        "batch-002",
+        "batch-003"
+      ],
+      "manifestBatches": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9
+        }
+      ],
+      "batchOrderFiles": [
+        [
+          "tests/t01.test.js",
+          "tests/t02.test.js",
+          "tests/t03.test.js",
+          "tests/t04.test.js",
+          "tests/t05.test.js",
+          "tests/t06.test.js",
+          "tests/t07.test.js",
+          "tests/t08.test.js",
+          "tests/t09.test.js",
+          "tests/t10.test.js"
+        ],
+        [
+          "tests/t11.test.js",
+          "tests/t12.test.js",
+          "tests/t13.test.js",
+          "tests/t14.test.js",
+          "tests/t15.test.js",
+          "tests/t16.test.js",
+          "tests/t17.test.js",
+          "tests/t18.test.js",
+          "tests/t19.test.js",
+          "tests/t20.test.js"
+        ],
+        [
+          "tests/t21.test.js",
+          "tests/t22.test.js",
+          "tests/t23.test.js",
+          "tests/t24.test.js"
+        ]
+      ],
+      "batchDetail": [
+        {
+          "index": 1,
+          "files": 10,
+          "cases": 23,
+          "reported": 24,
+          "durationMs": 6569,
+          "msPerTest": 274,
+          "peakMb": 381,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 2,
+          "files": 10,
+          "cases": 21,
+          "reported": 21,
+          "durationMs": 4973,
+          "msPerTest": 237,
+          "peakMb": 234,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        },
+        {
+          "index": 3,
+          "files": 4,
+          "cases": 9,
+          "reported": 9,
+          "durationMs": 3018,
+          "msPerTest": 335,
+          "peakMb": 384,
+          "peakSource": "/usr/bin/time -l",
+          "complete": true,
+          "error": null,
+          "silentFiles": []
+        }
+      ],
+      "peakMbMax": 384,
+      "peakSource": "/usr/bin/time -l",
+      "swapBefore": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "swapAfter": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+      "stderrTail": [
+        "[test-batches] batch 1/3: 24 results, 381 MB, 7 s",
+        "[test-batches] batch 2/3: 21 results, 234 MB, 5 s",
+        "[test-batches] batch 3/3: 9 results, 384 MB, 3 s"
+      ],
+      "variant": "rerun"
+    }
+  },
+  "summaryByWorkers": {
+    "1": {
+      "passingWallMs": [
+        15413,
+        15429,
+        15462
+      ],
+      "medianWallMs": 15429,
+      "peakMbMax": 385,
+      "allPass": true,
+      "failingVerdict": "FAIL",
+      "failingExit": 1,
+      "failingFailedIds": [
+        "tests/t01.test.js > controlled-real-failure"
+      ]
+    },
+    "4": {
+      "passingWallMs": [
+        4685,
+        4736,
+        4739
+      ],
+      "medianWallMs": 4736,
+      "peakMbMax": 389,
+      "allPass": true,
+      "failingVerdict": "FAIL",
+      "failingExit": 1,
+      "failingFailedIds": [
+        "tests/t01.test.js > controlled-real-failure"
+      ]
+    },
+    "8": {
+      "passingWallMs": [
+        3331,
+        3341,
+        3343
+      ],
+      "medianWallMs": 3341,
+      "peakMbMax": 388,
+      "allPass": true,
+      "failingVerdict": "FAIL",
+      "failingExit": 1,
+      "failingFailedIds": [
+        "tests/t01.test.js > controlled-real-failure"
+      ]
+    }
+  },
+  "countsObserved": [
+    {
+      "label": "w1-fail",
+      "executed": null,
+      "passed": 52,
+      "failed": 1,
+      "skipped": 1
+    },
+    {
+      "label": "w1-pass-r1",
+      "executed": null,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "label": "w1-pass-r2",
+      "executed": null,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "label": "w1-pass-r3",
+      "executed": null,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "label": "w4-fail",
+      "executed": null,
+      "passed": 52,
+      "failed": 1,
+      "skipped": 1
+    },
+    {
+      "label": "w4-pass-r1",
+      "executed": null,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "label": "w4-pass-r2",
+      "executed": null,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "label": "w4-pass-r3",
+      "executed": null,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "label": "w8-fail",
+      "executed": null,
+      "passed": 52,
+      "failed": 1,
+      "skipped": 1
+    },
+    {
+      "label": "w8-pass-r1",
+      "executed": null,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "label": "w8-pass-r2",
+      "executed": null,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "label": "w8-pass-r3",
+      "executed": null,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 1
+    }
+  ],
+  "findings": [
+    "Failing case failed the aggregate at every worker count: {\"1\":[\"FAIL\",1],\"4\":[\"FAIL\",1],\"8\":[\"FAIL\",1]}",
+    "Passing runs all PASS/exit 0: {\"1\":true,\"4\":true,\"8\":true}; median wall ms {\"1\":15429,\"4\":4736,\"8\":3341}; max reported batch peak MB {\"1\":385,\"4\":389,\"8\":388}",
+    "Interruption (SIGKILL test-batches runner): exit null/signal SIGKILL, verdict null, summary.json present=false, batch dirs on disk=2/3 -> not PASS",
+    "Interruption (SIGKILL vitest process(es) 43955): exit 2/signal null, verdict INCOMPLETE, summary.json present=true, batch dirs on disk=3/3 -> not PASS",
+    "Resume/rerun-only-missing: parseArgs has no resume flag; the runner does not resume. Recovery = full rerun (see interruption.rerun).",
+    "Rerun after interruption: verdict PASS, exit 0."
+  ],
+  "notCovered": [
+    "Measures in-batch test-execution workers of the batch scheduler, not concurrent AI subagents or agent lanes.",
+    "Single host, single fixture (24 small vitest files); results do not generalize to other machines or real suites.",
+    "Peak RSS is the scheduler-reported per-batch peak (peakMb), not whole-machine peak; swap is sampled only before/after each run.",
+    "Only vitest adapter exercised; jest/pytest/node adapters not covered.",
+    "Wall times were taken on a possibly loaded shared host; 3 repeats give no statistical significance."
+  ]
+}
