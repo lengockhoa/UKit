@@ -17,6 +17,7 @@ All notable changes to UKit are documented here.
 - The session controller lease now also fences every plan write and evidence writes (`ukit mission plan …`, `ukit mission verify`, playbook-reply evidence). It stays opt-in: with no lease nothing changes (V5-08).
 
 ### Fixes
+- Codex recovery never records a sub-agent call made before the last goal close, even when a newer goal is active (it would hold a slot in that goal with its old start time).
 - Evidence recorded as `UNKNOWN` or `unavailable` no longer verifies an acceptance criterion; `ukit mission verify` refuses it with the reason (V5-10 A38).
 - Playbook routing: a negated release word ("do not publish") no longer adds the release playbook, and "update X to fix the crash" resolves to bug-fix instead of an ambiguous list (V5-06).
 - Reply-contract checks match a section anchor only at a word start, so "unverified" no longer satisfies "verified" (V5-06).

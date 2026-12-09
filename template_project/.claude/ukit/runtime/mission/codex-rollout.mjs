@@ -147,12 +147,12 @@ export async function reconcileCodex({ projectRoot, sessionKey = 'codex', since 
         // A still-open spawn while the agent is recording dispatches by hand (running non-recovered id) would be counted
         // twice against the subagent cap (hand ids never equal cx-<call_id>); leave it to the hand record. Finished spawns are
         // always recorded: they never hold a slot.
-        // A call made before this session's last goal.close belongs to a goal the owner already closed: recording it now
-        // would activate a goal with the past timestamp, so it is left out.
+        // A call made before this session's last goal.close belongs to a goal the owner already closed: recording it now would
+        // re-activate that goal, or (when a newer goal is active) hold a slot in it with its old start time, so it is left out.
         if (!recorded) {
           const g = goalStatus(projectRoot, missionId, sessionKey);
           const lastClose = Math.max(0, ...readEventsOfKinds(projectRoot, missionId, ['goal.close']).filter((e) => e.sessionKey === sessionKey).map((e) => Number(e.ts) || 0));
-          if (!g && lastClose && (c.ts == null || c.ts <= lastClose)) { res.deferred++; continue; }
+          if (lastClose && (c.ts == null || c.ts <= lastClose)) { res.deferred++; continue; }
           if (!c.end && g?.dispatches?.some((d) => d.status === 'running' && !String(d.toolUseId).startsWith('cx-'))) { res.deferred++; continue; }
         }
         if (!recorded) {

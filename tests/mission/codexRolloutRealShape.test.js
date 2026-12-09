@@ -1,6 +1,6 @@
 // 5.2.25 review: real Codex rollouts end sub-agents through wait_agent / close_agent, not the spawn output.
 // Fixture shape copied from local Codex sessions (spawn -> {agent_id}, wait_agent -> {status:{<id>:{completed}}},
-// close_agent -> {previous_status}). Also: recovery never re-activates a goal that close-check closed. 6 cases.
+// close_agent -> {previous_status}). Also: recovery never re-activates a goal that close-check closed. 7 cases.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -80,5 +80,15 @@ describe('real Codex rollout shape', () => {
     expect(r).toMatchObject({ started: 0, ended: 0 });
     expect(activations()).toBe(before);
     expect(goalStatus(c.projectRoot, c.missionId, 'codex')).toBeNull();
+  });
+  it('a pre-close open call never joins a newer active goal', async () => {
+    const c = await setup('codex');
+    await dispatchStart({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'codex', engine: 'codex', toolUseId: 'old-goal', description: 'x' });
+    await closeGoal({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'codex', reason: 'close-check' });
+    await dispatchStart({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'codex', engine: 'codex', toolUseId: 'cx-new', description: 'new goal' });
+    put(c.projectRoot); // every rollout call is dated before the close (2026-12-09)
+    const r = await reconcileCodex({ projectRoot: c.projectRoot, env });
+    expect(r).toMatchObject({ started: 0, deferred: 4 });
+    expect(disp(c).map((d) => d.toolUseId)).toEqual(['cx-new']);
   });
 });
