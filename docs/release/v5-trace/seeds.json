@@ -123967,6 +123967,101 @@
    "refs": [
     "test:tests/mission/v5ContinuityClosure.test.js#431: replayed launch and end keep the evidence, credit it once"
    ]
+  },
+  {
+   "row": "V5-12",
+   "from": 1,
+   "to": 1,
+   "status": "partial",
+   "refs": [
+    "commit:6e848da2",
+    "commit:3351a0e8",
+    "doc:docs/release/v5-speed.md",
+    "file:scripts/bench/e2e-completion.mjs",
+    "commit:54c52781",
+    "commit:3ed750f5",
+    "test:tests/bench/parallelAgentsReport.test.js#classifies lock-timeout and reports lock wait",
+    "test:tests/mission/store.test.js#duplicate events are idempotent and seq is monotonic",
+    "doc:docs/release/evidence/parallel-agents-n8-2026-12-10.json",
+    "test:tests/bench/parallelAgentsN8Evidence.test.js#keeps failures and the n=8 deadline visible instead of claiming a green run"
+   ],
+   "gap": "n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive; 2026-12-10 n=1/4/8 rerun stored (docs/release/evidence/parallel-agents-n8-2026-12-10.json): slowdown n=4 1.90x, n=8 hit the 30-min level deadline (8/8 timeout, load ~39 on 10 CPUs) - 8 concurrent full suites do not fit this host; recommended 4"
+  },
+  {
+   "row": "V5-12",
+   "from": 2,
+   "to": 2,
+   "status": "partial",
+   "refs": [
+    "commit:6e848da2",
+    "commit:3351a0e8",
+    "doc:docs/release/v5-speed.md",
+    "file:scripts/bench/e2e-completion.mjs",
+    "commit:54c52781",
+    "commit:3ed750f5",
+    "test:tests/bench/parallelAgentsReport.test.js#classifies lock-timeout and reports lock wait",
+    "test:tests/mission/store.test.js#duplicate events are idempotent and seq is monotonic",
+    "doc:docs/release/evidence/parallel-agents-n8-2026-12-10.json",
+    "test:tests/bench/parallelAgentsN8Evidence.test.js#keeps failures and the n=8 deadline visible instead of claiming a green run"
+   ],
+   "gap": "n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive; 2026-12-10 n=1/4/8 rerun stored (docs/release/evidence/parallel-agents-n8-2026-12-10.json): slowdown n=4 1.90x, n=8 hit the 30-min level deadline (8/8 timeout, load ~39 on 10 CPUs) - 8 concurrent full suites do not fit this host; recommended 4"
+  },
+  {
+   "row": "V5-12",
+   "from": 3,
+   "to": 3,
+   "status": "partial",
+   "refs": [
+    "commit:6e848da2",
+    "commit:3351a0e8",
+    "doc:docs/release/v5-speed.md",
+    "file:scripts/bench/e2e-completion.mjs",
+    "commit:54c52781",
+    "commit:3ed750f5",
+    "test:tests/bench/parallelAgentsReport.test.js#classifies lock-timeout and reports lock wait",
+    "test:tests/mission/store.test.js#duplicate events are idempotent and seq is monotonic",
+    "doc:docs/release/evidence/parallel-agents-n8-2026-12-10.json",
+    "test:tests/bench/parallelAgentsN8Evidence.test.js#keeps failures and the n=8 deadline visible instead of claiming a green run"
+   ],
+   "gap": "n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive; 2026-12-10 n=1/4/8 rerun stored (docs/release/evidence/parallel-agents-n8-2026-12-10.json): slowdown n=4 1.90x, n=8 hit the 30-min level deadline (8/8 timeout, load ~39 on 10 CPUs) - 8 concurrent full suites do not fit this host; recommended 4"
+  },
+  {
+   "row": "V5-12",
+   "from": 4,
+   "to": 4,
+   "status": "partial",
+   "refs": [
+    "commit:6e848da2",
+    "commit:3351a0e8",
+    "doc:docs/release/v5-speed.md",
+    "file:scripts/bench/e2e-completion.mjs",
+    "commit:54c52781",
+    "commit:3ed750f5",
+    "test:tests/bench/parallelAgentsReport.test.js#classifies lock-timeout and reports lock wait",
+    "test:tests/mission/store.test.js#duplicate events are idempotent and seq is monotonic",
+    "doc:docs/release/evidence/parallel-agents-n8-2026-12-10.json",
+    "test:tests/bench/parallelAgentsN8Evidence.test.js#keeps failures and the n=8 deadline visible instead of claiming a green run"
+   ],
+   "gap": "n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive; 2026-12-10 n=1/4/8 rerun stored (docs/release/evidence/parallel-agents-n8-2026-12-10.json): slowdown n=4 1.90x, n=8 hit the 30-min level deadline (8/8 timeout, load ~39 on 10 CPUs) - 8 concurrent full suites do not fit this host; recommended 4"
+  },
+  {
+   "row": "V5-12",
+   "from": 5,
+   "to": 5,
+   "status": "partial",
+   "refs": [
+    "commit:6e848da2",
+    "commit:3351a0e8",
+    "doc:docs/release/v5-speed.md",
+    "file:scripts/bench/e2e-completion.mjs",
+    "commit:54c52781",
+    "commit:3ed750f5",
+    "test:tests/bench/parallelAgentsReport.test.js#classifies lock-timeout and reports lock wait",
+    "test:tests/mission/store.test.js#duplicate events are idempotent and seq is monotonic",
+    "doc:docs/release/evidence/parallel-agents-n8-2026-12-10.json",
+    "test:tests/bench/parallelAgentsN8Evidence.test.js#keeps failures and the n=8 deadline visible instead of claiming a green run"
+   ],
+   "gap": "n=4 re-measured 2.66x (4.0.1 2.19x, still worse); n=8 failure isolated: a timing-sensitive test (tests/mission/store.test.js concurrent append hit the 600 ms mission-lock deadline; fail-open spool by design) was deflaked and the bench now records a per-agent failure class; no clean n=8 re-run is recorded in this ledger; single darwin-arm64 host; 9-hook chain result inconclusive; 2026-12-10 n=1/4/8 rerun stored (docs/release/evidence/parallel-agents-n8-2026-12-10.json): slowdown n=4 1.90x, n=8 hit the 30-min level deadline (8/8 timeout, load ~39 on 10 CPUs) - 8 concurrent full suites do not fit this host; recommended 4"
   }
  ]
 }
