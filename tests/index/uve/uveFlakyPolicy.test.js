@@ -32,6 +32,21 @@ describe('flaky policy: parse and aggregate', () => {
     const r = parseJestLikeReport('/r', ['t/a.test.js'], report([asrt('x', 'failed', ['boom'])]));
     expect(r.results[0].flaky).toBeUndefined();
     expect(r.results[0].outcome).toBe('failed');
+    const batch = { index: 1, files: ['t/a.test.js'], complete: true, exitCode: 1, results: r.results, fileErrors: [], silentFiles: [] };
+    const s = aggregate({ inventory: { files: ['t/a.test.js'] }, batches: [{ index: 1, files: ['t/a.test.js'], cases: 1 }], batchResults: [batch], framework: 'vitest', runId: 'r' });
+    expect(s.verdict).toBe('FAIL');
+    expect(s.exitCode).not.toBe(0);
+    expect(s.flaky).toEqual([]);
+  });
+  it('jest retry (failureMessages cleared, invocations > 1 or retryReasons) is flagged flaky; a single invocation is clean', () => {
+    const r = parseJestLikeReport('/r', ['t/a.test.js'], report([
+      { ...asrt('j', 'passed'), invocations: 2 },
+      { ...asrt('k', 'passed'), invocations: 1, retryReasons: ['boom'] },
+      { ...asrt('c', 'passed'), invocations: 1 },
+    ]));
+    expect(r.results[0]).toMatchObject({ outcome: 'passed', flaky: { attempts: 2, initial: 'failed' } });
+    expect(r.results[1]).toMatchObject({ flaky: { attempts: 2 } });
+    expect(r.results[2].flaky).toBeUndefined();
   });
   it('evidenceOk rejects a flaky file that fileOk alone would accept', () => {
     const ok = { count: 1, passed: 1, failed: 0, collectionError: false, batchComplete: true, batchExit: 0 };

@@ -320,9 +320,12 @@ export function parseJestLikeReport(root, files, json) {
     const asserts = suite.assertionResults ?? [];
     for (const a of asserts) {
       const id = `${file} > ${[...(a.ancestorTitles ?? []), a.title].join(' > ')}`;
-      // A passed test with recorded failure messages passed only on a retry (vitest `retry`): the initial failed
-      // attempt(s) are kept apart from the final outcome, never merged into a clean pass (requirements 351-353).
-      const failedAttempts = a.status === 'passed' && Array.isArray(a.failureMessages) ? a.failureMessages.length : 0;
+      // A passed test that needed a retry: vitest keeps the earlier failures in failureMessages; jest-circus clears them
+      // and reports invocations > 1 (plus retryReasons with logErrorsBeforeRetry). The failed attempt(s) are kept apart
+      // from the final outcome, never merged into a clean pass (requirements 351-353).
+      const failedAttempts = a.status === 'passed'
+        ? Math.max(Array.isArray(a.failureMessages) ? a.failureMessages.length : 0, Number.isInteger(a.invocations) ? a.invocations - 1 : 0, Array.isArray(a.retryReasons) ? a.retryReasons.length : 0)
+        : 0;
       results.push({ id, file, outcome: map[a.status] ?? 'error', ...(failedAttempts > 0 ? { flaky: { attempts: failedAttempts + 1, initial: 'failed' } } : {}) });
     }
     if (suite.status === 'failed' && suite.message && !asserts.some((a) => a.status === 'failed')) {
