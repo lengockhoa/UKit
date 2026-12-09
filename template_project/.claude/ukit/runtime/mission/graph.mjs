@@ -43,6 +43,10 @@ const SETTABLE = new Set(['pending', 'ready', 'in_progress', 'blocked', 'done_un
 const READY_FROM = new Set(['pending', 'ready', 'invalidated']);
 const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit', 'review']);
 const BIND_LRU = 2000;
+// Effective prompt revision of a task (absent = 1, the original). Content identity (id/title/reqIds) never changes.
+export const taskRevision = (t) => (Number.isInteger(t?.revision) && t.revision > 0 ? t.revision : 1);
+const STEER_TYPES = new Set(['refines', 'defect', 'supersedes']);
+const steerKeyOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\s+/g, ' ').trim().toLowerCase()).digest('hex').slice(0, 16);
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
 // R8-6: questions and pure prohibitions are restrictions (checkpoint `restrictions`), never work to verify.
 // Constraints and prohibitions that carry a positive order stay work (isRestrictionReq).
@@ -117,6 +121,8 @@ export function createGraph(snap) {
       case 'req.update': if (s.reqs[d.id]) Object.assign(s.reqs[d.id], d.patch); break;
       case 'task.add': if (!s.tasks[d.task.id]) { s.tasks[d.task.id] = d.task; bump('T', d.task.id); indexTask(d.task); } break;
       case 'task.update': if (s.tasks[d.id]) Object.assign(s.tasks[d.id], d.patch); break;
+      // Steering revision: idempotent by steer key (replays and repeated identical steering never bump twice).
+      case 'task.revise': { const t = s.tasks[d.id]; if (!t || (t.steerKeys || []).includes(d.key)) return; t.steerKeys = [...(t.steerKeys || []), d.key].slice(-20); t.revision = taskRevision(t) + 1; t.revisedBy = d.promptId; } break;
       case 'ac.add': if (!s.acs[d.ac.id]) {
         s.acs[d.ac.id] = d.ac; bump('AC', d.ac.id);
         const t = s.tasks[d.ac.taskId];
@@ -140,7 +146,7 @@ export function createGraph(snap) {
   // same snapshot (or one that loaded between another's append and its snapshot write) would mint equal keys and
   // the store would drop the second writer's events as duplicates. Retries of the same drained event keep its key.
   const nonce = crypto.randomBytes(6).toString('hex');
-  const emit = (kind, data) => { reduce(kind, data); pending.push({ kind, data, dedupeKey: `${(s.counters.ev += 1)}:${nonce}:${kind}` }); };
+  const emit = (kind, data, fixedKey) => { reduce(kind, data); pending.push({ kind, data, dedupeKey: fixedKey || `${(s.counters.ev += 1)}:${nonce}:${kind}` }); };
 
   const g = {
     state: s,
@@ -181,7 +187,7 @@ export function createGraph(snap) {
         return s.reqs[id];
       } catch { return null; }
     },
-    addTask({ reqIds = [], title, workstream, paths, parent, outcome, ts } = {}) {
+    addTask({ reqIds = [], title, workstream, paths, parent, outcome, ts, steerKey } = {}) {
       try {
         if (!title) return null;
         const id = `T-${s.counters.T + 1}`;
@@ -189,6 +195,7 @@ export function createGraph(snap) {
         if (paths?.length) task.paths = [...new Set(paths)];
         if (parent) task.parent = parent;
         if (outcome) task.outcome = outcome;
+        if (steerKey) task.steerKeys = [steerKey];
         emit('task.add', { task });
         return s.tasks[id];
       } catch { return null; }
@@ -330,6 +337,13 @@ export function createGraph(snap) {
         const type = relation.type;
         let ws;
         if (target && ['extends', 'refines', 'defect', 'supersedes', 'priority'].includes(type)) ws = target.ws;
+        // Steering that changes existing tasks' requirements: the exact same text again for the same task is a no-op.
+        const steerKey = targets.length ? steerKeyOf(prompt.text) : null;
+        const targetTasks = steerKey ? targets.flatMap((tid) => g.tasksForReq(tid)) : [];
+        const steered = STEER_TYPES.has(type) ? targetTasks.filter((t) => t.status !== 'cancelled') : [];
+        if (steerKey && targetTasks.some((t) => (t.steerKeys || []).includes(steerKey))) {
+          return { relation, reqIds: [], taskIds: [], acIds: [], workstream: target?.ws, deduped: true };
+        }
         if (!ws) ws = g.addWorkstream((extracted.requirements[0]?.text || prompt.text).slice(0, 60));
         const reqIds = []; const taskIds = []; const acIds = [];
         const cands = extracted.requirements.length ? extracted.requirements : [{ text: prompt.text, kind: 'feature', priority: 'normal', files: [] }];
@@ -346,7 +360,7 @@ export function createGraph(snap) {
           reqIds.push(req.id);
           if (c.suggestions?.length && kind !== 'suggestion') emit('req.update', { id: req.id, patch: { suggestions: c.suggestions } });
           if (isRestriction(kind, c.text)) { reduce('req.update', { id: req.id, patch: { status: 'active' } }); continue; }
-          const task = g.addTask({ reqIds: [req.id], title: c.text, workstream: ws, paths: c.files });
+          const task = g.addTask({ reqIds: [req.id], title: c.text, workstream: ws, paths: c.files, steerKey });
           const ac = task && g.addAc({ taskId: task.id, reqId: req.id });
           if (task) taskIds.push(task.id);
           if (ac) acIds.push(ac.id);
@@ -387,6 +401,7 @@ export function createGraph(snap) {
             for (const tid of targets) for (const old of g.tasksForReq(tid)) g.addEdge({ from: task.id, to: old.id, type: 'MODIFIES', promptId: pid });
           }
         }
+        for (const t of steered) emit('task.revise', { id: t.id, key: steerKey, promptId: pid }, `task.revise:${t.id}:${steerKey}`);
         return { relation, reqIds, taskIds, acIds, workstream: ws };
       } catch { return null; }
     },

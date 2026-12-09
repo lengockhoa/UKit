@@ -16,11 +16,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { listPrompts, readPromptText, recordPrompt } from './journal.mjs';
-import { loadGraph, mutateGraph } from './graph.mjs';
+import { loadGraph, mutateGraph, taskRevision } from './graph.mjs';
 import { appendEvent, readEvents, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
-import { buildWorkingMemory } from './working.mjs';
+import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
 import { renderRestore } from './restore.mjs';
@@ -389,8 +389,14 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       const model = p.model || input.model || '';
       const akey = assignmentKey(text);
       const failures = (goalStatus(projectRoot, missionId, sessionKey)?.dispatches || []).filter((d) => d.status === 'failed' && d.key === akey).length;
+      let bound = {};
+      try {
+        const gr = await loadGraph({ projectRoot, missionId });
+        const t = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id] || activeTaskOf(gr);
+        if (t) bound = { taskId: t.id, taskRevision: taskRevision(t) };
+      } catch { /* dispatch is recorded without a task binding */ }
       const l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures));
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, ...bound });
       started.push(ids[i]);
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });

@@ -157,7 +157,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
@@ -184,7 +184,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const known = view.dispatches;
       const replay = known.some((x) => x.toolUseId === tid);
       const running = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS).length;
-      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}) };
+      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}) };
       batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
       const endEv = (why) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why } });
@@ -283,6 +283,16 @@ export async function resumeGoal({ projectRoot, missionId, sessionKey } = {}) {
     const r = await appendEvent(projectRoot, missionId, { kind: 'goal.resume', dedupeKey: `goal.resume:${g.goalId}:${g.stopped.ts}`, sessionKey, data: { goalId: g.goalId } });
     return { ok: Boolean(r.ok), resumed: true };
   } catch { return { ok: false, resumed: false }; }
+}
+
+// Running dispatches launched under an older revision of their task than the task's current one (worker saw stale requirements).
+export function staleDispatches(graph, dispatches = []) {
+  try {
+    const tasks = (graph?.state || graph)?.tasks || {};
+    return (dispatches || []).filter((d) => d.status === 'running' && d.taskId && Number.isInteger(d.taskRevision)
+      && tasks[d.taskId] && d.taskRevision < (Number.isInteger(tasks[d.taskId].revision) && tasks[d.taskId].revision > 0 ? tasks[d.taskId].revision : 1))
+      .map((d) => ({ toolUseId: d.toolUseId, taskId: d.taskId, launchedRevision: d.taskRevision, currentRevision: tasks[d.taskId].revision }));
+  } catch { return []; }
 }
 
 export function renderGoal(g) {
