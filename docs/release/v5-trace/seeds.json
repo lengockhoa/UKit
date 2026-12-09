@@ -752,10 +752,227 @@
   {
    "row": "UVE",
    "from": 461,
+   "to": 461,
+   "status": "done",
+   "refs": [
+    "test:tests/release/nativeImpactActivation.test.js#fresh install reports native-impact",
+    "doc:docs/release/uve-evidence/fresh-install-native-2026-12-09.json",
+    "doc:docs/release/uve-evidence/linux-npm-consumer-2026-12-08.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 462,
+   "to": 462,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveNativeReal.test.js#cold state is uncertain (conservative)",
+    "test:tests/index/uve/postEditSelectionParity.test.js#no index: degrades with a reason, no throw",
+    "doc:docs/release/uve-evidence/fresh-install-native-2026-12-09.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 463,
+   "to": 463,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-scale.md",
+    "doc:docs/release/uve-evidence/scale-2026-12-07.json"
+   ],
+   "gap": "bench only (10k cases = 500 files, single run); no test asserts index correctness at 10k"
+  },
+  {
+   "row": "UVE",
+   "from": 464,
+   "to": 464,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-scale.md",
+    "test:tests/index/uve/uvePlanInvariant.test.js#sum of statuses equals the universe"
+   ],
+   "gap": "invariant tested on small fixtures; at 50k only incremental scan time is measured, identity preservation not asserted"
+  },
+  {
+   "row": "UVE",
+   "from": 465,
+   "to": 465,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/uve-scale.md",
+    "doc:docs/release/uve-evidence/scale-shared-core-2026-12-08.json"
+   ],
+   "gap": "100k selection measured (0.6-5.3 ms); index memory growth not isolated, no threshold, no test"
+  },
+  {
+   "row": "UVE",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uvePlanInvariant.test.js#transitive consumer is required, unrelated is unaffected",
+    "test:tests/index/uve/uvePlanInvariant.test.js#a changed leaf test only affects itself"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 467,
+   "to": 467,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uveSemantic.test.js#keeps mandatory security tests regardless of model output",
+    "test:tests/index/uve/uveTriggers.test.js#a shared helper imported by tests (non-trigger path)"
+   ],
+   "gap": "no test changes a shared auth module and asserts security/integration tests are added; generic closure + semantic mandatory flag only"
+  },
+  {
+   "row": "UVE",
+   "from": 468,
+   "to": 468,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveCachedSafety.test.js#a test that reads a changed file as text is required, never cached"
+   ],
+   "gap": "no schema/migration trigger; invalidation only via imports, fixtures or text reads"
+  },
+  {
+   "row": "UVE",
+   "from": 469,
+   "to": 469,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveTriggers.test.js#changed %s",
+    "test:tests/native/impactParity.native.test.js#config change forces full"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 470,
+   "to": 470,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveSemanticLane.test.js#unavailable / throw / timeout-like: deterministic plan unchanged",
+    "test:tests/index/uveSemantic.test.js#no decide fn -> unavailable"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 471,
+   "to": 471,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uveSemantic.test.js#adds valid ids, rejects fabricated ids and fabricated symbols",
+    "test:tests/index/uve/uvePlanInvariant.test.js#ranker can only add"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uveSemantic.test.js#ignores remove/skip output and logs it",
+    "test:tests/index/uveSemantic.test.js#mandatory tests are never counted provenUnaffected",
+    "test:tests/index/uve/uvePlanInvariant.test.js#ranker can only add; removals are ignored and recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveEvidence.test.js#rejects unparseable and treats absent as absent",
+    "test:tests/native/impactParity.native.test.js#corrupt pointer, tampered segment, version change => cold, never error",
+    "test:tests/index/uve/uveTrust.test.js#a hand-written pass record with no integrity is rejected"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/native/impactRecovery.test.js#deleting the whole disposable cache rebuilds from",
+    "test:tests/native/impactRecovery.test.js#recovered state never contains pass/fail records"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 475,
+   "to": 475,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uveWorkerProtocol.test.js#response for another candidate is rejected",
+    "test:tests/index/uve/uveMidRunInvalidation.test.js#file edited between plan and record"
+   ],
+   "gap": "receipt binding + mid-run invalidation only; no two-session mutation test"
+  },
+  {
+   "row": "UVE",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveResources.test.js#concurrent holders share the budget; total stays bounded",
+    "test:tests/index/uveSlots.test.js#second acquirer waits with cap 1 then succeeds after release",
+    "test:tests/release/releaseDag.test.js#never runs more than cap phases at once"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#refuses candidate drift between the verified run and the current bytes",
+    "test:tests/release/publishGuard.test.js#refuses a candidate that changed during any phase"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 478,
+   "to": 478,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveReceiptGate.test.js#forced-all explanation names the reason",
+    "test:tests/release/releaseDag.test.js#first failure stops new phases, prints the failing log tail"
+   ],
+   "gap": "reason/failure lines tested; progress conciseness for non-experts not tested"
+  },
+  {
+   "row": "UVE",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/uveReceiptGate.test.js#summary lines and per-file reasons",
+    "test:tests/index/uveRank.test.js#explains each file"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 480,
    "to": 480,
-   "status": "open",
-   "refs": [],
-   "gap": "461 (fresh npm install activates native) and 465 (100k-test index memory) not verified as acceptance"
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/uveCliRun.test.js#default full",
+    "test:tests/index/uve/postEditSelectionOptIn.test.js#hook mode (default) does not run selection",
+    "test:tests/index/uve/uveVerificationPlanContract.test.js#keeps the output contract"
+   ],
+   "gap": "plan/post-edit/verification-plan paths only; \"all workflows\" rests on full suite + release:verify, no single acceptance test"
   },
   {
    "row": "UVE",
