@@ -89,7 +89,9 @@
     "r74": "commit:a9e57657",
     "r75": "doc:docs/release/evidence/v5-03-accept-ab-2026-12-09.json",
     "r76": "doc:scripts/bench/v5-03-accept-ab.mjs",
-    "r77": "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#default config: a cache miss never asks the gateway inside the hook"
+    "r77": "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#default config: a cache miss never asks the gateway inside the hook",
+    "r78": "test:tests/e2e/journeys/v5AcceptanceA11.test.js#each of three assignments records its own lane, tier and effort",
+    "r79": "test:tests/e2e/journeys/v5AcceptanceA11.test.js#justified escalation: the looping assignment gets the escalated lane with the fix-loop reason; unrelated dispatches keep theirs"
   },
   "requirements": [
     {"id":"001","textSha":"2b83902bc22f03c6","status":"partial","evidence":["r1","r2"],"gap":"slow gateway answer lands one prompt late; 23 keys advisory-only"},
@@ -584,7 +586,7 @@
     {"id":"490","textSha":"36ae0135ca1301d4","status":"done","evidence":["r36","r17"],"gap":""},
     {"id":"491","textSha":"adabd3ed400ee3cb","status":"done","evidence":["r56","r57","r58"],"gap":""},
     {"id":"492","textSha":"5a992da5d780faa5","status":"done","evidence":["r59","r60","r61","r62"],"gap":""},
-    {"id":"493","textSha":"e0a8dbc2be573412","status":"partial","evidence":["r5","r63","r64","r17"],"gap":"A06/A07 tested (installed hook, stub), A25 scope tested; A08 has no journey-level test; A11/A13 one-journey evidence not found"},
+    {"id":"493","textSha":"e0a8dbc2be573412","status":"partial","evidence":["r5","r63","r64","r17","r78","r79"],"gap":"A06/A07 tested (installed hook, stub), A25 scope tested, A11 one-journey route test on an installed project (lane/tier/effort per assignment, risk floor, modelTiers, fix-loop escalation with lease); A08 has no journey-level test; A13 one-journey evidence not found; A11 escalation lease is seeded through the installed escalation code, not produced by a live fix loop"},
     {"id":"494","textSha":"828408f08719a70a","status":"done","evidence":["r65","r68"],"gap":""},
     {"id":"495","textSha":"e02d022ef9cad8ac","status":"partial","evidence":["r65","r68","r66"],"gap":"real data shows 0 action-changing model decisions (route stage is shadow); no measured reduction to report"},
     {"id":"496","textSha":"307a93753a670421","status":"done","evidence":["r65","r68"],"gap":""},

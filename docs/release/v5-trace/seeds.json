@@ -10781,6 +10781,17 @@
     "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#default config: a cache miss never asks the gateway inside the hook"
    ],
    "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 493,
+   "to": 493,
+   "status": "partial",
+   "refs": [
+    "test:tests/e2e/journeys/v5AcceptanceA11.test.js#each of three assignments records its own lane, tier and effort",
+    "test:tests/e2e/journeys/v5AcceptanceA11.test.js#justified escalation: the looping assignment gets the escalated lane with the fix-loop reason; unrelated dispatches keep theirs"
+   ],
+   "gap": "A06/A07 tested (installed hook, stub), A25 scope tested, A11 one-journey route test on an installed project (lane/tier/effort per assignment, risk floor, modelTiers, fix-loop escalation with lease); A08 has no journey-level test; A13 one-journey evidence not found; A11 escalation lease is seeded through the installed escalation code, not produced by a live fix loop"
   }
  ]
 }

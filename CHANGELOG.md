@@ -14,6 +14,7 @@ All notable changes to UKit are documented here.
 ### V5 trace
 - V5-03 #460 done: the delivery-time choice above, measured on the same workload with policy checked per row.
 - V5-04 335, 336 and 420 done, 340 partial: `tests/e2e/journeys/v5AcceptanceA10.test.js` (7) runs A10 on an installed project through `bin/ukit`, the installed hooks, task claims, `test-batches`, `land-worktree` with real git worktrees and `mission verify`/`close-check`. 340 stays partial: the workers are scripted, the heavy-job memory budget is checked at planner level only, and there has been no live 8-agent host run.
+- A11 (task-specific route) runs on an installed project: `tests/e2e/journeys/v5AcceptanceA11.test.js` (7) puts a narrow investigation, an implementation and a high-risk schema migration under one main task. Each dispatch records its own lane, tier and effort (`find-cause`/code, `local-fix`/code, `shared-edit`/smart/high with the risk codes as the reason). A cheaper subagent model cannot lower the migration's tier (it is recorded as `requestedTier`), `modelTiers` aliases decide `requestedTier`, and the fix-loop escalation applies only to the looping assignment with an active lease. Not proven: the dispatch record names no concrete model per lane, there is no provider-unavailable fallback, and the escalation lease is seeded through the installed escalation code rather than produced by a live fix loop.
 
 ## 5.2.20 - 2026-12-09
 
