@@ -1,0 +1,28 @@
+{
+ "schema": 1,
+ "kind": "ukit-release-identity",
+ "version": "5.2.18",
+ "sourceCommit": "cbe70d9a",
+ "tag": "v5.2.18",
+ "candidateFingerprint": "f14c026361996d8b2bcffee06e7d12fe24a8f4b224371b4f8fa9aeaa4e4cda70",
+ "review": { "verdict": "APPROVED", "reviewer": "claude-opus (different from executor)", "reviewedAt": "2026-12-09T08:55:40Z", "requiredFindings": 0, "candidate": "f14c026361996d8b2bcffee06e7d12fe24a8f4b224371b4f8fa9aeaa4e4cda70" },
+ "releaseVerify": {
+  "result": "passed", "wallSeconds": 538.4, "phases": 15, "concurrency": 2, "candidate": "f14c026361996d8b2bcffee06e7d12fe24a8f4b224371b4f8fa9aeaa4e4cda70",
+  "candidateBeforeEqualsAfterEveryPhase": true,
+  "coreSuite": { "filesPassed": 1171, "testsPassed": 17908 },
+  "handoffIsolated": { "tests": 339, "pass": 339, "fail": 0 },
+  "note": "release verification runs the full suite; UVE selection is not used by the release gate",
+  "priorFailedRuns": "6 earlier runs on intermediate candidates failed on timing-sensitive tests; root causes fixed in eefecc7d (episode CLI probe 2s->5s, product), f2161707, cbe70d9a (tests); solReview exit-2 flake unreproduced (assertion now prints the block reason)"
+ },
+ "package": {
+  "registry": { "version": "5.2.18", "distTags": { "latest": "5.2.18", "next": "4.0.0" }, "shasum": "e91a268bc33130a88bc30c4ae6261fef91fd2e9a", "integrity": "sha512-S5CJj/X1Ig1sLGBa8SU1IjZK3ZYkl0bLwaTDo3Boyzu3mAoe2mFsWod5nKpAT0Nqx5gQLUvd4akliwbRZbkj5g==", "fileCount": 909, "unpackedSize": 17958924 }
+ },
+ "githubRelease": { "tag": "v5.2.18", "latest": true, "publishedAt": "2026-12-09T09:04:22Z" },
+ "postPublish": "node scripts/release/verify-release.mjs --post-publish: All release checks passed (package.json = npm registry = 5.2.18)",
+ "consumer": { "path": "fresh git repo, npx @ngockhoale/ukit@5.1.4 install --tools=all, then @5.2.18 update, then doctor", "install": 0, "update": 0, "doctor": 0 },
+ "limits": [
+  "single macOS darwin-arm64 host for release:verify and consumer test",
+  "UVE selection gate is closed; UVE remains early feedback only",
+  "10-minute verification target not met (benchmark p50 14.3 min, p95 18.2 min)"
+ ]
+}
