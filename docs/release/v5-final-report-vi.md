@@ -1,13 +1,12 @@
 # UKit v5 — báo cáo cuối V5-03 (Auto Decision theo vòng đời task)
 
-Ngày đo: 2026-12-09. Ứng viên của báo cáo này: **5.2.19** (bản nền đã ship: 5.2.18, npm `latest` = 5.2.18, integrity
-`sha512-S5CJj/X1Ig1sLGBa8SU1IjZK3ZYkl0bLwaTDo3Boyzu3mAoe2mFsWod5nKpAT0Nqx5gQLUvd4akliwbRZbkj5g==`,
-GH Release Latest v5.2.18 @cbe70d9a). Số liệu bên dưới lấy từ dữ liệu chạy thật của repo này. Chỗ nào không quan sát được thì ghi
+Ngày đo: 2026-12-09. Ứng viên của báo cáo này: **5.2.20** (bản nền đã ship: 5.2.19, GH Release Latest v5.2.19 @1d7c581e;
+npm `latest` = 5.2.19). Số liệu bên dưới lấy từ dữ liệu chạy thật của repo này. Chỗ nào không quan sát được thì ghi
 `UNKNOWN`, không coi là 0.
 
 Nguồn dữ liệu:
 
-- `docs/release/evidence/v5-03-live-decision-trace-2026-12-09.json`, sinh bởi `scripts/bench/v5-03-live-decision-trace.mjs`.
+- `docs/release/evidence/v5-03-live-decision-trace-2026-12-09.json` và `…-hook-2026-12-09.json` (bản 5.2.20 đi qua hook), sinh bởi `scripts/bench/v5-03-live-decision-trace.mjs`.
 - `docs/release/evidence/v5-03-lifecycle-metrics-2026-12-09.json`, sinh bởi `scripts/bench/v5-03-lifecycle-metrics.mjs`.
   Script này đọc mission journal thật (8.2 triệu event, 2016 MB), `decisions.tsv` (2222 dòng) và 188 transcript Claude Code.
 
@@ -22,7 +21,7 @@ Nguồn dữ liệu:
   - `dispatchStart` của mission ghi event `dispatch` có `lane=find-cause` và `laneReason`. `dispatchEnd` ghi `completed`.
   - Cả 8 check đọc lại từ đĩa đều PASS.
   - Giới hạn: dispatch được ghi qua đúng API mà hook PreToolUse/SubagentStop gọi, nhưng không có agent host thật được khởi chạy trong lần đo này.
-  - **Chưa xong (500 = partial):** lane `find-cause` được test/bench tự truyền vào `dispatchStart`. Hook dispatch production (`assignmentLane` trong `mission/hooks.mjs`) chưa đọc `routeSummary.escalatedLane`, nên quyết định chưa tự đi tới dispatch thật. Cần nối đường này và có test cho nó.
+  - **5.2.20 (500 = done):** hook dispatch production (`dispatchStep` trong `mission/hooks.mjs`) giờ tự đọc `routeSummary.escalatedLane` từ route state của chính session, khi stage escalation là `canary`/`default`. Lần chạy live thứ hai (`docs/release/evidence/v5-03-live-decision-trace-hook-2026-12-09.json`): `gpt-6-luna` trả `find-cause`, hook PreToolUse ghi dispatch `lane=find-cause`, lý do `lane local-fix->find-cause fix-loop: …`, 8/8 check PASS. Test `tests/mission/v5EscalatedLaneDispatch.test.js` phủ đường này và các trường hợp không được đổi lane (shadow, `blocked`, session khác); bỏ phần nối thì test dương tính fail.
 - **Lane/tier của dispatch thật.** Journal có 242 dispatch, mỗi dispatch mang lane/tier/effort do router chọn
   (ví dụ review 5.0.0: `lane=find-cause tier=code requestedTier=smart`).
 - **Đường shadow/policy:** 1346 dòng `route-shadow`, 765 dòng `review-policy` (deterministic), 111 dòng completion-gate.
@@ -60,10 +59,10 @@ Nguồn dữ liệu:
 
 ## 3. Ứng viên cuối và kết quả kiểm chứng (496, 497)
 
-- Bản nền đã ship: 5.2.18, fingerprint `f14c0263…` (ứng viên 5.2.19 ghi trong CHANGELOG/STATUS khi ship).
+- Bản nền đã ship: 5.2.19, fingerprint `670df896…` (ứng viên 5.2.20 ghi trong CHANGELOG/STATUS khi ship).
 - `yarn release:verify` PASS (538.4 s); review độc lập APPROVED trên cùng fingerprint.
 - Đã ship đủ chuỗi: push → tag → GH Release Latest → npm publish → `verify-release --post-publish` PASS.
-- Consumer test 5.1.4→5.2.18 PASS. npm channel `latest`, integrity như ở đầu báo cáo.
+- Consumer test 5.1.4→5.2.19 PASS. npm channel `latest`.
 
 ## 4. Blocker còn lại, điều kiện tiên quyết và cách resume (498)
 

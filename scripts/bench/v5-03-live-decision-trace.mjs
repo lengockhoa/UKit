@@ -2,7 +2,8 @@
 // V5-03 #500 — trace one real long-task decision end to end:
 //   live unic-decision batch (fix-loop lane deepening) → route escalation
 //   (applyFixLoopEscalation, production code) → decisions.tsv receipt →
-//   mission dispatch recorded with the escalated lane → dispatch end →
+//   route state persisted (compactRouteSummary) → production PreToolUse hook
+//   (mission/hooks.mjs dispatchStep) reads escalatedLane → dispatch end →
 //   verified effect read back from disk.
 // Repo-only (scripts/bench/** is excluded from the npm package). Uses a
 // disposable project root; never touches the owner's .ukit/storage.
@@ -18,7 +19,8 @@ const T = (rel) => path.join(repo, 'template_project/.claude/ukit', rel);
 const { applyFixLoopEscalation } = await import(T('index/fix-loop-escalation.mjs'));
 const { appendDecisionReceipt } = await import(T('runtime/execution-ledger.mjs'));
 const { ensureMission, readEvents } = await import(T('runtime/mission/store.mjs'));
-const { dispatchStart, dispatchEnd } = await import(T('runtime/mission/goal.mjs'));
+const { dispatchStep } = await import(T('runtime/mission/hooks.mjs'));
+const { compactRouteSummary } = await import(T('index/route-task.mjs'));
 
 const outIdx = process.argv.indexOf('--out');
 const outFile = outIdx > 0 ? path.resolve(process.argv[outIdx + 1]) : null;
@@ -63,13 +65,17 @@ const esc = await applyFixLoopEscalation({
 const decideMs = Date.now() - t0;
 await new Promise((r) => setTimeout(r, 50));
 
-const { missionId } = ensureMission({ projectRoot: root, sessionKey: 'v503' });
+const sessionId = 'v503';
+const { missionId } = ensureMission({ projectRoot: root, sessionKey: sessionId });
+// The router persists the escalation on this session's route state; the dispatch hook reads it from there.
+const stateFile = path.join(root, '.claude/ukit/skill-router-state.json');
+fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+fs.writeFileSync(stateFile, JSON.stringify({ sessionId, routeSummary: compactRouteSummary(esc.routeSummary) }));
 const toolUseId = 'toolu_v503_trace';
-const start = await dispatchStart({
-  projectRoot: root, missionId, sessionKey: 'v503', engine: 'claude', toolUseId, description: 'fix-loop escalation: root cause',
-  subagentType: 'bug-debugger', model: 'unic-code', lane: esc.routeSummary.escalatedLane, reason: esc.routeSummary.escalateReason, cap: 8,
-});
-const end = await dispatchEnd({ projectRoot: root, missionId, toolUseId, status: 'completed', sessionKey: 'v503' });
+const hookPayload = (event) => ({ hook_event_name: event, session_id: sessionId, tool_name: 'Agent', tool_use_id: toolUseId,
+  tool_input: { description: 'footer', prompt: 'Update the copyright year in the footer to 2026.', subagent_type: 'bug-debugger', model: 'unic-code' } });
+const start = await dispatchStep({ projectRoot: root, config, payload: hookPayload('PreToolUse') });
+const end = await dispatchStep({ projectRoot: root, config, payload: { ...hookPayload('PostToolUse'), tool_response: { status: 'completed', content: 'done' } } });
 
 // Verified effect — read everything back from disk, not from return values.
 const tsvCandidates = [];
@@ -87,7 +93,7 @@ const checks = {
   depthRunnableOrDeeper: ['runnable', 'review-round', 'escalate'].includes(esc.routeSummary.escalatedVerificationDepth),
   receiptOnDisk: tsvRows.length >= 1,
   dispatchCarriesLane: dispatchEv?.data?.lane === esc.routeSummary.escalatedLane,
-  dispatchCarriesReason: typeof dispatchEv?.data?.laneReason === 'string' && dispatchEv.data.laneReason.startsWith('fix-loop:'),
+  dispatchCarriesReason: typeof dispatchEv?.data?.laneReason === 'string' && /^lane local-fix->find-cause fix-loop:/.test(dispatchEv.data.laneReason),
   dispatchEnded: endEv?.data?.status === 'completed',
 };
 const modelAnswered = /laneDeepening=find-cause verificationDepth/.test(esc.routeSummary.escalateReason) && !/fallback|deterministic\)/.test(esc.routeSummary.escalateReason);
@@ -105,10 +111,10 @@ const report = {
     decideWallMs: decideMs,
   },
   receipts: tsvRows.map((l) => l.split('\t').slice(1).join('\t')),
-  dispatch: { start: { ok: start.ok, activated: start.activated, overCap: Boolean(start.overCap) }, end: { ok: end?.ok ?? null }, events },
+  dispatch: { path: 'mission/hooks.mjs dispatchStep (PreToolUse/PostToolUse)', start: { ok: start?.ok ?? null, activated: start?.activated ?? null, overCap: Boolean(start?.overCap) }, end: { ok: end?.ok ?? null }, events },
   checks,
   pass: Object.values(checks).every(Boolean),
-  note: 'Disposable root; dispatch is recorded through the production mission API (goal.mjs dispatchStart/dispatchEnd) the PreToolUse/SubagentStop hooks call, not a host-launched agent.',
+  note: 'Disposable root; the dispatch goes through the production PreToolUse/PostToolUse hook step (mission/hooks.mjs dispatchStep), which reads the escalated lane from the persisted route state; the payload is a synthetic host event, not a host-launched agent.',
 };
 fs.rmSync(root, { recursive: true, force: true });
 const json = JSON.stringify(report, null, 2);

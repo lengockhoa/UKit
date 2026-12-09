@@ -82,7 +82,10 @@
     "r67": "test:tests/mission/graphTailRead.test.js#folds events appended after the snapshot (tail path) and matches a full replay",
     "r68": "doc:docs/release/v5-final-report-vi.md",
     "r69": "doc:docs/release/evidence/v5-03-live-decision-trace-2026-12-09.json",
-    "r70": "test:tests/mission/v5DecisionToDispatch.test.js#a model lane-deepening answer escalates the route"
+    "r70": "test:tests/mission/v5DecisionToDispatch.test.js#a model lane-deepening answer escalates the route",
+    "r71": "commit:c0ab32c0",
+    "r72": "test:tests/mission/v5EscalatedLaneDispatch.test.js#stage default: the persisted escalatedLane becomes the dispatch lane",
+    "r73": "doc:docs/release/evidence/v5-03-live-decision-trace-hook-2026-12-09.json"
   },
   "requirements": [
     {"id":"001","textSha":"2b83902bc22f03c6","status":"partial","evidence":["r1","r2"],"gap":"slow gateway answer lands one prompt late; 23 keys advisory-only"},
@@ -584,6 +587,6 @@
     {"id":"497","textSha":"4edbfabc6946c830","status":"done","evidence":["r65","r68"],"gap":""},
     {"id":"498","textSha":"d94ab50987d78e56","status":"done","evidence":["r65","r68"],"gap":""},
     {"id":"499","textSha":"2c53b50d1698def8","status":"partial","evidence":["r47","r28","r37"],"gap":"provenance kept in trace/matrix/decisions.tsv; V5-03 rows 421-500 carried a seeding-error gap until corrected"},
-    {"id":"500","textSha":"aea7eadd43b61b29","status":"partial","evidence":["r65","r69","r70"],"gap":"Decision → escalatedLane → receipt is proven live and by test, but production dispatch (mission/hooks.mjs assignmentLane) never reads routeSummary.escalatedLane: the test and bench pass the lane to dispatchStart by hand. Needs production wiring + a test of that path."}
+    {"id":"500","textSha":"aea7eadd43b61b29","status":"done","evidence":["r71","r72","r70","r73"],"gap":""}
   ]
 }

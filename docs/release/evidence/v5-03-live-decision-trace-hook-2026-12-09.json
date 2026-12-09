@@ -1,0 +1,113 @@
+{
+  "schema": "ukit.v5-03.live-decision-trace.v1",
+  "measuredAt": "2026-12-09T10:19:20.361Z",
+  "node": "v22.22.1",
+  "decision": {
+    "calls": [
+      {
+        "batchId": "fix-loop-escalation-mxfz7l4a",
+        "questions": [
+          "lane.deepening.v1",
+          "verification.depth.v1"
+        ],
+        "statePacket": {
+          "stateVersion": 1,
+          "taskClass": "unknown",
+          "intentSignals": [],
+          "targetClass": "file-target",
+          "execution": {
+            "mode": "local-fix"
+          },
+          "riskSignals": [],
+          "history": {
+            "priorAttemptCount": 0,
+            "fixLoopCount": 2,
+            "sameSymptomReask": false,
+            "correctionEvents": 0,
+            "degraded": false
+          }
+        },
+        "wallMs": 3885,
+        "exit": 0,
+        "signal": null,
+        "status": "accepted",
+        "observedModel": "gpt-6-luna",
+        "contractVersion": "decision-contract-1",
+        "latencyClass": "slow",
+        "requestFingerprint": "96f67a496a7ad47a",
+        "answers": [
+          {
+            "decisionKey": "lane.deepening.v1",
+            "value": "find-cause",
+            "validationStatus": "valid"
+          },
+          {
+            "decisionKey": "verification.depth.v1",
+            "value": "runnable",
+            "validationStatus": "valid"
+          }
+        ]
+      }
+    ],
+    "escalationAction": "escalate",
+    "escalatedLane": "find-cause",
+    "escalatedVerificationDepth": "runnable",
+    "escalateReason": "fix-loop: fixLoopCount=2 threshold=2 fingerprint-joined laneDeepening=find-cause verificationDepth=runnable",
+    "modelLaneUsed": true,
+    "decideWallMs": 3887
+  },
+  "receipts": [
+    "decision-plane\troute-applied\tstage=default\tfix-loop escalate lane=find-cause depth=runnable loop=2 slow keys=lane.deepening.v1,verification.depth.v1\taccepted agree=model"
+  ],
+  "dispatch": {
+    "path": "mission/hooks.mjs dispatchStep (PreToolUse/PostToolUse)",
+    "start": {
+      "ok": true,
+      "activated": true,
+      "overCap": false
+    },
+    "end": {
+      "ok": true
+    },
+    "events": [
+      {
+        "kind": "dispatch",
+        "data": {
+          "goalId": "G-c9e556996e",
+          "toolUseId": "toolu_v503_trace",
+          "description": "footer",
+          "subagentType": "bug-debugger",
+          "model": "unic-code",
+          "background": false,
+          "startedAt": 1796811564346,
+          "lane": "find-cause",
+          "tier": "code",
+          "laneReason": "lane local-fix->find-cause fix-loop: fixLoopCount=2 threshold=2 fingerprint-joined laneDeepening=find-cause verification",
+          "effort": "medium",
+          "requestedTier": "code",
+          "key": "548265088867"
+        }
+      },
+      {
+        "kind": "dispatch.end",
+        "data": {
+          "goalId": "G-c9e556996e",
+          "toolUseId": "toolu_v503_trace",
+          "status": "completed"
+        }
+      }
+    ]
+  },
+  "checks": {
+    "liveCallMade": true,
+    "escalated": true,
+    "laneDeeper": true,
+    "depthRunnableOrDeeper": true,
+    "receiptOnDisk": true,
+    "dispatchCarriesLane": true,
+    "dispatchCarriesReason": true,
+    "dispatchEnded": true
+  },
+  "pass": true,
+  "note": "Disposable root; the dispatch goes through the production PreToolUse/PostToolUse hook step (mission/hooks.mjs dispatchStep), which reads the escalated lane from the persisted route state; the payload is a synthetic host event, not a host-launched agent."
+}

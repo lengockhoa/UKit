@@ -10710,6 +10710,19 @@
    "status": "open",
    "refs": [],
    "gap": "All tests import template_project modules in-process. None exercises the combined behaviour through an installed project or entry point."
+  },
+  {
+   "row": "V5-03",
+   "from": 500,
+   "to": 500,
+   "status": "done",
+   "refs": [
+    "commit:c0ab32c0",
+    "test:tests/mission/v5EscalatedLaneDispatch.test.js#stage default: the persisted escalatedLane becomes the dispatch lane",
+    "test:tests/mission/v5DecisionToDispatch.test.js#a model lane-deepening answer escalates the route",
+    "doc:docs/release/evidence/v5-03-live-decision-trace-hook-2026-12-09.json"
+   ],
+   "gap": ""
   }
  ]
 }

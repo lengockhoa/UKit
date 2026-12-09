@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.20 - 2026-12-09
+
+### Features
+- Mission dispatch hook (`mission/hooks.mjs` `dispatchStep`, PreToolUse on Claude Code / omp `task` batches / Codex payloads) now applies the fix-loop lane escalation persisted on the session's route state (`routeSummary.escalatedLane`). It does this only when `routing.escalation.stage` is `canary` or `default` (shadow/off never change an action), only for a known contract lane (never `blocked`), only from this session's own committed route state, and never lowers the tier. The dispatch event records the new lane and a reason `lane <base>-><escalated> fix-loop: …`. Fail-open: any error keeps the router lane.
+
+### V5 trace
+- V5-03 #500 done: decision → escalation → receipt → production dispatch hook is covered by `tests/mission/v5EscalatedLaneDispatch.test.js` (positive + shadow / blocked / other-session negatives; removing the wiring fails the positive case), and the live bench now drives the hook path (`gpt-6-luna` answered `find-cause`; evidence `docs/release/evidence/v5-03-live-decision-trace-hook-2026-12-09.json`).
+
 ## 5.2.19 - 2026-12-09
 
 ### Fixes
