@@ -2633,6 +2633,202 @@
     "doc:docs/release/uve.md"
    ],
    "gap": "unnumbered Part 2 (sections 0-30) covered theme-wise by the UVE rows; section 29 Vietnamese final report and section 28 acceptance scenarios not produced"
+  },
+  {
+   "row": "UVE",
+   "from": 482,
+   "to": 482,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c",
+    "commit:11217a71"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 483,
+   "to": 483,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 484,
+   "to": 484,
+   "status": "partial",
+   "refs": [
+    "commit:c16854d0",
+    "commit:9367c97c"
+   ],
+   "gap": "benchmark corpus 29/29 detected, but the selection gate is closed by 2 confirmed win32-x64 misses that are not yet reproduced or fixed"
+  },
+  {
+   "row": "UVE",
+   "from": 485,
+   "to": 485,
+   "status": "partial",
+   "refs": [
+    "commit:c16854d0",
+    "commit:9367c97c"
+   ],
+   "gap": "cold/warm and small/broad change timings measured on one darwin-arm64 host only (8 timing runs); linux/win32 not measured"
+  },
+  {
+   "row": "UVE",
+   "from": 486,
+   "to": 486,
+   "status": "partial",
+   "refs": [
+    "commit:c16854d0",
+    "commit:9367c97c"
+   ],
+   "gap": "release CPU vs wall (795) and coordinator overhead (774) measured; per-run RSS and ranking overhead on the real repo not recorded as one artifact"
+  },
+  {
+   "row": "UVE",
+   "from": 487,
+   "to": 487,
+   "status": "done",
+   "refs": [
+    "commit:c16854d0",
+    "commit:9367c97c",
+    "commit:f8e39294"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 488,
+   "to": 488,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 489,
+   "to": 489,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 490,
+   "to": 490,
+   "status": "done",
+   "refs": [
+    "commit:15b4887b",
+    "commit:6d2b57f8"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 491,
+   "to": 491,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 492,
+   "to": 492,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 493,
+   "to": 493,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 494,
+   "to": 494,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 495,
+   "to": 495,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 497,
+   "to": 497,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 498,
+   "to": 498,
+   "status": "done",
+   "refs": [
+    "commit:9367c97c",
+    "commit:f8e39294"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "from": 499,
+   "to": 499,
+   "status": "partial",
+   "refs": [
+    "commit:c16854d0"
+   ],
+   "gap": "Vietnamese benchmark report exists; the final Capability 21 report waits for 481/500"
+  },
+  {
+   "row": "UVE",
+   "from": 500,
+   "to": 500,
+   "status": "open",
+   "refs": [],
+   "gap": "Capability 21 not complete: selection gate closed, 771-800 partials remain"
   }
  ]
 }
