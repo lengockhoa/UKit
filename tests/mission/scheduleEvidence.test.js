@@ -103,3 +103,13 @@ describe('scheduleEvidence via Codex CLI', () => {
     expect(lines.join('\n')).toMatch(/UNKNOWN: heavyJobCap/);
   });
 });
+
+describe('scheduleEvidence lane/tier', () => {
+  it('a dispatch recorded with lane and tier reports them, not UNKNOWN', async () => {
+    const { dispatchStart } = await import('../../template_project/.claude/ukit/runtime/mission/goal.mjs');
+    const c = await setup();
+    await dispatchStart({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey, toolUseId: 'lt', description: 'review', lane: 'review-release', tier: 'smart' });
+    const r = row(scheduleEvidence(c), 'lt');
+    expect(r).toMatchObject({ lane: 'review-release', tier: 'smart' });
+  });
+});
