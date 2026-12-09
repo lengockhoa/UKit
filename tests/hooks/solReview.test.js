@@ -73,7 +73,7 @@ const expand = (over = {}, envx = {}) => gate.runHook({
   payload: { hook_event_name: 'UserPromptExpansion', expansion_type: 'slash_command', command_name: 'ukit:sol-review', command_args: 'do X', session_id: SID, transcript_path: transcript(), ...over },
 });
 const activate = async (taskId = 'T1') => {
-  const r = await expand(); expect(r.code).toBe(0);
+  const r = await expand(); expect(r.code, r.stderr).toBe(0);
   sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: taskId });
   routeState({ taskInstanceId: taskId });
 };
@@ -168,7 +168,7 @@ describe('fixture: prompt matching', () => {
 
 describe('fixture: activation and review flow', () => {
   it('success activates under pending and binds to task', async () => {
-    const r = await expand(); expect(r.code).toBe(0);
+    const r = await expand(); expect(r.code, r.stderr).toBe(0);
     expect(r.stdout).toContain('unic-sol'); expect(r.stdout).not.toContain('hookSpecificOutput');
     expect(sol.readSolState(tmp, SID).activeTaskId).toBe('pending');
     sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: 'T1' });

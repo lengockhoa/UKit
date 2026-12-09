@@ -130,7 +130,8 @@ afterAll(() => {
   // suite runs; the invariant is that THIS fixture never registered anything there.
   void originalWorktrees;
   expect(sourceWorktrees()).not.toContain(sandbox);
-  fs.rmSync(sandbox, { recursive: true });
+  // Same retry policy as the worktree removal above: a just-exited git child can still hold a dir entry (ENOTEMPTY).
+  fs.rmSync(sandbox, { recursive: true, maxRetries: 10, retryDelay: 100 });
   expect(fs.existsSync(sandbox)).toBe(false);
   console.log(`[worktree-preflight fixture] cleaned sandbox ${sandbox}; source registrations unchanged`);
 });

@@ -34,10 +34,10 @@ function runRunner(args, input = '{}') {
 describe('hook-chain-runner :N per-script timeout suffix', () => {
   it('parses script:N and uses N*1000 as that child budget', () => {
     const dir = tmpDir();
-    // Script sleeps 0.3s; with :1 suffix it has 1000ms — plenty. With a tiny
-    // budget it would be killed; we assert the suffix path runs to completion.
+    // Script sleeps 0.3s; with :5 it has 5000ms. :1 was too tight: bash start + 0.3s exceeded 1000ms
+    // under parallel load (measured 2/150 kills). The kill side of :N is covered by the next test.
     const slow = writeScript(dir, 'slow.sh', 'sleep 0.3; echo done');
-    const res = runRunner(['{}', `${slow}:1`]);
+    const res = runRunner(['{}', `${slow}:5`]);
     const out = JSON.parse(res.stdout);
     expect(out.results[0].scriptName).toBe('slow.sh');
     expect(out.results[0].code).toBe(0);
