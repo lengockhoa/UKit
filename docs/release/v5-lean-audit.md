@@ -47,3 +47,20 @@ Same method: `rg` over `src`, `bin`, `scripts`, `template_project`, `manifests/*
 Also removed from `package.json` `files` and the `packageArtifact` approved-exclusion list: the negations of the nine deleted modules (completionGate was already gone). Still test-only but out of this pass's list: `agentRuntime/context.js`, `experiments/scorecard.js`, `crossCheckMatrix.js`, `importResolution.js`, `piStatusModel.js`, `sensitivePath.js`.
 
 Not audited: `src/core/memory/recordIndex.js` (owned by another agent).
+
+## Pass 3 (2026-12-09, 5.2.17): the remaining test-only modules
+
+`yarn dead-code` at 5.2.17: orphans 0, test-only 6 (down from 14 in the V5 inventory; the other eight were deleted in
+pass 2). `src/core/memory/recordIndex.js` no longer exists. Disposition of each remaining one:
+
+| Module | Lines | Non-test reference | Decision | Reason |
+|---|---:|---|---|---|
+| `src/index/crossCheckMatrix.js` | 4 | parity tests only | KEPT | Re-export shim of the shipped `cross-check-matrix.mjs`; `tests/consistency/crossCheckParity.test.js` uses it to pin the src↔template surface. No logic, nothing to remove. |
+| `src/index/piStatusModel.js` | 2 | `docs/design/pi-status-model.md` | KEPT | Same re-export shim pattern for `pi-status-model.mjs`. |
+| `src/core/experiments/scorecard.js` | — | `scripts/audit/instruction-audit.mjs` (`scorecard` command, dynamic `import(path.join(...))`) | KEPT | Real repo-script caller; the dead-code resolver does not follow `path.join` dynamic imports, so it is a false "test-only". |
+| `src/index/importResolution.js` | 482 | `scripts/bench/uve-shadow.mjs` mutation M4 | KEPT | Target of the UVE shadow mutation corpus; removing it would invalidate the recorded shadow evidence. Not shipped. |
+| `src/index/sensitivePath.js` | 21 | `scripts/bench/indexBlind.json` bv13, `baselines/index-gold.json` | KEPT | Gold/blind index retrieval targets; excluded from the npm package (`!src/index/sensitivePath.js`). |
+| `src/core/agentRuntime/context.js` | 571 | gold corpus only | KEPT, excluded from package | No runtime caller. Its tests are spread across five files, three of them round-bug files that also cover other modules; deleting it needs those suites split first. Already excluded from the npm package, so it costs nothing at install time. Deletion is deferred, not decided. |
+
+Result: nothing shipped in the npm package is test-only. The open item is `agentRuntime/context.js`, and deleting it
+first needs a test split.
