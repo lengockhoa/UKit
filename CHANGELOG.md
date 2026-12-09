@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.22 - 2026-12-09
+
+### Fixes
+- Auto-accept could never apply: the combined `decide` request asked only for each answer's `value`, so the route `intent.kind` answer carried no probability and the accept policy (selected-label probability ≥ 0.8) always refused it as `no-confidence`. The accept question now opts in (`askProbabilities`) to an optional `<key>#probabilities` field (one number 0..1 per allowed value). It is validated fail-closed and the answer is kept either way: the distribution is dropped when a label is unknown, a number is out of range, the sum is not about 1, or the top label is not the chosen value. A kept distribution is marked `uncalibrated`. Other batches (review findings, route shadow) are unchanged.
+
+### Changes
+- The prompt hook's inline gateway ask is now opt-in: `decisionPlane.accept.hookInline` (default `false`). A live A/B on the real hook and gateway (`scripts/bench/v5-03-accept-ab.mjs`, evidence `docs/release/evidence/v5-03-accept-ab-2026-12-09.json`) showed that the inline ask delivered 0 of 4 answers in the same turn, because the gateway takes 1.7–3 s against ~1.9 s of hook budget, while adding ~1.8 s to every prompt (median hook 2.07 s vs 0.22 s). Cache-only delivered sooner (median 3.5 s, a lower bound because it needs the same prompt again, vs 5.4 s). Both arms applied 3 of 4 eligible prompts with correct policy. The route helper (`route-task.mjs`) still asks inline (`accept.inline`).
+
+### V5 trace
+- V5-03 #460 done: the delivery-time choice above, measured on the same workload with policy checked per row.
+- V5-04 335, 336 and 420 done, 340 partial: `tests/e2e/journeys/v5AcceptanceA10.test.js` (7) runs A10 on an installed project through `bin/ukit`, the installed hooks, task claims, `test-batches`, `land-worktree` with real git worktrees and `mission verify`/`close-check`. 340 stays partial: the workers are scripted, the heavy-job memory budget is checked at planner level only, and there has been no live 8-agent host run.
+
 ## 5.2.20 - 2026-12-09
 
 ### Features

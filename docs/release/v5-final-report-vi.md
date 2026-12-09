@@ -69,7 +69,14 @@ Nguồn dữ liệu:
 | Mục | Blocker thật | Điều kiện để resume |
 |---|---|---|
 | V5-03 auto-decision đổi hành động trên route | Route escalation chỉ ở default/shadow. Chưa có dữ liệu thật nào cho thấy model đổi hành động. | Bật `routing.escalation.stage` applied cho repo thật, rồi chạy lại `v5-03-lifecycle-metrics.mjs` và so `actionChanging` |
-| 460 chọn thay đổi theo thời gian giao hàng đo được | Chưa có 2 cách triển khai thay thế được đo trên cùng workload | Cần một cặp biến thể A/B trên cùng task fixture |
 | 449 chi phí replay | Mission lâu đời mang 2.63 triệu edge `RELATES_TO` từ lỗi fan-out trước fix 95209109. Lỗi đã dừng phát sinh (≈5 edge/req sau fix). Từ 5.2.19 journal không còn bị đọc lại toàn bộ (14.1 s → 2.4 s, đo trong evidence m449; snapshot cũ chưa có anchor id đi full read một lần rồi được ghi lại), nhưng snapshot 187 MB vẫn bị parse ở mỗi lần capture/compact. | Một bước compaction edge cho mission cũ (migration riêng, có test và backup) hoặc bắt đầu mission mới |
 | V5-04 306-320 bằng chứng 8 luồng chạy thật | Host chưa quan sát được 8 subagent cùng chạy hữu ích trên một task | Chạy trên host cho phép ≥8 agent đồng thời |
 | UVE 500/800 | Selection gate còn đóng (2 miss win32-x64) | Owner dispatch `uve-shadow.yml` và có kết quả không miss |
+
+## 5. Cập nhật 5.2.22: A/B cho 460 và A10 trên dự án đã cài
+
+- **460 (done).** Đo A/B trên cùng 6 prompt, hook thật `skill-router.sh`, gateway thật (`gpt-6-luna`), root tạm mới cho mỗi lượt (`scripts/bench/v5-03-accept-ab.mjs`, evidence `docs/release/evidence/v5-03-accept-ab-2026-12-09.json`).
+  - Lần đo đầu cho thấy một lỗi thật: câu hỏi accept không hề xin xác suất, nên mọi câu trả lời đều bị policy từ chối (`no-confidence`) và auto-accept không bao giờ áp dụng được. Đã sửa: `encodeBatch` thêm trường tùy chọn `<key>#probabilities` chỉ cho câu hỏi accept; giá trị được kiểm fail-closed và gắn nhãn `uncalibrated`. Sau khi sửa, cả hai cách đều áp dụng được 3/4 prompt hợp lệ, policy đúng ở mọi dòng.
+  - So sánh: hỏi inline trong hook (ngân sách ~1.9 s trong hạn 3 s) giao 0/4 ngay trong lượt, vì gateway mất 1.7–3 s, mà vẫn cộng ~1.8 s vào mỗi prompt (hook trung vị 2.07 s so với 0.22 s). Cách chỉ dùng cache giao sớm hơn (trung vị 3.5 s, là cận dưới vì cần gửi lại đúng prompt đó) so với inline (5.4 s).
+  - Quyết định: hook mặc định chỉ dùng cache; hỏi inline trong hook thành tùy chọn `decisionPlane.accept.hookInline: true`. Phạm vi: một máy, một phiên gateway, bộ prompt này.
+- **V5-04 335, 336, 420 (done), 340 (partial).** `tests/e2e/journeys/v5AcceptanceA10.test.js` (7 test) chạy trên dự án đã cài qua `bin/ukit`, hook đã cài, claim task, `test-batches`, `land-worktree` với git worktree thật, `mission verify`/`close-check`. 340 vẫn partial: worker là kịch bản, ngân sách bộ nhớ của job nặng chỉ kiểm ở mức planner, chưa có lần chạy 8 agent thật trên host.
