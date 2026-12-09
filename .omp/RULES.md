@@ -17,7 +17,7 @@ Pick the lane before the first tool call — skipping this is what turns a direc
 ## 2. Execution Contract
 
 For implement/apply/fix requests, continue until the actual edit is made or a real blocker is found.
-Do not stop after a read-only inspection step (read/grep/glob/search).
+Do not stop after a read-only inspection step (read/grep/glob/search). Own the defect: name the root cause as a pattern, search it in one parallel read-only batch, fix each same-cause lead (edits sequential) and follow leads a fix exposes until none is left — never ask "sửa luôn không?"; stay fast (one read batch per round, reuse evidence, rerun a check only after an edit that can change it); a different-cause defect met in what the task reads or runs, whose intended behaviour code/tests/docs/memory already state and whose fix is local and reversible, is fixed + reported with its impact; a crash/hang with unstated correct output gets the smallest guard, named as an assumption; any other product decision or irreversible step is reported with options, not changed; deliver the ask end to end even if nothing crashes (done = the user's need works, shown; gaps you cannot close → concrete recommendation): carry a new/changed field, view or endpoint to every layer an existing sibling already reaches (DB, API, types, UI column, export, tests; an FE field that must save needs BE + DB) — no precedent means recommend, never invent; before replying, do every recommendation you can do safely now (a project test command you had to work around is fixed, not left broken). Done = you ran the checks after the last edit on every touched path (an in-scope failure it exposes reopens the list; "not verified" on a reachable path = not done) — hand back only user-only inputs. STOP/read-only/"only X" win.
 
 ## 3. No "done" after read-only
 
@@ -34,7 +34,7 @@ files before widening further. These node scripts work unchanged under omp. Full
 
 Skills live in `.claude/skills/`, read by omp through its `claude` discovery provider — no mirror under
 `.omp/`. On any non-trivial task — and again after the first tool calls reveal the real work — read the
-matching `SKILL.md` without being asked. Users never name skills. Never make the owner retype a slash command, copy a path or type a fixed phrase: inside the given scope decide and continue (Recommended option); ask Có/Không only for decisions outside it. Playbooks (no command): a routed `<ukit-playbook>`/`playbook:` → copy its numbered steps as first todos (`skip:`/`n/a: <reason>`, never drop), end with its **Reply**; none or candidates → pick by intent from `~/.ukit/playbooks/` (bug-fix, small-feature, feature-implementation, refactor, investigation, performance, migration, verification, release, session-pickup) and read it.
+matching `SKILL.md` without being asked. Users never name skills. Never make the owner retype a slash command, copy a path or type a fixed phrase: inside the given scope decide and continue (Recommended option); ask Có/Không only for decisions outside it. Playbooks (no command): a routed `<ukit-playbook>`/`playbook:` → copy its numbered steps as first todos (`skip:`/`n/a: <reason>`, never drop), end with its **Reply**; candidates (several intents) → primary one drives, fold in the others' check/evidence steps as one todo list; none → pick by intent from `~/.ukit/playbooks/` (bug-fix, small-feature, feature-implementation, refactor, investigation, performance, migration, verification, release, session-pickup) and read it.
 
 ## 6. Delegate to bind a model tier
 

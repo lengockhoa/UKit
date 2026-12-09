@@ -1776,7 +1776,7 @@ describe('buildRouteSummary — v3 advisory blocks', () => {
     expect(summary.workflowPolicy).toContain('You own this bug.');
     expect(summary.workflowPolicy).toContain('Binary-search the cause');
     expect(summary.workflowPolicy).toContain('Ask the human only for: irreversible writes');
-    expect(summary.workflowPolicy).toContain('Reply: what was broken, root cause, fix, how verified');
+    expect(summary.workflowPolicy).toContain('Reply: what was broken, root cause, fix, every same-cause path fixed, how verified');
     expect(summary.workflowPolicy).toContain('"new task", re-route');
     expect(summary.line).toContain('workflow=bug-fix');
   });

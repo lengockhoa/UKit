@@ -569,7 +569,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
           ? await registry.readPlaybookBody(summary.playbookFile)
           : null;
         if (body) {
-          process.stdout.write(`[ukit-skill-router] Playbook: ${summary.playbookId} — copy its numbered steps verbatim as your first todos; a step you skip stays with "skip: <reason>", a step that does not apply stays with "n/a: <reason>"; end with its Reply contract.\n<ukit-playbook id="${summary.playbookId}">\n${body}\n</ukit-playbook>\n`);
+          process.stdout.write(`[ukit-skill-router] Playbook: ${summary.playbookId} — copy its numbered steps verbatim as your first todos; a step you skip stays with "skip: <reason>", a step that does not apply stays with "n/a: <reason>"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id="${summary.playbookId}">\n${body}\n</ukit-playbook>\n`);
           return;
         }
       }
@@ -578,7 +578,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
         : [];
       if (!summary?.playbookId && summary?.playbookReason === 'ambiguous-route' && candidates.length > 1) {
         const dir = path.join(os.homedir(), '.ukit', 'playbooks');
-        process.stdout.write(`[ukit-skill-router] Playbook candidates: ${candidates.join(', ')} — pick the one matching the user's primary intent, Read ${dir}/<id>.md and follow its steps (or note "playbook: none — <reason>").\n`);
+        process.stdout.write(`[ukit-skill-router] Playbook candidates: ${candidates.join(', ')} — this prompt spans several intents: the one matching the primary intent drives; Read ${dir}/<id>.md for each and fold the others' check/test/evidence steps into one todo list, verified once after the last edit (or note "playbook: none — <reason>").\n`);
       }
     } catch {
       // delivery is advisory — never break routing

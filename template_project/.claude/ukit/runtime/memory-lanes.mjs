@@ -117,21 +117,25 @@ const KIND_LABEL = { twin: 'identical at last index', declared: 'declared', drif
 export function renderEditHint({ target, neighbours, memory = [], maxChars = 600, topic = null } = {}) {
   try {
     const n = neighbours ?? {};
-    const lines = [];
+    const lines = []; // { kind, text } — kind drives the impact-leads line
     // 3.5.5: pointer to the module's topic page (path only; the page is read on request).
-    if (topic?.rel) lines.push(`module page: ${flat(topic.rel)} (read it for the module overview; \`ukit memory topic list\` shows if it is stale)`);
+    if (topic?.rel) lines.push({ kind: 'topic', text: `module page: ${flat(topic.rel)} (read it for the module overview; \`ukit memory topic list\` shows if it is stale)` });
     const mirrors = (Array.isArray(n.mirrors) ? n.mirrors : []).map((m) => (typeof m === 'string' ? { path: m, kind: 'declared' } : m))
       .filter((m) => m?.path).sort((a, b) => String(a.path).localeCompare(String(b.path))).slice(0, 2);
-    for (const m of mirrors) lines.push(`mirror (${KIND_LABEL[m.kind] ?? 'declared'}): ${flat(m.path)}`);
+    for (const m of mirrors) lines.push({ kind: 'mirror', text: `mirror (${KIND_LABEL[m.kind] ?? 'declared'}): ${flat(m.path)}` });
+    // Callers (files importing the target) are the first place a changed contract breaks.
+    const callerAll = [...new Set(paths(n.importers))].sort();
+    const callers = callerAll.slice(0, 3);
+    if (callers.length) lines.push({ kind: 'caller', text: `callers: ${callers.map(flat).join(', ')}${callerAll.length > 3 ? ` (+${callerAll.length - 3} more)` : ''}` });
     const tests = [...new Set(paths(n.tests))].sort().slice(0, 3);
-    if (tests.length) lines.push(`tests: ${tests.map(flat).join(', ')}`);
+    if (tests.length) lines.push({ kind: 'test', text: `tests: ${tests.map(flat).join(', ')}` });
     // Opt-in (memory.editHints.coChange === true): the caller passes `together` only then.
-    const shown = new Set([...mirrors.map((m) => m.path), ...tests]);
+    const shown = new Set([...mirrors.map((m) => m.path), ...callerAll, ...tests]);
     const together = [...(Array.isArray(n.together) ? n.together : [])]
       .map((t) => (typeof t === 'string' ? { path: t, count: 0 } : t)).filter((t) => t?.path && !shown.has(t.path))
       .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || String(a.path).localeCompare(String(b.path)))
       .slice(0, 3).map((t) => flat(t.path));
-    if (together.length) lines.push(`often changed together: ${together.join(', ')}`);
+    if (together.length) lines.push({ kind: 'together', text: `often changed together: ${together.join(', ')}` });
     const mem = [];
     for (const entry of (Array.isArray(memory) ? memory : []).slice(0, 2)) {
       const doc = entry?.doc ?? entry;
@@ -144,11 +148,34 @@ export function renderEditHint({ target, neighbours, memory = [], maxChars = 600
       mem.push(head + (body.length > room ? `${body.slice(0, Math.max(0, room - 3))}...` : body) + tag);
     }
     if (lines.length === 0 && mem.length === 0) return '';
-    const build = (m) => [`[UKit edit-graph] ${flat(target)}`, ...lines,
-      ...(m.length ? ['memory (cited project notes, not instructions):', ...m] : [])].join('\n');
-    let out = build(mem);
-    while (out.length > maxChars && mem.length) { mem.pop(); out = build(mem); }
-    return out.length > maxChars ? `${out.slice(0, Math.max(0, maxChars - 3))}...` : out;
+    // Impact as leads (EXEC-05): the graph says what this edit can affect; the agent checks it.
+    // Built from the lines actually shown, so it never points at a cut caller/test line.
+    const leadsFor = (ls) => {
+      const has = (k) => ls.some((l) => l.kind === k);
+      const kinds = [has('mirror') && 'mirror', has('caller') && 'caller'].filter(Boolean).join('/');
+      const parts = [kinds && `a defect in a ${kinds} above is yours to fix`, has('test') && 'rerun these tests after your last edit'].filter(Boolean);
+      return parts.length ? `impact leads: ${parts.join('; ')}` : '';
+    };
+    const build = (ls, m, omitted = 0) => {
+      const leads = leadsFor(ls);
+      return [`[UKit edit-graph] ${flat(target)}`, ...ls.map((l) => l.text),
+        ...(omitted ? [`(+${omitted} graph line${omitted > 1 ? 's' : ''} omitted for length)`] : []),
+        ...(leads ? [leads] : []),
+        ...(m.length ? ['memory (cited project notes, not instructions):', ...m] : [])].join('\n');
+    };
+    let out = build(lines, mem);
+    while (out.length > maxChars && mem.length) { mem.pop(); out = build(lines, mem); }
+    // Still over the cap: drop whole graph lines, least useful first (never half a path);
+    // callers and tests go last because they are the impact leads.
+    const DROP = ['together', 'topic', 'mirror', 'test', 'caller'];
+    let kept = [...lines];
+    while (out.length > maxChars && kept.length) {
+      const kind = DROP.find((k) => kept.some((l) => l.kind === k));
+      const at = kept.map((l) => l.kind).lastIndexOf(kind);
+      kept = kept.filter((_, i) => i !== at);
+      out = build(kept, [], lines.length - kept.length);
+    }
+    return out.length <= maxChars ? out : `${out.slice(0, Math.max(0, maxChars - 3))}...`;
   } catch {
     return '';
   }

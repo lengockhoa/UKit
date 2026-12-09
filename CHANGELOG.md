@@ -2,6 +2,41 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.21 - 2026-12-09
+
+### Fixes
+- Follow-through after a fix. Code fact: up to 3.10.4 a Stop hook (`completion-gate.sh`) blocked an unfinished completion; 4.0.0 made it `exit 0` and removed the Stop hook, and no later rule said what "related" work to finish after the reported line, while "Keep scope tight" and "no unrelated changes" favoured asking. (A 3.10.4 headless replay also stopped after the first fix, so how much the old gate caused V3's behaviour is unverified.) A new shared rule, EXEC-05, is now in CLAUDE.md, AGENTS.md, `.omp/RULES.md` and the bug-fix playbook. The agent now:
+  - names the root cause as a searchable pattern and looks for it in one parallel read-only batch (callers, sibling paths, shared helper or contract);
+  - fixes each lead with the same confirmed cause one at a time, and adds any new lead a fix exposes;
+  - stops when no concrete lead is left, without scanning the whole repo;
+  - runs the checks itself after the last edit, on every path it touched. An in-scope failure that check exposes goes back on the lead list. A "not verified" line about a path a tool can reach means the work is not done.
+  
+  A different-cause defect met in what the task reads or runs is fixed too when code, tests, docs or memory already state its intended behaviour and the fix is local and reversible; one that needs a product decision, a redesign or an irreversible step is reported with options, not changed. An advisor or reviewer finding confirmed in scope is fixed, not relayed. STOP, read-only and "only X" requests still win. small-feature and feature-implementation get the same same-cause rule.
+- Memory → impact. The edit-graph hint (PostToolUse Edit/Write on Claude Code and omp; `resolve-context --target` on Codex) now also lists the target's callers (importers: top 3, plus an overflow count). It closes with an "impact leads" line: a same-cause defect in a mirror or caller is the agent's to fix, and the listed tests are rerun after the last edit.
+- Playbook composition. When the router lists several playbook candidates (one prompt, several intents), the primary-intent playbook drives. The others' check, test and evidence steps are folded into one todo list and verified once after the last edit, instead of picking one playbook and dropping the rest. This applies to CLAUDE.md, AGENTS.md, `.omp/RULES.md`, the hook candidates line and the `route-task` candidates line.
+- Pre-handoff sweep. Before the final reply the agent works through its own "Cần làm thêm": anything it would recommend and can do safely now (a missing regression test, a broken test script, a reachable check) is done and verified; a project test command the agent had to work around is fixed rather than silently bypassed. Only owner-only inputs, product decisions and irreversible steps are left for the owner. A different-cause defect found on the way is handled by the rule above and reported as a bug with its impact (crash, hang, wrong data). The final-report language line says the same.
+- End-to-end delivery, not only crash fixes. A change can run without crashing and still leave the user's goal half done: a new view that the API returns but no UI column shows, or an FE form field that BE/DB never saves. A new or changed field, column, view, endpoint or enum now goes along the path an existing sibling of it already takes (DB/migration → query/view → API/serializer → types → UI column/form/filter → export → tests/docs) and is added on every layer that sibling reaches. A layer no sibling reaches is recommended, never invented. A feature counts as done when the user's need works and the reply shows the result; any part of the goal the agent cannot close safely ends the reply as a concrete recommendation. This is in CLAUDE.md, AGENTS.md, `.omp/RULES.md`, feature-implementation and small-feature.
+- Secondary intents. When one playbook is injected and the prompt also asks for another stage (for example fix and then release), that playbook's check and evidence steps are folded into the same todo list. The release playbook marks its numbered steps as the UKit repo's own chain; in any other repo it follows that repo's release process in dependency order, runs every check it can, names the exact missing input (such as a staging token), runs a publish/deploy step only when the ask grants it, and stops before publishing when the ask was only to prepare.
+- Edit hint: it names only the lead kinds that are present (mirror, caller, tests), under the 600-char cap drops whole lines (callers kept longest) with an omitted count and builds the leads line only from what is still shown, and no longer repeats callers under "often changed together".
+- Speed: one read batch per round, reuse evidence already gathered, rerun a check only when an edit since its last run can change it; small-feature now says its test budget limits where new tests go, not which affected tests run.
+- No Stop gate, no new command and no new review round. Unedited `~/.ukit/playbooks` refresh on `ukit update` through new shipped hashes.
+
+### Evidence
+A/B replay on the same base (registry 5.2.20 against this candidate, which differs only by this patch). Same prompt, Claude Code sonnet, isolated HOME:
+
+| Fixture | 5.2.20 | Candidate |
+|---|---|---|
+| A→B→C chain | Fixed A only, then asked "sửa luôn" | Fixed A, B and C, checked all three after the last edit, did not touch products |
+| Single bug, no sibling (3 runs each) | 4 turns, 11–14 s | 8–9 turns, 23–25 s; same one-line diff, plus a sibling search and a test run |
+
+On the earlier 5.2.19 base:
+- The scope control ("chỉ sửa users thôi") touched only users.js and reported B and C.
+- A Codex smoke run and an omp smoke run each fixed A, B and C and verified them.
+
+End-to-end field fixture (FE-only prompt "thêm field Ngày sinh vào form và cột bảng"; an existing phone field runs through migration, store, API, types, a CSV export job and the UI): 5.2.20 carried birthday to DB, API and types in 2/2 runs but to the export job in 1/2; the candidate reached every layer including export in 2/2. Two runs each is a small sample.
+
+Upgrade check: a candidate refresh over a 5.2.19 install updated CLAUDE.md, AGENTS.md, `.omp/RULES.md`, the runtime and the user playbooks.
+
 ## 5.2.20 - 2026-12-09
 
 ### Features

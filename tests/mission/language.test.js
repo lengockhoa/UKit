@@ -81,7 +81,7 @@ describe('captureStep injection', () => {
     const [p] = listPrompts(c.projectRoot, c.missionId);
     expect(p.lang).toBe('vi');
     expect(out).toContain('ukit mission normalize --prompt P-1');
-    expect(out).toContain('Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở").');
+    expect(out).toContain('Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying.');
   });
   it('English prompt only adds the delivery line', async () => {
     const c = await setup();

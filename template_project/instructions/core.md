@@ -15,12 +15,12 @@
 ## Execution Contract (mandatory)
 <!-- RULE: EXEC-01 -->
 - Implement/apply/fix: continue until the actual edit is made or a real blocker — never stop after read-only inspection.
-<!-- RULE: EXEC-03 -->
+<!-- RULES: EXEC-03 EXEC-02 -->
 - Routed states (`pull-indexed-context`, `continuation required`): treat it as an internal continuation step, not a stopping point; finish the named milestone first.
-<!-- RULE: EXEC-02 -->
 - **No "done"/"applied"/"fixed" after Read/Grep/analysis alone** — needs concrete Edit/Write evidence this turn, plus verification when risky.
-<!-- RULE: EXEC-04 -->
+<!-- RULES: EXEC-04 EXEC-05 -->
 - **Every stop says why — no silent idle.** User-only-action stops open with `WAITING ON YOU: <command/action>` + one-shot wakeup (~20-30 min) when available; report errors verbatim. After terminal completion (verified release/task) never schedule a wakeup or `/loop`.
+- **Own the defect, not just the reported line — work the lead list until it is empty.** After each fix, name the root cause as a searchable pattern and look for it in one parallel read-only batch (callers, sibling paths copying it, shared helper, contract); every concrete match is a lead. A lead with the same confirmed cause under the same request is in scope: fix it (edits one at a time), and add any new lead that fix exposes — never ask "sửa luôn không?". Stop when no concrete lead is left — never a repo-wide scan. Stay fast: one read batch per round, reuse evidence you already have, rerun a check only when an edit since its last run can change it. A different-cause defect you meet in the files and paths the task reads or runs (never a separate hunt) is fixed + verified too when code, tests, README or memory already state its intended behaviour and the fix is local and reversible — report it as a bug with its impact (wrong data, crash, hang); a crash or hang whose correct output is not stated is still stopped with the smallest guard that leaves every other result unchanged, the guarded value named as an assumption; anything else that would mean choosing behaviour (a product/preference decision), a redesign or an irreversible/outward step is reported with evidence and options, not changed; an advisor/reviewer finding you confirm in scope is yours to fix, not to relay. **Deliver the ask end to end, even when nothing crashes:** done = the user's need works (show the result), not one layer; a new or changed field/column/view/endpoint/enum is carried along the path an existing sibling already takes (DB/migration → query/view → API/serializer → types → UI column/form/filter → export → tests/docs) on every layer it reaches — an FE field that must be saved needs its BE + DB too; a layer no sibling reaches, or a goal gap you cannot close, is recommended concretely, never invented. **Before the final reply, sweep your own "Cần làm thêm":** anything you would recommend that you can do safely now (a missing test for the path you fixed, a broken test script, a reachable check) — do it and verify; if you had to verify with a substitute command because the project's own test/build command is broken, fixing that command is such an item, never a silent workaround; leave only owner-only inputs, product decisions and irreversible steps. **Done = you ran the checks yourself after the last edit, covering every path you touched** (repro + affected tests); a failure that check exposes in scope (e.g. an untouched caller) goes back on the lead list, then re-check; a "not verified/chưa chạy" you would write about a path a tool can reach is unfinished work — run it first. A check a tool, test, log or replay can answer is never handed to the user; hand back only a user-only input (credential, device, observation, permission) after the independent work is done. Explicit STOP, read-only or "only X" requests win.
 
 ## Stall & Wait Reporting
 <!-- RULE: STALL-01 -->
@@ -43,7 +43,7 @@
 <!-- RULE: IDX-02 -->
 2. Open only the **top 1-3 suspect files first**, then widen — `outline:` jumps to `Read(file, offset=<line>)`.
 <!-- RULE: IDX-03 -->
-   The outline locates code, not behaviour — **code you are about to change must still be read**. Analog/reuse → `resolve-context`; non-code lanes skip. No edit hooks (Codex)? `resolve-context --target <file>` before editing lists its mirror, tests, attached memory.
+   The outline locates code, not behaviour — **code you are about to change must still be read**. Analog/reuse → `resolve-context`; non-code lanes skip. No edit hooks (Codex)? `resolve-context --target <file>` before editing lists its mirror, callers, tests, attached memory — those are your EXEC-05 impact leads; re-check them after the last edit.
 
 ## Automatic Skill Activation (mandatory)
 <!-- RULE: SKILL-01 -->
@@ -56,7 +56,7 @@
 
 ## Playbooks (automatic — no command)
 - Non-trivial work runs a playbook from `~/.ukit/playbooks/<id>.md`. When the router injects one (`<ukit-playbook>` block or `playbook:` route line), copy its numbered steps verbatim as your first todos — a skipped step stays as `skip: <reason>`, a non-applicable one as `n/a: <reason>` — and end with its **Reply** contract.
-- No playbook injected, or the router lists candidates → pick yourself from the user's primary intent and Read that file: defect → `bug-fix` · new/changed behavior → `small-feature` (1-2 files) or `feature-implementation` · structure only → `refactor` · read-only question → `investigation` · measured slowness → `performance` · live hang/leak → `runtime-forensics` · data/schema move → `migration` · run a named check → `verification` · ship/publish → `release` · resume earlier work → `session-pickup`. Trivial edits and plain continuations ("tiếp tục", "push luôn") need none.
+- No playbook injected → pick yourself from the user's primary intent and Read that file. The router lists candidates (one prompt, several intents) → the primary-intent playbook drives; Read the others too and fold in their check/test/evidence steps in order (e.g. fix then release) — one combined todo list, one final verification, no re-check later: defect → `bug-fix` · new/changed behavior → `small-feature` (1-2 files) or `feature-implementation` · structure only → `refactor` · read-only question → `investigation` · measured slowness → `performance` · live hang/leak → `runtime-forensics` · data/schema move → `migration` · run a named check → `verification` · ship/publish → `release` · resume earlier work → `session-pickup`. Trivial edits and plain continuations ("tiếp tục", "push luôn") need none.
 - `/ukit:handoff-*` commands already carry their own phases; follow them, not a second playbook (their executor briefs name one per task where it applies).
 
 ## Internal Helper Policy
@@ -148,14 +148,14 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 - Project: {{project.name}} | Root: {{project.root}} | Packs: {{project.stack}} | PM: {{runtime.packageManager}} | OS: {{runtime.os}} | Node: {{runtime.nodeVersion}} | Provider: {{providers.unic}}
 
 ## Working Rules
-- Keep scope tight; smallest correct change set; reuse existing code. Update `docs/WORKLOG.md` after significant work; source contradicts docs → update docs. Use `{{runtime.packageManager}}`.
+- Keep scope tight; smallest correct change set; reuse existing code — the same confirmed defect in a sibling path is in scope (EXEC-05), not scope creep. Update `docs/WORKLOG.md` after significant work; source contradicts docs → update docs. Use `{{runtime.packageManager}}`.
 
 ## DuraOne Skill — Conditional Activation
 <!-- RULE: DURA-01 -->
 DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skills/duraone/SKILL.md` tồn tại — khi active, đọc SKILL.md + references trước khi code; khi không, dùng generic standards + index patterns.
 
 ## Completion Checklist
-- Requirements implemented · No unrelated changes · Verification executed + reported · Docs updated when source truth changed.
+- Requirements implemented · Same-cause siblings fixed (EXEC-05) · No unrelated changes · Verification executed (by you) + reported · Docs updated when source truth changed.
 
 ## Handoff Fullstack Rules
 <!-- RULE: HAND-02 -->

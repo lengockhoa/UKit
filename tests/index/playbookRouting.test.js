@@ -309,7 +309,16 @@ describe('hook path emission parity (case 6)', () => {
     const out = runHook({ cwd: hookRoot, input: { prompt: 'fix the bug and publish a release' } });
 
     expect(out).toMatch(/\[ukit-skill-router\] Playbook candidates: bug-fix, release — /);
+    // Composition: the primary-intent playbook drives, the others' checks are folded in.
+    expect(out).toMatch(/primary intent drives; Read .*<id>\.md for each and fold the others' check\/test\/evidence steps into one todo list/);
     expect(out).not.toContain('<ukit-playbook');
+  });
+
+  it('route-task prints the same composition rule for candidates and for a single injected playbook', async () => {
+    const src = await fs.readFile(path.join(process.cwd(), 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs'), 'utf8');
+    expect(src).toMatch(/playbook candidates: .* the primary-intent one drives; Read .*<id>\.md for each and fold the others' check\/test\/evidence steps into one todo list/);
+    const hook = await fs.readFile(path.join(process.cwd(), 'template_project', '.claude', 'ukit', 'runtime', 'skill-router-core.mjs'), 'utf8');
+    for (const text of [src, hook]) expect(text).toContain('Read that playbook too and fold its check/evidence steps into the same todo list');
   });
 
   it('a trivial prompt gets no playbook body even when one resolves', async () => {

@@ -190,40 +190,57 @@ If the user says "new task", re-route — do not treat the message as the next s
    "might help" is a hypothesis, not a fix; it does not ship.
 4. Verify on the same surface: the original repro now passes. "Inconclusive" or
    wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.
-5. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
+5. Work the lead list until it is empty: name the root cause as a searchable
+   pattern; search callers, sibling paths and the shared helper/contract in one
+   parallel read-only batch — each match is a lead. Same cause → fix it
+   (one edit at a time), add leads the fix exposes; never ask "sửa luôn không?".
+   Other cause met on the way, behaviour stated by code/tests/docs, local fix →
+   fix + report it with its impact (crash, hang, wrong data); crash/hang with
+   unstated output → smallest guard, named as an assumption; other product
+   choices or irreversible steps → report with options. No repo-wide scan. Rerun
+   repro + affected tests once, after the last edit — an in-scope failure
+   reopens the list; "not verified" on a reachable path = not done. Before
+   replying, do what you'd recommend and can safely do now (fix a test command
+   you worked around); leave only owner-only items.
+6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
    this same defect cross the fix-loop threshold, stop retrying this lane —
    escalate to runtime-forensics (live symptom) or a deeper debug/verify lane.
 Tests: the regression test joins a focused file with budget left (or a new
 one), reuses its fixtures, and tears down anything it builds.
-Reply: what was broken, root cause, fix, how verified — paste failing-then-passing
-repro output verbatim.
+Reply: what was broken, root cause, fix, every same-cause path fixed, how verified —
+paste failing-then-passing repro output verbatim; open decisions with evidence.
 Ask the human only for: irreversible writes, a genuine preference call no experiment settles, or a real dead end. Everything else: do it, report it.`,
   'feature-implementation': `You own this task. Normalize the goal, build, verify.
 If the user says "new task", re-route — do not treat the message as the next step.
-1. State the done condition as a checkable predicate before writing code.
+1. State the done condition as a checkable predicate before writing code: what
+   the user can do afterwards (their need, not just the words).
 2. Find the established analog — follow it unless you name why it does not fit.
    (Skippable only when you can name why no analog exists.)
 3. Name the data shape and its organizing structure before writing logic.
 4. Implement the smallest change satisfying the predicate.
 5. Verify against the predicate on the real artifact — not "it compiles";
    record the evidence it now holds.
-6. Widen once: check the impact surface the route named, no broader.
-Reference reuse: when the ask points at an existing surface ("like the Customer
-page", "giống trang X", "same as module Y"), read that surface first and mirror
-its structure — the reference defines the done predicate, not just inspiration.
-Reuse-first: when the ask names an existing function, helper, or pattern
-("using validation from Z", "dùng hàm có sẵn"), reuse it — extend or wrap
-before writing new logic, and name the reuse in the report.
-Clone: when the ask duplicates a feature ("clone the Customer page", "nhân bản
-tính năng X"), copy the source feature's structure, rename and adapt each
-surface, and verify the clone against the same predicate class as the original.
-Tests: plan the layout before writing them — category, expected case count
-(parametrize expanded), focused files within the per-file budget, fixture scope
-and teardown, data isolated before app import (testing-quality). Meaningful
-coverage, never one giant file; full suite only via test-batches.mjs run.
-Reply: what changed, the predicate, the evidence it now holds.
-Ask the human only for: irreversible writes, a genuine preference call no experiment
-settles, or a real dead end. Everything else: do it, report it.`,
+6. Widen once: check the impact surface the route named; a defect found there
+   (intended behaviour already stated, local reversible fix) is fixed + verified now and any
+   lead that fix exposes is followed — no repo-wide scan. Rerun the affected tests
+   after the last edit; a product decision or irreversible step is reported.
+   End to end: the ask's goal must work for the user, not one layer. A new
+   field/view/endpoint goes on every layer a sibling reaches (DB/migration,
+   API, types, UI column/form, export, tests) — an FE field that must save
+   needs its BE + DB too; no precedent → recommend, never guess.
+Reference reuse: an ask naming an existing surface ("like the Customer page",
+"giống trang X") → read it first and mirror its structure; it defines done.
+Reuse-first: an ask naming an existing function/helper/pattern ("dùng hàm có
+sẵn") → reuse it, extend or wrap before new logic; name the reuse.
+Clone: an ask duplicating a feature ("nhân bản tính năng X") → copy its
+structure, rename and adapt each surface, verify it like the original.
+Tests: plan category, case count, focused files within budget, fixture
+teardown, data isolated before import (testing-quality); full suite via
+test-batches.mjs run.
+Reply: what changed, the result the user gets (shown working), the evidence;
+what their goal still lacks → a concrete recommendation.
+Ask the human only for irreversible writes, a real preference call or a dead
+end. Else: do it, report it.`,
 });
 
 // Lane → policy (§2.2). tiny-fix/local-fix stay lean (Fast Path); review-release and
@@ -3288,7 +3305,7 @@ function printRouteState(state) {
   // resolved; the degrade reason stays machine-side on the route record.
   const trivialRoute = state.routingContext?.taskType === 'trivial';
   if (state.routeSummary?.playbookId && !trivialRoute) {
-    console.log(`playbook: ${state.routeSummary.playbookId} — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>`);
+    console.log(`playbook: ${state.routeSummary.playbookId} — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.`);
     if (state.routeSummary.playbookBody) {
       console.log(`<ukit-playbook id="${state.routeSummary.playbookId}">\n${state.routeSummary.playbookBody}\n</ukit-playbook>`);
     } else if (state.routeSummary.playbookFile) {
@@ -3297,7 +3314,7 @@ function printRouteState(state) {
   } else if (!trivialRoute && state.routeSummary?.playbookReason === 'ambiguous-route' && Array.isArray(state.routeSummary.playbookCandidates)) {
     const candidates = state.routeSummary.playbookCandidates.filter((id) => id && id !== 'handoff-cycle').slice(0, 4);
     if (candidates.length > 1) {
-      console.log(`playbook candidates: ${candidates.join(', ')} — pick the one matching the primary intent and Read ${path.join(os.homedir(), '.ukit', 'playbooks')}/<id>.md`);
+      console.log(`playbook candidates: ${candidates.join(', ')} — the primary-intent one drives; Read ${path.join(os.homedir(), '.ukit', 'playbooks')}/<id>.md for each and fold the others' check/test/evidence steps into one todo list`);
     }
   }
   // The injected playbook body supersedes the lane workflow policy — printing

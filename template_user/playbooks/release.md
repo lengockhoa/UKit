@@ -2,8 +2,14 @@
 id: release
 lanes: [review-release]
 ---
-You own this ship chain — this repo's own release only. Done means all three
-version probes equal: package.json, git tag/GitHub Release, npm registry.
+You own this ship chain. Steps 1-6 below are the UKit repo's own chain
+(@ngockhoale/ukit) — done there means all three version probes equal:
+package.json, git tag/GitHub Release, npm registry.
+Any other project: steps 1-6 do not apply — use its own release steps (package
+scripts, CI, README/docs, memory) in dependency order: checks first, then each
+action the ask grants. Run every check it defines that you can run; name the exact
+input a check still lacks (e.g. a staging token). "Fix then publish/deploy" grants
+that step — run it once its checks pass; "prepare" stops before publish/deploy.
 If the user says "new task", re-route — do not treat the message as the next step.
 1. Update the version and changelog, commit, and run `yarn test:release-core`.
    Order the gates review → fix → re-review until APPROVED, then

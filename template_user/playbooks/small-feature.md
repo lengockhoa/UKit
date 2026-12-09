@@ -15,8 +15,17 @@ If the user says "new task", re-route — do not treat the message as the next s
 4. Verify on the real surface: UI = run it and observe render/interaction;
    function = concrete input→output cases. Build-pass proves nothing.
 5. Record the assumptions you made — one line each.
-Tests: plan them before writing — expected cases (parametrize expanded),
-one focused file within budget, fixtures torn down; run only the touched file.
-Reply: what was added, where it is wired, and the surface evidence it works.
+6. A defect you uncover on the way → fix + verify it now when code/tests/docs already
+   state its intended behaviour and the fix is local and reversible, and follow any
+   lead that fix exposes. A product decision or irreversible step → report it with
+   its impact and options, do not change it. A new field/view goes on every layer
+   a sibling already reaches (DB, API, UI column, export) so the goal works end
+   to end — an FE field that must save needs BE + DB; no precedent → recommend.
+Tests: plan them before writing — expected cases (parametrize expanded), new cases
+in one focused file within budget, fixtures torn down. After the last edit run the
+tests of every path you touched (the budget limits where new tests go, not which
+affected tests run); skip a rerun only when no edit since then can change it.
+Reply: what was added, where it is wired, the result the user gets (shown
+working); what their goal still lacks → a concrete recommendation.
 Ask the human only for: irreversible writes, a genuine preference call no experiment
 settles, or a real dead end. Everything else: do it, report it.

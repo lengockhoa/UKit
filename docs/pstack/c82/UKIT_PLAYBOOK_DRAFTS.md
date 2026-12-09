@@ -85,9 +85,18 @@ If the user says "new task", re-route — do not treat the message as the next s
 4. Verify on the real surface: UI = run it and observe render/interaction;
    function = concrete input→output cases. Build-pass proves nothing.
 5. Record the assumptions you made — one line each.
-Tests: plan them before writing — expected cases (parametrize expanded),
-one focused file within budget, fixtures torn down; run only the touched file.
-Reply: what was added, where it is wired, and the surface evidence it works.
+6. A defect you uncover on the way → fix + verify it now when code/tests/docs already
+   state its intended behaviour and the fix is local and reversible, and follow any
+   lead that fix exposes. A product decision or irreversible step → report it with
+   its impact and options, do not change it. A new field/view goes on every layer
+   a sibling already reaches (DB, API, UI column, export) so the goal works end
+   to end — an FE field that must save needs BE + DB; no precedent → recommend.
+Tests: plan them before writing — expected cases (parametrize expanded), new cases
+in one focused file within budget, fixtures torn down. After the last edit run the
+tests of every path you touched (the budget limits where new tests go, not which
+affected tests run); skip a rerun only when no edit since then can change it.
+Reply: what was added, where it is wired, the result the user gets (shown
+working); what their goal still lacks → a concrete recommendation.
 Ask the human only for: irreversible writes, a genuine preference call no experiment
 settles, or a real dead end. Everything else: do it, report it.
 ```
@@ -127,30 +136,35 @@ lanes: [local-build, shared-edit, map-impact]
 ---
 You own this task. Normalize the goal, build, verify.
 If the user says "new task", re-route — do not treat the message as the next step.
-1. State the done condition as a checkable predicate before writing code.
+1. State the done condition as a checkable predicate before writing code: what
+   the user can do afterwards (their need, not just the words).
 2. Find the established analog — follow it unless you name why it does not fit.
    (Skippable only when you can name why no analog exists.)
 3. Name the data shape and its organizing structure before writing logic.
 4. Implement the smallest change satisfying the predicate.
 5. Verify against the predicate on the real artifact — not "it compiles";
    record the evidence it now holds.
-6. Widen once: check the impact surface the route named, no broader.
-Reference reuse: when the ask points at an existing surface ("like the Customer
-page", "giống trang X", "same as module Y"), read that surface first and mirror
-its structure — the reference defines the done predicate, not just inspiration.
-Reuse-first: when the ask names an existing function, helper, or pattern
-("using validation from Z", "dùng hàm có sẵn"), reuse it — extend or wrap
-before writing new logic, and name the reuse in the report.
-Clone: when the ask duplicates a feature ("clone the Customer page", "nhân bản
-tính năng X"), copy the source feature's structure, rename and adapt each
-surface, and verify the clone against the same predicate class as the original.
-Tests: plan the layout before writing them — category, expected case count
-(parametrize expanded), focused files within the per-file budget, fixture scope
-and teardown, data isolated before app import (testing-quality). Meaningful
-coverage, never one giant file; full suite only via test-batches.mjs run.
-Reply: what changed, the predicate, the evidence it now holds.
-Ask the human only for: irreversible writes, a genuine preference call no experiment
-settles, or a real dead end. Everything else: do it, report it.
+6. Widen once: check the impact surface the route named; a defect found there
+   (intended behaviour already stated, local reversible fix) is fixed + verified now and any
+   lead that fix exposes is followed — no repo-wide scan. Rerun the affected tests
+   after the last edit; a product decision or irreversible step is reported.
+   End to end: the ask's goal must work for the user, not one layer. A new
+   field/view/endpoint goes on every layer a sibling reaches (DB/migration,
+   API, types, UI column/form, export, tests) — an FE field that must save
+   needs its BE + DB too; no precedent → recommend, never guess.
+Reference reuse: an ask naming an existing surface ("like the Customer page",
+"giống trang X") → read it first and mirror its structure; it defines done.
+Reuse-first: an ask naming an existing function/helper/pattern ("dùng hàm có
+sẵn") → reuse it, extend or wrap before new logic; name the reuse.
+Clone: an ask duplicating a feature ("nhân bản tính năng X") → copy its
+structure, rename and adapt each surface, verify it like the original.
+Tests: plan category, case count, focused files within budget, fixture
+teardown, data isolated before import (testing-quality); full suite via
+test-batches.mjs run.
+Reply: what changed, the result the user gets (shown working), the evidence;
+what their goal still lacks → a concrete recommendation.
+Ask the human only for irreversible writes, a real preference call or a dead
+end. Else: do it, report it.
 ```
 
 ### bug-fix
@@ -196,15 +210,26 @@ If the user says "new task", re-route — do not treat the message as the next s
    "might help" is a hypothesis, not a fix; it does not ship.
 4. Verify on the same surface: the original repro now passes. "Inconclusive" or
    wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.
-5. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
+5. Work the lead list until it is empty: name the root cause as a searchable
+   pattern; search callers, sibling paths and the shared helper/contract in one
+   parallel read-only batch — each match is a lead. Same cause → fix it
+   (one edit at a time), add leads the fix exposes; never ask "sửa luôn không?".
+   Other cause met on the way, behaviour stated by code/tests/docs, local fix →
+   fix + report it with its impact (crash, hang, wrong data); crash/hang with
+   unstated output → smallest guard, named as an assumption; other product
+   choices or irreversible steps → report with options. No repo-wide scan. Rerun
+   repro + affected tests once, after the last edit — an in-scope failure
+   reopens the list; "not verified" on a reachable path = not done. Before
+   replying, do what you'd recommend and can safely do now (fix a test command
+   you worked around); leave only owner-only items.
+6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
    this same defect cross the fix-loop threshold, stop retrying this lane —
    escalate to runtime-forensics (live symptom) or a deeper debug/verify lane.
 Tests: the regression test joins a focused file with budget left (or a new
 one), reuses its fixtures, and tears down anything it builds.
-Reply: what was broken, root cause, fix, how verified — paste failing-then-passing
-repro output verbatim.
-Ask the human only for: irreversible writes, a genuine preference call no experiment
-settles, or a real dead end. Everything else: do it, report it.
+Reply: what was broken, root cause, fix, every same-cause path fixed, how verified —
+paste failing-then-passing repro output verbatim; open decisions with evidence.
+Ask the human only for: irreversible writes, a genuine preference call no experiment settles, or a real dead end. Everything else: do it, report it.
 ```
 
 ### investigation
@@ -785,8 +810,9 @@ settles, or a real dead end. Everything else: do it, report it.
   runs for the package — otherwise the dry-run is the cheapest failure surface and
   stays.
 - **Redirect:** parity fails → not a retry loop: report "not shipped" with the exact
-  missing step (owner §4); publish asks on repos without the UKit release scripts →
-  the deferred cluster applies, not this file.
+  missing step (owner §4). Steps 1-6 are UKit-only (5.2.21); on another repo the file
+  points at that repo's own release steps, run in dependency order, publishing only
+  when the ask grants it.
 - **stop|pause:** stop conditions are explicit — any missing step before `npm publish`
   ends the run as "not shipped — still missing push/release/npm"; publish itself is an
   authorization-bounded irreversible action.
@@ -805,19 +831,32 @@ settles, or a real dead end. Everything else: do it, report it.
 id: release
 lanes: [review-release]
 ---
-You own this ship chain — this repo's own release only. Done means all three
-version probes equal: package.json, git tag/GitHub Release, npm registry.
+You own this ship chain. Steps 1-6 below are the UKit repo's own chain
+(@ngockhoale/ukit) — done there means all three version probes equal:
+package.json, git tag/GitHub Release, npm registry.
+Any other project: steps 1-6 do not apply — use its own release steps (package
+scripts, CI, README/docs, memory) in dependency order: checks first, then each
+action the ask grants. Run every check it defines that you can run; name the exact
+input a check still lacks (e.g. a staging token). "Fix then publish/deploy" grants
+that step — run it once its checks pass; "prepare" stops before publish/deploy.
 If the user says "new task", re-route — do not treat the message as the next step.
-1. Update version + changelog, commit, push the branch and the tag matching the
+1. Update the version and changelog, commit, and run `yarn test:release-core`.
+   Order the gates review → fix → re-review until APPROVED, then
+   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,
+   a verify run never forces a review. Any code change after verify reruns both.
+2. `git push origin <branch>` and `git push --tags` with a tag matching the
    version.
-2. Create the GitHub Release from that tag.
-3. `npm publish --dry-run` first, then `npm publish` in the same cycle.
-4. Probe all three sources: `npm view` version, latest `gh release list`,
-   `git tag` — all must equal package.json; run
+3. Create the GitHub Release from that tag.
+4. `npm publish --dry-run` first, then `npm publish` in the same cycle.
+5. Probe all three sources — `npm view @ngockhoale/ukit version`, `gh release
+   list`, `git tag` — all must equal package.json; run
    `node scripts/release/verify-release.mjs --post-publish`.
-5. If parity fails or publish never ran, say "not shipped" and name the missing
-   step — git-only or GitHub-only is not a release; stopping early is a named
-   miss, never a quiet success.
+6. If parity fails or publish never ran, say "not shipped" and name the exact
+   missing step — git-only or GitHub-only is not a release; stopping early is a
+   named miss, never a quiet success.
+Sub-playbooks: `shipping` to package finished work into a PR, drive an open
+PR to merge-ready, or land a ready stack; `autopilot-full` when several
+changes should each ship as a verified PR (independent or stacked).
 Reply: the version, the three probe outputs verbatim, and shipped | not shipped with
 the exact missing step.
 Ask the human only for: irreversible writes, a genuine preference call no experiment
