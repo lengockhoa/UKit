@@ -267,6 +267,32 @@ async function assignmentLane(projectRoot, text, requestedModel, config, failure
   } catch { /* keep the base lane */ }
   return l;
 }
+// V5-03 #500: the fix-loop decision persisted on this session's route state (routeSummary.escalatedLane, set by
+// applyFixLoopEscalation after a lane-deepening decision) reaches the real dispatch. Only when the escalation stage
+// is canary/default (shadow/off never change an action), only for a known contract lane (never 'blocked'), only from
+// this session's own committed route state, and the tier never drops below the base assignment. Fail-open: base lane.
+async function applyRouteEscalation(projectRoot, payload, config, l) {
+  try {
+    if (!l?.lane) return l;
+    const { resolveRouteStage } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-resolver.mjs')).href);
+    if (!['canary', 'default'].includes(resolveRouteStage(config, 'escalation'))) return l;
+    const sessionId = payload?.session_id || payload?.sessionId;
+    if (!sessionId) return l;
+    const { readRouteState } = await import(pathToFileURL(path.join(HERE, '..', 'execution-ledger.mjs')).href);
+    const state = await readRouteState(projectRoot, payload);
+    if (!state || state.routePublicationIncomplete) return l;
+    const own = String(state.sessionId || state.session_id || '');
+    if (own !== String(sessionId)) return l;
+    const lane = state.routeSummary?.escalatedLane;
+    const { MODEL_TIER_BY_CONTRACT } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'execution-contracts.mjs')).href);
+    const laneTier = typeof lane === 'string' ? MODEL_TIER_BY_CONTRACT[lane] : null;
+    if (!laneTier || lane === l.lane) return l;
+    const tier = (TIER_RANK[laneTier] || 0) > (TIER_RANK[l.tier] || 0) ? laneTier : l.tier;
+    const why = String(state.routeSummary.escalateReason || 'fix-loop: lane deepened');
+    // escalatedFrom keeps its tier meaning; the lane change is named first in the (120-char) reason.
+    return { ...l, lane, tier, ...(tier !== l.tier ? { escalatedFrom: l.tier } : {}), reason: `lane ${l.lane}->${lane} ${why}${l.reason ? `; ${l.reason}` : ''}` };
+  } catch { return l; }
+}
 async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
   try {
     if (!text) return null;
@@ -355,7 +381,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       const model = p.model || input.model || '';
       const akey = assignmentKey(text);
       const failures = (goalStatus(projectRoot, missionId, sessionKey)?.dispatches || []).filter((d) => d.status === 'failed' && d.key === akey).length;
-      const l = await assignmentLane(projectRoot, text, model, cfg, failures);
+      const l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures));
       res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: batch ? (p.name || p.task || p.description || '') : (input.description || input.prompt || ''), subagentType: p.agent || p.subagent_type || input.subagent_type || input.agent || '', model, background: (p.run_in_background ?? input.run_in_background) === true || (batch && (input.async === true || input.run_in_background === true)), cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom });
       started.push(ids[i]);
       if (res?.ownerStop) {
