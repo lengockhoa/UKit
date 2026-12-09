@@ -9920,6 +9920,796 @@
     "test:tests/index/uve/uveFullRunFrozenKeys.test.js#changedSetStable: false once a file outside the planned changed set is edited (checkpoint must not commit)"
    ],
    "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 444,
+   "to": 444,
+   "status": "done",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/evidence/v5-03-lifecycle-metrics-2026-12-09.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 445,
+   "to": 445,
+   "status": "done",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/evidence/v5-03-lifecycle-metrics-2026-12-09.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 446,
+   "to": 446,
+   "status": "done",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/evidence/v5-03-lifecycle-metrics-2026-12-09.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 449,
+   "to": 449,
+   "status": "done",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/evidence/v5-03-lifecycle-metrics-2026-12-09.json",
+    "test:tests/mission/graphTailRead.test.js#folds events appended after the snapshot (tail path) and matches a full replay"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 456,
+   "to": 456,
+   "status": "partial",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/evidence/v5-03-lifecycle-metrics-2026-12-09.json"
+   ],
+   "gap": "permission wait UNKNOWN: host folds approval time into tool time"
+  },
+  {
+   "row": "V5-03",
+   "from": 460,
+   "to": 460,
+   "status": "open",
+   "refs": [],
+   "gap": "no two alternative implementations measured on the same workload (needs an A/B fixture)"
+  },
+  {
+   "row": "V5-03",
+   "from": 494,
+   "to": 494,
+   "status": "done",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/v5-final-report-vi.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 495,
+   "to": 495,
+   "status": "partial",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/v5-final-report-vi.md",
+    "doc:docs/release/evidence/v5-03-lifecycle-metrics-2026-12-09.json"
+   ],
+   "gap": "real data shows 0 action-changing model decisions (route stage is shadow); no measured reduction to report"
+  },
+  {
+   "row": "V5-03",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/v5-final-report-vi.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 497,
+   "to": 497,
+   "status": "done",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/v5-final-report-vi.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 498,
+   "to": 498,
+   "status": "done",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/v5-final-report-vi.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "from": 500,
+   "to": 500,
+   "status": "done",
+   "refs": [
+    "commit:f76b72d4",
+    "doc:docs/release/evidence/v5-03-live-decision-trace-2026-12-09.json",
+    "test:tests/mission/v5DecisionToDispatch.test.js#a model lane-deepening answer escalates the route"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 321,
+   "to": 321,
+   "status": "partial",
+   "refs": [
+    "test:tests/orchestration/schedulingHarness.test.js#tasks sharing a file never overlap even with free slots",
+    "test:tests/handoff/taskClaimWiring.test.mjs#concurrency: N racers on one task → exactly one winner"
+   ],
+   "gap": "Shared-file contention is only shown in the offline simulate() model and per-task claims. No disposable live two-request fixture exists."
+  },
+  {
+   "row": "V5-04",
+   "from": 322,
+   "to": 322,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs",
+    "test:tests/orchestration/schedulingHarness.test.js#tasks sharing a file never overlap even with free slots"
+   ],
+   "gap": "Shown at plan/nextStep level and in the offline model (C starts at tick 0). No real concurrent worker is involved."
+  },
+  {
+   "row": "V5-04",
+   "from": 323,
+   "to": 323,
+   "status": "partial",
+   "refs": [
+    "test:tests/orchestration/schedulingHarness.test.js#a dependent task waits for ACCEPTANCE (review verdict)",
+    "test:tests/mission/graph.test.js#dependency ordering in readySet"
+   ],
+   "gap": "Dependency gating is modelled, but no writer consumes a resolved interface from a shared owner."
+  },
+  {
+   "row": "V5-04",
+   "from": 324,
+   "to": 324,
+   "status": "partial",
+   "refs": [
+    "test:tests/scripts/testBatchesWorkers.test.js#memory fallback: predicted top-N RSS above target splits batch",
+    "test:tests/scripts/testBatchesWorkers.test.js#heavy files stay isolated and serial"
+   ],
+   "gap": "The memory budget only exists in test-batches planning. Subagent dispatch has no resource budget separate from slots."
+  },
+  {
+   "row": "V5-04",
+   "from": 325,
+   "to": 325,
+   "status": "partial",
+   "refs": [
+    "test:tests/orchestration/schedulingHarness.test.js#rolling dispatch fills a freed slot immediately"
+   ],
+   "gap": "Ordering is observed only in the offline model, which says it is not the host scheduler. The real scheduler's assignment order is never observed."
+  },
+  {
+   "row": "V5-04",
+   "from": 326,
+   "to": 326,
+   "status": "partial",
+   "refs": [
+    "test:tests/handoff/taskClaimWiring.test.mjs#concurrency: N racers on one task → exactly one winner",
+    "test:tests/handoff/claimCycleFencing.test.mjs#a stale lower-cycle acquire cannot steal a newer-cycle active claim",
+    "test:tests/orchestration/schedulingHarness.test.js#tasks sharing a file never overlap even with free slots"
+   ],
+   "gap": "Ownership is per task id (claims). Serialization of edits to the same file is only in the offline model."
+  },
+  {
+   "row": "V5-04",
+   "from": 327,
+   "to": 327,
+   "status": "partial",
+   "refs": [
+    "test:tests/orchestration/schedulingHarness.test.js#a dependent task waits for ACCEPTANCE (review verdict)",
+    "test:tests/mission/v5LifecycleReassess.test.js#a downstream milestone is never offered while the job gating its predecessor runs"
+   ],
+   "gap": "No live dependent worker is shown to start only after the contract is ready."
+  },
+  {
+   "row": "V5-04",
+   "from": 328,
+   "to": 328,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/plan-boundaries.test.js#independent jobs of one kind+candidate run side by side under distinct keys",
+    "test:tests/handoff/taskClaimWiring.test.mjs#independent tasks all proceed",
+    "test:tests/orchestration/schedulingHarness.test.js#rolling dispatch fills a freed slot immediately"
+   ],
+   "gap": "Overlap is shown in state/model only. No real concurrent workers."
+  },
+  {
+   "row": "V5-04",
+   "from": 329,
+   "to": 329,
+   "status": "partial",
+   "refs": [
+    "test:tests/scripts/testBatchesWorkers.test.js#memory fallback: predicted top-N RSS above target splits batch",
+    "test:tests/scripts/testBatchesPlan.test.js#runs e2e and measured-heavy files solo"
+   ],
+   "gap": "Heavy admission is test-batch planning only, not the orchestration of heavy jobs."
+  },
+  {
+   "row": "V5-04",
+   "from": 330,
+   "to": 330,
+   "status": "partial",
+   "refs": [
+    "test:tests/scripts/testBatchesWorkers.test.js#heavy files stay isolated and serial"
+   ],
+   "gap": "Only test-batches forces workers=1 for a heavy file when workers=3. dispatchStart has no heavy-job class."
+  },
+  {
+   "row": "V5-04",
+   "from": 331,
+   "to": 331,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/evidenceBinding.test.js#modifying one covered file invalidates only that AC",
+    "test:tests/mission/plan.test.js#candidate change invalidates only evidence and jobs bound to the old candidate"
+   ],
+   "gap": "Inputs are changed through files or candidate ids. There is no fixture that changes an interface held by a shared owner."
+  },
+  {
+   "row": "V5-04",
+   "from": 332,
+   "to": 332,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5LifecycleReassess.test.js#changed input (new candidate) re-opens the publish decision",
+    "test:tests/mission/graph.test.js#invalidation is scoped to paths"
+   ],
+   "gap": "Evidence and tasks are re-evaluated. Running subagent assignments are not re-evaluated."
+  },
+  {
+   "row": "V5-04",
+   "from": 333,
+   "to": 333,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/graph.test.js#invalidation is scoped to paths",
+    "test:tests/mission/evidenceBinding.test.js#stale review on changed files does not count; fresh test beside it still does",
+    "test:tests/mission/plan.test.js#candidate change invalidates only evidence and jobs bound to the old candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 334,
+   "to": 334,
+   "status": "partial",
+   "refs": [
+    "test:tests/orchestration/schedulingHarness.test.js#the integration gate starts only after every coding task is accepted",
+    "test:tests/handoff/cycle97/landing.test.mjs#case 1 — all executor states land byte-exact"
+   ],
+   "gap": "Landing is done one task at a time. Integrating several outputs in dependency order is shown only in the offline model."
+  },
+  {
+   "row": "V5-04",
+   "from": 335,
+   "to": 335,
+   "status": "open",
+   "refs": [],
+   "gap": "No fixture checks that the accepted shared file/interface contains the specified behaviour."
+  },
+  {
+   "row": "V5-04",
+   "from": 336,
+   "to": 336,
+   "status": "open",
+   "refs": [],
+   "gap": "No test checks that the dependent implementation uses the final contract."
+  },
+  {
+   "row": "V5-04",
+   "from": 337,
+   "to": 337,
+   "status": "partial",
+   "refs": [
+    "test:tests/orchestration/schedulingHarness.test.js#the integration gate starts only after every coding task is accepted",
+    "test:tests/mission/v5LifecycleReassess.test.js#changed input (new candidate) re-opens the publish decision"
+   ],
+   "gap": "No verification is run on a real combined candidate built from several workers."
+  },
+  {
+   "row": "V5-04",
+   "from": 338,
+   "to": 338,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/plan.test.js#blockers record cause and exact prerequisite",
+    "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied with a short reason",
+    "test:tests/scripts/testBatchesAudit.test.js#records isolated per-file memory only from single-file batches"
+   ],
+   "gap": "Nothing records overlap or merge rework. Memory pressure is recorded only in test-batches history."
+  },
+  {
+   "row": "V5-04",
+   "from": 339,
+   "to": 339,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#library flags overCap and still records the dispatch",
+    "test:tests/orchestration/schedulingHarness.test.js#the active worker count never exceeds the cap",
+    "test:tests/scripts/testBatchesWorkers.test.js#invariant: every file in exactly one batch"
+   ],
+   "gap": "No end-to-end result is checked correct under a lowered cap."
+  },
+  {
+   "row": "V5-04",
+   "from": 340,
+   "to": 340,
+   "status": "open",
+   "refs": [],
+   "gap": "No combined A10 acceptance run observes ownership, dependencies, resources and final verification together."
+  },
+  {
+   "row": "V5-04",
+   "from": 381,
+   "to": 381,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#records a different lane for a typo fix and a release review",
+    "test:tests/mission/dispatchCap.test.js#three workload classes"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 382,
+   "to": 382,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#three workload classes: read → lite, implement+test → code"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 383,
+   "to": 383,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#high-risk → smart/high with reason"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 384,
+   "to": 384,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#records observed vs requested model on dispatch end",
+    "test:tests/mission/dispatchCap.test.js#advises (never blocks) when a risky lane gets a lower-tier model"
+   ],
+   "gap": "The observed model comes from a stubbed tool_response. Real hosts are not tested."
+  },
+  {
+   "row": "V5-04",
+   "from": 385,
+   "to": 385,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#config clamps to 1..8 and parallel default never exceeds it"
+   ],
+   "gap": "Operator config is honoured. Provider capacity or quota is not considered in the budget."
+  },
+  {
+   "row": "V5-04",
+   "from": 386,
+   "to": 386,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/plan.test.js#reviewer failure/timeout follows bounded recovery"
+   ],
+   "gap": "There is a job failure/timeout fixture but no fixture where the route itself is unavailable."
+  },
+  {
+   "row": "V5-04",
+   "from": 387,
+   "to": 387,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/plan.test.js#reviewer failure/timeout follows bounded recovery: retry, reassign, escalate",
+    "test:tests/mission/plan-boundaries.test.js#a deadline is not proof the worker stopped"
+   ],
+   "gap": "Reassignment and wait are tied to job failure, not to an unavailable route."
+  },
+  {
+   "row": "V5-04",
+   "from": 388,
+   "to": 388,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs",
+    "test:tests/mission/plan.test.js#blockers record cause and exact prerequisite; clearing resumes the plan"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 389,
+   "to": 389,
+   "status": "partial",
+   "refs": [
+    "test:tests/scripts/testBatchesWorkers.test.js#heavy files stay isolated and serial",
+    "test:tests/handoff/worktreeAllocationPolicy.test.mjs#task allocation validates exact frozen task, branch and path"
+   ],
+   "gap": "The isolation and scheduling rules are tested on their own, not as Playbook-driven decisions."
+  },
+  {
+   "row": "V5-04",
+   "from": 390,
+   "to": 390,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5GoalReplayEscalation.test.js#the same file failing twice escalates exactly one tier with the recorded reason"
+   ],
+   "gap": "The escalation reason is recorded. No record ties a Playbook rule to the assignment/resource decision it changed."
+  },
+  {
+   "row": "V5-04",
+   "from": 391,
+   "to": 391,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/plan.test.js#reviewer completes -> parent continues",
+    "test:tests/mission/plan-boundaries.test.js#independent jobs of one kind+candidate run side by side",
+    "test:tests/orchestration/mainTierLane.test.js#Tier 2 main: tiny-fix (lite, disallow) stays inline"
+   ],
+   "gap": "Duplicate jobs are refused (already-running). An unnecessary role proposed in a live dispatch is not tested."
+  },
+  {
+   "row": "V5-04",
+   "from": 392,
+   "to": 392,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied",
+    "test:tests/orchestration/mainTierLane.test.js#Tier 2 main: tiny-fix (lite, disallow) stays inline"
+   ],
+   "gap": "Cap and inline policy are enforced. Selecting useful work is not judged under live capacity."
+  },
+  {
+   "row": "V5-04",
+   "from": 393,
+   "to": 393,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/plan.test.js#candidate change invalidates only evidence and jobs bound to the old candidate",
+    "test:tests/mission/evidenceBinding.test.js#stale review on changed files does not count"
+   ],
+   "gap": "Reviews are bound to a candidate. Scheduling a review for the exact available candidate is not exercised."
+  },
+  {
+   "row": "V5-04",
+   "from": 394,
+   "to": 394,
+   "status": "partial",
+   "refs": [
+    "test:tests/handoff/cycle7/test-selection-policy.test.mjs#reviewer independence clauses survive",
+    "test:tests/mission/plan-boundaries.test.js#registry presence is not artifact verification"
+   ],
+   "gap": "Independence is checked as document text only. No runtime check stops the reviewer model being the same as the executor model."
+  },
+  {
+   "row": "V5-04",
+   "from": 395,
+   "to": 395,
+   "status": "done",
+   "refs": [
+    "test:tests/handoff/cycle97/cleanup.test.mjs#case 7a — a receipt or approval inside the source worktree is refused (self-authored authority)",
+    "test:tests/handoff/cycle97/landing.test.mjs#case 3d — receipt path inside the source worktree or inside the target set is refused"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 396,
+   "to": 396,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/ownerStopEngines.test.js#blocks the stopped session and its subagent with no route-state marker; others pass"
+   ],
+   "gap": "Only owner STOP is scoped. Other steering, such as re-scoping a single assignment, is not tested."
+  },
+  {
+   "row": "V5-04",
+   "from": 397,
+   "to": 397,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/v5GoalReplayEscalation.test.js#a replayed launch event and a reopened session keep the original Goal",
+    "test:tests/mission/goal.test.js#parallel dispatches reuse the same goal"
+   ],
+   "gap": "No test checks that the goalId is kept across a tier escalation or role change."
+  },
+  {
+   "row": "V5-04",
+   "from": 398,
+   "to": 398,
+   "status": "partial",
+   "refs": [
+    "test:tests/orchestration/delegationOrderRouting.test.js#real prompt: playbook + delegation required",
+    "test:tests/mission/dispatchCap.test.js#three workload classes"
+   ],
+   "gap": "Uses template hooks in-process, not an installed project path."
+  },
+  {
+   "row": "V5-04",
+   "from": 399,
+   "to": 399,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#records observed vs requested model on dispatch end",
+    "test:tests/mission/evidenceBinding.test.js#bound evidence carries mission, candidate and file hashes"
+   ],
+   "gap": "Proof is not bound to really launched assignments or their real output."
+  },
+  {
+   "row": "V5-04",
+   "from": 400,
+   "to": 400,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/ownerStopTask.test.js#a STOP recorded while the dispatch waits for the mission lock refuses that dispatch",
+    "test:tests/mission/dispatchCap.test.js#6 running + batch of 3 is denied whole"
+   ],
+   "gap": "STOP and cap hold under contention. Other constraints are not checked under real parallel load."
+  },
+  {
+   "row": "V5-04",
+   "from": 401,
+   "to": 401,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/mainTierLane.test.js#Tier 2 main: tiny-fix (lite, disallow) stays inline",
+    "test:tests/orchestration/delegationOrderRouting.test.js#the same task without the order keeps the lightweight small-feature fast path",
+    "test:tests/mission/plan.test.js#no plan for small tasks"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 402,
+   "to": 402,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#library flags overCap and still records the dispatch",
+    "test:tests/orchestration/schedulingHarness.test.js#the active worker count never exceeds the cap"
+   ],
+   "gap": "Only a configured cap of 1 is tested. A lower limit coming from the host is not detected."
+  },
+  {
+   "row": "V5-04",
+   "from": 403,
+   "to": 403,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#a batch of 3 records 3 dispatches, each with its own lane",
+    "test:tests/orchestration/schedulingHarness.test.js#raising the cap cannot help a fully serial dependency chain"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 404,
+   "to": 404,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5LifecycleReassess.test.js#only the waiting milestone is skipped: no free branch -> plain await",
+    "test:tests/mission/v5LifecycleReassess.test.js#a job without a milestone gate keeps blocking everything",
+    "test:tests/orchestration/schedulingHarness.test.js#a dependency cycle is reported as a deadlock"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 405,
+   "to": 405,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#6 running + batch of 3 is denied whole",
+    "test:tests/handoff/taskClaimWiring.test.mjs#concurrency: N racers on one task → exactly one winner"
+   ],
+   "gap": "Dispatches compete for the last slot one after another, not concurrently. dispatchStart only flags overCap and does not lock out the loser."
+  },
+  {
+   "row": "V5-04",
+   "from": 406,
+   "to": 406,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/goalJobs.test.js#replayed launch and duplicate notification are idempotent",
+    "test:tests/mission/ompBackgroundJobs.test.js#replayed end and duplicate start do not double-apply",
+    "test:tests/mission/dispatchCap.test.js#host async launch ack (no run_in_background) holds the slot until the task-notification"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 407,
+   "to": 407,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/plan-boundaries.test.js#a deadline is not proof the worker stopped: reconcile the host id before retry",
+    "test:tests/mission/plan-boundaries.test.js#a mutation with intent but no receipt is UNKNOWN",
+    "test:tests/mission/dispatchCap.test.js#a stale running dispatch is not counted"
+   ],
+   "gap": "No fixture loses the acknowledgment after the host accepted a subagent launch."
+  },
+  {
+   "row": "V5-04",
+   "from": 408,
+   "to": 408,
+   "status": "done",
+   "refs": [
+    "test:tests/handoff/worktreeAllocationPolicy.test.mjs#exclusive allocation intent precedes git boundary and a failed allocation cannot allocate again",
+    "test:tests/handoff/worktreeAllocationPolicy.test.mjs#existing paths, symlink parents and delegated claims refuse before git allocation",
+    "test:tests/mission/dispatchCap.test.js#a denied dispatch holds no slot"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 409,
+   "to": 409,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/ownerStopTask.test.js#a stop-requested background job ends cancelled when its notification arrives",
+    "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result",
+    "test:tests/mission/goalJobs.test.js#owner STOP marks the running job; resume-time end is cancelled"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 410,
+   "to": 410,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication",
+    "test:tests/mission/continuity-restore.test.js#case 19: no duplicate execution after resume",
+    "test:tests/mission/v5GoalReplayEscalation.test.js#a replayed launch event and a reopened session keep the original Goal"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 411,
+   "to": 411,
+   "status": "partial",
+   "refs": [
+    "test:tests/handoff/taskClaimWiring.test.mjs#independent tasks all proceed",
+    "test:tests/mission/ownerStopEngines.test.js#others pass"
+   ],
+   "gap": "No test checks that per-task dispatch/slot accounting stays separate for two independent tasks in the same repo."
+  },
+  {
+   "row": "V5-04",
+   "from": 412,
+   "to": 412,
+   "status": "done",
+   "refs": [
+    "test:tests/handoff/cycle97/cleanup.test.mjs#case 3d — unrelated worktrees and their bytes/refs are never touched",
+    "test:tests/handoff/cycle97/landing.test.mjs#case 3a — tracked-dirty destination is refused",
+    "test:tests/handoff/cycle97/landing.test.mjs#case 3c — an unrelated untracked destination file is tolerated and untouched"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 413,
+   "to": 413,
+   "status": "done",
+   "refs": [
+    "test:tests/handoff/cycle97/landing.test.mjs#case 5b — destination head drift is refused without mutation",
+    "test:tests/handoff/claimCycleFencing.test.mjs#late old-cycle release cannot delete the newer-cycle claim",
+    "test:tests/handoff/cycle97/cleanup.test.mjs#case 4b — a source whose HEAD changed after the receipt is retained"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 414,
+   "to": 414,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/evidenceBinding.test.js#modifying one covered file invalidates only that AC",
+    "test:tests/mission/plan.test.js#candidate change invalidates only evidence and jobs bound to the old candidate",
+    "test:tests/mission/graph.test.js#invalidation is scoped to paths"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 415,
+   "to": 415,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/goalFold.test.js#corrupt, stale-version or mismatching snapshot is rebuilt",
+    "test:tests/handoff/archiveCanonicalRoot.test.mjs#legacy lowercase archived snapshots remain readable without mutation",
+    "test:tests/handoff/claimCycleFencing.test.mjs#legacy unstamped active claim is protected"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "from": 416,
+   "to": 416,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#a batch of 3 records 3 dispatches",
+    "test:tests/mission/ownerStopEngines.test.js#a new omp subagent dispatch is denied by the mission hook under STOP",
+    "test:tests/orchestration/mainTierLane.test.js#codex never guesses a main tier"
+   ],
+   "gap": "Claude Code and omp payloads are covered. The Codex launch/worktree path has no test."
+  },
+  {
+   "row": "V5-04",
+   "from": 417,
+   "to": 417,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#a foreground result that merely quotes the launch text on a later line frees its slot",
+    "test:tests/mission/keyedEvents.test.js#ends a background dispatch whose start sits in an older segment and frees its slot"
+   ],
+   "gap": "Focused regressions exist. Nothing maps them to failures observed in A10/A11."
+  },
+  {
+   "row": "V5-04",
+   "from": 418,
+   "to": 418,
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/ownerStopTask.test.js#a STOP recorded while the dispatch waits for the mission lock refuses that dispatch",
+    "test:tests/handoff/cycle97/landing.test.mjs#case 8d — race: authority granted between the early check and the mutation is honoured",
+    "test:tests/handoff/worktreeAllocationPolicy.test.mjs#exclusive allocation intent precedes git boundary"
+   ],
+   "gap": "Races are controlled with test doubles. There is no live installed acceptance run."
+  },
+  {
+   "row": "V5-04",
+   "from": 419,
+   "to": 419,
+   "status": "partial",
+   "refs": [
+    "test:tests/orchestration/schedulingHarness.test.js#is deterministic"
+   ],
+   "gap": "The only disclosure is the harness header and describe label ('logic only, not a host benchmark'). No per-fixture record lists what live behaviour remains unverified."
+  },
+  {
+   "row": "V5-04",
+   "from": 420,
+   "to": 420,
+   "status": "open",
+   "refs": [],
+   "gap": "All tests import template_project modules in-process. None exercises the combined behaviour through an installed project or entry point."
   }
  ]
 }
