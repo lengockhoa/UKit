@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.28 - 2026-12-10
+
+### Features
+- `verify-release --post-publish` also checks the `latest` dist-tag and that the published tarball integrity equals a local pack of the candidate (V5-01/V5-02).
+- Route failures: a bare `403` in test or log text is no longer read as `permission-denied`; only `403 Forbidden`, a JSON error code or an API-error context counts (V5-05).
+
+### Tests
+- Last-slot dispatch race, per-session slot accounting, goalId across escalation (V5-04); owner steering invalidates a pending accept, zero model calls for routine instructions (V5-03); appendix closure, steering revisions, replay after evidence (V5-02); `ukit update` keeps owner tests, scripts, package.json, policy and memory byte-identical (UVE).
+
 ## 5.2.27 - 2026-12-10
 
 ### Features
