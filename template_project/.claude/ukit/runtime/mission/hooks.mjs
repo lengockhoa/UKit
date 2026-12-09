@@ -89,8 +89,9 @@ async function stopStep({ projectRoot, missionId, sessionKey }) {
   } catch { /* checkpoint is best-effort */ }
   const s = await stopGoal({ projectRoot, missionId, sessionKey, checkpoint: seq });
   running = s.running || [];
+  const alive = (s.jobs || []).map((j) => `job ${j.taskId}${j.pid ? ` pid ${j.pid}` : ''}`).join(', ');
   const list = running.map((x) => `${x.toolUseId}${x.description ? ` (${clip(x.description, 60)})` : ''}`).join(', ');
-  return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list}.` : ''}`, 900);
+  return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list}.` : ''}${alive ? ` Background shells still running (UKit cannot kill them; stop them, then \`ukit mission job end <id> killed\`): ${alive}.` : ''}`, 900);
 }
 
 // V5-01: master file reference (--master <path> | @path) -> text. Confined to the project root (realpath), regular file, <= 4 MB.

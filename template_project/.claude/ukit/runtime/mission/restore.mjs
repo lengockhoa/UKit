@@ -18,7 +18,7 @@ import { redactText } from './redact.mjs';
 import { maintainMissionLocked, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
 import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
-import { goalStatus, renderGoal, staleDispatches } from './goal.mjs';
+import { goalStatus, jobLiveness, renderGoal, staleDispatches } from './goal.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const short = (h) => String(h || '').slice(0, 7);
@@ -70,6 +70,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     if (goal) {
       L.push(`${renderGoal(goal)}${goal.stopped ? ' [STOPPED]' : ''}`);
       for (const d of staleDispatches(g, goal.dispatches).slice(0, 5)) L.push(`- STALE dispatch ${d.toolUseId}: launched under ${d.taskId} r${d.launchedRevision}, task now r${d.currentRevision} (worker saw older requirements)`);
+      if (goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
       for (const j of goal.openJobs.slice(0, 5)) L.push(`- open job ${j.taskId || j.toolUseId}${j.description ? `: ${clip(j.description, 60)}` : ''}`);
     }
 

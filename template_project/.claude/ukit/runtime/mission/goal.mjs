@@ -131,7 +131,11 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
 // Liveness of every goal job by its recorded process identity: alive | dead | reused | unknown (no verified pid).
 export function jobLiveness({ projectRoot, missionId, sessionKey, probe } = {}) {
   const g = goalStatus(projectRoot, missionId, sessionKey);
-  return (g?.jobs || []).map((j) => ({ taskId: j.taskId, status: j.status, pid: j.proc?.pid ?? null, liveness: j.status === 'running' ? processLiveness(j.proc, probe ? { probe } : {}) : 'ended' }));
+  return (g?.jobs || []).map((j) => {
+    const liveness = j.status === 'running' ? processLiveness(j.proc, probe ? { probe } : {}) : 'ended';
+    // V5-09: UKit cannot kill a host process; a job the owner STOP asked to stop whose pid is still alive is reported, never hidden.
+    return { taskId: j.taskId, status: j.status, pid: j.proc?.pid ?? null, liveness, stopRequested: j.stopRequested === true, stillAlive: j.stopRequested === true && liveness === 'alive' };
+  });
 }
 
 // Settle running jobs whose process is provably gone (dead, or the pid now belongs to another process) as failed. UNKNOWN is left running.
@@ -339,13 +343,20 @@ export async function closeGoal({ projectRoot, missionId, sessionKey, reason = '
 
 // Owner STOP (V5-09): mark the goal stopped and its running dispatches stop-requested. UKit cannot kill host-owned
 // subagents; the caller tells the agent which ids to stop. Returns {ok, goalId, running:[{toolUseId,description,background}]}.
-export async function stopGoal({ projectRoot, missionId, sessionKey, checkpoint = null } = {}) {
+export async function stopGoal({ projectRoot, missionId, sessionKey, checkpoint = null, probe } = {}) {
   try {
     const g = goalStatus(projectRoot, missionId, sessionKey);
     if (!g) return { ok: true, goalId: null, running: [] };
     const running = g.dispatches.filter((x) => x.status === 'running').map((x) => ({ toolUseId: x.toolUseId, description: x.description || '', background: Boolean(x.background) }));
     const r = await appendEvent(projectRoot, missionId, { kind: 'goal.stop', sessionKey, data: { goalId: g.goalId, checkpoint, running: running.map((x) => x.toolUseId) } });
-    return { ok: Boolean(r.ok), goalId: g.goalId, running };
+    // UKit cannot kill a host process: a job whose pid is provably gone is settled as killed now; one still alive is named so the agent stops it.
+    const jobs = [];
+    for (const j of jobLiveness({ projectRoot, missionId, sessionKey, probe })) {
+      if (j.status !== 'running') continue;
+      if (j.liveness === 'dead' || j.liveness === 'reused') await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'killed' });
+      else jobs.push({ taskId: j.taskId, pid: j.pid, liveness: j.liveness });
+    }
+    return { ok: Boolean(r.ok), goalId: g.goalId, running, jobs };
   } catch { return { ok: false, goalId: null, running: [] }; }
 }
 

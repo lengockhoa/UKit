@@ -35,6 +35,7 @@ export function printMissionHelp(log = console.log) {
   log('  dispatch start <id> "<brief>" [--background] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
   log('  reconcile-codex [--since <iso>]  record sub-agent dispatches missing from this project\'s Codex session rollouts ($CODEX_HOME or ~/.codex; idempotent)');
+  log('  guard <command>  Codex: run BEFORE git commit/push/tag or npm publish; exit 1 = refused (owner STOP or release gate unmet)');
   log('  job start <id> "<command>" [--pid N] | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex); --pid records the OS process + start time');
   log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');
   log('  controller acquire [--ttl-min N] | renew | release | status   session-level controller lease: only the holder may dispatch/close; takeover after expiry bumps the generation');
@@ -175,7 +176,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -194,6 +195,22 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       } catch { return {}; }
     };
 
+    if (sub === 'guard') {
+      // V5-09 Codex (no hooks): `ukit mission guard <command>` BEFORE git commit/push/tag or npm publish. Exit 1 = refused: do not run it.
+      const [plan, store2] = await Promise.all([load(projectRoot, 'plan.mjs'), Promise.resolve(store)]);
+      if (!plan?.guardCommand) { fail('guard runtime unavailable (run `ukit install`).'); return; }
+      const cmd = argv.slice(1).join(' ').trim();
+      if (!cmd) { fail('guard needs the command: ukit mission guard <command>'); return; }
+      const st = missionId ? plan.readPlan(projectRoot, missionId) : null;
+      const stop = Boolean(missionId && plan.missionOwnerStopFor(projectRoot, [sessionKey]));
+      const v = plan.guardCommand(cmd, { st, stop });
+      if (v.allowed) { log(`[UKit] mission guard: allowed${v.kind ? ` (${v.kind} command; no STOP, gates met)` : ''}.`); return; }
+      log(safe(v.reason === 'owner-stop'
+        ? '[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.'
+        : `[UKit] mission guard: REFUSED - release gate unmet (${v.decision}${v.missing?.length ? `; missing: ${v.missing.join(', ')}` : ''}). Do not publish.`));
+      process.exitCode = 1;
+      return;
+    }
     if (sub === 'worktree') {
       // V5-15 A25 (Codex/hookless path): `worktree claim <path>` writes the creation claim; `worktree status` reports every linked worktree's verdict.
       const wb = await load(projectRoot, 'worktree-binding.mjs');
@@ -291,7 +308,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         if (!missionId) { fail('job status needs an active mission.'); return; }
         const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : gm.jobLiveness({ projectRoot, missionId, sessionKey });
         if (!rows.length) log('[UKit] mission: no goal jobs.');
-        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.settled ? ' -> settled failed' : ''}`));
+        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.settled ? ' -> settled failed' : ''}`));
         return;
       }
       const pidFlag = flag(rest, '--pid');

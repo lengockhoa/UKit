@@ -488,6 +488,21 @@ export function publishDecision(st, { version, registryVersion, requiredEvidence
   return { decision: missing.length ? 'not-eligible' : 'eligible', missing };
 }
 
+// V5-09 Codex (no PreToolUse hook): may this shell command run now? Side-effect commands (git commit/push/tag, npm/yarn/pnpm publish)
+// are refused while an owner STOP stands, and a publish also while the plan's release gates are unmet. Pure; fail-open on non-matches.
+const SIDE_EFFECT = [[/\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+(commit|push|tag)\b/, 'git'], [/\b(?:npm|yarn|pnpm)\s+(?:-\S+\s+)*publish\b/, 'publish']];
+export function guardCommand(command, { st = null, stop = false } = {}) {
+  const text = String(command ?? '');
+  const hit = SIDE_EFFECT.find(([re]) => re.test(text));
+  if (!hit) return { allowed: true, kind: null };
+  if (stop || st?.ownerStop) return { allowed: false, kind: hit[1], reason: 'owner-stop' };
+  if (hit[1] === 'publish' && st) {
+    const pd = publishDecision(st, { version: st.candidate?.version });
+    if (pd.decision !== 'eligible') return { allowed: false, kind: 'publish', reason: 'release-gate', decision: pd.decision, missing: pd.missing };
+  }
+  return { allowed: true, kind: hit[1] };
+}
+
 export function reconcile(st, { candidate, registryVersion, version, liveJobIds, head } = {}) {
   const mismatches = [];
   const actions = [];
