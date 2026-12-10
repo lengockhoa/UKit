@@ -396,7 +396,11 @@ function isAsyncLaunch(r) {
 // V5-01 (145/146): bounded excerpts of the task's requirements (exact text + source span), never the whole master,
 // and the supported resolver for additional context. Live requirements only; at most 6 x 300 chars.
 export function taskExcerpts(graph, task) {
-  const reqs = (task?.reqIds || []).map((id) => graph.state.reqs[id]).filter((r) => r && r.status !== 'superseded' && r.status !== 'cancelled').slice(0, 6);
+  // V5-01 (168/172): a steered task carries the steering requirements of its revision log too, so a worker launched
+  // at the current revision sees the effective requirement text, not only the pre-steering original.
+  const steerIds = (task?.revisionLog || []).flatMap((e) => (Array.isArray(e?.reqIds) ? e.reqIds : []));
+  const ids = [...new Set([...(task?.reqIds || []), ...steerIds])];
+  const reqs = ids.map((id) => graph.state.reqs[id]).filter((r) => r && r.status !== 'superseded' && r.status !== 'cancelled').slice(0, 6);
   if (!reqs.length) return '';
   const lines = reqs.map((r) => `- ${r.id} (${r.promptId}${r.span && r.span.promptId === r.promptId ? ` ${r.span.start}-${r.span.end}` : ''}): ${String(r.text).replace(/\s+/g, ' ').slice(0, 300)}`);
   return `[mission] ${task.id} r${taskRevision(task)} applicable requirement excerpts (exact source text):\n${lines.join('\n')}\nMore context: \`ukit mission detail <R-n|P-n>\`; the full original stays in the mission journal.`;
