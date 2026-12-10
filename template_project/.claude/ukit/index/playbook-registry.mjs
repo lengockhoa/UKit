@@ -80,7 +80,9 @@ const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|
 // G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
 // faster") is performance work even before a number is stated — the playbook's step 1 builds the baseline. Speed/time
 // words only: a bare "optimize"/"tối ưu" (token cost, code shape) keeps needing a measurement.
-const PERF_IMPROVE_RE = /\b(?:faster|speed(?:\s+it)?\s+up|reduce\s+(?:the\s+)?(?:[\w-]+\s+){0,2}(?:time|runtime|duration|latency|wall[- ]time))\b|(?<![\p{L}\p{N}_])(?:nhanh\s+hơn|tăng\s+tốc|giảm\s+(?:bớt\s+)?thời\s+gian|rút\s+ngắn\s+thời\s+gian)(?![\p{L}\p{N}_])/iu;
+// G22: an ORDER to speed up something that exists (make X faster / speed up X / reduce X run time). Descriptive
+// "faster" (add a faster export, migrate for faster builds) and config times (token expiry time) stay off (review R1).
+const PERF_IMPROVE_RE = /\bmake\s+(?:[\w-]+\s+){0,4}?faster\b|\bspeed(?:\s+it)?\s+up\b|\breduce\s+(?:the\s+)?(?:[\w-]+\s+){0,2}?(?:(?:run|build|test|load|startup|response|execution|wall)[- ]?time|runtime|duration|latency)\b|(?<![\p{L}\p{N}_])(?:làm\s+(?:\S+\s+){0,5}?nhanh\s+hơn|cho\s+nhanh\s+hơn|tăng\s+tốc|giảm\s+(?:bớt\s+)?thời\s+gian\s+(?:chạy|test|build|kiểm\s+thử|phản\s+hồi|tải)|rút\s+ngắn\s+thời\s+gian\s+(?:chạy|test|build|kiểm\s+thử|phản\s+hồi|tải))(?![\p{L}\p{N}_])/iu;
 const DECISION_TRIGGER_RE = /\b(should we|choose between|which is better|design fork|pick between|vs\b|versus\b)\b/i;
 const PROTOTYPE_TRIGGER_RE = /\b(spike|prototype|try (?:a|out|the)|proof[- ]of[- ]concept|poc\b|experiment with)\b/i;
 const MIGRATION_TRIGGER_RE = /\b(migrat\w*|move (?:the |this |all )?[\w-]*\b|new schema|port (?:the|to)|upgrade (?:the )?(?:schema|data))\b/i;

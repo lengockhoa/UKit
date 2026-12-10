@@ -215,6 +215,14 @@ describe('performance — unmeasured slowness + confusable boundaries', () => {
     ['tại sao test chạy chậm vậy?', 'investigation'], // a question is not an order
     ['fix the endpoint, it is slow and returns wrong results — make it faster', 'bug-fix'], // a defect verb keeps bug-fix
     ['build a CSV export', 'small-feature'], // control: no speed vocabulary
+    // review/Sol controls: "faster" that describes a deliverable, docs about speed, config times stay off performance
+    ['add a faster CSV export', 'small-feature'],
+    ['Add a short note to the README about the faster build', 'small-feature'],
+    ['Viết ghi chú vào README về việc build nhanh hơn', 'small-feature'],
+    ['implement a faster login flow with SSO', 'feature-implementation'],
+    ['migrate to vite for faster builds', 'feature-implementation'],
+    ['refactor the parser to be faster', 'refactor'],
+    ['reduce the token expiry time to 1h', null],
   ])('case 9 (G22 controls): %j → %s', async (prompt, expected) => {
     const route = await resolvePlaybookRoute(routeArgs(prompt));
     expect(route.playbookId).toBe(expected);

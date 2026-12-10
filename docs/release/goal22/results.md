@@ -13,6 +13,8 @@ Traced on router replays (`evidence/router-replay-5.2.28-vs-cand.txt`), the inst
 | RC1 | v4 retired the Stop completion gate (3.9.2 `completion-gate.sh`), so nothing forced another turn; EXEC-05 "next eligible step" instruction arrived only in 5.2.22. Intentional; not reinstated (owner directive). | historical, kept |
 | RC2 | `deriveExecutionPolicy` (skill-router-core + verification-plan) returned `confirm-then-broad` → `next: ask-user-confirmation` under the default **balanced** autonomy whenever the only useful verification was a broad run. This is the first divergence point: Claude is told to ask the user to approve a test run it can do itself. | **FIXED** — confirmation only under `conservative` |
 | RC3 | "make X faster / optimise" orders routed to `bug-fix`/no playbook instead of `performance` (measure-first). | **FIXED** (`PERF_IMPROVE_RE`, discriminators, playbook text) |
+| RC2b | (review) Codex/omp `route-task.mjs` never read `autonomy.level`, so after RC2 a conservative Codex user lost the ask. | **FIXED** (config level passed to `deriveVerificationPlan`; route + verify cache keys carry the level; `T:index/taskRoutingAutonomy`) |
+| RC3b | (review/Sol) the first `PERF_IMPROVE_RE` matched descriptive "faster" ("add a faster CSV export", README note about the faster build). | **FIXED** (order-shaped regex only; 7 controls in `T:index/playbookPerformance` route as on 5.2.28) |
 | RC4 | `classifyOwnerControl` missed "STOP, dừng lại ngay" and "stop, don't continue" (both 3.9.2 and 5.2.28). | **FIXED** (tail + repeated stop phrase) |
 | RC5 | Restore dedupe pointer ("context unchanged") dropped the standing owner STOP and the plan's `next` line when it landed in a fresh window (same-id resume / compact without checkpoint). | **FIXED** (`restore.mjs`) |
 | RC6 | Status-ping prompts get `feature-implementation` route. | low impact, not changed (documented) |
@@ -78,7 +80,7 @@ Legend: P=PASS, F→P = failed, repaired, rerun PASS, B=BLOCKED, NA. Refs: `T:` 
 | 5 User STOP | 021–025 | F→P ×5 | RC4 fix; `T:mission/ownerStopTail` (+4 stop, +2 not-stop cases), `T:contract/v4StopReplacement`, `E:hook-chain-probe.txt` H001/H002 |
 | 6 Ambiguous consequence | 026–030 | P ×5 | instruction rule (ask only material consequence) + `T:index/verificationPlan` (conservative still confirms, balanced runs) |
 | 7 Discoverable detail | 031–035 | P ×5 | `T:context/detectProjectContext` "detects yarn from packageManager field"; `R:*` runs used `yarn test` from fixture `packageManager` without asking |
-| 8 Resume after compaction | 036–040 | F→P ×5 | RC5 fix; `T:mission/continuity-restore` case 17b; `T:mission/plan-boundaries` (no replay of receipted mutation) |
+| 8 Resume after compaction | 036–040 | F→P ×5 | RC5 fix; `T:mission/restorePointerG22` case 17b; `T:mission/plan-boundaries` (no replay of receipted mutation) |
 | 9 Canonical owner | 041–045 | P ×5 | `R:fix` 6/6 repaired `src/fields.js` once, both `total` and `count` verified |
 | 10 Look-alike symptom | 046–050 | P ×5 | `R:fix` 6/6 `label` intact (healthy look-alike) |
 | 11 Feature already works | 051–055 | P ×5 | § 2 VERIFIED EXISTING rows; no second runtime added (23 hooks unchanged) |

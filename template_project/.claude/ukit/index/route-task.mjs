@@ -1092,6 +1092,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     routingContext: preparedRoute.routingContext,
     previousContextSnapshot,
     recentOutputSnapshot,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
   // BL-013: bounded history signals from the caller-supplied transcript
   // pointer (input.transcriptPath / UKIT_TRANSCRIPT_PATH). Degrades to the
@@ -1109,6 +1110,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     projectFingerprint: projectVerification?.fingerprint ?? '',
     routingContext: preparedRoute.routingContext,
     useIndexedContext,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
   const route = await finalizeTaskRoute({
     rootDir: absoluteRoot,
@@ -1559,6 +1561,7 @@ async function main() {
     routingContext: preparedRoute.routingContext,
     previousContextSnapshot,
     recentOutputSnapshot,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
   // BL-013: bounded session-history signals from the transcript pointer
   // (--transcript flag or UKIT_TRANSCRIPT_PATH env; absent → degraded zeroed
@@ -1724,6 +1727,7 @@ async function main() {
     projectFingerprint: projectVerification?.fingerprint ?? '',
     routingContext: preparedRoute.routingContext,
     useIndexedContext,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
   const route = await finalizeTaskRoute({
     rootDir,
@@ -1748,6 +1752,7 @@ async function main() {
     projectFingerprint: projectVerification?.fingerprint ?? '',
     helperCacheSnapshot,
     route,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
 
   const sharedState = createSharedRouteState({
@@ -2909,6 +2914,7 @@ async function finalizeTaskRoute({
         skillIds: selectedIds,
         fingerprintEntries: verificationSnapshot.entries,
         pkg: verificationSnapshot.pkg,
+        autonomyLevel: resolveAutonomyLevel(escalationConfig),
       })
     : null;
   const contextCommand = buildHelperCommand({ commandNamespace, scriptName: 'resolve-context.mjs', intent: contextIntent, targetFile: normalizedTarget, taskType: inferredTaskType });
@@ -3469,6 +3475,7 @@ async function seedHelperCaches({
   projectFingerprint = '',
   helperCacheSnapshot = null,
   route = null,
+  autonomyLevel = 'balanced',
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const routingContext = route?.routingContext ?? {};
@@ -3511,6 +3518,7 @@ async function seedHelperCaches({
         intent: normalizedIntent,
         targetFile: normalizedTargetFile,
         taskType: normalizedTaskType,
+        autonomyLevel,
       }),
       updatedAt,
       result: verificationPlan,
@@ -3526,6 +3534,7 @@ async function readHelperCacheSnapshot({
   projectFingerprint = '',
   routingContext = {},
   useIndexedContext = true,
+  autonomyLevel = 'balanced',
 } = {}) {
   if (!useIndexedContext) {
     return {
@@ -3573,6 +3582,7 @@ async function readHelperCacheSnapshot({
         intent: normalizedIntent,
         targetFile: normalizedTargetFile,
         taskType: normalizedTaskType,
+        autonomyLevel,
       }),
       {
         maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
@@ -6201,12 +6211,19 @@ function buildResolveContextRequestKey({
   });
 }
 
+// G22: the owner's autonomy level steers the verification execution policy (conservative keeps the
+// confirm-first ask), so the CLI/Codex route reads it from the merged config like the Claude hook does.
+function resolveAutonomyLevel(config) {
+  return String(config?.autonomy?.level || 'balanced').trim();
+}
+
 function buildVerifyContextRequestKey({
   indexGeneratedAtMs = null,
   projectFingerprint = '',
   intent = '',
   targetFile = null,
   taskType = null,
+  autonomyLevel = 'balanced',
 } = {}) {
   return buildCompactMachineKey('verify-v1', {
     indexGeneratedAtMs,
@@ -6214,6 +6231,8 @@ function buildVerifyContextRequestKey({
     intent: String(intent || '').trim(),
     targetFile: String(targetFile || '').trim(),
     taskType: String(taskType || '').trim(),
+    // Same key shape as verify-context.mjs: a cached plan never bleeds across autonomy levels.
+    autonomyLevel: String(autonomyLevel || 'balanced').trim(),
   });
 }
 
@@ -6225,9 +6244,12 @@ function buildRouteRequestKey({
   routingContext = {},
   previousContextSnapshot = null,
   recentOutputSnapshot = null,
+  autonomyLevel = 'balanced',
 } = {}) {
   return buildCompactMachineKey('route-v3', {
     commandNamespace,
+    // G22: the execution policy depends on the owner's autonomy level — never replay a route cached under another level.
+    autonomyLevel: String(autonomyLevel || 'balanced').trim(),
     indexGeneratedAtMs,
     projectFingerprint,
     previousContextFingerprint: previousContextSnapshot?.fingerprint ?? null,
