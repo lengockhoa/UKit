@@ -164459,7 +164459,7 @@
    "to": 79,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "packed-install test runs helpers, but no test follows STOP from the installed entry point to the owning caller",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -164798,7 +164798,7 @@
    "status": "partial",
    "refs": [
     "test:tests/mission/a33Predecessor.test.js#restoration text renders and the predecessor job can still be ended and new work appended",
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "a33 and packed-install tests exist; no test follows STOP across upgrade from the installed entry point to the owner",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -165119,7 +165119,7 @@
    "to": 140,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test follows completion evaluator conditions from the installed entry point to the owning caller",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -165446,7 +165446,7 @@
    "to": 170,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
     "test:tests/mission/codexGuard.test.js#allows before STOP, refuses npm publish and git push after STOP"
    ],
    "gap": "no test follows the guard from the installed entry point to the owning caller",
@@ -166002,7 +166002,7 @@
    "to": 222,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
     "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
    ],
    "gap": "packed-install test exercises installed entry points; no test verifies the exact final candidate normal packaged command path for STOP/release/reporting",
@@ -166107,7 +166107,7 @@
    "to": 231,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test follows integrated STOP/release/reporting from installed entry point to owning caller",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -168346,7 +168346,7 @@
    "status": "partial",
    "refs": [
     "test:tests/mission/a33Predecessor.test.js#restoration text renders and the predecessor job can still be ended and new work appended",
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "a33 proves predecessor state restores; no STOP-bearing predecessor or startup-change test",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -168478,7 +168478,7 @@
    "to": 455,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test labels installed behaviour vs fixtures vs source-only inspection",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -168511,7 +168511,7 @@
    "status": "partial",
    "refs": [
     "test:tests/mission/a33Predecessor.test.js#restoration text renders and the predecessor job can still be ended and new work appended",
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test preserves failure/compat/platform/migration/consumer coverage as one claim",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -168713,7 +168713,7 @@
    "to": 476,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "packed install test installs the local pack; no test installs the exact published package in a clean consumer",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -168724,7 +168724,7 @@
    "to": 477,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test exercises the ordinary installed outcome and verifies executable identity of the published artifact",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -169314,7 +169314,7 @@
    "status": "partial",
    "refs": [
     "test:tests/e2e/journeys/v5Journey.test.js#capture --master + close-check with session codex",
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test follows master/steering/gate from the installed entry to the owning caller",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -169642,7 +169642,7 @@
    "to": 79,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test proves, as a distinct case: \"Follow trusted job, attempt, owner, and executed scope from the package or installed entry point to the caller\"",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -169958,7 +169958,7 @@
    "to": 109,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test proves, as a distinct case: \"Follow source, dirty inputs, configuration, and dependency impact from the package or installed entry point to\"",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -170722,7 +170722,7 @@
    "to": 186,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "packed install verified locally; no test installs and updates from the actual npm artifact",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -171174,7 +171174,7 @@
    "to": 231,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test proves, as a distinct case: \"Follow normal sol-review or task entry to closure from the package or installed entry point to the caller that\"",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -172706,7 +172706,7 @@
    "to": 385,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "packed install runs shipped helpers; no test runs the ordinary installed command from the npm artifact",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -172717,7 +172717,7 @@
    "to": 386,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test updates a clean consumer on the supported path",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -173421,7 +173421,7 @@
    "to": 455,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test labels installed behaviour, deterministic fixtures and source-only inspection in a report",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -173453,7 +173453,7 @@
    "to": 458,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
     "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
    ],
    "gap": "no test preserves failure/compat/platform/migration/consumer coverage as one claim",
@@ -173669,7 +173669,7 @@
    "to": 476,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test installs the exact published package in a clean consumer",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -173680,7 +173680,7 @@
    "to": 477,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test exercises the installed outcome and checks executable identity of the published package",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -175784,7 +175784,7 @@
    "to": 204,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test installs the exact registry artifact in a clean consumer; only local packed tarballs",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -177111,7 +177111,7 @@
    "to": 346,
    "status": "partial",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "packed install on host only; no test shows light work proceeding alongside heavy batch (wrong topic)",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -181067,7 +181067,7 @@
    "refs": [
     "test:tests/audit/w44TwinParity.test.js#defined exactly once",
     "test:tests/audit/w44TwinParity.test.js#import these functions only from the canonical module",
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562"
@@ -182021,7 +182021,7 @@
    "to": 383,
    "status": "done",
    "refs": [
-    "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562"

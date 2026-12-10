@@ -61,7 +61,7 @@
     "r46": "test:tests/mission/v5StopLateResume.test.js#no descendant launches",
     "r47": "test:tests/mission/v5DecisionGrantScope.test.js#evidence bound to a different candidate is not a grant for the current one",
     "r48": "test:tests/mission/restorePointerG22.test.js#the dedupe pointer still carries the plan next step and a standing owner STOP into a fresh window",
-    "r49": "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "r49": "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
     "r50": "test:tests/mission/v5StopLateResume.test.js#matched by job id and attempt",
     "r51": "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP, resumes explicitly, replay is idempotent",
     "r52": "test:tests/mission/ownerStopEngines.test.js#an action already in flight before STOP is still reconciled by its receipt",

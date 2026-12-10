@@ -40,7 +40,7 @@
     "r25": "test:tests/mission/a38ClaimAudit.test.js#evidence recorded as UNKNOWN or unavailable is refused and does not close the claim",
     "r26": "test:tests/mission/v5ReceiptDiagnosability.test.js#refused with a precise unavailable-evidence",
     "r27": "test:tests/e2e/journeys/v5Journey.test.js#capture --master + close-check with session codex",
-    "r28": "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "r28": "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
     "r29": "test:tests/e2e/journeys/v5Journey.test.js#restore in a fresh process shows goal, job and decisions",
     "r30": "test:tests/mission/a38ClosureReconcile.test.js#reports done requirements whose refs no longer resolve plus partial/open counts",
     "r31": "test:tests/mission/closure.test.js#refuses a requirement whose source prompt is not readable in full",

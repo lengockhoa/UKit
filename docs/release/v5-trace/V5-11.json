@@ -98,7 +98,7 @@
     "r83": "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
     "r84": "test:tests/release/w44PublishProvenance.test.js#integrity differs from the local pack",
     "r85": "test:tests/release/w44PublishProvenance.test.js#passes only when registry version",
-    "r86": "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "r86": "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
     "r87": "test:tests/mission/a38ReleaseProofKinds.test.js#registry proof closes a release that does not require a consumer check",
     "r88": "test:tests/release/migrationPreservation.test.js#user test file and custom vitest.config are byte-identical",
     "r89": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",

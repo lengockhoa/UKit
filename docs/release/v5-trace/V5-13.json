@@ -79,7 +79,7 @@
     "r64": "test:tests/audit/w44TwinParity.test.js#lease-choice regression catches",
     "r65": "test:tests/audit/w44TwinParity.test.js#uncalibrated-threshold regression catches",
     "r66": "test:tests/audit/w44TwinParity.test.js#defined exactly once",
-    "r67": "test:tests/integration/packageArtifact.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "r67": "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
     "r68": "test:tests/audit/mirrorPayload.test.js#route-task.mjs routeTask returns the same routing decision as src deriveTaskRoute",
     "r69": "test:tests/audit/w34TwinErrorParity.test.js#accept-policy resolution",
     "r70": "test:tests/audit/w34TwinErrorParity.test.js#corrupt, stale, future",
