@@ -64,6 +64,7 @@ const KEEPER_ALLOWLIST = new Set([
   'tests/integration/installPipeline.main6.test.js',
   'tests/integration/installPipeline.omp.test.js',
   'tests/integration/packageArtifact.test.js',
+  'tests/integration/packageArtifactProject.test.js',
   'tests/consistency/contextDocsParity.test.js',
   'tests/consistency/c33FreezeAudit.test.js',
   // C53 audit suite — 'opencode' appears only as an unknown-adapter fixture

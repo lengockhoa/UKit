@@ -10,7 +10,7 @@ import { planBatches, parseFocus, readTiming, hashFiles, changedSinceLastTag, ne
 // Runs batch <index> of <count> of the release core suite (everything `yarn test:release-core`
 // would run). The file list is computed at run time from vitest itself, so new tests are never
 // skipped; partitioning is deterministic and every invocation proves the batches cover the list.
-export const CORE_EXCLUDE = 'tests/integration/packageArtifact.test.js'; // run by the Artifact smoke step
+export const CORE_EXCLUDE = 'tests/integration/packageArtifact*.test.js'; // run by the Artifact smoke step (split into 3 files)
 
 export function listCoreFiles(cwd = process.cwd()) {
   const env = { ...process.env };
