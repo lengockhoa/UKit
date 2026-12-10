@@ -124,7 +124,7 @@ export function createGraph(snap) {
       case 'task.add': if (!s.tasks[d.task.id]) { s.tasks[d.task.id] = d.task; bump('T', d.task.id); indexTask(d.task); } break;
       case 'task.update': if (s.tasks[d.id]) Object.assign(s.tasks[d.id], d.patch); break;
       // Steering revision: idempotent by steer key (replays and repeated identical steering never bump twice).
-      case 'task.revise': { const t = s.tasks[d.id]; if (!t || (t.steerKeys || []).includes(d.key)) return; t.steerKeys = [...(t.steerKeys || []), d.key].slice(-20); t.revision = taskRevision(t) + 1; t.revisedBy = d.promptId; } break;
+      case 'task.revise': { const t = s.tasks[d.id]; if (!t || (t.steerKeys || []).includes(d.key)) return; t.steerKeys = [...(t.steerKeys || []), d.key].slice(-20); const prev = taskRevision(t); t.revision = prev + 1; t.revisedBy = d.promptId; t.revisionLog = [...(t.revisionLog || []), { revision: prev + 1, predecessor: prev, promptId: d.promptId, ...(Array.isArray(d.reqIds) && d.reqIds.length ? { reqIds: d.reqIds } : {}) }].slice(-20); } break;
       case 'ac.add': if (!s.acs[d.ac.id]) {
         s.acs[d.ac.id] = d.ac; bump('AC', d.ac.id);
         const t = s.tasks[d.ac.taskId];
@@ -436,7 +436,8 @@ export function createGraph(snap) {
             for (const tid of targets) for (const old of g.tasksForReq(tid)) g.addEdge({ from: task.id, to: old.id, type: 'MODIFIES', promptId: pid });
           }
         }
-        for (const t of steered) emit('task.revise', { id: t.id, key: steerKey, promptId: pid }, `task.revise:${t.id}:${steerKey}`);
+        // V5-01 (163): each revision records its predecessor, the steering prompt and the exact new requirement(s) it brought.
+        for (const t of steered) emit('task.revise', { id: t.id, key: steerKey, promptId: pid, reqIds }, `task.revise:${t.id}:${steerKey}`);
         return { relation, reqIds, taskIds, acIds, workstream: ws };
       } catch { return null; }
     },
