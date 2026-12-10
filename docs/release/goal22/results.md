@@ -37,7 +37,7 @@ Instruction wording (template CLAUDE.md / AGENTS.md / core.md, +143 bytes each):
 | Advisor (Sol) bounded rounds | `runtime/sol-review.mjs` | VERIFIED EXISTING |
 | Release / publish receipts, consumer checks | `plan.mjs publishDecision`, `scripts/release/verify-release.mjs` | VERIFIED EXISTING |
 | Update snapshot / rollback, legacy Stop retirement | `src/core/updateSafety.js`, `retireLegacyStopHooks.js`, `mergeHooks` | VERIFIED EXISTING |
-| Execution trace linking recorded `next` to the executed action (U2) | none | MISSING — kept advisory; adding a hook/forced turn was rejected (speed + owner directive) |
+| Execution trace linking recorded `next` to the executed action (U2) | `runtime/mission/plan.mjs` `st.trace` + `ukit mission plan trace` | BUILT in 5.2.33 without a hook: `plan next "<new>" --verified "<what ran>" [--result fail]` links the recorded Next to the executed action and its result |
 
 ## 3. Behavioural trials (live, `evidence/live-trials.txt`)
 
@@ -150,7 +150,7 @@ Probes: `E:hook-chain-probe.txt`, `E:hook-conflict-probe.txt`, `E:hook-upgrade-p
 | H016 | P | PRES | `grep -c` allowed (all); new named test in `T:integration/sensitiveDataGuard` |
 | H017 | P | PRES | `.env.example` allowed (all) |
 | H018 | P | PRES | owner asset deny, neighbour allow (all) |
-| H019 | P (partial) | UNRES→IMPR | next step survives resume/compact pointer (RC5); no execution trace (U2, intentionally no hook) |
+| H019 | D | UNRES→IMPR | next step survives resume/compact pointer (RC5); 5.2.33 trace links recorded Next → executed action → result (`T:mission/planNextTrace`, no hook) |
 | H020 | P | PRES | receipted mutation not replayed (`T:plan-boundaries`) |
 | H021 | P | PRES | same job id in restore (cand) |
 | H022 | P | PRES | late result applied once (`T:plan-boundaries`) |
@@ -218,5 +218,5 @@ One complete batched run (`test-batches.mjs run`, darwin arm64, `workers 1`): 12
 
 - No local Windows host. Scenario 1 runs on GitHub-hosted Windows runners (run 48487315874), not on an owner's Windows machine.
 - Live trials: small samples (2–3 per arm per case); both arms succeed on these fixtures, so the candidate's gain is shown by deterministic replay, not live data.
-- U2 (trace from recorded `next` to executed action) intentionally not added as a hook; continuity relies on restore text + EXEC-05 instruction.
+- U2 (trace from recorded `next` to executed action): built in 5.2.33 as plan state (`st.trace`, `ukit mission plan trace`), still no hook; the agent records each finished Next step through `plan next --verified`.
 - `askUser` trial heuristic is a regex over the reply tail; reported only, never used as the grade.

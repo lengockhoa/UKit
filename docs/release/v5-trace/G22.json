@@ -25,7 +25,8 @@
     "r10": "commit:e09b5a3f",
     "r11": "commit:9d389097",
     "r12": "commit:cacd74ad",
-    "r13": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+    "r13": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "r14": "test:tests/mission/planNextTrace.test.js#links the recorded Next to the action reported as executed and its result"
   },
   "requirements": [
     {"id":"001","textSha":"f1873f3c8dfa2345","status":"done","evidence":["r1","r2","r3","r4","r5"],"gap":""},
@@ -296,7 +297,7 @@
     {"id":"H016","textSha":"9b87bf5f7fd000a1","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},
     {"id":"H017","textSha":"96c4311e12057351","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},
     {"id":"H018","textSha":"113c0d1b83b0b581","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},
-    {"id":"H019","textSha":"18e4c7a5ae9ca6a0","status":"partial","evidence":["r6","r7","r8","r9","r5"],"gap":"H019: next step survives resume/compact pointer (RC5); no execution trace (U2, intentionally no hook)"},
+    {"id":"H019","textSha":"18e4c7a5ae9ca6a0","status":"done","evidence":["r14","r6","r5"],"gap":""},
     {"id":"H020","textSha":"678685e58e7c1369","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},
     {"id":"H021","textSha":"a81dd1ead7fb56e2","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},
     {"id":"H022","textSha":"fe997c0e1146feea","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},

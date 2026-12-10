@@ -30,7 +30,9 @@
 //        V5-15 optional broader work found mid-task. A proposal never enters milestones, nextStep or closure (the
 //        accepted scope is not held open); only an owner 'accepted' decision appends it as milestone 'x-<id>'.
 //   suspend({..., reason})   honest suspended state when the host stops with work left; cleared by the next plan event
-//   setNext({..., action, verified?})                                last verified action + next eligible action
+//   setNext({..., action, verified?, result?})                       last verified action + next eligible action. When
+//        `verified` is given and a Next was recorded before, a trace entry links that recorded Next to the action actually
+//        executed and its result (ok|fail; default ok): st.trace (newest last, capped 20). G22-H019 — no hook involved.
 //   setPlanBlocker({..., id, cause, prerequisite, milestone?}) / clearPlanBlocker({..., id})
 //        a milestone-scoped blocker parks only that milestone; independent milestones keep running
 //   readPlan(projectRoot, missionId, {now?}) -> state | null
@@ -64,6 +66,8 @@ const MILESTONE_STATUS = new Set(['pending', 'in_progress', 'partial', 'done', '
 const JOB_OUTCOMES = new Set(['success', 'failure', 'timeout', 'cancelled']);
 const MUTATION_OUTCOMES = new Set(['success', 'failure', 'absent']);
 const DEFAULT_RELEASE_GATES = ['release-verify', 'review'];
+const TRACE_RESULTS = new Set(['ok', 'fail']);
+const TRACE_CAP = 20;
 const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'decision.record', 'plan.suspend', 'expansion.propose', 'expansion.decide'];
 const clean = (s, n = 300) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
@@ -201,10 +205,11 @@ export async function suspend({ projectRoot, missionId, reason, sessionKey = nul
   if (!reason) return { ok: false, reason: 'invalid' };
   return emit(projectRoot, missionId, 'plan.suspend', { reason: clean(reason, 240) });
 }
-export async function setNext({ projectRoot, missionId, action, verified, sessionKey = null, controllerGeneration = null } = {}) {
+export async function setNext({ projectRoot, missionId, action, verified, result, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!action && !verified) return { ok: false, reason: 'invalid' };
-  return emit(projectRoot, missionId, 'next.set', { action: clean(action || '', 300), verified: verified === undefined ? null : clean(verified, 300) });
+  if (result !== undefined && !TRACE_RESULTS.has(result)) return { ok: false, reason: 'invalid-result' };
+  return emit(projectRoot, missionId, 'next.set', { action: clean(action || '', 300), verified: verified === undefined ? null : clean(verified, 300), result: verified ? (result || 'ok') : null });
 }
 export async function setPlanBlocker({ projectRoot, missionId, id, cause, prerequisite, milestone = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -283,13 +288,14 @@ function applyPlanEvents(st, events) {
         milestones: keepAccepted((d.milestones || []).map((m) => ({ ...m, evidenceRefs: [] })), prev), maxJobAttempts: d.maxJobAttempts || DEFAULT_MAX_JOB_ATTEMPTS,
         releaseGates: d.releaseGates || prev?.releaseGates || DEFAULT_RELEASE_GATES, mutations: prev?.mutations || [], decisions: prev?.decisions || {}, suspended: null, roleFlow: d.roleFlow || prev?.roleFlow || null,
         candidate: prev?.candidate || null, candidates: prev?.candidates || [], evidence: prev?.evidence || [], jobs: prev?.jobs || [],
-        releases: prev?.releases || [], expansions: prev?.expansions || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, blockers: prev?.blockers || {}, updatedAt: e.ts,
+        releases: prev?.releases || [], expansions: prev?.expansions || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, trace: prev?.trace || [], blockers: prev?.blockers || {}, updatedAt: e.ts,
       };
       continue;
     }
     if (!st) continue;
     st.updatedAt = e.ts;
     if (!st.expansions) st.expansions = []; // fold snapshots written before 5.2.14
+    if (!st.trace) st.trace = []; // fold snapshots written before 5.2.33
     st.suspended = e.kind === 'plan.suspend' ? { reason: d.reason, ts: e.ts } : null;
     switch (e.kind) {
       case 'milestone.update': {
@@ -326,8 +332,12 @@ function applyPlanEvents(st, events) {
       }
       case 'decision.record': st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope, rejected: d.rejected, ts: e.ts } }; break;
       case 'next.set':
+        // Trace (G22-H019): the Next recorded before this event -> the action reported as executed -> its result.
+        if (d.verified) {
+          st.trace = [...st.trace, { next: st.next?.action || '', nextAt: st.next?.ts || null, executed: d.verified, result: d.result || 'ok', at: e.ts, seq: e.seq ?? null }].slice(-TRACE_CAP);
+          st.lastVerified = { action: d.verified, ts: e.ts };
+        }
         if (d.action) st.next = { action: d.action, ts: e.ts };
-        if (d.verified) st.lastVerified = { action: d.verified, ts: e.ts };
         break;
       case 'planblocker.set': st.blockers = { ...st.blockers, [d.id]: { id: d.id, cause: d.cause, prerequisite: d.prerequisite, milestone: d.milestone || '', ts: e.ts } }; break;
       case 'expansion.propose':
@@ -374,7 +384,7 @@ export function foldPlan(events, { now = Date.now() } = {}) {
 // Cached raw fold (plan-fold.json = {v, seq, anchorId, state}): only events after `seq` are read (bounded tail read).
 // Valid only when the event at `seq` is still the one the snapshot was built from; anything doubtful rebuilds from the
 // log. Written without the mission lock (atomic tmp+rename): a racing writer can only leave an older, still-valid snapshot.
-const PLAN_FOLD_VERSION = 1;
+const PLAN_FOLD_VERSION = 2; // 2: st.trace (cold rebuild so older snapshots gain the full trace)
 const PLAN_KINDS = new Set(PLAN_KIND_LIST);
 const planFoldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'plan-fold.json');
 
@@ -558,6 +568,12 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
   return { mismatches, actions };
 }
 
+/** Full Next -> executed action -> result trace (oldest first), one line per step. '' when no plan or no trace. */
+export function renderTrace(st) {
+  if (!st?.trace?.length) return '';
+  return redactText(st.trace.map((x, i) => `${i + 1}. [${x.result}] next: ${x.next || '(none recorded)'} -> executed: ${x.executed}${x.at ? ` @ ${new Date(x.at).toISOString()}` : ''}`).join('\n')).text;
+}
+
 export function renderPlan(st, maxChars = 900) {
   if (!st) return '';
   const L = [];
@@ -577,7 +593,9 @@ export function renderPlan(st, maxChars = 900) {
   for (const j of st.jobs.filter((x) => x.status === 'running' || (!x.stale && ['failure', 'timeout'].includes(x.status))).slice(-3)) L.push(`- job ${j.jobId} ${j.kind} ${j.status}${j.derived ? ` (${j.derived})` : ''}${j.blocks ? ` blocks: ${j.blocks.slice(0, 60)}` : ''}`);
   const optional = st.expansions.filter((x) => x.status === 'proposed');
   if (optional.length) L.push(`- optional expansion awaiting owner decision (does not hold this scope open): ${optional.map((x) => `${x.id} ${x.title.slice(0, 60)}`).join('; ')}`.slice(0, 260));
-  if (st.lastVerified) L.push(`- last verified: ${st.lastVerified.action.slice(0, 140)}`);
+  const tr = st.trace?.[st.trace.length - 1];
+  if (tr) L.push(`- last step: ${tr.next ? `next "${tr.next.slice(0, 70)}"` : '(no recorded next)'} -> executed "${tr.executed.slice(0, 70)}" -> ${tr.result}`);
+  else if (st.lastVerified) L.push(`- last verified: ${st.lastVerified.action.slice(0, 140)}`);
   const n = nextStep(st);
   const nx = n.kind === 'action' || n.kind === 'milestone' ? n.action
     : n.kind === 'await-job' ? `await ${n.jobs.map((j) => j.jobId).join(', ')} (host notification), then validate result${n.ready ? `; meanwhile ${n.ready.action}` : ''}`

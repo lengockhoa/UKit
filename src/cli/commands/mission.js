@@ -57,7 +57,7 @@ export function printMissionHelp(log = console.log) {
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
   log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref]');
-  log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"]');
+  log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
   log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected]');
   log('  plan grant <version> [--action publish] [--by owner]  V5-14 grant bound to the current candidate (needed when releaseGates name release-grant)');
   log('  plan expansion propose <id> "<title>" [--evidence e] [--modules a,b] [--value v] [--scope s] | expansion accepted|declined <id>');
@@ -131,7 +131,14 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   }
   if (sub === 'next') {
     const verified = flag(args, '--verified');
-    done(await plan.setNext({ ...ctx, action: args.join(' '), verified: typeof verified === 'string' ? verified : undefined }), 'next action set');
+    const result = flag(args, '--result');
+    done(await plan.setNext({ ...ctx, action: args.join(' '), verified: typeof verified === 'string' ? verified : undefined, result: typeof result === 'string' ? result : undefined }), 'next action set');
+    return;
+  }
+  if (sub === 'trace') {
+    const st = plan.readPlan(projectRoot, missionId);
+    const text = st && plan.renderTrace ? plan.renderTrace(st) : '';
+    log(text ? safe(text) : '[UKit] mission plan trace: none (recorded by `plan next "<next>" --verified "<done>" [--result ok|fail]`).');
     return;
   }
   if (sub === 'blocker') {

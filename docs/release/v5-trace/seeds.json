@@ -126972,15 +126972,13 @@
    "row": "G22",
    "from": 1019,
    "to": 1019,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/mission/planNextTrace.test.js#links the recorded Next to the action reported as executed and its result",
     "commit:c691da9e",
-    "commit:bea76c69",
-    "commit:7ff3c6f1",
-    "commit:7e1cb11f",
     "doc:docs/release/goal22/results.md"
    ],
-   "gap": "H019: next step survives resume/compact pointer (RC5); no execution trace (U2, intentionally no hook)",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
   },
   {
