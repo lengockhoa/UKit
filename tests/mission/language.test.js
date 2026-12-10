@@ -9,6 +9,8 @@ afterEach(cleanRoots);
 const VI = 'Hãy thêm chức năng xuất CSV cho trang báo cáo và không được làm hỏng các test hiện có.';
 const EN = 'Please add a CSV export to the reports page and keep existing tests green.';
 const SHA = 'a'.repeat(64);
+// A long multi-part master (G22: short one-task prompts are read directly, see languageShortPrompt.test.js).
+const VI_MASTER = [VI, 'Yêu cầu 1: cột ngày phải theo định dạng dd/mm/yyyy.', 'Yêu cầu 2: thêm nút tải về ở đầu bảng.', 'Yêu cầu 3: ghi lại thay đổi vào CHANGELOG.'].join('\n');
 
 describe('detectLanguage', () => {
   it('flags Vietnamese', () => expect(detectLanguage(VI).lang).toBe('vi'));
@@ -77,7 +79,7 @@ describe('captureStep injection', () => {
   const run = (c, prompt) => captureStep({ projectRoot: c.projectRoot, config: {}, payload: { session_id: c.sessionKey, prompt } });
   it('Vietnamese master without cache asks for one normalization and VI delivery; lang recorded', async () => {
     const c = await setup();
-    const out = await run(c, VI);
+    const out = await run(c, VI_MASTER);
     const [p] = listPrompts(c.projectRoot, c.missionId);
     expect(p.lang).toBe('vi');
     expect(out).toContain('ukit mission normalize --prompt P-1');

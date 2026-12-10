@@ -200,12 +200,21 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
   } catch (e) { return { ok: false, reason: e?.code === 'EEXIST' ? 'budget-exhausted' : 'error' }; }
 }
 
-const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying.';
+const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.';
+
+// G22 short-prompt lane: a short one-task Vietnamese prompt (the laptop flow: many short consecutive prompts) is read
+// directly — the normalize round-trip only pays off for long masters whose tail requirements must survive compaction.
+export const SHORT_PROMPT_MAX_CHARS = 500;
+export function isShortPrompt(text) {
+  const t = String(text ?? '').trim();
+  return t.length > 0 && t.length <= SHORT_PROMPT_MAX_CHARS && t.split(/\r?\n/).filter((l) => l.trim()).length <= 3;
+}
 
 // Short English instruction injected through the capture additionalContext path.
-export function languageInstruction({ lang, cached, promptId, delivery = 'vi' }) {
+export function languageInstruction({ lang, cached, promptId, delivery = 'vi', short = false }) {
   const parts = [];
-  if (lang === 'vi' && !cached) parts.push(`Owner prompt ${promptId} is Vietnamese: produce its English working representation once, store it with \`ukit mission normalize --prompt ${promptId} --file <english.md>\`, then operate in English.`);
+  if (lang === 'vi' && !cached && short) parts.push(`Owner prompt ${promptId} is a short Vietnamese task: read it directly (no normalization needed) and complete it this turn.`);
+  else if (lang === 'vi' && !cached) parts.push(`Owner prompt ${promptId} is Vietnamese: produce its English working representation once, store it with \`ukit mission normalize --prompt ${promptId} --file <english.md>\`, then operate in English.`);
   else if (lang === 'vi') parts.push(`Owner prompt ${promptId} is Vietnamese: use its cached English representation (ukit mission recall ${promptId} / normalized/) and operate in English.`);
   if (delivery === 'vi') parts.push(FINAL);
   return parts.join(' ');

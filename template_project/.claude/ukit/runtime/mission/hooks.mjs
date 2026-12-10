@@ -32,7 +32,7 @@ import { addEvidence } from './plan.mjs';
 import { recordSessionBase, claimWorktree, worktreeAddPath } from './worktree-binding.mjs';
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { bindDelivery, detectLanguage, getNormalized, languageInstruction } from './language.mjs';
+import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
 export const COMBINED_RESTORE_CAP = 6000;
 const MISSION_RESTORE_CAP = 3500;
@@ -151,7 +151,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     let lang = '';
     try {
       const b = bindDelivery({ projectRoot, missionId: r.missionId, config: config ?? readConfig(projectRoot) });
-      lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery });
+      lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery, short: whole.complete && isShortPrompt(whole.text) });
     } catch { /* advisory */ }
     return [playbookNote, driftLine, lang].filter(Boolean).join('\n');
   } catch { return ''; }
