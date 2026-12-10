@@ -312,6 +312,8 @@ export async function main() {
     },
     review: {
       verdict, reviewedAt: new Date(reviewedAt).toISOString(), reviewer, fallback,
+      // The accepted disposition of every required finding (text + resolution, both bound in the native review text).
+      requiredFindings: requiredFindings.map((f) => ({ text: f.text, resolved: true, resolution: f.resolution })),
       transcript, transcriptSha256: transcriptSha, receiptSha256: sha256File(reviewReceipt),
       nativeReviewMessage: {
         host: reviewSession.host, transcript: inspectedReview.realpath, messageUuid: reviewSession.messageUuid,
