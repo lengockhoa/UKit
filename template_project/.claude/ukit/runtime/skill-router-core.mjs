@@ -1490,6 +1490,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
           'bun.lockb',
           'bun.lock',
         ];
+    // V5-16: Cargo policy files change the derived cargo commands, so they key the cache.
+    trackedFiles.push('Cargo.toml', 'Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml');
     entries.push(...(await Promise.all(trackedFiles.map(async (relativePath) => {
       try {
         const stat = await fsp.stat(path.join(projectRoot, relativePath));

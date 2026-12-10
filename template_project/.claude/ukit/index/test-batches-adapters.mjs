@@ -252,8 +252,17 @@ const cargoTargets = (ctx, files) => {
 const CARGO_WRAPPER = `const { spawnSync } = require('child_process');
 const fs = require('fs');
 const [report, ...argv] = process.argv.slice(1);
-const r = spawnSync('cargo', argv, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
-fs.writeFileSync(report, (r.stdout || '') + (r.error ? '\\nerror: ' + r.error.message + '\\n' : ''));
+const r = spawnSync('cargo', argv, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+const err = r.stderr || '';
+process.stderr.write(err);
+// Cargo prints each target header ("Running <path>", "Doc-tests <crate>") on stderr and libtest prints that
+// target's "running N tests" block on stdout, in the same order: re-attach the k-th header to the k-th block so
+// every result row keeps its target. Stderr error lines (compile/toolchain) are kept for the diagnosis.
+const headers = err.split(/\\r?\\n/).map((l) => l.trim()).filter((l) => /^(Running|Doc-tests)\\s/.test(l));
+const errors = err.split(/\\r?\\n/).map((l) => l.trim()).filter((l) => /^error(\\[E\\d+\\])?:/.test(l));
+let k = 0;
+const merged = (r.stdout || '').split('\\n').map((l) => (/^running \\d+ tests?$/.test(l.trim()) && k < headers.length ? headers[k++] + '\\n' + l : l)).join('\\n');
+fs.writeFileSync(report, merged + (errors.length ? '\\n' + errors.join('\\n') + '\\n' : '') + (r.error ? '\\nerror: ' + r.error.message + '\\n' : ''));
 process.stdout.write(r.stdout || '');
 process.exit(r.error ? 127 : r.status === 101 ? 1 : (r.status ?? 2));
 `;
