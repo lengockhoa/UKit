@@ -87,7 +87,13 @@ const runDirectory = mkdtempSync(path.join(os.tmpdir(), 'ukit-release-run-'));
 const coreQueueDir = path.join(runDirectory, 'core-queue');
 const isCoreLane = (step) => step.label.startsWith('Core test suite');
 const candidate = candidateFingerprint(rootDir);
-const run = { pid: process.pid, candidate, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null, expectedPhases: steps.length, phases: [] };
+// Invocation provenance: how this run was launched and under which platform/toolchain/configuration it executed.
+// Only UKIT_VERIFY_* knobs are recorded (never the wider environment, which may carry credentials).
+const invocation = {
+  argv: process.argv.slice(2), cwd: rootDir, node: process.version, platform: process.platform, arch: process.arch,
+  collectAll, config: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^UKIT_VERIFY_/.test(k)).sort()),
+};
+const run = { pid: process.pid, candidate, invocation, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null, expectedPhases: steps.length, phases: [] };
 const persistRun = () => writeFileSync(path.join(runDirectory, 'result.json'), `${JSON.stringify(run, null, 2)}\n`);
 persistRun();
 const thaw = engageFreeze(rootDir, { candidate });
@@ -96,6 +102,7 @@ console.log(`[release:verify] Candidate ${candidate}; run evidence ${runDirector
 process.on('exit', (code) => {
   run.exitCode = code;
   if (run.result === 'running') run.result = 'failed';
+  if (run.result !== 'passed' && !run.gate) run.gate = { decision: 'refuse', reason: `verifier exited ${code} before a PASS` };
   run.finishedAt = new Date().toISOString();
   persistRun();
 });
@@ -148,7 +155,7 @@ async function executeStep(index, signal) {
   const finishedAt = new Date().toISOString();
   running.delete(index); livePhase();
   const ok = phaseResult.nativeExitCode === 0 && phaseResult.terminationReason === 'native-exit' && !phaseResult.signal;
-  const entry = { label: step.label, ...phaseResult, startedAt, finishedAt, logFile, candidate, candidateBefore, candidateAfter };
+  const entry = { label: step.label, command: step.command, args: step.args, ...phaseResult, startedAt, finishedAt, logFile, candidate, candidateBefore, candidateAfter };
   if (firstFailure !== null && !collectAll) {
     // Late or aborted sibling after the run already failed: its output is never merged into phases.
     run.discardedPhases = [...(run.discardedPhases ?? []), entry];
@@ -182,6 +189,9 @@ if (dag.failed !== null) {
   }
   // Let nothing be scheduled; runDag already waited for running phases (aborted via signal).
   const skippedLabels = dag.skipped.map((i) => steps[i].label);
+  run.skippedPhases = skippedLabels; // never run: recorded as not-run, never as passed
+  run.gate = { decision: 'refuse', reason: `phase failed: ${steps[dag.failed].label}` };
+  persistRun();
   console.error(`[release:verify] FAILED at step: ${steps[dag.failed].label}${skippedLabels.length ? `; not run: ${skippedLabels.length} phase(s)` : ''}`);
   process.exit(results[dag.failed]?.nativeExitCode || 1);
 }
@@ -204,6 +214,7 @@ if (mismatched.length) {
   process.exit(1);
 }
 run.phase = null;
+run.gate = { decision: 'pass', reason: `${steps.length} official phases ended in native exit 0 on candidate ${candidate}` };
 run.result = 'passed';
 persistRun();
 console.log(`\n[release:verify] All release checks passed in ${fmt(Date.now() - t0)}.`);

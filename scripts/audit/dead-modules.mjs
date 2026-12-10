@@ -91,13 +91,7 @@ function stringTargets(root, from, str, srcAbs) {
   return hits;
 }
 
-export function analyze(root = ROOT) {
-  const group = (d) => walk(path.join(root, d));
-  const src = group('src').filter((f) => CODE.test(f));
-  const entries = new Set([
-    ...group('bin'), ...group('scripts'), ...group('template_project'), ...manifestEntries(root),
-  ]);
-  const tests = new Set(group('tests'));
+function grapher(root, src) {
   const edges = (f, withStrings = false) => {
     const out = new Set();
     const text = fs.readFileSync(f, 'utf8');
@@ -116,12 +110,31 @@ export function analyze(root = ROOT) {
     }
     return out;
   };
-  const reach = (starts, withStrings = false) => {
+  return (starts, withStrings = false) => {
     const seen = new Set(starts);
     const q = [...starts];
     while (q.length) for (const n of edges(q.pop(), withStrings)) if (!seen.has(n)) { seen.add(n); q.push(n); }
     return seen;
   };
+}
+
+// Static call graph from chosen entry files (repo-relative), for comparison with an observed runtime trace:
+// returns the repo-relative code files the static walker reaches (imports only, or + string references).
+export function staticReach(root, entryRels, { withStrings = false } = {}) {
+  const src = walk(path.join(root, 'src')).filter((f) => CODE.test(f));
+  const reach = grapher(root, src);
+  const starts = entryRels.map((r) => path.join(root, r)).filter((f) => fs.existsSync(f));
+  return [...reach(starts, withStrings)].map((f) => path.relative(root, f).split(path.sep).join('/')).sort();
+}
+
+export function analyze(root = ROOT) {
+  const group = (d) => walk(path.join(root, d));
+  const src = group('src').filter((f) => CODE.test(f));
+  const entries = new Set([
+    ...group('bin'), ...group('scripts'), ...group('template_project'), ...manifestEntries(root),
+  ]);
+  const tests = new Set(group('tests'));
+  const reach = grapher(root, src);
   const prod = reach(entries);
   const prodStr = reach(entries, true);
   const withTests = reach([...entries, ...tests]);
