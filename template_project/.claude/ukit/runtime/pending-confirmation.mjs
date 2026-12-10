@@ -60,7 +60,24 @@ export function readConfirmationConfig(projectRoot) {
 const clip = (x, n) => { const t = String(x || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
 // Registers the session's single pending proposal (a newer one replaces an older pending one).
-export function proposeConfirmation({ projectRoot, sessionId, engine = 'claude', taskInstanceId = null, kind = 'generic', action = null, summary, impact, ttlMs, now = Date.now() }) {
+// `options` (V5-14, optional, 2-6 entries of `{id, label, difference?}`) turns it into a short multi-option choice: the reply
+// selects one by number or label and the selected option identity is recorded; `difference` is the material tradeoff that
+// needs the owner. Without options it stays the yes/no proposal.
+function cleanOptions(options) {
+  if (!Array.isArray(options)) return null;
+  const out = [];
+  for (const o of options.slice(0, 6)) {
+    const label = clip(typeof o === 'string' ? o : o?.label, 80);
+    if (!label) continue;
+    const id = clip(typeof o === 'object' && o?.id ? o.id : `o${out.length + 1}`, 40);
+    const difference = clip(typeof o === 'object' ? o?.difference : '', 200);
+    if (out.some((x) => x.id === id)) continue;
+    out.push({ id, label, ...(difference ? { difference } : {}) });
+  }
+  return out.length >= 2 ? out : null;
+}
+
+export function proposeConfirmation({ projectRoot, sessionId, engine = 'claude', taskInstanceId = null, kind = 'generic', action = null, summary, impact, options = null, ttlMs, now = Date.now() }) {
   if (!projectRoot || !sessionId) throw new Error('proposeConfirmation: projectRoot and sessionId are required');
   if (!String(summary || '').trim()) throw new Error('proposeConfirmation: summary is required');
   const ttl = Number(ttlMs) > 0 ? Number(ttlMs) : readConfirmationConfig(projectRoot).ttlMs;
@@ -68,7 +85,7 @@ export function proposeConfirmation({ projectRoot, sessionId, engine = 'claude',
     id: `C-${crypto.randomBytes(4).toString('hex')}`,
     sessionId: String(sessionId), engine: String(engine || 'claude'), projectRoot: realRoot(projectRoot),
     taskInstanceId: taskInstanceId || null, kind: KINDS.has(kind) ? kind : 'generic', action: action ?? null,
-    summary: clip(summary, 300), impact: clip(impact || 'không rõ', 300),
+    summary: clip(summary, 300), impact: clip(impact || 'không rõ', 300), options: cleanOptions(options), selectedOption: null,
     createdAt: now, expiresAt: now + ttl, status: 'pending', resolvedAt: null, consumedBy: null,
   };
   withLock(confirmationFile(projectRoot, sessionId), () => atomicWrite(confirmationFile(projectRoot, sessionId), JSON.stringify(p, null, 2)));
@@ -111,6 +128,19 @@ export function classifyConfirmationReply(text) {
   return yes ? 'yes' : 'no';
 }
 
+// A reply selects exactly one option: a bare number ("2", "phương án 2", "option 2"), or a label named by exactly one option.
+// Anything naming zero or several options stays ambiguous; a plain refusal declines the whole choice.
+function selectOption(options, reply) {
+  const raw = String(reply ?? '').trim();
+  if (!raw || raw.length > 80 || /[?？]/.test(raw)) return null;
+  const t = norm(raw).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const num = /^(?:(?:phuong an|option|so|chon|lua chon)\s+)*(\d{1,2})$/.exec(t);
+  if (num) return options[Number(num[1]) - 1] || null;
+  const hits = options.filter((o) => { const l = norm(o.label).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); return l && (t === l || ` ${t} `.includes(` ${l} `)); });
+  if (hits.length === 1) return hits[0];
+  return hits.length === 0 && classifyConfirmationReply(raw) === 'no' ? 'declined' : null;
+}
+
 // One-shot resolution under the lock. Status:
 //  none (no pending proposal) · confirmed · declined · expired (reported, never executed) · wrong-task (stays pending)
 //  · ambiguous (stays pending).
@@ -125,6 +155,15 @@ export function resolveConfirmation({ projectRoot, sessionId, taskInstanceId = n
       Object.assign(p, { status: 'expired', resolvedAt: now });
       atomicWrite(file, JSON.stringify(p, null, 2));
       return { status: 'expired', proposal: p };
+    }
+    if (Array.isArray(p.options) && p.options.length) {
+      if (p.taskInstanceId && taskInstanceId && p.taskInstanceId !== taskInstanceId) return { status: 'wrong-task', proposal: p };
+      const picked = selectOption(p.options, reply);
+      if (picked === 'declined') { Object.assign(p, { status: 'declined', resolvedAt: now, consumedBy: crypto.createHash('sha256').update(String(reply)).digest('hex').slice(0, 16) }); atomicWrite(file, JSON.stringify(p, null, 2)); return { status: 'declined', proposal: p }; }
+      if (!picked) return { status: 'ambiguous', proposal: p };
+      Object.assign(p, { status: 'selected', selectedOption: picked.id, resolvedAt: now, consumedBy: crypto.createHash('sha256').update(String(reply)).digest('hex').slice(0, 16) });
+      atomicWrite(file, JSON.stringify(p, null, 2));
+      return { status: 'selected', option: picked, proposal: p };
     }
     const answer = classifyConfirmationReply(reply);
     if (!answer) return { status: 'ambiguous', proposal: p };
@@ -152,6 +191,10 @@ export function cancelConfirmation({ projectRoot, sessionId, reason = 'cancelled
 }
 
 export function renderProposal(p) {
+  if (Array.isArray(p.options) && p.options.length) {
+    const list = p.options.map((o, i) => `${i + 1}. ${o.label}${o.difference ? ` (${o.difference})` : ''}${i === 0 ? ' (Đề xuất)' : ''}`).join(' · ');
+    return `Đề xuất: ${p.summary}. Ảnh hưởng: ${p.impact}. Chọn: ${list}. Trả lời số hoặc tên lựa chọn, hoặc “Không” để dừng bước này. [ukit-confirm ${p.id}]`;
+  }
   return `Đề xuất: ${p.summary}. Ảnh hưởng: ${p.impact}. Trả lời “Có” (Đề xuất) để tiếp tục, hoặc “Không” để dừng bước này. [ukit-confirm ${p.id}]`;
 }
 
