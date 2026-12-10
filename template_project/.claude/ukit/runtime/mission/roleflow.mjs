@@ -1,5 +1,5 @@
 // V5-05 flexible team contribution: pure role-flow selection for BA / Tester / Implement / QC.
-// selectRoleFlow(signals) -> {v, director, flow:[{role,status:'run'|'skip',reason,order,after[],target?}], order[]}
+// selectRoleFlow(signals) -> {v, director, flow:[{role,status:'run'|'skip',reason,order,after[],reordered?,target?}], order[]}
 //   signals: {trivial?, ambiguous?, newBehavior?, codeChange? (default true), testsChanged?, highRisk?, tdd?,
 //             requestedRoles?: string[] (owner's explicit request is kept), maxWorkers?: number (root worker cap)}
 // Only useful roles run; every skipped role records a reason. Order respects dependencies:
@@ -36,7 +36,10 @@ export function selectRoleFlow(signals = {}) {
     if (role === 'QC') after = active.filter((r) => r !== 'QC');
     else if (role === 'Implement' && s.tdd && runs.Tester) after = ['Tester'];
     if (role !== 'BA' && runs.BA && !after.includes('BA')) after = ['BA', ...after];
-    return { role, status: 'run', reason: decide[role], order: idx + 1, after, ...(role === 'QC' ? { target: 'integrated-candidate' } : {}) };
+    // #387: a role moved from its default slot (Implement before Tester) records why it was reordered.
+    const reordered = s.tdd && runs.Tester && runs.Implement && (role === 'Tester' || role === 'Implement')
+      ? (role === 'Tester' ? 'tdd: tests written before Implement' : 'tdd: implements against the Tester output') : null;
+    return { role, status: 'run', reason: decide[role], order: idx + 1, after, ...(reordered ? { reordered } : {}), ...(role === 'QC' ? { target: 'integrated-candidate' } : {}) };
   });
   return {
     v: 1,
@@ -53,6 +56,7 @@ export function sanitizeRoleFlow(rf) {
   const flow = rf.flow.filter((f) => f && ROLES.includes(f.role)).slice(0, 4).map((f) => ({
     role: f.role, status: f.status === 'run' ? 'run' : 'skip', reason: clip(f.reason, 120), order: Number.isInteger(f.order) ? f.order : null,
     after: (Array.isArray(f.after) ? f.after : []).filter((r) => ROLES.includes(r)),
+    ...(f.reordered ? { reordered: clip(f.reordered, 120) } : {}),
     ...(f.target ? { target: clip(f.target, 40) } : {}),
   }));
   return { v: 1, director: { role: 'Director', owns: ['integration', 'canonical-state'], integratesBefore: 'QC' }, flow, order: flow.filter((f) => f.status === 'run').sort((a, b) => a.order - b.order).map((f) => f.role) };
