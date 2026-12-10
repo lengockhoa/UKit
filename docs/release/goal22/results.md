@@ -207,7 +207,12 @@ One complete batched run (`test-batches.mjs run`, darwin arm64, `workers 1`): 12
 
 ## 10. Release and consumer evidence
 
-Filled after publication.
+- Shipped as **5.2.31** (5.2.29/5.2.30 shipped in parallel with UVE fixes; Goal 22 commits rebased onto v5.2.30 unchanged, range-diff `=`). Tag v5.2.31 @8d701201, branch release/v5.2.31, GitHub Release Latest.
+- Gates on candidate fingerprint d3f67389…1263: `yarn release:verify` PASS 537.3 s (15/15 phases); independent review APPROVED (receipt bound to the native reviewer session); publish-guard PASS.
+- npm: `@ngockhoale/ukit@5.2.31`, dist-tag latest = 5.2.31, integrity sha512-/Nu7q+zN…9vRQ== match; `verify-release.mjs --post-publish` PASS. Registry visibility took ~8 min after publish (no retry issued).
+- Consumer (clean isolated npm prefix): `ukit install --tools=all` exit 0, `ukit doctor` All checks passed, shipped language.mjs carries the short-prompt lane, playbook-registry carries the perf-order routing.
+- Upgrade 5.2.28 → 5.2.31 with a user env key in .claude/settings.json: `ukit update` exit 0, second update exit 0, user key preserved, doctor All checks passed.
+- Pre-release failures on the way (none weakened): WORKLOG 601/600 and STATUS 151/150 budgets (rotated/folded), pack 11,863,846 > 11,860,000 ceiling (CHANGELOG 5.2.1–5.2.10 archived), one load-timing failure in playbookDelivery long-prompt test under host load ~15 (candidate 30–58 ms vs 5.2.30 29–52 ms measured; passed 3/3 alone and in the rerun).
 
 ## 11. Limitations
 
