@@ -1,0 +1,50 @@
+# Real-user path through the PUBLIC npm registry on Windows (and Linux as a control):
+# npm install -g @ngockhoale/ukit@<previous> -> ukit install --tools=all -> doctor -> ukit update (registry) -> doctor.
+# MANUAL ONLY: workflow_dispatch is the sole trigger. Standard GitHub-hosted runners, no secrets, read-only token.
+# Dispatch:  gh workflow run registry-consumer.yml --ref main [-f from=<version>]
+name: registry-consumer
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'Published version to start from (default: the one before latest)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-consumer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  consumer:
+    name: registry consumer ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Only the harness and src/core/npmCommand.js are used from the checkout; ukit itself comes from npm.
+      - name: Registry consumer E2E
+        shell: bash
+        env:
+          FROM: ${{ inputs.from }}
+        run: node scripts/e2e/registry-consumer.mjs ${FROM:+--from=$FROM} --out=registry-consumer-${{ matrix.os }}.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registry-consumer-${{ matrix.os }}
+          path: registry-consumer-${{ matrix.os }}.json
+          if-no-files-found: ignore
