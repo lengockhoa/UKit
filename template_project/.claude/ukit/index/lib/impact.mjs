@@ -83,6 +83,17 @@ function writeSynced(file, body) {
   const fd = fs.openSync(file, 'w');
   try { fs.writeSync(fd, body); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
 }
+// win32 MoveFileEx fails transiently (EPERM/EBUSY/EACCES) while a concurrent process holds the target open: retry briefly.
+const RETRYABLE_RENAME = new Set(['EPERM', 'EBUSY', 'EACCES']);
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function renameRetry(from, to, tries = 5) {
+  for (let i = 1; ; i++) {
+    try { fs.renameSync(from, to); return; } catch (e) {
+      if (i >= tries || !RETRYABLE_RENAME.has(e?.code)) throw e;
+      sleepSync(10 * i);
+    }
+  }
+}
 function syncDir(d) { try { const fd = fs.openSync(d, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } } catch { /* best effort (win32) */ } }
 
 const ageMs = (p) => { try { return Math.max(0, Date.now() - fs.statSync(p).mtimeMs); } catch { return Infinity; } };
@@ -238,7 +249,13 @@ function saveCheckpoint(dir, project, v, baseGen, entries, producerVersion) {
   if (!okSeg) {
     const tmp = path.join(segDir, `${digest}.${uniq}.tmp`);
     writeSynced(tmp, seg);
-    try { fs.renameSync(tmp, sp); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* */ } throw e; }
+    try { renameRetry(tmp, sp); } catch (e) {
+      try { fs.unlinkSync(tmp); } catch { /* */ }
+      // Content-addressed: a concurrent writer that already placed identical bytes satisfies this write.
+      let same = false;
+      try { same = sha(fs.readFileSync(sp)) === digest; } catch { /* absent or unreadable */ }
+      if (!same) throw e;
+    }
     syncDir(segDir);
   }
   const lock = acquireLock(dir, project);
@@ -256,7 +273,7 @@ function saveCheckpoint(dir, project, v, baseGen, entries, producerVersion) {
     }));
     const tmp = path.join(cacheDir(dir), `checkpoint-${project}.${uniq}.tmp`);
     writeSynced(tmp, pointer);
-    try { fs.renameSync(tmp, pointerPath(dir, project)); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* */ } throw e; }
+    try { renameRetry(tmp, pointerPath(dir, project)); } catch (e) { try { fs.unlinkSync(tmp); } catch { /* */ } throw e; }
     syncDir(cacheDir(dir));
     return { commit: 'committed', rev };
   } finally { releaseLock(lock.lp, lock.body); }

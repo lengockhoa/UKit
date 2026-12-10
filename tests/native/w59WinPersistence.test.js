@@ -8,11 +8,10 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 import { computeImpact, gcImpactCache, pinCheckpoint, reclaimLock, sweepTombstones, processStartToken, KEEP_GENERATIONS } from '../../template_project/.claude/ukit/index/lib/impact.mjs';
 import { projectId, writeEvidence, readEvidence, evidenceDir, UVE_SCHEMA } from '../../template_project/.claude/ukit/index/uve.mjs';
 
-const IMPACT_URL = pathToFileURL(path.resolve('template_project/.claude/ukit/index/lib/impact.mjs')).href;
+const IMPACT_URL = new URL('../../template_project/.claude/ukit/index/lib/impact.mjs', import.meta.url).href;
 const tmps = [];
 afterEach(() => { while (tmps.length) fs.rmSync(tmps.pop(), { recursive: true, force: true }); });
 const mk = (prefix = 'w59-per-') => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix))); tmps.push(d); return d; };
@@ -193,7 +192,7 @@ describe('UVE persistence on the real host filesystem', () => {
       let out = ''; c.stdout.on('data', (d) => { out += d; }); c.on('close', () => res(out.trim()));
     });
     const commits = await Promise.all(Array.from({ length: 4 }, one));
-    expect(commits.every((c) => ['committed', 'superseded', 'locked'].includes(c))).toBe(true);
+    expect(commits.filter((c) => !['committed', 'superseded', 'locked'].includes(c)), `commits: ${JSON.stringify(commits)}`).toEqual([]);
     const n = commits.filter((c) => c === 'committed').length;
     expect(n).toBeGreaterThanOrEqual(1);
     expect(ptr(q).graphRevision).toBe(1 + n);

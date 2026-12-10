@@ -591,6 +591,38 @@ pub enum Commit {
     Locked,
 }
 
+/// win32 MoveFileEx fails transiently (sharing violation / access denied) while a concurrent process holds the
+/// target open: retry briefly (twin of `renameRetry` in lib/impact.mjs).
+fn rename_retry(from: &Path, to: &Path) -> std::io::Result<()> {
+    rename_retry_with(from, to, |a, b| fs::rename(a, b))
+}
+
+fn rename_retry_with(from: &Path, to: &Path, mut rename: impl FnMut(&Path, &Path) -> std::io::Result<()>) -> std::io::Result<()> {
+    let mut i = 1u64;
+    loop {
+        match rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) if i < 5 && (e.kind() == std::io::ErrorKind::PermissionDenied || (cfg!(windows) && e.raw_os_error() == Some(32))) => {
+                std::thread::sleep(std::time::Duration::from_millis(10 * i));
+                i += 1;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Move a content-addressed segment into place. A failed rename is still a success when the target already holds
+/// bytes hashing to `digest` (a concurrent writer placed identical content); anything else rethrows. `rename` is a test seam.
+fn place_segment(tmp: &Path, sp: &Path, digest: &str, rename: impl FnMut(&Path, &Path) -> std::io::Result<()>) -> std::io::Result<()> {
+    if let Err(e) = rename_retry_with(tmp, sp, rename) {
+        let _ = fs::remove_file(tmp);
+        if fs::read(sp).map_or(true, |b| sha_hex(&b) != digest) {
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
 /// Content-addressed segment first, then the per-project pointer under the
 /// owner lock with compare-and-swap on the generation: a writer whose base
 /// generation is no longer current discards its work (`Superseded`) and never
@@ -610,9 +642,7 @@ fn save_checkpoint(dir: &Path, project: &str, v: &Versions, base_gen: u64, entri
     if fs::read(&sp).map_or(true, |b| sha_hex(&b) != digest) {
         let tmp = seg_dir.join(format!("{digest}.{uniq}.tmp"));
         write_synced(&tmp, &seg)?;
-        fs::rename(&tmp, &sp).inspect_err(|_| {
-            let _ = fs::remove_file(&tmp);
-        })?;
+        place_segment(&tmp, &sp, &digest, |a, b| fs::rename(a, b))?;
         sync_dir(&seg_dir);
     }
     let Some(_lock) = OwnerLock::acquire(dir, project) else {
@@ -639,7 +669,7 @@ fn save_checkpoint(dir: &Path, project: &str, v: &Versions, base_gen: u64, entri
     let pp = pointer_path(dir, project);
     let tmp = cache_dir(dir).join(format!("checkpoint-{project}.{uniq}.tmp"));
     write_synced(&tmp, &pointer)?;
-    fs::rename(&tmp, &pp).inspect_err(|_| {
+    rename_retry(&tmp, &pp).inspect_err(|_| {
         let _ = fs::remove_file(&tmp);
     })?;
     sync_dir(&cache_dir(dir));
@@ -1494,6 +1524,38 @@ mod tests {
         });
         let r = run(&root, &state, "p", edges, vec![]);
         assert_eq!(r["cold"], false, "{r}");
+    }
+
+    #[test]
+    fn place_segment_handles_rename_failures() {
+        use std::io::{Error, ErrorKind};
+        let d = std::env::temp_dir().join(format!("ukit-place-seg-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let (tmp, sp) = (d.join("s.tmp"), d.join("s.json"));
+        let body = b"segment-bytes";
+        let digest = sha_hex(body);
+        let denied = || Err(Error::new(ErrorKind::PermissionDenied, "denied"));
+        // transient failures are retried, then the rename lands
+        fs::write(&tmp, body).unwrap();
+        let mut n = 0;
+        place_segment(&tmp, &sp, &digest, |a, b| { n += 1; if n < 3 { denied() } else { fs::rename(a, b) } }).unwrap();
+        assert_eq!(n, 3);
+        assert_eq!(fs::read(&sp).unwrap(), body);
+        // persistent failure with identical bytes already in place: accepted, tmp removed
+        fs::write(&tmp, body).unwrap();
+        place_segment(&tmp, &sp, &digest, |_, _| denied()).unwrap();
+        assert!(!tmp.exists());
+        // persistent failure with wrong bytes in place: the error surfaces, corruption is never accepted
+        fs::write(&sp, b"junk").unwrap();
+        fs::write(&tmp, body).unwrap();
+        assert!(place_segment(&tmp, &sp, &digest, |_, _| denied()).is_err());
+        assert!(!tmp.exists());
+        // non-transient errors are not retried
+        fs::write(&tmp, body).unwrap();
+        let mut m = 0;
+        assert!(place_segment(&tmp, &sp, &digest, |_, _| { m += 1; Err(Error::new(ErrorKind::NotFound, "gone")) }).is_err());
+        assert_eq!(m, 1);
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

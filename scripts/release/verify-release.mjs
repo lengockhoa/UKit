@@ -146,6 +146,8 @@ async function executeStep(index, signal) {
   if (candidateDrifted()) return false; // never start a phase on changed bytes; running siblings still get recorded
   const logFile = path.join(runDirectory, `phase-${index}.log`);
   const env = { ...step.env, ...(isCoreLane(step) ? { UKIT_CORE_QUEUE_DIR: coreQueueDir } : {}), UKIT_RELEASE_VERIFY: '1', UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
+  // Only this run's core lanes may see a queue dir: an inherited one (verifier nested inside an outer lane) must not leak.
+  if (!isCoreLane(step)) delete env.UKIT_CORE_QUEUE_DIR;
   const candidateBefore = candidateFingerprint(rootDir);
   const startedAt = new Date().toISOString();
   running.add(index); livePhase(); persistRun();

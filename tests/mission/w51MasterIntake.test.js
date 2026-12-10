@@ -7,6 +7,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, loadGraph, persistGraph } from './_wp3-helpers.js';
 import { captureStep, dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { classifyKind } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 import { closureCheck } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { listPrompts, readPromptText, recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
@@ -115,6 +116,31 @@ describe('obligation kinds', () => {
     expect(live).toContain(decision.id);
     expect(live).not.toContain(example.id);
     expect(live).not.toContain(suggestion.id);
+  });
+
+  // V5-01 #85 (5.2.37 review): an imperative that merely starts with Defer/Postpone is a real obligation, not deferred work
+  it('keeps imperative Defer or Postpone instructions as requirements while explicit deferrals stay deferred', () => {
+    const kinds = [
+      'Defer loading images until they are visible in the viewport.',
+      'Postpone the retry by 5 seconds after a 429 response.',
+      'Defer the retry until the lock is released.',
+      'Defer deletion until the next worker exits.',
+      'Defer X to later stages of processing.',
+      'Defer the cleanup until the next cycle of the event loop.',
+      'Postpone writes until the next release of the lock.',
+      'Defer cleanup until version 2 of the protocol is negotiated.',
+      'Defer writes to v2 of the API when a client requests it.',
+      'Defer cleanup until objects go out of scope.',
+      'Defer writes until the next release; persist them for now.',
+      'Postpone: retry requests when the server is ready.',
+      'Defer the Windows installer to v2.',
+      'Defer telemetry until the next release.',
+      'Postpone the export feature for now.',
+      'Defer writes until the lock is released, and log each attempt for now.',
+      'Defer retries until the server recovers and show an error for now.',
+    ].map((t) => classifyKind(t));
+    expect(kinds.every((k) => k !== 'deferred')).toBe(true);
+    expect(classifyKind('Deferred: add telemetry in v2.')).toBe('deferred');
   });
 
   // V5-01 #86
