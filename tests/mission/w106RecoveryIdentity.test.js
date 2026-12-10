@@ -41,7 +41,7 @@ describe('w106 V5-08 recovery across session changes', () => {
     const c = await setup('s1');
     await say(c, 'Run the full test suite and fix failures.');
     await agent(c, 'toolu_a');
-    const child = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
+    const child = spawn(process.execPath, ['-e', 'process.stdin.resume()'], { stdio: ['pipe', 'ignore', 'ignore'] });
     try {
       const id = processIdentity(child.pid);
       if (id.status !== 'verified') return; // platforms without a process probe cannot observe liveness
