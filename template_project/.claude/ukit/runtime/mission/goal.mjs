@@ -364,10 +364,14 @@ export async function stopGoal({ projectRoot, missionId, sessionKey, checkpoint 
 }
 
 // Explicit owner resume: dispatches still stop-requested are settled as killed (plan job -> cancelled) and the goal reopens.
-export async function resumeGoal({ projectRoot, missionId, sessionKey } = {}) {
+export async function resumeGoal({ projectRoot, missionId, sessionKey, controllerGeneration = null } = {}) {
   try {
     const g = goalStatus(projectRoot, missionId, sessionKey);
     if (!g?.stopped) return { ok: true, resumed: false };
+    // V5-02 #386: a resume is a controller transition like close: refused while another session holds the lease or with a
+    // superseded generation, so the goal stays stopped and the fence is unchanged.
+    const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration });
+    if (!gate.ok) return { ok: false, resumed: false, reason: gate.reason };
     for (const x of g.dispatches) if (x.status === 'running' && x.stopRequested) await dispatchEnd({ projectRoot, missionId, toolUseId: x.toolUseId, status: 'killed', sessionKey, force: true });
     const r = await appendEvent(projectRoot, missionId, { kind: 'goal.resume', dedupeKey: `goal.resume:${g.goalId}:${g.stopped.ts}`, sessionKey, data: { goalId: g.goalId } });
     return { ok: Boolean(r.ok), resumed: true };
