@@ -193,7 +193,7 @@ describe('UVE persistence on the real host filesystem', () => {
       let out = ''; c.stdout.on('data', (d) => { out += d; }); c.on('close', () => res(out.trim()));
     });
     const commits = await Promise.all(Array.from({ length: 4 }, one));
-    expect(commits.every((c) => ['committed', 'superseded', 'locked'].includes(c))).toBe(true);
+    expect(commits.filter((c) => !['committed', 'superseded', 'locked'].includes(c)), `commits: ${JSON.stringify(commits)}`).toEqual([]);
     const n = commits.filter((c) => c === 'committed').length;
     expect(n).toBeGreaterThanOrEqual(1);
     expect(ptr(q).graphRevision).toBe(1 + n);

@@ -591,6 +591,22 @@ pub enum Commit {
     Locked,
 }
 
+/// win32 MoveFileEx fails transiently (sharing violation / access denied) while a concurrent process holds the
+/// target open: retry briefly (twin of `renameRetry` in lib/impact.mjs).
+fn rename_retry(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut i = 1u64;
+    loop {
+        match fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) if i < 5 && (e.kind() == std::io::ErrorKind::PermissionDenied || (cfg!(windows) && e.raw_os_error() == Some(32))) => {
+                std::thread::sleep(std::time::Duration::from_millis(10 * i));
+                i += 1;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 /// Content-addressed segment first, then the per-project pointer under the
 /// owner lock with compare-and-swap on the generation: a writer whose base
 /// generation is no longer current discards its work (`Superseded`) and never
@@ -610,9 +626,13 @@ fn save_checkpoint(dir: &Path, project: &str, v: &Versions, base_gen: u64, entri
     if fs::read(&sp).map_or(true, |b| sha_hex(&b) != digest) {
         let tmp = seg_dir.join(format!("{digest}.{uniq}.tmp"));
         write_synced(&tmp, &seg)?;
-        fs::rename(&tmp, &sp).inspect_err(|_| {
+        if let Err(e) = rename_retry(&tmp, &sp) {
             let _ = fs::remove_file(&tmp);
-        })?;
+            // Content-addressed: a concurrent writer that already placed identical bytes satisfies this write.
+            if fs::read(&sp).map_or(true, |b| sha_hex(&b) != digest) {
+                return Err(e);
+            }
+        }
         sync_dir(&seg_dir);
     }
     let Some(_lock) = OwnerLock::acquire(dir, project) else {
@@ -639,7 +659,7 @@ fn save_checkpoint(dir: &Path, project: &str, v: &Versions, base_gen: u64, entri
     let pp = pointer_path(dir, project);
     let tmp = cache_dir(dir).join(format!("checkpoint-{project}.{uniq}.tmp"));
     write_synced(&tmp, &pointer)?;
-    fs::rename(&tmp, &pp).inspect_err(|_| {
+    rename_retry(&tmp, &pp).inspect_err(|_| {
         let _ = fs::remove_file(&tmp);
     })?;
     sync_dir(&cache_dir(dir));
