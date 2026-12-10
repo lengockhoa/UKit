@@ -229763,6 +229763,5236 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
    "wave": "w8"
+  },
+  {
+   "row": "V5-15",
+   "from": 141,
+   "to": 141,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#receipt before digest equals the current file bytes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 142,
+   "to": 142,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#selects only by exact source text"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 153,
+   "to": 153,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#produces a minimal diff"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 156,
+   "to": 156,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#states the inapplicable case"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 157,
+   "to": 157,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#re-validates the bytes right before the write"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 158,
+   "to": 158,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#does not reuse a read invalidated",
+    "test:tests/runtime/w91ScopedPatchProof.test.js#reuses an unchanged earlier read"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 159,
+   "to": 159,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#escapes the project root",
+    "test:tests/runtime/w91ScopedPatchProof.test.js#outside the bounded anchor window"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 341,
+   "to": 341,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#the CLI applies the transform"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 347,
+   "to": 347,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#the CLI applies the transform"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 348,
+   "to": 348,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#resolves the target against CLAUDE_PROJECT_DIR"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 349,
+   "to": 349,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#preserves CRLF and BOM profile"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 351,
+   "to": 351,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#reports the exact refusal",
+    "test:tests/runtime/w91ScopedPatchProof.test.js#states the inapplicable case"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 354,
+   "to": 354,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#receipt references the observed operation"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 355,
+   "to": 355,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#inspects case selection",
+    "test:tests/runtime/w91ScopedPatchProof.test.js#inspects result scope"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 168,
+   "to": 168,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#another candidate is never accepted",
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#mismatched candidate makes the grant"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 169,
+   "to": 169,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#resumes only when its own predicate changes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 170,
+   "to": 170,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#Codex guard entry point refuses publish"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 171,
+   "to": 171,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#Codex guard entry point refuses publish"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 172,
+   "to": 172,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#capability change between decision and execution"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 173,
+   "to": 173,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#narrower action cannot authorize the broader publish"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 176,
+   "to": 176,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#another session continues from the recorded state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 177,
+   "to": 177,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#resumes only when its own predicate changes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 178,
+   "to": 178,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#superseded candidate is shown as stale"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 179,
+   "to": 179,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#blocked route reports its exact recovery condition"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 180,
+   "to": 180,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#grant and expansion inputs keep their failure semantics"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 369,
+   "to": 369,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#ordinary read-only and commit commands stay allowed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 370,
+   "to": 370,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#respects the owner operation limit"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 372,
+   "to": 372,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#decisions keep task and requirement ids"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 373,
+   "to": 373,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#grant is scoped to its version"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 374,
+   "to": 374,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#blocked route reports its exact recovery condition"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 375,
+   "to": 375,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#decisions keep task and requirement ids"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 376,
+   "to": 376,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#job result for another scope is reconciled"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 377,
+   "to": 377,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#job result for another scope is reconciled"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 378,
+   "to": 378,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#respects the owner operation limit"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 380,
+   "to": 380,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91AuthorizedAlternatives.test.js#blocked route reports its exact recovery condition"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 65,
+   "to": 65,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#selects reuse when it is clearly faster"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 265,
+   "to": 265,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#selects reuse when it is clearly faster"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 279,
+   "to": 279,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#discriminates each condition separately"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 408,
+   "to": 408,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#discriminates each condition separately"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 412,
+   "to": 412,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#compares the best observation of each mode"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 402,
+   "to": 402,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#compares the best observation of each mode"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 273,
+   "to": 273,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#missing measurement is kept unverified"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 410,
+   "to": 410,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#missing measurement is kept unverified"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 214,
+   "to": 214,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#committed bench evidence recomputes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 406,
+   "to": 406,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#committed bench evidence recomputes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 63,
+   "to": 63,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#credible faster evidence alone is not enough"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 64,
+   "to": 64,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#credible faster evidence alone is not enough"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 264,
+   "to": 264,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#credible faster evidence alone is not enough"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 267,
+   "to": 267,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#eligible answer is applied and the receipt names its source",
+    "test:tests/index/w91EligibilitySpeed.test.js#records the source of every refusal"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 420,
+   "to": 420,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#adapter without a capability manifest"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 217,
+   "to": 217,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#adapter without a capability manifest"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 211,
+   "to": 211,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#compile cache fast path never overrides",
+    "test:tests/index/w91EligibilitySpeed.test.js#explicit owner opt-in is honoured only"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 416,
+   "to": 416,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#explicit owner opt-in is honoured only"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 268,
+   "to": 268,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#reevaluated when the input evidence changes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 76,
+   "to": 76,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#reevaluated when the input evidence changes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 403,
+   "to": 403,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#failing reused batch is confirmed in a fresh process",
+    "test:tests/index/w91EligibilitySpeed.test.js#real failure stays a failure"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 407,
+   "to": 407,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#failing reused batch is confirmed in a fresh process"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 209,
+   "to": 209,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#failing reused batch is confirmed in a fresh process"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 415,
+   "to": 415,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#real failure stays a failure"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 207,
+   "to": 207,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#real failure stays a failure"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 409,
+   "to": 409,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#clean reused batch runs exactly once"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 280,
+   "to": 280,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#clean reused batch runs exactly once"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 210,
+   "to": 210,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#incomplete (crashed) reused batch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 419,
+   "to": 419,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#incomplete (crashed) reused batch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 266,
+   "to": 266,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#eligible answer is applied and the receipt names"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 274,
+   "to": 274,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#same candidate list"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 269,
+   "to": 269,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#unavailable or uncalibrated answer stays open"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 276,
+   "to": 276,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#receipt captures the contract and observed model"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 322,
+   "to": 322,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a workload competing with another holder gets the fair-share route"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 323,
+   "to": 323,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a low-memory host is an exact bounded capacity wait",
+    "test:tests/ci/w91ResourceBoundaries.test.js#a workload competing with another holder gets the fair-share route"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 334,
+   "to": 334,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a low-memory host is an exact bounded capacity wait",
+    "test:tests/ci/w91ResourceBoundaries.test.js#a run deferred for capacity is INCOMPLETE"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 337,
+   "to": 337,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#the wait is re-evaluated each poll"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 137,
+   "to": 137,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#the wait is re-evaluated each poll"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 338,
+   "to": 338,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a run deferred for capacity is INCOMPLETE"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 324,
+   "to": 324,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#an independent light run started while a heavy run holds the budget"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 327,
+   "to": 327,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a branch missing on origin blocks with the exact permission boundary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 328,
+   "to": 328,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a workflow missing a platform at the ref is a precise prerequisite",
+    "test:tests/ci/w91ResourceBoundaries.test.js#external self-hosted runners stay outside authorized compute"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 133,
+   "to": 133,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#platform differences are kept"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 131,
+   "to": 131,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a workflow missing a platform at the ref is a precise prerequisite"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 136,
+   "to": 136,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a dispatch lock held by a live process blocks"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 130,
+   "to": 130,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#the invocation record keeps workflow, ref, sha, repo"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 329,
+   "to": 329,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#the invocation record keeps workflow, ref, sha, repo"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 128,
+   "to": 128,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#the invocation record keeps workflow, ref, sha, repo"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 138,
+   "to": 138,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a run that tests another commit than the validated one"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 335,
+   "to": 335,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a completed run on the same commit is not silently repeated"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 139,
+   "to": 139,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a dispatch whose run id is not yet visible hands off"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 339,
+   "to": 339,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#a dispatch whose run id is not yet visible hands off"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 140,
+   "to": 140,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#the installed command entry point is the one owner of dispatch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 134,
+   "to": 134,
+   "status": "done",
+   "refs": [
+    "test:tests/ci/w91ResourceBoundaries.test.js#the installed command entry point is the one owner of dispatch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 188,
+   "to": 188,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#a change to one file reopens only its own requirement"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 184,
+   "to": 184,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#a change to one file reopens only its own requirement"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 198,
+   "to": 198,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#after the corrective change the CLI verify all re-targets only the stale AC"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 196,
+   "to": 196,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#after the corrective change the CLI verify all re-targets only the stale AC"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 199,
+   "to": 199,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#a receipt minted under another mission or for another task is rejected"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 191,
+   "to": 191,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#accepted evidence keeps distinct job, worktree, task revision"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 390,
+   "to": 390,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#a result recorded as unavailable or UNKNOWN is the absence of evidence"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 189,
+   "to": 189,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#the final audit links each requirement to the exact AC"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 400,
+   "to": 400,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#the final audit links each requirement to the exact AC"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 192,
+   "to": 192,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#an unreceipted publish intent blocks a retry"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 395,
+   "to": 395,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#package proof alone does not close a publish requirement"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 387,
+   "to": 387,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#package proof alone does not close a publish requirement"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 394,
+   "to": 394,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#a registry record without consumer resolution is not treated as installed-consumer evidence"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 200,
+   "to": 200,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91DevReleaseVerification.test.js#a blocked hand-off names its cause and the exact resume prerequisite"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-18",
+   "from": 162,
+   "to": 162,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w91NativeChoice.test.js#the committed profile measures reading, index build",
+    "test:tests/native/w91NativeChoice.test.js#the scale run profiles the real template tree"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-18",
+   "from": 163,
+   "to": 163,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w91NativeChoice.test.js#Rust is selected only where it is a material bottleneck win",
+    "test:tests/native/w91NativeChoice.test.js#the committed decision recomputes from its own measurements"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-18",
+   "from": 425,
+   "to": 425,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w91NativeChoice.test.js#an unmeasured native candidate is UNKNOWN"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-18",
+   "from": 362,
+   "to": 362,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w91NativeChoice.test.js#the JS path finds every labeled file"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-18",
+   "from": 424,
+   "to": 424,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w91NativeChoice.test.js#the native path gives identical labeled results"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-18",
+   "from": 166,
+   "to": 166,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w91NativeChoice.test.js#a crashing native binary falls back",
+    "test:tests/native/w91NativeChoice.test.js#a missing override binary is not-installed",
+    "test:tests/native/w91NativeChoice.test.js#a request error such as a missing root is typed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 81,
+   "to": 81,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a failed job is diagnosed with its bounded recovery strategy",
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a job a host reports running but that is not live",
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a job past its deadline without an end is diagnosed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 206,
+   "to": 206,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a job past its deadline without an end is diagnosed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 13,
+   "to": 13,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a global blocker is the next step",
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a running job that gates one milestone lets an earlier"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 38,
+   "to": 38,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a global blocker is the next step"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 27,
+   "to": 27,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#an unreceipted side effect is reconciled before anything else"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 22,
+   "to": 22,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a candidate change is reported before use",
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a registry that already serves the version"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 33,
+   "to": 33,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a candidate change is reported before use",
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a job result whose executed scope differs"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 193,
+   "to": 193,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#an owner STOP in the journal makes the next step stopped",
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#the executed-step trace keeps next, executed action"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 196,
+   "to": 196,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a question or bare acknowledgement keeps the STOP",
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#a system-origin prompt never lifts a standing owner STOP"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-19",
+   "from": 39,
+   "to": 39,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91LifecycleDiagnosis.test.js#side-effect commands follow the same state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 105,
+   "to": 105,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91ScopeExpansion.test.js#the broader option keeps its evidence"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 113,
+   "to": 113,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91ScopeExpansion.test.js#a proposal needs an existing plan and a title"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 108,
+   "to": 108,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91ScopeExpansion.test.js#an accepted option becomes an ordinary pending milestone"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 111,
+   "to": 111,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91ScopeExpansion.test.js#a decision is final"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 118,
+   "to": 118,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91ScopeExpansion.test.js#a decision is final"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 112,
+   "to": 112,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91ScopeExpansion.test.js#a later plan revision keeps the owner-accepted expansion"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 109,
+   "to": 109,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91ScopeExpansion.test.js#the installed CLI entry records a proposal"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-15",
+   "from": 110,
+   "to": 110,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w91ScopeExpansion.test.js#the installed CLI entry records a proposal"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 251,
+   "to": 251,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryCompactJourney.test.js#unaffected sibling stays usable"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 320,
+   "to": 320,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryCompactJourney.test.js#unaffected sibling stays usable"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 346,
+   "to": 346,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryCompactJourney.test.js#equivalent queries return the same ids before and after a real PreCompact run"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 290,
+   "to": 290,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryInstalled.test.js#installed PreCompact chain and packaged CLI both follow the latest active decision"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 336,
+   "to": 336,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryInstalled.test.js#packaged forget removes the record"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 359,
+   "to": 359,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryInstalled.test.js#packaged search builds the derived index in the consumer"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 313,
+   "to": 313,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryInstalled.test.js#packaged search builds the derived index in the consumer"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 119,
+   "to": 119,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#missing query and unknown ids keep their exact usage"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 311,
+   "to": 311,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#disabled recall and an unmatched query report their exact status"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 334,
+   "to": 334,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#forget and purge of an unknown id fail"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 330,
+   "to": 330,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#forget receipt names the requested id"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 339,
+   "to": 339,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#recall explain reports a forgotten record as a count"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 91,
+   "to": 91,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#superseding write records both directions"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 288,
+   "to": 288,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#source file changed is tagged stale"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 296,
+   "to": 296,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#missing file stays visible as stale"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 350,
+   "to": 350,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#edited record rebuilds its index entry"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 149,
+   "to": 149,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#corrupt index file is ignored and rewritten"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 357,
+   "to": 357,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#unwritable index location leaves search correct"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 209,
+   "to": 209,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#diagnosis of a corrupt store reports the store state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 213,
+   "to": 213,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#diagnosis records the redacted query"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 409,
+   "to": 409,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#diagnosis records the redacted query"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 415,
+   "to": 415,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#running a diagnosis leaves the normal recall output unchanged"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 316,
+   "to": 316,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#id named by diagnosis and search opens the same record"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 309,
+   "to": 309,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryFailureSemantics.test.js#diagnosis shows the project match of each hit"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 163,
+   "to": 163,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#links it by digest and leaves the journaled original byte-identical"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 364,
+   "to": 364,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#links it by digest and leaves the journaled original byte-identical",
+    "test:tests/mission/w92TaskRecovery.test.js#ten checkpoint and restore cycles"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 180,
+   "to": 180,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#a second English view for the same original is refused"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 168,
+   "to": 168,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#carrying another mission identity is never served",
+    "test:tests/mission/w92TaskRecovery.test.js#moved HEAD or another branch opens with a reconcile line"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 244,
+   "to": 244,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#derived mapping points at exact source spans"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 172,
+   "to": 172,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#a changed original gets its own digest",
+    "test:tests/mission/w92TaskRecovery.test.js#moved HEAD or another branch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 373,
+   "to": 373,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#a changed original gets its own digest"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 179,
+   "to": 179,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#recovered whole from its side file and degrades to a marked prefix"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 380,
+   "to": 380,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#recovered whole from its side file and degrades to a marked prefix"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-17",
+   "from": 369,
+   "to": 369,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w92TaskRecovery.test.js#ten checkpoint and restore cycles keep the same objective"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 122,
+   "to": 122,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#generated capture and restore instructions for a vietnamese prompt are english"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 324,
+   "to": 324,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#raw tool output given as evidence reaches the reviewer exactly"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 325,
+   "to": 325,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#a vietnamese ui literal translated in the english view is flagged missing"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 130,
+   "to": 130,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#the english representation keeps its own provenance"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 131,
+   "to": 131,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#the missing normalization is named as the dependency"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 133,
+   "to": 133,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#the sol packet keeps the engine boundary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 134,
+   "to": 134,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#only the normalize command writes the english record"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 135,
+   "to": 135,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#an english prompt keeps its existing path"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 136,
+   "to": 136,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#a second session reads only its own english context"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 138,
+   "to": 138,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#a stored record with another mission id or another digest is not served"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 139,
+   "to": 139,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#the next caller receives either the verified english view or the precise outstanding command"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 137,
+   "to": 137,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#a changed requirement prompt invalidates reuse"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 337,
+   "to": 337,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#a changed requirement prompt invalidates reuse"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 327,
+   "to": 327,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#matched english and vietnamese runs bind the same task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 334,
+   "to": 334,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#a failed normalization reports its actual error"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 338,
+   "to": 338,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#a reservation alone does not count as the english view"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 339,
+   "to": 339,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#every normalize diagnostic names the next usable command"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 323,
+   "to": 323,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93LanguagePropagation.test.js#raw tool output given as evidence",
+    "test:tests/mission/w93LanguagePropagation.test.js#the sol review packet works in english"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 72,
+   "to": 72,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#an english prompt captured through claude, codex and omp"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 73,
+   "to": 73,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#the normalize command refuses to store a translation of an english prompt"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 80,
+   "to": 80,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#the normalize command refuses to store a translation of an english prompt"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 75,
+   "to": 75,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#reserve on an english prompt from two sessions"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 74,
+   "to": 74,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#the vietnamese path that existing callers depend on"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 70,
+   "to": 70,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#an english prompt hands off with no outstanding normalization prerequisite"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 78,
+   "to": 78,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#an english prompt hands off with no outstanding normalization prerequisite"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 76,
+   "to": 76,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#a later vietnamese steering prompt is what makes a normalization required"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 77,
+   "to": 77,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#a planted normalization record for the english digest"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 79,
+   "to": 79,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#the worker packet for an english task quotes the exact span"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 277,
+   "to": 277,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#the worker packet for an english task quotes the exact span"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 269,
+   "to": 269,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#zero calls is read from the recorded state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 273,
+   "to": 273,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93EnglishFastPath.test.js#zero calls is read from the recorded state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 163,
+   "to": 163,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a producer that stored its result but crashed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 452,
+   "to": 452,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a producer that stored its result but crashed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 172,
+   "to": 172,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a result that lands between the requester decision"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 57,
+   "to": 57,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a corrupt stored record is not served"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 118,
+   "to": 118,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a corrupt stored record is not served"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 88,
+   "to": 88,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#normalize keeps its distinct input failures"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 58,
+   "to": 58,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#normalize keeps its distinct input failures"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 90,
+   "to": 90,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#the reservation and the stored record stay attributed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 60,
+   "to": 60,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#the reservation and the stored record stay attributed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 91,
+   "to": 91,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a store records its trigger input digest"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 96,
+   "to": 96,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#literal validation runs at store time"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 167,
+   "to": 167,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#while one worker holds the reservation other tasks"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 178,
+   "to": 178,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a record written before mapping existed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 181,
+   "to": 181,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#restore in a new session after compaction"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 195,
+   "to": 195,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#restore in a new session after compaction"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 192,
+   "to": 192,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#the raw command named by the restore recall line"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 54,
+   "to": 54,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a long master over the inline cap is recovered whole"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 197,
+   "to": 197,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#fan-out workers of several sessions read one stored view"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 199,
+   "to": 199,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a stored view whose digest no longer matches"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 196,
+   "to": 196,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#the short vietnamese lane that existing callers rely on"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 194,
+   "to": 194,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93NormalizeRecovery.test.js#a stored view is reused identically whichever engine"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 101,
+   "to": 101,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#the stored record keeps per block source lines, source span, english l"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 110,
+   "to": 110,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#the stored record keeps per block source lines, source span, english l"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 109,
+   "to": 109,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#the installed cli entry point prints the force and literal loss of eac"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 316,
+   "to": 316,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#the installed cli entry point prints the force and literal loss of eac"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 114,
+   "to": 114,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#the cli diagnostic is derived from the stored record so its counts equ"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 309,
+   "to": 309,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#the diagnostic list is capped at ten blocks while the coverage counts "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 116,
+   "to": 116,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#a faithful english view is ready with no loss lines and no fidelity wa"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 314,
+   "to": 314,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#reordered english blocks still pair by label and a dropped condition i"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 119,
+   "to": 119,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#supported inputs keep their semantics: empty texts, a sentence final d"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 111,
+   "to": 111,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#a source block with no english partner is unmapped and its literals ar"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 108,
+   "to": 108,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#a worker on a block whose english lost force is warned and the origina"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 317,
+   "to": 317,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#a worker on a block whose english lost force is warned and the origina"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 307,
+   "to": 307,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#a worker on a block whose english lost force is warned and the origina"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 115,
+   "to": 115,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#another session reviewing the mission sees the stored fidelity summary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 117,
+   "to": 117,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#a record stored before coverage existed is still served with no fideli"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 213,
+   "to": 213,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#the reply check cli records its input, returns findings with exit one "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 217,
+   "to": 217,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#a ledger the adapter has not verified yet stays visible as open and a "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 219,
+   "to": 219,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#the same report against the same evidence yields identical findings so"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 418,
+   "to": 418,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#a requirement count in the report must equal the closure ledger and op"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 407,
+   "to": 407,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93FidelityChecks.test.js#an npm release claim without a verified release record is flagged whil"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 421,
+   "to": 421,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#matched masters bind the same requirement and task scope with zero cal"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 500,
+   "to": 500,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#matched masters bind the same requirement and task scope with zero cal"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 228,
+   "to": 228,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#matched masters bind the same requirement and task scope with zero cal"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 425,
+   "to": 425,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#a late requirement in either language adds the same new requirements a"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 347,
+   "to": 347,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#vietnamese late content is normalized once under its own digest while "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 349,
+   "to": 349,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#vietnamese late content is normalized once under its own digest while "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 354,
+   "to": 354,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#vietnamese late content is normalized once under its own digest while "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 350,
+   "to": 350,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#a conflicting steer is held as a conflict in both languages instead of"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 233,
+   "to": 233,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#a conflicting steer is held as a conflict in both languages instead of"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 387,
+   "to": 387,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#a new session after compaction restores the same active scope for both"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 424,
+   "to": 424,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#the review packet carries the exact current requirement scope and the "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 265,
+   "to": 265,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#a worker and a nested review dispatch of the vietnamese run reuse the "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 13,
+   "to": 13,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#unaffected tasks keep dispatching while a later vietnamese prompt stil"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 366,
+   "to": 366,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#unaffected tasks keep dispatching while a later vietnamese prompt stil"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 454,
+   "to": 454,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#unaffected tasks keep dispatching while a later vietnamese prompt stil"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 441,
+   "to": 441,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#both runs close through verify and close-check and the vietnamese repo"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 447,
+   "to": 447,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#both runs close through verify and close-check and the vietnamese repo"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 481,
+   "to": 481,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#both runs close through verify and close-check and the vietnamese repo"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 433,
+   "to": 433,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#a report built from a plan instead of recorded proof is refused while "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 482,
+   "to": 482,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#a partly verified run lists the remaining requirements by id and a rep"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 497,
+   "to": 497,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#a partly verified run lists the remaining requirements by id and a rep"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-20",
+   "from": 448,
+   "to": 448,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#proof recorded before a late requirement does not close the new scope"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-13",
+   "from": 81,
+   "to": 81,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w93LeanSensitivePath.test.js#sol-review has no private copy and resolves the filter exported by sol"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-13",
+   "from": 105,
+   "to": 105,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w93LeanSensitivePath.test.js#sol-review has no private copy and resolves the filter exported by sol"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-13",
+   "from": 61,
+   "to": 61,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w93LeanSensitivePath.test.js#the shared filter withholds every secret and runtime path both former "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-13",
+   "from": 64,
+   "to": 64,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w93LeanSensitivePath.test.js#the shared filter withholds every secret and runtime path both former "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-13",
+   "from": 63,
+   "to": 63,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w93LeanSensitivePath.test.js#windows separators and non string input keep the same verdict on every"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-13",
+   "from": 92,
+   "to": 92,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w93LeanSensitivePath.test.js#the review bundle withholds untracked secret files by name through the"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-13",
+   "from": 86,
+   "to": 86,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w93LeanSensitivePath.test.js#the advisor file context uses the same filter so both callers skip the"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-13",
+   "from": 489,
+   "to": 489,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w93LeanSensitivePath.test.js#the advisor file context uses the same filter so both callers skip the"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-13",
+   "from": 122,
+   "to": 122,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w93LeanSensitivePath.test.js#a tracked secret change is withheld from the review diff while an ordi"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 243,
+   "to": 243,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#records selected checks, accepted evidence and candidate provenance"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 245,
+   "to": 245,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#repeated samples report median and spread"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 246,
+   "to": 246,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#records changes in external capacity and cold or warm state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 247,
+   "to": 247,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#criteria enable a fair later comparison"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 362,
+   "to": 362,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#both runs must use the same task authorizations and release criteria"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 457,
+   "to": 457,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#compares baseline and candidate only at equal workload"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 382,
+   "to": 382,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#a re-run on the same host and configuration reproduces the comparison"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 384,
+   "to": 384,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#detects a materially different workload and excludes it"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 385,
+   "to": 385,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#compares event-derived time to an independent wall clock"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 400,
+   "to": 400,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#a comparison value without a reference to the observed operation is UNKNOWN"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 40,
+   "to": 40,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#a speed claim without a comparable baseline stays open"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 402,
+   "to": 402,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#reconciles before and after requirement and proof inventories"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 403,
+   "to": 403,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#compares the final verifier runs on the two candidates"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 401,
+   "to": 401,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#verified quality and delivery scope match only when inventories reconcile"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 214,
+   "to": 214,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#verified quality and delivery scope match only when inventories reconcile"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 422,
+   "to": 422,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#an alternative that looks faster in isolation loses"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 423,
+   "to": 423,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#an alternative that looks faster in isolation loses"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 21,
+   "to": 21,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w94SpeedCompare.test.js#an optimization needs a reproducible baseline, one ordinary end-to-end task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 262,
+   "to": 262,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledTrace.test.js#traces the task from the user command to integrated verification"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 271,
+   "to": 271,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledTrace.test.js#through the installed runtime boundary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 61,
+   "to": 61,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledTrace.test.js#the dependency graph of the real spans"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 66,
+   "to": 66,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledTrace.test.js#critical path that ends at the verified deliverable"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 263,
+   "to": 263,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledTrace.test.js#names the prerequisite that controls late completion"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 67,
+   "to": 67,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledTrace.test.js#becomes abandoned work"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 242,
+   "to": 242,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledStopA.test.js#a real STOP through the installed prompt chain"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 247,
+   "to": 247,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledStopA.test.js#is recorded where it applies"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 256,
+   "to": 256,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledStopA.test.js#every start surface is refused after STOP"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 432,
+   "to": 432,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledStopC.test.js#a repeated STOP is idempotent"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 402,
+   "to": 402,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledStopB.test.js#Claude chain, omp bridge and Codex CLI see the same STOP scope"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 401,
+   "to": 401,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledStopB.test.js#Codex STOP through the CLI"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 214,
+   "to": 214,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledStopB.test.js#names owned running work"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 274,
+   "to": 274,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledStopB.test.js#unaffected requirements stay usable"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 224,
+   "to": 224,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledStopC.test.js#the independent release gate still applies"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-01",
+   "from": 42,
+   "to": 42,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94SolIntakeJourney.test.js#resolves from the shipped command asset and settings matcher"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-01",
+   "from": 48,
+   "to": 48,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94SolIntakeJourney.test.js#intake binds the goal to the owning session task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-01",
+   "from": 50,
+   "to": 50,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94SolIntakeJourney.test.js#a capability lost before execution blocks intake"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-01",
+   "from": 342,
+   "to": 342,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94SolIntakeJourney.test.js#the same production path goes intake, captured requirement, first dispatch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 242,
+   "to": 242,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledBaseline.test.js#the normal installed entry takes the recognizable command"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-12",
+   "from": 64,
+   "to": 64,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w94InstalledBaseline.test.js#first useful output is recorded separately"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-09",
+   "from": 445,
+   "to": 445,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/w94PackedIdentity.test.js#installed hooks and runtime are byte-identical"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-01",
+   "from": 426,
+   "to": 426,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/w94PackedIdentity.test.js#the normal package invocation runs the packaged source"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-01",
+   "from": 445,
+   "to": 445,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/w94PackedIdentity.test.js#installed hooks and runtime are byte-identical"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-07",
+   "from": 151,
+   "to": 151,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w95DecisionBinding.test.js#a job launched by one controller stays attributed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-05",
+   "from": 448,
+   "to": 448,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w95DecisionBinding.test.js#a result run on an earlier worker candidate keeps its real scope"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-05",
+   "from": 450,
+   "to": 450,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w95DecisionBinding.test.js#proof from unaffected work survives a candidate change"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-07",
+   "from": 76,
+   "to": 76,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w95SolAdvisorBinding.test.js#after a requirement change and a source change the next packet"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-07",
+   "from": 198,
+   "to": 198,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w95SolAdvisorBinding.test.js#not a release receipt",
+    "test:tests/hooks/w95SolAdvisorBinding.test.js#resolution recorded on an old requirement"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-07",
+   "from": 123,
+   "to": 123,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w95SolAdvisorBinding.test.js#outside the master scope is dismissed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-07",
+   "from": 306,
+   "to": 306,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w95SolAdvisorBinding.test.js#outside the master scope is dismissed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 290,
+   "to": 290,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#the ordinary install ships the rust SKILL.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 92,
+   "to": 92,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#selects the installed rust skill",
+    "test:tests/core/w96RustInstalledSkill.test.js#unrelated JavaScript prompt"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 281,
+   "to": 281,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#selects the installed rust skill"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 489,
+   "to": 489,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#selects the installed rust skill"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 295,
+   "to": 295,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#restores the missing managed skill",
+    "test:tests/core/w96RustInstalledSkill.test.js#with the installed skill removed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 298,
+   "to": 298,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#restores the missing managed skill"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 284,
+   "to": 284,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#owner edit of the managed rust skill",
+    "test:tests/core/w96RustInstalledSkill.test.js#user-managed skill next to"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 85,
+   "to": 85,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#routes inspection to grep and outline"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 87,
+   "to": 87,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#routes inspection to grep and outline"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 445,
+   "to": 445,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96RustInstalledSkill.test.js#byte-identical to the edited package sources"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 371,
+   "to": 371,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#the installed caller resolves the installed artifact"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 440,
+   "to": 440,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#installed native hash batch",
+    "test:tests/core/w96NativeInstalledConsumer.test.js#the installed caller resolves the installed artifact"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 336,
+   "to": 336,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#installed native hash batch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 366,
+   "to": 366,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#update from the installed predecessor"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 444,
+   "to": 444,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#update from the installed predecessor"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#update from the installed predecessor"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 145,
+   "to": 145,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#user-owned files beside the native artifact"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 484,
+   "to": 484,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#user-owned files beside the native artifact"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 432,
+   "to": 432,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#never duplicate the native artifact"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 240,
+   "to": 240,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#corrupted installed binary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 148,
+   "to": 148,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#corrupted installed binary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 394,
+   "to": 394,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#truthful platform-mismatch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 381,
+   "to": 381,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#truthful platform-mismatch",
+    "test:tests/core/w96NativeInstalledConsumer.test.js#usable skip diagnostic"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 339,
+   "to": 339,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#usable skip diagnostic"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 48,
+   "to": 48,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#capture, background dispatch and job start"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 248,
+   "to": 248,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#capture, background dispatch and job start"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 441,
+   "to": 441,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#capture, background dispatch",
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#ending the stopped work"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 313,
+   "to": 313,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#never intended is refused"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 174,
+   "to": 174,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#owner STOP saves a checkpoint",
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#same session and from a different session"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 368,
+   "to": 368,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#owner STOP saves a checkpoint"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 336,
+   "to": 336,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#same session and from a different session"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 378,
+   "to": 378,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#same session and from a different session"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 403,
+   "to": 403,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#controlled interruption of the normal update"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 249,
+   "to": 249,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#controlled interruption of the normal update"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 32,
+   "to": 32,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#controlled interruption of the normal update"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 201,
+   "to": 201,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#keeps the same mission, its events and the standing STOP"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 202,
+   "to": 202,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#keeps the same mission, its events and the standing STOP"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 252,
+   "to": 252,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#a new session after the update",
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#keeps the same mission"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 407,
+   "to": 407,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#keeps the same mission, its events and the standing STOP"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 185,
+   "to": 185,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#user-owned handoff task content survives"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 484,
+   "to": 484,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#user-owned handoff task content survives"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 371,
+   "to": 371,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#copy the CLI actually loads",
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#restore after the update names the stopped task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 377,
+   "to": 377,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#restore after the update names the stopped task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 206,
+   "to": 206,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#restore after the update names the stopped task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 22,
+   "to": 22,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#demand reconciliation",
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#restore after the update names"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 348,
+   "to": 348,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#demand reconciliation"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 491,
+   "to": 491,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#a new session after the update"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 442,
+   "to": 442,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#ending the stopped work"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 445,
+   "to": 445,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#copy the CLI actually loads"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-08",
+   "from": 444,
+   "to": 444,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#copy the CLI actually loads",
+    "test:tests/mission/w96InstalledRecoveryJourney.test.js#keeps the same mission"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 317,
+   "to": 317,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w96InstalledIndexWorkload.test.js#builds a full index of the consumer"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 320,
+   "to": 320,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w96InstalledIndexWorkload.test.js#reparses only that file"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 316,
+   "to": 316,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w96InstalledIndexWorkload.test.js#user facing query finds the new symbol"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 312,
+   "to": 312,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w96InstalledIndexWorkload.test.js#corrective edit the earlier indexed symbol is dropped"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 318,
+   "to": 318,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w96InstalledIndexWorkload.test.js#injected corrupt symbols artifact"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 424,
+   "to": 424,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w96InstalledIndexWorkload.test.js#identical index artifacts",
+    "test:tests/index/w96InstalledIndexWorkload.test.js#really used the installed native backend"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-16",
+   "from": 431,
+   "to": 431,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w96InstalledIndexWorkload.test.js#identical index artifacts"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 91,
+   "to": 91,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#the intent event keeps action, target, head, attempt"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 276,
+   "to": 276,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#the intent event keeps action, target, head, attempt"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 90,
+   "to": 90,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#the receipt keeps its own producer"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 100,
+   "to": 100,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#the receipt keeps its own producer"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 197,
+   "to": 197,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#two racing intents for the same publish"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 88,
+   "to": 88,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#a retry after a failed effect is a new attempt"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 93,
+   "to": 93,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#superseded candidate is flagged by reconcile"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 269,
+   "to": 269,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#a claimed publish stays open in closure"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 273,
+   "to": 273,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#a claimed publish stays open in closure"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 96,
+   "to": 96,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#validation happens at the intent boundary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 275,
+   "to": 275,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#after the fold cache is dropped"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 80,
+   "to": 80,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ReceiptProvenance.test.js#the installed ukit mission plan entry writes the same intent schema"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 43,
+   "to": 43,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#keeps every mandatory sentence with its exact literal"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 44,
+   "to": 44,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#links the conditional obligation to its own condition text"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 49,
+   "to": 49,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#capture, verify and close-check share one requirement and evidence schema"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 248,
+   "to": 248,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#capture, verify and close-check share one requirement and evidence schema"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 53,
+   "to": 53,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#capture, verify and close-check share one requirement and evidence schema"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 55,
+   "to": 55,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#the ready condition is the close-check verdict"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 50,
+   "to": 50,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#a file changed after a closable verdict reopens only the requirement"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 251,
+   "to": 251,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#a file changed after a closable verdict reopens only the requirement"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 254,
+   "to": 254,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#a superseding steering prompt replaces the accepted revision"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 255,
+   "to": 255,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#an extending prompt adds a dependent requirement"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 250,
+   "to": 250,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#an UNKNOWN result is refused as unavailable evidence"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 258,
+   "to": 258,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#a milestone marked done and a plan log entry never stand in"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 54,
+   "to": 54,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#another session resumes from the stored inventory"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 252,
+   "to": 252,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#another session resumes from the stored inventory"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 57,
+   "to": 57,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#a lost graph snapshot is a recoverable failure"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 249,
+   "to": 249,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#a lost graph snapshot is a recoverable failure"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 58,
+   "to": 58,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#missing arguments, an unknown evidence kind and an unknown target"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 60,
+   "to": 60,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#while one session holds the controller lease"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 48,
+   "to": 48,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97ObligationInventory.test.js#the installed close-check entry delegates to the runtime copy"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 146,
+   "to": 146,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookCallers.test.js#a project rule reaches the hook, the installed Codex entry"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 343,
+   "to": 343,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookCallers.test.js#a project rule reaches the hook, the installed Codex entry"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 445,
+   "to": 445,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookCallers.test.js#the edited package source and the managed copy installed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 171,
+   "to": 171,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookCallers.test.js#a user playbook with id and lanes frontmatter"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 175,
+   "to": 175,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookCallers.test.js#the registry record is the evidence producer"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 114,
+   "to": 114,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookCallers.test.js#the registry record is the evidence producer"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 209,
+   "to": 209,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookFallback.test.js#a project file without lanes is skipped by routing",
+    "test:tests/index/w97PlaybookFallback.test.js#a project install without the registry module still routes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 210,
+   "to": 210,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookFallback.test.js#a project file without lanes is skipped by routing"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 156,
+   "to": 156,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookFallback.test.js#a playbook only playbook show can see is reported as not routed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 231,
+   "to": 231,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookFallback.test.js#mission reply-check on the Codex path checks the reply"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 230,
+   "to": 230,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookFallback.test.js#mission reply-check on the Codex path checks the reply"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-06",
+   "from": 233,
+   "to": 233,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w97PlaybookFallback.test.js#a rule edited between routing and the reply check"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 453,
+   "to": 453,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#deadline passed without a result is a timeout",
+    "test:tests/mission/w97OutcomeStates.test.js#running, failed, blocked and complete each give their own job status"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 281,
+   "to": 281,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#running, failed, blocked and complete each give their own job status"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 229,
+   "to": 229,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#another candidate or another scope is recorded as a failure"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 95,
+   "to": 95,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#job the host can no longer observe",
+    "test:tests/mission/w97OutcomeStates.test.js#unanswered publish stays an explicit uncertain state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 290,
+   "to": 290,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#unanswered publish stays an explicit uncertain state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 383,
+   "to": 383,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#unanswered publish stays an explicit uncertain state",
+    "test:tests/mission/w97OutcomeStates.test.js#under owner STOP the guard refuses a publish"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 192,
+   "to": 192,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#publish decision names each unresolved dependency"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 200,
+   "to": 200,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#hands the next caller published-unverified",
+    "test:tests/mission/w97OutcomeStates.test.js#publish decision names each unresolved dependency"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 195,
+   "to": 195,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#hands the next caller published-unverified"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 183,
+   "to": 183,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w97OutcomeStates.test.js#integrity, version and channel belong to one publish record"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 322,
+   "to": 322,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w97SolInstalledDisposition.test.js#a finding raised by the installed entry persists"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 336,
+   "to": 336,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w97SolInstalledDisposition.test.js#a finding raised by the installed entry persists",
+    "test:tests/hooks/w97SolInstalledDisposition.test.js#the same session id under Codex and Claude Code"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 323,
+   "to": 323,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w97SolInstalledDisposition.test.js#the packet the advisor sees carries"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 131,
+   "to": 131,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w97SolInstalledDisposition.test.js#a --session that is not the host session",
+    "test:tests/hooks/w97SolInstalledDisposition.test.js#a missing reviewer CLI"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 135,
+   "to": 135,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w97SolInstalledDisposition.test.js#a missing reviewer CLI"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 128,
+   "to": 128,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w97SolInstalledDisposition.test.js#a changed review configuration keeps each finding bound"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-10",
+   "from": 326,
+   "to": 326,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w97SolInstalledDisposition.test.js#an on-track advisor answer is not the required independent review"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-03",
+   "from": 198,
+   "to": 198,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w98AuthorityDistinction.test.js#keeps automatic selection preference and release authority distinct after candidate changes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w9"
+  },
+  {
+   "row": "V5-03",
+   "from": 381,
+   "to": 381,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w98AuthorityDistinction.test.js#keeps automatic selection preference and release authority distinct after candidate changes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w9"
   }
  ]
 }

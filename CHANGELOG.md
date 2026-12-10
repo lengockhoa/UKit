@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.40 - 2026-12-11
+
+### Gap-closing wave 9 (432 more V5 requirements proven against their sentence)
+- Product fixes (mission/release safety): the Codex publish guard resolves the npm dist-tag a publish targets (literal `--tag`, else `publishConfig.tag`, else `npm config get tag`) and refuses with `channel-unverified` when the command cannot settle it - shell expansion, inline `npm_config_*` or `--userconfig/--globalconfig` overrides, conflicting or non-literal tags, or an untagged publish aimed at another package or folder (positional dir/tarball, workspace, prefix, `cd`); mutation intent/receipt is keyed by attempt with candidate and producer provenance; release recording no longer attributes an unrelated checkout HEAD; worktree cleanup removes nothing without proof the session created the worktree; `mission restore` shows every predecessor session goal with open work.
+- Product fixes (language/advisor): `ukit mission raw <P-n>` (promised by the restore Recall line); English prompts take zero normalization calls on the CLI path; stored fidelity losses (literals, force) are surfaced to workers and Sol; the advisor packet carries the English working view; short Vietnamese prompts keep the direct-read policy; the owner report check reads "Can lam them" from its first heading; sol-review uses the canonical sensitive-path filter (`build.npmrc`-style suffixes withheld in review bundles too).
+- Product fixes (memory/routing): with a v2 store, PreCompact recall and the router serve active migrated records and drop archived/forgotten ones in off/shadow modes, and PreCompact rebuilds context instead of replaying a cached line; `playbook show` names the routing file and skipped same-id files; test-batches exports the fastest-eligible reuse rule.
+- Tests: installed-consumer journeys for owner STOP, Sol intake, memory, native prebuild, Rust skill route and index workload; budget headers for hook-spawning suites.
+- Known open: moved-repo memory recovery (V5-17 #261) and the source resolver's name-only alias recovery are tracked as a separate identity task.
+- Ledger: 4395 done, 7334 partial, 50 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
+
 ## 5.2.39 - 2026-12-11
 
 ### Gap-closing wave 8 (more V5 requirements proven against their sentence)
