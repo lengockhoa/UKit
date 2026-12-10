@@ -48,6 +48,12 @@ describe('status and ref resolution', () => {
     expect(requirements.filter((r) => r.status === 'done')).toHaveLength(10);
     expect(requirements[10]).toMatchObject({ status: 'open' }); expect(requirements[10].gap).toBeTruthy();
   });
+  it('a seed bound to one master capture never attaches to a revised capture of the same row', () => {
+    const seeds = [{ row: 'V5-01', from: 1, to: 10, status: 'done', source: 'P-old', refs: [`commit:${head}`] }, { row: 'V5-01', from: 1, to: 60, status: 'partial', source: 'new.txt#L1-60', refs: [], gap: 'remap' }];
+    expect(applySeeds('V5-01', parsed(60), seeds, resolve, ['P-old']).requirements.filter((r) => r.status === 'done')).toHaveLength(10);
+    const revised = applySeeds('V5-01', parsed(60), seeds, resolve, ['new.txt#L1-60']).requirements;
+    expect(revised.every((r) => r.status === 'partial' && r.gap === 'remap')).toBe(true);
+  });
   it.each([
     ['unresolvable commit', ['commit:deadbeefdeadbeef']],
     ['doc-only evidence', ['doc:docs/release/v5-acceptance-matrix.md']],
