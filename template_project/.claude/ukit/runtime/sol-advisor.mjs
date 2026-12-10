@@ -250,6 +250,18 @@ async function missionContext(projectRoot, sessionId, { verified = true, engine 
       }
       out.supersedes = sup.slice(-12);
     } catch { /* optional */ }
+    // V5-20: a reviewer works from the same English working representation as every other role — the stored,
+    // digest-bound normalization of this session's Vietnamese prompts (the originals above stay verbatim).
+    if (out.promptScope === 'session') try {
+      const language = await import(pathToFileURL(path.join(HERE, 'mission', 'language.mjs')).href);
+      const E = [];
+      for (const p of out.prompts.filter((x) => x.lang === 'vi')) {
+        const rec = language.getNormalized(projectRoot, mid, p.textSha256);
+        if (rec && String(rec.english || '').trim()) E.push(`## ${p.promptId} English (normalized ${String(p.textSha256).slice(0, 12)}, model ${rec.model || 'unknown'})\n${clipBytes(String(rec.english).trim(), CAP.middlePrompt * 6)}`);
+        else E.push(`## ${p.promptId} English: not produced yet (prerequisite: ukit mission normalize --prompt ${p.promptId} --reserve) — work from the original above`);
+      }
+      out.english = E.length ? safe(clipBytes(E.join('\n\n'), CAP.mission), 'English working representation') : '';
+    } catch { /* optional */ }
   } catch { /* mission unavailable */ }
   return out;
 }
@@ -454,6 +466,7 @@ export async function buildAdvisorContext({ projectRoot, sessionId, stage, quest
     steeringSection(m),
     bindingText(binding),
     oa ? `${OA_HEAD}\n${oa}` : '',
+    m.english ? `# ENGLISH WORKING REPRESENTATION (shared by all roles; the user's original words above win on conflict)\n${m.english}` : '',
     m.restore ? `# TASK STATE (UKit mission record — restrictions, decisions, blockers)\n${m.restore}` : '',
     `# PROJECT RULES\n${projectRules(projectRoot)}`,
     pl ? `# PRIMARY AGENT PLAN\n${pl}` : '',
