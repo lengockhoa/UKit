@@ -129,7 +129,8 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
     if (!g) return { ok: true, skipped: 'no-goal' };
     if (g.stopped) return { ok: true, skipped: 'goal-stopped' };
     if (g.jobs.some((x) => x.taskId === tid)) return { ok: true, duplicate: true, goalId: g.goalId };
-    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(classifyHeavy(command) ? { heavy: classifyHeavy(command) } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
+    const heavy = classifyHeavy(command);
+    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(heavy ? { heavy } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
     if (!ev.ok) return { ok: false, reason: ev.reason };
     // V5-08: a concurrent start of the same host task lost the dedupe race; the winner owns the plan job (no second one).
     if (ev.duplicate) return { ok: true, duplicate: true, goalId: g.goalId };

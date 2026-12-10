@@ -7,6 +7,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, loadGraph, persistGraph } from './_wp3-helpers.js';
 import { captureStep, dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { classifyKind } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 import { closureCheck } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { listPrompts, readPromptText, recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
@@ -115,6 +116,20 @@ describe('obligation kinds', () => {
     expect(live).toContain(decision.id);
     expect(live).not.toContain(example.id);
     expect(live).not.toContain(suggestion.id);
+  });
+
+  // V5-01 #85 (5.2.37 review): an imperative that merely starts with Defer/Postpone is a real obligation, not deferred work
+  it('keeps imperative Defer or Postpone instructions as requirements while explicit deferrals stay deferred', () => {
+    const kinds = [
+      'Defer loading images until they are visible in the viewport.',
+      'Postpone the retry by 5 seconds after a 429 response.',
+      'Defer the retry until the lock is released.',
+      'Defer the Windows installer to v2.',
+      'Defer telemetry until the next release.',
+      'Postpone the export feature for now.',
+    ].map((t) => classifyKind(t));
+    expect(kinds.slice(0, 3).every((k) => k !== 'deferred')).toBe(true);
+    expect(kinds.slice(3)).toEqual(['deferred', 'deferred', 'deferred']);
   });
 
   // V5-01 #86

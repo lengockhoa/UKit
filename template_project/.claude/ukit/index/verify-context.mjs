@@ -36,7 +36,7 @@ if (!intent && !targetFile) {
     rootDir,
     logPrefix: 'verify',
   });
-  const projectVerification = await readProjectVerificationFingerprint(rootDir);
+  const projectVerification = await readProjectVerificationFingerprint(rootDir, targetFile);
   const cachePath = path.join(rootDir, '.claude', 'ukit', 'verify-context-cache.json');
   const requestKey = buildRequestKey({
     indexGeneratedAtMs,
@@ -119,7 +119,7 @@ async function ensureFreshIndex({ rootDir, logPrefix }) {
     : getIndexArtifactGeneratedAt({ rootDir });
 }
 
-async function readProjectVerificationFingerprint(rootDir) {
+async function readProjectVerificationFingerprint(rootDir, targetFile = null) {
   const entries = [];
   let pkg = null;
 
