@@ -1,3 +1,4 @@
+// @test-size medium
 // Wave 8 (N=3) V5-06: playbook guidance through the Codex/print entry (route-task.mjs run from the installed index
 // dir) and the registry that also backs the Claude Code / omp router hook. Temp project and HOME dirs only.
 import fs from 'node:fs';

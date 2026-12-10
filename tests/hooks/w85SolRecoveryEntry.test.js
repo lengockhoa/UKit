@@ -1,3 +1,4 @@
+// @test-size medium
 // V5-07 wave-8 proofs: missing reviewer and bounded recovery, advice authority, and the distinct advise / status entry contracts.
 // Fake codex on PATH (w62SolHarness); a missing CLI is injected through the spawn seam; every case runs in its own temp repo.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';

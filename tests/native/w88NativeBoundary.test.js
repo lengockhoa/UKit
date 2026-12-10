@@ -1,3 +1,4 @@
+// @test-size medium
 // W8-8: native parser / index primitive / integration boundary (V5-18).
 // Real host prebuild where available; fake node-shebang binaries for failure shapes.
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';

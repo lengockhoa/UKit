@@ -1,3 +1,4 @@
+// @test-size medium
 // V5-07 wave-4 proofs: Sol advisor failure classes, bounded recovery, preserved results and no granted authority.
 // Fake `codex` on PATH with modes (no network).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';

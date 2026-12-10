@@ -1,3 +1,4 @@
+// @test-size medium
 // Wave 8 (N=6) V5-09: explicit resume and migrations - durable STOP state survives older fold snapshots, compaction and a
 // session transfer; only an explicit owner work order resumes, through the hook path and the Codex CLI path alike.
 import fs from 'node:fs';

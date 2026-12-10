@@ -1,3 +1,4 @@
+// @test-size medium
 // V5-07 wave-8 proofs: stale candidates, targeted follow-up, capability change, concurrency and hand-off of the Sol advisor.
 // Fake codex on PATH (w62SolHarness); every case runs in its own temp repo.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';

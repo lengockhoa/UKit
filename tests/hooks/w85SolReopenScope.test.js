@@ -1,3 +1,4 @@
+// @test-size medium
 // V5-07 wave-8 proofs: changed scope reopens only affected findings, ledger continuity across update/resume,
 // operation counts, ownership of the persistent effect and the packaged entry route of the Sol advisor.
 // Fake codex on PATH (w62SolHarness); every case runs in its own temp repo.

@@ -1,3 +1,4 @@
+// @test-size medium
 // V5-07 wave-8 proofs: when the advisor is consulted, focused versus full review, and what one call records.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';

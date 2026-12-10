@@ -1,3 +1,4 @@
+// @test-size small
 // V5-16 w84: Cargo project and workspace discovery, toolchain/lockfile/feature policy, dependent selection and the
 // cargo batch adapter's report parsing. Temp dirs only; no cargo or network needed.
 import fs from 'node:fs';
@@ -268,7 +269,15 @@ describe('V5-16 cargo batch adapter discovery and reports', () => {
   // V5-16 #57
   it('a workspace with no package crate is refused at discovery with the exact missing condition', () => {
     const dir = fixture({ 'Cargo.toml': '[workspace]\nmembers = []\n' });
-    expect(ADAPTERS.cargo.discover({ root: dir })).toMatchObject({ ok: false, error: 'no Cargo package found (Cargo.toml with a [package] name)' });
+    // Stub the toolchain probe: a real rustup shim can stall `cargo --version` for the whole probe timeout.
+    const bin = path.join(dir, 'fakebin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'cargo'), '#!/bin/sh\necho "cargo 1.80.0"\n', { mode: 0o755 });
+    const oldPath = process.env.PATH;
+    process.env.PATH = `${bin}${path.delimiter}${oldPath}`;
+    try {
+      expect(ADAPTERS.cargo.discover({ root: dir })).toMatchObject({ ok: false, error: 'no Cargo package found (Cargo.toml with a [package] name)' });
+    } finally { process.env.PATH = oldPath; }
   });
 
   // V5-16 #293

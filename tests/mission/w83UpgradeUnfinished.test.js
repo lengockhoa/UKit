@@ -1,3 +1,4 @@
+// @test-size medium
 // Wave 8 (N=3) V5-08: upgrade with unfinished work. A consumer seeded with predecessor (v5.2.24) mission state holding an
 // active goal, a running job and a stopped goal runs the real install pipeline (the step `ukit update` runs in the project),
 // is interrupted mid-apply, retries, and the installed runtime the CLI resolves restores the same unfinished work.

@@ -1,3 +1,4 @@
+// @test-size medium
 // Wave 8 (N=3) V5-08: authentic host job recovery. A background job launched through the real hook or CLI entry point
 // reaches exactly one correctly attributed end result, also when its end arrives after a resume under a new session id.
 import { spawn } from 'node:child_process';

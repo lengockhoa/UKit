@@ -1,3 +1,4 @@
+// @test-size medium
 // Wave 8 (N=6) V5-09: late results and observed effects while a task is stopped, and no-progress recovery
 // (bounded, attributable, never repeating unproductive work on unchanged conditions).
 import { afterEach, describe, expect, it } from 'vitest';
