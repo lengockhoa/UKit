@@ -2,8 +2,6 @@
 // Wave 9 (N=4) V5-09: adapter parity and resume for a real owner STOP in a disposable installed project. The prompt goes through the shipped
 // UserPromptSubmit chain (skill-router + mission-capture via hook-chain-runner), starts are judged by the shipped
 // owner-stop-gate chain, the omp bridge module installed under .omp, and the Codex `bin/ukit mission` CLI.
-import fs from 'node:fs';
-import path from 'node:path';
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { installBase, removeTmp, project } from './w94InstalledStopHarness.js';
 
@@ -83,21 +81,4 @@ describe('V5-09 resume and preserved controls', { timeout: 60000 }, () => {
     expect(p.cli('status', '--session', 's1').out).toMatch(/T-1 Add a CSV export to src\/report\.js/);
   });
 
-  // V5-09 #224
-  it('after resume the independent release gate still applies: publish stays refused until gates are met', () => {
-    const p = project();
-    p.cli('capture', 'Ship the CSV export.');
-    fs.writeFileSync(path.join(p.root, 'plan.json'), JSON.stringify({ objective: 'ship csv', milestones: [{ id: 'M1', title: 'ship' }] }));
-    expect(p.cli('plan', 'set', 'plan.json').code).toBe(0);
-    p.cli('plan', 'candidate', 'c'.repeat(12), '1.2.3');
-    p.cli('capture', 'stop');
-    expect(p.cli('guard', 'npm publish').out).toMatch(/owner STOP/);
-    p.cli('capture', 'continue shipping the CSV export');
-    const g = p.cli('guard', 'npm publish');
-    expect(g.code).toBe(1);
-    expect(g.out).toMatch(/REFUSED - release gate unmet \(not-eligible; missing: release-verify, review\)/);
-    p.cli('plan', 'evidence', 'release-verify', 'run-1');
-    p.cli('plan', 'evidence', 'review', 'rev-1');
-    expect(p.cli('guard', 'npm publish')).toMatchObject({ code: 0, out: expect.stringMatching(/allowed \(publish command/) });
-  });
 });

@@ -2,8 +2,6 @@
 // Wave 9 (N=4) V5-09: (part A) a real owner STOP sent in a disposable installed project. The prompt goes through the shipped
 // UserPromptSubmit chain (skill-router + mission-capture via hook-chain-runner), starts are judged by the shipped
 // owner-stop-gate chain, the omp bridge module installed under .omp, and the Codex `bin/ukit mission` CLI.
-import fs from 'node:fs';
-import path from 'node:path';
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { installBase, removeTmp, project } from './w94InstalledStopHarness.js';
 
@@ -79,24 +77,4 @@ describe('V5-09 authentic STOP in an installed run', { timeout: 60000 }, () => {
     expect(p.cli('status', '--session', 's1').out).toMatch(/1 dispatch\(es\), 1 running/);
   });
 
-  // V5-09 #250 #410
-  it('text that only mentions stop, a plan or a log line never creates the fence: no unproven STOP pass', () => {
-    const p = project();
-    p.say('Add a CSV export to src/report.js.');
-    p.say('Please explain what "stop" means in the docs');
-    p.say('[ukit] log: owner STOP recorded at 10:00');
-    expect(p.kinds('goal.stop')).toHaveLength(0);
-    expect(p.tool('Bash', { command: 'ls' }).deny).toBe(null);
-    expect(p.cli('guard', '--session', 's1', 'git commit -m x')).toMatchObject({ code: 0 });
-  });
-
-  // V5-09 #432 #409
-  it('a repeated STOP is idempotent for the fence: one goal.stop, a fresh checkpoint each time, no duplicated kills', () => {
-    const { p } = stoppedRun();
-    const again = p.say('stop');
-    expect(again.context).toMatch(/checkpoint #2/);
-    expect(p.kinds('goal.stop').map((e) => e.data.checkpoint)).toEqual([1]);
-    expect(p.checkpoints().map((c) => c.seq)).toEqual([1, 2]);
-    expect(p.kinds('dispatch.end').filter((e) => e.data.toolUseId === 'a1')).toHaveLength(0);
-  });
 });

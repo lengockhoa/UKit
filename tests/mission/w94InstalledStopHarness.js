@@ -33,8 +33,31 @@ export const CHAINS = {
   bashPost: ['record-execution.mjs:8', 'mission-capture.mjs:8'],
 };
 
-export function project() {
+// Fake Codex CLI (version/help/login/exec) so the sol-review preflight can admit without network.
+const FAKE_CODEX = `#!/usr/bin/env node
+const a = process.argv.slice(2);
+if (a[0] === '--version') { console.log('codex 9.9'); process.exit(0); }
+if (a[0] === 'exec' && a.includes('--help')) { console.log('--output-schema --sandbox'); process.exit(0); }
+if (a[0] === 'login') { console.log('Logged in'); process.exit(0); }
+if (a[0] === 'exec') { console.log('OK'); process.exit(0); }
+process.exit(1);
+`;
+
+/** opts.codex: put a fake Codex CLI on PATH (installCodex() can add it later) and make the project a git repo. */
+export function project(opts = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'w94-stop-')); tmp.push(root);
+  const extraEnv = {};
+  if (opts.codex !== undefined) {
+    fs.mkdirSync(path.join(root, 'bin')); fs.mkdirSync(path.join(root, 'codexhome'));
+    fs.writeFileSync(path.join(root, 'codexhome/config.toml'), '[models.unic-sol]\nx = 1\n');
+    fs.writeFileSync(path.join(root, '.gitignore'), 'bin/\ncodexhome/\n.ukit/\n.claude/\n.omp\n');
+    fs.writeFileSync(path.join(root, 'a.txt'), 'x\n');
+    for (const a of [['init', '-q'], ['add', '.'], ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'i']]) spawnSync('git', a, { cwd: root });
+    extraEnv.PATH = `${path.join(root, 'bin')}${path.delimiter}/usr/bin${path.delimiter}/bin${path.delimiter}${path.dirname(process.execPath)}`;
+    extraEnv.CODEX_HOME = path.join(root, 'codexhome');
+  }
+  const installCodex = () => fs.writeFileSync(path.join(root, 'bin/codex'), FAKE_CODEX, { mode: 0o755 });
+  if (opts.codex) installCodex();
   fs.mkdirSync(path.join(root, '.claude'));
   fs.mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true });
   for (const d of ['hooks', 'ukit']) fs.symlinkSync(path.join(base, '.claude', d), path.join(root, '.claude', d));
@@ -42,11 +65,11 @@ export function project() {
   fs.writeFileSync(path.join(root, '.ukit', 'storage', 'config.json'), '{}');
   const chain = (steps, payload) => {
     const r = spawnSync(process.execPath, [path.join(root, '.claude/ukit/runtime/hook-chain-runner.mjs'), '--emit-verdict', '-', ...steps.map((s) => path.join(root, '.claude/hooks', s))], {
-      cwd: root, input: JSON.stringify({ session_id: 's1', ...payload }), encoding: 'utf8', env: cleanEnv({ CLAUDE_PROJECT_DIR: root }), timeout: 30000,
+      cwd: root, input: JSON.stringify({ session_id: 's1', ...payload }), encoding: 'utf8', env: cleanEnv({ CLAUDE_PROJECT_DIR: root, ...extraEnv }), timeout: 30000,
     });
     const line = r.stdout.split('\n').find((l) => l.includes('hookSpecificOutput'));
     const out = line ? JSON.parse(line).hookSpecificOutput : null;
-    return { code: r.status, out, deny: out?.permissionDecision === 'deny' ? out.permissionDecisionReason : null, context: out?.additionalContext || '' };
+    return { code: r.status, raw: `${r.stdout}${r.stderr}`, out, deny: out?.permissionDecision === 'deny' ? out.permissionDecisionReason : null, context: out?.additionalContext || '' };
   };
   const say = (prompt, sid = 's1') => chain(CHAINS.prompt, { session_id: sid, hook_event_name: 'UserPromptSubmit', prompt });
   const tool = (name, input = {}, more = {}) => chain(CHAINS.anyTool, { hook_event_name: 'PreToolUse', tool_name: name, tool_input: input, ...more });
@@ -65,5 +88,5 @@ export function project() {
   const kinds = (k) => events().filter((e) => e.kind === k);
   const checkpoints = () => fs.readdirSync(path.join(missionDir(), 'checkpoints')).sort().map((f) => JSON.parse(fs.readFileSync(path.join(missionDir(), 'checkpoints', f), 'utf8')));
   const routeState = (sid = 's1') => JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/cache/route-state', `${sid}.json`), 'utf8'));
-  return { root, chain, say, tool, agent, bg, cli, omp, events, kinds, checkpoints, routeState };
+  return { root, installCodex, chain, say, tool, agent, bg, cli, omp, events, kinds, checkpoints, routeState };
 }
