@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.36 - 2026-12-10
+
+### Per-requirement trace for the remaining 14 V5 rows, audited; first gap-closing batch
+- V5-05..V5-11 and V5-13..V5-19 are now mapped requirement by requirement from the combined master (`UKit-v5-ALL-PROMPTS.txt`) instead of row-wide seeds. Every `done` claim was then audited against the cited test body; 241 of 646 (37%) were downgraded to `partial` with a per-item reason (only part of the sentence covered, a nearby concept, a test that supplies the outcome itself, or a condition never exercised).
+- Rust/Cargo (V5-16): an interface change in a library crate now also plans `cargo test -p <dependent>` for workspace crates that depend on it by path; a missing cargo/rustup toolchain is reported as "cargo toolchain unavailable" with the next step instead of a run with zero failures. New decision record `docs/release/v5-16-native-boundary.md` compares a prebuilt CLI with a Node-API binding and states that no head-to-head benchmark was run.
+- Memory (V5-17): recall diagnosis redacts the echoed query, so a secret typed into it never appears in the output.
+- Decisions (V5-14): owner confirmations can offer 2-6 options and bind the reply to the selected option id (a refusal declines the whole choice; naming none or several stays ambiguous); options excluded under actual constraints never enter the comparison; the choice and its receipt record the score difference; `explainMissing()` states why a new grant is needed (superseded candidate, other version).
+- Routing (V5-05): an owner-preferred substitute (`orchestration.routeFallback.substitute`) is honoured when the tier is allowed and available. Rust skill (V5-06) gains review/compatibility guidance (semver, MSRV, features, `--locked`) and defers `cargo publish` to the release authority path.
+- Mission intake: a do-not-run pronoun ("this", "these", "it", "them") points at the next fenced block only when nothing but punctuation follows it, so "Do not run these tests in CI:" keeps the fenced requirements.
+- Release/control (V5-08..11): the staged-release publish intent records channel and integrity, and a differing integrity at an existing version is reported as a precise conflict (no publish); a disagreeing duplicate job result is reported as `conflict: {recorded, received}` and never applied. New tests cover controller takeover fencing, owner STOP across sessions, late results after STOP and resume re-evaluation, plus prebuilt recovery and pending-confirmation persistence.
+- Ledger: 1159 done, 10561 partial, 59 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
+
 ## 5.2.35 - 2026-12-10
 
 ### Mission intake and normalization: 10 open V5 requirements built (V5-01, V5-20)

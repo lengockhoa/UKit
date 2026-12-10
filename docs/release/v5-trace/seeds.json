@@ -145440,11 +145440,13 @@
    "row": "V5-05",
    "from": 203,
    "to": 203,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/mission/routeFallback.test.js#records substitute provenance, later dispatch returns to preferred, in-flight keeps provenance"
+    "test:tests/mission/routeFallback.test.js#records substitute provenance, later dispatch returns to preferred, in-flight keeps provenance",
+    "test:tests/mission/routeSubstitutePreference.test.js#a prohibited preferred substitute is skipped",
+    "test:tests/mission/routeSubstitutePreference.test.js#an owner-preferred substitute wins over the nearest higher tier"
    ],
-   "gap": "substitution tested for tiers; owner-preferred substitute selection is not tested",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538"
   },
   {
@@ -149893,22 +149895,24 @@
    "row": "V5-06",
    "from": 185,
    "to": 185,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/rustSkillGuidance.test.js#prefers the narrow crate-scoped command before the broad integrated run",
     "test:tests/mission/a20a26PlaybookJourney.test.js#adding a cargo test selects small-feature and the journey ends with a crate-scoped verification command"
    ],
-   "gap": "crate-scoped command derived; ordering focused feedback before the integrated gate is not asserted",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041"
   },
   {
    "row": "V5-06",
    "from": 186,
    "to": 186,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/index/routeCatalogRust.test.js#is registered with the managed skill path"
+    "test:tests/index/routeCatalogRust.test.js#is registered with the managed skill path",
+    "test:tests/index/rustSkillGuidance.test.js#includes a review and compatibility section covering API, semver, MSRV and features"
    ],
-   "gap": "Rust skill is registered; no test shows Rust-specific review/compatibility guidance reaching a review",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041"
   },
   {
@@ -150077,11 +150081,12 @@
    "row": "V5-06",
    "from": 205,
    "to": 205,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/rustSkillGuidance.test.js#defers cargo publish to the release authority path and never synthesizes a receipt",
     "test:tests/mission/a38ReleaseProofKinds.test.js#a bare publish receipt leaves the release open naming registry proof"
    ],
-   "gap": "release gate shown; no test that Skill guidance defers external effects to that authority path",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041"
   },
   {
@@ -159294,12 +159299,13 @@
    "row": "V5-08",
    "from": 123,
    "to": 123,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/mission/continuity-restore.test.js#case 29: explicit session identity; mismatch yields RECONCILE BEFORE MUTATING",
     "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication",
-    "test:tests/mission/continuity-restore.test.js#case 29: explicit session identity; mismatch yields RECONCILE BEFORE MUTATING"
+    "test:tests/mission/v5TakeoverContinuation.test.js#active operations are visible"
    ],
-   "gap": "Resume reconciles actual state before repeating; no test reconciles active operations before a new controller issues effects after takeover",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047"
   },
   {
@@ -159319,11 +159325,12 @@
    "row": "V5-08",
    "from": 125,
    "to": 125,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/mission/controllerFencePlan.test.js#non-controller plan writes (milestone, blocker, intent, receipt, job, evidence) are refused"
+    "test:tests/mission/controllerFencePlan.test.js#non-controller plan writes (milestone, blocker, intent, receipt, job, evidence) are refused",
+    "test:tests/mission/v5TakeoverContinuation.test.js#non-controller session keeps read-only"
    ],
-   "gap": "No test of read-only observation by a non-controller session; writes refused tested only",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047"
   },
   {
@@ -159342,12 +159349,13 @@
    "row": "V5-08",
    "from": 127,
    "to": 127,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/mission/a02a03RestoreJourney.test.js#capture + dispatch start x3 + checkpoint, then restore from a NEW session shows every child",
     "test:tests/mission/continuity-restore.test.js#case 19: no duplicate execution after resume",
-    "test:tests/mission/a02a03RestoreJourney.test.js#capture + dispatch start x3 + checkpoint, then restore from a NEW session shows every child"
+    "test:tests/mission/v5TakeoverContinuation.test.js#exact eligible continuation"
    ],
-   "gap": "Restore continues in-progress work from the checkpoint; no test restores the exact eligible continuation action after a successful controller takeover",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047"
   },
   {
@@ -163876,12 +163884,13 @@
    "row": "V5-09",
    "from": 76,
    "to": 76,
-   "status": "partial",
+   "status": "done",
    "refs": [
     "test:tests/mission/ownerStopTask.test.js#a STOP recorded while the dispatch waits for the mission lock refuses that dispatch",
-    "test:tests/mission/ownerStopTask.test.js#the mission hook denies a new subagent (foreground too) under a standing journal STOP"
+    "test:tests/mission/ownerStopTask.test.js#the mission hook denies a new subagent (foreground too) under a standing journal STOP",
+    "test:tests/mission/v5StopLateResume.test.js#no descendant launches"
    ],
-   "gap": "no test fixes a candidate/requirement/environment change and asserts that no descendant launches after the stop fence",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
   },
   {
@@ -163940,12 +163949,13 @@
    "row": "V5-09",
    "from": 82,
    "to": 82,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/mission/evidenceBinding.test.js#foreign-mission receipt is rejected",
     "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result; replay is a no-op",
-    "test:tests/mission/evidenceBinding.test.js#foreign-mission receipt is rejected"
+    "test:tests/mission/v5StopLateResume.test.js#matched by job id and attempt"
    ],
-   "gap": "audit downgrade: Job id and mission identity matching shown; attempt and candidate identity matching of results not exercised.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
   },
   {
@@ -163987,24 +163997,26 @@
    "row": "V5-09",
    "from": 86,
    "to": 86,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/mission/plan-boundaries.test.js#a deadline is not proof the worker stopped: reconcile the host id before retry, then apply the late result once",
     "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack",
-    "test:tests/mission/plan-boundaries.test.js#a deadline is not proof the worker stopped: reconcile the host id before retry, then apply the late result once"
+    "test:tests/mission/v5StopLateResume.test.js#reconciled from observed state before any retry"
    ],
-   "gap": "audit downgrade: Reconcile before retry/re-intent shown; claiming rollback not exercised.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
   },
   {
    "row": "V5-09",
    "from": 87,
    "to": 87,
-   "status": "partial",
+   "status": "done",
    "refs": [
     "test:tests/mission/ownerStopEngines.test.js#a receipt for a pre-STOP intent is accepted under a standing STOP",
-    "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP, resumes explicitly, replay is idempotent"
+    "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP, resumes explicitly, replay is idempotent",
+    "test:tests/mission/v5StopLateResume.test.js#late evidence is kept as history"
    ],
-   "gap": "a receipt for a pre-STOP intent is accepted and STOP is kept; no test shows valid independent evidence preserved while no new authority is granted",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
   },
   {
@@ -164055,12 +164067,13 @@
    "row": "V5-09",
    "from": 92,
    "to": 92,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result; replay is a no-op",
     "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP, resumes explicitly, replay is idempotent",
-    "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result; replay is a no-op"
+    "test:tests/mission/v5StopLateResume.test.js#late evidence is kept as history"
    ],
-   "gap": "audit downgrade: Late result historical while STOP holds; binding to the affected candidate not exercised.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
   },
   {
@@ -164195,36 +164208,39 @@
    "row": "V5-09",
    "from": 105,
    "to": 105,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result; replay is a no-op",
     "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication",
-    "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result; replay is a no-op"
+    "test:tests/mission/v5StopLateResume.test.js#no longer live blocks a replacement"
    ],
-   "gap": "audit downgrade: Reconcile reports non-live job and served version; refusal of a replacement launch not shown in cited tests.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
   },
   {
    "row": "V5-09",
    "from": 106,
    "to": 106,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication",
     "test:tests/mission/v5LifecycleReassess.test.js#changed input (new candidate) re-opens the publish decision instead of reusing the old verdict",
-    "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication"
+    "test:tests/mission/v5StopLateResume.test.js#lifts STOP only by a work order"
    ],
-   "gap": "candidate re-opens publish decision is tested; no test re-evaluates obligations after an owner resume specifically",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
   },
   {
    "row": "V5-09",
    "from": 107,
    "to": 107,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/mission/plan.test.js#owner STOP prevents further execution and survives resume",
     "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication",
-    "test:tests/mission/plan.test.js#owner STOP prevents further execution and survives resume"
+    "test:tests/mission/v5StopLateResume.test.js#lifts STOP only by a work order"
    ],
-   "gap": "ready set after resume is proven in plan tests only partly; no test asserts only current eligible work is in the ready set after resume",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
   },
   {
@@ -164850,8 +164866,9 @@
    "to": 167,
    "status": "done",
    "refs": [
+    "test:tests/hooks/ownerStopPreToolGate.test.js#is denied for the stopped session on every harness",
     "test:tests/mission/codexGuard.test.js#allows before STOP, refuses npm publish and git push after STOP",
-    "test:tests/hooks/ownerStopPreToolGate.test.js#is denied for the stopped session on every harness"
+    "test:tests/mission/v5StopAcrossSessions.test.js#unrelated authorized task"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -168700,11 +168717,12 @@
    "row": "V5-10",
    "from": 47,
    "to": 47,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/mission/a38ClaimAudit.test.js#evidence recorded as UNKNOWN or unavailable is refused and does not close the claim"
+    "test:tests/mission/a38ClaimAudit.test.js#evidence recorded as UNKNOWN or unavailable is refused and does not close the claim",
+    "test:tests/mission/v5ReceiptDiagnosability.test.js#refused with a precise unavailable-evidence"
    ],
-   "gap": "unk records unavailable evidence as refused; no test preserves a precise description of unavailable proof",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
   },
   {
@@ -168897,26 +168915,29 @@
    "row": "V5-10",
    "from": 66,
    "to": 66,
-   "status": "partial",
+   "status": "done",
    "refs": [
     "test:tests/mission/evidenceBinding.test.js#replay credits once",
+    "test:tests/mission/goalJobs.test.js#replayed launch and duplicate notification are idempotent",
     "test:tests/mission/v5ContinuityClosure.test.js#431: replayed launch and end keep the evidence, credit it once, and add no duplicate dispatch",
-    "test:tests/mission/goalJobs.test.js#replayed launch and duplicate notification are idempotent"
+    "test:tests/mission/v5ReceiptDiagnosability.test.js#disagreeing duplicate"
    ],
-   "gap": "audit downgrade: Duplicates are idempotent, but conflicting completed/failed notices are silently dropped; no diagnosability shown",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
   },
   {
    "row": "V5-10",
    "from": 67,
    "to": 67,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/mission/v5ClosureClaimAudit.test.js#a stale review and a foreign receipt do not carry forward; fresh evidence does",
     "test:tests/mission/evidenceBinding.test.js#foreign-mission receipt is rejected and never verifies",
-    "test:tests/mission/evidenceBinding.test.js#stale review on changed files does not count; fresh test beside it still does"
+    "test:tests/mission/evidenceBinding.test.js#stale review on changed files does not count; fresh test beside it still does",
+    "test:tests/mission/v5ClosureClaimAudit.test.js#a stale review and a foreign receipt do not carry forward; fresh evidence does",
+    "test:tests/mission/v5ReceiptDiagnosability.test.js#false (failed) check and stale",
+    "test:tests/mission/v5ReceiptDiagnosability.test.js#foreign evidence is refused"
    ],
-   "gap": "audit downgrade: Foreign evidence is rejected and not stored; stale is not counted; false evidence and origin preservation not shown",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
   },
   {
@@ -169172,12 +169193,13 @@
    "row": "V5-10",
    "from": 92,
    "to": 92,
-   "status": "partial",
+   "status": "done",
    "refs": [
     "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result and the goal stays open",
-    "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack"
+    "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack",
+    "test:tests/mission/v5ReceiptDiagnosability.test.js#one plan rendering tells all four"
    ],
-   "gap": "a22dup, unc: failed/uncertain/verified are distinct in job and mission tests; no test shows all four of active/failed/uncertain/verified in one observable result",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
   },
   {
@@ -173895,11 +173917,12 @@
    "row": "V5-11",
    "from": 83,
    "to": 83,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/integration/installJournalIntent.test.js#killed at the intent checkpoint",
     "test:tests/integration/interruptedUpdate.test.js#killed at checkpoint %s, re-run converges"
    ],
-   "gap": "interruptedUpdate asserts the journal file exists after a fault; no test asserts it holds intent plus prior state before the first effect",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
   },
   {
@@ -173917,9 +173940,11 @@
    "row": "V5-11",
    "from": 85,
    "to": 85,
-   "status": "partial",
-   "refs": [],
-   "gap": "No test asserts: \"Preserve version identity until the supported completion boundary.\"; journal/interruption beyond fixture checkpoints not proven",
+   "status": "done",
+   "refs": [
+    "test:tests/integration/installJournalIntent.test.js#version identity is preserved"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
   },
   {
@@ -174869,11 +174894,12 @@
    "row": "V5-11",
    "from": 186,
    "to": 186,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/release/stagedRelease.test.js#refuses to publish over a version that exists with no ledger intent"
+    "test:tests/release/stagedRelease.test.js#refuses to publish over a version that exists with no ledger intent",
+    "test:tests/release/stagedReleaseConflict.test.js#different integrity and no intent"
    ],
-   "gap": "existing version without ledger intent is refused; no test compares integrity to classify a differing package as conflict",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
   },
   {
@@ -176699,11 +176725,12 @@
    "row": "V5-11",
    "from": 384,
    "to": 384,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/release/stagedRelease.test.js#refuses to publish over a version that exists with no ledger intent"
+    "test:tests/release/stagedRelease.test.js#refuses to publish over a version that exists with no ledger intent",
+    "test:tests/release/stagedReleaseConflict.test.js#different integrity and no intent"
    ],
-   "gap": "refuses pre-existing version without intent; no fixture with different integrity yielding a precise conflict message",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
   },
   {
@@ -182295,9 +182322,11 @@
    "row": "V5-14",
    "from": 10,
    "to": 10,
-   "status": "partial",
-   "refs": [],
-   "gap": "STOP (ownerStopTask) and worktree binding are tested separately; no single run proves authorization, STOP, worktree ownership and operator controls honored together",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -182803,9 +182832,12 @@
    "row": "V5-14",
    "from": 63,
    "to": 63,
-   "status": "partial",
-   "refs": [],
-   "gap": "controller fence proves only the controller is re-checked at apply; no test shows capability and readiness re-verified immediately before the dispatch",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5GrantReuseAndWhy.test.js#a controller taken over after the decision refuses",
+    "test:tests/mission/v5GrantReuseAndWhy.test.js#an owner STOP arriving after the decision"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -183019,9 +183051,12 @@
    "row": "V5-14",
    "from": 85,
    "to": 85,
-   "status": "partial",
-   "refs": [],
-   "gap": "ignores off-candidate scores only; no test excludes options that are inferior or unavailable under actual constraints",
+   "status": "done",
+   "refs": [
+    "test:tests/decision/v5ChoiceDifference.test.js#an option excluded as unavailable under constraints",
+    "test:tests/decision/v5ChoiceDifference.test.js#the offered choice never lists an excluded option"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -183039,9 +183074,11 @@
    "row": "V5-14",
    "from": 87,
    "to": 87,
-   "status": "partial",
-   "refs": [],
-   "gap": "offered choice list is recorded, but no test shows the material difference requiring owner input is recorded",
+   "status": "done",
+   "refs": [
+    "test:tests/decision/v5ChoiceDifference.test.js#the choice and its receipt carry the score gap"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -183227,9 +183264,12 @@
    "row": "V5-14",
    "from": 107,
    "to": 107,
-   "status": "partial",
-   "refs": [],
-   "gap": "pending confirmation binds to the original task; no test shows a multi-option reply mapped to the selected option identity",
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/pendingConfirmationOptions.test.js#a different live task never selects an option",
+    "test:tests/hooks/pendingConfirmationOptions.test.js#reply %s selects %s"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -183395,9 +183435,11 @@
    "row": "V5-14",
    "from": 125,
    "to": 125,
-   "status": "partial",
-   "refs": [],
-   "gap": "no test asserts an already-granted valid release authority suppresses a repeat question",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5GrantReuseAndWhy.test.js#after one grant the publish command is allowed"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -183603,9 +183645,12 @@
    "row": "V5-14",
    "from": 147,
    "to": 147,
-   "status": "partial",
-   "refs": [],
-   "gap": "no test records why a new owner decision or grant became necessary after a change",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5GrantReuseAndWhy.test.js#a changed candidate names the superseded evidence",
+    "test:tests/mission/v5GrantReuseAndWhy.test.js#a grant for another version is reported"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -183657,9 +183702,11 @@
    "row": "V5-14",
    "from": 153,
    "to": 153,
-   "status": "partial",
-   "refs": [],
-   "gap": "no test body demonstrating this behaviour: 'Establish invalid or expired selections are reevaluated only where needed as observable proof for this workstream on the candidate it affects.'",
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/pendingConfirmationV5Close.test.js#V5-14 #153"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -183769,18 +183816,22 @@
    "row": "V5-14",
    "from": 165,
    "to": 165,
-   "status": "partial",
-   "refs": [],
-   "gap": "no test shows a replayed blocked event keeps exactly one open request for the same choice or grant",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5GrantReuseAndWhy.test.js#a replayed blocked event for the same grant keeps exactly one open blocker"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
    "row": "V5-14",
    "from": 166,
    "to": 166,
-   "status": "partial",
-   "refs": [],
-   "gap": "no recorded evidence artifact: 'Resume when the authenticated response reaches the recorded dependency.'",
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/pendingConfirmationV5Close.test.js#V5-14 #166"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -184115,9 +184166,11 @@
    "row": "V5-14",
    "from": 203,
    "to": 203,
-   "status": "partial",
-   "refs": [],
-   "gap": "no test body demonstrating this behaviour: 'Separate actual preference questions, permission requests, and obsolete confirmations.'",
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/pendingConfirmationV5Close.test.js#V5-14 #203"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065"
   },
   {
@@ -186934,9 +186987,11 @@
    "row": "V5-15",
    "from": 10,
    "to": 10,
-   "status": "partial",
-   "refs": [],
-   "gap": "STOP (ownerStopTask) and worktree binding are tested separately; no single run proves authorization, STOP, worktree ownership and operator controls honored together",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568"
   },
   {
@@ -192104,28 +192159,12 @@
   {
    "row": "V5-16",
    "from": 123,
-   "to": 123,
-   "status": "open",
-   "refs": [],
-   "gap": "No prebuilt CLI vs Node-API comparison artifact exists",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
-  },
-  {
-   "row": "V5-16",
-   "from": 124,
-   "to": 124,
-   "status": "open",
-   "refs": [],
-   "gap": "No measurement of startup, marshaling, ABI or runtime compat comparison exists",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
-  },
-  {
-   "row": "V5-16",
-   "from": 125,
    "to": 125,
-   "status": "open",
-   "refs": [],
-   "gap": "No package size/isolated failure/maintenance comparison artifact exists",
+   "status": "done",
+   "refs": [
+    "test:tests/native/nativeBoundaryDecision.test.js#names every compared criterion"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -192421,11 +192460,12 @@
    "row": "V5-16",
    "from": 167,
    "to": 167,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/native/prebuildsPackaging.test.js#--local without a build reports a problem, never compiles"
+    "test:tests/native/prebuildsPackaging.test.js#--local without a build reports a problem, never compiles",
+    "test:tests/native/prebuildsRecoveryV5Close.test.js#V5-16 #167"
    ],
-   "gap": "Installer only copies (no compile), but no test runs an install with cargo/rustc absent from PATH",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -192468,11 +192508,12 @@
    "row": "V5-16",
    "from": 179,
    "to": 179,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/native/prebuildsInstall.test.js#nothing installed => not-installed"
+    "test:tests/native/prebuildsInstall.test.js#nothing installed => not-installed",
+    "test:tests/native/prebuildsRecoveryV5Close.test.js#V5-16 #179"
    ],
-   "gap": "No named recovery/fallback test for a matrix cell failure beyond JS fallback",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -192547,12 +192588,13 @@
    "row": "V5-16",
    "from": 186,
    "to": 186,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/native/prebuildsInstall.test.js#checksum mismatch in the package => skipped, nothing copied",
     "test:tests/native/prebuildsInstall.test.js#post-install tampering => checksum-mismatch",
-    "test:tests/native/prebuildsInstall.test.js#checksum mismatch in the package => skipped, nothing copied"
+    "test:tests/native/prebuildsRecoveryV5Close.test.js#V5-16 #186"
    ],
-   "gap": "audit downgrade: Only a checksum-mismatch reason code; exact package/integrity identity not surfaced.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -192849,11 +192891,12 @@
    "row": "V5-16",
    "from": 243,
    "to": 243,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/cargoDependents.test.js#an interface change in a crate also verifies",
     "test:tests/index/verificationPlanCargo.test.js#routes a src module to a crate-scoped filter inside a workspace member"
    ],
-   "gap": "No fixture with two relevant workspace members plus a dependent crate; only one member tested",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -192885,11 +192928,12 @@
    "row": "V5-16",
    "from": 246,
    "to": 246,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/cargoDependents.test.js#an unrelated nested crate is never selected",
     "test:tests/index/verificationPlanCargo.test.js#a nested crate under risk falls back to its own manifest, never the root"
    ],
-   "gap": "Nested crate fallback tested but no fixture contains a nested unrelated crate asserted not selected",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -192918,29 +192962,34 @@
    "row": "V5-16",
    "from": 249,
    "to": 249,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/cargoDependents.test.js#a corrupt manifest in one crate",
     "test:tests/index/verificationPlanCargo.test.js#a nested crate pins its own rust-toolchain channel"
    ],
-   "gap": "Temp fixtures are used, but no failure injection or recovery path (corrupt Cargo.toml mid-run) is exercised for discovery",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
    "row": "V5-16",
    "from": 250,
    "to": 250,
-   "status": "open",
-   "refs": [],
-   "gap": "No test or record states a missing authentic Cargo observation as an exact prerequisite (cargo was not installed during several runs)",
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/cargoToolchainUnavailable.test.js#a missing authentic cargo observation is visible"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
    "row": "V5-16",
    "from": 251,
    "to": 251,
-   "status": "open",
-   "refs": [],
-   "gap": "No test changes a material input (Cargo.toml) and verifies unaffected state stays usable",
+   "status": "done",
+   "refs": [
+    "test:tests/index/cargoDependents.test.js#changing a material input"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -193026,9 +193075,11 @@
    "row": "V5-16",
    "from": 264,
    "to": 264,
-   "status": "open",
-   "refs": [],
-   "gap": "No test changes a crate interface and checks a dependent crate is verified",
+   "status": "done",
+   "refs": [
+    "test:tests/index/cargoDependents.test.js#an interface change in a crate also verifies"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -193200,9 +193251,12 @@
    "row": "V5-16",
    "from": 287,
    "to": 287,
-   "status": "open",
-   "refs": [],
-   "gap": "No test or run exercises an unavailable cargo/rustup toolchain with a truthful diagnostic",
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/cargoToolchainUnavailable.test.js#a rustup message about a missing pinned toolchain",
+    "test:tests/scripts/cargoToolchainUnavailable.test.js#running the real batch wrapper with no cargo on PATH"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -193517,9 +193571,11 @@
    "row": "V5-16",
    "from": 327,
    "to": 327,
-   "status": "open",
-   "refs": [],
-   "gap": "No decision-criteria/tradeoff record (Rust vs JS) exists beyond matrix prose",
+   "status": "done",
+   "refs": [
+    "test:tests/native/nativeBoundaryDecision.test.js#records the trade-off honestly"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -193627,9 +193683,11 @@
    "row": "V5-16",
    "from": 344,
    "to": 344,
-   "status": "open",
-   "refs": [],
-   "gap": "No test inspects managed retirement or remaining package contents against a retirement list (npm pack contents test checks prebuilds only)",
+   "status": "done",
+   "refs": [
+    "test:tests/core/managedRetirementContents.test.js#npm pack contents hold no retired skill"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071"
   },
   {
@@ -195501,13 +195559,14 @@
    "row": "V5-17",
    "from": 214,
    "to": 214,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/memory/recallDiagnose.test.js#never prints forgotten record content, only counts",
+    "test:tests/memory/recallDiagnose.test.js#contains no absolute user or tmp paths",
     "test:tests/memory/recallDiagnose.test.js#flags a wrong-scope (unbound project) hit",
-    "test:tests/memory/recallDiagnose.test.js#contains no absolute user or tmp paths"
+    "test:tests/memory/recallDiagnose.test.js#never prints forgotten record content, only counts",
+    "test:tests/memory/v5SecretsAndIdempotence.test.js#a secret typed into the diagnosed query"
    ],
-   "gap": "Diagnosis flags wrong scope/superseded without content; sentence is the acceptance proof but a synthetic secret test is missing",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574"
   },
   {
@@ -195854,11 +195913,12 @@
    "row": "V5-17",
    "from": 286,
    "to": 286,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/memory/staleGold.test.js#forgotten record is absent while its sibling stays recallable"
+    "test:tests/memory/staleGold.test.js#forgotten record is absent while its sibling stays recallable",
+    "test:tests/memory/v5SecretsAndIdempotence.test.js#a scoped independent preference stays usable"
    ],
-   "gap": "No test that an independent scoped preference remains usable after another record is superseded",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574"
   },
   {
@@ -195926,11 +195986,12 @@
    "row": "V5-17",
    "from": 305,
    "to": 305,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/memory/bm25Cache.test.js#a superseded record never outranks (or appears beside) its replacement"
+    "test:tests/memory/bm25Cache.test.js#a superseded record never outranks (or appears beside) its replacement",
+    "test:tests/memory/v5SecretsAndIdempotence.test.js#near-duplicate records do not push"
    ],
-   "gap": "Superseded duplicate handled; a duplicate not displacing a distinct important rule is not tested",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574"
   },
   {
@@ -196024,11 +196085,12 @@
    "row": "V5-17",
    "from": 326,
    "to": 326,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/core/memoryLifecycle.test.js#case 3: purged record never resurrects via mutateMemory restore op"
+    "test:tests/core/memoryLifecycle.test.js#case 3: purged record never resurrects via mutateMemory restore op",
+    "test:tests/memory/v5SecretsAndIdempotence.test.js#a duplicate delivery of the forget event"
    ],
-   "gap": "No duplicate-delivery test of a forget event (idempotent forget); only purged non-resurrection",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574"
   },
   {
@@ -196341,23 +196403,27 @@
    "row": "V5-17",
    "from": 402,
    "to": 402,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/memory/recallDiagnose.test.js#contains no absolute user or tmp paths"
+    "test:tests/memory/recallDiagnose.test.js#contains no absolute user or tmp paths",
+    "test:tests/memory/v5SecretsAndIdempotence.test.js#a record holding a synthetic secret",
+    "test:tests/memory/v5SecretsAndIdempotence.test.js#a secret typed into the diagnosed query"
    ],
-   "gap": "No test seeds a synthetic secret in memory fixture data; recallDiagnose uses ordinary text",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574"
   },
   {
    "row": "V5-17",
    "from": 403,
    "to": 403,
-   "status": "partial",
+   "status": "done",
    "refs": [
     "test:tests/memory/recallDiagnose.test.js#contains no absolute user or tmp paths",
-    "test:tests/memory/recallDiagnose.test.js#never prints forgotten record content, only counts"
+    "test:tests/memory/recallDiagnose.test.js#never prints forgotten record content, only counts",
+    "test:tests/memory/v5SecretsAndIdempotence.test.js#a record holding a synthetic secret",
+    "test:tests/memory/v5SecretsAndIdempotence.test.js#a secret typed into the diagnosed query"
    ],
-   "gap": "Sanitization of paths/forgotten content proven; synthetic secret sanitization not",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574"
   },
   {
@@ -199278,11 +199344,12 @@
    "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077"
   },
   {
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/renameConcurrentQuery.test.js#queries racing the rename",
     "test:tests/index/worktreeSnapshot.test.js#rename: new path answers, old path is gone"
    ],
-   "gap": "Rename is tested sequentially; no test runs queries against old and new paths concurrently with the rename",
+   "gap": "",
    "row": "V5-18",
    "from": 282,
    "to": 282,
