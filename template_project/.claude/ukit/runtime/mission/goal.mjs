@@ -357,7 +357,8 @@ export async function stopGoal({ projectRoot, missionId, sessionKey, checkpoint 
     const g = goalStatus(projectRoot, missionId, sessionKey);
     if (!g) return { ok: true, goalId: null, running: [] };
     const running = g.dispatches.filter((x) => x.status === 'running').map((x) => ({ toolUseId: x.toolUseId, description: x.description || '', background: Boolean(x.background) }));
-    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.stop', sessionKey, data: { goalId: g.goalId, checkpoint, running: running.map((x) => x.toolUseId) } });
+    // A repeated STOP while the goal is already stopped is one effect: no second goal.stop (resume reopens it; a later STOP is new).
+    const r = g.stopped ? { ok: true, duplicate: true } : await appendEvent(projectRoot, missionId, { kind: 'goal.stop', sessionKey, data: { goalId: g.goalId, checkpoint, running: running.map((x) => x.toolUseId) } });
     // UKit cannot kill a host process: a job whose pid is provably gone is settled as killed now; one still alive is named so the agent stops it.
     const jobs = [];
     for (const j of jobLiveness({ projectRoot, missionId, sessionKey, probe })) {
