@@ -614,15 +614,42 @@ export function explainMissing(st, { version, requiredEvidence, channel = 'lates
 // V5-09 Codex (no PreToolUse hook): may this shell command run now? Side-effect commands (git commit/push/tag, npm/yarn/pnpm publish)
 // are refused while an owner STOP stands, and a publish also while the plan's release gates are unmet. Pure; fail-open on non-matches.
 const SIDE_EFFECT = [[/\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+(commit|push|tag)\b/, 'git'], [/\b(?:npm|yarn|pnpm)\s+(?:-\S+\s+(?:[^-\s;&|]\S*\s+)?)*publish\b/, 'publish']]; // flags may take a value (pnpm --filter pkg publish)
-export function guardCommand(command, { st = null, stop = false } = {}) {
+// The dist-tag a publish command targets. An explicit literal `--tag x` wins (npm/yarn/pnpm flags override config);
+// otherwise the caller-supplied configured default (package.json publishConfig.tag / npm_config_tag), else 'latest'.
+// Anything the string cannot settle fails closed: shell expansion, an env override inside the command, a missing or
+// non-literal tag value, conflicting tags, or a configured default the caller could not read (configChannel === false).
+const TAG_VALUE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+export function publishChannel(command, configChannel = null) {
+  const text = String(command ?? '');
+  if (/[$`]/.test(text)) return { ok: false, detail: 'shell expansion' };
+  if (/(?:^|[\s;&|])npm_config_tag=/i.test(text)) return { ok: false, detail: 'npm_config_tag set in the command' };
+  const tags = [];
+  const re = /(?:^|\s)--tag(?:=|\s+|$)(\S*)/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const v = m[1].replace(/^(['"])(.*)\1$/, '$2');
+    if (!TAG_VALUE.test(v)) return { ok: false, detail: `non-literal --tag value ${JSON.stringify(m[1]).slice(0, 40)}` };
+    tags.push(v);
+  }
+  if (new Set(tags).size > 1) return { ok: false, detail: `conflicting --tag values ${tags.join(', ')}` };
+  if (tags.length) return { ok: true, channel: tags[0], source: 'command' };
+  if (configChannel === false) return { ok: false, detail: 'configured default tag unreadable' };
+  if (configChannel) return TAG_VALUE.test(configChannel) ? { ok: true, channel: configChannel, source: 'config' } : { ok: false, detail: 'configured default tag is not literal' };
+  return { ok: true, channel: 'latest', source: 'default' };
+}
+export function guardCommand(command, { st = null, stop = false, configChannel = null } = {}) {
   const text = String(command ?? '');
   const hit = SIDE_EFFECT.find(([re]) => re.test(text));
   if (!hit) return { allowed: true, kind: null };
   if (stop || st?.ownerStop) return { allowed: false, kind: hit[1], reason: 'owner-stop' };
-  if (hit[1] === 'publish' && st) {
-    // npm configuration, package publishConfig and shell expansion can change the effective tag.
-    // This string-only guard cannot authenticate those inputs, so it must not infer a channel.
-    return { allowed: false, kind: 'publish', reason: 'channel-unverified' };
+  if (hit[1] === 'publish') {
+    const ch = publishChannel(text, configChannel);
+    if (st) {
+      // Channel-independent gates are reported first so their diagnostics never hide behind a channel question.
+      const pd = publishDecision(st, { version: st.candidate?.version, channel: ch.ok ? ch.channel : 'latest' });
+      const other = pd.missing.filter((k) => k !== 'release-grant');
+      if (other.length || (ch.ok && pd.decision !== 'eligible')) return { allowed: false, kind: 'publish', reason: 'release-gate', decision: pd.decision, missing: ch.ok ? pd.missing : other };
+    }
+    if (!ch.ok) return { allowed: false, kind: 'publish', reason: 'channel-unverified', detail: ch.detail };
   }
   return { allowed: true, kind: hit[1] };
 }

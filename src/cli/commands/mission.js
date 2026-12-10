@@ -52,7 +52,7 @@ export function printMissionHelp(log = console.log) {
   log('  guard <command>  Codex: run BEFORE git commit/push/tag or npm publish; exit 1 = refused (owner STOP or release gate unmet)');
   log('  job start <id> "<command>" [--pid N] | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex); --pid records the OS process + start time');
   log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');
-  log('  worktree claim <path> | status [--json] | cleanup [--dry-run] [--json]   claim/report this session\'s worktrees; cleanup removes only provable, clean ones');
+  log('  worktree claim <path> | status [--json] | cleanup [--dry-run] [--json]   claim/report this session\'s worktrees; cleanup removes none (reports each claimed worktree as kept: ownership-unproven)');
   log('  controller acquire [--ttl-min N] | renew | release | status   session-level controller lease: only the holder may dispatch/close; takeover after expiry bumps the generation');
   log('  delay start <id> <quota|approval|other> [note] | delay end <id> | delay report   record/summarize quota or approval waits (UNKNOWN when unrecorded)');
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
@@ -77,6 +77,19 @@ function flag(args, name) {
 
 function gitHead(cwd) {
   try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+}
+// The dist-tag a publish without an explicit --tag would use: package.json publishConfig.tag, else npm's effective `tag`
+// config (env + every npmrc layer, resolved by npm itself; only that one value is read). Unreadable -> false (fail closed).
+async function configuredPublishTag(projectRoot) {
+  try {
+    const pj = JSON.parse(await fsp.readFile(path.join(projectRoot, 'package.json'), 'utf8'));
+    const t = pj?.publishConfig?.tag;
+    if (t !== undefined) return typeof t === 'string' && t ? t : false;
+  } catch (e) { if (e?.code !== 'ENOENT') return false; }
+  try {
+    const out = execFileSync('npm', ['config', 'get', 'tag'], { cwd: projectRoot, encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'], shell: process.platform === 'win32' }).trim();
+    return out && out !== 'undefined' ? out : false;
+  } catch { return false; }
 }
 // V5-07 #464: the Git tags pointing at a commit (source provenance of a release); [] outside a git checkout, never invented.
 function gitTagsAt(cwd, head) {
@@ -244,11 +257,14 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!cmd) { fail('guard needs the command: ukit mission guard <command>'); return; }
       const st = missionId ? plan.readPlan(projectRoot, missionId) : null;
       const stop = Boolean(missionId && plan.missionOwnerStopFor(projectRoot, [sessionKey]));
-      const v = plan.guardCommand(cmd, { st, stop });
+      // No explicit --tag: npm's own resolved default is the channel; yarn/pnpm resolve theirs differently, so fail closed.
+      const untagged = /\b(?:npm|yarn|pnpm)\b[^;&|]*\bpublish\b/.test(cmd) && !/(?:^|\s)--tag\b/.test(cmd);
+      const configChannel = !untagged ? null : /\b(?:yarn|pnpm)\b/.test(cmd) ? false : await configuredPublishTag(projectRoot);
+      const v = plan.guardCommand(cmd, { st, stop, configChannel });
       if (v.allowed) { log(`[UKit] mission guard: allowed${v.kind ? ` (${v.kind} command; no STOP, gates met)` : ''}.`); return; }
       log(safe(v.reason === 'owner-stop'
         ? '[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.'
-        : v.reason === 'channel-unverified' ? '[UKit] mission guard: REFUSED - effective publish channel cannot be verified from the command. Do not publish.'
+        : v.reason === 'channel-unverified' ? `[UKit] mission guard: REFUSED - effective publish channel cannot be verified (${v.detail || 'unknown'}); pass an explicit literal --tag <channel>. Do not publish.`
         : `[UKit] mission guard: REFUSED - release gate unmet (${v.decision}${v.missing?.length ? `; missing: ${v.missing.join(', ')}` : ''}). Do not publish.`));
       process.exitCode = 1;
       return;

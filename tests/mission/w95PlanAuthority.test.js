@@ -41,7 +41,7 @@ describe('authority reuse while the exact action and scope match', () => {
     expect(s.revision).toBe(2);
     expect(s.evidence.filter((e) => e.kind === 'release-grant')).toHaveLength(1);
     expect(publishDecision(s, { version: '2.0.0' })).toEqual({ decision: 'eligible', missing: [] });
-    expect(guardCommand('npm publish', { st: s })).toMatchObject({ allowed: false, reason: 'channel-unverified' });
+    expect(guardCommand('npm publish', { st: s })).toEqual({ allowed: true, kind: 'publish' });
   });
 
   // V5-07 #469
@@ -91,14 +91,14 @@ describe('reevaluation when source, package or channel changes', () => {
     await grantRelease({ ...A(c), version: '2.0.0' });
     expect(publishDecision(st(c), { version: '2.0.0', channel: 'next' }).missing).toEqual(['release-grant']);
     expect(explainMissing(st(c), { version: '2.0.0', channel: 'next' })).toEqual(['release-grant: granted for publish@2.0.0, not publish@2.0.0#next']);
-    expect(guardCommand('npm publish --tag next', { st: st(c) })).toMatchObject({ allowed: false, reason: 'channel-unverified' });
-    expect(guardCommand('npm publish', { st: st(c) }).allowed).toBe(false);
+    expect(guardCommand('npm publish --tag next', { st: st(c) })).toMatchObject({ allowed: false, reason: 'release-gate', missing: ['release-grant'] });
+    expect(guardCommand('npm publish', { st: st(c) }).allowed).toBe(true);
 
     const d = await gatedPlan();
     await grantRelease({ ...A(d), version: '2.0.0', channel: 'next' });
     expect(st(d).evidence.find((e) => e.kind === 'release-grant').ref).toBe('publish@2.0.0#next');
-    expect(guardCommand('npm publish --tag=next', { st: st(d) }).allowed).toBe(false);
-    expect(guardCommand('npm publish', { st: st(d) })).toMatchObject({ allowed: false, reason: 'channel-unverified' });
+    expect(guardCommand('npm publish --tag=next', { st: st(d) }).allowed).toBe(true);
+    expect(guardCommand('npm publish', { st: st(d) })).toMatchObject({ allowed: false, missing: ['release-grant'] });
   });
 
   // V5-07 #471
@@ -108,12 +108,12 @@ describe('reevaluation when source, package or channel changes', () => {
     expect((await cli(c, 'plan', 'grant', '2.0.0', '--by', 'owner')).code).toBe(0);
     const refused = await cli(c, 'guard', 'npm', 'publish', '--tag', 'next');
     expect(refused.code).toBe(1);
-    expect(refused.out).toMatch(/REFUSED - effective publish channel/);
+    expect(refused.out).toMatch(/REFUSED - release gate unmet .*missing: release-grant/);
     const g = await cli(c, 'plan', 'grant', '2.0.0', '--channel', 'next');
     expect(g.out).toMatch(/release grant 2\.0\.0 \(channel next\) recorded/);
     const ok = await cli(c, 'guard', 'npm', 'publish', '--tag', 'next');
-    expect(ok.code).toBe(1);
-    expect(ok.out).toMatch(/effective publish channel/);
+    expect(ok.code).toBe(0);
+    expect(ok.out).toMatch(/allowed \(publish command/);
   });
 });
 
@@ -127,7 +127,7 @@ describe('independent work while approval is pending', () => {
     await setPlanBlocker({ ...A(c), id: 'grant', cause: 'owner grant pending', prerequisite: 'owner grants publish@2.0.0', milestone: 'release' });
     await updateMilestone({ ...A(c), id: 'impl', status: 'done' });
     expect(nextStep(st(c))).toMatchObject({ kind: 'milestone', milestone: 'docs' });
-    expect(guardCommand('npm publish', { st: st(c) })).toMatchObject({ allowed: false, reason: 'channel-unverified' });
+    expect(guardCommand('npm publish', { st: st(c) })).toMatchObject({ allowed: false, missing: ['release-grant'] });
     expect(guardCommand('git commit -m docs', { st: st(c) })).toEqual({ allowed: true, kind: 'git' });
     await addEvidence({ ...A(c), kind: 'test', ref: 'docs check PASS' });
     await updateMilestone({ ...A(c), id: 'docs', status: 'done' });
