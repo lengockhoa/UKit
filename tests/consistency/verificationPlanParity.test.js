@@ -18,7 +18,7 @@ describe('deriveVerificationPlan single source (V5-13)', () => {
   it.each(['verify-context.mjs', 'route-task.mjs'])('%s imports instead of redefining', async (file) => {
     const body = await fs.readFile(path.join(INDEX_DIR, file), 'utf8');
     expect(body).not.toMatch(/function\s+deriveVerificationPlan\s*\(/);
-    expect(body).toMatch(/import\s*\{\s*deriveVerificationPlan\s*\}\s*from\s*'\.\/verification-plan\.mjs'/);
+    expect(body).toMatch(/import\s*\{[^}]*\bderiveVerificationPlan\b[^}]*\}\s*from\s*'\.\/verification-plan\.mjs'/);
   });
 });
 

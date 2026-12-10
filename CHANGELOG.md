@@ -2,30 +2,16 @@
 
 All notable changes to UKit are documented here.
 
-## 5.2.36 - 2026-12-10
+## 5.2.37 - 2026-12-10
 
-### Gap-closing waves 2-4 (about 950 more requirements proven against their sentence)
-- Mission control (V5-08/09/10): receipts carry their origin (task, job, worktree, revision) and a receipt from another task is refused with the rejected association kept; evidence records the producing session and controller generation, so takeover fencing refuses an old controller's dispatch or result; a job end reporting a different executed scope than requested is recorded as a failure with both scopes; a concurrent `jobStart` that loses the dedupe race no longer starts a second plan job; a late worker result after STOP is kept next to the stopped disposition (`--reported`); closure names each blocker's cause and resume trigger; a historic release mention is recorded as inapplicable instead of opening a publish obligation.
-- Release guard: `pnpm --filter x publish` and other publish forms with valued flags are gated; the publish decision records package, channel, effect and git source.
-- Safety: safe-patch refuses writes through symlinks that escape the project root; prune refuses non-canonical ledger paths outside the retirement scope.
-- Rust/Cargo (V5-16): Cargo.lock and toolchain files key the cached verification plan; vendored or excluded crates use `--manifest-path`; workspace-inherited and table path dependents are planned; the cargo batch report attributes failures to real files; a long verification fingerprint is stored as a digest so resumable records stay valid.
-- Memory (V5-17): hits carry trust tier and authority (verified = governing, legacy = unendorsed); recall is restricted to the task scope; recall diagnosis shows supersession reason and replacement.
-- Sol advisor (V5-07): each call records its packet revision and prompt revisions and stores a scrubbed question; resolved findings reopen when the requirement changes, with per-finding history.
-- Routing (V5-05): `orchestration.routeFallback` route classes, reasons and provider references are validated; the role flow records why a role was reordered. Decisions: a rejected option is never selected.
-- Index (V5-18): deleting a code file no longer leaves stale symbols after a full rebuild. Observability (V5-19): audit-only route rows no longer claim `telemetry_complete`.
-- Review follow-ups: a job success that omits its executed scope when one was requested is kept with `executedScope: unknown`; safe-patch re-checks the real path right before writing (a symlink swapped in meanwhile is refused); a Cargo plan names dependent crates beyond its bound instead of dropping them; a reply opening with a stand-alone refusal ("no, GCS") stays ambiguous instead of selecting the named option.
-- CHANGELOG 5.2.26-5.2.35 moved to `docs/archive/CHANGELOG-5.2.26-5.2.35.md`.
-- Ledger: 2126 done, 9595 partial, 58 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
+### Gap-closing waves 5-6 (about 680 more V5 requirements proven against their sentence)
+- Product fixes: on Windows the UVE npx fallback runs `npx-cli.js` through node (spawning `npx.cmd` failed with EINVAL); the Cargo version probe is bounded to 30 s so a stuck rustup shim cannot stall test discovery; worker slots also respect free disk space (256 MB per worker); a dispatch records the observed and effective model tier and whether the route was transformed; a repeated STOP is one effect (`duplicate: true`); an assignment whose text says it is ambiguous or asks for an architecture decision routes to the smart tier, and a cross-module defect raises effort to high.
+- Memory: forgotten records are pruned from the persisted BM25 index. Index: cached Cargo plans are keyed on nested crate manifests. Mission: worker task excerpts and resolver on bound dispatch, plan-less job.start replay dedupe, closure report links each requirement to its current verified results, steering revisions record predecessor, source prompt and new requirements.
+- Windows/Linux evidence: 27 UVE and V5-16 items proven by tests that ran on GitHub-hosted windows-latest, windows-11-arm, ubuntu-latest and ubuntu-24.04-arm (run 48568088771).
+- Ledger: 2802 done, 8923 partial, 54 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
 
-### Per-requirement trace for the remaining 14 V5 rows, audited; first gap-closing batch
-- V5-05..V5-11 and V5-13..V5-19 are now mapped requirement by requirement from the combined master (`UKit-v5-ALL-PROMPTS.txt`) instead of row-wide seeds. Every `done` claim was then audited against the cited test body; 241 of 646 (37%) were downgraded to `partial` with a per-item reason (only part of the sentence covered, a nearby concept, a test that supplies the outcome itself, or a condition never exercised).
-- Rust/Cargo (V5-16): an interface change in a library crate now also plans `cargo test -p <dependent>` for workspace crates that depend on it by path; a missing cargo/rustup toolchain is reported as "cargo toolchain unavailable" with the next step instead of a run with zero failures. New decision record `docs/release/v5-16-native-boundary.md` compares a prebuilt CLI with a Node-API binding and states that no head-to-head benchmark was run.
-- Memory (V5-17): recall diagnosis redacts the echoed query, so a secret typed into it never appears in the output.
-- Decisions (V5-14): owner confirmations can offer 2-6 options and bind the reply to the selected option id (a refusal declines the whole choice; naming none or several stays ambiguous); options excluded under actual constraints never enter the comparison; the choice and its receipt record the score difference; `explainMissing()` states why a new grant is needed (superseded candidate, other version).
-- Routing (V5-05): an owner-preferred substitute (`orchestration.routeFallback.substitute`) is honoured when the tier is allowed and available. Rust skill (V5-06) gains review/compatibility guidance (semver, MSRV, features, `--locked`) and defers `cargo publish` to the release authority path.
-- Mission intake: a do-not-run pronoun ("this", "these", "it", "them") points at the next fenced block only when nothing but punctuation follows it, so "Do not run these tests in CI:" keeps the fenced requirements.
-- Release/control (V5-08..11): the staged-release publish intent records channel and integrity, and a differing integrity at an existing version is reported as a precise conflict (no publish); a disagreeing duplicate job result is reported as `conflict: {recorded, received}` and never applied. New tests cover controller takeover fencing, owner STOP across sessions, late results after STOP and resume re-evaluation, plus prebuilt recovery and pending-confirmation persistence.
-- Sol advisor (V5-07): the advice packet binds the worktree path and the advisor configuration, states the English working language, and the rendered advice is labelled as optional critique, not the required review or completion gate. New tests cover routing presets/tier keys and Rust detection from real manifests (V5-05, V5-06).
+## 5.2.36
+Archived in `docs/archive/CHANGELOG-5.2.36.md` (GitHub repository).
 
 ## 5.2.26 – 5.2.35
 Archived in `docs/archive/CHANGELOG-5.2.26-5.2.35.md` (GitHub repository).

@@ -100,7 +100,7 @@ beforeAll(() => {
   fs.mkdirSync(fixtureRepo);
   // Export tracked HEAD bytes, not the real repo's metadata, retained trees or owner delta.
   // Binary tar must not pass through a UTF-8 string.
-  const tar = spawnSync('git', ['archive', 'HEAD'], { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
+  const tar = spawnSync('git', ['archive', 'HEAD'], { cwd: repoRoot, maxBuffer: 512 * 1024 * 1024, timeout: 60_000 });
   expect(tar.status).toBe(0);
   const extracted = spawnSync('tar', ['-xf', '-', '-C', fixtureRepo], { input: tar.stdout, timeout: 60_000 });
   expect(extracted.status).toBe(0);

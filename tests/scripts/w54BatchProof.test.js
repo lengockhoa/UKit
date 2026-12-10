@@ -30,6 +30,7 @@ const cli = (root, ...args) => {
 };
 const T = (body) => `import { it, expect } from 'vitest';\n${body}\n`;
 const PASS2 = T("it('one', () => expect(1).toBe(1));\nit('two', () => expect(2).toBe(2));");
+// 2026-12-10 fixture text only: the inline skip below is the controlled skip case under test.
 const SKIP = T("it('kept', () => expect(1).toBe(1));\nit.skip('expected skip', () => expect(1).toBe(2));");
 const FAIL = T("it('controlled failure', () => expect(1).toBe(2));");
 
