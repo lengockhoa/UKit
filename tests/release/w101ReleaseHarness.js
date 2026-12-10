@@ -11,7 +11,13 @@ export const GUARD = path.join(PACKAGE_ROOT, 'scripts/release/publish-guard-core
 export const VERSION = '3.4.72';
 const roots = [];
 let seq = 0;
-export const cleanup = () => { for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true }); };
+// Reviewer transcripts are written under a temp HOME (never the real ~/.claude); the guard subprocess gets the same HOME.
+let tempHome = null;
+const homeDir = () => { if (!tempHome) tempHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-w101-home-')); return tempHome; };
+export const cleanup = () => {
+  for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
+  if (tempHome) { fs.rmSync(tempHome, { recursive: true, force: true }); tempHome = null; }
+};
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const json = (f, v) => fs.writeFileSync(f, `${JSON.stringify(v, null, 2)}\n`);
 
@@ -33,7 +39,7 @@ export function evidence(root, { verdict = 'APPROVED', receiptVersion = VERSION,
   const fp = candidateFingerprint(root);
   const text = `Independent final delta review — @fixture/pkg ${VERSION}\ncandidate fingerprint: ${fp}\nfinal delta verdict: ${verdict}\n`;
   const sessionId = `w101r${String(++seq).padStart(4, '0')}-3f0c-4a1e-7b2d-4e5f9a8b1c2d`.slice(0, 36);
-  const sdir = path.join(os.homedir(), '.claude', 'projects', 'fixture-proj', sessionId, 'subagents');
+  const sdir = path.join(homeDir(), '.claude', 'projects', 'fixture-proj', sessionId, 'subagents');
   fs.mkdirSync(sdir, { recursive: true });
   const agentId = `agent${String(seq).padStart(4, '0')}cafef01d`;
   const file = path.join(sdir, `agent-${agentId}.jsonl`);
@@ -55,7 +61,7 @@ export function evidence(root, { verdict = 'APPROVED', receiptVersion = VERSION,
 }
 
 export const guard = (root, args) => {
-  const r = spawnSync(process.execPath, [GUARD, ...args], { cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, npm_config_tag: '', npm_config_dry_run: '' } });
+  const r = spawnSync(process.execPath, [GUARD, ...args], { cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, HOME: homeDir(), USERPROFILE: homeDir(), npm_config_tag: '', npm_config_dry_run: '' } });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 };
 export const decisionOf = (built) => JSON.parse(fs.readFileSync(path.join(built.dir, `publish-${VERSION}.json`), 'utf8'));

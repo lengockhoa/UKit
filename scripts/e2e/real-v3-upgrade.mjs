@@ -109,8 +109,11 @@ export async function runRealV3Upgrade({ log = console.log, keep = false } = {})
   const ukit = path.join(globalRootOf(prefix), PKG, 'bin', 'ukit');
   const installedVersion = () => readJson(path.join(globalRootOf(prefix), PKG, 'package.json'))?.version;
   let server;
+  let predecessor = null;
+  let candidateVersion = null;
   try {
     const v3 = latestV3();
+    predecessor = v3;
     log(`latest published 3.x: ${v3}`);
     const i3 = run('npm', ['install', '-g', `${PKG}@${v3}`], { env: baseEnv });
     check('install real v3 globally (isolated prefix)', i3.status === 0 && installedVersion() === v3, i3.status === 0 ? '' : i3.out.slice(-300));
@@ -139,6 +142,7 @@ export async function runRealV3Upgrade({ log = console.log, keep = false } = {})
     const pk = run('npm', ['pack', '--pack-destination', pack, '--json'], { cwd: REPO, env: { ...process.env, npm_config_cache: cache } });
     const meta = JSON.parse(pk.stdout.slice(pk.stdout.indexOf('[')))[0];
     const manifest = readJson(path.join(REPO, 'package.json'));
+    candidateVersion = manifest.version;
     server = await startRegistry(path.join(pack, meta.filename), manifest.version, manifest);
     const regUrl = `http://127.0.0.1:${server.address().port}/`;
     log(`candidate ${manifest.version} served at ${regUrl} via npm_config_@ngockhoale:registry`);
@@ -190,7 +194,7 @@ export async function runRealV3Upgrade({ log = console.log, keep = false } = {})
     server?.close();
     if (keep) log(`kept ${root}`); else fs.rmSync(root, { recursive: true, force: true });
   }
-  return { ok: checks.every((c) => c.ok), checks };
+  return { ok: checks.every((c) => c.ok), checks, predecessor, candidate: candidateVersion };
 }
 
 function globalRootOf(prefix) {
@@ -200,5 +204,11 @@ function globalRootOf(prefix) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const r = await runRealV3Upgrade({ keep: process.argv.includes('--keep') });
   console.log(r.ok ? 'REAL V3 UPGRADE: PASS' : 'REAL V3 UPGRADE: FAIL');
+  // Evidence file the staged release report reads: names the predecessor and candidate this run actually updated between.
+  const ei = process.argv.indexOf('--evidence');
+  if (ei > 0 && process.argv[ei + 1]) {
+    fs.mkdirSync(path.dirname(process.argv[ei + 1]), { recursive: true });
+    fs.writeFileSync(process.argv[ei + 1], `${JSON.stringify({ schema: 'ukit-upgrade-evidence/1', ok: r.ok, predecessor: r.predecessor, candidate: r.candidate, via: 'ukit update', finishedAt: new Date().toISOString() }, null, 2)}\n`);
+  }
   process.exit(r.ok ? 0 : 1);
 }
