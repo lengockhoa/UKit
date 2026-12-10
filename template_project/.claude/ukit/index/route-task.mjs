@@ -2740,8 +2740,13 @@ export async function emitResumableRun({
     const taskBoundary = resumableTaskBoundary(routingContext);
     const taskId = resumableTaskId({ sessionId, taskBoundary });
     const fingerprint = await resumableRunSourceFingerprint(rootDir, { indexGeneratedAtMs });
+    // The record bounds every snapshot string (512 chars); a long verification
+    // fingerprint (e.g. lockfiles + Cargo policy files) is kept as its digest.
+    const rawSource = String(projectVerification?.fingerprint ?? 'none');
     const sourceSnapshot = {
-      source: String(projectVerification?.fingerprint ?? 'none'),
+      source: rawSource.length > 256
+        ? `sha256:${crypto.createHash('sha256').update(rawSource).digest('hex')}`
+        : rawSource,
       ...fingerprint,
     };
     // Read-then-write: within the same boundary the record is updated (plans and
