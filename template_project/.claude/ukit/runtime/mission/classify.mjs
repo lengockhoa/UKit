@@ -150,7 +150,9 @@ const FILE_WRAPPER_LINE = /^\s*<\/?file(?:\s+name=[^>]*)?>\s*$/i;
 // A plain/text fence is a pasted payload (often the master itself): its lines stay requirements, only the markers go.
 const PROSE_FENCE_TAGS = new Set(['', 'text', 'txt', 'plain', 'plaintext', 'md', 'markdown']);
 const EXAMPLE_LABEL = /^\s*(?:[-*>#]+\s*)?(?:examples?|e\.g\.|for (?:example|instance)|ví dụ)(?![\p{L}])[^\n]*:\s*$/iu;
-const RUN_POINTER = String.raw`(?:(?:do not|don'?t|not to) (?:run|execute)\s+(?:the following|the commands? below|this|these|it|them|below)|(?:đừng|không được) chạy\s+(?:(?:đoạn lệnh|các lệnh|đoạn|lệnh)\s+)?(?:này|sau|dưới đây))(?![\p{L}])`;
+// A pronoun (this/these/it/them) points at the block only when nothing but punctuation follows it: "Do not run these
+// tests in CI:" / "don't run it yet:" are ordinary constraints, not example pointers.
+const RUN_POINTER = String.raw`(?:(?:do not|don'?t|not to) (?:run|execute)\s+(?:the following|the commands? below|below|(?:this|these|it|them)(?=[^\p{L}\d]*$))|(?:đừng|không được) chạy\s+(?:(?:đoạn lệnh|các lệnh|đoạn|lệnh)\s+)?(?:này|sau|dưới đây))(?![\p{L}])`;
 const DO_NOT_RUN = new RegExp(RUN_POINTER, 'iu');
 const DO_NOT_RUN_ONLY = new RegExp(String.raw`^\s*(?:[-*>#]+\s*)?(?:please\s+|vui lòng\s+)?${RUN_POINTER}[^\p{L}\d]*$`, 'iu');
 const isExampleCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN.test(line);

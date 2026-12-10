@@ -79,6 +79,14 @@ describe('V5-01 305: operation-looking command inside an example stays inert', (
       expect(texts).toEqual(['Add pagination']);
     }
   });
+  it('a pronoun followed by more words is an ordinary constraint, not a pointer at the block', () => {
+    const F = '```';
+    for (const cue of ['Do not run these tests in CI:', "Build these, but don't run them yet:", 'Do not run this on production:']) {
+      const texts = extractRequirements(`${cue}\n${F}\n1. Add a CSV export.\n2. Add pagination.\n${F}`).requirements.map((r) => r.text);
+      expect(texts).toEqual(expect.arrayContaining(['Add a CSV export', 'Add pagination']));
+    }
+    expect(extractRequirements(`Add pagination.\nDo not run these:\n${F}\nDrop all tables.\n${F}`).requirements.map((r) => r.text)).toEqual(['Add pagination']);
+  });
   it('an unclosed fence does not swallow the rest of the master', () => {
     const texts = extractRequirements('Add dark mode.\n```\nnever closed\nAlso add pagination.').requirements.map((r) => r.text);
     expect(texts.some((t) => /pagination/.test(t))).toBe(true);
