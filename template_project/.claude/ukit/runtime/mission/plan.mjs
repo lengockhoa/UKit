@@ -133,6 +133,8 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   const cand = candidate === undefined ? (st?.candidate?.id || '') : String(candidate || '');
   const k = clean(key, 60);
   if (st?.jobs.some((j) => j.jobId === jobId)) return { ok: false, reason: 'duplicate-job-id' };
+  // V5-02: a plan-less mission has no folded job list; a replayed host start must still not reserve the same job twice.
+  if (!st && readKeyedEvents(projectRoot, missionId, clean(jobId, 80), { field: 'jobId', kinds: /^job\.start$/, open: 'job.start' }).length) return { ok: false, reason: 'duplicate-job-id' };
   const prior = st?.jobs.filter((j) => sameJob(j, kind, cand, k)) || [];
   if (prior.some((j) => j.status === 'running')) return { ok: false, reason: 'already-running' };
   if (prior.some((j) => j.derived === 'deadline-passed')) return { ok: false, reason: 'unreconciled-timeout' };
