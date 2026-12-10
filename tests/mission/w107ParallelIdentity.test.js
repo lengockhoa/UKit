@@ -6,7 +6,7 @@ import { cleanRoots, setup } from './_wp3-helpers.js';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { acquireController } from '../../template_project/.claude/ukit/runtime/mission/controller.mjs';
 import { setPlan, startJob, endJob, nextStep, readPlan, updateMilestone } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
-import { dispatchStart, dispatchEnd, goalStatus, jobStart } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { dispatchStart, dispatchEnd, goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { scheduleReport } from '../../template_project/.claude/ukit/runtime/mission/schedule.mjs';
 
