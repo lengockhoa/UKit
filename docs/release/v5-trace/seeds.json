@@ -215168,6 +215168,260 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
    "wave": "w6d"
+  },
+  {
+   "row": "V5-05",
+   "from": 144,
+   "to": 144,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w61DepthCues.test.js#an ambiguous assignment routes to the smart tier"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-05",
+   "from": 363,
+   "to": 363,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w61DepthCues.test.js#a cross-module defect raises effort to high"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-06",
+   "from": 148,
+   "to": 148,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w61ManagedPruneRecovery.test.js#a managed duplicate is removed only after a restore point"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-06",
+   "from": 179,
+   "to": 179,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w61ManagedPruneRecovery.test.js#an owner-edited retired skill survives"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-05",
+   "from": 47,
+   "to": 47,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w61DirectorResume.test.js#a resume carrying a superseded generation",
+    "test:tests/mission/w61DirectorResume.test.js#a session that is not the controller can neither resume",
+    "test:tests/mission/w61DirectorResume.test.js#the Director itself resumes the goal"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-05",
+   "from": 13,
+   "to": 13,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w61DirectorResume.test.js#a stopped dispatch is settled on resume while an independent"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 387,
+   "to": 387,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63RestoreIdentity.test.js#restored state records the branch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 301,
+   "to": 301,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PlanReconcile.test.js#producing session and generation"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 340,
+   "to": 340,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/w63ControllerBin.test.js#separate ukit processes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 339,
+   "to": 339,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/w63ControllerBin.test.js#status is a usable diagnostic"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 331,
+   "to": 331,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/w63ControllerBin.test.js#after the lease expires"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 183,
+   "to": 183,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63WorktreeSnapshot.test.js#the claim is stored under the real path"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 196,
+   "to": 196,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63WorktreeSnapshot.test.js#two projects keep separate claim stores"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 385,
+   "to": 385,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63ArchiveDiscover.test.js#archiving a finished task leaves the unfinished"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 386,
+   "to": 386,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63ArchiveDiscover.test.js#a completed fixture is archived"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 214,
+   "to": 214,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PredecessorStop.test.js#a stop on the predecessor store"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 405,
+   "to": 405,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PredecessorStop.test.js#after stop and resume"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 408,
+   "to": 408,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PredecessorStop.test.js#idempotent on replay"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 217,
+   "to": 217,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PredecessorStop.test.js#no recorded process is reported unknown"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 227,
+   "to": 227,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63OwnerSummaryVi.test.js#accepted"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
+  },
+  {
+   "row": "V5-08",
+   "from": 486,
+   "to": 486,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63OwnerSummaryVi.test.js#wrong language"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6e"
   }
  ]
 }
