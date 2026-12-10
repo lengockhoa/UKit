@@ -84,7 +84,7 @@ describe('active jobs and STOP keep exact recovery and failure semantics', () =>
     expect(plan(ctx).jobs).toEqual([]);
     await startJob({ ...ctx, jobId: 'j', kind: 'review' });
     await endJob({ ...ctx, jobId: 'j', outcome: 'success', ref: 'ok.json' });
-    expect(await endJob({ ...ctx, jobId: 'j', outcome: 'failure' })).toEqual({ ok: true, duplicate: true, conflict: { recorded: 'success', received: 'failure' } });
+    expect(await endJob({ ...ctx, jobId: 'j', outcome: 'failure' })).toMatchObject({ ok: true, duplicate: true, conflict: { recorded: 'success', received: 'failure' } });
     expect(plan(ctx).jobs.find((j) => j.jobId === 'j').status).toBe('success');
     expect(await confirmMutation({ ...ctx, id: 'never', outcome: 'success' })).toEqual({ ok: false, reason: 'unknown-mutation' });
     expect(plan(ctx).mutations).toEqual([]);

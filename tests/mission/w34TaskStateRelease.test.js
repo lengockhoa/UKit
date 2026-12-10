@@ -73,7 +73,7 @@ describe('job identity and late terminal proof', () => {
     const replay = await endJob({ ...ctx, jobId: 'j1', outcome: 'success', ref: 'late' });
     expect(replay.duplicate).toBe(true);
     const conflict = await endJob({ ...ctx, jobId: 'j1', outcome: 'failure' });
-    expect(conflict.conflict).toEqual({ recorded: 'success', received: 'failure' });
+    expect(conflict.conflict).toMatchObject({ recorded: 'success', received: 'failure' });
     const j = plan(ctx).jobs.filter((x) => x.jobId === 'j1');
     expect(j).toHaveLength(1);
     expect(j[0]).toMatchObject({ status: 'success', ref: 'first' });

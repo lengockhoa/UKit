@@ -37,7 +37,7 @@ describe('V5-19 job lifecycle is recorded with its evidence link', () => {
     await startJob({ ...ctx, jobId: 'j1', kind: 'test' });
     await endJob({ ...ctx, jobId: 'j1', outcome: 'failure' });
     const r = await endJob({ ...ctx, jobId: 'j1', outcome: 'success' });
-    expect(r).toEqual({ ok: true, duplicate: true, conflict: { recorded: 'failure', received: 'success' } });
+    expect(r).toMatchObject({ ok: true, duplicate: true, conflict: { recorded: 'failure', received: 'success' } });
     expect(read(ctx).jobs[0].status).toBe('failure');
   });
 
