@@ -51,7 +51,7 @@ describe('twin trace before dedup', () => {
   it('finds a real managed duplicate in the repo whose behavior is the canonical module', async () => {
     const r = traceTwin(REPO, 'src/index/queryIndex.js');
     expect(r.pureReexport).toBe(true);
-    expect(r.canonical).toEqual(['template_project/.claude/ukit/index/index-core.mjs']);
+    expect(r.canonical).toEqual(['template_project/.claude/ukit/index/lib/index-core.mjs']);
     const twin = await import(path.join(REPO, 'src/index/queryIndex.js'));
     const canon = await import(path.join(REPO, r.canonical[0]));
     const names = Object.keys(twin).filter((k) => k !== 'default');
