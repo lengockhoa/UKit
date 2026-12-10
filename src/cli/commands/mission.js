@@ -275,6 +275,12 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!text) { fail('capture needs a prompt: ukit mission capture "<prompt>" | --master <file>'); return; }
       const hooks = await load(projectRoot, 'hooks.mjs');
       if (!hooks) { fail('hooks runtime unavailable.'); return; }
+      // mission.enabled false records nothing (same as the hook path); say so instead of claiming a capture.
+      if (hooks.missionEnabled) {
+        let cfg = null;
+        try { cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* missing/corrupt = defaults */ }
+        if (!hooks.missionEnabled(cfg)) { log('[UKit] mission: recording disabled (mission.enabled false in .ukit/storage/config.json); prompt not captured.'); return; }
+      }
       const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex' } });
       log('[UKit] mission: prompt captured.');
       if (drift) log(safe(drift));
