@@ -319,7 +319,8 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     } catch { /* delay telemetry is advisory */ }
     // A dispatch the owner's STOP asked to stop ends as cancelled even if the host reports it completed.
     const stopAsked = goalStatus(projectRoot, missionId, sessionKey ?? disp.sessionKey)?.dispatches.find((x) => x.toolUseId === tid)?.stopRequested === true;
-    if (bg) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid });
+    // The genuine host result is kept next to the stopped disposition (V5-09): it is evidence, never authority to continue.
+    if (bg) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid, ...(stopAsked ? { reported: OUTCOME[status] } : {}) });
     // V5-19: close the dispatch span (start = the dispatch event's startedAt). Advisory: never changes the result.
     try {
       const sk = sessionKey ?? disp.sessionKey;

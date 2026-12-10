@@ -136,9 +136,9 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   const r = await emit(projectRoot, missionId, 'job.start', { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt });
   return { ...r, attempt };
 }
-export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', reported = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
-  if (!jobId || !JOB_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
+  if (!jobId || !JOB_OUTCOMES.has(outcome) || (reported && !JOB_OUTCOMES.has(reported))) return { ok: false, reason: 'invalid' };
   const jid = clean(jobId, 80);
   const evs = readKeyedEvents(projectRoot, missionId, jid, { field: 'jobId', kinds: /^job\.(start|end)$/, open: 'job.start' });
   if (evs.some((e) => e.kind === 'job.end') && !readPlan(projectRoot, missionId)?.jobs.some((x) => x.jobId === jid && x.derived)) {
@@ -146,7 +146,8 @@ export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '',
     const recorded = evs.find((e) => e.kind === 'job.end')?.data?.outcome;
     return recorded && recorded !== outcome ? { ok: true, duplicate: true, conflict: { recorded, received: outcome } } : { ok: true, duplicate: true };
   }
-  return emit(projectRoot, missionId, 'job.end', { jobId: clean(jobId, 80), outcome, ref: clean(ref, 200) });
+  // V5-09: `reported` = the genuine result the worker reported when the disposition differs (e.g. completed after STOP -> cancelled).
+  return emit(projectRoot, missionId, 'job.end', { jobId: clean(jobId, 80), outcome, ref: clean(ref, 200), ...(reported && reported !== outcome ? { reported } : {}) });
 }
 export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '', consumerRef = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -316,7 +317,7 @@ function applyPlanEvents(st, events) {
         st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ts: e.ts }].slice(-60);
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
-      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; } break; }
+      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; } break; }
       case 'release.record': {
         const i = st.releases.findIndex((r) => r.version === d.version && r.tag === d.tag);
         if (i < 0) st.releases = [...st.releases, { ...d, ts: e.ts }].slice(-20);
