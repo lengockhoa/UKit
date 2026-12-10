@@ -116,10 +116,16 @@ export async function installNativePrebuild({ packageRoot, projectRoot, platform
     if (dryRun) return { status: 'installed', key, files };
 
     await fs.mkdir(destDir, { recursive: true });
-    const tmp = `${dest}.ukit-tmp`;
-    await fs.copyFile(source, tmp);
-    await fs.chmod(tmp, 0o755);
-    await fs.rename(tmp, dest);
+    // Unique temp name: concurrent installs into one project must not share (and delete) one temp file.
+    const tmp = `${dest}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.ukit-tmp`;
+    try {
+      await fs.copyFile(source, tmp);
+      await fs.chmod(tmp, 0o755);
+      await fs.rename(tmp, dest);
+    } catch (error) {
+      await fs.rm(tmp, { force: true });
+      throw error;
+    }
     await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     return { status: 'installed', key, files };
   } catch (error) {

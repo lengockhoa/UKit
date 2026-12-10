@@ -39,13 +39,65 @@ function readTags(npm, pkg) {
   try { return JSON.parse(r.stdout); } catch { return {}; }
 }
 
+// Distinguishes what a ledger actually proves: nothing / packaged (intent only) / published-next (on the
+// registry, not yet verified) / verified-next / promoted (latest tag moved, not yet verified) / usable (verified
+// from latest). Never reports a state a receipt does not back.
+export function describeRelease(ledger) {
+  const st = ledger?.steps ?? {};
+  const r = (s) => Boolean(st[s]?.receipt);
+  let state = 'not-started';
+  if (st['publish-next']?.intent) state = 'packaged';
+  if (r('publish-next')) state = 'published-next';
+  if (r('verify-next')) state = 'verified-next';
+  if (r('promote-latest')) state = 'promoted';
+  if (r('verify-latest')) state = 'usable';
+  const failed = Object.entries(st).find(([, v]) => v?.failed);
+  return {
+    pkg: ledger?.pkg ?? null,
+    version: ledger?.version ?? null,
+    state,
+    channel: state === 'promoted' || state === 'usable' ? 'latest' : (r('publish-next') ? 'next' : null),
+    integrity: st['publish-next']?.integrity ?? null,
+    adopted: Boolean(st['publish-next']?.adopted),
+    failed: failed ? { stage: failed[0], reason: failed[1].failed } : null,
+  };
+}
+
+const STATE_VI = {
+  'not-started': 'chưa bắt đầu',
+  packaged: 'đã đóng gói, chưa phát hành',
+  'published-next': 'đã phát hành lên kênh next, chưa xác minh',
+  'verified-next': 'đã xác minh từ kênh next, chưa nâng lên latest',
+  promoted: 'đã nâng lên latest, chưa xác minh sau khi nâng',
+  usable: 'đã phát hành và xác minh dùng được từ latest',
+};
+
+// Vietnamese delivery report: package, version, channel, integrity, consumer result and the failing stage.
+// consumerVerified is true only when a receipt backs the isolated-install verification of that channel.
+export function formatReleaseReportVi(summary, { candidate = null } = {}) {
+  const s = summary ?? describeRelease(null);
+  const consumer = s.state === 'usable' ? 'đạt (cài sạch từ latest)' : (s.state === 'verified-next' || s.state === 'promoted' ? 'đạt từ kênh next' : 'chưa xác minh');
+  const lines = [
+    `Gói: ${s.pkg ?? 'không rõ'}`,
+    `Phiên bản: ${s.version ?? 'không rõ'}`,
+    `Trạng thái: ${STATE_VI[s.state] ?? s.state}`,
+    `Kênh: ${s.channel ?? 'chưa có'}`,
+    `Integrity: ${s.integrity ?? 'không rõ'}`,
+    `Kết quả người dùng cài sạch: ${consumer}`,
+  ];
+  if (candidate) lines.push(`Ứng viên: ${candidate}`);
+  if (s.adopted) lines.push('Lưu ý: bản đã có sẵn trên registry và được nhận lại, không phát hành lần hai.');
+  if (s.failed) lines.push(`Dừng tại ${s.failed.stage}: ${s.failed.reason}`);
+  return lines.join('\n');
+}
+
 export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integrity = null, log = () => {}, now = () => new Date().toISOString() }) {
   const ledger = load(ledgerPath, pkg, version);
   const persist = () => save(ledgerPath, ledger);
   const done = (s) => ledger.steps[s]?.receipt;
   const intent = (s, extra = {}) => { ledger.steps[s] = { intent: now(), ...extra }; persist(); };
   const receipt = (s, extra = {}) => { ledger.steps[s] = { ...ledger.steps[s], receipt: now(), ...extra }; persist(); };
-  const stop = (s, reason) => { ledger.steps[s] = { ...ledger.steps[s], failed: reason }; persist(); return { ok: false, stage: s, reason, ledger }; };
+  const stop = (s, reason) => { ledger.steps[s] = { ...ledger.steps[s], failed: reason }; persist(); return { ok: false, stage: s, reason, ledger, summary: describeRelease(ledger) }; };
   const onRegistry = () => readVersion(npm, `${pkg}@${version}`) === version;
 
   // 1. publish to next. Non-atomic safe: a version already on the registry is adopted, never republished.
@@ -98,5 +150,5 @@ export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integr
     if (!r.ok) return stop('verify-latest', r.reason || 'verification from latest failed');
     receipt('verify-latest');
   }
-  return { ok: true, ledger };
+  return { ok: true, ledger, summary: describeRelease(ledger) };
 }
