@@ -14,6 +14,10 @@ function git(cwd, args) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] });
   return r.error || r.status !== 0 ? null : String(r.stdout).trim();
 }
+function gitRaw(cwd, args) {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] });
+  return r.error || r.status !== 0 ? null : String(r.stdout);
+}
 const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } };
 
 function read(root) {
@@ -119,6 +123,45 @@ export function worktreeAddPath(command, cwd) {
     return path.resolve(base, t[i].replace(/^["']|["']$/g, ''));
   }
   return null;
+}
+
+/**
+ * V5-04 (122/323): the actual state of each worktree this session claimed: directory, base (input revision), current HEAD,
+ * files changed since the base, and uncommitted (dirty/untracked) paths. Derived from git each call; never cached.
+ */
+export function worktreeSnapshot({ projectRoot, sessionKey }) {
+  try {
+    const root = real(projectRoot);
+    return Object.entries(read(root).claims).filter(([, c]) => c.sessionKey === sessionKey).map(([wt, c]) => {
+      const v = verifyWorktreeBinding({ projectRoot: root, sessionKey, worktree: wt });
+      const head = v.worktree ? git(wt, ['rev-parse', 'HEAD']) : null;
+      const changed = head ? (git(wt, ['diff', '--name-only', `${c.base}..HEAD`]) || '').split('\n').filter(Boolean) : [];
+      // -z keeps each record's leading status column (git() trims stdout, which would eat " M"'s space) and raw paths.
+      const dirty = head ? (gitRaw(wt, ['status', '--porcelain', '-z', '--untracked-files=all']) || '').split('\0').filter((l) => l.length > 3).map((l) => l.slice(3)) : [];
+      return { path: wt, bound: Boolean(v.worktree), reason: v.reason, base: c.base, head, changed, dirty, missionId: c.missionId ?? null };
+    });
+  } catch { return []; }
+}
+
+/**
+ * V5-04 (127/327): remove only worktrees this session claimed and can still prove, and only when their outputs are
+ * preserved (no uncommitted or untracked file; commits stay on the branch). Foreign, unclaimed or dirty worktrees are
+ * reported and never touched. `git worktree remove` without --force, so git itself refuses anything not clean.
+ */
+export function cleanupWorktrees({ projectRoot, sessionKey, dryRun = false }) {
+  const root = real(projectRoot);
+  const out = { removed: [], kept: [] };
+  try {
+    for (const s of worktreeSnapshot({ projectRoot: root, sessionKey })) {
+      if (!s.bound) { out.kept.push({ path: s.path, reason: s.reason }); continue; }
+      if (s.dirty.length) { out.kept.push({ path: s.path, reason: 'uncommitted-changes', dirty: s.dirty }); continue; }
+      if (dryRun) { out.removed.push({ path: s.path, head: s.head, dryRun: true }); continue; }
+      if (git(root, ['worktree', 'remove', s.path]) === null) { out.kept.push({ path: s.path, reason: 'git-refused' }); continue; }
+      const d = read(root); delete d.claims[s.path]; write(root, d);
+      out.removed.push({ path: s.path, head: s.head });
+    }
+  } catch { /* fail-open: report what was done */ }
+  return out;
 }
 
 /** Claim owner per worktree path; ad-hoc inference must never adopt a worktree claimed by another session. */

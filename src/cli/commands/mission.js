@@ -52,6 +52,7 @@ export function printMissionHelp(log = console.log) {
   log('  guard <command>  Codex: run BEFORE git commit/push/tag or npm publish; exit 1 = refused (owner STOP or release gate unmet)');
   log('  job start <id> "<command>" [--pid N] | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex); --pid records the OS process + start time');
   log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');
+  log('  worktree claim <path> | status [--json] | cleanup [--dry-run] [--json]   claim/report this session\'s worktrees; cleanup removes only provable, clean ones');
   log('  controller acquire [--ttl-min N] | renew | release | status   session-level controller lease: only the holder may dispatch/close; takeover after expiry bumps the generation');
   log('  delay start <id> <quota|approval|other> [note] | delay end <id> | delay report   record/summarize quota or approval waits (UNKNOWN when unrecorded)');
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
@@ -262,6 +263,16 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         if (!r.claimed) process.exitCode = 1;
         return;
       }
+      if (argv[1] === 'cleanup' && wb.cleanupWorktrees) {
+        // V5-04 (127/327): remove only this session's provable, clean worktrees; everything else is reported and kept.
+        const r = wb.cleanupWorktrees({ projectRoot, sessionKey, dryRun: argv.includes('--dry-run') });
+        if (argv.includes('--json')) { log(JSON.stringify(r)); return; }
+        for (const x of r.removed) log(`[UKit] mission: worktree ${path.basename(x.path)} ${x.dryRun ? 'would be removed' : 'removed'} (HEAD ${String(x.head).slice(0, 8)} kept on its branch).`);
+        for (const x of r.kept) log(`[UKit] mission: worktree ${path.basename(x.path)} kept (${x.reason}${x.dirty ? `: ${x.dirty.slice(0, 5).join(', ')}` : ''}).`);
+        if (!r.removed.length && !r.kept.length) log('[UKit] mission: no worktrees claimed by this session.');
+        return;
+      }
+      if (argv.includes('--json') && wb.worktreeSnapshot) { log(JSON.stringify(wb.worktreeSnapshot({ projectRoot, sessionKey }))); return; }
       const rows = wb.reportWorktrees({ projectRoot, sessionKey });
       if (!rows.length) { log('[UKit] mission: no linked worktrees.'); return; }
       for (const r of rows) log(`[UKit] mission: worktree ${path.basename(r.path)}: ${r.worktree ? 'bound' : 'unbound'} (${r.reason})`);
