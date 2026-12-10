@@ -206,6 +206,12 @@ opens only when the entry for the platform it runs on is open (a record without 
   Anything unprovable keeps the miss counted: no git, an unknown commit, a missing digest, or a mutation id repeated inside one evidence file. `gate.json` lists each retired miss with its proof under `superseded`. Removing the declaration makes the miss count again in `readGate`.
 
   This edit changes `uve.mjs`, so it changes `rulesHash`. All earlier evidence, including runs 48440246895 and 48447047988, no longer counts. The gate state comes only from a new v3 shadow run at a commit that contains the fix.
+- **Third v3 run, under the supersede rule** (run 48463443761 @0c85d193, which contains the lock fix ac46bc7e; `uve-evidence/shadow-ci-<platform>-r48463443761-shard*.json`, all 20 shards
+  succeeded, rules 42767867). **0 false negatives and 0 errors on every platform.** After `gate --evaluate`: darwin-arm64 4 files / 24 comparisons / 18 detected / 0 misses,
+  linux-arm64-gnu 24 / 13 / 0, linux-x64-gnu 24 / 15 / 0, win32-arm64 24 / 16 / 0, win32-x64 24 / 15 / 0. Every required kind (shared-core, contract, fixture,
+  test-discovery-config) is covered on each platform. **`gate.json` is OPEN on all 5 platforms**, with `superseded: []`. No declaration was needed: the pre-fix misses are no longer
+  counted because of the rulesHash change, not because a rule retired them. Detected counts vary by platform, because a mutation counts as detected only when a selected test fails on that platform.
+  This proves selection recall on these 24 seeded mutations per platform. It does not prove a measured time saving on a green run, which is still an open gap.
 
 ## Selection safety policy (341-360)
 
