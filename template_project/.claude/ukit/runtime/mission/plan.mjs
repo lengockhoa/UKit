@@ -69,7 +69,7 @@ const MUTATION_OUTCOMES = new Set(['success', 'failure', 'absent']);
 const DEFAULT_RELEASE_GATES = ['release-verify', 'review'];
 const TRACE_RESULTS = new Set(['ok', 'fail']);
 const TRACE_CAP = 20;
-const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'decision.record', 'plan.suspend', 'expansion.propose', 'expansion.decide'];
+const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'job.conflict', 'decision.record', 'plan.suspend', 'expansion.propose', 'expansion.decide'];
 const clean = (s, n = 300) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
 
@@ -144,7 +144,11 @@ export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '',
   if (evs.some((e) => e.kind === 'job.end') && !readPlan(projectRoot, missionId)?.jobs.some((x) => x.jobId === jid && x.derived)) {
     // A replayed result never ends a job twice; a replay that DISAGREES with the recorded outcome is reported, not applied.
     const recorded = evs.find((e) => e.kind === 'job.end')?.data?.outcome;
-    return recorded && recorded !== outcome ? { ok: true, duplicate: true, conflict: { recorded, received: outcome } } : { ok: true, duplicate: true };
+    if (!recorded || recorded === outcome) return { ok: true, duplicate: true };
+    // V5-08: the conflicting delivery is kept as provenance on the job (never applied); identical conflicts are recorded once.
+    const conflict = { recorded, received: outcome, ref: clean(ref, 200) };
+    await appendEvent(projectRoot, missionId, { kind: 'job.conflict', dedupeKey: `job.conflict:${jid}:${outcome}:${conflict.ref}`, data: { jobId: jid, ...conflict } });
+    return { ok: true, duplicate: true, conflict };
   }
   return emit(projectRoot, missionId, 'job.end', { jobId: clean(jobId, 80), outcome, ref: clean(ref, 200) });
 }
@@ -317,6 +321,7 @@ function applyPlanEvents(st, events) {
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
       case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; } break; }
+      case 'job.conflict': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j) j.conflicts = [...(j.conflicts || []), { recorded: d.recorded, received: d.received, ref: d.ref || '', ts: e.ts }].slice(-5); break; }
       case 'release.record': {
         const i = st.releases.findIndex((r) => r.version === d.version && r.tag === d.tag);
         if (i < 0) st.releases = [...st.releases, { ...d, ts: e.ts }].slice(-20);
