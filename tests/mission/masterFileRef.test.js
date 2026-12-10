@@ -25,7 +25,7 @@ describe('readMasterFile', () => {
   it('reads a file inside the root and refuses outside / traversal / symlink escape / directory', async () => {
     const c = await setup();
     fs.writeFileSync(path.join(c.projectRoot, 'm.md'), '  Add export button.  ');
-    expect(readMasterFile(c.projectRoot, 'm.md')).toMatchObject({ ok: true, text: 'Add export button.', rel: 'm.md' });
+    expect(readMasterFile(c.projectRoot, 'm.md')).toMatchObject({ ok: true, text: '  Add export button.  ', rel: 'm.md' });
     const outside = path.join(path.dirname(c.projectRoot), `outside-${path.basename(c.projectRoot)}.md`);
     fs.writeFileSync(outside, 'secret');
     try {

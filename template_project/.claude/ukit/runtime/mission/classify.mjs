@@ -65,6 +65,9 @@ const RE = {
   prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b/,
   // V5-01: advisory wording. A suggestion stays context until the owner adopts it (a later imperative prompt).
   suggestion: /^(?:(?:you|we|i|one|it|ban)\s+)?(?:(?:could|might|may)\b(?!\s+(?:you|u|we|i)\b)|consider|optionally|alternatively|suggest\w*|for example|for instance|e\.?g\b|can ?nhac|goi y|co the (?:d?uung|dung|can nhac|thu)|phuong an (?:khac|thay the)|vi du)|\b(?:may|might) want to\b|\b(?:could|can) optionally\b|\bone (?:alternative|option|idea)\b|\b(?:alternative|option) (?:is|would be)\b|\b(?:we|i) (?:suggest|recommend)\b|\bnen can nhac\b|\bgoi y\b|\bphuong an (?:khac|thay the)\b/,
+  decision: /^(?:(?:accepted |final )?decision|decided|agreed|(?:we|i) (?:have )?(?:decided|agreed)|it (?:is|was|has been) (?:decided|agreed)|da quyet dinh|quyet dinh|da thong nhat|thong nhat)\b/,
+  example: /^(?:examples?|sample)\s*(?:\d+\s*)?[:—–-]\s*\S/,
+  deferred: /^(?:deferred|defer(?:red)? (?:to|until)|later|future work|postponed?|out of scope for now|not in this release|de sau|hoan lai)\s*[:—–-]\s*\S|^(?:defer|postpone)\b/,
   mandatory: /\b(?:must|shall|required?|phai|bat buoc)\b/,
   constraint: /\b(?:must|always|only|should|required?|phai|chi|bat buoc|need to|needs to)\b/,
   test: /\b(?:tests?|testing|coverage|spec|specs|e2e|kiem thu|unit)\b/,
@@ -109,6 +112,11 @@ function kindOf(segment) {
     if (!clauses.some((c) => IMPERATIVE_START.test(c))) return 'question';
   }
   if (isProhibition(segment, f)) return 'prohibition';
+  // V5-01 (085): an illustration ("Example: ...") and explicitly deferred work ("Deferred: ...", "Defer X to v2") are
+  // their own kinds: neither is a current obligation, and deferred work is kept visible with its reason.
+  if (RE.decision.test(f)) return 'decision'; // binding (keeps its task), but recorded as an accepted decision, not a new feature
+  if (RE.example.test(f)) return 'example';
+  if (RE.deferred.test(f)) return 'deferred';
   if (RE.suggestion.test(f) && !RE.mandatory.test(f)) return 'suggestion';
   if (RE.defect.test(f)) return 'defect';
   if (RE.test.test(f)) return 'test';
@@ -125,7 +133,7 @@ const FORGET_RE = /\b(?:forget|quen)\b/;
 const RESTRICTION_SPLIT = /\s*[,;!]\s*|\s*[.:](?=\s|$)\s*|\s+(?:va|roi|and|then|thi|sau do|but|however|instead|afterwards|after that|nhung|tuy nhien|thay vao do|sau khi|sau day|ma|con|plus)\s+/;
 export function isRestrictionReq(kind, text) {
   try {
-    if (kind === 'question' || kind === 'suggestion') return true;
+    if (kind === 'question' || kind === 'suggestion' || kind === 'example') return true;
     if (kind !== 'prohibition') return false;
     const f = foldIntent(String(text ?? ''));
     if (FORGET_RE.test(f)) return false;
@@ -179,14 +187,29 @@ export function fenceSkipLines(lines) {
   }
   return skip;
 }
+// V5-01 (082/085): markdown structure is not an obligation. A heading is a section title unless it itself carries an
+// order (imperative verb, prohibition or must-style constraint); a table separator row and the header row above it are
+// layout. Table data rows, nested list items and blockquote notes stay requirements (markers stripped, text verbatim).
+const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+const TABLE_SEP = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+function headingIsOrder(title) {
+  const f = foldIntent(title);
+  const k = kindOf(title);
+  return k === 'prohibition' || k === 'constraint' || IMPERATIVE_START.test(f.replace(/^[\d.)\s]+/, ''));
+}
 function splitSegments(text) {
   const out = [];
   const lines = String(text ?? '').split(/\r?\n/);
   const inert = fenceSkipLines(lines);
   for (const [li, line] of lines.entries()) {
+    if (TABLE_SEP.test(line) && li > 0 && /\|/.test(lines[li - 1])) { inert.add(li); inert.add(li - 1); }
+  }
+  for (const [li, line] of lines.entries()) {
     if (inert.has(li)) continue;
     if (FILE_WRAPPER_LINE.test(line)) continue; // omp @file attachment wrapper, not a requirement
-    const clean = line.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim();
+    const h = HEADING.exec(line);
+    if (h && !headingIsOrder(h[1])) continue;
+    const clean = (h ? h[1] : line).replace(/^\s*(?:>\s?)+/, '').replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim();
     if (!clean) continue;
     for (const s of clean.split(/(?<=[.!?;])\s+/)) {
       const t = s.trim().replace(/[.;]+$/, '').trim();

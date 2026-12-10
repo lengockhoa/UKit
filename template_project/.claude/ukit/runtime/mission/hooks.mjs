@@ -115,8 +115,10 @@ export function readMasterFile(projectRoot, ref) {
     const st = fs.statSync(real);
     if (!st.isFile()) return { ok: false, reason: 'not-a-file' };
     if (st.size > MASTER_FILE_MAX) return { ok: false, reason: 'too-large' };
-    const text = fs.readFileSync(real, 'utf8').trim();
-    return text ? { ok: true, text, rel } : { ok: false, reason: 'empty' };
+    // V5-01 (63): file-backed input keeps its exact bytes (leading/trailing whitespace, CRLF, BOM) so the journal sha
+    // matches the file; only the emptiness check looks at trimmed text.
+    const text = fs.readFileSync(real, 'utf8');
+    return text.trim() ? { ok: true, text, rel } : { ok: false, reason: 'empty' };
   } catch (e) { return { ok: false, reason: e.code || 'unreadable' }; }
 }
 
@@ -379,6 +381,15 @@ function isAsyncLaunch(r) {
   return /^\s*Async agent launched/.test(text);
 }
 
+// V5-01 (145/146): bounded excerpts of the task's requirements (exact text + source span), never the whole master,
+// and the supported resolver for additional context. Live requirements only; at most 6 x 300 chars.
+export function taskExcerpts(graph, task) {
+  const reqs = (task?.reqIds || []).map((id) => graph.state.reqs[id]).filter((r) => r && r.status !== 'superseded' && r.status !== 'cancelled').slice(0, 6);
+  if (!reqs.length) return '';
+  const lines = reqs.map((r) => `- ${r.id} (${r.promptId}${r.span && r.span.promptId === r.promptId ? ` ${r.span.start}-${r.span.end}` : ''}): ${String(r.text).replace(/\s+/g, ' ').slice(0, 300)}`);
+  return `[mission] ${task.id} r${taskRevision(task)} applicable requirement excerpts (exact source text):\n${lines.join('\n')}\nMore context: \`ukit mission detail <R-n|P-n>\`; the full original stays in the mission journal.`;
+}
+
 export function englishBriefAdvisory(projectRoot, missionId) {
   const vi = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi').slice(-3);
   const cached = vi.filter((p) => getNormalized(projectRoot, missionId, p.textSha256));
@@ -436,8 +447,12 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       let bound = {};
       try {
         const gr = await loadGraph({ projectRoot, missionId });
-        const t = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id] || activeTaskOf(gr);
+        const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id];
+        const t = named || activeTaskOf(gr);
         if (t) bound = { taskId: t.id, taskRevision: taskRevision(t) };
+        // V5-01 (145): a worker bound to an explicit task gets the exact applicable excerpts plus the resolver for more.
+        const ex = named ? taskExcerpts(gr, named) : '';
+        if (ex) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${ex}` : ex };
       } catch { /* dispatch is recorded without a task binding */ }
       let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures));
       // V5-05 runtime fallback: worker route only (the Director is never rerouted); provenance goes on the dispatch event.
@@ -479,8 +494,8 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
           : `${res.cap} subagents already running for this task; wait for one to finish or run it inline.` };
         return res;
       }
-      if (!advisory && l && l.requestedTier && l.tier === 'smart' && TIER_RANK[l.requestedTier] < TIER_RANK.smart) {
-        advisory = { additionalContext: `[lane] this assignment routes to ${l.lane} (${l.tier} tier, effort ${l.effort}) but the subagent model is ${l.requestedTier} tier; use a smart-tier agent (e.g. code-reviewer) for the verdict.` };
+      if (!(advisory?.additionalContext || '').includes('[lane]') && l && l.requestedTier && l.tier === 'smart' && TIER_RANK[l.requestedTier] < TIER_RANK.smart) {
+        advisory = { additionalContext: `${advisory ? `${advisory.additionalContext}\n` : ''}[lane] this assignment routes to ${l.lane} (${l.tier} tier, effort ${l.effort}) but the subagent model is ${l.requestedTier} tier; use a smart-tier agent (e.g. code-reviewer) for the verdict.` };
       }
     }
     // V5-20: subagent briefs are English. A Vietnamese brief gets an advisory pointing at the cached English
