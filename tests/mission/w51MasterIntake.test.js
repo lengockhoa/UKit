@@ -131,12 +131,14 @@ describe('obligation kinds', () => {
       'Defer cleanup until version 2 of the protocol is negotiated.',
       'Defer writes to v2 of the API when a client requests it.',
       'Defer cleanup until objects go out of scope.',
+      'Defer writes until the next release; persist them for now.',
+      'Postpone: retry requests when the server is ready.',
       'Defer the Windows installer to v2.',
       'Defer telemetry until the next release.',
       'Postpone the export feature for now.',
     ].map((t) => classifyKind(t));
-    expect(kinds.slice(0, 10).every((k) => k !== 'deferred')).toBe(true);
-    expect(kinds.slice(10)).toEqual(['deferred', 'deferred', 'deferred']);
+    expect(kinds.slice(0, 12).every((k) => k !== 'deferred')).toBe(true);
+    expect(kinds.slice(12)).toEqual(['deferred', 'deferred', 'deferred']);
   });
 
   // V5-01 #86
