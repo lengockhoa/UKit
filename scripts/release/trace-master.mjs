@@ -304,7 +304,8 @@ export function renderSummary(rows) {
   }
   const warn = rows.filter((r) => r.warnings?.length);
   if (warn.length) { L.push('## Parse warnings', ''); for (const r of warn) L.push(`- ${r.row}: ${r.warnings.join('; ')}`); L.push(''); }
-  L.push('Rows V5-09..V5-19 (and UVE part 2) carry no printed requirement numbers; their ids are non-blank line ordinals and seed ranges for them are row-wide.', '');
+  const lineIds = rows.filter((r) => /^line-numbered/.test(r.idScheme ?? ''));
+  if (lineIds.length) L.push(`${lineIds.map((r) => r.row).join(', ')} carry no printed requirement numbers; their ids are non-blank line ordinals.`, '');
   const ext = rows.filter((r) => r.sources?.some((s) => /#L\d+-\d+$/.test(s.ref)));
   if (ext.length) L.push(`${ext.map((r) => r.row).join(', ')} are cut from a line range of one combined master file (see Master column for file and range), not a standalone prompt capture.`, '');
   return L.join('\n');
