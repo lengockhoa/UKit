@@ -45,7 +45,7 @@ describe('V5-20 at most one normalization under concurrency', () => {
   });
 
   // V5-20 #436 #428
-  it('an English prompt needs no normalization so zero calls is the default and a stored result is reused with no second call', async () => {
+  it('a stored result is reused by a later request with no second produce call', async () => {
     const c = await mk();
     await requestNormalized({ ...c, source: VI, produce: async () => EN });
     let again = 0;
