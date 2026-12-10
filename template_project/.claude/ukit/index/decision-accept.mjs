@@ -63,7 +63,7 @@ export function resolveAcceptPolicy(config = null, planeStage = 'off') {
   };
 }
 
-function receiptOf({ decisionKey, applied, reason, previousValue, appliedValue, confidence, threshold, result, choice = null }) {
+function receiptOf({ decisionKey, applied, reason, previousValue, appliedValue, confidence, threshold, result, choice = null, eligibility = null }) {
   return {
     receiptVersion: ACCEPT_RECEIPT_VERSION,
     decisionKey,
@@ -76,6 +76,8 @@ function receiptOf({ decisionKey, applied, reason, previousValue, appliedValue, 
     contractVersion: typeof result?.contractVersion === 'string' ? result.contractVersion : 'UNKNOWN',
     observedModel: typeof result?.observedModel === 'string' ? result.observedModel : 'UNKNOWN',
     ...(choice ? { choice } : {}),
+    // V5-03 #267: an applied receipt names the winning source and the checks that made it eligible.
+    ...(eligibility ? { eligibility } : {}),
   };
 }
 
@@ -123,7 +125,10 @@ export function decideAcceptance({ decisionKey, deterministicValue, candidates =
         applied: true,
         value: saved,
         reason: 'saved-preference',
-        receipt: receiptOf({ ...base, applied: true, reason: 'saved-preference', appliedValue: saved, confidence: answer.probabilities?.[saved] ?? null }),
+        receipt: receiptOf({
+          ...base, applied: true, reason: 'saved-preference', appliedValue: saved, confidence: answer.probabilities?.[saved] ?? null,
+          eligibility: { source: 'saved-preference', tiedOptions: eq.options, margin: eq.margin, guard: typeof guard === 'function' ? 'passed' : 'none' },
+        }),
       };
     }
     if (eq) {
@@ -145,6 +150,9 @@ export function decideAcceptance({ decisionKey, deterministicValue, candidates =
     applied: true,
     value: answer.value,
     reason: null,
-    receipt: receiptOf({ ...base, applied: true, reason: null, appliedValue: answer.value, confidence }),
+    receipt: receiptOf({
+      ...base, applied: true, reason: null, appliedValue: answer.value, confidence,
+      eligibility: { source: 'model', inCandidates: true, confidenceAtLeast: threshold, guard: typeof guard === 'function' ? 'passed' : 'none' },
+    }),
   };
 }
