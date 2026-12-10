@@ -1182,19 +1182,19 @@ function recordLegacyKey(item) {
 // unlisted canary project) suppresses v2 record items entirely — identical
 // verdict to src/core/memory/memoryFlags.js via memory-flags.mjs.
 // Accepts either a runtimePaths object or a projectRoot string (tests).
-export async function listMemoryV2RecordItems(runtimePathsOrRoot, { config, projectId } = {}) {
+export async function listMemoryV2RecordItems(runtimePathsOrRoot, { config, projectId, migratedFallback = false } = {}) {
   const memoryRoot = typeof runtimePathsOrRoot === 'string'
     ? path.join(runtimePathsOrRoot, '.ukit', 'storage', 'memory')
     : runtimePathsOrRoot.memoryRoot;
-  if (resolveMemoryStage(config, 'eligibility', { projectId }) === 'off') {
-    return [];
-  }
+  const off = resolveMemoryStage(config, 'eligibility', { projectId }) === 'off';
+  if (off && !migratedFallback) return [];
   const doc = await readJson(path.join(memoryRoot, 'v2', 'records.json'), null);
   const records = typeof doc?.schemaVersion === 'number' && doc.schemaVersion <= 2 && Array.isArray(doc.records) ? doc.records : [];
   const now = Date.now();
 
   return records
     .filter((record) => record && typeof record === 'object')
+    .filter((record) => !off || (record.created_by === 'migration' && typeof record.provenance === 'string' && record.provenance.startsWith('legacy:')))
     .filter((record) => record.status === 'active')
     .filter((record) => record.valid_until == null || record.valid_until > now)
     .map((record) => ({
@@ -1220,7 +1220,7 @@ async function listMemoryItems(projectRoot, { config, projectId } = {}) {
   catch (error) { legacy = error?.code === 'ENOENT'; }
   const projectMemories = legacy ? await readDirectoryJsonItems(runtimePaths.projectsDir) : [];
   const sessionMemories = legacy ? await readDirectoryJsonItems(runtimePaths.sessionsDir) : [];
-  const recordMemories = await listMemoryV2RecordItems(runtimePaths, { config, projectId });
+  const recordMemories = await listMemoryV2RecordItems(runtimePaths, { config, projectId, migratedFallback: !legacy });
   return [
     {
       id: 'user:user',

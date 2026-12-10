@@ -26,11 +26,13 @@ it('cached previous context cannot resurrect a forgotten record', async () => {
   sb = makeSandbox('w92-cache-');
   const root = sb.project('a');
   const record = await sb.add(root, 'walrus audit archive retains fourteen years');
+  await sb.add(root, 'walrus audit archive uses monthly rotation');
   await sb.cli(root, ['forget', record.id]);
   fs.writeFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), JSON.stringify({ sessionId: 'cache', ts: Date.now(), routingContext: { promptText: 'walrus audit archive' }, previousContext: { line: '[project_rule] walrus audit archive retains fourteen years' } }));
   const r = spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ hook_event_name: 'PreCompact', session_id: 'cache' }), env: { ...process.env, HOME: sb.home, CLAUDE_PROJECT_DIR: root }, encoding: 'utf8' });
   expect(r.status).toBe(0);
   expect(r.stdout).not.toContain('fourteen years');
+  expect(r.stdout).toContain('monthly rotation');
 });
 
 // V5-17 #336
@@ -39,7 +41,7 @@ it.each(['off', 'shadow'])('forgotten migrated decision stays absent in compact 
   const root = sb.project('a');
   const dir = path.join(root, '.ukit/storage/memory/projects');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'app.json'), JSON.stringify({ id: 'app', decisions: [{ what: 'walrus export uses quokka queue', why: 'ordering' }] }));
+  fs.writeFileSync(path.join(dir, 'app.json'), JSON.stringify({ id: 'app', conventions: ['walrus export uses monthly batches'], decisions: [{ what: 'walrus export uses quokka queue', why: 'ordering' }] }));
   await resolveProjectIdentity(root, { homeDir: sb.home });
   const out = await sb.cli(root, ['search', 'walrus', 'quokka']);
   const id = out.match(/v1-[a-f0-9]+/)[0];
@@ -48,5 +50,7 @@ it.each(['off', 'shadow'])('forgotten migrated decision stays absent in compact 
   const config = JSON.parse(fs.readFileSync(cfgPath));
   config.memoryV2 = { eligibility: { stage } };
   fs.writeFileSync(cfgPath, JSON.stringify(config));
-  expect(sb.precompact(root, 'walrus export quokka').previous).not.toContain('quokka queue');
+  const previous = sb.precompact(root, 'walrus export').previous;
+  expect(previous).not.toContain('quokka queue');
+  expect(previous).toContain('monthly batches');
 });

@@ -1718,7 +1718,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       created_at: getMemoryTimestamp(item),
     }));
     const recordById = new Map();
-    if (flags.resolveMemoryStage(memoryConfig, 'eligibility', { projectId: identity?.projectId ?? null }) !== 'off') {
+    const off = flags.resolveMemoryStage(memoryConfig, 'eligibility', { projectId: identity?.projectId ?? null }) === 'off';
+    if (!off || !legacy) {
       const doc = await readJson(path.join(buildRuntimePaths(projectRoot).memoryRoot, 'v2', 'records.json'), null);
       const now = Date.now();
       const eligibleCtx = {
@@ -1730,6 +1731,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       const records = typeof doc?.schemaVersion === 'number' && doc.schemaVersion <= 2 && Array.isArray(doc.records) ? doc.records : [];
       for (const record of records) {
         if (!record || typeof record !== 'object' || record.status !== 'active') continue;
+        if (off && !(record.created_by === 'migration' && typeof record.provenance === 'string' && record.provenance.startsWith('legacy:'))) continue;
         if (record.valid_until != null && record.valid_until <= now) continue;
         if (!policyMirror.eligible(record, eligibleCtx).ok) continue;
         recordById.set(`record:${record.id}`, record);
