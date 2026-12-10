@@ -536,11 +536,21 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const gate = ctl ? await ctl.guardController({ projectRoot, missionId, sessionKey }) : { ok: true };
       if (!gate.ok) { fail(`refused (${gate.reason}): another session holds the controller lease for this mission; only the controller may record evidence.`); return; }
       let ok = []; let refused = []; let unknown = false;
+      // V5-10: `all` also re-targets verified ACs whose every evidence record went stale (changed file/candidate or older
+      // task revision), so re-verification after a corrective change records fresh proof instead of being skipped.
+      const evMod = target === 'all' ? await load(projectRoot, 'evidence.mjs') : null;
+      const cur = evMod ? evMod.candidateOf(projectRoot) : null;
+      const staleAc = (a, st) => {
+        const evs = a.evidence || [];
+        if (!evMod || !evs.length) return false;
+        const rev = graphMod.taskRevision ? graphMod.taskRevision(st.tasks[a.taskId]) : 1;
+        return evs.every((e) => (Number.isInteger(e.taskRevision) && e.taskRevision < rev) || Boolean(evMod.evidenceStale(projectRoot, e, cur)));
+      };
       const m = await graphMod.mutateGraph({ projectRoot, missionId }, (g) => {
         const st = g.state;
         let ids;
         ok = []; refused = []; unknown = false;
-        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified').map((a) => a.id);
+        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st)).map((a) => a.id);
         else if (st.acs[target]) ids = [target];
         else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
         else { unknown = true; return false; }
