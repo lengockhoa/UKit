@@ -215,6 +215,34 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
 const intentFile = (projectRoot, missionId, sha) => path.join(missionDir(projectRoot, missionId), 'normalized', `${sha}.intent.json`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function readIntent(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
+// CLI split of requestNormalized for agent-side translation (Claude Code, Codex, omp): `ukit mission normalize --reserve`
+// runs the election step only; the agent translates only on `reserved`, then `--file` stores the result and clears it.
+// -> {status:'accepted', record} | {status:'reserved'} | {status:'pending', owner, ts} | {status:'refused', reason}
+export function reserveNormalized({ projectRoot, missionId, sha, owner = `pid-${process.pid}`, staleMs = 120000 }) {
+  if (!SHA.test(sha)) return { status: 'refused', reason: 'bad-sha' };
+  const f = intentFile(projectRoot, missionId, sha);
+  for (let i = 0; i < 3; i += 1) {
+    const hit = getNormalized(projectRoot, missionId, sha);
+    if (hit) { try { fs.rmSync(f, { force: true }); } catch { /* best effort */ } return { status: 'accepted', record: hit }; }
+    try {
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, JSON.stringify({ owner, ts: Date.now(), missionId, sha }), { flag: 'wx' });
+      return { status: 'reserved' };
+    } catch (e) {
+      if (e?.code !== 'EEXIST') return { status: 'refused', reason: 'error' };
+      const it = readIntent(f);
+      if (it && Date.now() - Number(it.ts) <= staleMs) return { status: 'pending', owner: it.owner, ts: it.ts };
+      const again = readIntent(f);
+      if (!again || again.ts === it?.ts) { try { fs.renameSync(f, `${f}.stale-${process.pid}-${Date.now()}`); } catch { /* another requester won */ } }
+    }
+  }
+  return { status: 'pending' };
+}
+
+export function releaseNormalizedIntent({ projectRoot, missionId, sha }) {
+  try { if (SHA.test(sha)) fs.rmSync(intentFile(projectRoot, missionId, sha), { force: true }); } catch { /* best effort */ }
+}
+
 export async function requestNormalized({ projectRoot, missionId, sha, produce, source, owner = `pid-${process.pid}`, staleMs = 120000, waitMs = 0, pollMs = 25, model }) {
   if (!SHA.test(sha)) return { status: 'refused', reason: 'bad-sha' };
   const deadline = Date.now() + Math.max(0, waitMs);

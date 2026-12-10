@@ -278,12 +278,22 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const rec = journal?.getPrompt(projectRoot, missionId, pid);
       if (!lang || !rec) { fail(`prompt ${pid} not found.`); return; }
       const file = arg('--file');
+      if (argv.includes('--reserve') && lang.reserveNormalized) {
+        // Reserve before translating: only the requester told `reserved` translates; others reuse or wait (no second call).
+        const r = lang.reserveNormalized({ projectRoot, missionId, sha: rec.textSha256, owner: `${sessionKey || 'cli'}-${process.pid}` });
+        if (r.status === 'accepted') log(`[UKit] mission: normalization for ${pid} already stored; reuse it (no new translation).`);
+        else if (r.status === 'reserved') log(`[UKit] mission: reserved normalization of ${pid}; translate it, then run \`ukit mission normalize --prompt ${pid} --file <english.md>\`.`);
+        else if (r.status === 'pending') log(`[UKit] mission: normalization of ${pid} is being produced by another worker; wait and run \`ukit mission normalize --prompt ${pid}\` to read it (do not translate again).`);
+        else { fail(`normalize reserve refused: ${r.reason}`); }
+        return;
+      }
       const cached = lang.getNormalized(projectRoot, missionId, rec.textSha256);
       if (!file) { log(cached ? safe(JSON.stringify(cached)) : `[UKit] mission: no normalization stored for ${pid}.`); return; }
       const english = await fsp.readFile(path.resolve(projectRoot, file), 'utf8');
       const model = arg('--model') || process.env.UKIT_MODEL || 'unknown';
       const src = journal.readPromptText ? journal.readPromptText(projectRoot, missionId, rec) : null;
       const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text });
+      lang.releaseNormalizedIntent?.({ projectRoot, missionId, sha: rec.textSha256 });
       if (!res.ok) { fail(res.reason === 'budget-exhausted' ? `normalization for ${pid} already stored (budget 1); reuse it.` : `normalize refused: ${res.reason}`); return; }
       log(`[UKit] mission: English representation stored for ${pid}.`);
       const cov = res.record.coverage;

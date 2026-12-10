@@ -82,6 +82,23 @@ describe('ukit mission', () => {
     expect(rec.mapping).toHaveLength(2);
     expect(rec.mappingMethod).toBe('deterministic-blocks-v1');
   });
+  it('normalize --reserve elects one translator: a second worker is told pending, storing clears it, later workers reuse (V5-20 283/285)', async () => {
+    fs.writeFileSync(path.join(root, 'master.md'), '001. Thêm nút xuất CSV.');
+    await run('capture', '--master', 'master.md');
+    lines = []; await run('normalize', '--prompt', 'P-1', '--reserve');
+    expect(lines.join('\n')).toMatch(/reserved normalization of P-1; translate it/);
+    lines = []; await run('normalize', '--prompt', 'P-1', '--reserve');
+    expect(lines.join('\n')).toMatch(/being produced by another worker; wait .*do not translate again/);
+    fs.writeFileSync(path.join(root, 'en.md'), '001. Add a CSV export button.');
+    lines = []; await run('normalize', '--prompt', 'P-1', '--file', 'en.md');
+    expect(process.exitCode).toBe(0);
+    lines = []; await run('normalize', '--prompt', 'P-1', '--reserve');
+    expect(lines.join('\n')).toMatch(/already stored; reuse it \(no new translation\)/);
+    const intents = [];
+    const walk = (d) => { for (const n of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, n.name); if (n.isDirectory()) walk(p); else if (n.name.endsWith('.intent.json')) intents.push(p); } };
+    walk(path.join(root, '.ukit'));
+    expect(intents).toEqual([]);
+  });
   it('reply-check (Codex) checks a reply against a named playbook Reply contract', async () => {
     await run('capture', 'Fix the crash in the reports page export.');
     lines = []; await run('reply-check', '--playbook', 'bug-fix', 'Done.');
