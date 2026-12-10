@@ -184,7 +184,7 @@ export async function recordGoalWork({ projectRoot, sessionKey, work = {} } = {}
     const g = goalStatus(projectRoot, missionId, key);
     if (!g) return { ok: true, skipped: 'no-goal' };
     const counts = work.counts && typeof work.counts === 'object' ? Object.fromEntries(Object.entries(work.counts).slice(0, 8).map(([k, v]) => [clean(k, 20), Number(v) || 0])) : {};
-    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.work', dedupeKey: `goal.work:${clean(work.ref, 80) || `${work.kind}:${work.stage}:${Date.now()}:${Math.random()}`}`, sessionKey: key, data: { goalId: g.goalId, kind: clean(work.kind, 20) || 'work', stage: clean(work.stage, 30), outcome: clean(work.outcome, 40), counts } });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.work', dedupeKey: `goal.work:${clean(work.ref, 80) || `${work.kind}:${work.stage}:${Date.now()}:${Math.random()}`}`, sessionKey: key, data: { goalId: g.goalId, kind: clean(work.kind, 20) || 'work', stage: clean(work.stage, 30), outcome: clean(work.outcome, 40), counts, ...(clean(work.ref, 80) ? { ref: clean(work.ref, 80) } : {}) } });
     return { ok: Boolean(r.ok), goalId: g.goalId };
   } catch { return { ok: false, reason: 'error' }; }
 }
