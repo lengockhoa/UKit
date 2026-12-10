@@ -13,6 +13,11 @@ describe('publish channel: another package or folder', () => {
     'npm publish --prefix sub',
     'cd dist && npm publish',
     'pnpm --filter pkg publish',
+    'npm publish --userconfig other.npmrc',
+    'npm --userconfig=other.npmrc publish',
+    'npm publish --globalconfig g.npmrc',
+    'npm_config_userconfig=o npm publish',
+    'NPM_CONFIG_USERCONFIG=o npm publish',
   ])('%s without a literal tag is channel-unverified', (cmd) => {
     expect(publishChannel(cmd, 'next')).toMatchObject({ ok: false });
     expect(guardCommand(cmd, { configChannel: 'next' })).toMatchObject({ allowed: false, reason: 'channel-unverified' });
@@ -22,7 +27,7 @@ describe('publish channel: another package or folder', () => {
     expect(publishChannel('npm publish --tag next ./dist', 'latest')).toEqual({ ok: true, channel: 'next', source: 'command' });
   });
 
-  it.each(['npm publish', 'npm publish .', 'npm publish --otp 123456 --access public', 'npm publish --dry-run'])(
+  it.each(['npm publish', 'npm publish .', 'npm publish --otp 123456 --access public', 'npm publish --dry-run', 'npm publish --cache /tmp/x'])(
     '%s publishes the root package and uses its configured tag',
     (cmd) => { expect(publishChannel(cmd, 'next')).toEqual({ ok: true, channel: 'next', source: 'config' }); },
   );

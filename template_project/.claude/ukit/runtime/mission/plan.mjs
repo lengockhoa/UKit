@@ -620,7 +620,7 @@ const SIDE_EFFECT = [[/\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+(commit|push|tag)\b/,
 // non-literal tag value, conflicting tags, or a configured default the caller could not read (configChannel === false).
 const TAG_VALUE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const OTHER_PKG_FLAG = /^(?:-w|--workspace|--workspaces|-ws|--prefix|-C|--dir|--filter|-F|--cwd|--recursive|-r)(?:=|$)/;
-const VALUE_FLAGS = /^(?:--otp|--access|--registry|--tag|--provenance-file|--userconfig|--loglevel|--auth-type)$/;
+const VALUE_FLAGS = /^(?:--otp|--access|--registry|--tag|--provenance-file|--userconfig|--globalconfig|--cache|--loglevel|--auth-type)$/;
 function publishTargetsOtherPackage(text) {
   const re = /\b(?:npm|yarn|pnpm)\b([^;&|]*?)\bpublish\b([^;&|]*)/g;
   for (let m = re.exec(text); m; m = re.exec(text)) {
@@ -643,6 +643,8 @@ export function publishChannel(command, configChannel = null) {
   const text = String(command ?? '');
   if (/[$`]/.test(text)) return { ok: false, detail: 'shell expansion' };
   if (/(?:^|[\s;&|])npm_config_tag=/i.test(text)) return { ok: false, detail: 'npm_config_tag set in the command' };
+  // A command-level config file or inline npm config override can carry its own tag (V5 review): unsettled without a literal tag.
+  const cfgOverride = /(?:^|[\s;&|(])(?:--userconfig|--globalconfig)(?:=|\s|$)|(?:^|[\s;&|(])npm_config_\w*=/i.test(text);
   const tags = [];
   const re = /(?:^|\s)--tag(?:=|\s+|$)(\S*)/g;
   for (let m = re.exec(text); m; m = re.exec(text)) {
@@ -652,6 +654,7 @@ export function publishChannel(command, configChannel = null) {
   }
   if (new Set(tags).size > 1) return { ok: false, detail: `conflicting --tag values ${tags.join(', ')}` };
   if (tags.length) return { ok: true, channel: tags[0], source: 'command' };
+  if (cfgOverride) return { ok: false, detail: 'command overrides the npm config (userconfig/globalconfig/npm_config_*); pass a literal --tag' };
   // Without a literal tag the configured default is the project root's; a publish aimed at another package or folder
   // (positional dir/tarball, workspace, prefix, cwd change) carries its own publishConfig/.npmrc, so it cannot be settled.
   const other = publishTargetsOtherPackage(text);
