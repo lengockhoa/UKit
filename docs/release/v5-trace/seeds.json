@@ -215024,6 +215024,90 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
    "wave": "w6b"
+  },
+  {
+   "row": "V5-08",
+   "from": 44,
+   "to": 44,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63RestoreIdentity.test.js#restore keeps the original master verbatim"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6c"
+  },
+  {
+   "row": "V5-08",
+   "from": 242,
+   "to": 242,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63RestoreIdentity.test.js#a long master keeps current work pending"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6c"
+  },
+  {
+   "row": "V5-08",
+   "from": 27,
+   "to": 27,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PlanReconcile.test.js#intent without a receipt"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6c"
+  },
+  {
+   "row": "V5-08",
+   "from": 489,
+   "to": 489,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PlanReconcile.test.js#same intent is not repeated"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6c"
+  },
+  {
+   "row": "V5-08",
+   "from": 147,
+   "to": 147,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PlanReconcile.test.js#final gates are missing again"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6c"
+  },
+  {
+   "row": "V5-08",
+   "from": 225,
+   "to": 225,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PlanReconcile.test.js#candidate proof recorded before"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6c"
+  },
+  {
+   "row": "V5-08",
+   "from": 497,
+   "to": 497,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w63PlanReconcile.test.js#blocker names its cause"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w6c"
   }
  ]
 }
