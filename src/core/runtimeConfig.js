@@ -231,6 +231,22 @@ function validateRouteFallback(errors, orchestration) {
   }
 }
 
+// Worker lane bindings (V5-05): a lite/code/smart entry that is not an object, or a lane model that is not a non-empty
+// string, would silently drop that lane from model classification and dispatch, so it is rejected before any dispatch.
+// The same model on several tiers stays valid (a project with one available model pins every lane to it).
+function validateModelTiers(errors, modelTiers) {
+  if (modelTiers === undefined) return;
+  if (!isPlainObject(modelTiers)) { errors.push('orchestration.modelTiers must be an object.'); return; }
+  for (const tier of ['lite', 'code', 'smart']) {
+    const entry = modelTiers[tier];
+    if (entry === undefined) continue;
+    if (!isPlainObject(entry)) { errors.push(`orchestration.modelTiers.${tier} must be an object with claudeModel, genericModel and ompRole.`); continue; }
+    for (const key of ['claudeModel', 'genericModel', 'ompRole']) {
+      if (entry[key] !== undefined && (typeof entry[key] !== 'string' || entry[key].trim() === '')) errors.push(`orchestration.modelTiers.${tier}.${key} must be a non-empty string.`);
+    }
+  }
+}
+
 function pushNonEmptyStringError(errors, value, label) {
   if (typeof value !== 'string' || value.trim() === '') {
     errors.push(`${label} must be a non-empty string.`);
@@ -1168,6 +1184,7 @@ export function validateRuntimeConfig(config) {
       pushPositiveNumberError(errors, config.orchestration.routeCooldownMs, 'orchestration.routeCooldownMs');
     }
     validateRouteFallback(errors, config.orchestration);
+    validateModelTiers(errors, config.orchestration.modelTiers);
     const director = config.orchestration.director;
     if (director !== undefined) {
       if (!isPlainObject(director)) {
