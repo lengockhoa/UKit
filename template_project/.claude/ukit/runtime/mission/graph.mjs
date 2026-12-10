@@ -34,7 +34,7 @@ import { classifyKind, classifyPrompt, isRestrictionReq } from './classify.mjs';
 import {
   appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readSnapshot, writeSnapshot,
 } from './store.mjs';
-import { bindFiles, candidateOf } from './evidence.mjs';
+import { bindFiles, candidateOf, envOf } from './evidence.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -277,6 +277,7 @@ export function createGraph(snap) {
         if (origin.worktree) rec.worktree = origin.worktree;
         const cand = evidence.candidate || (root ? candidateOf(root) : null);
         if (cand) rec.candidate = cand;
+        rec.env = evidence.env && typeof evidence.env === 'object' ? evidence.env : envOf();
         if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
         emit('ac.update', { id: acId, evidence: rec });
         const t = s.tasks[ac.taskId];
