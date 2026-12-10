@@ -374,7 +374,8 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
       query, eligibleCtx, policy, scope, limit, now, extraDocs: anchored.slice(records.length),
       statsOf: bm25?.statsOf,
     });
-    await bm25?.flush(new Set(anchored.map((doc) => doc.id)));
+    // V5-17: a forgotten (archived) record is not live — its terms leave the derived index too.
+    await bm25?.flush(new Set(anchored.filter((doc) => doc.status !== 'archived').map((doc) => doc.id)));
     // Optional vector / rerank lanes (3.5.5, off by default, CLI path only; an
     // empty BM25 result stays empty so abstention is untouched).
     const laned = await applyRecallLanes({
