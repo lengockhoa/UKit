@@ -678,6 +678,23 @@ function statFingerprintTuple(stat) {
   };
 }
 
+// V5-06 #207: the resolved playbook (and the body printed with the route) depends on which
+// project/user playbook files exist, so a cached route must not outlive an added, edited or removed
+// playbook. Bounded: one readdir + one stat per markdown file of the two editable tiers (builtin
+// playbooks ship with the package and change only with an install, which refreshes the index).
+async function playbookTierFingerprint(rootDir, { maxEntries = 64 } = {}) {
+  const tiers = [path.join(path.resolve(rootDir), '.ukit', 'playbooks'), path.join(os.homedir(), '.ukit', 'playbooks')];
+  const out = [];
+  for (const dir of tiers) {
+    let names;
+    try { names = (await fs.readdir(dir)).filter((n) => /\.md$/i.test(n)).sort().slice(0, maxEntries); } catch { out.push(null); continue; }
+    const files = [];
+    for (const name of names) files.push([name, statFingerprintTuple(await statOrNothing(path.join(dir, name)))]);
+    out.push(files);
+  }
+  return out;
+}
+
 function isIndexDeadlineError(error) {
   return error?.name === 'IndexDiscoveryTimeoutError';
 }
@@ -790,6 +807,10 @@ async function buildRouteHotFingerprint({ rootDir, input, budget }) {
       statOrNothing(path.join(absoluteRoot, '.ukit', 'storage', 'cache', 'output-history.json')),
     );
     payload.memory = { entries: memoryEntries, outputHistory: statFingerprintTuple(outputHistoryStat) };
+  }
+
+  if (!payload.ioBudgetExhausted && !budget.expired()) {
+    payload.playbooks = await countRouteIo(budget, playbookTierFingerprint(absoluteRoot));
   }
 
   if (budget.expired()) {
@@ -1086,6 +1107,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
   }
   const requestKey = buildRouteRequestKey({
     commandNamespace: normalizedInput.commandNamespace,
+    playbookTiers: await playbookTierFingerprint(absoluteRoot),
     indexGeneratedAtMs,
     projectFingerprint: projectVerification?.fingerprint ?? null,
     activeSkills: preparedRoute.activeSkills,
@@ -1555,6 +1577,7 @@ async function main() {
     : null;
   const requestKey = buildRouteRequestKey({
     commandNamespace,
+    playbookTiers: await playbookTierFingerprint(rootDir),
     indexGeneratedAtMs,
     projectFingerprint: projectVerification?.fingerprint ?? null,
     activeSkills: preparedRoute.activeSkills,
@@ -6258,9 +6281,11 @@ function buildRouteRequestKey({
   previousContextSnapshot = null,
   recentOutputSnapshot = null,
   autonomyLevel = 'balanced',
+  playbookTiers = null,
 } = {}) {
   return buildCompactMachineKey('route-v3', {
     commandNamespace,
+    playbookTiers,
     // G22: the execution policy depends on the owner's autonomy level — never replay a route cached under another level.
     autonomyLevel: String(autonomyLevel || 'balanced').trim(),
     indexGeneratedAtMs,
