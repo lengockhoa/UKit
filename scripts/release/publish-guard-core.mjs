@@ -295,9 +295,17 @@ export async function main() {
 
   // All prerequisites hold. Decision record lives under .ukit/storage/ (fingerprint-excluded, no circularity).
   const dryRun = args.dryRun === true || /^(?:1|true)$/i.test(String(process.env.npm_config_dry_run ?? ''));
+  // The decision authorizes ONE effect: this package, this version, this dist-tag channel, these bytes. Git HEAD and
+  // the tags pointing at it are recorded as source provenance (null when not a git checkout — never invented).
+  const git = (gitArgs) => { try { return execFileSync('git', ['-C', rootDir, ...gitArgs], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+  const gitHead = git(['rev-parse', 'HEAD']);
   const decision = {
     schema: 'ukit-release-publish-decision/1',
+    package: pkg.name ?? null,
     version, candidate, dryRun,
+    channel: String(process.env.npm_config_tag || 'latest'),
+    effect: dryRun ? 'npm publish --dry-run' : 'npm publish',
+    source: { gitHead, tags: gitHead ? (git(['tag', '--points-at', 'HEAD']) ?? '').split('\n').filter(Boolean) : [] },
     verified: {
       result: run.result, exitCode: run.exitCode, candidate: run.candidate, finishedAt: run.finishedAt,
       phases: run.phases.length, resultSha256: sha256File(verifyResult),
