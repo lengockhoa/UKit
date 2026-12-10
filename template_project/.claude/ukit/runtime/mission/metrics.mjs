@@ -13,8 +13,11 @@
 //                       mission's own goal.close with reason 'closure-verified' (null/false when the journal has none).
 //        latency      = gaps between a terminal event (dispatch.end / job.end) and the next dispatch START after it: {samples, medianMs, maxMs, totalMs, gaps[]}.
 //                       A gap is only measured when no dispatch of the mission is still running (otherwise nothing was idle).
+//                       A background job (goal.job .. goal.job.end) counts as running work too.
 //        duplicates   = dispatches repeating an earlier task+revision (same taskId@taskRevision) and AC evidence repeating
-//                       an earlier AC+kind at the same task revision with a different ref.
+//                       an earlier AC+kind at the same task revision with a different ref. A dispatch the scheduler refused
+//                       (over-cap, heavy-cap, file-conflict, owner-stop, route-blocked) never ran: it is neither a duplicate
+//                       nor makes its retry one, and it neither ends nor splits an idle span.
 import path from 'node:path';
 import { listPrompts } from './journal.mjs';
 import { missionDir, readEvents, readJsonFile, writeJsonAtomicFile } from './store.mjs';
@@ -72,6 +75,7 @@ export function repeatedInjection({ projectRoot, missionId } = {}) {
   } catch { return { repeated: false, count: 0, bytes: 0 }; }
 }
 
+const REFUSED = new Set(['over-cap', 'heavy-cap', 'file-conflict', 'owner-stop', 'route-blocked']);
 const median = (xs) => { if (!xs.length) return null; const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2); };
 
 export function continuationEfficiency({ projectRoot, missionId } = {}) {
@@ -86,6 +90,7 @@ export function continuationEfficiency({ projectRoot, missionId } = {}) {
 
     const rev = new Map(); const acTask = new Map(); const dispSeen = new Map(); const evSeen = new Map();
     const running = new Set(); const dupItems = [];
+    const refused = new Set(events.filter((e) => e.kind === 'dispatch.end' && REFUSED.has(e.data?.reason)).map((e) => `${e.sessionKey}:${e.data.toolUseId}`));
     let idleSince = null;
     const revOf = (t) => rev.get(t) || 1;
     for (const e of events) {
@@ -96,22 +101,27 @@ export function continuationEfficiency({ projectRoot, missionId } = {}) {
         const key = `${d.id}|${d.evidence.kind}@${acTask.get(d.id)}r${revOf(acTask.get(d.id))}`;
         const n = (evSeen.get(key) || 0) + 1; evSeen.set(key, n);
         if (n > 1) { out.duplicates.verifications += 1; dupItems.push({ type: 'verification', key, seq: e.seq }); }
-      } else if (e.kind === 'dispatch') {
+      } else if (e.kind === 'dispatch' || e.kind === 'dispatch.end') {
         const sid = `${e.sessionKey}:${d.toolUseId}`;
+        if (refused.has(sid)) continue; // never ran: neither work nor an end of work
+        if (e.kind === 'dispatch.end') { running.delete(sid); if (!running.size) idleSince = e.ts; continue; }
         if (idleSince != null && !running.size) {
           const ms = Math.max(0, e.ts - idleSince);
           out.latency.gaps.push(ms);
         }
         idleSince = null;
         running.add(sid);
-        if (d.taskId && Number.isInteger(d.taskRevision)) {
+        if (d.taskId && Number.isInteger(d.taskRevision) && !refused.has(sid)) {
           const key = `${d.taskId}@r${d.taskRevision}`;
           const n = (dispSeen.get(key) || 0) + 1; dispSeen.set(key, n);
           if (n > 1) { out.duplicates.dispatches += 1; dupItems.push({ type: 'dispatch', key, seq: e.seq }); }
         }
-      } else if (e.kind === 'dispatch.end') {
-        running.delete(`${e.sessionKey}:${d.toolUseId}`);
+      } else if (e.kind === 'goal.job.end') {
+        running.delete(`${e.sessionKey}:job:${d.taskId}`);
         if (!running.size) idleSince = e.ts;
+      } else if (e.kind === 'goal.job' && d.taskId) {
+        running.add(`${e.sessionKey}:job:${d.taskId}`);
+        idleSince = null;
       }
     }
     const gaps = out.latency.gaps;
