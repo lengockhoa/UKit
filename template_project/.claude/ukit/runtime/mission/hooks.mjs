@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { listPrompts, readPromptText, recordPrompt } from './journal.mjs';
+import { getPrompt, listPrompts, readPromptText, recordPrompt } from './journal.mjs';
 import { loadGraph, mutateGraph, taskRevision } from './graph.mjs';
 import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
@@ -402,6 +402,25 @@ export function taskExcerpts(graph, task) {
   return `[mission] ${task.id} r${taskRevision(task)} applicable requirement excerpts (exact source text):\n${lines.join('\n')}\nMore context: \`ukit mission detail <R-n|P-n>\`; the full original stays in the mission journal.`;
 }
 
+// V5-20 (123): the English working representation of the task's requirements. When the owner prompt a requirement came from
+// has a stored normalization, the English lines paired with the source block that covers the requirement span are carried
+// next to the exact original excerpt. Nothing is added for an English prompt (no representation exists) or an unpaired block.
+export function englishExcerpts(projectRoot, missionId, graph, task) {
+  try {
+    const reqs = (task?.reqIds || []).map((id) => graph.state.reqs[id]).filter((r) => r && r.status !== 'superseded' && r.status !== 'cancelled' && r.span && r.span.promptId === r.promptId).slice(0, 6);
+    const lines = [];
+    for (const r of reqs) {
+      const p = getPrompt(projectRoot, missionId, r.promptId);
+      const rec = p && p.lang === 'vi' ? getNormalized(projectRoot, missionId, p.textSha256) : null;
+      const m = rec?.mapping?.find((x) => x.en && x.srcSpan && x.srcSpan.start <= r.span.start && r.span.end <= x.srcSpan.end);
+      if (!m) continue;
+      const en = String(rec.english).replace(/\r\n?/g, '\n').split('\n').slice(m.en[0] - 1, m.en[1]).join(' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+      if (en) lines.push(`- ${r.id} (${r.promptId} English): ${en}`);
+    }
+    return lines.length ? `[language] ${task.id} English working representation of the same requirement(s):\n${lines.join('\n')}` : '';
+  } catch { return ''; }
+}
+
 export function englishBriefAdvisory(projectRoot, missionId) {
   const vi = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi').slice(-3);
   const cached = vi.filter((p) => getNormalized(projectRoot, missionId, p.textSha256));
@@ -465,6 +484,8 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
         // V5-01 (145): a worker bound to an explicit task gets the exact applicable excerpts plus the resolver for more.
         const ex = named ? taskExcerpts(gr, named) : '';
         if (ex) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${ex}` : ex };
+        const enx = named ? englishExcerpts(projectRoot, missionId, gr, named) : '';
+        if (enx) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${enx}` : enx };
       } catch { /* dispatch is recorded without a task binding */ }
       let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures));
       // V5-05 runtime fallback: worker route only (the Director is never rerouted); provenance goes on the dispatch event.
