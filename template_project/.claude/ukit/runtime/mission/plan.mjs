@@ -140,7 +140,7 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   const r = await emit(projectRoot, missionId, 'job.start', { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt });
   return { ...r, attempt };
 }
-export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', reported = '', scope = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', reported = '', scope = '', candidate = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !JOB_OUTCOMES.has(outcome) || (reported && !JOB_OUTCOMES.has(reported))) return { ok: false, reason: 'invalid' };
   const jid = clean(jobId, 80);
@@ -153,6 +153,16 @@ export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '',
     const conflict = { recorded, received: outcome, ref: clean(ref, 200) };
     await appendEvent(projectRoot, missionId, { kind: 'job.conflict', dedupeKey: `job.conflict:${jid}:${outcome}:${conflict.ref}`, data: { jobId: jid, ...conflict } });
     return { ok: true, duplicate: true, conflict };
+  }
+  // V5-02 #145: a result names the candidate it ran on; one for another candidate than the job was started for is recorded
+  // as a failure with both ids (never as success), so it cannot establish anything about the job's candidate.
+  const ranOn = clean(candidate, 80);
+  if (ranOn) {
+    const job = readPlan(projectRoot, missionId)?.jobs.find((x) => x.jobId === jid);
+    if (job && job.candidate && ranOn !== job.candidate && outcome === 'success') {
+      const r = await emit(projectRoot, missionId, 'job.end', { jobId: jid, outcome: 'failure', ref: clean(ref, 200), candidateMismatch: { requested: job.candidate, executed: ranOn } });
+      return { ...r, outcome: 'failure', candidateMismatch: { requested: job.candidate, executed: ranOn } };
+    }
   }
   // V5-08 #103: a success is validated against the requested scope. When the job recorded a requested scope and the result
   // reports a different executed scope, it is recorded as a failure with both scopes (recovery applies), never as success.
@@ -335,7 +345,7 @@ function applyPlanEvents(st, events) {
         st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }].slice(-60);
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
-      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; if (d.scopeUnverified) j.executedScope = 'unknown'; } break; }
+      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; if (d.scopeUnverified) j.executedScope = 'unknown'; if (d.candidateMismatch) j.candidateMismatch = d.candidateMismatch; } break; }
       case 'job.conflict': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j) j.conflicts = [...(j.conflicts || []), { recorded: d.recorded, received: d.received, ref: d.ref || '', ts: e.ts }].slice(-5); break; }
       case 'release.record': {
         const i = st.releases.findIndex((r) => r.version === d.version && r.tag === d.tag);
