@@ -2,13 +2,7 @@
 
 All notable changes to UKit are documented here.
 
-## 5.2.30 - 2026-12-10
-
-### Release tooling
-- UVE gate supersede rule `fixed-and-cleared-v1`. A confirmed shadow miss is never deleted from the ledger. It stops closing the gate only when all three hold: a reviewed `uve-evidence/supersede-*.json` declaration (platform, evidence id, mutation, missed tests, fix commit, cause), git proof that the miss predates the fix, and a clean rerun of the identical mutation on the same platform at a commit that contains the fix. Anything it cannot prove keeps the miss counted. `gate.json` records each retired miss with its proof.
-- The shadow harness records a `mutationDigest` (sha256 of what each mutation changes) on every result, so a redefined mutation can never clear an old miss.
-
-## 5.2.29 - 2026-12-10
+## 5.2.31 - 2026-12-10
 
 ### Goal 22 — finish the user's prompt instead of handing work back
 - Balanced/free-run/vibecode autonomy no longer turns a risky task whose only verification is a broad run into `next: ask-user-confirmation`; Claude runs it itself (once, batched) and reports. Conservative autonomy keeps confirm-first, on every engine: the `route-task.mjs` CLI used by Codex/omp now reads `autonomy.level` from the project config, and its cached route and verification plan are keyed by that level. The managed instruction now says a broad run you need is yours to run; ask only for missing access or a choice with a material consequence.
@@ -17,6 +11,14 @@ All notable changes to UKit are documented here.
 - Mission restore: the dedupe pointer that a same-id resume or a compact without a new checkpoint receives still names a standing owner STOP and the durable plan's next step, so a fresh context window does not lose them.
 - Short prompts (the laptop flow: one task per prompt, follow-ups as new prompts): a short Vietnamese prompt (≤500 chars, ≤3 lines) is read directly instead of asking for a `ukit mission normalize` round-trip, and is told to complete its task this turn. The Vietnamese final-report line adds: a detail the prompt leaves out but the code, docs or conventions imply is filled with a sensible default stated in one line, not handed back. Long multi-part masters keep the one-shot normalization.
 - No hook was added: the installed chain keeps the same 23 registrations as 5.2.28 and the retired Stop coordinator is not recreated. Evidence: `docs/release/goal22/results.md`.
+
+## 5.2.30 - 2026-12-10
+
+### Release tooling
+- UVE gate supersede rule `fixed-and-cleared-v1`. A confirmed shadow miss is never deleted from the ledger. It stops closing the gate only when all three hold: a reviewed `uve-evidence/supersede-*.json` declaration (platform, evidence id, mutation, missed tests, fix commit, cause), git proof that the miss predates the fix, and a clean rerun of the identical mutation on the same platform at a commit that contains the fix. Anything it cannot prove keeps the miss counted. `gate.json` records each retired miss with its proof.
+- The shadow harness records a `mutationDigest` (sha256 of what each mutation changes) on every result, so a redefined mutation can never clear an old miss.
+
+## 5.2.29 - 2026-12-10
 
 ### Fixes
 - Windows: a lock directory that another process is still deleting makes `mkdir` fail with EPERM/EACCES instead of EEXIST. `withAsyncLock` now treats that as lock contention and waits, so concurrent state updates are no longer lost on win32 (found by the UVE shadow run). Other platforms still throw on EPERM.

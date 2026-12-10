@@ -1,7 +1,7 @@
 # UKit V5 • Goal 22 — Results (audit evidence)
 
 Audit-only record for `workbook.md` (G22-001..250) and `hook-workbook.md` (H001–H048). Never loaded into the runtime prompt.
-Candidate: 5.2.29 (branch `v5/gate-interleave`). Baselines: npm `latest` 5.2.28, `next` 4.0.0, historical 3.9.2.
+Candidate: 5.2.31 (branch `v5/goal22-5231`, Goal 22 commits rebased onto shipped 5.2.30; 5.2.29/5.2.30 shipped in parallel with UVE fixes). Baselines: npm `latest` 5.2.28, `next` 4.0.0, historical 3.9.2.
 Evidence files live in `docs/release/goal22/evidence/` (`*.txt` outputs, probe scripts alongside).
 
 ## 1. Root cause of "V5 hands work back"
