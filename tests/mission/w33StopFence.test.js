@@ -141,12 +141,14 @@ describe('reconnect and replay', () => {
     const n = readEvents(c.projectRoot, c.missionId).length;
     await notify(c, 'w1', 'completed'); // old notification replayed
     await notify(c, 'w1', 'failed');
-    expect(await endJob({ ...A(c), jobId: 'suite', outcome: 'failure' })).toEqual({ ok: true, duplicate: true, conflict: { recorded: 'success', received: 'failure' } });
+    expect(await endJob({ ...A(c), jobId: 'suite', outcome: 'failure' })).toMatchObject({ ok: true, duplicate: true, conflict: { recorded: 'success', received: 'failure' } });
     expect(kinds(c, 'dispatch.end')).toHaveLength(1);
     expect(kinds(c, 'job.end')).toHaveLength(2);
     expect(readPlan(c.projectRoot, c.missionId).jobs.map((j) => j.status)).toEqual(['success', 'success']);
-    // only the two replayed notification prompts were journaled; no plan or goal state event was appended
-    expect(readEvents(c.projectRoot, c.missionId).slice(n).every((e) => !/^(job|dispatch|goal)\b/.test(e.kind))).toBe(true);
+    // only the replayed notification prompts plus the conflict provenance were journaled; no state-changing plan or goal event was appended
+    const after = readEvents(c.projectRoot, c.missionId).slice(n);
+    expect(after.every((e) => e.kind === 'job.conflict' || !/^(job|dispatch|goal)\b/.test(e.kind))).toBe(true);
+    expect(after.filter((e) => e.kind === 'job.conflict').map((e) => e.data.jobId)).toEqual(['dispatch-w1', 'suite']);
   });
 
   // V5-09 #246
