@@ -65,6 +65,31 @@ async function readJson(file) {
   }
 }
 
+const TRANSIENT_RENAME = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+// Write via a private temp file then rename over `dest`. Transient win32 rename refusals are retried; if they
+// persist, a target that already holds the identical content (placed by a concurrent writer) counts as success.
+async function placeAtomically(dest, writeTmp, alreadyIdentical) {
+  const tmp = `${dest}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.ukit-tmp`;
+  try {
+    await writeTmp(tmp);
+    for (let attempt = 0; ; attempt++) {
+      try { await fs.rename(tmp, dest); return; } catch (error) {
+        if (!TRANSIENT_RENAME.has(error?.code)) throw error;
+        if (attempt >= 8) {
+          let same = false;
+          try { same = await alreadyIdentical(); } catch { /* absent or unreadable */ }
+          if (same) return;
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 15 * (attempt + 1)));
+      }
+    }
+  } finally {
+    await fs.rm(tmp, { force: true }).catch(() => {});
+  }
+}
+
 /**
  * Copy the host's prebuilt binary + generated manifest into `<projectRoot>/.claude/ukit/native/`.
  * Never throws. Result: `{status: 'installed'|'unchanged'|'skipped', reason?, key, files: string[]}`.
@@ -116,17 +141,14 @@ export async function installNativePrebuild({ packageRoot, projectRoot, platform
     if (dryRun) return { status: 'installed', key, files };
 
     await fs.mkdir(destDir, { recursive: true });
-    // Unique temp name: concurrent installs into one project must not share (and delete) one temp file.
-    const tmp = `${dest}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.ukit-tmp`;
-    try {
-      await fs.copyFile(source, tmp);
-      await fs.chmod(tmp, 0o755);
-      await fs.rename(tmp, dest);
-    } catch (error) {
-      await fs.rm(tmp, { force: true });
-      throw error;
-    }
-    await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    // Unique temp names: concurrent installs into one project must not share (and delete) one temp file.
+    // win32 may refuse a rename over a target another installer is replacing (EPERM/EBUSY/EACCES): retry,
+    // and accept the target when a concurrent writer already placed identical verified bytes.
+    await placeAtomically(dest, (tmp) => fs.copyFile(source, tmp).then(() => fs.chmod(tmp, 0o755)),
+      async () => (await sha256File(dest)) === actual);
+    const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
+    await placeAtomically(manifestPath, (tmp) => fs.writeFile(tmp, manifestText),
+      async () => (await fs.readFile(manifestPath, 'utf8')) === manifestText);
     return { status: 'installed', key, files };
   } catch (error) {
     return skip('error', null, String(error?.message ?? error).slice(0, 200));
