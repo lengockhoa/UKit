@@ -2,7 +2,8 @@
 //   Reconciles the WHOLE graph (every live requirement extracted from user prompts) against verified ACs.
 //   report = {verdict:'closable'|'not-closable', status:'ok'|'refused'|'open'|'unverified'|'no-mission', missionId, requirements:{total,satisfied},
 //             unverified:[{id,reason:'no-task'|'unverified-ac'}], refused:[{id,promptId,reason}], warnings:[{id,code}],
-//             openJobs:[...], ownerStop:{promptId}|null, goalStopped:{goalId,ts}|null, blockers:[...], items:[string]}
+//             openJobs:[...], ownerStop:{promptId}|null, goalStopped:{goalId,ts}|null, blockers:[...], items:[string],
+//             audit:[{id,promptId,outcome:'satisfied'|'stale'|'unverified'|'refused',results:[{acId,kind,ref,taskRevision}]}]}
 //   A requirement counts as satisfied only if it has verified AC evidence AND its source prompt is readable in full
 //   (readPromptText complete) AND its text carries no redacted region ([REDACTED:..]). Requirements carry a source span
 //   {promptId,start,end} when the extractor located the sentence: refusal then = overlap with a [REDACTED:..] marker in the stored
@@ -97,6 +98,16 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       } else if ((s.rec.redactions || []).length) rep.warnings.push({ id: r.id, code: 'span-unknown' });
       rep.requirements.satisfied += 1;
     }
+    // V5-01 (407): final audit links every live requirement (early or late prompt) to its current outcome and the exact
+    // verified results that establish it; stale or missing proof is listed as such, never as a result.
+    const outcomeOf = (id) => (rep.stale.some((x) => x.id === id) ? 'stale' : rep.unverified.some((x) => x.id === id) ? 'unverified' : rep.refused.some((x) => x.id === id) ? 'refused' : 'satisfied');
+    rep.audit = reqs.map((r) => {
+      const outcome = outcomeOf(r.id);
+      const results = outcome !== 'satisfied' ? [] : Object.values(g.state.acs).filter((a) => a.reqId === r.id && a.status === 'verified')
+        .flatMap((a) => (a.evidence || []).filter((e) => e.taskRevision === undefined || e.taskRevision >= taskRevision(g.state.tasks[a.taskId]))
+          .map((e) => ({ acId: a.id, kind: e.kind, ref: String(e.ref).slice(0, 120), taskRevision: e.taskRevision ?? null })));
+      return { id: r.id, promptId: r.promptId, outcome, results };
+    });
     const gs = goalStatus(projectRoot, mid, sessionKey);
     rep.openJobs = (gs?.openJobs || []).map((j) => ({ id: j.toolUseId || j.taskId || j.jobId, kind: j.kind || 'dispatch', description: j.description || '' }));
     rep.ownerStop = standingOwnerStop(listPrompts(projectRoot, mid));
