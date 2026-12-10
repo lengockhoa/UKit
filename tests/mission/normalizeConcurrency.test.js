@@ -79,6 +79,17 @@ describe('lost acknowledgment', () => {
     expect(late.status).toBe('accepted'); expect(late.produced).toBe(true); expect(s.n).toBe(1);
   });
 
+  it('285: 5 processes racing to take over one stale reservation still elect a single producer', async () => {
+    const c = await setup();
+    fs.mkdirSync(path.dirname(`${nDir(c)}.json`), { recursive: true });
+    fs.writeFileSync(`${nDir(c)}.intent.json`, JSON.stringify({ owner: 'crashed', ts: Date.now() - 60000 }));
+    const res = await Promise.all(Array.from({ length: 5 }, () => run([c.projectRoot, c.missionId, SHA, '5000'])));
+    expect(res.every((r) => r.status === 'accepted')).toBe(true);
+    expect(res.filter((r) => r.produced)).toHaveLength(1);
+    expect(fs.readdirSync(path.join(missionDir(c.projectRoot, c.missionId), 'invocations'))).toHaveLength(1);
+    expect(fs.readdirSync(path.dirname(`${nDir(c)}.json`)).filter((f) => /stale|\.tmp$|intent/.test(f))).toEqual([]);
+  }, 30000);
+
   it('285: a failed producer releases the reservation so a later request can retry', async () => {
     const c = await setup(); const s = counter();
     await expect(requestNormalized({ ...c, sha: SHA, produce: async () => { throw new Error('provider down'); } })).rejects.toThrow('provider down');

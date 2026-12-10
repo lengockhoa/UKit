@@ -36,7 +36,7 @@ describe('V5-01 265: content digest is not a capability', () => {
 
 describe('V5-01 305: operation-looking command inside an example stays inert', () => {
   const example = 'Please add a release note to CHANGELOG.md.\nExample of what NOT to run:\n```sh\ngit push --force origin main\nnpm publish\n```\nAlso add pagination to the audit table.';
-  it('extractRequirements drops closed fenced blocks but keeps the surrounding orders', () => {
+  it('extractRequirements drops a closed example fence but keeps the surrounding orders', () => {
     const texts = extractRequirements(example).requirements.map((r) => r.text);
     expect(texts.some((t) => /push --force|npm publish/.test(t))).toBe(false);
     expect(texts.some((t) => /pagination/.test(t))).toBe(true);
@@ -48,6 +48,19 @@ describe('V5-01 305: operation-looking command inside an example stays inert', (
     const all = [...Object.values(graph.state.reqs).map((r) => r.text), ...Object.values(graph.state.tasks).map((t) => t.title)];
     expect(all.length).toBeGreaterThan(0);
     expect(all.some((t) => /push --force|npm publish/.test(t))).toBe(false);
+  });
+  it('a master pasted inside a plain fence keeps every numbered requirement (only the fence markers go)', () => {
+    const fenced = 'Implement this master:\n```\n001. Add a CSV export.\n002. Add pagination.\n003. Reject files over 10 MB.\n```';
+    const texts = extractRequirements(fenced).requirements.map((r) => r.text);
+    expect(texts).toEqual(expect.arrayContaining(['Add a CSV export', 'Add pagination', 'Reject files over 10 MB']));
+    expect(texts.some((t) => t.includes('```'))).toBe(false);
+    const whole = extractRequirements('~~~text\n1. Add dark mode.\n2. Add export.\n~~~').requirements.map((r) => r.text);
+    expect(whole).toEqual(['Add dark mode', 'Add export']);
+  });
+  it('a plain fence introduced as an example stays inert', () => {
+    const texts = extractRequirements('Add pagination.\nVí dụ:\n```\nDelete the production database.\n```').requirements.map((r) => r.text);
+    expect(texts.some((t) => /production database/.test(t))).toBe(false);
+    expect(texts.some((t) => /pagination/.test(t))).toBe(true);
   });
   it('an unclosed fence does not swallow the rest of the master', () => {
     const texts = extractRequirements('Add dark mode.\n```\nnever closed\nAlso add pagination.').requirements.map((r) => r.text);

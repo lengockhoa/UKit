@@ -152,8 +152,11 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
           const aw = readPromptText(projectRoot, r.missionId, ar.prompt);
           const { value } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => {
             const ap = aw.complete ? { ...ar.prompt, text: aw.text } : ar.prompt;
-            const out = gr.applyPrompt(ap, { classification: { relation: { type: 'independent', targets: [], score: 0, method: 'material' }, extracted: extractRequirements(ap.text) } });
-            const base = Object.values(gr.state.reqs).filter((q) => q.promptId === mat.promptId && /appendix|attach|phụ lục|đính kèm/i.test(q.text) && q.text.includes(mat.ref));
+            // V5-01 304: rejoin the requirement that referenced the appendix (extends -> same workstream, RELATES_TO edge).
+            const ofPrompt = Object.values(gr.state.reqs).filter((q) => q.promptId === mat.promptId);
+            const base = ofPrompt.filter((q) => q.text.includes(mat.ref));
+            const targets = (base.length ? base : ofPrompt.slice(0, 1)).map((q) => q.id);
+            const out = gr.applyPrompt(ap, { classification: { relation: { type: targets.length ? 'extends' : 'independent', targets, score: 1, method: 'material' }, extracted: extractRequirements(ap.text) } });
             const reqIds = [...new Set([...(out?.reqIds || []), ...base.map((q) => q.id)])];
             const taskIds = [...new Set([...(out?.taskIds || []), ...base.flatMap((q) => gr.tasksForReq(q.id).map((t) => t.id))])];
             return { reqIds, taskIds };

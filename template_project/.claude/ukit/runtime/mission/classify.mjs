@@ -142,20 +142,34 @@ export function classifyKind(text) {
 }
 
 const FILE_WRAPPER_LINE = /^\s*<\/?file(?:\s+name=[^>]*)?>\s*$/i;
-function splitSegments(text) {
-  const out = [];
-  // V5-01 (305): a CLOSED fenced block is an example/payload, never an order (a sample command stays inert).
-  const lines = String(text ?? '').split(/\r?\n/);
-  const inert = new Set();
+// V5-01 (305): a closed fenced block is inert only when it is an EXAMPLE — a code/shell language tag (```sh, ```js ...)
+// or an example cue on the nearest non-empty line before it ("Example:", "e.g.", "do not run", "ví dụ", "mẫu").
+// A plain/text fence is a pasted payload (often the master itself): its lines stay requirements, only the markers go.
+const PROSE_FENCE_TAGS = new Set(['', 'text', 'txt', 'plain', 'plaintext', 'md', 'markdown']);
+const EXAMPLE_CUE = /(?:\bexamples?\b|\be\.g\.|\bfor instance\b|\bsample\b|\bdo not run\b|\bdon'?t run\b|\bnot to run\b|ví dụ|mẫu|đừng chạy|không chạy)/iu;
+/** Line indexes that are not requirement content: fence markers, and the whole body of closed example fences. */
+export function fenceSkipLines(lines) {
+  const skip = new Set();
   for (let i = 0; i < lines.length; i += 1) {
-    const open = /^\s*(```+|~~~+)/.exec(lines[i]);
+    const open = /^\s*(```+|~~~+)\s*([^\s`~]*)/.exec(lines[i]);
     if (!open) continue;
-    const closeRe = new RegExp(`^\\s*${open[1][0]}{${open[1].length},}\\s*$`);
+    const closeRe = new RegExp(`^\\s*${open[1][0] === '`' ? '`' : '~'}{${open[1].length},}\\s*$`);
     const close = lines.findIndex((l, j) => j > i && closeRe.test(l));
-    if (close < 0) continue; // unclosed fence: do not swallow the rest of the master
-    for (let j = i; j <= close; j += 1) inert.add(j);
+    if (close < 0) { skip.add(i); continue; } // unclosed fence: drop the marker, never swallow the rest of the master
+    let k = i - 1;
+    while (k >= 0 && !lines[k].trim()) k -= 1;
+    const tag = open[2].toLowerCase();
+    const example = !PROSE_FENCE_TAGS.has(tag) || (k >= 0 && EXAMPLE_CUE.test(lines[k]));
+    if (example) for (let j = i; j <= close; j += 1) skip.add(j);
+    else { skip.add(i); skip.add(close); }
     i = close;
   }
+  return skip;
+}
+function splitSegments(text) {
+  const out = [];
+  const lines = String(text ?? '').split(/\r?\n/);
+  const inert = fenceSkipLines(lines);
   for (const [li, line] of lines.entries()) {
     if (inert.has(li)) continue;
     if (FILE_WRAPPER_LINE.test(line)) continue; // omp @file attachment wrapper, not a requirement

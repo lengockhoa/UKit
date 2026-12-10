@@ -127924,7 +127924,7 @@
    "to": 304,
    "status": "done",
    "refs": [
-    "test:tests/mission/masterAppendixMaterial.test.js#304: the appendix arriving later joins the SAME mission and goal (no new mission)"
+    "test:tests/mission/masterAppendixMaterial.test.js#304: the appendix rejoins the SAME goal and the requirement that referenced it (no new mission, no new goal)"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
@@ -127936,7 +127936,8 @@
    "status": "done",
    "refs": [
     "test:tests/mission/masterV501Intake.test.js#the graph holds no requirement or task for the example command",
-    "test:tests/mission/masterV501Intake.test.js#extractRequirements drops closed fenced blocks but keeps the surrounding orders"
+    "test:tests/mission/masterV501Intake.test.js#extractRequirements drops a closed example fence but keeps the surrounding orders",
+    "test:tests/mission/masterV501Intake.test.js#a master pasted inside a plain fence keeps every numbered requirement (only the fence markers go)"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
@@ -141569,7 +141570,8 @@
    "status": "done",
    "refs": [
     "test:tests/mission/normalizeConcurrency.test.js#285: reservation without result stays pending until stale, never a blind second call",
-    "test:tests/mission/normalizeConcurrency.test.js#285/364: result accepted but caller crashed before the ack: retry reuses it, invocation count stays 1"
+    "test:tests/mission/normalizeConcurrency.test.js#285/364: result accepted but caller crashed before the ack: retry reuses it, invocation count stays 1",
+    "test:tests/mission/normalizeConcurrency.test.js#285: 5 processes racing to take over one stale reservation still elect a single producer"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"

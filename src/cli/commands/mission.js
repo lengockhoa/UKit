@@ -280,7 +280,8 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const file = arg('--file');
       if (argv.includes('--reserve') && lang.reserveNormalized) {
         // Reserve before translating: only the requester told `reserved` translates; others reuse or wait (no second call).
-        const r = lang.reserveNormalized({ projectRoot, missionId, sha: rec.textSha256, owner: `${sessionKey || 'cli'}-${process.pid}` });
+        // Agent-side translation of a long master can take many minutes: the reservation is only taken over after 30 min.
+        const r = lang.reserveNormalized({ projectRoot, missionId, sha: rec.textSha256, owner: `${sessionKey || 'cli'}-${process.pid}`, staleMs: 30 * 60 * 1000 });
         if (r.status === 'accepted') log(`[UKit] mission: normalization for ${pid} already stored; reuse it (no new translation).`);
         else if (r.status === 'reserved') log(`[UKit] mission: reserved normalization of ${pid}; translate it, then run \`ukit mission normalize --prompt ${pid} --file <english.md>\`.`);
         else if (r.status === 'pending') log(`[UKit] mission: normalization of ${pid} is being produced by another worker; wait and run \`ukit mission normalize --prompt ${pid}\` to read it (do not translate again).`);

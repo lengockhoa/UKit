@@ -7,9 +7,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendEvent, missionDir } from './store.mjs';
+import { fenceSkipLines } from './classify.mjs';
 
-const FENCE = /^\s*(```+|~~~+)[^\n]*\n[\s\S]*?\n\s*\1[`~]*\s*$/gm;
 const REF = /(?:appendix|appendices|attachment|attached|phụ lục|đính kèm)[^\n]{0,80}?[`"'(\[]?([\w][\w./-]*\.(?:md|txt|json|csv|ya?ml))\b/gi;
+// Project config/lock/secret-looking files are never adopted as material even when a master calls them "attached".
+const NOT_MATERIAL = /(?:^|\/)(?:package(?:-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|tsconfig[^/]*\.json|\.[^/]+|[^/]*(?:secret|credential|token|password)[^/]*)$/i;
 const file = (projectRoot, mid) => path.join(missionDir(projectRoot, mid), 'materials.json');
 
 export function listMaterials(projectRoot, mid) {
@@ -25,8 +27,10 @@ function save(projectRoot, mid, materials) {
 
 export function detectMaterials({ projectRoot, missionId, promptId, text, readFile }) {
   const refs = new Set();
-  const body = String(text ?? '').replace(FENCE, '');
-  for (const m of body.matchAll(REF)) refs.add(m[1]);
+  const lines = String(text ?? '').split(/\r?\n/);
+  const skip = fenceSkipLines(lines);
+  const body = lines.filter((_, i) => !skip.has(i)).join('\n');
+  for (const m of body.matchAll(REF)) if (!NOT_MATERIAL.test(m[1]) && !m[1].split('/').includes('..')) refs.add(m[1]);
   const have = listMaterials(projectRoot, missionId);
   const missing = [];
   for (const ref of refs) {
@@ -48,10 +52,11 @@ export async function refreshMaterials({ projectRoot, missionId, sessionKey, rea
     const r = readFile(projectRoot, m.ref);
     if (!r.ok) continue;
     const res = await ingest(r.text, m);
+    if (!res?.promptId) continue; // not recorded: stays missing and is retried next capture, never silently lost
     m.status = 'available';
     m.availableAt = Date.now();
-    m.ingestedPromptId = res?.promptId || null;
-    m.unlocked = res?.unlocked || { reqIds: [], taskIds: [] };
+    m.ingestedPromptId = res.promptId;
+    m.unlocked = res.unlocked || { reqIds: [], taskIds: [] };
     out.push({ ref: m.ref, promptId: m.ingestedPromptId, unlocked: m.unlocked });
     await appendEvent(projectRoot, missionId, { kind: 'material.available', dedupeKey: `${m.ref}:${m.promptId}`, sessionKey, data: { ref: m.ref, forPrompt: m.promptId, unlocked: m.unlocked } });
   }

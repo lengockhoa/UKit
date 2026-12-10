@@ -197,14 +197,17 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
     if (!SHA.test(sha)) return { ok: false, reason: 'bad-sha' };
     if (typeof english !== 'string' || !english.trim()) return { ok: false, reason: 'empty' };
     const f = normFile(projectRoot, missionId, sha);
-    if (fs.existsSync(f) && !getNormalized(projectRoot, missionId, sha)) fs.rmSync(f, { force: true }); // foreign/corrupt slot is not a stored result
+    // A stored result is always complete (temp + link below), so an unreadable slot is corrupt or foreign, never in-flight.
+    if (fs.existsSync(f) && !getNormalized(projectRoot, missionId, sha)) fs.rmSync(f, { force: true });
     if (fs.existsSync(f)) return { ok: false, reason: 'budget-exhausted', existing: getNormalized(projectRoot, missionId, sha) };
     fs.mkdirSync(path.dirname(f), { recursive: true });
     const built = !Array.isArray(mapping) && typeof source === 'string' ? buildMapping(source, english) : null;
     const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), missionId, ts: Date.now() };
-    fs.writeFileSync(f, JSON.stringify(rec), { flag: 'wx' });
+    const tmp = `${f}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(rec));
+    try { fs.linkSync(tmp, f); } finally { try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ } } // link = atomic + no-clobber
     return { ok: true, record: rec };
-  } catch (e) { return { ok: false, reason: e?.code === 'EEXIST' ? 'budget-exhausted' : 'error' }; }
+  } catch (e) { return { ok: false, reason: e?.code === 'EEXIST' ? 'budget-exhausted' : 'error', ...(e?.code === 'EEXIST' ? { existing: getNormalized(projectRoot, missionId, sha) } : {}) }; }
 }
 
 // Reserve-before-invoke: concurrent requesters for the same mission+sha elect ONE producer through a wx intent record
@@ -215,6 +218,35 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
 const intentFile = (projectRoot, missionId, sha) => path.join(missionDir(projectRoot, missionId), 'normalized', `${sha}.intent.json`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function readIntent(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
+// A reservation's age comes from its ts; a file just created by a wx writer can be read before its content lands, so an
+// unreadable reservation is aged by its mtime (fresh = still pending), never assumed stale.
+function intentState(f) {
+  const it = readIntent(f);
+  if (it && Number.isFinite(Number(it.ts))) return { it, ts: Number(it.ts), key: `t${Number(it.ts)}` };
+  try { const m = fs.statSync(f).mtimeMs; return { it, ts: m, key: `m${Math.floor(m)}` }; } catch { return null; }
+}
+// Stale takeover: exactly one requester per stale generation wins an exclusive takeover lock (wx), then removes the
+// reservation only if it is still that generation (moved aside and checked; a newer one is put back with link = no-clobber).
+function takeOverStale(f, judged) {
+  const lock = `${f}.takeover-${judged.key}`;
+  try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); } catch {
+    // another requester owns this takeover; a lock left by a requester that died mid-takeover is cleared after 5 s
+    try { if (Date.now() - fs.statSync(lock).mtimeMs > 5000) fs.rmSync(lock, { force: true }); } catch { /* gone */ }
+    return;
+  }
+  const aside = `${f}.stale-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  try { fs.renameSync(f, aside); } catch { return; }
+  const moved = intentState(aside);
+  if (moved && moved.key !== judged.key) { try { fs.linkSync(aside, f); } catch { /* a newer reservation exists */ } }
+  try { fs.rmSync(aside, { force: true }); } catch { /* best effort */ }
+}
+function clearIntent(f) {
+  try { fs.rmSync(f, { force: true }); } catch { /* best effort */ }
+  try {
+    const dir = path.dirname(f); const base = `${path.basename(f)}.takeover-`;
+    for (const n of fs.readdirSync(dir)) if (n.startsWith(base)) fs.rmSync(path.join(dir, n), { force: true });
+  } catch { /* best effort */ }
+}
 // CLI split of requestNormalized for agent-side translation (Claude Code, Codex, omp): `ukit mission normalize --reserve`
 // runs the election step only; the agent translates only on `reserved`, then `--file` stores the result and clears it.
 // -> {status:'accepted', record} | {status:'reserved'} | {status:'pending', owner, ts} | {status:'refused', reason}
@@ -223,24 +255,24 @@ export function reserveNormalized({ projectRoot, missionId, sha, owner = `pid-${
   const f = intentFile(projectRoot, missionId, sha);
   for (let i = 0; i < 3; i += 1) {
     const hit = getNormalized(projectRoot, missionId, sha);
-    if (hit) { try { fs.rmSync(f, { force: true }); } catch { /* best effort */ } return { status: 'accepted', record: hit }; }
+    if (hit) { clearIntent(f); return { status: 'accepted', record: hit }; }
     try {
       fs.mkdirSync(path.dirname(f), { recursive: true });
       fs.writeFileSync(f, JSON.stringify({ owner, ts: Date.now(), missionId, sha }), { flag: 'wx' });
       return { status: 'reserved' };
     } catch (e) {
       if (e?.code !== 'EEXIST') return { status: 'refused', reason: 'error' };
-      const it = readIntent(f);
-      if (it && Date.now() - Number(it.ts) <= staleMs) return { status: 'pending', owner: it.owner, ts: it.ts };
-      const again = readIntent(f);
-      if (!again || again.ts === it?.ts) { try { fs.renameSync(f, `${f}.stale-${process.pid}-${Date.now()}`); } catch { /* another requester won */ } }
+      const st = intentState(f);
+      if (!st) continue; // released meanwhile: re-enter the election
+      if (Date.now() - st.ts <= staleMs) return { status: 'pending', owner: st.it?.owner, ts: st.ts };
+      takeOverStale(f, st);
     }
   }
   return { status: 'pending' };
 }
 
 export function releaseNormalizedIntent({ projectRoot, missionId, sha }) {
-  try { if (SHA.test(sha)) fs.rmSync(intentFile(projectRoot, missionId, sha), { force: true }); } catch { /* best effort */ }
+  if (SHA.test(sha)) clearIntent(intentFile(projectRoot, missionId, sha));
 }
 
 export async function requestNormalized({ projectRoot, missionId, sha, produce, source, owner = `pid-${process.pid}`, staleMs = 120000, waitMs = 0, pollMs = 25, model }) {
@@ -249,32 +281,32 @@ export async function requestNormalized({ projectRoot, missionId, sha, produce, 
   const f = intentFile(projectRoot, missionId, sha);
   for (;;) {
     const hit = getNormalized(projectRoot, missionId, sha);
-    if (hit) { try { fs.rmSync(f, { force: true }); } catch { /* best effort */ } return { status: 'accepted', record: hit, reused: true }; }
+    if (hit) { clearIntent(f); return { status: 'accepted', record: hit, reused: true }; }
     try {
       fs.mkdirSync(path.dirname(f), { recursive: true });
       fs.writeFileSync(f, JSON.stringify({ owner, ts: Date.now(), missionId, sha }), { flag: 'wx' });
     } catch (e) {
       if (e?.code !== 'EEXIST') return { status: 'refused', reason: 'error' };
-      const it = readIntent(f);
-      if (it && Date.now() - Number(it.ts) <= staleMs) { // live reservation: wait, never a blind second call
-        if (Date.now() >= deadline) return { status: 'pending', owner: it.owner, ts: it.ts };
+      const st = intentState(f);
+      if (!st) continue; // released meanwhile: re-enter the election
+      if (Date.now() - st.ts <= staleMs) { // live reservation: wait, never a blind second call
+        if (Date.now() >= deadline) return { status: 'pending', owner: st.it?.owner, ts: st.ts };
         await sleep(pollMs); continue;
       }
-      // stale (or unreadable) reservation: one winner renames it away, then everyone re-enters the election
-      const again = readIntent(f); // only displace the reservation we judged stale, not a fresh one a faster taker just wrote
-      if (!again || again.ts === it?.ts) { try { fs.renameSync(f, `${f}.stale-${process.pid}-${Date.now()}`); } catch { /* another requester won */ } }
+      // stale reservation: one winner per stale generation removes it, then everyone re-enters the election
+      takeOverStale(f, st);
       continue;
     }
     // reservation held: re-check a result that landed between our read and our reservation
     const late = getNormalized(projectRoot, missionId, sha);
-    if (late) { fs.rmSync(f, { force: true }); return { status: 'accepted', record: late, reused: true }; }
+    if (late) { clearIntent(f); return { status: 'accepted', record: late, reused: true }; }
     try {
       const english = await produce();
       const res = putNormalized({ projectRoot, missionId, sha, english, source, model });
       const record = res.ok ? res.record : res.existing;
       if (!record) return { status: 'refused', reason: res.reason };
       return { status: 'accepted', record, produced: res.ok };
-    } finally { try { fs.rmSync(f, { force: true }); } catch { /* best effort */ } }
+    } finally { clearIntent(f); }
   }
 }
 
