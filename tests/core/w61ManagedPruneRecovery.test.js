@@ -73,7 +73,7 @@ describe('customization migration', () => {
     const r = await run([{ p: SK, t: 'f' }]);
     expect(r.removed).toBe(0);
     expect(r.keptModified).toEqual([SK]);
-    expect(warn.mock.calls.flat().join(' ')).toContain('no recorded content hash');
+    expect(warn.mock.calls.flat().join(' ')).toContain('owner-modified retired skill pdf-processing');
   });
   // V5-06 #208
   it('a still-managed path is never pruned even when a stored record lists it', async () => {
