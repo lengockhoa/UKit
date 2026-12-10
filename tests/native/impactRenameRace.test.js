@@ -49,6 +49,19 @@ describe('impact checkpoint rename race', () => {
     expect(leftovers(q)).toEqual([]);
   });
 
+  it('never accepts a segment whose bytes do not match the digest', () => {
+    const q = setup();
+    expect(computeImpact(q).commit).toBe('committed');
+    fs.rmSync(path.join(q.stateDir, 'cache', 'checkpoint-p.json'));
+    const segDir = path.join(q.stateDir, 'cache', 'segments');
+    const seg = fs.readdirSync(segDir).find((x) => x.endsWith('.json'));
+    fs.writeFileSync(path.join(segDir, seg), 'junk'); // corrupt / half-written segment at the target
+    vi.spyOn(fs, 'renameSync').mockImplementation(() => { throw eperm(); });
+    expect(computeImpact(q).commit).toBe('error');
+    expect(fs.existsSync(path.join(q.stateDir, 'cache', 'checkpoint-p.json'))).toBe(false);
+    expect(leftovers(q)).toEqual([]);
+  });
+
   it('still reports a non-transient rename failure as error', () => {
     const q = setup();
     vi.spyOn(fs, 'renameSync').mockImplementation(() => { throw Object.assign(new Error('EXDEV'), { code: 'EXDEV' }); });
