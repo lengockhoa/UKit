@@ -5,9 +5,9 @@ All notable changes to UKit are documented here.
 ## 5.2.34 - 2026-12-10
 
 ### Per-requirement re-map of V5-01..04, V5-12, V5-20 (ledger only, no runtime change)
-- The six rows rewritten by the owner's combined master (`UKit-v5-ALL-PROMPTS.txt`) were re-mapped requirement by requirement instead of one row-wide `partial` seed: each requirement now cites a commit or a named test when `done`, or names the missing behaviour when `partial`/`open`.
-- Every `done` claim was then audited independently against the cited test or commit. Claims whose evidence covers only part of the requirement, would still pass with the feature broken, cite a nearby concept, or are process instructions without product evidence were downgraded (about 31-44% of claims per row).
-- Result (done/partial/open): V5-01 35/453/12, V5-02 44/447/9, V5-03 114/386/0, V5-04 59/440/1, V5-12 29/471/0, V5-20 17/473/10. Ledger total 807 done, 10943 partial, 34 open, 5 n/a; `trace-master verify` PASS (every ref resolves).
+- The six rows rewritten by the owner's combined master (`UKit-v5-ALL-PROMPTS.txt`) were re-mapped requirement by requirement instead of one row-wide `partial` seed: each requirement now cites a commit or a named test when `done`; `partial`/`open` items carry a gap (the missing behaviour, the audit reason, or — for 33 V5-03 items — that no specific test exists for the named topic).
+- Every `done` claim was then audited independently against the cited test or commit. Claims whose evidence covers only part of the requirement, would still pass with the feature broken, cite a nearby concept, or are process instructions without product evidence were downgraded (about 31-44% of claims per row). Each downgraded item carries the auditor's specific reason as its gap; a release review then sampled ~75 remaining done claims and downgraded 6 more (V5-03/117, V5-04/322, V5-04/408, V5-12/309, V5-12/409, V5-12/449). Partial items without any specific evidence say so and name their topic.
+- Result (done/partial/open): V5-01 35/453/12, V5-02 44/447/9, V5-03 113/387/0, V5-04 57/442/1, V5-12 26/474/0, V5-20 17/473/10. Ledger total 801 done, 10949 partial, 34 open, 5 n/a; `trace-master verify` PASS (every ref resolves).
 - Not all conditions pass: open items are features that are not built yet, and partial items still lack per-requirement proof or live multi-host runs.
 
 ## 5.2.33 - 2026-12-10

@@ -126900,7 +126900,7 @@
    "refs": [
     "test:tests/mission/taskRevision.test.js#original task starts at revision 1 and a refining prompt bumps it once"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only shows a refining prompt bumps revision; authorization of steering (unauthorized refused) is never exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -126912,7 +126912,7 @@
     "test:tests/mission/a02a03RestoreJourney.test.js#the steering stays under the same Goal with provenance to the new prompt",
     "test:tests/mission/taskRevision.test.js#original task starts at revision 1 and a refining prompt bumps it once"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Asserts revision 1->2 and P-2 provenance only; exact new material text, ordering and predecessor revision field not asserted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127051,7 +127051,7 @@
     "test:tests/mission/a02a03RestoreJourney.test.js#restore lists every child dispatch with its state, task and next action",
     "test:tests/mission/continuity-restore.test.js#case 36: verification evidence survives 10 restore cycles"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Restore lists children/host ids and receipt survives; source identity (prompt id/sha) of pending work is never asserted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127118,7 +127118,7 @@
    "refs": [
     "test:tests/mission/continuity-restore.test.js#case 29: explicit session identity; mismatch yields RECONCILE BEFORE MUTATING prefix"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only task restore mismatch (branch/HEAD/mission) tested; original lookup and receipt reconciliation mismatches not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127286,7 +127286,7 @@
    "refs": [
     "test:tests/mission/a38ClaimAudit.test.js#real evidence closes it; a revision bump makes close-check refuse again naming the stale requirement"
    ],
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Shows a task revision bump marks evidence stale; no comparison of outcomes with original text or owner steering at closure.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127299,7 +127299,7 @@
     "test:tests/mission/a38ClaimAudit.test.js#a hook-captured requirement with no evidence cannot be claimed complete and is named",
     "test:tests/mission/a38ClaimAudit.test.js#evidence recorded as UNKNOWN or unavailable is refused and does not close the claim"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Tests check missing/UNKNOWN evidence blocks closure but never bind evidence to the final candidate (candidate change absent).",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127356,7 +127356,7 @@
     "test:tests/mission/evidenceBinding.test.js#modifying one covered file invalidates only that AC",
     "test:tests/mission/a38ClaimAudit.test.js#real evidence closes it; a revision bump makes close-check refuse again naming the stale requirement"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: File change and revision bump invalidate acceptance; environment change is not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127379,7 +127379,7 @@
    "refs": [
     "test:tests/mission/stopObligations.test.js#a plan blocker is named as the remaining dependency"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only asserts blocker id/cause listed; prerequisite text handed to caller and verified-result handoff not asserted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127517,7 +127517,7 @@
     "test:tests/mission/masterFileRef.test.js#blocks (exit 2) a master path outside the project root before any state write",
     "test:tests/mission/masterFileRef.test.js#reads a file inside the root and refuses outside / traversal / symlink escape / directory"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Tests cover master path refusal at intake only; no fixture for sol-review command resolution; largely a process instruction.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127736,7 +127736,7 @@
    "refs": [
     "test:tests/mission/journal.test.js#keeps a long master intact beside the journal, including its tail requirement"
    ],
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Discriminates truncation (tail must survive) but nothing checks immutability; a mutable store would still pass.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127814,7 +127814,7 @@
     "test:tests/mission/masterR2Intake.test.js#mandatory appendix requirement keeps literals verbatim, has a task, a span and a sha-verified side file",
     "test:tests/mission/masterR2Intake.test.js#explicit exclusion is a prohibition restriction with no task"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Literal kept verbatim, but the negative requirement is only classified as prohibition; its wording is not reconciled with the original.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -128187,7 +128187,7 @@
    "refs": [
     "test:tests/mission/a02a03RestoreJourney.test.js#the steering stays under the same Goal with provenance to the new prompt"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Asserts same goalId and one revise event; no comparison of prior vs current requirement maps.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -128222,7 +128222,7 @@
     "test:tests/mission/taskRevision.test.js#the exact same steering again is idempotent: no second bump, no duplicate event",
     "test:tests/mission/a02a03RestoreJourney.test.js#the steering stays under the same Goal with provenance to the new prompt"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Replay test compares revisions/revise events only; launch/dispatch counts are not compared across the replay.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -128234,7 +128234,7 @@
     "test:tests/mission/stopObligations.test.js#records a late result at its origin without lifting STOP",
     "test:tests/mission/a38ClosureReconcile.test.js#evidence recorded for an old task revision is not counted"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Late result recorded on its dispatch under STOP, but not attached to a task revision and final valid proof never shown.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -128479,7 +128479,7 @@
    "refs": [
     "test:tests/mission/evidenceBinding.test.js#foreign-mission receipt is rejected and never verifies"
    ],
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Test rejects a foreign-MISSION receipt; a foreign-CANDIDATE receipt (different concept) is never exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -128545,7 +128545,7 @@
    "refs": [
     "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack: open with reconcile-first step; reconcile mints no second intent"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: reconcile() is called without any host/registry state; only blocks a second intent. Actual destination state is never consulted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -128612,7 +128612,7 @@
     "test:tests/release/publishGuard.test.js#refuses candidate drift between the verified run and the current bytes",
     "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher, shipped steps and repo-only core excluded"
    ],
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Guard tests prove byte-drift refusal + prepublish wiring only; the required independent review on the exact candidate is not demonstrated.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -128645,7 +128645,7 @@
    "refs": [
     "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack: open with reconcile-first step; reconcile mints no second intent"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: No registry state is inspected in the test (reconcile gets no registryVersion); only a reconcile instruction text is asserted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -129137,7 +129137,7 @@
     "test:tests/mission/controllerLease.test.js#a stale controller (generation superseded) cannot dispatch"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Controller authority checked before dispatch, but reading canonical task state before reservation is not demonstrated."
   },
   {
    "row": "V5-02",
@@ -129231,7 +129231,7 @@
     "test:tests/mission/goal.test.js#parallel dispatches reuse the same goal"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Goal binding and slot reservation raced; concurrent ownership (controller lease) access is never raced."
   },
   {
    "row": "V5-02",
@@ -129406,7 +129406,7 @@
     "test:tests/mission/a05UnrelatedGoal.test.js#a session cannot end or close another session goal"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows replay/session isolation of goals; no negative case for mismatched owner, project or task provenance."
   },
   {
    "row": "V5-02",
@@ -129467,7 +129467,7 @@
     "test:tests/mission/controllerLease.test.js#second session is refused while the lease is active, holder renews, generation stays"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only lease refusal/renew tested; custom settings along session placement and attached ownership not exercised."
   },
   {
    "row": "V5-02",
@@ -129561,7 +129561,7 @@
     "test:tests/mission/dispatchSlotRace.test.js#concurrent racing in two sessions admits cap in each"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only concurrent dispatch slot admission tested; background test jobs and reviewer assignments not raced."
   },
   {
    "row": "V5-02",
@@ -129724,7 +129724,7 @@
     "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result and the goal stays open"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Cited test only dedupes identical redelivery of one notification; equivalence by operation/input/outcome across attempts not shown."
   },
   {
    "row": "V5-02",
@@ -129736,7 +129736,7 @@
     "test:tests/mission/plan.test.js#reviewer failure/timeout follows bounded recovery: retry, reassign, escalate"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Retry is chosen after a 'same-failure' with no transient classification; no test that a deterministic failure skips retry."
   },
   {
    "row": "V5-02",
@@ -129851,7 +129851,7 @@
     "test:tests/mission/ownerStopEngines.test.js#refuses publish/commit intents and new jobs, names the STOP, writes no event"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only task-fence STOP denial on omp/Claude/CLI; host cancellation and ownership transfer differences not exercised."
   },
   {
    "row": "V5-02",
@@ -129871,7 +129871,7 @@
     "test:tests/mission/ownerStopTask.test.js#a STOP recorded while the dispatch waits for the mission lock refuses that dispatch"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only STOP-vs-dispatch lock race tested; host cancellation and ownership transfer concurrency not exercised."
   },
   {
    "row": "V5-02",
@@ -129900,7 +129900,7 @@
     "test:tests/mission/a02a03RestoreJourney.test.js#only the affected task is revised; its running child is STALE"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows affected task revised and its child stale; authentication of steering and evidence scope not exercised here."
   },
   {
    "row": "V5-02",
@@ -129923,7 +129923,7 @@
     "test:tests/mission/v5ContinuityClosure.test.js#425: evidence of an unaffected task still counts after the steering"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only invalidated criterion reopened and unaffected evidence retained; required final integrated gates not exercised."
   },
   {
    "row": "V5-02",
@@ -129945,7 +129945,7 @@
     "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Release stays open without receipt and without consumer proof; exact authorization is not exercised."
   },
   {
    "row": "V5-02",
@@ -130656,7 +130656,7 @@
     "test:tests/mission/goalJobs.test.js#owner STOP marks the running job; resume-time end is cancelled"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Agent dispatches and bash test job are stopped in separate tests; never a worker and a test job active together."
   },
   {
    "row": "V5-02",
@@ -130700,7 +130700,7 @@
     "test:tests/mission/ownerStopTask.test.js#does not lift the STOP"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Resume lifts STOP and stopped:null, but valid-controller requirement for resume is not exercised."
   },
   {
    "row": "V5-02",
@@ -130790,7 +130790,7 @@
     "test:tests/mission/stopObligations.test.js#a plan blocker is named as the remaining dependency"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only a closure check with a plan blocker; no release run is exercised against the unavailable prerequisite."
   },
   {
    "row": "V5-02",
@@ -130978,7 +130978,7 @@
     "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack: open with reconcile-first step; reconcile mints no second intent"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: reconcile() is called without host/registry state; only blocks a second intent. Actual destination state not consulted."
   },
   {
    "row": "V5-02",
@@ -131045,7 +131045,7 @@
     "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Dry-run pack file inclusion only; exact artifact identity and source relationship via final release checks not verified."
   },
   {
    "row": "V5-02",
@@ -131087,7 +131087,7 @@
     "test:tests/mission/plan.test.js#candidate change invalidates only evidence and jobs bound to the old candidate"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only candidate change invalidates evidence; package or intended channel changes not exercised."
   },
   {
    "row": "V5-02",
@@ -131107,7 +131107,7 @@
     "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack: open with reconcile-first step"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: No registry state inspected in the cited test; only the reconcile instruction text is asserted."
   },
   {
    "row": "V5-02",
@@ -131119,7 +131119,7 @@
     "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Version, dist-tag and integrity asserted against a fake registry; source provenance never checked."
   },
   {
    "row": "V5-02",
@@ -131290,7 +131290,7 @@
     "test:tests/mission/v5DecisionGrantScope.test.js#an unavailable service keeps the established deterministic default without asking"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only tie->choice and unavailable->no-ask covered; asking for missing info/authorization and suppressing other routine asks not exercised."
   },
   {
    "row": "V5-03",
@@ -131330,7 +131330,7 @@
     "test:tests/mission/language.test.js#defaults to operating en / delivery vi"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only asserts config default operating=en; no evidence implementation/review/verification work is actually conducted in English."
   },
   {
    "row": "V5-03",
@@ -131342,7 +131342,7 @@
     "test:tests/mission/language.test.js#defaults to operating en / delivery vi"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only bound delivery-language value is checked; no owner-facing final result rendered in Vietnamese for en and vi inputs."
   },
   {
    "row": "V5-03",
@@ -131462,7 +131462,7 @@
     "test:tests/decision/decisionFailureMatrix.test.js#transport that throws an error containing the key does not leak it in the result"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Proves non-leak and Claude-token isolation (unconfigured->unavailable); positive resolution of a configured capability not shown."
   },
   {
    "row": "V5-03",
@@ -131482,7 +131482,7 @@
     "test:tests/decision/acceptStopAndGateway.test.js#a runtime decision result is data only: the decider returns an action and never invokes a dispatcher"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: dispatched array is never wired to anything, so the no-dispatch assertion passes regardless; accountability not demonstrated."
   },
   {
    "row": "V5-03",
@@ -131531,7 +131531,7 @@
     "test:tests/decision/acceptControllerFence.test.js#launch observation (not write time) is what binds"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Covers controller lease change between launch and write, not input or capability change between decision and execution."
   },
   {
    "row": "V5-03",
@@ -131607,7 +131607,7 @@
     "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#default off, disabled accept, and shadow stage give an identical route"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows off/disabled/shadow route parity only; failure semantics preservation is not exercised."
   },
   {
    "row": "V5-03",
@@ -131773,7 +131773,7 @@
     "test:tests/decision/acceptLifecycle.test.js#a contract-version bump re-opens the decision"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only a contract-version bump is shown; candidate, requirement or environment change invalidation not exercised here."
   },
   {
    "row": "V5-03",
@@ -131867,7 +131867,7 @@
     "test:tests/decision/statePacket.test.js#is deterministic and bounded by a conservative byte backstop"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Tests only reject an oversized packet/estimate tokens; no excerpting or reference substitution for large sources."
   },
   {
    "row": "V5-03",
@@ -131932,7 +131932,7 @@
     "test:tests/mission/v5LifecycleReassess.test.js#changed input (new candidate) re-opens the publish decision instead of reusing the old verdict"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only candidate binding shown; binding to current task and requirement not exercised."
   },
   {
    "row": "V5-03",
@@ -131952,7 +131952,7 @@
     "test:tests/decision/acceptPath.test.js#receipt marks UNKNOWN when the result lacks version/model"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only missing model/version metadata marked UNKNOWN; unobservable/unexecutable parts of input/readiness not covered."
   },
   {
    "row": "V5-03",
@@ -132029,7 +132029,7 @@
     "test:tests/mission/v5DecisionToDispatch.test.js#a model lane-deepening answer escalates the route"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows invocation and application on cache miss/fix loop, but no negative case where comparison would not help and no call is made."
   },
   {
    "row": "V5-03",
@@ -132050,7 +132050,7 @@
     "test:tests/decision/runtimeDecide.test.js#maps an out-of-enum answer to code:invalid Fallback"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only malformed/out-of-enum -> fallback; mapping a valid option onto the existing operation contract not shown in cited tests."
   },
   {
    "row": "V5-03",
@@ -132062,7 +132062,7 @@
     "test:tests/decision/acceptControllerFence.test.js#lease takeover between launch and accept: refused with reason"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Permission (STOP deny) and controller fence covered; capability and scope confirmation at execution not exercised."
   },
   {
    "row": "V5-03",
@@ -132161,11 +132161,12 @@
    "row": "V5-03",
    "from": 117,
    "to": 117,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/decision/acceptLifecycle.test.js#a corrupt cache file reads as a miss and is healed by the next write"
    ],
-   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532"
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "gap": "audit downgrade: cited test only shows a corrupt cache file reads as a miss; no compatibility check of earlier data/settings/generated copies against the current recommendation call/validation path"
   },
   {
    "row": "V5-03",
@@ -132176,7 +132177,7 @@
     "test:tests/decision/decisionFailureMatrix.test.js#connection refused: unavailable, bounded attempts, recovery after"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Client-level transport fallback only; routing-level fallback (route outcome) and deterministic routing failure not shown."
   },
   {
    "row": "V5-03",
@@ -132187,7 +132188,7 @@
     "test:tests/hooks/skillRouterAcceptPlanVersion.test.js#never relaxes a high-risk route to informational"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows high-risk guard is not relaxed; supported input/failure semantics preservation for routing changes not exercised."
   },
   {
    "row": "V5-03",
@@ -132226,7 +132227,7 @@
     "test:tests/mission/a20a26PlaybookJourney.test.js#a Rust fix inside a workspace crate selects bug-fix, not an ambiguous list"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Selection by markers/scope shown (bug-fix, crate); selection by risk not exercised."
   },
   {
    "row": "V5-03",
@@ -132321,7 +132322,7 @@
     "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran, reply-check names the playbook directly"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only Codex reply-check without hook; no classification on Codex and no omp path; differences not shown at classification."
   },
   {
    "row": "V5-03",
@@ -132470,7 +132471,7 @@
     "test:tests/mission/v5EscalatedLaneDispatch.test.js#baseline: without an escalated route the dispatch keeps the router lane"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Single baseline lane check; failure-semantics preservation for lane/dependency selection not exercised."
   },
   {
    "row": "V5-03",
@@ -132481,7 +132482,7 @@
     "test:tests/e2e/journeys/v5AcceptanceA11.test.js#risk floor: a lower-tier subagent model cannot lower the migration lane"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows risk floor overriding a lower-tier request; legitimate custom settings taking effect and ownership protections not shown."
   },
   {
    "row": "V5-03",
@@ -132512,7 +132513,7 @@
     "test:tests/e2e/journeys/v5AcceptanceA11.test.js#each of three assignments records its own lane, tier and effort"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Lanes per assignment recorded in sandbox; scheduling order and candidate-bound proof not shown."
   },
   {
    "row": "V5-03",
@@ -132523,7 +132524,7 @@
     "test:tests/mission/v5EscalatedLaneDispatch.test.js#an unrelated dispatch in the same session keeps its own lane"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Test only shows prompt-type-based lane per dispatch; no binding to task/requirement/candidate nor dependency selection."
   },
   {
    "row": "V5-03",
@@ -132598,7 +132599,7 @@
     "test:tests/mission/stopObligations.test.js#one verification evidence covers two ACs (reusable check)"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: One evidence covers two ACs, but candidate-scope/policy conditions limiting reuse are not exercised."
   },
   {
    "row": "V5-03",
@@ -132735,7 +132736,7 @@
     "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Reconcile runs in the same test context; continuation by another authorized session not exercised."
   },
   {
    "row": "V5-03",
@@ -132765,7 +132766,7 @@
     "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only a publish-failure adoption condition; no recovery/fallback condition for a verification-decision failure."
   },
   {
    "row": "V5-03",
@@ -132845,7 +132846,7 @@
     "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence while independent milestones stay ready"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Pending item is a reviewer receipt, not an owner-input wait; owner-wait continuation not exercised in cited test."
   },
   {
    "row": "V5-03",
@@ -132993,7 +132994,7 @@
     "test:tests/hooks/skillRouterAcceptLateSamePrompt.test.js#an answer cached after the prompt route applies at the next PreToolUse of the same prompt"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Late cached answer reused for same prompt; checks of current capability and authorization at reuse not exercised."
   },
   {
    "row": "V5-03",
@@ -133076,7 +133077,7 @@
     "test:tests/decision/acceptControllerFence.test.js#lease takeover between launch and accept: refused with reason"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Ownership fence covered; legitimate custom settings staying effective not exercised."
   },
   {
    "row": "V5-03",
@@ -133106,7 +133107,7 @@
     "test:tests/decision/decisionFailureMatrix.test.js#connection refused: unavailable, bounded attempts, recovery after"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Stub client-level unavailability/recovery only; no useful downstream fallback or proof on an affected candidate."
   },
   {
    "row": "V5-03",
@@ -133117,7 +133118,7 @@
     "test:tests/decision/acceptLifecycle.test.js#a late answer for the superseded prompt never leaks onto the current prompt"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only cache reuse keyed by prompt is shown; fallback/recovery decisions and task/candidate binding not exercised."
   },
   {
    "row": "V5-03",
@@ -133146,7 +133147,7 @@
     "test:tests/decision/runtimeDecide.test.js#converts a throwing client into a Fallback instead of propagating"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows throw->fallback containment, not where required validation sits before a downstream effect."
   },
   {
    "row": "V5-03",
@@ -133157,7 +133158,7 @@
     "test:tests/decision/acceptLifecycle.test.js#the same late result delivered twice is stored once and applied once"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Test is cache dedupe of a late result; reuse of unchanged-evidence findings is a process instruction not demonstrated."
   },
   {
    "row": "V5-03",
@@ -133186,7 +133187,7 @@
     "test:tests/mission/v5PreferenceGrantExpansion.test.js#a proposed rewrite never holds the accepted scope open; declining keeps it out"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Declined rewrite stays out of scope; separation from external effects not exercised."
   },
   {
    "row": "V5-03",
@@ -133456,7 +133457,7 @@
     "test:tests/mission/v5EscalatedLaneDispatch.test.js#an unrelated dispatch in the same session keeps its own lane"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: No material input change occurs in the test; it just routes two different dispatches."
   },
   {
    "row": "V5-03",
@@ -133504,7 +133505,7 @@
     "test:tests/mission/v5EscalatedLaneDispatch.test.js#stage shadow: the decision is recorded but the dispatch lane does not change"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Single shadow-stage assertion lane==local-fix would also pass if the seam were not wired at all; not discriminating."
   },
   {
    "row": "V5-03",
@@ -133613,7 +133614,7 @@
     "test:tests/mission/v5PreferenceGrantExpansion.test.js#a saved preference among the tied options applies automatically, with its reason on the receipt"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Receipt shows reason saved-preference + applied/previous value, but nothing records why it was eligible (tie membership/guard pass)."
   },
   {
    "row": "V5-03",
@@ -133624,7 +133625,7 @@
     "test:tests/decision/acceptOwnerLifecycle.test.js#full route derivation after steering: stale cached answer for the old prompt is not applied"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only shows a stale cached answer for an old prompt is ignored (spy throws); no reevaluation of the governing source on material input change."
   },
   {
    "row": "V5-03",
@@ -133680,7 +133681,7 @@
     "test:tests/decision/acceptStopAndGateway.test.js#does not stop other sessions (STOP is session-scoped)"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Covers only STOP isolation to another session; no change to established defaults or repo policy, nor same-session unaffected state."
   },
   {
    "row": "V5-03",
@@ -133728,7 +133729,7 @@
     "test:tests/mission/v5PreferenceGrantExpansion.test.js#a preference outside the tie, or one the high-risk guard refuses, still yields the one simple choice"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Discriminates only tie-membership and guard vs saved preference; full precedence (owner steering/policy/defaults/model) not exercised."
   },
   {
    "row": "V5-03",
@@ -133767,7 +133768,7 @@
     "test:tests/decision/preflight.test.js#rejects a model/effort combination the host does not support"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Rejects an unsupported model/effort pair against static host capabilities; no capability is removed to make a previously eligible option ineligible."
   },
   {
    "row": "V5-03",
@@ -133989,7 +133990,7 @@
     "test:tests/decision/autoDecision.test.js#ignores off-candidate scores"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Offered candidate set never varies; only checks out-of-enum value rejected and off-candidate score ignored, not that eligible ones advance."
   },
   {
    "row": "V5-03",
@@ -134122,7 +134123,7 @@
     "test:tests/decision/decisionFailureMatrix.test.js#late response after the timeout is ignored and does not poison the next call"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Late response after timeout does not poison next call; no material input change is exercised."
   },
   {
    "row": "V5-03",
@@ -134151,7 +134152,7 @@
     "test:tests/hooks/a08PlaybookJourney.test.js#Claude path: router injects bug-fix, compliant reply accepted, step-missing reply rejected"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Playbook injection + reply-check is theme-level; no trace of a rule compared against selected operations."
   },
   {
    "row": "V5-03",
@@ -134182,7 +134183,7 @@
     "test:tests/index/verificationPlan.test.js#keeps docs-only verification lightweight"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Two separate fixtures yield different derived plans; nothing executes verification or varies one condition on the same task."
   },
   {
    "row": "V5-03",
@@ -134211,7 +134212,7 @@
     "test:tests/mission/playbookStep.test.js#records the injected playbook id as a mission event"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only asserts a playbook.injected event with id; no command, evidence owner or resulting status retained."
   },
   {
    "row": "V5-03",
@@ -134259,7 +134260,7 @@
     "test:tests/mission/playbookStep.test.js#checks once only and never throws on a missing transcript"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Missing transcript silently returns empty string; no error/wait/recovery status is captured."
   },
   {
    "row": "V5-03",
@@ -134316,7 +134317,7 @@
     "test:tests/hooks/a08PlaybookJourney.test.js#Codex CLI path: no hook ran"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Test runs reply-check only; no ordinary task classification happens through the Codex boundary."
   },
   {
    "row": "V5-03",
@@ -134345,7 +134346,7 @@
     "test:tests/e2e/journeys/v5AcceptanceA11.test.js#each of three assignments records its own lane, tier and effort"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Asserts UKit-assigned lane/tier/effort in dispatch records; host's actual effective model/effort is not observed."
   },
   {
    "row": "V5-03",
@@ -134366,7 +134367,7 @@
     "test:tests/mission/dispatchSlotRace.test.js#a loser holds no slot: after one ends, a retry is admitted"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Freed slot only admits a manually issued dispatch; nothing shows ready work starting automatically."
   },
   {
    "row": "V5-03",
@@ -134433,7 +134434,7 @@
     "test:tests/mission/scheduleEvidence.test.js#records dispatch cap and heavy cap on the dispatch event and reports them"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Records only dispatch/heavy caps; command, evidence owner and resulting status are not asserted."
   },
   {
    "row": "V5-03",
@@ -134550,7 +134551,7 @@
     "test:tests/mission/stopObligations.test.js#detects a release request and ignores negated or unrelated npm mentions"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Covers negated/unrelated npm mentions, not historical publish text (e.g. past release narration)."
   },
   {
    "row": "V5-03",
@@ -134572,7 +134573,7 @@
     "test:tests/mission/stopObligations.test.js#one verification evidence covers two ACs (reusable check)"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows one proof covering two ACs but no case where scope does not cover; the stated condition is not discriminated."
   },
   {
    "row": "V5-03",
@@ -134583,7 +134584,7 @@
     "test:tests/mission/v5ClosureClaimAudit.test.js#a passing check, a pending check and an unmet deliverable coexist: close-check refuses and lists each distinctly"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows verified, unverified-ac, no-task, open job; no distinct blocked disposition."
   },
   {
    "row": "V5-03",
@@ -134622,7 +134623,7 @@
     "test:tests/release/publishGuard.test.js#loads the verifier --post-publish from a real packed artifact"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Packed tarball verifier loads without dangling imports; no caller resolution or artifact version check, no consumer install."
   },
   {
    "row": "V5-03",
@@ -134832,7 +134833,7 @@
     "test:tests/decision/autoDecision.test.js#review/release-adjacent keys are never apply"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Only a static registry property (review keys advisory); no prompt/permission behaviour against project/owner/operation limits."
   },
   {
    "row": "V5-03",
@@ -134977,7 +134978,7 @@
     "test:tests/decision/acceptControllerFence.test.js#lease takeover between launch and accept: refused with reason, deterministic route stands"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Lease takeover fence covers only one controller-change refusal; reuse and recovery partial implementations would still pass."
   },
   {
    "row": "V5-03",
@@ -134988,7 +134989,7 @@
     "test:tests/decision/acceptLifecycle.test.js#every applied rerun appends one reason row; the row count equals the attempt count"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Counts applied-rerun rows only; no fallback or recovery operation counts compared."
   },
   {
    "row": "V5-03",
@@ -135083,7 +135084,7 @@
     "test:tests/decision/decisionFailureMatrix.test.js#transient 503 then healthy: second attempt is accepted"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Transient 503 then success covers retry recovery only; no stale decision validation or input/capability variation."
   },
   {
    "row": "V5-03",
@@ -135196,7 +135197,7 @@
     "test:tests/mission/v5ClosureClaimAudit.test.js#a scoped change closes on its requirements while the wider rewrite sits in the backlog, not the graph"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Scoped closure test has no integrated measurement; nothing would fail for partial measurement implementation."
   },
   {
    "row": "V5-03",
@@ -135315,7 +135316,7 @@
     "test:tests/decision/acceptLifecycle.test.js#reads a legacy entry and applies it with UNKNOWN provenance"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Legacy cache entry read in source-level test; no supported installed behaviour or startup path exercised."
   },
   {
    "row": "V5-03",
@@ -135386,7 +135387,7 @@
     "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result; replay is a no-op"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: STOP cancels a background job and replay is no-op; preserving eligibility/operation state through recovery not shown."
   },
   {
    "row": "V5-03",
@@ -135407,7 +135408,7 @@
     "test:tests/mission/v5ClosureClaimAudit.test.js#a passing check, a pending check and an unmet deliverable coexist"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Shows verified/unverified/no-task/open-job only; failed and blocked outcomes not represented."
   },
   {
    "row": "V5-03",
@@ -135575,7 +135576,7 @@
     "commit:cc945835"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Checks version, latest dist-tag and integrity; no source provenance verification in test or commit cc945835."
   },
   {
    "row": "V5-03",
@@ -135632,7 +135633,7 @@
     "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated"
+   "gap": "audit downgrade: Closes on a post-publish verifiedRef string; no consumer proof required and registry proof not actually inspected."
   },
   {
    "row": "V5-03",
@@ -135826,7 +135827,7 @@
     "test:tests/mission/dispatchSlotRace.test.js#same task keeps goalId across tier escalation and role change",
     "test:tests/mission/v5GoalReplayEscalation.test.js#a replayed launch event and a reopened session keep the original Goal"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Tests cover dispatch, tier/role (review lane) change, replay and session reopen; background jobs and integration Goal continuity are not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136032,7 +136033,7 @@
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA.test.js#the 9th concurrent dispatch is denied; ending one frees the slot"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Process instruction; e2e exercises the installed hook now but shows no observation of a caller before any consolidation/migration.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136140,7 +136141,7 @@
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA.test.js#the 9th concurrent dispatch is denied; ending one frees the slot"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only the Claude installed PreToolUse hook is exercised; Codex/omp launcher paths and per-host limits are not traced from the installed entry point.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136211,7 +136212,7 @@
    "refs": [
     "test:tests/mission/dispatchCap.test.js#garbage payloads never throw or block"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only shows garbage payloads fail open; no check that supported inputs keep prior semantics (exit codes, replay, outputs) after the concurrency change.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136222,7 +136223,7 @@
    "refs": [
     "test:tests/cli/missionDispatch.test.js#honours orchestration.maxConcurrentSubagents from config"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Custom maxConcurrentSubagents=2 honoured on Codex CLI path only; ownership protections and other hosts are not tested.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136466,7 +136467,7 @@
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[337-338] changing the contract input re-evaluates the dependent and keeps the independent evidence"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Process instruction for reusing audit findings; the test covers product evidence staleness, not dependency-graph or ready-queue finding reuse.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136607,7 +136608,7 @@
    "refs": [
     "test:tests/handoff/worktreeAllocationPolicy.test.mjs#task allocation validates exact frozen task, branch and path"
    ],
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only validates allocation policy text ('without granting Agent isolation'); no actual worktree/write boundary assigned.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136619,7 +136620,7 @@
     "test:tests/handoff/worktreeAllocationPolicy.test.mjs#existing paths, symlink parents and delegated claims refuse before git allocation",
     "test:tests/handoff/cycle97/landing.test.mjs#case 3a — tracked-dirty destination is refused"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Allocation refuses an existing path, a symlink or a claim; landing refuses a dirty destination after work. No pre-dispatch check of user-owned edits.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136641,7 +136642,7 @@
    "refs": [
     "test:tests/mission/evidenceBinding.test.js#bound evidence carries mission, candidate and file hashes"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Evidence has file hashes, but candidate is only checked with toHaveProperty and the proof is AC-level, not tied to a worker or tested snapshot.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136734,7 +136735,7 @@
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[321-324] conflicting edits of one shared contract get exactly one owner"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: The test hands both requests the same TASK-001 id; no proof that UKit detects a shared contract/config change and assigns it one owner.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136818,7 +136819,7 @@
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[337-338] changing the contract input re-evaluates the dependent and keeps the independent evidence"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Process instruction to reuse audit findings; the test proves product evidence staleness, not reuse of findings on write ownership/dependencies.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136956,7 +136957,7 @@
     "test:tests/scripts/testBatchesPlan.test.js#partitions a large suite with no omitted or duplicated file and bounded batches",
     "test:tests/scripts/testBatchesRun.test.js#accounts every collected id across batches and reports all outcome kinds"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Covers case and id inventory, skip/xfail counts and verdict semantics; required profiles are not inventoried.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -136990,7 +136991,7 @@
    "refs": [
     "test:tests/scripts/testBatchesVerdict.test.js#PASS only when every inventory id is reported and nothing failed"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: aggregate() is fed fabricated batch results; there is no real process exit per batch and no binding to the current candidate.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -137089,7 +137090,7 @@
     "test:tests/mission/plan-boundaries.test.js#a deadline is not proof the worker stopped: reconcile the host id before retry, then apply the late result once",
     "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result; replay is a no-op"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Late results are applied once to the job and cancelled under STOP, but nothing binds them to the originating candidate or assignment scope.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -137120,7 +137121,7 @@
    "refs": [
     "test:tests/mission/ownerStopTask.test.js#fails open: no mission data and a broken journal never throw or block"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only fail-open on missing or corrupt data is shown; supported STOP/takeover inputs keeping prior semantics after the change are not checked.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -137332,7 +137333,7 @@
     "test:tests/bench/dispatchOverlap.test.js#counts eight overlapping dispatches and excludes an over-cap denial",
     "test:tests/bench/dispatchOverlap.test.js#sequential dispatches never reach a peak above one"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: measureOverlap runs on synthetic events; it would not catch a runtime that never actually overlaps eight real dispatches.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -137516,7 +137517,7 @@
    "refs": [
     "test:tests/mission/dispatchSlotRace.test.js#a loser holds no slot: after one ends, a retry is admitted"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: The test shows a denied loser holds no slot; it replays no start or end, so a partial replay-safe implementation would still pass.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -137528,7 +137529,7 @@
     "test:tests/mission/ompBackgroundJobs.test.js#replayed end and duplicate start do not double-apply",
     "test:tests/mission/goalJobs.test.js#replayed launch and duplicate notification are idempotent"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Counts goal/bash job start/end events under replay, not dispatch slot occupancy; a double slot release would go undetected.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -137742,7 +137743,7 @@
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA.test.js#each dispatch record carries its own lane and effort"
    ],
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only lane/effort recorded per dispatch; no Director routing decision or bounded handoff exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -137769,11 +137770,11 @@
    "row": "V5-04",
    "from": 322,
    "to": 322,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[339-340,420] integrated verification runs on the combined candidate through bin/ukit"
    ],
-   "gap": "",
+   "gap": "audit downgrade: cited A10 test builds the two writers as git-worktree fixtures; no isolated writer process is actually launched",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -137784,7 +137785,7 @@
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[334-336] outputs integrate in dependency order and the combined candidate uses the FINAL contract"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Checks the receipt baseCommit and the integrated bytes/log only; worker current directories are not verified and diffs only through changedPaths.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -137884,7 +137885,7 @@
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[328-329] independent and owner dispatches overlap"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: The test only records dispatch order (w-dep after w-contract ended); the owner change preceding dependent work is shown by the separate [334-336] test.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -138239,11 +138240,11 @@
    "row": "V5-04",
    "from": 408,
    "to": 408,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/mission/ownerStopTask.test.js#a STOP recorded while the dispatch waits for the mission lock refuses that dispatch"
    ],
-   "gap": "",
+   "gap": "audit downgrade: cited test covers only STOP racing the mission lock; failure handling and controlled takeover are not exercised, so a partial build would still pass",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -138254,7 +138255,7 @@
    "refs": [
     "test:tests/mission/goalJobs.test.js#replayed launch and duplicate notification are idempotent"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: The cited test counts background-job replay, not STOP/failure/takeover side effects; there is no count of operations prevented or duplicated under STOP.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -138275,7 +138276,7 @@
     "test:tests/handoff/claimCycleFencing.test.mjs#legacy unstamped active claim is protected",
     "test:tests/handoff/claimCycleFencing.test.mjs#late old-cycle release cannot delete the newer-cycle claim"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only the owner fence (legacy claim, late release) varies; worker cancel and active-state restore under an input change are not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -138417,7 +138418,7 @@
    "refs": [
     "test:tests/mission/evidenceBinding.test.js#modifying one covered file invalidates only that AC"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Covers source-file change invalidation only; re-running after integration or material owner steering is not exercised by the cited test.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -138439,7 +138440,7 @@
    "refs": [
     "test:tests/mission/plan.test.js#owner STOP prevents further execution and survives resume"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: STOP blocks and survives a fresh read, but there is no authenticity check on STOP and recovery restoring eligibility after resume is not shown.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -138472,7 +138473,7 @@
    "refs": [
     "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only a pending dependency job is covered; pending capability, reviewer or grant cases are not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035"
   },
   {
@@ -138604,7 +138605,7 @@
    "refs": [
     "test:tests/mission/a22Scenario.test.js#retry, reassign, escalate; blocker yields without re-asking; clearing it resumes the same mission"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Goal/mission identity checked across dispatch, job retries and blocker recovery only; review and integration stages are never exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -138648,7 +138649,7 @@
     "test:tests/mission/v5DecisionGrantScope.test.js#a clear recommendation applies automatically with a receipt; no question is produced",
     "test:tests/mission/v5DecisionGrantScope.test.js#a genuine tie yields exactly one simple choice, Recommended first, and applies nothing"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only shows no-question on clear rec and one choice on a tie (preference); missing-info and authorization ask paths not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -138672,7 +138673,7 @@
     "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[328-329] independent and owner dispatches overlap",
     "test:tests/mission/dispatchSchedule.test.js#overlapping declared files are denied naming the owner; disjoint files proceed"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Overlap and write-scope denial shown, but resource budget not exercised; A10 body never asserts the cap despite the test name.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139004,7 +139005,7 @@
     "test:tests/mission/dispatchSchedule.test.js#wait time is measured from a denial to its owner ending",
     "test:tests/e2e/journeys/v5AcceptanceA10.test.js#the independent branch is offered while the owner runs"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Wait measured only for file-conflict denials, not concurrency-slot wait; readiness is computed (nextStep), not measured.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139026,7 +139027,7 @@
     "test:tests/release/releaseDagOwnLoad.test.js#adaptiveHeavyCap prefers ownLoad over the instantaneous count, and stays strict on real external load",
     "test:tests/scripts/testBatchesWorkers.test.js#memory fallback: predicted top-N RSS above target splits batch"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Dispatch heavy cap is a count; adaptiveHeavyCap mixes load/mem into one cap (release DAG); test-batch RSS split is not heavy-job limits.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139061,7 +139062,7 @@
     "test:tests/mission/dispatchCap.test.js#config clamps to 1..8 and parallel default never exceeds it",
     "test:tests/mission/dispatchSchedule.test.js#overlapping declared files are denied naming the owner"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Cap clamp tested only in resolver function; no test shows a custom cap enforced by the dispatch scheduler alongside file ownership.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139123,7 +139124,7 @@
    "refs": [
     "test:tests/mission/scheduleEvidence.test.js#unrecorded fields are UNKNOWN, never invented; a still-running dispatch has no end"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Test covers UNKNOWN end time of a running dispatch; nothing about concurrency 1/4/8 or installed-adapter capability status.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139313,7 +139314,7 @@
    "refs": [
     "test:tests/native/impactParity.js.test.js#body change propagates to all transitive dependents (no API-based cutoff)"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Transitive cross-module propagation shown; workspace/package-boundary changes not exercised in the cited test.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139431,7 +139432,7 @@
    "refs": [
     "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: decide() fed synthetic numbers; no profiled boundary or real-workload measured comparison is performed.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139501,7 +139502,7 @@
     "test:tests/mission/stopObligations.test.js#one verification evidence covers two ACs (reusable check)",
     "test:tests/mission/plan.test.js#candidate change invalidates only evidence and jobs bound to the old candidate"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Reuse of one evidence across ACs and selective invalidation shown; reuse of prior valid decisions is not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139524,7 +139525,7 @@
    "refs": [
     "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only resume reconcile reports candidate change; recommendation and waiting stages and block-before-use are not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139609,7 +139610,7 @@
     "test:tests/scripts/parallelAgentsTimeout.test.js#a zero wall-clock level is excluded from eligible instead of NaN-crashing reduce",
     "test:tests/scripts/parallelAgentsTimeout.test.js#base wall clock 0 marks every row unmeasurable"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only guards a zero denominator; comparability of denominators (same workload/agents) is never established or checked.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139656,7 +139657,7 @@
    "refs": [
     "test:tests/release/publishGuard.test.js#refuses a verification run that did not PASS end to end"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only refuses a non-PASS verification run; operator compute policy preservation not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139727,7 +139728,7 @@
     "test:tests/mission/plan.test.js#candidate change invalidates only evidence and jobs bound to the old candidate",
     "test:tests/mission/v5DecisionGrantScope.test.js#evidence bound to a different candidate is not a grant for the current one"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Binding shown only for candidate; task and requirement binding of decisions not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139888,7 +139889,7 @@
    "refs": [
     "test:tests/scripts/parallelAgentsTimeout.test.js#recommendation still picks the best perRunCost among eligible levels"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only case picks higher concurrency (4 over 1); no case where lower concurrency is determined faster/equal.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139899,7 +139900,7 @@
    "refs": [
     "test:tests/bench/parallelAgentsN8Evidence.test.js#keeps failures and the n=8 deadline visible instead of claiming a green run"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: n=8 timeouts and 'not green' visible, but the actual missing condition/prerequisite is never asserted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139933,7 +139934,7 @@
    "refs": [
     "test:tests/bench/parallelAgentsN8Evidence.test.js#keeps failures and the n=8 deadline visible instead of claiming a green run"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: n=8 kept not green, but no exact prerequisite is recorded or asserted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -139984,7 +139985,7 @@
    "refs": [
     "test:tests/scripts/testBatchesVerdict.test.js#PASS only when every inventory id is reported and nothing failed"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Aggregate PASS with skips counted, but no comparison to an unbatched/reference outcome to show equivalence.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -140032,11 +140033,11 @@
    "row": "V5-12",
    "from": 309,
    "to": 309,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/scripts/testBatchesRun.test.js#accounts every collected id across batches and reports all outcome kinds"
    ],
-   "gap": "",
+   "gap": "audit downgrade: cited test covers test-batch case counting only; memory feedback is not exercised",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -140088,7 +140089,7 @@
    "refs": [
     "test:tests/scripts/testBatchesVerdict.test.js#batches never started (memory deferral) are INCOMPLETE, never green"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Memory-deferred batches are INCOMPLETE with notRun listed, but the prerequisite/reason surfaced to the user is not asserted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -140246,7 +140247,7 @@
    "refs": [
     "test:tests/e2e/journeys/v5AcceptanceA10.test.js#the independent branch is offered while the owner runs"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Independent branch only offered as ready during await-job; it is marked done after the job ended, so progress during wait not observed.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -140257,7 +140258,7 @@
    "refs": [
     "test:tests/release/publishGuard.test.js#refuses REVIEW_PENDING and CHANGES-REQUESTED receipt verdicts; only exactly APPROVED passes"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Review verdict exactness enforced; authorization side of the guard not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -140340,11 +140341,11 @@
    "row": "V5-12",
    "from": 409,
    "to": 409,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication"
    ],
-   "gap": "",
+   "gap": "audit downgrade: cited test proves publication is never repeated; no comparison of intended vs observed operation counts for proof parity and final delivery time",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -140409,11 +140410,11 @@
    "row": "V5-12",
    "from": 449,
    "to": 449,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/mission/plan.test.js#candidate change invalidates only evidence and jobs bound to the old candidate"
    ],
-   "gap": "",
+   "gap": "audit downgrade: cited test only marks evidence stale after a candidate change; nothing is re-run, and integration / owner-steering triggers are not exercised",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -140587,7 +140588,7 @@
     "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
     "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack"
    ],
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Registry is stubbed; no real post-publish check and source provenance is not tested.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -140618,7 +140619,7 @@
    "refs": [
     "test:tests/mission/stopObligations.test.js#a release mission stays open without a publish receipt"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Mission stays open without publish receipt; registry check and consumer proof are not part of the closure test.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
   },
   {
@@ -140914,7 +140915,7 @@
     "test:tests/mission/language.test.js#a Vietnamese brief points at the cached English representation",
     "test:tests/cli/missionDispatch.test.js#a Vietnamese brief gets the English-brief advisory; an English one does not"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Only the subagent-brief consumer is shown pointing at the cached view; other eligible consumers not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
@@ -140948,7 +140949,7 @@
     "test:tests/e2e/journeys/v5AcceptanceB.test.js#a VI master binds delivery vi / operating en and allows exactly one normalization",
     "test:tests/mission/language.test.js#stores once, hits by sha, refuses a second store"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Store-once budget enforced on a caller-supplied English file; no actual normalization call or candidate binding observed.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
@@ -141004,7 +141005,7 @@
     "test:tests/mission/masterR2Intake.test.js#mandatory appendix requirement keeps literals verbatim, has a task, a span and a sha-verified side file",
     "test:tests/mission/languageMapping.test.js#reports literals the English representation lost and source blocks with no counterpart"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Verbatim test uses an English master; VI case only reports lost literals, not preservation regardless of language.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
@@ -141027,7 +141028,7 @@
     "test:tests/mission/languageMapping.test.js#literalsOf picks paths, versions, ids and flags, not prose",
     "test:tests/mission/languageMapping.test.js#reports literals the English representation lost and source blocks with no counterpart"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: literalsOf/mapping check paths, versions, ids, flags; schemes and limits are not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
@@ -141072,7 +141073,7 @@
     "test:tests/mission/language.test.js#a Vietnamese brief points at the cached English representation",
     "test:tests/cli/missionDispatch.test.js#a Vietnamese brief gets the English-brief advisory; an English one does not"
    ],
-   "gap": "audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Brief only points at the cached English file; scoped original excerpts are not carried or asserted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
@@ -141433,7 +141434,7 @@
    "refs": [
     "test:tests/mission/language.test.js#Vietnamese master without cache asks for one normalization and VI delivery; lang recorded"
    ],
-   "gap": "full audit downgrade: cited test covers a nearby or partial case, not this requirement as stated",
+   "gap": "audit downgrade: Language vi is recorded, but the owner entry point is not recorded or asserted.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
