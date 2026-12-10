@@ -55,7 +55,7 @@ describe('the final verification entry and its stated scope', () => {
 });
 
 describe('a passing run records invocation, commands, exits, scope and the gate decision', () => {
-  // V5-10 #63 #367 #377 #163 #164 #103
+  // V5-10 #63 #367 #377 #163 #363 #175
   it('result.json names argv, cwd, toolchain, platform, verifier config and each phase command with its native exit', () => {
     const { root, bin } = fixture();
     passing(bin);
@@ -151,7 +151,7 @@ describe('failure, skips and recovery stay visible', () => {
 });
 
 describe('hand-off of the verified result to the next real caller', () => {
-  // V5-10 #169 #175 #177
+  // V5-10 #169
   it('the guard accepts the verifier result path for the same bytes and names the next missing prerequisite', () => {
     const { root, bin } = fixture();
     passing(bin);
