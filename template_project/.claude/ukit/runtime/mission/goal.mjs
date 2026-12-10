@@ -23,6 +23,7 @@ import { classifyCapacityFailure, classifyRouteFailure, observedUnavailable, rou
 import { processIdentity, processLiveness } from './hostproc.mjs';
 import { autoDelayStart, autoDelayEnd } from './delay.mjs';
 import { guardController } from './controller.mjs';
+import { classifyModelTier } from '../../index/tier-lane.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const GOAL_KIND_LIST = ['goal.activate', 'goal.close', 'goal.stop', 'goal.resume', 'dispatch', 'dispatch.end', 'dispatch.async', 'goal.job', 'goal.job.end', 'goal.work'];
@@ -54,7 +55,14 @@ function applyGoalEvent(st, e) {
   else if (e.kind === 'goal.resume') st.goal.stopped = null;
   else if (e.kind === 'dispatch') st.dispatches.set(d.toolUseId, { ...d, status: 'running', ts: e.ts });
   else if (e.kind === 'dispatch.async') { const x = st.dispatches.get(d.toolUseId); if (x && x.status === 'running') x.background = true; }
-  else if (e.kind === 'dispatch.end') { const x = st.dispatches.get(d.toolUseId); if (x && x.status === 'running') { x.status = d.status; x.endedAt = e.ts; } }
+  else if (e.kind === 'dispatch.end') {
+    const x = st.dispatches.get(d.toolUseId);
+    if (x && x.status === 'running') {
+      x.status = d.status; x.endedAt = e.ts;
+      // V5-05 #67: the effective route is what the host natively reported, not what was requested; a differing class means the host transformed the request.
+      if (d.observedModel) { x.observedModel = d.observedModel; if (d.observedTier) { x.effectiveTier = d.observedTier; x.routeTransformed = Boolean(x.tier) && d.observedTier !== x.tier; } }
+    }
+  }
   else if (e.kind === 'goal.job') st.jobs.set(d.taskId, { ...d, status: 'running', ts: e.ts });
   else if (e.kind === 'goal.job.end') { const x = st.jobs.get(d.taskId); if (x && x.status === 'running') { x.status = d.status; x.endedAt = e.ts; } }
   else if (e.kind === 'goal.work') { st.work.push({ ...d, ts: e.ts }); st.workTotal += 1; if (st.work.length > WORK_KEEP) st.work.shift(); }
@@ -69,7 +77,7 @@ function fold(events, sessionKey) {
 
 // Cached fold (goal-fold.json = {v, seq, anchorId, sessions: {sessionKey -> state}}): read only the events after `seq`.
 // Valid only when the event at `seq` is still the one the snapshot was built from; anything else rebuilds from the log.
-const FOLD_VERSION = 1;
+const FOLD_VERSION = 2;
 const foldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'goal-fold.json');
 const thaw = (o) => ({ goal: o.goal, dispatches: new Map(o.dispatches), jobs: new Map(o.jobs), work: o.work || [], workTotal: o.workTotal || 0 });
 const freeze = (st) => ({ goal: st.goal, dispatches: [...st.dispatches], jobs: [...st.jobs], work: st.work, workTotal: st.workTotal });
@@ -302,7 +310,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     if (!disp) return { ok: false, reason: 'unknown-dispatch' };
     const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
     if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
-    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null } : {}) } });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
     // V5-05 observed availability: a quota/capacity failure marks the tier unavailable for a cooldown; a success on it clears.
     try {
       const tier = clean(disp.data.tier, 20);
