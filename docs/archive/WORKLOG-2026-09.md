@@ -1,5 +1,12 @@
 # Worklog archive (rotated from docs/WORKLOG.md)
 
+## 2026-09-24 — Cycle C67: decision-first-runtime G5 (adapters/context/quality, omp-scoped)
+
+- **Adapters** (`adapters.js`): generic + Vitest selected parser; raw bytes only via artifactRefs; secret lines redacted; indeterminate never passed.
+- **Context** (`context.js`): frozen BoundedContext; byte budget incl. framing; eligible() gate per record; stale→omitted, unverified labeled+quoted; omissions always recorded.
+- **Completion gate** (`completionGate.js`): precedence FAILED>FIX_REQUIRED>MORE_EVIDENCE>PASS; modelJudgment 'pass' never overrides failed checks, non-pass downgrades; vmStatus failed→FAILED, recovery_required→FIX_REQUIRED; frozen verdict.
+- **Quality shadow** (`qualityComparison.js`): pure replay vs recorded ledger — agree/stricter/looser/unverifiable kinds; stricter counted in falsePassBlocks; 4 pinned flags decisionRuntime.{adapters,context,completion,quality} off default.
+- 4/4 approved (0 fix rounds); pushed 00da5f04. G6–G7 remain queued.
 
 ## 2026-09-24 — Cycle C68: decision-first-runtime G6 (selective optimization, omp-scoped)
 
