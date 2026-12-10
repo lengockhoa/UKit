@@ -74,7 +74,14 @@ const STATE_VI = {
 
 // Vietnamese delivery report: package, version, channel, integrity, consumer result and the failing stage.
 // consumerVerified is true only when a receipt backs the isolated-install verification of that channel.
-export function formatReleaseReportVi(summary, { candidate = null } = {}) {
+/** Update path claim + evidence: verified only when a passing upgrade-evidence file names this predecessor and candidate. */
+export function resolveUpdatePath({ from = null, evidence = null, version }) {
+  const proven = evidence && evidence.ok === true && evidence.candidate === version && typeof evidence.predecessor === 'string' && evidence.predecessor;
+  if (proven && (!from || from === evidence.predecessor)) return { from: evidence.predecessor, verified: true };
+  return from ? { from, verified: false } : null;
+}
+
+export function formatReleaseReportVi(summary, { candidate = null, updatePath = null, limits = null } = {}) {
   const s = summary ?? describeRelease(null);
   const consumer = s.state === 'usable' ? 'đạt (cài sạch từ latest)' : (s.state === 'verified-next' || s.state === 'promoted' ? 'đạt từ kênh next' : 'chưa xác minh');
   const lines = [
@@ -86,8 +93,15 @@ export function formatReleaseReportVi(summary, { candidate = null } = {}) {
     `Kết quả người dùng cài sạch: ${consumer}`,
   ];
   if (candidate) lines.push(`Ứng viên: ${candidate}`);
+  // Update path: the predecessor version the candidate was reached from through the ordinary `ukit update` entry.
+  // Shown as verified only with upgrade evidence (updatePath.verified); a bare --from claim is labelled unverified.
+  if (updatePath?.from) lines.push(`Đường cập nhật: ${updatePath.from} -> ${s.version ?? 'không rõ'} qua ukit update${updatePath.verified ? '' : ' (chưa kiểm chứng trong lần chạy này)'}`);
+  // Verification limits (host/platform/fixture) are stated, never implied to be universal.
+  if (limits) lines.push(`Giới hạn kiểm chứng: ${limits}`);
   if (s.adopted) lines.push('Lưu ý: bản đã có sẵn trên registry và được nhận lại, không phát hành lần hai.');
   if (s.failed) lines.push(`Dừng tại ${s.failed.stage}: ${s.failed.reason}`);
+  // Next safe resume trigger: the ledger keeps every receipted step, so re-running the same command continues here.
+  if (s.state !== 'usable') lines.push(`Điều kiện còn lại / bước tiếp: ${s.failed ? `khắc phục lỗi tại ${s.failed.stage}` : 'hoàn tất các bước chưa có biên nhận'}, rồi chạy lại cùng lệnh; các bước đã có biên nhận không chạy lại.`);
   return lines.join('\n');
 }
 

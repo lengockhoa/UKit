@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // CLI for the M7 staged release. Run from the repo root AFTER `yarn release:verify` PASS + review receipt
 // (the publish guard still gates `npm publish` via prepublishOnly). Resumable: re-run the same command.
-//   node scripts/release/staged-release.mjs [--ledger <path>]
+//   node scripts/release/staged-release.mjs [--ledger <path>] [--from <predecessor version>] [--upgrade-evidence <file>]
+// The update path is reported as verified only when the evidence file (written by
+// `node scripts/e2e/real-v3-upgrade.mjs --evidence <file>`) names the predecessor and this candidate version.
 // Verification from a dist-tag: isolated `npm install -g <pkg>@<tag>` (temp prefix/cache/HOME) must install
 // the expected version with prebuilds/manifest.json present. After promotion also verify-release --post-publish.
 // The real-v3 -> candidate updater run (scripts/e2e/real-v3-upgrade.mjs) packs the local tree, so it is a
@@ -10,7 +12,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { runStagedRelease, describeRelease, formatReleaseReportVi } from './staged-release-core.mjs';
+import { runStagedRelease, describeRelease, formatReleaseReportVi, resolveUpdatePath } from './staged-release-core.mjs';
+import { candidateFingerprint } from './candidate-state.mjs';
 
 const root = process.cwd();
 const { name, version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -43,7 +46,15 @@ function localIntegrity() {
   try { const o = npm(['pack', '--dry-run', '--json']); return JSON.parse(o.stdout)[0]?.integrity ?? null; } catch { return null; }
 }
 const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, integrity: localIntegrity(), log: (m) => console.log(`[staged-release] ${m}`) });
-console.log(formatReleaseReportVi(r.summary));
+const argOf = (flag) => { const i = process.argv.indexOf(flag); return i > 0 ? process.argv[i + 1] ?? null : null; };
+const evidencePath = argOf('--upgrade-evidence') ?? path.join(root, '.ukit', 'storage', 'release-guard', `upgrade-${version}.json`);
+let upgradeEvidence = null;
+try { upgradeEvidence = JSON.parse(readFileSync(evidencePath, 'utf8')); } catch { /* no evidence: any --from stays unverified */ }
+const updatePath = resolveUpdatePath({ from: argOf('--from'), evidence: upgradeEvidence, version });
+let candidate = null;
+try { candidate = candidateFingerprint(root); } catch { /* not a git checkout: no candidate line rather than an invented one */ }
+const limits = `${process.platform}-${process.arch}, node ${process.version}, cài sạch qua npm trong thư mục tạm`;
+console.log(formatReleaseReportVi(r.summary, { candidate, updatePath, limits }));
 if (!r.ok) { console.error(`[staged-release] STOPPED at ${r.stage}: ${r.reason} (ledger ${ledgerPath}; fix and re-run to resume)`); process.exit(1); }
 console.log(`[staged-release] state=${describeRelease(r.ledger).state} channel=${describeRelease(r.ledger).channel} integrity=${describeRelease(r.ledger).integrity ?? 'unknown'}`);
 console.log(`[staged-release] ${name}@${version} published to next, verified, promoted to latest, verified.`);
