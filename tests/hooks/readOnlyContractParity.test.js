@@ -35,7 +35,9 @@ function hook(name, payload) {
     cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root },
     input: JSON.stringify(payload), encoding: 'utf8', timeout: 20000,
   });
-  expect(result.error).toBeUndefined();
+  // completion-gate.sh never reads stdin (its contract); when it exits before the payload is written,
+  // spawnSync reports EPIPE on the input write. That is the hook honouring its contract, not a failure.
+  if (result.error?.code !== 'EPIPE') expect(result.error).toBeUndefined();
   expect(result.status).toBe(0);
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }

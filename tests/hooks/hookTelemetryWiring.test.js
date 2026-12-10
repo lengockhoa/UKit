@@ -111,6 +111,8 @@ function runHook(hookPath, { env = {}, stdin = '', deadlineMs = 15000 } = {}) {
       clearTimeout(killer);
       resolve({ status: code, timedOut: false, stdout, stderr });
     });
+    // A hook may exit on its fast path before reading stdin; that EPIPE is not a hook failure.
+    child.stdin.on('error', (e) => { if (e.code !== 'EPIPE') throw e; });
     if (stdin) child.stdin.write(stdin);
     child.stdin.end();
   });
