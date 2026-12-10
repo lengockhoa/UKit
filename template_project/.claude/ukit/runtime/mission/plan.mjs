@@ -620,10 +620,9 @@ export function guardCommand(command, { st = null, stop = false } = {}) {
   if (!hit) return { allowed: true, kind: null };
   if (stop || st?.ownerStop) return { allowed: false, kind: hit[1], reason: 'owner-stop' };
   if (hit[1] === 'publish' && st) {
-    // The dist-tag the command targets is the channel the grant must cover (npm publish --tag next != latest).
-    const channel = (text.match(/--tag(?:=|\s+)([^\s;&|]+)/) || [])[1] || 'latest';
-    const pd = publishDecision(st, { version: st.candidate?.version, channel });
-    if (pd.decision !== 'eligible') return { allowed: false, kind: 'publish', reason: 'release-gate', decision: pd.decision, missing: pd.missing };
+    // npm configuration, package publishConfig and shell expansion can change the effective tag.
+    // This string-only guard cannot authenticate those inputs, so it must not infer a channel.
+    return { allowed: false, kind: 'publish', reason: 'channel-unverified' };
   }
   return { allowed: true, kind: hit[1] };
 }

@@ -86,21 +86,21 @@ describe('managed cleanup removes only task-owned worktrees whose outputs are pr
     const head = commitIn(A, 'app.js', 'detached output');
     const r = cleanupWorktrees({ projectRoot: root, sessionKey: 's1' });
     expect(r.removed).toEqual([]);
-    expect(r.kept).toEqual([{ path: A, reason: 'detached-head' }]);
+    expect(r.kept).toEqual([{ path: A, reason: 'ownership-unproven' }]);
     expect(repo.git(['-C', A, 'rev-parse', 'HEAD'])).toBe(head);
   });
 
   // V5-04 #127
-  it('a clean owned worktree is removed, its commits stay on the branch and its claim is dropped', () => {
+  it('a clean claimed worktree is retained when ownership is unproven', () => {
     const A = add('wf');
     own('s1', A);
     const head = commitIn(A, 'app.js', 'export const a = 5;\n');
     const r = cleanupWorktrees({ projectRoot: root, sessionKey: 's1' });
-    expect(r).toEqual({ removed: [{ path: A, head }], kept: [] });
-    expect(fs.existsSync(A)).toBe(false);
-    expect(listed()).not.toContain(A);
+    expect(r).toEqual({ removed: [], kept: [{ path: A, reason: 'ownership-unproven' }] });
+    expect(fs.existsSync(A)).toBe(true);
+    expect(listed()).toContain(A);
     expect(repo.git(['rev-parse', 'wf'])).toBe(head);
-    expect(worktreeSnapshot({ projectRoot: root, sessionKey: 's1' })).toEqual([]);
+    expect(worktreeSnapshot({ projectRoot: root, sessionKey: 's1' })).toHaveLength(1);
   });
 
   // V5-04 #127
@@ -112,7 +112,7 @@ describe('managed cleanup removes only task-owned worktrees whose outputs are pr
     fs.writeFileSync(path.join(A, 'new.js'), 'x');
     const r = cleanupWorktrees({ projectRoot: root, sessionKey: 's1' });
     expect(r.removed).toEqual([]);
-    expect(r.kept).toEqual([{ path: A, reason: 'uncommitted-changes', dirty: ['app.js', 'new.js'] }]);
+    expect(r.kept).toEqual([{ path: A, reason: 'ownership-unproven' }]);
     expect(fs.readFileSync(path.join(A, 'new.js'), 'utf8')).toBe('x');
   });
 
@@ -122,7 +122,7 @@ describe('managed cleanup removes only task-owned worktrees whose outputs are pr
     own('s1', mine); own('s2', theirs);
     fs.writeFileSync(path.join(root, 'user-draft.txt'), 'keep me');
     const r = cleanupWorktrees({ projectRoot: root, sessionKey: 's1' });
-    expect(r.removed.map((x) => x.path)).toEqual([mine]);
+    expect(r.removed).toEqual([]); expect(fs.existsSync(mine)).toBe(true);
     for (const d of [theirs, unclaimed]) { expect(fs.existsSync(d)).toBe(true); expect(listed()).toContain(d); }
     expect(fs.readFileSync(path.join(root, 'user-draft.txt'), 'utf8')).toBe('keep me');
     expect(worktreeSnapshot({ projectRoot: root, sessionKey: 's2' })[0]).toMatchObject({ path: theirs, bound: true });
@@ -140,20 +140,20 @@ describe('managed cleanup removes only task-owned worktrees whose outputs are pr
   });
 
   // V5-04 #327
-  it('Codex CLI: cleanup --dry-run reports without removing; cleanup then removes only the clean owned one', async () => {
+  it('Codex CLI: cleanup and dry run retain worktrees with unproven ownership', async () => {
     const clean = add('wl'); const dirty = add('wm');
     process.chdir(root);
     await cli('c1', 'capture', 'please implement the feature in app.js');
     await cli('c1', 'worktree', 'claim', clean); await cli('c1', 'worktree', 'claim', dirty);
     fs.writeFileSync(path.join(dirty, 'wip.js'), 'x');
     const dry = await cli('c1', 'worktree', 'cleanup', '--dry-run');
-    expect(dry.out).toContain(`worktree ${path.basename(clean)} would be removed`);
-    expect(dry.out).toContain(`worktree ${path.basename(dirty)} kept (uncommitted-changes: wip.js)`);
+    expect(dry.out).toContain(`worktree ${path.basename(clean)} kept (ownership-unproven)`);
+    expect(dry.out).toContain(`worktree ${path.basename(dirty)} kept (ownership-unproven)`);
     expect(fs.existsSync(clean)).toBe(true);
     const real = await cli('c1', 'worktree', 'cleanup');
-    expect(real.out).toMatch(new RegExp(`worktree ${path.basename(clean)} removed \\(HEAD [0-9a-f]{8} kept on its branch\\)`));
+    expect(real.out).toContain(`worktree ${path.basename(clean)} kept (ownership-unproven)`);
     expect(real.out).not.toContain(`worktree ${path.basename(dirty)} removed`);
-    expect(fs.existsSync(clean)).toBe(false);
+    expect(fs.existsSync(clean)).toBe(true);
     expect(fs.existsSync(path.join(dirty, 'wip.js'))).toBe(true);
   });
 });

@@ -144,9 +144,8 @@ export function worktreeSnapshot({ projectRoot, sessionKey }) {
 }
 
 /**
- * V5-04 (127/327): remove only worktrees this session claimed and can still prove, and only when their outputs are
- * preserved (no uncommitted or untracked file; commits stay on the branch). Foreign, unclaimed or dirty worktrees are
- * reported and never touched. `git worktree remove` without --force, so git itself refuses anything not clean.
+ * Claims establish association, not authority to destroy a worktree. Until creation ownership can be proved,
+ * cleanup reports claimed worktrees as kept and never removes them, including in dry-run mode.
  */
 export function cleanupWorktrees({ projectRoot, sessionKey, dryRun = false }) {
   const root = real(projectRoot);
@@ -154,18 +153,8 @@ export function cleanupWorktrees({ projectRoot, sessionKey, dryRun = false }) {
   try {
     for (const s of worktreeSnapshot({ projectRoot: root, sessionKey })) {
       if (!s.bound) { out.kept.push({ path: s.path, reason: s.reason }); continue; }
-      if (s.dirty.length) { out.kept.push({ path: s.path, reason: 'uncommitted-changes', dirty: s.dirty }); continue; }
-      // Git worktree remove also deletes ignored files, so treat them as unpreserved user data.
-      const ignored = gitRaw(s.path, ['ls-files', '--others', '--ignored', '--exclude-standard', '-z']);
-      if (ignored === null) { out.kept.push({ path: s.path, reason: 'git-refused' }); continue; }
-      const ignoredPaths = ignored.split('\0').filter(Boolean);
-      if (ignoredPaths.length) { out.kept.push({ path: s.path, reason: 'ignored-files', dirty: ignoredPaths }); continue; }
-      // Detached HEAD may be the only reference to committed work; removal would make it unreachable.
-      if (!git(s.path, ['symbolic-ref', '--quiet', 'HEAD'])) { out.kept.push({ path: s.path, reason: 'detached-head' }); continue; }
-      if (dryRun) { out.removed.push({ path: s.path, head: s.head, dryRun: true }); continue; }
-      if (git(root, ['worktree', 'remove', s.path]) === null) { out.kept.push({ path: s.path, reason: 'git-refused' }); continue; }
-      const d = read(root); delete d.claims[s.path]; write(root, d);
-      out.removed.push({ path: s.path, head: s.head });
+      // A claim proves session association, not creation or consent to delete existing user data.
+      out.kept.push({ path: s.path, reason: 'ownership-unproven' });
     }
   } catch { /* fail-open: report what was done */ }
   return out;

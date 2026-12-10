@@ -140,8 +140,8 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'release') {
     const vr = flag(args, '--verified-ref');
     const cr = flag(args, '--consumer-ref');
-    // Source provenance defaults to the checkout's Git commit and the tags pointing at it (empty outside git).
-    const head = args[2] || gitHead(projectRoot);
+    // Only explicit source provenance may be recorded; the current checkout may be unrelated to the release.
+    const head = args[2] || '';
     const r = await plan.recordRelease({ ...ctx, version: args[0], tag: args[1] || 'latest', gitHead: head, gitTags: gitTagsAt(projectRoot, head), verifiedRef: typeof vr === 'string' ? vr : '', consumerRef: typeof cr === 'string' ? cr : '' });
     done(r, r?.duplicate ? `release ${args[0]} already recorded` : `release ${args[0]} recorded`);
     return;
@@ -248,6 +248,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (v.allowed) { log(`[UKit] mission guard: allowed${v.kind ? ` (${v.kind} command; no STOP, gates met)` : ''}.`); return; }
       log(safe(v.reason === 'owner-stop'
         ? '[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.'
+        : v.reason === 'channel-unverified' ? '[UKit] mission guard: REFUSED - effective publish channel cannot be verified from the command. Do not publish.'
         : `[UKit] mission guard: REFUSED - release gate unmet (${v.decision}${v.missing?.length ? `; missing: ${v.missing.join(', ')}` : ''}). Do not publish.`));
       process.exitCode = 1;
       return;
