@@ -295,6 +295,13 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const rec = journal?.getPrompt(projectRoot, missionId, pid);
       if (!lang || !rec) { fail(`prompt ${pid} not found.`); return; }
       const file = arg('--file');
+      // V5-20 English fast path: an English owner prompt is already the working representation — zero normalization
+      // calls. Neither a reservation nor a stored "translation" is ever made for it (the journal original is used).
+      if (rec.lang !== 'vi' && (file || argv.includes('--reserve'))) {
+        if (file) fail(`normalize refused: ${pid} is English; it is used directly as the working representation (0 normalization calls).`);
+        else log(`[UKit] mission: ${pid} is English; no normalization is needed (0 calls) — work from the original (ukit mission detail ${pid}).`);
+        return;
+      }
       if (argv.includes('--reserve') && lang.reserveNormalized) {
         // Reserve before translating: only the requester told `reserved` translates; others reuse or wait (no second call).
         // Agent-side translation of a long master can take many minutes: the reservation is only taken over after 30 min.
