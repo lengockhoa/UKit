@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-10",
+  "scope": "Live host runs for V5-02 (Codex rollout shape), V5-06 (A20/A26 playbook journeys on omp + Codex), V5-07 (A14 Sol live)",
+  "versions": {
+    "codex": "codex-cli 0.172.0 (ChatGPT login)",
+    "omp": "18.20.0, model unic/unic-lite (openai-responses provider)",
+    "ukit": "5.2.28 installed from worktree v5/gate-interleave",
+    "node": "v22.22.1",
+    "os": "darwin"
+  },
+  "project": "/tmp/v5live.Cgzi (throwaway git repo: src/a.js add(), test/a.test.js); global codex/omp config untouched",
+  "runs": [
+    {
+      "id": "codex-1",
+      "target": "V5-02",
+      "command": "codex exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox --json \"<capture; spawn_agent to run node --test; wait_agent; close_agent>\"",
+      "exit": 0,
+      "observed": {
+        "parentRollout": "~/.codex/sessions/2026/12/10/rollout-2026-12-10T07-37-59-01a25d62-b5c0-7763-9d48-389b9d93fd37.jsonl",
+        "childRollout": "~/.codex/sessions/2026/12/10/rollout-2026-12-10T07-38-14-01a25d62-f028-7c32-b7f2-bd1ab41c5c16.jsonl",
+        "session_meta": "id, cwd=/private/tmp/v5live.Cgzi, source=\"exec\"; child source={subagent:{thread_spawn:{parent_thread_id,...}}}",
+        "spawn_agent": "function_call arguments {\"message\":...} (no agent_type); output {\"agent_id\":\"01a25d62-f028-...\",\"nickname\":\"Popper\"}",
+        "wait_agent": "arguments {\"targets\":[id]}; output {\"status\":{id:{\"completed\":\"PASS ...\"}},\"timed_out\":false}",
+        "close_agent": "arguments {\"target\":id}; output {\"previous_status\":{\"completed\":...}}"
+      },
+      "ukitRecorded": {
+        "reconcile-codex#1": "exit 0: scanned 20 rollout(s), 2 for this project; recorded 0 new dispatch(es), 1 end(s); 759 unknown record(s) skipped",
+        "reconcile-codex#2": "exit 0: 0 new, 0 ends (idempotent)",
+        "why0new": "dispatch seq 7 (engine codex, toolUseId cx-call_lc03WHk3EgZfH1zUg1TVF1Dc) was already recorded by the child's own `ukit mission restore`, which runs reconcile",
+        "restore": "goal G-e774f34d7b: 1 dispatch, cx-call_lc03WHk3EgZfH1zUg1TVF1Dc [completed]"
+      },
+      "parserChange": "none needed; template_project/.claude/ukit/runtime/mission/codex-rollout.mjs matches the live shape"
+    },
+    {
+      "id": "codex-2",
+      "target": "V5-06 (Codex A20/A26 playbook journey)",
+      "command": "codex exec ... --json \"Bug: add() must also accept numeric strings ... fix + test\"",
+      "exit": 0,
+      "observed": "agent ran ukit mission capture, repro, test, verify; `ukit mission reply-check --playbook bug-fix` exit 1 on first reply (missing sections listed), agent revised, second reply-check exit 0 (\"Reply contract covered\")",
+      "ukitRecorded": "evidence.add kind=playbook-reply ref=bug-fix ok:false (seq 39) then ok:true (seq 40)"
+    },
+    {
+      "id": "omp-1",
+      "target": "V5-06 (omp journey)",
+      "command": "omp -p --model unic/unic-lite --thinking low --session-dir /tmp/v5live.omp-sess --max-time 240 --max-cost 1 --no-title \"<bug fix + delegate one subagent>\" </dev/null",
+      "exit": 0,
+      "observed": {
+        "hooks": "PROJECT_IMPORTANT and skill-router context injected (ukit-hook-context custom_message)",
+        "playbook": "router line 'Playbook candidates: feature-implementation, bug-fix' (multi-intent prompt); model replied 'playbook: none'; playbook-active.json {\"id\":null,\"checked\":true}",
+        "result": "fix made, tests 3/3 pass, Vietnamese reply with Đã làm / Đã kiểm chứng / Cần làm thêm",
+        "taskDispatch": "blocked 3x by UKit preflight: tasks[0] carried sourceSession:\"\" and model:\"\" (agent task, effort lo, tools []); model then told owner 'the task schema requires these fields'; no subagent ran"
+      }
+    },
+    {
+      "id": "omp-2",
+      "target": "V5-06",
+      "exit": "killed (no result)",
+      "observed": "omp hung at startup phase readPipedInput (stdin not closed in background shell); not evidence of anything; later runs use </dev/null"
+    },
+    {
+      "id": "omp-3",
+      "target": "V5-06 with improved guard guidance",
+      "command": "omp -p ... --session-dir /tmp/v5live.omp-sess3 --max-time 240 \"Bug: add(null, 2) must throw TypeError ... then delegate ONE subagent running node --test\" </dev/null",
+      "exit": 0,
+      "observed": {
+        "guidanceDelivered": "toolResult text ends with 'Both fields are optional in the omp task schema: delete the keys entirely (do not send them empty) and resend the same dispatch.' (new line confirmed live)",
+        "modelBehaviour": "unic-lite resent the identical payload with sourceSession:\"\", model:\"\" 3x, then filed report_issue and told owner the schema requires the fields",
+        "playbook": "router listed candidates small-feature, bug-fix (prompt spans fix + delegation) -> no single playbook injected",
+        "result": "fix + regression test, node --test 4/4 pass (run by main agent), Vietnamese reply sections present"
+      }
+    },
+    {
+      "id": "omp-4",
+      "target": "control: UKit guard disabled in the temp project only (restored afterwards, verified)",
+      "command": "omp -p ... --session-dir /tmp/v5live.omp-sess4 \"delegate ONE subagent running node --test\" </dev/null",
+      "exit": 0,
+      "observed": "same model sends sourceSession:\"\" / model:\"\" (3rd try model:[]); omp's own validator rejects every attempt with '`sourceSession` is only accepted for the `seance` agent.'; no subagent ran",
+      "conclusion": "the dispatch failure is not caused by UKit: omp 18.20.0 native validation rejects the same payload. The guard only replaces a less helpful native message with a more specific one."
+    },
+    {
+      "id": "omp-5",
+      "target": "probe: would JSON null instead of \"\" pass (guard disabled temporarily, restored, verified)",
+      "exit": "omp printed 'Deadline exceeded'; no session file written",
+      "observed": "UNKNOWN - no tool call was made before the deadline"
+    }
+  ],
+  "rootCauseNotes": {
+    "ompSchema": "omp binary: task item schema has \"sourceSession?\": string, \"model?\": string|string[] (optional); native check `if (s.sourceSession !== undefined) return 'only accepted for seance'`",
+    "strictMode": "omp's strict-tool transform (sF) rewrites every optional property as required anyOf[T, null] when strict tools are applied; a normaliser deletes null for non-required optional keys. Whether strict tools are applied for provider unic (openai-responses, no toolStrictMode set) on this run is UNKNOWN; if they are, the model is forced to emit the keys, which would explain why it sends \"\" and calls them required. Not verified live (omp-5 timed out).",
+    "status": "open: small-model omp subagent dispatch with unic-lite fails both with and without UKit; guidance improvement is correct but did not change this model's behaviour"
+  },
+  "verdicts": {
+    "V5-02_codex_rollout_shape": "VERIFIED live: spawn_agent/wait_agent/close_agent + session_meta shapes match codex-rollout.mjs; reconcile-codex recovers the dispatch/end and is idempotent",
+    "V5-06_codex": "VERIFIED live: bug-fix reply-check rejects then accepts; both outcomes recorded as playbook-reply evidence",
+    "V5-06_omp": "PARTIAL: hooks + router + Vietnamese reply contract observed live; playbook not injected on the two multi-intent prompts (router lists candidates, model chose none); omp subagent dispatch NOT observed (host-native rejection, see omp-4)",
+    "V5-07_A14_sol_live": "NOT RUN: live run budget (~6) consumed by the omp dispatch investigation; stub-transport evidence unchanged"
+  },
+  "codeChanges": {
+    "template_project/.claude/ukit/runtime/omp-task-dispatch-guard.mjs": "guidance adds 'Both fields are optional in the omp task schema: delete the keys entirely...' for ordinary-item violations",
+    ".claude/ukit/runtime/omp-task-dispatch-guard.mjs": "installed mirror, same change",
+    "tests/hooks/ompDispatchRetryGuard.test.js": "+1 test for the optional-fields line (and its absence on batch-root-only violations)"
+  },
+  "tests": "ompDispatchRetryGuard, ompDispatchBridge, codexRollout, codexRolloutRealShape: 4 files / 58 tests pass"
+}

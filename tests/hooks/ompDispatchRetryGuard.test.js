@@ -207,6 +207,16 @@ describe('OMP dispatch preflight (public replay, block-only)', () => {
     expect(r.guidance).toContain('Remove field');
   });
 
+  it('tells the model both fields are optional, so a blocked dispatch is fixed by omitting them (live omp 18.20.0 run)', async () => {
+    // A live omp run sent tasks[0] with sourceSession:"" and model:"", was blocked 3x and then claimed the task schema
+    // requires them. omp's own schema marks both `sourceSession?` / `model?`.
+    const r = await call({ tasks: [ordinary({ sourceSession: '', model: '' })] });
+    expect(r.action).toBe('block');
+    expect(r.guidance).toMatch(/optional in the omp task schema: delete the keys entirely/);
+    const root = await call({ tasks: [ordinary()], sourceSession: 'parent' });
+    expect(root.guidance).not.toMatch(/optional in the omp task schema/);
+  });
+
   it('blocks a batch with exact per-index remove-field guidance', async () => {
     const r = await call({ tasks: [ordinary(), ordinary({ model: null })], sourceSession: 'parent' });
     expect(r.action).toBe('block');

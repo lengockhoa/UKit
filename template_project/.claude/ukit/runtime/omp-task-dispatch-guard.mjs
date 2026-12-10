@@ -177,6 +177,12 @@ function guidanceFor(violations, exhausted, attempts) {
     }
     return `Remove field \`${v.field}\` from ${v.path}: an ordinary agent (agent !== 'seance') must not carry it — any value, even '' or null, is rejected. Keep the agent, tools and isolation unchanged; do not switch the agent.`;
   });
+  // Live omp 18.20.0 run (2026-12-10): a small model sent `sourceSession: ""` / `model: ""`, was blocked three
+  // times, and then told the owner "the task schema requires these fields" and dropped the subagent. Both fields are
+  // optional (`sourceSession?`, `model?`) in omp's own task schema, so say so: the fix is to omit the key entirely.
+  if (violations.some((v) => v.code !== 'batch-root-field-present')) {
+    lines.push('Both fields are optional in the omp task schema: delete the keys entirely (do not send them empty) and resend the same dispatch.');
+  }
   if (exhausted) {
     lines.push(`This exact invalid dispatch was already blocked ${attempts} times for this task. STOP retrying it: apply the removal above ONCE, or record this reviewer as NOT_RUN with the actual reason. Continue independent authorized work; do not invent configuration changes or bypass a denied tool.`);
   }
