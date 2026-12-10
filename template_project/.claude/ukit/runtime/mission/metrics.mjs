@@ -111,7 +111,7 @@ export function continuationEfficiency({ projectRoot, missionId } = {}) {
         }
         idleSince = null;
         running.add(sid);
-        if (d.taskId && Number.isInteger(d.taskRevision) && !refused.has(sid)) {
+        if (d.taskId && Number.isInteger(d.taskRevision)) {
           const key = `${d.taskId}@r${d.taskRevision}`;
           const n = (dispSeen.get(key) || 0) + 1; dispSeen.set(key, n);
           if (n > 1) { out.duplicates.dispatches += 1; dupItems.push({ type: 'dispatch', key, seq: e.seq }); }

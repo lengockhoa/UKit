@@ -2,10 +2,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { seedGitRepo } from '../helpers/gitSeed.js';
 
-export const RT = path.resolve('template_project/.claude/ukit/runtime');
+export const RT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../template_project/.claude/ukit/runtime');
 export const load = (f) => import(pathToFileURL(path.join(RT, f)).href);
 
 export const FAKE = `#!/usr/bin/env node
