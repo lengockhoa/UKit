@@ -88,13 +88,16 @@ function blocks(text) {
   return out.map((b, idx) => ({ ...b, idx, text: b.text.join('\n') }));
 }
 // Every repetition is bounded so a long token without spaces stays linear.
-const LITERAL = /`[^`\n]{1,200}`|(?:\.{0,2}\/)?[\w.-]{1,120}\/[\w./-]{1,200}|\bv?\d{1,6}(?:\.\d{1,6}){1,3}\b|\b[A-Z][A-Z0-9]{0,5}-\d{1,6}\b|--?[a-z][\w-]{0,60}|\b\d{2,12}\b/g;
+// URLs keep their scheme; double-quoted strings (ASCII or curly quotes) are exact product text (a UI label stays in its
+// locale); bare file names with a known extension are casing-sensitive (README.md is not readme.md).
+const LITERAL = /`[^`\n]{1,200}`|\bhttps?:\/\/[^\s`"'<>)]{1,200}|"[^"\n]{1,120}"|“[^”\n]{1,120}”|(?:\.{0,2}\/)?[\w.-]{1,120}\/[\w./-]{1,200}|\b[\w-]{1,80}\.(?:md|mdx|js|mjs|cjs|ts|tsx|jsx|json|jsonl|ya?ml|vue|py|sh|txt|toml|lock|css|html)\b|\bv?\d{1,6}(?:\.\d{1,6}){1,3}\b|\b[A-Z][A-Z0-9]{0,5}-\d{1,6}\b|--?[a-z][\w-]{0,60}|\b\d{2,12}\b/g;
 // A match cut by a length cap (the next char would continue the token) is dropped: it is not an exact literal.
 export function literalsOf(text) {
   const t = String(text ?? ''); const out = new Set();
   for (const m of t.matchAll(LITERAL)) {
     const rest = t.slice(m.index + m[0].length, m.index + m[0].length + 2); // a sentence-ending '.' does not continue a token
     if (m[0].startsWith('`')) { out.add(m[0]); continue; }
+    if (/^["“]/.test(m[0])) { out.add(m[0].slice(1, -1)); continue; } // the quoted text itself must survive verbatim
     const lit = m[0].replace(/\.+$/, ''); // a sentence-final '.' is punctuation, not part of the path/version
     if (lit && (lit !== m[0] || !/^(?:[\w/-]|\.[\w/])/.test(rest))) out.add(lit);
   }
@@ -147,6 +150,19 @@ function alignSections(src, en) {
   return { map, heads };
 }
 const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Force markers (V5-20 semantic fidelity): a source block that carries a negation, a mandatory marker, a condition or an
+// optional/example marker must keep the same force in its English block. Deterministic word lists (VI + EN); a force
+// present in the source but absent from the paired English is reported in `forceLost` (the English may add force).
+const FORCE = {
+  negation: [/(?<!\p{L})(?:không|đừng|chớ|cấm|chưa|never|not|no|don'?t|without|nothing|none)(?!\p{L})/iu],
+  mandatory: [/(?<!\p{L})(?:phải|bắt buộc|cần|luôn|must|always|required?|shall|mandatory|need to|needs to)(?!\p{L})/iu],
+  condition: [/(?<!\p{L})(?:nếu|trừ khi|chỉ khi|khi|if|unless|when|whenever|only when|only if|in case)(?!\p{L})/iu],
+  optional: [/(?<!\p{L})(?:có thể|nên|tùy chọn|tuỳ chọn|ví dụ|chẳng hạn|may|optional(?:ly)?|should|could|ideally|e\.g\.|for example|for instance|such as)(?!\p{L})/iu],
+};
+export function forceOf(text) {
+  const t = String(text ?? '').replace(/`[^`\n]*`/g, ' '); // a literal code span never carries prose force
+  return Object.keys(FORCE).filter((k) => FORCE[k].some((re) => re.test(t)));
+}
 const hasToken = (hay, lit) => new RegExp(String.raw`(?<![\w.])${esc(lit)}(?![\w]|\.\w)`).test(hay);
 export function buildMapping(source, english) {
   const src = blocks(source); const en = blocks(english);
@@ -184,10 +200,12 @@ export function buildMapping(source, english) {
   const mapping = src.map((b, i) => {
     const m = pair[i]; const hay = m ? m.text : enAll;
     const missing = literalsOf(b.text).filter((l) => !hasToken(hay, l.replace(/^`|`$/g, '')));
-    return { label: b.label, src: [b.l0, b.l1], srcSpan: spanOf(b), en: m ? [m.l0, m.l1] : null, missing };
+    const enForce = m ? new Set(forceOf(m.text)) : null;
+    const forceLost = enForce ? forceOf(b.text).filter((k) => !enForce.has(k)) : [];
+    return { label: b.label, src: [b.l0, b.l1], srcSpan: spanOf(b), en: m ? [m.l0, m.l1] : null, missing, forceLost };
   });
   const mapped = mapping.filter((x) => x.en).length;
-  return { mapping, coverage: { sourceBlocks: src.length, mapped, unmapped: src.length - mapped, missingLiterals: mapping.reduce((n, x) => n + x.missing.length, 0) } };
+  return { mapping, coverage: { sourceBlocks: src.length, mapped, unmapped: src.length - mapped, missingLiterals: mapping.reduce((n, x) => n + x.missing.length, 0), forceLost: mapping.reduce((n, x) => n + x.forceLost.length, 0) } };
 }
 
 // Budget = 1 call per sha: a second store is refused (the first English representation is reused).
@@ -317,6 +335,82 @@ export async function requestNormalized({ projectRoot, missionId, sha, produce, 
       return { status: 'accepted', record, produced: res.ok };
     } finally { clearIntent(f); }
   }
+}
+
+// V5-20 reconnect/restore: the language path of a mission derived from disk only (binding file, journal records, normalized/
+// records, reservation files). No detection is re-run against the current config, so a reconnect or a new session after
+// compaction sees the same selection. `prompts` = journal records (listPrompts); system/tool prompts are evidence, never
+// normalized. -> {binding:{operating,delivery,bound}, prompts:[{promptId,lang,sha,path:'direct'|'normalized'|'pending'|'required'|'short',
+//    calls, ref?}], calls, pending:[promptId]}
+export function languageState({ projectRoot, missionId, prompts = [], config } = {}) {
+  let bound = null;
+  try { bound = JSON.parse(fs.readFileSync(bindFile(projectRoot, missionId), 'utf8')); } catch { /* not bound yet */ }
+  const binding = bound ? { operating: bound.operating, delivery: bound.delivery, bound: true } : { ...resolveLanguagePolicy(config), bound: false };
+  const out = []; let calls = 0;
+  for (const p of prompts) {
+    if (!p || (p.origin && p.origin !== 'user')) continue;
+    const row = { promptId: p.promptId, lang: p.lang === 'vi' ? 'vi' : 'en', sha: p.textSha256 };
+    if (row.lang === 'en') { out.push({ ...row, path: 'direct', calls: 0 }); continue; }
+    const rec = getNormalized(projectRoot, missionId, p.textSha256);
+    if (rec) {
+      const n = Number.isInteger(rec.calls) && rec.calls > 0 ? rec.calls : 1;
+      calls += n;
+      out.push({ ...row, path: 'normalized', calls: n, ref: path.join('normalized', `${p.textSha256}.json`), model: rec.model });
+      continue;
+    }
+    const reserved = SHA.test(String(p.textSha256)) && fs.existsSync(intentFile(projectRoot, missionId, p.textSha256));
+    out.push({ ...row, path: reserved ? 'pending' : (p.text != null && !p.truncated && isShortPrompt(p.text) ? 'short' : 'required'), calls: 0 });
+  }
+  return { binding, prompts: out, calls, pending: out.filter((r) => r.path === 'pending' || r.path === 'required').map((r) => r.promptId) };
+}
+
+// One restore line (English, operational). Empty when the mission has no user prompt yet.
+export function renderLanguageLine(st, max = 400) {
+  if (!st?.prompts?.length) return '';
+  const rows = st.prompts.slice(-6).map((r) => `${r.promptId} ${r.lang} ${r.path}${r.path === 'normalized' ? ` (${r.calls} call${r.calls === 1 ? '' : 's'}, ${r.ref})` : ''}`);
+  const more = st.prompts.length > 6 ? `; +${st.prompts.length - 6} earlier` : '';
+  const t = `LANGUAGE: operating ${st.binding.operating} / delivery ${st.binding.delivery}${st.binding.bound ? ' (bound)' : ''}; normalization calls ${st.calls}; ${rows.join('; ')}${more}${st.pending.length ? `; reuse or reserve before translating: ukit mission normalize --prompt ${st.pending.at(-1)} --reserve` : ''}`;
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+}
+
+// V5-20 final owner report check (deterministic, advisory; the CLI exits 1 on findings). The report is rendered from current
+// proof: it must be in the bound delivery language, carry the three sections, keep exact literals the caller requires
+// (commands, paths, package ids), never claim an npm release that no verified release record backs, and never report a
+// requirement count that differs from the closure ledger.
+//   checkOwnerReport({reply, delivery='vi', requiredLiterals=[], closure?, releases?}) -> {ok, findings:[{code, detail}]}
+const SECTIONS_VI = ['Đã làm', 'Đã kiểm chứng', 'Cần làm thêm'];
+const RELEASE_CLAIM = /(?:đã|vừa)\s+(?:publish|phát hành|xuất bản|đẩy)[^\n]{0,40}\bnpm\b|\bnpm\b[^\n]{0,40}(?:đã|vừa)\s+(?:publish|phát hành|lên)|\bpublished\b[^\n]{0,30}\bnpm\b|@ngockhoale\/ukit@\d+\.\d+\.\d+/iu;
+const NEG_CLAIM = /(?:chưa|không|not|never)\s+(?:được\s+)?(?:publish|phát hành|xuất bản|đẩy|published)/iu;
+export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = [], closure = null, releases = null } = {}) {
+  const text = String(reply ?? '').normalize('NFC');
+  const findings = [];
+  const prose = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
+  if (!prose.trim()) return { ok: false, findings: [{ code: 'empty-report', detail: 'no report text' }] };
+  const lang = detectLanguage(prose).lang;
+  if (delivery === 'vi' && lang !== 'vi') findings.push({ code: 'wrong-language', detail: `report is ${lang}, delivery is vi` });
+  if (delivery === 'vi') {
+    const low = text.toLowerCase();
+    const absent = SECTIONS_VI.filter((h) => !low.includes(h.toLowerCase()));
+    if (absent.length) findings.push({ code: 'missing-section', detail: absent.join(', ') });
+    if (/còn dở/i.test(text)) findings.push({ code: 'forbidden-label', detail: 'Còn dở' });
+  }
+  for (const lit of requiredLiterals.map(String).filter(Boolean)) if (!text.includes(lit)) findings.push({ code: 'literal-altered', detail: lit });
+  if (RELEASE_CLAIM.test(text) && !NEG_CLAIM.test(text) && Array.isArray(releases) && !releases.some((r) => r?.verifiedRef)) {
+    findings.push({ code: 'unobserved-release-claim', detail: 'report claims an npm release but no post-publish verified release is recorded' });
+  }
+  if (closure?.requirements) {
+    const { satisfied, total } = closure.requirements;
+    for (const m of text.matchAll(/\b(\d{1,5})\s*\/\s*(\d{1,5})\s+(?:yêu cầu|requirement)/giu)) {
+      if (Number(m[1]) !== satisfied || Number(m[2]) !== total) findings.push({ code: 'count-mismatch', detail: `report ${m[1]}/${m[2]}, ledger ${satisfied}/${total}` });
+    }
+    if (closure.verdict !== 'closable') {
+      const rest = text.split(/cần làm thêm/i)[1] || '';
+      if (!rest.replace(/[\s:\-–—*#.]/g, '').length || /^\W*(?:không|không có|none|n\/a)\W*$/iu.test(rest.trim())) {
+        findings.push({ code: 'open-items-hidden', detail: `ledger is ${closure.status}; ${closure.items?.length || 0} item(s) must stay under Cần làm thêm` });
+      }
+    }
+  }
+  return { ok: findings.length === 0, findings };
 }
 
 const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.';
