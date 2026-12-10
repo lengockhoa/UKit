@@ -200,12 +200,16 @@ describe('V5-15 receipts, scope and handoff', () => {
   // V5-15 #366 #170 #171
   it('the Codex guard entry point refuses publish at the real permission boundary and allows it after the CLI grant', async () => {
     const c = await ship();
+    // An untagged yarn publish cannot settle its channel (5.2.40 guard), so the gate case names the channel explicitly.
     let r = await cli(c, 'guard', 'yarn', 'publish');
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('REFUSED - effective publish channel cannot be verified');
+    r = await cli(c, 'guard', 'yarn', 'publish', '--tag', 'latest');
     expect(r.code).toBe(1);
     expect(r.out).toContain('REFUSED - release gate unmet (not-eligible; missing: release-grant)');
     r = await cli(c, 'plan', 'grant', '2.0.0', '--by', 'owner');
     expect(r.out).toContain('release grant 2.0.0 recorded');
-    r = await cli(c, 'guard', 'yarn', 'publish');
+    r = await cli(c, 'guard', 'yarn', 'publish', '--tag', 'latest');
     expect(r.code).toBe(0);
   });
 
