@@ -157,7 +157,7 @@ export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, statu
     if (job.status !== 'running') return { ok: true, duplicate: true };
     const outcome = job.stopRequested ? 'cancelled' : OUTCOME[status];
     const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: `goal.job.end:${tid}`, sessionKey, data: { goalId: g.goalId, taskId: tid, status } });
-    await endJob({ projectRoot, missionId, jobId: `bash-${tid}`, outcome, ref: tid });
+    await endJob({ projectRoot, missionId, jobId: `bash-${tid}`, outcome, ref: tid, ...(job.stopRequested ? { reported: OUTCOME[status] } : {}) });
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
 }

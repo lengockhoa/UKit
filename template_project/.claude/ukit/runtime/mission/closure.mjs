@@ -97,8 +97,10 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     rep.ownerStop = standingOwnerStop(listPrompts(projectRoot, mid));
     // A goal left stopped without a standing journal STOP (e.g. a resume prompt whose goal.resume never landed) is still open.
     rep.goalStopped = gs?.stopped && !rep.ownerStop ? { goalId: gs.goalId, ts: gs.stopped.ts } : null;
-    rep.blockers = (readPlan(projectRoot, mid)?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
     const plan = readPlan(projectRoot, mid);
+    rep.blockers = (plan?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
+    // V5-09: each remaining blocker is named with its actual cause and the safe resume trigger (its prerequisite).
+    const resumeOf = new Map((plan?.blockers || []).map((b) => [b.id, b.prerequisite || '']));
     const pubReq = reqs.find((r) => wantsPublish(r.text));
     if (pubReq) {
       const pubs = (plan?.mutations || []).filter((m) => /publish/i.test(m.action));
@@ -125,7 +127,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     for (const j of rep.openJobs) rep.items.push(`open job ${j.id}`);
     if (rep.ownerStop) rep.items.push(`standing owner STOP (${rep.ownerStop.promptId})`);
     if (rep.goalStopped) rep.items.push(`goal ${rep.goalStopped.goalId} is stopped; resume it explicitly before closing`);
-    for (const b of rep.blockers) rep.items.push(`plan blocker ${b.id}`);
+    for (const b of rep.blockers) rep.items.push(`plan blocker ${b.id}: ${b.cause}${resumeOf.get(b.id) ? `; resume when: ${resumeOf.get(b.id)}` : '; resume trigger not recorded'}`);
     rep.status = rep.refused.length ? 'refused' : (rep.goalStopped || rep.ownerStop) ? 'stopped' : rep.items.length ? (rep.unverified.length || rep.dropped.length || !Object.keys(g.state.reqs).length ? 'unverified' : 'open') : 'ok';
     if (!rep.items.length) rep.verdict = 'closable';
     return rep;
