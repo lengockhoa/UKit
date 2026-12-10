@@ -66,6 +66,18 @@ describe('actual worktree state: directory, input revision and diff', () => {
 
 describe('managed cleanup removes only task-owned worktrees whose outputs are preserved', () => {
   // V5-04 #127
+  it('a detached worktree with an unreferenced commit is kept to preserve its output', () => {
+    const A = add('detached');
+    own('s1', A);
+    repo.git(['-C', A, 'checkout', '-q', '--detach']);
+    const head = commitIn(A, 'app.js', 'detached output');
+    const r = cleanupWorktrees({ projectRoot: root, sessionKey: 's1' });
+    expect(r.removed).toEqual([]);
+    expect(r.kept).toEqual([{ path: A, reason: 'detached-head' }]);
+    expect(repo.git(['-C', A, 'rev-parse', 'HEAD'])).toBe(head);
+  });
+
+  // V5-04 #127
   it('a clean owned worktree is removed, its commits stay on the branch and its claim is dropped', () => {
     const A = add('wf');
     own('s1', A);
