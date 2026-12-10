@@ -53,6 +53,7 @@ export function printMissionHelp(log = console.log) {
   log('  guard <command>  Codex: run BEFORE git commit/push/tag or npm publish; exit 1 = refused (owner STOP or release gate unmet)');
   log('  job start <id> "<command>" [--pid N] | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex); --pid records the OS process + start time');
   log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');
+  log('  worktree claim <path> | status [--json] | cleanup [--dry-run] [--json]   claim/report this session\'s worktrees; cleanup removes none (reports each claimed worktree as kept: ownership-unproven)');
   log('  controller acquire [--ttl-min N] | renew | release | status   session-level controller lease: only the holder may dispatch/close; takeover after expiry bumps the generation');
   log('  delay start <id> <quota|approval|other> [note] | delay end <id> | delay report   record/summarize quota or approval waits (UNKNOWN when unrecorded)');
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
@@ -61,7 +62,7 @@ export function printMissionHelp(log = console.log) {
   log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--scope s] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>] [--scope executed] [--candidate <ran-on>]');
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
   log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R]');
-  log('  plan grant <version> [--action publish] [--by owner]  V5-14 grant bound to the current candidate (needed when releaseGates name release-grant)');
+  log('  plan grant <version> [--action publish] [--by owner] [--channel next]  V5-14 grant bound to the current candidate and channel (default latest; needed when releaseGates name release-grant)');
   log('  plan expansion propose <id> "<title>" [--evidence e] [--modules a,b] [--value v] [--scope s] | expansion accepted|declined <id>');
   log('  plan blocker set <id> "<cause>" "<prerequisite>" [--milestone M] | blocker clear <id> | suspend "<reason>"');
   log('  plan reconcile [--candidate c] [--version v] [--registry-version v] [--live-jobs id1,id2]');
@@ -77,6 +78,24 @@ function flag(args, name) {
 
 function gitHead(cwd) {
   try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+}
+// The dist-tag a publish without an explicit --tag would use: package.json publishConfig.tag, else npm's effective `tag`
+// config (env + every npmrc layer, resolved by npm itself; only that one value is read). Unreadable -> false (fail closed).
+async function configuredPublishTag(projectRoot) {
+  try {
+    const pj = JSON.parse(await fsp.readFile(path.join(projectRoot, 'package.json'), 'utf8'));
+    const t = pj?.publishConfig?.tag;
+    if (t !== undefined) return typeof t === 'string' && t ? t : false;
+  } catch (e) { if (e?.code !== 'ENOENT') return false; }
+  try {
+    const out = execFileSync('npm', ['config', 'get', 'tag'], { cwd: projectRoot, encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'], shell: process.platform === 'win32' }).trim();
+    return out && out !== 'undefined' ? out : false;
+  } catch { return false; }
+}
+// V5-07 #464: the Git tags pointing at a commit (source provenance of a release); [] outside a git checkout, never invented.
+function gitTagsAt(cwd, head) {
+  if (!head) return [];
+  try { return execFileSync('git', ['tag', '--points-at', head], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').map((t) => t.trim()).filter(Boolean); } catch { return []; }
 }
 
 async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null }) {
@@ -135,7 +154,9 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'release') {
     const vr = flag(args, '--verified-ref');
     const cr = flag(args, '--consumer-ref');
-    const r = await plan.recordRelease({ ...ctx, version: args[0], tag: args[1] || 'latest', gitHead: args[2] || '', verifiedRef: typeof vr === 'string' ? vr : '', consumerRef: typeof cr === 'string' ? cr : '' });
+    // Only explicit source provenance may be recorded; the current checkout may be unrelated to the release.
+    const head = args[2] || '';
+    const r = await plan.recordRelease({ ...ctx, version: args[0], tag: args[1] || 'latest', gitHead: head, gitTags: gitTagsAt(projectRoot, head), verifiedRef: typeof vr === 'string' ? vr : '', consumerRef: typeof cr === 'string' ? cr : '' });
     done(r, r?.duplicate ? `release ${args[0]} already recorded` : `release ${args[0]} recorded`);
     return;
   }
@@ -168,8 +189,8 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     return;
   }
   if (sub === 'grant') {
-    const action = flag(args, '--action'); const by = flag(args, '--by');
-    done(await plan.grantRelease({ ...ctx, version: args[0], action: typeof action === 'string' ? action : 'publish', by: typeof by === 'string' ? by : '' }), `release grant ${args[0]} recorded`);
+    const action = flag(args, '--action'); const by = flag(args, '--by'); const channel = flag(args, '--channel');
+    done(await plan.grantRelease({ ...ctx, version: args[0], action: typeof action === 'string' ? action : 'publish', by: typeof by === 'string' ? by : '', channel: typeof channel === 'string' ? channel : '' }), `release grant ${args[0]}${typeof channel === 'string' && channel !== 'latest' ? ` (channel ${channel})` : ''} recorded`);
     return;
   }
   if (sub === 'expansion') {
@@ -237,10 +258,14 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!cmd) { fail('guard needs the command: ukit mission guard <command>'); return; }
       const st = missionId ? plan.readPlan(projectRoot, missionId) : null;
       const stop = Boolean(missionId && plan.missionOwnerStopFor(projectRoot, [sessionKey]));
-      const v = plan.guardCommand(cmd, { st, stop });
+      // No explicit --tag: npm's own resolved default is the channel; yarn/pnpm resolve theirs differently, so fail closed.
+      const untagged = /\b(?:npm|yarn|pnpm)\b[^;&|]*\bpublish\b/.test(cmd) && !/(?:^|\s)--tag\b/.test(cmd);
+      const configChannel = !untagged ? null : /\b(?:yarn|pnpm)\b/.test(cmd) ? false : await configuredPublishTag(projectRoot);
+      const v = plan.guardCommand(cmd, { st, stop, configChannel });
       if (v.allowed) { log(`[UKit] mission guard: allowed${v.kind ? ` (${v.kind} command; no STOP, gates met)` : ''}.`); return; }
       log(safe(v.reason === 'owner-stop'
         ? '[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.'
+        : v.reason === 'channel-unverified' ? `[UKit] mission guard: REFUSED - effective publish channel cannot be verified (${v.detail || 'unknown'}); pass an explicit literal --tag <channel>. Do not publish.`
         : `[UKit] mission guard: REFUSED - release gate unmet (${v.decision}${v.missing?.length ? `; missing: ${v.missing.join(', ')}` : ''}). Do not publish.`));
       process.exitCode = 1;
       return;
@@ -256,6 +281,16 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         if (!r.claimed) process.exitCode = 1;
         return;
       }
+      if (argv[1] === 'cleanup' && wb.cleanupWorktrees) {
+        // V5-04 (127/327): remove only this session's provable, clean worktrees; everything else is reported and kept.
+        const r = wb.cleanupWorktrees({ projectRoot, sessionKey, dryRun: argv.includes('--dry-run') });
+        if (argv.includes('--json')) { log(JSON.stringify(r)); return; }
+        for (const x of r.removed) log(`[UKit] mission: worktree ${path.basename(x.path)} ${x.dryRun ? 'would be removed' : 'removed'} (HEAD ${String(x.head).slice(0, 8)} kept on its branch).`);
+        for (const x of r.kept) log(`[UKit] mission: worktree ${path.basename(x.path)} kept (${x.reason}${x.dirty ? `: ${x.dirty.slice(0, 5).join(', ')}` : ''}).`);
+        if (!r.removed.length && !r.kept.length) log('[UKit] mission: no worktrees claimed by this session.');
+        return;
+      }
+      if (argv.includes('--json') && wb.worktreeSnapshot) { log(JSON.stringify(wb.worktreeSnapshot({ projectRoot, sessionKey }))); return; }
       const rows = wb.reportWorktrees({ projectRoot, sessionKey });
       if (!rows.length) { log('[UKit] mission: no linked worktrees.'); return; }
       for (const r of rows) log(`[UKit] mission: worktree ${path.basename(r.path)}: ${r.worktree ? 'bound' : 'unbound'} (${r.reason})`);

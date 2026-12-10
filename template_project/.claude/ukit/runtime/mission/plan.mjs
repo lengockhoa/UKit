@@ -25,11 +25,13 @@
 //   recordDecision({..., id, decision, scope?, rejected?, taskId?, reqId?, candidate?})   scoped decisions incl. rejected
 //        experiments; bound to the task/requirement it serves and the candidate it was made on (default: current), so a
 //        later candidate change marks it stale (read-time) instead of silently reusing it.
-//   recordRelease({..., version, tag?, gitHead?, integrity?, candidate?, verifiedRef?, consumerRef?})   idempotent per version+tag;
+//   recordRelease({..., version, tag?, gitHead?, gitTags?, integrity?, candidate?, verifiedRef?, consumerRef?})   idempotent per version+tag;
+//        gitHead/gitTags = Git commit and the tags pointing at it (source provenance of the released candidate)
 //        verifiedRef = post-publish verification evidence (artifact matches the qualified candidate)
-//   grantRelease({..., action, version, candidate?, by?})            V5-14 candidate-bound grant (evidence kind
-//        'release-grant', ref '<action>@<version>'). Required only when the plan's releaseGates name 'release-grant';
-//        a grant for another version, action or candidate never authorizes this one.
+//   grantRelease({..., action, version, candidate?, by?, channel?})  V5-14 candidate-bound grant (evidence kind
+//        'release-grant', ref '<action>@<version>' = latest channel, '<action>@<version>#<channel>' = that dist-tag only).
+//        Required only when the plan's releaseGates name 'release-grant'; a grant for another version, action, channel or
+//        candidate never authorizes this one.
 //   proposeExpansion({..., id, title, evidence?, modules?, value?, scope?}) / decideExpansion({..., id, decision})
 //        V5-15 optional broader work found mid-task. A proposal never enters milestones, nextStep or closure (the
 //        accepted scope is not held open); only an owner 'accepted' decision appends it as milestone 'x-<id>'.
@@ -143,9 +145,13 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   if (prior.some((j) => j.status === 'running')) return { ok: false, reason: 'already-running' };
   if (prior.some((j) => j.derived === 'deadline-passed')) return { ok: false, reason: 'unreconciled-timeout' };
   const attempt = prior.filter((j) => j.status !== 'success').length + 1;
+  // V5-07 #151: a job started by a session keeps its producing session and controller generation, so in-flight work stays
+  // attributable to the controller that launched it after a takeover or a candidate change.
+  const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
+  const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
   // A job id is started at most once: the start is keyed on the job id so racing replays that all passed the checks above
   // collapse in the store's locked dedupe (one job.start); the losers see duplicate-job-id like a sequential replay would.
-  const r0 = await appendEvent(projectRoot, missionId, { kind: 'job.start', dedupeKey: `job.start:${clean(jobId, 80)}`, data: { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt } });
+  const r0 = await appendEvent(projectRoot, missionId, { kind: 'job.start', dedupeKey: `job.start:${clean(jobId, 80)}`, data: { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt, ...(by ? { by } : {}) } });
   if (r0?.duplicate) return { ok: false, reason: 'duplicate-job-id' };
   const r = { ok: Boolean(r0?.ok), reason: r0?.reason };
   return { ...r, attempt };
@@ -187,13 +193,13 @@ export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '',
   const requestedAny = !executed && outcome === 'success' ? readPlan(projectRoot, missionId)?.jobs.find((x) => x.jobId === jid)?.scope : '';
   return emit(projectRoot, missionId, 'job.end', { jobId: jid, outcome, ref: clean(ref, 200), ...(executed ? { scope: executed } : {}), ...(requestedAny ? { scopeUnverified: true } : {}), ...(reported && reported !== outcome ? { reported } : {}) });
 }
-export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '', consumerRef = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', gitTags = [], integrity = '', candidate, verifiedRef = '', consumerRef = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!version) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId);
   const prev = st?.releases.find((r) => r.version === version && r.tag === tag);
   if (prev && (prev.verifiedRef || !verifiedRef) && (prev.consumerRef || !consumerRef)) return { ok: true, duplicate: true };
-  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200) });
+  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), gitTags: (Array.isArray(gitTags) && gitTags.length ? gitTags : (prev?.gitTags || [])).map((t) => clean(t, 80)).filter(Boolean).slice(0, 8), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200) });
 }
 export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -243,11 +249,13 @@ export async function recordDecision({ projectRoot, missionId, id, decision, sco
   const cand = candidate === undefined ? (readPlan(projectRoot, missionId)?.candidate?.id || '') : clean(candidate, 80);
   return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true, ...(taskId ? { taskId: clean(taskId, 40) } : {}), ...(reqId ? { reqId: clean(reqId, 40) } : {}), ...(cand ? { candidate: cand } : {}) });
 }
-export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '', channel = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!version || !action) return { ok: false, reason: 'invalid' };
   if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' }; // a plan-less fold drops it
-  return addEvidence({ projectRoot, missionId, kind: 'release-grant', ref: `${clean(action, 40)}@${clean(version, 40)}`, summary: by ? `granted by ${by}` : '', candidate });
+  // V5-07 #471: a grant may name the intended dist-tag channel ('<action>@<version>#<channel>'); without one it covers 'latest' only.
+  const ch = clean(channel, 40);
+  return addEvidence({ projectRoot, missionId, sessionKey, kind: 'release-grant', ref: `${clean(action, 40)}@${clean(version, 40)}${ch && ch !== 'latest' ? `#${ch}` : ''}`, summary: by ? `granted by ${by}` : '', candidate });
 }
 const EXPANSION_DECISIONS = new Set(['accepted', 'declined']);
 export async function proposeExpansion({ projectRoot, missionId, id, title, evidence = '', modules = [], value = '', scope = '', sessionKey = null, controllerGeneration = null } = {}) {
@@ -396,7 +404,13 @@ function applyPlanEvents(st, events) {
         if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; if (d.by) m.receiptBy = d.by; }
         break;
       }
-      case 'decision.record': st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope, rejected: d.rejected, ...(d.taskId ? { taskId: d.taskId } : {}), ...(d.reqId ? { reqId: d.reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ts: e.ts } }; break;
+      case 'decision.record': {
+        // V5-07 #98: changing an existing decision keeps its requirement, task and scope references unless new ones are given.
+        const p = st.decisions[d.id];
+        const taskId = d.taskId || p?.taskId; const reqId = d.reqId || p?.reqId;
+        st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope || p?.scope || '', rejected: d.rejected, ...(taskId ? { taskId } : {}), ...(reqId ? { reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(p ? { revisedFrom: p.decision } : {}), ts: e.ts } };
+        break;
+      }
       case 'next.set':
         // Trace (G22-H019): the Next recorded before this event -> the action reported as executed -> its result.
         // Events written before 5.2.33 carry no result: shown as 'unknown', never assumed 'ok'.
@@ -581,7 +595,9 @@ export function nextStep(st) {
   return { kind: 'complete' };
 }
 
-export function publishDecision(st, { version, registryVersion, requiredEvidence } = {}) {
+// A grant ref '<action>@<version>' covers the latest channel; '<action>@<version>#<channel>' covers exactly that channel.
+const grantRef = (version, channel) => (channel && channel !== 'latest' ? `publish@${version}#${channel}` : `publish@${version}`);
+export function publishDecision(st, { version, registryVersion, requiredEvidence, channel = 'latest' } = {}) {
   if (!st || !version) return { decision: 'not-eligible', missing: ['plan'] };
   const rel = st.releases.find((r) => r.version === version);
   // Never republish. "Served by the registry" is not "the served artifact is the qualified candidate": that needs a
@@ -592,7 +608,8 @@ export function publishDecision(st, { version, registryVersion, requiredEvidence
   requiredEvidence = requiredEvidence || st.releaseGates || DEFAULT_RELEASE_GATES;
   const cur = st.candidate?.id || '';
   // A release grant authorizes one action on one version of one candidate (V5-14): ref must be publish@<version>.
-  const fits = (x, k) => x.kind === k && x.ok && !x.stale && x.candidate === cur && (k !== 'release-grant' || x.ref === `publish@${version}`);
+  const want = grantRef(version, channel);
+  const fits = (x, k) => x.kind === k && x.ok && !x.stale && x.candidate === cur && (k !== 'release-grant' || x.ref === want);
   const missing = requiredEvidence.filter((k) => !st.evidence.some((x) => fits(x, k)));
   if (!cur) missing.unshift('candidate');
   return { decision: missing.length ? 'not-eligible' : 'eligible', missing };
@@ -600,15 +617,16 @@ export function publishDecision(st, { version, registryVersion, requiredEvidence
 
 // V5-14: why a new owner decision/grant is necessary - one line per missing gate, naming evidence that exists but is bound
 // to a superseded candidate (or a grant for another version), so the owner is asked once for exactly what changed.
-export function explainMissing(st, { version, requiredEvidence } = {}) {
-  const pd = publishDecision(st, { version, requiredEvidence });
+export function explainMissing(st, { version, requiredEvidence, channel = 'latest' } = {}) {
+  const pd = publishDecision(st, { version, requiredEvidence, channel });
+  const want = grantRef(version, channel);
   if (pd.decision !== 'not-eligible' || !st) return [];
   const cur = st.candidate?.id || '';
   return pd.missing.map((k) => {
     const old = st.evidence.filter((x) => x.kind === k && x.ok && x.stale);
-    const other = k === 'release-grant' ? st.evidence.filter((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur && x.ref !== `publish@${version}`) : [];
+    const other = k === 'release-grant' ? st.evidence.filter((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur && x.ref !== want) : [];
     if (old.length) return `${k}: bound to superseded candidate ${String(old[old.length - 1].candidate).slice(0, 24)}, current is ${cur.slice(0, 24) || 'none'}`;
-    if (other.length) return `${k}: granted for ${other[other.length - 1].ref}, not publish@${version}`;
+    if (other.length) return `${k}: granted for ${other[other.length - 1].ref}, not ${want}`;
     return `${k}: none recorded`;
   });
 }
@@ -616,14 +634,69 @@ export function explainMissing(st, { version, requiredEvidence } = {}) {
 // V5-09 Codex (no PreToolUse hook): may this shell command run now? Side-effect commands (git commit/push/tag, npm/yarn/pnpm publish)
 // are refused while an owner STOP stands, and a publish also while the plan's release gates are unmet. Pure; fail-open on non-matches.
 const SIDE_EFFECT = [[/\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+(commit|push|tag)\b/, 'git'], [/\b(?:npm|yarn|pnpm)\s+(?:-\S+\s+(?:[^-\s;&|]\S*\s+)?)*publish\b/, 'publish']]; // flags may take a value (pnpm --filter pkg publish)
-export function guardCommand(command, { st = null, stop = false } = {}) {
+// The dist-tag a publish command targets. An explicit literal `--tag x` wins (npm/yarn/pnpm flags override config);
+// otherwise the caller-supplied configured default (package.json publishConfig.tag / npm_config_tag), else 'latest'.
+// Anything the string cannot settle fails closed: shell expansion, an env override inside the command, a missing or
+// non-literal tag value, conflicting tags, or a configured default the caller could not read (configChannel === false).
+const TAG_VALUE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const OTHER_PKG_FLAG = /^(?:-w|--workspace|--workspaces|-ws|--prefix|-C|--dir|--filter|-F|--cwd|--recursive|-r)(?:=|$)/;
+const VALUE_FLAGS = /^(?:--otp|--access|--registry|--tag|--provenance-file|--userconfig|--globalconfig|--cache|--loglevel|--auth-type)$/;
+function publishTargetsOtherPackage(text) {
+  const re = /\b(?:npm|yarn|pnpm)\b([^;&|]*?)\bpublish\b([^;&|]*)/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (/(?:^|[\s;&|(])(?:cd|pushd)\s+\S/.test(text.slice(0, m.index))) return 'cwd change';
+    const pre = m[1].trim().split(/\s+/).filter(Boolean);
+    const post = m[2].trim().split(/\s+/).filter(Boolean);
+    const flag = [...pre, ...post].find((a) => OTHER_PKG_FLAG.test(a));
+    if (flag) return flag.split('=')[0];
+    for (let i = 0; i < post.length; i++) {
+      const a = post[i];
+      if (VALUE_FLAGS.test(a)) { i++; continue; }
+      if (a.startsWith('-')) continue;
+      if (a === '.' || a === './') continue; // the project root itself
+      return `target ${a.slice(0, 40)}`;
+    }
+  }
+  return null;
+}
+export function publishChannel(command, configChannel = null) {
+  const text = String(command ?? '');
+  if (/[$`]/.test(text)) return { ok: false, detail: 'shell expansion' };
+  if (/(?:^|[\s;&|])npm_config_tag=/i.test(text)) return { ok: false, detail: 'npm_config_tag set in the command' };
+  // A command-level config file or inline npm config override can carry its own tag (V5 review): unsettled without a literal tag.
+  const cfgOverride = /(?:^|[\s;&|(])(?:--userconfig|--globalconfig)(?:=|\s|$)|(?:^|[\s;&|(])npm_config_\w*=/i.test(text);
+  const tags = [];
+  const re = /(?:^|\s)--tag(?:=|\s+|$)(\S*)/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const v = m[1].replace(/^(['"])(.*)\1$/, '$2');
+    if (!TAG_VALUE.test(v)) return { ok: false, detail: `non-literal --tag value ${JSON.stringify(m[1]).slice(0, 40)}` };
+    tags.push(v);
+  }
+  if (new Set(tags).size > 1) return { ok: false, detail: `conflicting --tag values ${tags.join(', ')}` };
+  if (tags.length) return { ok: true, channel: tags[0], source: 'command' };
+  if (cfgOverride) return { ok: false, detail: 'command overrides the npm config (userconfig/globalconfig/npm_config_*); pass a literal --tag' };
+  // Without a literal tag the configured default is the project root's; a publish aimed at another package or folder
+  // (positional dir/tarball, workspace, prefix, cwd change) carries its own publishConfig/.npmrc, so it cannot be settled.
+  const other = publishTargetsOtherPackage(text);
+  if (other) return { ok: false, detail: `publish targets another package (${other}); pass a literal --tag` };
+  if (configChannel === false) return { ok: false, detail: 'configured default tag unreadable' };
+  if (configChannel) return TAG_VALUE.test(configChannel) ? { ok: true, channel: configChannel, source: 'config' } : { ok: false, detail: 'configured default tag is not literal' };
+  return { ok: true, channel: 'latest', source: 'default' };
+}
+export function guardCommand(command, { st = null, stop = false, configChannel = null } = {}) {
   const text = String(command ?? '');
   const hit = SIDE_EFFECT.find(([re]) => re.test(text));
   if (!hit) return { allowed: true, kind: null };
   if (stop || st?.ownerStop) return { allowed: false, kind: hit[1], reason: 'owner-stop' };
-  if (hit[1] === 'publish' && st) {
-    const pd = publishDecision(st, { version: st.candidate?.version });
-    if (pd.decision !== 'eligible') return { allowed: false, kind: 'publish', reason: 'release-gate', decision: pd.decision, missing: pd.missing };
+  if (hit[1] === 'publish') {
+    const ch = publishChannel(text, configChannel);
+    if (st) {
+      // Channel-independent gates are reported first so their diagnostics never hide behind a channel question.
+      const pd = publishDecision(st, { version: st.candidate?.version, channel: ch.ok ? ch.channel : 'latest' });
+      const other = pd.missing.filter((k) => k !== 'release-grant');
+      if (other.length || (ch.ok && pd.decision !== 'eligible')) return { allowed: false, kind: 'publish', reason: 'release-gate', decision: pd.decision, missing: ch.ok ? pd.missing : other };
+    }
+    if (!ch.ok) return { allowed: false, kind: 'publish', reason: 'channel-unverified', detail: ch.detail };
   }
   return { allowed: true, kind: hit[1] };
 }
@@ -671,7 +744,7 @@ export function renderPlan(st, maxChars = 900) {
   if (rfl) L.push(rfl);
   if (st.candidate) L.push(`- candidate ${st.candidate.id.slice(0, 16)}${st.candidate.version ? ` (${st.candidate.version})` : ''}`);
   const rel = st.releases[st.releases.length - 1];
-  if (rel) L.push(`- last release ${rel.version}@${rel.tag}${rel.gitHead ? ` ${rel.gitHead.slice(0, 8)}` : ''}${rel.verifiedRef ? ' (post-publish verified)' : ' (post-publish UNVERIFIED)'} — intermediate unless all milestones are done`);
+  if (rel) L.push(`- last release ${rel.version}@${rel.tag}${rel.gitHead ? ` ${rel.gitHead.slice(0, 8)}` : ''}${rel.gitTags?.length ? ` [${rel.gitTags.join(', ')}]` : ''}${rel.verifiedRef ? ' (post-publish verified)' : ' (post-publish UNVERIFIED)'} — intermediate unless all milestones are done`);
   for (const d of st.decisions.slice(-3)) L.push(`- decision ${d.id}${d.rejected ? ' (rejected)' : ''}${d.stale ? ` (made on superseded candidate ${d.candidate.slice(0, 16)}; reassess)` : ''}: ${d.decision.slice(0, 100)}${d.scope ? ` [scope: ${d.scope.slice(0, 60)}]` : ''}`);
   if (st.suspended) {
     const unsure = st.jobs.some((j) => j.status === 'running' || j.derived === 'deadline-passed');
