@@ -270,7 +270,8 @@ process.exit(r.error ? 127 : r.status === 101 ? 1 : (r.status ?? 2));
 const cargo = {
   name: 'cargo',
   discover(ctx) {
-    const ver = run('cargo', ['--version'], { cwd: ctx.root });
+    // A version probe is cheap: bound it so a stuck rustup shim (toolchain lock/download) cannot stall discovery.
+    const ver = run('cargo', ['--version'], { cwd: ctx.root, timeoutMs: 30 * 1000 });
     const version = (`${ver.stdout}`.match(/cargo\s+([\d.]+)/) ?? [])[1] ?? null;
     const crates = walkCrates(ctx.root);
     if (!crates.length) return { ok: false, version, error: 'no Cargo package found (Cargo.toml with a [package] name)' };
