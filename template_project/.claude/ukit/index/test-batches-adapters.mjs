@@ -314,9 +314,16 @@ function missingHint(ctx, name) {
   return fs.existsSync(path.join(ctx.root, 'node_modules', name)) ? '' : ` — ${name} is not installed locally (no node_modules/${name}); install project dependencies first`;
 }
 
-function nodeBin(ctx, name, entry) {
+// win32: Node >= 18.20.2/20.12.2 refuses to spawn a .cmd/.bat without a shell (EINVAL, CVE-2024-27980), so `npx.cmd`
+// can never start there. Run npm's own npx-cli.js (shipped next to node.exe on Windows) with this node instead.
+export function nodeBin(ctx, name, entry, { platform = process.platform, execPath = process.execPath, exists = fs.existsSync } = {}) {
   const local = path.join(ctx.root, 'node_modules', name, entry);
-  return fs.existsSync(local) ? { cmd: process.execPath, pre: [local] } : { cmd: process.platform === 'win32' ? 'npx.cmd' : 'npx', pre: ['--no-install', name] };
+  if (exists(local)) return { cmd: execPath, pre: [local] };
+  if (platform === 'win32') {
+    const npxCli = path.join(path.dirname(execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js');
+    if (exists(npxCli)) return { cmd: execPath, pre: [npxCli, '--no-install', name] };
+  }
+  return { cmd: platform === 'win32' ? 'npx.cmd' : 'npx', pre: ['--no-install', name] };
 }
 
 // Jest-compatible JSON (vitest --reporter=json mirrors it): testResults[].name = file, assertionResults[].
