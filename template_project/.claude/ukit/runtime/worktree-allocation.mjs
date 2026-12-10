@@ -61,7 +61,13 @@ export async function allocateTaskWorktree(projectRoot, taskId, { git = null } =
     try { await runGit(['show-ref', '--verify', '--quiet', `refs/heads/${policy.branch}`]); branchExists = true; }
     catch (e) { if (e.code !== 1) throw e; }
     if (branchExists) throw new Error('task branch already exists');
-    const intent = { v: 1, ...policy, claim, base, status: 'intent', ts: Date.now() };
+    // V5-04 #122/#124: the writer's base revision and the user-owned dirty content present in the source checkout are
+    // recorded in the exclusive intent BEFORE the worktree exists, so a later landing can tell user edits from task output.
+    const dirty = [...new Set([
+      ...(await runGit(['diff', '--name-only', '-z', 'HEAD'])).split('\0'),
+      ...(await runGit(['ls-files', '--others', '--exclude-standard', '-z'])).split('\0'),
+    ].filter(Boolean))].sort();
+    const intent = { v: 1, ...policy, claim, base, dirty, status: 'intent', ts: Date.now() };
     const handle = await fs.open(intentPath, 'wx');
     try { await handle.writeFile(`${JSON.stringify(intent, null, 2)}\n`); await handle.sync(); }
     finally { await handle.close(); }
