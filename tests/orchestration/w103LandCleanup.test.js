@@ -140,3 +140,28 @@ describe('managed cleanup', () => {
     expect(fs.readFileSync(path.join(f.src, 'scratch.txt'), 'utf8')).toBe('unreported\n');
   });
 });
+
+describe('worker proof tied to the tested snapshot', () => {
+  // V5-04 #126
+  it('the receipt snapshot tree equals the tree of the committed source that was tested', () => {
+    const f = fx();
+    commitInSource(f, { 'a.txt': 'alpha\n' });
+    const { receiptPath } = land(f, ['a.txt']);
+    const r = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
+    expect(r.sourceSnapshotTree).toBe(git(f.src, 'rev-parse', 'HEAD^{tree}'));
+    expect(r.sourceHead).toBe(git(f.src, 'rev-parse', 'HEAD'));
+  });
+
+  // V5-04 #126
+  it('an edit to the source after the tested snapshot invalidates cleanup authority for that proof', () => {
+    const f = fx();
+    commitInSource(f, { 'a.txt': 'alpha\n' });
+    const { receiptPath } = land(f, ['a.txt']);
+    checkpoint(f);
+    const approvalPath = approve(f, receiptPath);
+    fs.writeFileSync(path.join(f.src, 'a.txt'), 'alpha changed after test\n');
+    const { json } = cleanup(['--receipt', receiptPath, '--approval', approvalPath, '--apply']);
+    expect(json).toMatchObject({ status: 'retained', reason: 'dirty-vs-snapshot' });
+    expect(fs.existsSync(f.src)).toBe(true);
+  });
+});
