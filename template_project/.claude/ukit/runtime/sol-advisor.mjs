@@ -262,6 +262,7 @@ async function missionContext(projectRoot, sessionId, { verified = true, engine 
         // the stored fidelity check (literals, force markers, unmapped blocks) travels with the view a reviewer reads
         const fid = cov && (cov.missingLiterals || cov.forceLost || cov.unmapped) ? `; fidelity: ${cov.missingLiterals || 0} literal(s) missing, ${cov.forceLost || 0} force marker(s) lost, ${cov.unmapped || 0} block(s) unmapped — the original wins` : '';
         if (rec && String(rec.english || '').trim()) E.push(`## ${p.promptId} English (normalized ${String(p.textSha256).slice(0, 12)}, model ${rec.model || 'unknown'}${fid})\n${clipBytes(String(rec.english).trim(), CAP.middlePrompt * 6)}`);
+        else if (!p.truncated && language.isShortPrompt(p.text)) E.push(`## ${p.promptId}: short Vietnamese prompt — read the original above directly; no normalization needed`);
         else E.push(`## ${p.promptId} English: not produced yet (prerequisite: ukit mission normalize --prompt ${p.promptId} --reserve) — work from the original above`);
       }
       out.english = E.length ? safe(clipBytes(E.join('\n\n'), CAP.mission), 'English working representation') : '';

@@ -129,6 +129,12 @@ describe('V5-20 store-time fidelity evidence for the English working view', () =
 });
 
 describe('V5-20 fidelity losses reach the worker and the reviewer', () => {
+  it('a short vietnamese prompt is read directly by the advisor without a normalization prerequisite', async () => {
+    const c = await vi('Sửa lỗi này.');
+    const s = await solSection(c);
+    expect(s).toContain('P-1: short Vietnamese prompt — read the original above directly; no normalization needed');
+    expect(s).not.toContain('ukit mission normalize');
+  });
   // V5-20 #108
   // V5-20 #317
   // V5-20 #307
