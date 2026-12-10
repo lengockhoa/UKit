@@ -480,6 +480,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         for (const d of rep.deferred || []) log(safe(`[UKit]   deferred: ${d.id} (${d.reason})`));
         for (const d of rep.cancelled || []) log(safe(`[UKit]   cancelled: ${d.id} (${d.reason})`));
         for (const w of rep.warnings) log(`[UKit]   warning: ${w.id} ${w.code}`);
+        if (rep.releaseScope && !rep.releaseScope.applicable) log(safe(`[UKit]   release: not applicable (${rep.releaseScope.reason}, ${rep.releaseScope.requirement})`));
         if (closed) log('[UKit] mission: goal closed (closure-verified).');
       }
       if (rep.verdict !== 'closable') process.exitCode = 1;

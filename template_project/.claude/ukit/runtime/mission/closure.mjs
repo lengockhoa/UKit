@@ -15,11 +15,16 @@ import { readPlan, standingOwnerStop } from './plan.mjs';
 import { readActive } from './store.mjs';
 
 // A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
-const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b[^.\n]{0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
+const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b(?:[^.\n]|\.(?=\S)){0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
 const NEGATED_RE = /\b(?:don'?t|do not|never|without|no|not)\b[^.\n]{0,20}\bpublish|(?:không|đừng|chưa)\s[^.\n]{0,15}(?:publish|phát hành|xuất bản|đẩy|đăng)/iu;
 const CONSUMER_RE = /\bconsumer (?:install|update|upgrade|test)|\bukit update\b|\b(install|update|upgrade)[- ]test\b/i;
 const needsConsumerProof = (text, plan) => CONSUMER_RE.test(text || '') || (plan?.milestones || []).some((m) => CONSUMER_RE.test(`${m.title || ''}`)) || CONSUMER_RE.test(plan?.objective || '');
-export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '');
+// V5-09: a historic mention ("the last release was published to npm by CI", "đã phát hành lên npm") is context, not a
+// deliverable — unless the same text also asks for a publish in the present/imperative form.
+const HISTORIC_RE = /\b(?:was|were|been|got|already|previously|last|earlier)\b[^.\n]{0,40}\bpublished\b|\bpublished\b[^\n]{0,60}\b(?:ago|yesterday|last (?:week|month|time|release)|earlier|previously)\b|(?:đã|vừa)\s+(?:được\s+)?(?:phát hành|xuất bản|đẩy|đăng)/iu;
+const ASKS_RE = /\bnpm\s+publish\b|\bpublish(?!ed)\w*\b|(?:hãy|cần|sẽ|nhớ)\s[^.\n]{0,20}(?:phát hành|xuất bản|đẩy|đăng)/iu;
+const historicOnly = (text) => HISTORIC_RE.test(text) && !ASKS_RE.test(text);
+export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '') && !historicOnly(text || '');
 
 export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex' } = {}) {
   const rep = { verdict: 'not-closable', status: 'no-mission', missionId: missionId || null, requirements: { total: 0, satisfied: 0 }, unverified: [], refused: [], warnings: [], openJobs: [], ownerStop: null, goalStopped: null, blockers: [], items: [] };
@@ -102,6 +107,9 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     // V5-09: each remaining blocker is named with its actual cause and the safe resume trigger (its prerequisite).
     const resumeOf = new Map((plan?.blockers || []).map((b) => [b.id, b.prerequisite || '']));
     const pubReq = reqs.find((r) => wantsPublish(r.text));
+    // V5-09: a requirement that only mentions an earlier npm release is recorded as inapplicable by scope, never silently dropped.
+    const hist = pubReq ? null : reqs.find((r) => PUBLISH_RE.test(r.text || '') && !NEGATED_RE.test(r.text || '') && historicOnly(r.text || ''));
+    if (hist) rep.releaseScope = { applicable: false, requirement: hist.id, reason: 'historic-release-mention' };
     if (pubReq) {
       const pubs = (plan?.mutations || []).filter((m) => /publish/i.test(m.action));
       const rels = plan?.releases || [];
