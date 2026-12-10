@@ -87,3 +87,47 @@ export function workSplit(spans) {
   }
   return out;
 }
+
+/**
+ * Lifecycle spans of one delegated task derived from the REAL mission event journal (events.jsonl of the installed
+ * runtime). Nothing is synthesised: every span starts and ends on a recorded event time.
+ *   queue        user prompt (command)            -> first dispatch start
+ *   execution    dispatch start / goal.job start  -> its dispatch.end / goal.job.end (open spans are skipped)
+ *   integration  last prerequisite end            -> ac.update evidence (verified: true)
+ * Dispatches killed by the runtime count as abandoned work. Integration depends on every span that ended before it.
+ */
+export function spansFromMissionEvents(events) {
+  const ev = [...(events || [])].sort((a, b) => a.seq - b.seq);
+  const prompt = ev.find((e) => e.kind === 'prompt' && e.data?.origin === 'user');
+  if (!prompt) throw new Error('no user prompt in the mission journal');
+  const spans = []; const open = new Map();
+  for (const e of ev) {
+    const d = e.data || {};
+    if (e.kind === 'dispatch') open.set(`d:${d.toolUseId}`, { id: `dispatch:${d.toolUseId}`, start: d.startedAt ?? e.ts });
+    else if (e.kind === 'goal.job') open.set(`j:${d.taskId}`, { id: `job:${d.taskId}`, start: d.startedAt ?? e.ts });
+    else if (e.kind === 'dispatch.end' || e.kind === 'goal.job.end') {
+      const key = e.kind === 'dispatch.end' ? `d:${d.toolUseId}` : `j:${d.taskId}`;
+      const o = open.get(key); if (!o) continue; open.delete(key);
+      spans.push({ id: o.id, kind: 'execution', startMs: o.start, endMs: e.ts, output: d.status === 'completed', ...(d.status === 'killed' ? { outcome: 'abandoned' } : {}) });
+    }
+  }
+  const starts = spans.map((s) => s.startMs);
+  const q = { id: 'queue:prompt', kind: 'queue', startMs: prompt.ts, endMs: starts.length ? Math.max(prompt.ts, Math.min(...starts)) : prompt.ts };
+  for (const s of spans) s.deps = ['queue:prompt'];
+  const out = [q, ...spans];
+  const verify = ev.find((e) => e.kind === 'ac.update' && e.data?.evidence);
+  if (verify) {
+    const before = spans.filter((s) => s.endMs <= verify.ts && s.outcome !== 'abandoned');
+    const startMs = Math.max(q.endMs, ...before.map((s) => s.endMs));
+    out.push({ id: `verify:${verify.data.id}`, kind: 'integration', startMs, endMs: verify.ts, deps: before.length ? before.map((s) => s.id) : ['queue:prompt'], verified: true });
+  }
+  return out;
+}
+
+/** The prerequisite that controls late completion: the critical-path predecessor of the verified span. */
+export function lateCompletionControl(spans) {
+  const cp = criticalPath(spans);
+  const vi = cp.path.findIndex((id) => spans.find((s) => s.id === id)?.verified === true);
+  if (vi < 0) return { controller: null, reason: 'no verified deliverable on the critical path', path: cp.path };
+  return { controller: vi > 0 ? cp.path[vi - 1] : null, path: cp.path, totalMs: cp.totalMs, reason: null };
+}
