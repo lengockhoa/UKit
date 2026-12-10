@@ -82,6 +82,16 @@ describe('update-notice', () => {
     expect(JSON.parse(fs.readFileSync(f, 'utf8')).latest).toBe('5.2.40');
   });
 
+  it('a registry that stalls while sending the body is aborted by the fetch timer (cache unchanged)', async () => {
+    const f = cacheFileFor(home);
+    writeCache({ checkedAt: 1, latest: '5.2.30' });
+    const fetchImpl = async (_u, { signal }) => ({ ok: true, json: () => new Promise((_, rej) => signal.addEventListener('abort', () => rej(new Error('aborted')))) });
+    const t0 = Date.now();
+    expect(await refreshCache(f, { fetchImpl, timeoutMs: 50 })).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(JSON.parse(fs.readFileSync(f, 'utf8'))).toEqual({ checkedAt: 1, latest: '5.2.30' });
+  });
+
   it('the prompt-injection cap never trims the reminder line', () => {
     const line = `${MARKER} Dự án đang dùng UKit 5.2.30 (bản cũ) — npm đã có 5.2.32.`;
     const text = [...Array.from({ length: 50 }, (_, i) => `advisory line ${i} ${'x'.repeat(40)}`), line].join('\n');

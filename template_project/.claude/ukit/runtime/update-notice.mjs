@@ -120,11 +120,11 @@ export async function markNoticeShown({ projectRoot, sessionId = '', text, now =
 }
 
 /** Background refresher: one registry GET with a hard timeout; writes { checkedAt, latest } or keeps the old cache. */
-export async function refreshCache(cacheFile, { fetchImpl = globalThis.fetch, now = Date.now } = {}) {
+export async function refreshCache(cacheFile, { fetchImpl = globalThis.fetch, now = Date.now, timeoutMs = FETCH_TIMEOUT_MS } = {}) {
   const prev = (await readJson(cacheFile)) || {};
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
     timer.unref?.();
     let body;
     try {

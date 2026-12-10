@@ -46,3 +46,27 @@ describe('update reminder wiring', () => {
     expect(lines.some((l) => l.startsWith(MARKER) && l.includes('5.2.32'))).toBe(true);
   });
 });
+
+describe('update reminder deadlines', () => {
+  it('a never-resolving notice cannot drop the shell-watch ACTION line or outlive the slot', async () => {
+    const t0 = Date.now();
+    const out = await runHook({
+      projectRoot: root, payload: { session_id: 'd1' }, env: {}, deadlineMs: 400,
+      runShellWatch: async () => '[ukit-shell-watch] ACTION before the new prompt: x',
+      updateNoticeModule: { getUpdateNotice: () => new Promise(() => {}) },
+    });
+    expect(Date.now() - t0).toBeLessThan(400);
+    expect(JSON.parse(out.stdout).hookSpecificOutput.additionalContext).toBe('[ukit-shell-watch] ACTION before the new prompt: x');
+  });
+
+  it('a stalled "shown" marker write is bounded by the slot and the line is still delivered', async () => {
+    const t0 = Date.now();
+    const out = await runHook({
+      projectRoot: root, payload: { session_id: 'd2' }, env: {}, deadlineMs: 400,
+      runShellWatch: async () => '',
+      updateNoticeModule: { getUpdateNotice: async () => `${MARKER} x`, markNoticeShown: () => new Promise(() => {}) },
+    });
+    expect(Date.now() - t0).toBeLessThan(400);
+    expect(out.stdout).toContain(MARKER);
+  });
+});

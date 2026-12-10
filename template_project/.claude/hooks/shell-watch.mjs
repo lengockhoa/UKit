@@ -19,6 +19,7 @@ export async function runHook(ctx = {}) {
     const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'shell-watch.mjs')).href);
     // Deadline contract: never outlive the chain slot (ctx.deadlineMs or HOOK_DEADLINE_MS).
     const deadlineMs = Number(ctx.deadlineMs || process.env.HOOK_DEADLINE_MS) || 2000;
+    const startedAt = Date.now();
     let timer;
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(''), Math.max(100, deadlineMs - 100)); timer.unref?.(); });
     // Update reminder (cached; the npm lookup runs in a detached child at most once per intervalHours).
@@ -28,13 +29,20 @@ export async function runHook(ctx = {}) {
     let un = null;
     const notice = (async () => {
       try {
-        un = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'update-notice.mjs')).href);
+        // ctx.updateNoticeModule: test seam (a module-shaped object); production imports the runtime file.
+        un = ctx.updateNoticeModule || await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'update-notice.mjs')).href);
         return await un.getUpdateNotice({ projectRoot, config, sessionId, markShown: false });
       } catch { return ''; }
     })();
     const settle = (p) => Promise.race([p.catch(() => ''), timeout]);
-    const [watch, update] = await Promise.all([settle(mod.runShellWatch({ projectRoot, config })), settle(notice)]).finally(() => clearTimeout(timer));
-    if (update && un?.markNoticeShown) await un.markNoticeShown({ projectRoot, sessionId, text: update }).catch(() => {});
+    const watchRun = ctx.runShellWatch ? ctx.runShellWatch({ projectRoot, config }) : mod.runShellWatch({ projectRoot, config });
+    const [watch, update] = await Promise.all([settle(watchRun), settle(notice)]).finally(() => clearTimeout(timer));
+    // The "shown" marker write is bounded by what is left of the slot; if it cannot finish, the line is still delivered.
+    const left = deadlineMs - 50 - (Date.now() - startedAt);
+    if (update && un?.markNoticeShown && left > 0) {
+      let t2;
+      await Promise.race([un.markNoticeShown({ projectRoot, sessionId, text: update }).catch(() => {}), new Promise((r) => { t2 = setTimeout(r, left); t2.unref?.(); })]).finally(() => clearTimeout(t2));
+    }
     const text = [watch, update].filter(Boolean).join('\n');
     if (!text) return NONE;
     const env = ctx.env || process.env;
