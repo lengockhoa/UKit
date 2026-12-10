@@ -89,8 +89,12 @@ const isCoreLane = (step) => step.label.startsWith('Core test suite');
 const candidate = candidateFingerprint(rootDir);
 // Invocation provenance: how this run was launched and under which platform/toolchain/configuration it executed.
 // Only UKIT_VERIFY_* knobs are recorded (never the wider environment, which may carry credentials).
+function gitHeadOrNull() {
+  try { return execFileSync('git', ['-C', rootDir, 'rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null; } catch { return null; }
+}
 const invocation = {
   argv: process.argv.slice(2), cwd: rootDir, node: process.version, platform: process.platform, arch: process.arch,
+  osRelease: os.release(), cpus: os.cpus().length, totalMemMb: Math.round(os.totalmem() / 1048576), gitHead: gitHeadOrNull(),
   collectAll, config: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^UKIT_VERIFY_/.test(k)).sort()),
 };
 const run = { pid: process.pid, candidate, invocation, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null, expectedPhases: steps.length, phases: [] };
