@@ -1,9 +1,9 @@
 // prompt-injection-cap.mjs - aggregate UserPromptSubmit context cap (WP-R3), used by hook-chain-runner.
 // WP-R3: aggregate cap on the joined UserPromptSubmit context. Trims the LOWEST-value (latest, advisory)
-// lines first; never trims shell-watch ACTION / STOP / BLOCKED / WAITING ON YOU lines, a PROJECT_IMPORTANT
+// lines first; never trims shell-watch ACTION / [ukit-update] / STOP / BLOCKED / WAITING ON YOU lines, a PROJECT_IMPORTANT
 // block, or JSON documents. Appends a one-line trim notice. Config: compact.maxPromptInjectionChars.
 export const DEFAULT_MAX_PROMPT_INJECTION_CHARS = 4000;
-const PROTECTED_LINE_RE = /\[ukit-shell-watch\] ACTION|\bSTOP\b|\bBLOCKED\b|WAITING ON YOU|PROJECT_IMPORTANT/;
+const PROTECTED_LINE_RE = /\[ukit-shell-watch\] ACTION|\[ukit-update\]|\bSTOP\b|\bBLOCKED\b|WAITING ON YOU|PROJECT_IMPORTANT/;
 export function capPromptInjection(text, cap = DEFAULT_MAX_PROMPT_INJECTION_CHARS) {
   if (typeof text !== 'string' || !(cap > 0) || text.length <= cap) return text;
   const lines = text.split('\n');

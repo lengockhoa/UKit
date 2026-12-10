@@ -55,6 +55,7 @@ describe('no local inference runtime', () => {
       'src/index/semanticLane.js': 'unic-embedding -> configured gateway /v1/embeddings (consent + secret gates)',
       'template_project/.claude/ukit/index/lib/semantic-lane.mjs': 'installed mirror of the embedding lane',
       'src/core/gatewayProbe.js': 'gateway reachability probe (doctor/status)',
+      'template_project/.claude/ukit/runtime/update-notice.mjs': 'UKit update reminder: one GET of registry.npmjs.org/@ngockhoale/ukit/latest per intervalHours in a detached child (no project data sent; CI/test runs skip)',
       'scripts/bench/decision-prompt-eval.mjs': 'maintainer eval against the configured gateway',
       'scripts/measure-decision-gateway.mjs': 'maintainer measurement (not packaged)',
       'scripts/e2e/real-v3-upgrade.mjs': 'maintainer v3->v4 upgrade e2e: loopback-only (127.0.0.1) local registry (not packaged)',

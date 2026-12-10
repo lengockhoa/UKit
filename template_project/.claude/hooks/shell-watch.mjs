@@ -1,5 +1,6 @@
 // shell-watch.mjs - UserPromptSubmit chain step (advisory, always code 0, fail-open).
-// Emits an ACTION directive when hung shells / stalled background tasks exist.
+// Emits an ACTION directive when hung shells / stalled background tasks exist, plus a cached
+// once-per-session "UKit is older than npm" reminder (ukit/runtime/update-notice.mjs).
 // Claude Code: JSON hookSpecificOutput.additionalContext; omp: plain text (bridge appends it).
 // Logic lives in ukit/runtime/shell-watch.mjs.
 import fsp from 'node:fs/promises';
@@ -20,7 +21,15 @@ export async function runHook(ctx = {}) {
     const deadlineMs = Number(ctx.deadlineMs || process.env.HOOK_DEADLINE_MS) || 2000;
     let timer;
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(''), Math.max(100, deadlineMs - 100)); timer.unref?.(); });
-    const text = await Promise.race([mod.runShellWatch({ projectRoot, config }), timeout]).finally(() => clearTimeout(timer));
+    // Update reminder (cached; the npm lookup runs in a detached child at most once per intervalHours).
+    const notice = (async () => {
+      try {
+        const un = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'update-notice.mjs')).href);
+        return await un.getUpdateNotice({ projectRoot, config, sessionId: String(ctx.payload?.session_id || '') });
+      } catch { return ''; }
+    })();
+    const [watch, update] = await Promise.race([Promise.all([mod.runShellWatch({ projectRoot, config }), notice]), timeout.then(() => ['', ''])]).finally(() => clearTimeout(timer));
+    const text = [watch, update].filter(Boolean).join('\n');
     if (!text) return NONE;
     const env = ctx.env || process.env;
     const omp = ctx.payload?.ukit_harness === 'omp' || env.UKIT_HARNESS === 'omp';

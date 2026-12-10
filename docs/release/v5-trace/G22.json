@@ -24,7 +24,8 @@
     "r9": "commit:7e1cb11f",
     "r10": "commit:e09b5a3f",
     "r11": "commit:9d389097",
-    "r12": "commit:cacd74ad"
+    "r12": "commit:cacd74ad",
+    "r13": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
   },
   "requirements": [
     {"id":"001","textSha":"f1873f3c8dfa2345","status":"done","evidence":["r1","r2","r3","r4","r5"],"gap":""},
@@ -322,7 +323,7 @@
     {"id":"H043","textSha":"b8151fa14e0ca74e","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},
     {"id":"H044","textSha":"4e49efec0f5b928b","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},
     {"id":"H045","textSha":"30ee203ee2620ea8","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},
-    {"id":"H046","textSha":"a4d8af283aa47f35","status":"done","evidence":["r10","r11","r12","r5"],"gap":""},
+    {"id":"H046","textSha":"a4d8af283aa47f35","status":"done","evidence":["r13","r10","r11","r12","r5"],"gap":""},
     {"id":"H047","textSha":"e03ca9e45e6d10f0","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""},
     {"id":"H048","textSha":"04d536cb5b6dff6b","status":"done","evidence":["r6","r7","r8","r9","r5"],"gap":""}
   ]

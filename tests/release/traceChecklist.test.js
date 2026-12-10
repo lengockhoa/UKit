@@ -23,6 +23,12 @@ describe('trace-master Goal 22 checklist', () => {
     expect(requirements.find((r) => r.id === 'H003')).toMatchObject({ status: 'open' });
   });
 
+  it('a small checklist-only extract (<50 items) still parses as checklist ids', () => {
+    const p = parseMaster(['# UKit V5 • Mục tiêu 22', ...items(3), ...items(2, 'H')].join('\n'));
+    expect(p.kind).toBe('checklist');
+    expect(p.reqs.map((r) => r.id)).toEqual(['001', '002', '003', 'H001', 'H002']);
+  });
+
   it('n/a needs a reason like partial/open', () => {
     const row = { row: 'G22', idScheme: 'checklist (G22-NNN, G22-HNNN)', refs: {}, requirements: [
       { id: '001', textSha: textSha('x'), status: 'na', evidence: [], gap: '' }] };

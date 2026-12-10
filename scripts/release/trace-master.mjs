@@ -58,7 +58,8 @@ export function parseMaster(text) {
   const lines = text.split(/\r?\n/);
   const checks = [];
   for (const line of lines) { const c = CHECK_LINE.exec(line); if (c) checks.push({ id: c[1], text: c[2] }); }
-  if (checks.length >= 50) {
+  // Checklist wins at >=50 items, or for any checklist-only extract (no "001." lines to fall back to).
+  if (checks.length >= 50 || (checks.length && !lines.some((l) => REQ_LINE.test(l)))) {
     const ids = new Set(checks.map((c) => c.id));
     return { kind: 'checklist', reqs: checks.filter((c, i) => checks.findIndex((x) => x.id === c.id) === i), warnings: ids.size < checks.length ? ['duplicate checklist id ignored'] : [] };
   }

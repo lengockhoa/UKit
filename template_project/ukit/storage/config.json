@@ -15,6 +15,11 @@
     "staleMinutes": 20,
     "autoKillSelfMatchingLoops": true
   },
+  "updateCheck": {
+    "enabled": true,
+    "intervalHours": 24,
+    "remindHours": 12
+  },
   "security": {
     "sensitiveDataGate": true,
     "allowlistPath": ".ukit/storage/security/allowlist.json"
@@ -721,6 +726,11 @@
       "level": "M\u1ee9c t\u1ef1 ch\u1ee7 c\u1ee7a UKit. conservative: h\u1ecfi tr\u01b0\u1edbc khi fallback/escalate, kh\u00f4ng t\u1ef1 delegate. balanced: m\u1eb7c \u0111\u1ecbnh, h\u00e0nh vi hi\u1ec7n t\u1ea1i. free-run: t\u1ef1 ch\u1ea1y fallback, delegate t\u1ef1 nhi\u00ean h\u01a1n, b\u1edbt x\u00e1c nh\u1eadn. vibecode: ch\u1ea1y m\u1ed9t prompt t\u1edbi khi c\u00f3 k\u1ebft qu\u1ea3 \u2014 completion gate kh\u00f4ng nh\u1ea3 \u1edf continuation cap, ch\u1ec9 d\u1eebng khi \u0111\u1ee7 completion evidence, g\u1eb7p blocker th\u1eadt, ho\u1eb7c quy\u1ebft \u0111\u1ecbnh l\u1ec7nh nguy hi\u1ec3m; m\u1ecdi c\u00fa d\u1eebng \u0111\u1ec1u n\u00eau l\u00fd do.",
       "affectVerification": "N\u1ebfu true, autonomy.level \u1ea3nh h\u01b0\u1edfng h\u00e0nh vi verification plan.",
       "affectDelegation": "N\u1ebfu true, autonomy.level \u1ea3nh h\u01b0\u1edfng ng\u01b0\u1ee1ng delegation."
+    },
+    "updateCheck": {
+      "enabled": "Nhac khi UKit trong du an cu hon ban tren npm (hien ca version npm). Chi doc cache; tra npm toi da 1 lan moi intervalHours trong tien trinh nen, offline thi im lang. Khong tu update.",
+      "intervalHours": "So gio giua 2 lan tra npm (mac dinh 24).",
+      "remindHours": "Khi khong co session id: so gio truoc khi nhac lai (mac dinh 12)."
     },
     "shellWatch": {
       "enabled": "Moi prompt UKit kiem tra shell treo/task nen bi ket va tra ve chi thi ACTION cho agent.",

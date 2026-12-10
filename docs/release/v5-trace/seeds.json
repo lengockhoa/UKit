@@ -127379,6 +127379,7 @@
    "to": 1046,
    "status": "done",
    "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
     "commit:e09b5a3f",
     "commit:9d389097",
     "commit:cacd74ad",
