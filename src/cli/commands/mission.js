@@ -282,7 +282,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         return;
       }
       if (argv[1] === 'cleanup' && wb.cleanupWorktrees) {
-        // V5-04 (127/327): remove only this session's provable, clean worktrees; everything else is reported and kept.
+        // V5-04 (127/327): cleanup removes nothing today (a claim proves association, not creation/consent); every claimed worktree is reported as kept with its reason.
         const r = wb.cleanupWorktrees({ projectRoot, sessionKey, dryRun: argv.includes('--dry-run') });
         if (argv.includes('--json')) { log(JSON.stringify(r)); return; }
         for (const x of r.removed) log(`[UKit] mission: worktree ${path.basename(x.path)} ${x.dryRun ? 'would be removed' : 'removed'} (HEAD ${String(x.head).slice(0, 8)} kept on its branch).`);

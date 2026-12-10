@@ -96,6 +96,22 @@ describe('V5-17 supported move versus nearby copy', () => {
     expect(await recallIds(copy, 'egret ledger refunds')).toEqual([rec.id]);
   });
 
+  // V5-17 privacy: unrelated same-named repo must not inherit an id once the old root is gone
+  it('an unrelated same-named repo without the matching stamp gets a new id after the original root is gone', async () => {
+    const orig = project('acct');
+    const { projectId } = await resolveProjectIdentity(orig, { homeDir: home });
+    expect(JSON.parse(fs.readFileSync(path.join(orig, '.ukit', 'storage', 'project-identity.json'), 'utf8')).projectId).toBe(projectId);
+    const stranger = relocate(orig, 'other');
+    fs.mkdirSync(stranger, { recursive: true });
+    fs.writeFileSync(path.join(stranger, 'package.json'), JSON.stringify({ name: path.basename(orig) }));
+    fs.rmSync(orig, { recursive: true });
+    expect(await resolveProjectIdentity(stranger, { homeDir: home, mint: false })).toEqual({ projectId: null, source: 'alias', ambiguous: true });
+    const denied = await resolveProjectIdentity(stranger, { homeDir: home });
+    expect(denied.projectId).not.toBe(projectId);
+    expect(denied.ambiguous).toBe(true);
+    expect(registry().projects[projectId].roots).not.toContain(stranger);
+  });
+
   // V5-17 #280
   it('resolving a moved root repeatedly appends it once and never mints a second id', async () => {
     const orig = project('shop');
