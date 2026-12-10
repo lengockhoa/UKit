@@ -143,9 +143,13 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   if (prior.some((j) => j.status === 'running')) return { ok: false, reason: 'already-running' };
   if (prior.some((j) => j.derived === 'deadline-passed')) return { ok: false, reason: 'unreconciled-timeout' };
   const attempt = prior.filter((j) => j.status !== 'success').length + 1;
+  // V5-07 #151: a job started by a session keeps its producing session and controller generation, so in-flight work stays
+  // attributable to the controller that launched it after a takeover or a candidate change.
+  const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
+  const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
   // A job id is started at most once: the start is keyed on the job id so racing replays that all passed the checks above
   // collapse in the store's locked dedupe (one job.start); the losers see duplicate-job-id like a sequential replay would.
-  const r0 = await appendEvent(projectRoot, missionId, { kind: 'job.start', dedupeKey: `job.start:${clean(jobId, 80)}`, data: { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt } });
+  const r0 = await appendEvent(projectRoot, missionId, { kind: 'job.start', dedupeKey: `job.start:${clean(jobId, 80)}`, data: { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt, ...(by ? { by } : {}) } });
   if (r0?.duplicate) return { ok: false, reason: 'duplicate-job-id' };
   const r = { ok: Boolean(r0?.ok), reason: r0?.reason };
   return { ...r, attempt };
@@ -380,7 +384,13 @@ function applyPlanEvents(st, events) {
         if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; }
         break;
       }
-      case 'decision.record': st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope, rejected: d.rejected, ...(d.taskId ? { taskId: d.taskId } : {}), ...(d.reqId ? { reqId: d.reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ts: e.ts } }; break;
+      case 'decision.record': {
+        // V5-07 #98: changing an existing decision keeps its requirement, task and scope references unless new ones are given.
+        const p = st.decisions[d.id];
+        const taskId = d.taskId || p?.taskId; const reqId = d.reqId || p?.reqId;
+        st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope || p?.scope || '', rejected: d.rejected, ...(taskId ? { taskId } : {}), ...(reqId ? { reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(p ? { revisedFrom: p.decision } : {}), ts: e.ts } };
+        break;
+      }
       case 'next.set':
         // Trace (G22-H019): the Next recorded before this event -> the action reported as executed -> its result.
         // Events written before 5.2.33 carry no result: shown as 'unknown', never assumed 'ok'.
