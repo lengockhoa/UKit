@@ -929,6 +929,7 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 5.2.14 size recovery (ceilings unchanged): repo-only maintainer tooling — V5 trace generator and
     // field-telemetry/replay + test-speed inventory audits; imported only by each other and repo tests.
     '!scripts/release/trace-master.mjs',
+    '!scripts/release/trace-report.mjs',
     '!scripts/audit/field-telemetry.mjs',
     '!scripts/audit/field-replay.mjs',
     '!scripts/audit/test-speed-inventory.mjs',
