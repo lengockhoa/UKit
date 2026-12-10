@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // CLI for the M7 staged release. Run from the repo root AFTER `yarn release:verify` PASS + review receipt
 // (the publish guard still gates `npm publish` via prepublishOnly). Resumable: re-run the same command.
-//   node scripts/release/staged-release.mjs [--ledger <path>]
+//   node scripts/release/staged-release.mjs [--ledger <path>] [--from <predecessor version>]
 // Verification from a dist-tag: isolated `npm install -g <pkg>@<tag>` (temp prefix/cache/HOME) must install
 // the expected version with prebuilds/manifest.json present. After promotion also verify-release --post-publish.
 // The real-v3 -> candidate updater run (scripts/e2e/real-v3-upgrade.mjs) packs the local tree, so it is a
@@ -43,7 +43,10 @@ function localIntegrity() {
   try { const o = npm(['pack', '--dry-run', '--json']); return JSON.parse(o.stdout)[0]?.integrity ?? null; } catch { return null; }
 }
 const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, integrity: localIntegrity(), log: (m) => console.log(`[staged-release] ${m}`) });
-console.log(formatReleaseReportVi(r.summary));
+const fi = process.argv.indexOf('--from');
+const updatePath = fi > 0 && process.argv[fi + 1] ? { from: process.argv[fi + 1] } : null;
+const limits = `${process.platform}-${process.arch}, node ${process.version}, cài sạch qua npm trong thư mục tạm`;
+console.log(formatReleaseReportVi(r.summary, { updatePath, limits }));
 if (!r.ok) { console.error(`[staged-release] STOPPED at ${r.stage}: ${r.reason} (ledger ${ledgerPath}; fix and re-run to resume)`); process.exit(1); }
 console.log(`[staged-release] state=${describeRelease(r.ledger).state} channel=${describeRelease(r.ledger).channel} integrity=${describeRelease(r.ledger).integrity ?? 'unknown'}`);
 console.log(`[staged-release] ${name}@${version} published to next, verified, promoted to latest, verified.`);
