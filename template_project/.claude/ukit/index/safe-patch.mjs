@@ -28,6 +28,16 @@ function usage() {
 export async function applySafePatch({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha, beforeCommit } = {}) {
   const resolved = resolveProjectFile(projectRoot, filePath);
   if (!resolved) throw new Error('Missing --file.');
+  // V5-15: the lexical check above does not follow symlinks; a link inside the project that points into another
+  // project or shared location must never be written through. Compare real paths (missing file -> analyze fails below).
+  try {
+    const realRoot = await fs.realpath(path.resolve(projectRoot));
+    const realTarget = await fs.realpath(resolved.absolute);
+    const rel = path.relative(realRoot, realTarget);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw Object.assign(new Error(`Path escapes project root: ${filePath}`), { code: 'ESCAPE' });
+  } catch (error) {
+    if (error?.code === 'ESCAPE') throw error;
+  }
   if (!anchor) throw new Error('Missing --anchor.');
   if (!oldString) throw new Error('Missing --old.');
 
