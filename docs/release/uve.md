@@ -185,6 +185,13 @@ opens only when the entry for the platform it runs on is open (a record without 
 - **Miss rule `isolation-rerun-v3`**: v2 ran every mutated rerun first and every baseline rerun after, as two separate blocks. A disturbance that is correlated in time, such as runner load that eases during the shard, therefore landed on one side only and was read as an effect of the mutation. The two win32-x64 misses above are both concurrency/lock-timing files whose imports do not reach the mutated module.
   v3 still probes under the mutation until the first isolated failure. After that, the remaining runs **alternate baseline and mutated** (B, M, B, M, …) until each side has 5 runs. The evidence records the run `order` and, per run, the names and first message line of the failing cases (`failureDetail`).
   A miss is still confirmed when mutated failures > baseline failures. Every shadow artifact now records `missRule`, and `checkCriteria` only counts evidence whose `missRule` equals `SHADOW_MISS_RULE`, so v1 and v2 artifacts neither open nor close the gate. Reopening the gate on any platform needs a new shadow run on v3.
+- **First v3 run** (run 48440246895 @a3b2aa91, `uve-evidence/shadow-ci-<platform>-r48440246895-shard*.json`, 15 v3 shards; win32-arm64 shards 1/2/4 and win32-x64 shard 4 were cancelled
+  before finishing and carry no v3 evidence). darwin-arm64, linux-arm64-gnu, linux-x64-gnu: 24 comparisons each, **0 confirmed misses**. win32-x64 shard 3: **2 confirmed misses again**,
+  #14 and #17 (`execution-contracts.mjs`) -> `tests/core/stateFileLocks.test.js` (interleaved order `MMBMBMBMBB`: mutated 2/5 and 1/5 fail, baseline 0/5). `failureDetail` shows the cause: concurrent
+  updates lost ("30 concurrent distinct entries lose none: expected false to be true"), and the same shard logged `EPERM: operation not permitted, mkdir '…recent-cache.json.lock'`. On Windows a
+  `mkdir` of a lock directory that another process is still deleting fails with EPERM, not EEXIST, and `withAsyncLock` threw it, so the caller's write was dropped. This is a **real product bug on
+  win32**, not a selection miss, but the rule counts it honestly. Fix: `isLockContention()` in `async-lock.mjs` treats EPERM/EACCES on win32 as contention (commit ac46bc7e,
+  `tests/hooks/lockContentionWin32.test.js`). `gate.json` stays **CLOSED everywhere** until a v3 run on the fixed commit shows 0 misses on win32-x64 (run 48447047988 dispatched on ac46bc7e).
 
 ## Selection safety policy (341-360)
 

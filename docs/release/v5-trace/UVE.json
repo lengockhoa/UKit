@@ -441,7 +441,7 @@
     {"id":"218","textSha":"41c824d94a159b19","status":"partial","evidence":["r9"],"gap":"ML not adopted; eval label near-circular"},
     {"id":"219","textSha":"9fdb90b4e24ce2f6","status":"partial","evidence":["r9"],"gap":"ML not adopted; eval label near-circular"},
     {"id":"220","textSha":"45d50a3a8ba5e729","status":"partial","evidence":["r9"],"gap":"ML not adopted; eval label near-circular"},
-    {"id":"221","textSha":"21864943920df721","status":"partial","evidence":["r10","r11"],"gap":"proof gate never satisfied: gate.json is CLOSED on every platform (2 confirmed misses on win32-x64); the v5/gate criteria are merged (v5/gate is an ancestor of HEAD)"},
+    {"id":"221","textSha":"21864943920df721","status":"partial","evidence":["r10","r11"],"gap":"proof gate never satisfied: gate.json is CLOSED on every platform (miss rule v3, run 48440246895: darwin-arm64/linux-arm64-gnu/linux-x64-gnu 24 comparisons 0 misses each; win32-x64 2 confirmed misses traced to a win32 lock EPERM bug, fixed in ac46bc7e, rerun pending); the v5/gate criteria are merged (v5/gate is an ancestor of HEAD)"},
     {"id":"222","textSha":"fa8c1f3a5711e346","status":"partial","evidence":["r10","r11"],"gap":"proof gate never satisfied: gate.json is CLOSED on every platform (2 confirmed misses on win32-x64); the v5/gate criteria are merged (v5/gate is an ancestor of HEAD)"},
     {"id":"223","textSha":"d638f2f96788f8c5","status":"partial","evidence":["r10","r11"],"gap":"proof gate never satisfied: gate.json is CLOSED on every platform (2 confirmed misses on win32-x64); the v5/gate criteria are merged (v5/gate is an ancestor of HEAD)"},
     {"id":"224","textSha":"53fd5e348b53cab5","status":"partial","evidence":["r10","r11"],"gap":"proof gate never satisfied: gate.json is CLOSED on every platform (2 confirmed misses on win32-x64); the v5/gate criteria are merged (v5/gate is an ancestor of HEAD)"},
@@ -704,7 +704,7 @@
     {"id":"481","textSha":"f0d1e3cdf465a62b","status":"done","evidence":["r186","r187","r188","r189"],"gap":""},
     {"id":"482","textSha":"732318b704bf39f6","status":"done","evidence":["r181","r182"],"gap":""},
     {"id":"483","textSha":"ea19f5958de34ef9","status":"done","evidence":["r181"],"gap":""},
-    {"id":"484","textSha":"61c9d7f279783ed8","status":"partial","evidence":["r166","r181"],"gap":"benchmark corpus 29/29 detected, but the selection gate is closed by 2 confirmed win32-x64 misses that are not yet reproduced or fixed"},
+    {"id":"484","textSha":"61c9d7f279783ed8","status":"partial","evidence":["r166","r181"],"gap":"benchmark corpus 29/29 detected, but the selection gate is closed by 2 confirmed win32-x64 misses, reproduced under v3 (run 48440246895) and traced to a win32 lock EPERM bug fixed in ac46bc7e; v3 rerun on the fix pending"},
     {"id":"485","textSha":"fcb246f0b98121c9","status":"partial","evidence":["r166","r181"],"gap":"cold/warm and small/broad change timings measured on one darwin-arm64 host only (8 timing runs); linux/win32 not measured"},
     {"id":"486","textSha":"e32f2d98bc714483","status":"partial","evidence":["r166","r181"],"gap":"release CPU vs wall (795) and coordinator overhead (774) measured; per-run RSS and ranking overhead on the real repo not recorded as one artifact"},
     {"id":"487","textSha":"a8a517d45f46c247","status":"done","evidence":["r166","r181","r183"],"gap":""},
@@ -1019,7 +1019,7 @@
     {"id":"796","textSha":"19c06031684ee7ac","status":"done","evidence":["r139","r35"],"gap":""},
     {"id":"797","textSha":"d2fb95e379c32d82","status":"done","evidence":["r139","r35","r104"],"gap":""},
     {"id":"798","textSha":"7d2d5a7869d02174","status":"partial","evidence":["r170"],"gap":"dead src modules removed; obsolete verification paths not inventoried/removed"},
-    {"id":"799","textSha":"59edc54e9e4445ec","status":"partial","evidence":["r131","r32"],"gap":"selection gate CLOSED (2 win32-x64 misses); no single all-gates record on one candidate"},
+    {"id":"799","textSha":"59edc54e9e4445ec","status":"partial","evidence":["r131","r32"],"gap":"selection gate CLOSED (2 win32-x64 misses from a win32 lock EPERM bug, fixed in ac46bc7e, v3 rerun pending); no single all-gates record on one candidate"},
     {"id":"800","textSha":"6cf55adf5b01ea1b","status":"open","evidence":[],"gap":"Capability 21 not complete: 12 items in 771-800 partial, selection gate closed"}
   ]
 }

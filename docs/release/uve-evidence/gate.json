@@ -4,8 +4,8 @@
   "seeded": 0,
   "missed": 2,
   "recall": null,
-  "rulesHash": "c9cd04ff83966e4b119bffc384dc7bec2c0ebe372620252bf2832fc2627ee042",
-  "createdAt": "2026-12-08T13:21:39.992Z",
+  "rulesHash": "3453c8f336cc9448f77f9f164579f3f7741e89525dc2abc29cbffc3a0e42f1af",
+  "createdAt": "2026-12-10T01:18:25.481Z",
   "open": false,
   "platform": "darwin-arm64",
   "platforms": {
@@ -15,10 +15,10 @@
         "2 confirmed miss(es) on other platform(s) close the gate everywhere"
       ],
       "stats": {
-        "evidenceFiles": 5,
-        "comparisons": 48,
+        "evidenceFiles": 4,
+        "comparisons": 24,
         "errored": 0,
-        "detected": 33,
+        "detected": 16,
         "misses": 0,
         "kinds": [
           "contract",
@@ -30,15 +30,13 @@
         ]
       },
       "evidenceIds": [
-        "5f2a3dbb1558595ee8d6238d12e14da1c175dc15aa6708eaa3c049098f3a95a8",
-        "553bf6feffe16472b428ecaec7618ff17dc5f14633a551443529af9e400a00d7",
-        "6bfca37884dd13ddfced312fe2bfa9a67c831c5e53229a6060bce690f54a63c6",
-        "98a49c7a7da44f0969c25e740024f6919a7f6ec10d873b9bf44412d7ace2c69b",
-        "65402b1f874e285f3bcfe7e8bba1cc154feb028f0568597e838d5df767dabb64"
+        "3a960a38bdd219e7bdfdaedaaf4ea2b00dd159c6c935d9e32c4740f989186f4b",
+        "844eab7b10b5890ce9c99cb1904a811077d44a88f0dfd905b929a58dcd748fbf",
+        "176e26e02e15ddf5e0833c2d7efd698b4f8fed31ab5be33b2372b96ec9e89f1e",
+        "1e39a11cd8310e4378ca06e11f32b1b253e99a792488fdd08b85f19b8e033825"
       ],
       "snapshotIds": [
-        "db3cb49f4745284de90e9cabcf42d971bdafef74:f0fc0001704b6a9725f86a655dfb4b0334c5d3ad",
-        "90839ebdeb577cee61efba2f7dcd42b8b4217cb7:22882c513dbec7baa6ba44593d116142587297e1"
+        "a3b2aa9168d5773cec405d2f1ab876f5ccf15d10:a8f8cec2c05be8514a7a759cfbb843c1a3081ded"
       ]
     },
     "linux-arm64-gnu": {
@@ -47,10 +45,10 @@
         "2 confirmed miss(es) on other platform(s) close the gate everywhere"
       ],
       "stats": {
-        "evidenceFiles": 5,
-        "comparisons": 48,
+        "evidenceFiles": 4,
+        "comparisons": 24,
         "errored": 0,
-        "detected": 28,
+        "detected": 13,
         "misses": 0,
         "kinds": [
           "contract",
@@ -62,15 +60,13 @@
         ]
       },
       "evidenceIds": [
-        "413bec2b22c3f6b90542c11ecf6cedbf95f009d126ddba00156627c8774125f5",
-        "192efc2a29d7fda5eac7a60d5fac719b292a1d5e4b287b1cf3c5c9d87149e1c7",
-        "4b68a1e7dea66721e0dfddcf5055107bb05d5d66411a2b4fd42fe3956cea74f4",
-        "989b338464a671dcf56444d5618489fa07cbd1c38330ad0541ad5fccb1cc69cf",
-        "c296c8211f4d93bee19efce62734c26d49c4a123e2b15e5ec6eefa0d6345ca13"
+        "d5a3d99ecd8a04acaa5ec6fc28c55b9e48ebf50434899994671e3f1a2c3bebbc",
+        "ced900a584d46e15a0793c10a60810b22598ca6e6961cb42431699fdfae64c10",
+        "c4bc9871e8d8789271eb657f71d7388d0d8f9f7a21cb4190620ca61d1966dc12",
+        "5f6216d9f55506a5b4147d8475545b1a067c52286edc16599f932ec59dbd827f"
       ],
       "snapshotIds": [
-        "db3cb49f4745284de90e9cabcf42d971bdafef74:f0fc0001704b6a9725f86a655dfb4b0334c5d3ad",
-        "90839ebdeb577cee61efba2f7dcd42b8b4217cb7:22882c513dbec7baa6ba44593d116142587297e1"
+        "a3b2aa9168d5773cec405d2f1ab876f5ccf15d10:a8f8cec2c05be8514a7a759cfbb843c1a3081ded"
       ]
     },
     "linux-x64-gnu": {
@@ -79,10 +75,10 @@
         "2 confirmed miss(es) on other platform(s) close the gate everywhere"
       ],
       "stats": {
-        "evidenceFiles": 8,
-        "comparisons": 48,
+        "evidenceFiles": 4,
+        "comparisons": 24,
         "errored": 0,
-        "detected": 28,
+        "detected": 16,
         "misses": 0,
         "kinds": [
           "contract",
@@ -94,65 +90,53 @@
         ]
       },
       "evidenceIds": [
-        "d9a4d50384ee2c37f67d2069b55199b5d498bffec151a8187fa68f2d28afd206",
-        "b51933374025023e0957aa372c76a57d238e72919e83de9f7f47bd415efb3aed",
-        "83876bea4e569f2c71c813abdf7f3bf9b2af5e3b25e0d3944eca67b78f01ae40",
-        "24169079cf33fab6814f168ab1a83d72349c1ad99c7e89a79ab5bde200a4cc1a",
-        "456f7339b5c33cd906955eea2d07ca8e9430284bfb809f26883bf7b4a1d5ca3e",
-        "0a51c839e40aa4901baa2b44e9acfba99c83a17e8478503cc48287dc118691f4",
-        "0edcdaac1d16c60cef9ba8d5faec29ba584278b30e14ae6f022ca1242bb1f37c",
-        "1134ff63a498b497db5f86089aec7b2490380d55f84e7fdd86ee06404de49953"
+        "4e493e4a56f1968e7c372a7499368b6ddc4001e59ced0bc157bb9b4b7edc924d",
+        "c1b095687dd918f5526d51b078ab0e420aecaa019390626c9dd21ab302ef4087",
+        "dc1e1b5a6d7386c2edcd79949af0d15adafcce6bdf9b06c16d6a3d41d9b22ef3",
+        "8bb1e5d1b1cb800566a22e89f921f81bfcc004cdcc50f3bcb5c1b383c4b4ce0b"
       ],
       "snapshotIds": [
-        "90839ebdeb577cee61efba2f7dcd42b8b4217cb7:22882c513dbec7baa6ba44593d116142587297e1",
-        "7c2f7211e4b7f833981576415f23020d6898a172:cb1523b78940267f7e332818940a4bbd59efac82"
+        "a3b2aa9168d5773cec405d2f1ab876f5ccf15d10:a8f8cec2c05be8514a7a759cfbb843c1a3081ded"
       ]
     },
     "win32-arm64": {
       "open": false,
       "reasons": [
-        "2 confirmed miss(es) on other platform(s) close the gate everywhere"
+        "2 confirmed miss(es) on other platform(s) close the gate everywhere",
+        "only 6 comparison(s) on immutable snapshots for the current rules (need >= 20)",
+        "only 4 comparison(s) where a test failed (need >= 5); recall unproven",
+        "no comparison of kind test-discovery-config"
       ],
       "stats": {
-        "evidenceFiles": 8,
-        "comparisons": 48,
+        "evidenceFiles": 1,
+        "comparisons": 6,
         "errored": 0,
-        "detected": 30,
+        "detected": 4,
         "misses": 0,
         "kinds": [
           "contract",
           "fixture",
-          "function",
-          "module",
-          "shared-core",
-          "test-discovery-config"
+          "shared-core"
         ]
       },
       "evidenceIds": [
-        "810b09f69e178a22a30308ef75064f3f09fafe20bcf937a7a4358a3a6c37ecf2",
-        "93255c36e9365cde0b74b176eeba957a5b353ab6b143c6b956283552b465aeef",
-        "0a237e14c2e77f84806b375f5df28c2b9a1b0b047c1be3dfe1f728e7bbf9100d",
-        "0089bae88428c71176858207df3a5603235e3d6a93bbba2c22a8b75e3fff1401",
-        "1ec9fb67711c6ced1ae94959ce156675406479b622e5e6d9656a77c63f87002d",
-        "7ffe923f09514181dc2a5386fec6f319457522a50037939287d8b3817d7e2d02",
-        "619755ea1f01f9fb69c4636c891cc486f6b4b8f655c46c193d71ff6c215b12fe",
-        "79d5360c09a71f62a1e7eccbe2b8345ac6a10cc5d0c179af4b834dbfa368641d"
+        "a72359ce2bf2d57678e7e54bf7388422864742f4fff599ede77e5148e0c24668"
       ],
       "snapshotIds": [
-        "90839ebdeb577cee61efba2f7dcd42b8b4217cb7:22882c513dbec7baa6ba44593d116142587297e1",
-        "7c2f7211e4b7f833981576415f23020d6898a172:cb1523b78940267f7e332818940a4bbd59efac82"
+        "a3b2aa9168d5773cec405d2f1ab876f5ccf15d10:a8f8cec2c05be8514a7a759cfbb843c1a3081ded"
       ]
     },
     "win32-x64": {
       "open": false,
       "reasons": [
-        "2 confirmed miss(es): a failing test file was outside the selection"
+        "2 confirmed miss(es): a failing test file was outside the selection",
+        "only 18 comparison(s) on immutable snapshots for the current rules (need >= 20)"
       ],
       "stats": {
-        "evidenceFiles": 8,
-        "comparisons": 48,
+        "evidenceFiles": 3,
+        "comparisons": 18,
         "errored": 0,
-        "detected": 35,
+        "detected": 13,
         "misses": 2,
         "kinds": [
           "contract",
@@ -164,18 +148,12 @@
         ]
       },
       "evidenceIds": [
-        "7f97ca6cfd234f290c9c65b64ab239b76798a65b053b1ceba8c68ccefca9ec1b",
-        "0e2d8e505230827c42746243a692c5a86292cba971efae0fb2612cd6d254d5dc",
-        "fc613587d9bdf2ccd612d138cd147afb63035a7d11d9dd36410be2843722ec22",
-        "36c6ddfbf2ef972a925c7bd5195f50105904b11dc2c36841af61e2ce0f9860d7",
-        "2fcb56d6486d9c5227e9171efa318145b6b4a61345777480aba071e19a1d887d",
-        "4661d8319499e881464115f48ccece478018888f1e3dbea62c9b4321c08ba9d3",
-        "5edd1c6dff2b204641bae1f7a90a1b497d455da0dc29761c6f7f726ce3e031a9",
-        "5c0cc889d6a0755c0c1ce6cdda08b5bb9b47abd431e6567a07d38ddfaf1dddaf"
+        "1f227a43b42e5cf16c107e246a3d9f24d72fa0bdc1dd0df88a19352d20bbbd85",
+        "ed92d97d82bcb5824757ad835f9302be8a8f34e048a0f030b902a05c43798d34",
+        "08cfa256de2e55f8042bac796f757db57731117ed002a5e25a1b79bcbcda9995"
       ],
       "snapshotIds": [
-        "90839ebdeb577cee61efba2f7dcd42b8b4217cb7:22882c513dbec7baa6ba44593d116142587297e1",
-        "7c2f7211e4b7f833981576415f23020d6898a172:cb1523b78940267f7e332818940a4bbd59efac82"
+        "a3b2aa9168d5773cec405d2f1ab876f5ccf15d10:a8f8cec2c05be8514a7a759cfbb843c1a3081ded"
       ]
     }
   },
@@ -193,10 +171,10 @@
     "requireNativeAuthority": true
   },
   "stats": {
-    "evidenceFiles": 5,
-    "comparisons": 48,
+    "evidenceFiles": 4,
+    "comparisons": 24,
     "errored": 0,
-    "detected": 33,
+    "detected": 16,
     "misses": 0,
     "kinds": [
       "contract",
@@ -211,17 +189,15 @@
     "2 confirmed miss(es) on other platform(s) close the gate everywhere"
   ],
   "evidenceIds": [
-    "5f2a3dbb1558595ee8d6238d12e14da1c175dc15aa6708eaa3c049098f3a95a8",
-    "553bf6feffe16472b428ecaec7618ff17dc5f14633a551443529af9e400a00d7",
-    "6bfca37884dd13ddfced312fe2bfa9a67c831c5e53229a6060bce690f54a63c6",
-    "98a49c7a7da44f0969c25e740024f6919a7f6ec10d873b9bf44412d7ace2c69b",
-    "65402b1f874e285f3bcfe7e8bba1cc154feb028f0568597e838d5df767dabb64"
+    "3a960a38bdd219e7bdfdaedaaf4ea2b00dd159c6c935d9e32c4740f989186f4b",
+    "844eab7b10b5890ce9c99cb1904a811077d44a88f0dfd905b929a58dcd748fbf",
+    "176e26e02e15ddf5e0833c2d7efd698b4f8fed31ab5be33b2372b96ec9e89f1e",
+    "1e39a11cd8310e4378ca06e11f32b1b253e99a792488fdd08b85f19b8e033825"
   ],
   "snapshotIds": [
-    "db3cb49f4745284de90e9cabcf42d971bdafef74:f0fc0001704b6a9725f86a655dfb4b0334c5d3ad",
-    "90839ebdeb577cee61efba2f7dcd42b8b4217cb7:22882c513dbec7baa6ba44593d116142587297e1"
+    "a3b2aa9168d5773cec405d2f1ab876f5ccf15d10:a8f8cec2c05be8514a7a759cfbb843c1a3081ded"
   ],
-  "producingVersion": "5.2.11",
-  "evaluatedAt": "2026-12-08T13:21:39.969Z",
-  "integrity": "1e3c80a151025bd784c9017e91cd11b9a300b0d535af70ac9747b8931603735f"
+  "producingVersion": "5.2.28",
+  "evaluatedAt": "2026-12-10T01:18:25.466Z",
+  "integrity": "cd75ebe2fc24037aadc1e36462f03a7c579abc1dd0201b65aa5d702f177ae6f4"
 }

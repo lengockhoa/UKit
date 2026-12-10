@@ -1210,7 +1210,7 @@
     "test:tests/index/uve/uvePlanInvariant.test.js#transitive consumer is required, unrelated is unaf",
     "test:tests/index/uve/uveAuthority.test.js#native certain: unaffected only when native proves"
    ],
-   "gap": "proof gate never satisfied: gate.json is CLOSED on every platform (2 confirmed misses on win32-x64); the v5/gate criteria are merged (v5/gate is an ancestor of HEAD)"
+   "gap": "proof gate never satisfied: gate.json is CLOSED on every platform (miss rule v3, run 48440246895: darwin-arm64/linux-arm64-gnu/linux-x64-gnu 24 comparisons 0 misses each; win32-x64 2 confirmed misses traced to a win32 lock EPERM bug, fixed in ac46bc7e, rerun pending); the v5/gate criteria are merged (v5/gate is an ancestor of HEAD)"
   },
   {
    "row": "UVE",
@@ -2676,7 +2676,7 @@
     "doc:docs/release/uve-evidence/ci-cross-platform-2026-12-08-v5211.json",
     "doc:docs/release/uve-evidence/fresh-install-native-2026-12-09.json"
    ],
-   "gap": "selection gate CLOSED (2 win32-x64 misses); no single all-gates record on one candidate"
+   "gap": "selection gate CLOSED (2 win32-x64 misses from a win32 lock EPERM bug, fixed in ac46bc7e, v3 rerun pending); no single all-gates record on one candidate"
   },
   {
    "row": "UVE",
@@ -2726,7 +2726,7 @@
     "commit:c16854d0",
     "commit:9367c97c"
    ],
-   "gap": "benchmark corpus 29/29 detected, but the selection gate is closed by 2 confirmed win32-x64 misses that are not yet reproduced or fixed"
+   "gap": "benchmark corpus 29/29 detected, but the selection gate is closed by 2 confirmed win32-x64 misses, reproduced under v3 (run 48440246895) and traced to a win32 lock EPERM bug fixed in ac46bc7e; v3 rerun on the fix pending"
   },
   {
    "row": "UVE",
