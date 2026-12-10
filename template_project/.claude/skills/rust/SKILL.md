@@ -34,3 +34,9 @@ Use the project's own toolchain and manifests; never assume. Commands below matc
 - Start with grep / the UKit outline to locate symbols; read the code before changing it.
 - Use `cargo metadata`, `cargo tree` (dependency/feature questions, `-i <crate>` for reverse deps), rust-analyzer, or tree-sitter only when installed and they add precision (e.g. trait impls, macro-generated items). Check availability first (`command -v`), and fall back to grep/outline when absent.
 - `cargo expand` and similar are optional; never require them.
+
+## Review and compatibility
+
+- Review Rust diffs for public API and semver compatibility: changed `pub` items, trait bounds, enum variants (`#[non_exhaustive]`), MSRV (`rust-version`) and feature flags. Run `cargo clippy` / `cargo fmt --check` only if the project already uses them.
+- A changed `Cargo.toml` dependency or edition needs a `Cargo.lock` / `--locked` check and a note on the compatibility impact.
+- External effects (`cargo publish`, `cargo yank`, tagging, pushing) are never run from this skill: they go through the existing UKit release authority path (release playbook, owner gate and registry proof). A skill result is never a release receipt.

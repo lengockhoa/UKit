@@ -1,7 +1,9 @@
 // V5-05 runtime fallback: pure decision for the WORKER route of one dispatch. The Director (main session) is never rerouted and
 // authority is never changed; a substitute is chosen per dispatch (stateless), so restored capacity returns to the preferred route
 // at the next dispatch while in-flight dispatches keep the provenance recorded on their own `dispatch` event.
-// Config (all optional): orchestration.routeFallback = { unavailable: { <tier>: <reason> }, prohibited: [<tier|model id|omp role>] }.
+// Config (all optional): orchestration.routeFallback = { unavailable: { <tier>: <reason> }, prohibited: [<tier|model id|omp role>],
+// substitute: { <tier>: <owner-preferred substitute tier> } }. An owner-preferred substitute is used only while it is itself
+// eligible (not prohibited/unavailable now); otherwise the nearest-tier order applies. The stored preference is never rewritten.
 const DEFAULT_ORDER = ['lite', 'code', 'smart'];
 export const UNAVAILABLE_REASONS = ['capacity', 'quota', 'missing-model', 'permission-denied'];
 const reasonOf = (v) => (UNAVAILABLE_REASONS.includes(v) ? v : 'unavailable');
@@ -76,7 +78,11 @@ export function resolveWorkerRoute({ config = null, tier, role = 'worker', obser
   const why = routeIneligibility(config, tier, observed);
   if (!why) return { ok: true, tier, preferred: tier, substituted: false };
   const skipped = [{ tier, reason: why }];
-  for (const c of candidates(order, tier)) {
+  const pref = config?.orchestration?.routeFallback?.substitute;
+  const want = pref && typeof pref === 'object' && !Array.isArray(pref) && Object.prototype.hasOwnProperty.call(pref, tier) ? pref[tier] : null;
+  let list = candidates(order, tier);
+  if (typeof want === 'string' && list.includes(want)) list = [want, ...list.filter((x) => x !== want)];
+  for (const c of list) {
     const w = routeIneligibility(config, c, observed);
     if (!w) return { ok: true, tier: c, preferred: tier, substituted: true, fallback: { from: tier, to: c, reason: why, skipped } };
     skipped.push({ tier: c, reason: w });
