@@ -1407,6 +1407,42 @@ entries:
     archive_policy: never
     notes: per-file test time inventory and anti-pattern counts behind the test-suite review plan; maintainer-only, not shipped to user projects
 
+  - id: docs-release-goal22-workbook
+    path: docs/release/goal22/workbook.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/goal22/workbook.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Goal 22 owner acceptance workbook (G22-001..250); audit-only, never loaded into the runtime prompt; maintainer-only, not shipped to user projects
+
+  - id: docs-release-goal22-hook-workbook
+    path: docs/release/goal22/hook-workbook.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/goal22/hook-workbook.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Goal 22 hook-conflict appendix (H001..H048); audit-only, never loaded into the runtime prompt; maintainer-only, not shipped to user projects
+
+  - id: docs-release-goal22-results
+    path: docs/release/goal22/results.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/goal22/results.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Goal 22 scored results (PASS/FAIL/BLOCKED/N/A + evidence refs) for the workbook IDs; maintainer-only, not shipped to user projects
+
   - id: docs-design-memory-io-inventory
     path: docs/design/memory-io-inventory.md
     class: canonical

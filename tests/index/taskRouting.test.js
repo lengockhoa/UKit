@@ -207,7 +207,8 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.fallbackCommands).toEqual(['yarn lint', 'yarn typecheck']);
   });
 
-  it('asks for confirmation when risky broad verification cannot be localized by the index', async () => {
+  // G22: the confirm-first ask is the owner's conservative opt-in; balanced runs the broad check itself.
+  it.each([['conservative', true], ['balanced', false]])('risky broad verification the index cannot localize under %s autonomy: ask=%s', async (level, ask) => {
     await createSkill('discover-security');
     await fs.mkdir(path.join(tmpDir, 'src/auth'), { recursive: true });
     await fs.writeFile(
@@ -234,17 +235,26 @@ describe('deriveTaskRoute', () => {
       promptText: 'Review auth token permission flow',
       targetFile: 'src/auth/tokenStore.js',
       commandNamespace: '.codex',
+      autonomyLevel: level,
     });
 
     expect(route.activeSkills.map((item) => item.id)).toEqual(['discover-security']);
-    expect(route.verificationRecommendation.executionPolicy.policyMode).toBe('confirm-then-broad');
-    expect(route.nextAction.type).toBe('ask-user-confirmation');
-    expect(route.nextAction.reason).toContain('broad verification');
+    const policy = ask ? 'confirm-then-broad' : 'auto-run-primary';
+    expect(route.verificationRecommendation.executionPolicy.policyMode).toBe(policy);
     expect(route.nextAction).not.toHaveProperty('helperCommand');
-    expect(route.routeSummary.helperHint).toBe('verify-context.mjs target=src/auth/tokenStore.js type=non-trivial');
-    expect(route.routeSummary.policyMode).toBe('confirm-then-broad');
-    expect(route.routeSummary.nextActionType).toBe('ask-user-confirmation');
-    expect(route.routeSummary.nextActionCommand).toBeNull();
+    expect(route.routeSummary.policyMode).toBe(policy);
+    if (ask) {
+      expect(route.routeSummary.helperHint).toBe('verify-context.mjs target=src/auth/tokenStore.js type=non-trivial');
+      expect(route.nextAction.type).toBe('ask-user-confirmation');
+      expect(route.nextAction.reason).toContain('broad verification');
+      expect(route.routeSummary.nextActionType).toBe('ask-user-confirmation');
+      expect(route.routeSummary.nextActionCommand).toBeNull();
+    } else {
+      expect(route.nextAction.type).toBe('run-primary-verification');
+      expect(route.routeSummary.nextActionType).toBe('run-primary-verification');
+      expect(route.routeSummary.nextActionCommand).toBe('yarn test');
+      expect(route.routeSummary.helperHint).toBeNull(); // a concrete command replaces the helper hint
+    }
     expect(route.routeSummary.primaryCommands).toEqual(['yarn test']);
     expect(route.routeSummary.fallbackCommands).toEqual(['yarn lint']);
   });

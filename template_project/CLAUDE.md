@@ -91,7 +91,7 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 <!-- RULE: BUDGET-01 -->
 - **Trivial**: no docs, no index query unless the target is unclear. **Simple**: `docs/MEMORY.md` + resolver-selected files/tests. **Non-trivial**: + `docs/PROJECT.md` + `docs/CODE_MAP.md`.
 <!-- RULES: BUDGET-02 BUDGET-03 -->
-- `docs/STATUS.md` for open-ended/continue; `docs/TASKS.md` only for queued-task prompts; `docs/WORKLOG.md` recent entries only. Verification: targeted first, widen on risk/shared scope, ask before broad runs.
+- `docs/STATUS.md` for open-ended/continue; `docs/TASKS.md` only for queued-task prompts; `docs/WORKLOG.md` recent entries only. Verification: targeted first, widen on risk/shared scope; a broad run you need is yours to run (once, batched) — ask only for access you lack or a choice with a material consequence (conservative autonomy: confirm first).
 <!-- RULE: TEST-01 -->
 - **Full/large test suites run in batches:** run the whole suite (or any run beyond a few targeted files) with `node .claude/ukit/index/test-batches.mjs run` — sequential fresh-process batches, every file runs, only a `PASS` verdict (exit 0) counts as green; never launch a second copy or add your own parallel workers; in-batch workers come only from the runner's `workers` setting. Targeted 1-3 file runs use the bare runner directly. **Fail-first order (every project):** last-run failures → NEW tests → area in development/suspected (`--focus <dir>`) → changed tests → module mates → rest; on a failure narrow to that module (`--focus <module> --fail-fast`), fix, rerun it, rerun the new-test area, repeat — the final full run (no `--fail-fast`) is the confirmation pass; a fail-fast stop is `FAIL`, never green.
 <!-- RULE: TEST-02 -->

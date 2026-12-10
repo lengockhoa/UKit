@@ -4,6 +4,7 @@ import { cleanRoots, setup, feed, loadGraph, persistGraph } from './_wp3-helpers
 import { recordMemoryItem } from '../../template_project/.claude/ukit/runtime/mission/working.mjs';
 import { writeCheckpoint, latestCheckpoint } from '../../template_project/.claude/ukit/runtime/mission/checkpoint.mjs';
 import { renderRestore } from '../../template_project/.claude/ukit/runtime/mission/restore.mjs';
+import { setPlan } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { readActive } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { raw } from '../../template_project/.claude/ukit/runtime/mission/recall.mjs';
 import {
@@ -102,6 +103,26 @@ describe('mission restore (WP3)', () => {
     expect((await renderRestore({ ...ctx, git: GIT, sessionKey: 'sess-b' })).deduped).toBe(false);
     await feed(ctx, 'Also include pagination');
     expect((await renderRestore({ ...ctx, git: GIT, sessionKey: 'sess-a' })).deduped).toBe(false);
+  });
+
+  it('case 17b (G22): the dedupe pointer still carries the plan next step and a standing owner STOP into a fresh window', async () => {
+    const ctx = await setup('sess-a');
+    await feed(ctx, 'Implement the feed');
+    expect((await setPlan({ ...ctx, objective: 'ship the feed', milestones: [{ id: 'M1', title: 'write feed parser' }, { id: 'M2', title: 'verify feed' }] })).ok).toBe(true);
+    const a = await renderRestore({ ...ctx, git: GIT, sessionKey: 'sess-a' });
+    const next = a.text.split('\n').find((l) => l.startsWith('- next ('));
+    expect(next).toBeTruthy();
+    const b = await renderRestore({ ...ctx, git: GIT, sessionKey: 'sess-a' });
+    expect(b.deduped).toBe(true);
+    expect(b.text.split('\n')).toHaveLength(1);
+    expect(b.text).toContain(next.replace(/^- /, '').slice(0, 40));
+    expect(b.text).not.toMatch(/owner STOP/);
+    await feed(ctx, 'STOP', { ownerStop: true }); // the capture hook flags it via classifyOwnerControl
+    const c = await renderRestore({ ...ctx, git: GIT, sessionKey: 'sess-a' });
+    expect(c.text).toMatch(/owner STOP in P-/);
+    const d = await renderRestore({ ...ctx, git: GIT, sessionKey: 'sess-a' });
+    expect(d.deduped).toBe(true);
+    expect(d.text).toMatch(/owner STOP in P-\S+: wait for a new owner prompt/);
   });
 
   it('case 19: no duplicate execution after resume: verified work is not pending, in-progress is continued', async () => {

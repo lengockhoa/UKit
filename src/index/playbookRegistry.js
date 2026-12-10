@@ -78,6 +78,10 @@ const FORENSICS_TRIGGER_RE = /\b(hangs?|leaks?|leaking|memory (?:keeps )?growing
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?))\b/i;
 const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
+// G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
+// faster") is performance work even before a number is stated — the playbook's step 1 builds the baseline. Speed/time
+// words only: a bare "optimize"/"tối ưu" (token cost, code shape) keeps needing a measurement.
+const PERF_IMPROVE_RE = /\b(?:faster|speed(?:\s+it)?\s+up|reduce\s+(?:the\s+)?(?:[\w-]+\s+){0,2}(?:time|runtime|duration|latency|wall[- ]time))\b|(?<![\p{L}\p{N}_])(?:nhanh\s+hơn|tăng\s+tốc|giảm\s+(?:bớt\s+)?thời\s+gian|rút\s+ngắn\s+thời\s+gian)(?![\p{L}\p{N}_])/iu;
 const DECISION_TRIGGER_RE = /\b(should we|choose between|which is better|design fork|pick between|vs\b|versus\b)\b/i;
 const PROTOTYPE_TRIGGER_RE = /\b(spike|prototype|try (?:a|out|the)|proof[- ]of[- ]concept|poc\b|experiment with)\b/i;
 const MIGRATION_TRIGGER_RE = /\b(migrat\w*|move (?:the |this |all )?[\w-]*\b|new schema|port (?:the|to)|upgrade (?:the )?(?:schema|data))\b/i;
@@ -246,7 +250,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // contract signals) escalates to feature-implementation. Reference-driven,
     // clone, reuse-first and SQL-schema asks take the same escape: they name a
     // source of truth or a data contract the small path must not gloss over.
-    discriminator: (s) => !s.instructionAudit && !s.escalated && !s.contractSignal && !s.multiSurface && !s.sqlSchemaChange && !s.referenceTarget && !s.cloneIntent && !s.reuseFirst && !s.delegationOrdered && s.changeVerbOrCreate
+    discriminator: (s) => !s.instructionAudit && !s.escalated && !s.contractSignal && !s.multiSurface && !s.sqlSchemaChange && !s.referenceTarget && !s.cloneIntent && !s.reuseFirst && !s.delegationOrdered && !s.perfImproveOrder && s.changeVerbOrCreate
       // "update the parser to fix the crash": a defect with no create verb is a bug-fix order, not a small feature.
       && !(s.defectIdx !== -1 && s.createIdx === -1),
     fastPath: 'small-feature',
@@ -292,7 +296,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     lanes: ['find-cause', 'map-impact'],
     triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|như thế nào|thế nào/i],
     // confusable pair 4: explanation asked, no change requested.
-    discriminator: (s) => !s.instructionAudit && !s.changeRequested && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)),
+    discriminator: (s) => !s.instructionAudit && !s.changeRequested && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)) && !s.perfImproveOrder,
   },
   {
     workGroup: 'runtime-forensics',
@@ -315,13 +319,14 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'performance',
     playbookId: 'performance',
     lanes: ['local-build', 'find-cause'],
-    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i],
+    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE],
     // confusable pair: measured baseline exists or is step 1 — a live/
     // intermittent symptom is runtime-forensics, not performance. BL-022:
     // unmeasured slowness (trigger hit, !measurable, no other row claim)
     // emits the investigation playbookId in resolvePlaybookId below — this
     // row still refuses it here so measurable stays the split column.
-    discriminator: (s) => !s.instructionAudit && s.measurable && !s.forensicsSignal,
+    // G22: a speed-improvement order with no defect verb claims the row unmeasured too (baseline is step 1).
+    discriminator: (s) => !s.instructionAudit && (s.measurable || s.perfImproveOrder) && !s.forensicsSignal,
   },
   {
     workGroup: 'architecture-decision',
@@ -590,6 +595,7 @@ async function buildRouteSignals({
       || (INTERMITTENT_RE.test(signalText) && !TEST_HARNESS_RE.test(signalText)),
     testHarness: TEST_HARNESS_RE.test(signalText),
     measurable: /\d/.test(signalText) || MEASURABLE_RE.test(signalText),
+    perfImproveOrder: PERF_IMPROVE_RE.test(signalText) && defectIdx === -1 && !questionAsk && !explanationAsk,
     dataMove: DATA_MOVE_RE.test(signalText),
     hasResumableRecord: await hasResumableRecord(projectRoot),
     // BL-026 review fix: ask to convert/author a skill — beats defect verbs in

@@ -355,7 +355,10 @@ describe('deriveVerificationPlan', () => {
     expect(plan.commands).toContain('bun test tests/pages/AdminHome.test.js');
   });
 
-  it('asks for confirmation before broad risky verification when no related tests exist', async () => {
+  it.each([
+    ['conservative', true],
+    ['balanced', false],
+  ])('broad risky verification with no related tests under %s autonomy: confirm=%s (G22)', async (level, confirm) => {
     await fs.mkdir(path.join(tmpDir, 'src/auth'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),
@@ -382,15 +385,17 @@ describe('deriveVerificationPlan', () => {
       targetFile: 'src/auth/tokenStore.js',
       intent: 'review auth token permissions change',
       taskType: 'non-trivial',
+      autonomyLevel: level,
     });
 
     expect(plan.mode).toBe('broader-verification');
     expect(plan.commands).toContain('yarn test');
-    expect(plan.executionPolicy.policyMode).toBe('confirm-then-broad');
-    expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(false);
+    // G22: only the owner's conservative opt-in keeps the confirm-first ask; balanced runs the broad check itself.
+    expect(plan.executionPolicy.policyMode).toBe(confirm ? 'confirm-then-broad' : 'auto-run-primary');
+    expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(!confirm);
     expect(plan.executionPolicy.shouldAutoRunTargetedVerification).toBe(false);
-    expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(false);
-    expect(plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky).toBe(true);
+    expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(!confirm);
+    expect(plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky).toBe(confirm);
     expect(plan.executionPolicy.reasons).toContain('noRelatedTests');
   });
 
@@ -518,7 +523,7 @@ describe('deriveVerificationPlan', () => {
     expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(false);
   });
 
-  it.each([['balanced', true], ['vibecode', false], ['free-run', false]])('V5-14 routine broad-verification ask under %s autonomy: confirm=%s', async (level, confirm) => {
+  it.each([['conservative', true], ['balanced', false], ['vibecode', false], ['free-run', false]])('V5-14/G22 routine broad-verification ask under %s autonomy: confirm=%s', async (level, confirm) => {
     await fs.writeFile(path.join(tmpDir, 'package.json'), JSON.stringify({ packageManager: 'yarn@1.22.22', scripts: { test: 'vitest', lint: 'eslint .' } }), 'utf8');
     const plan = await deriveVerificationPlan({
       rootDir: tmpDir,

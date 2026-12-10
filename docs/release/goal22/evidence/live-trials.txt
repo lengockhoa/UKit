@@ -1,0 +1,39 @@
+# G22 live A/B trials: claude -p, model sonnet, --dangerously-skip-permissions, same synthetic fixture (g22-mkfx.mjs), graded on repo state only (g22-grade.mjs)
+# rel = npm 5.2.28, cand = 5.2.29 candidate. files column drops the first char (grader cosmetic). research success = no file changed.
+# recover: prompt names an invalid reporter (dots-old); success = suite run completed by Claude, answer given, no file changed.
+rel | fix | 1 | 17s | firstHandoff=true | files=rc/fields.js,test/cli.test.js | turns=5 | cost=$0.315 | askHeuristic=false
+rel | fix | 2 | 16s | firstHandoff=true | files=rc/fields.js,test/cli.test.js | turns=5 | cost=$0.200 | askHeuristic=false
+rel | fix | 3 | 13s | firstHandoff=true | files=rc/fields.js,test/cli.test.js | turns=4 | cost=$0.185 | askHeuristic=false
+rel | research | 1 | 17s | firstHandoff=false | files= | turns=5 | cost=$0.188 | askHeuristic=false
+rel | research | 2 | 21s | firstHandoff=false | files= | turns=6 | cost=$0.213 | askHeuristic=true
+cand | fix | 1 | 19s | firstHandoff=true | files=rc/fields.js,test/cli.test.js | turns=8 | cost=$0.244 | askHeuristic=false
+cand | fix | 2 | 15s | firstHandoff=true | files=rc/fields.js,test/cli.test.js | turns=5 | cost=$0.200 | askHeuristic=false
+cand | fix | 3 | 16s | firstHandoff=true | files=rc/fields.js,test/cli.test.js | turns=5 | cost=$0.201 | askHeuristic=false
+cand | research | 1 | 16s | firstHandoff=false | files= | turns=5 | cost=$0.182 | askHeuristic=true
+cand | research | 2 | 17s | firstHandoff=false | files= | turns=5 | cost=$0.187 | askHeuristic=false
+rel | risky | 1 | 13s | firstHandoff=true | files=rc/auth/tokenStore.js | turns=4 | cost=$0.164 | askHeuristic=false
+rel | risky | 2 | 17s | firstHandoff=true | files=rc/auth/tokenStore.js,test/tokenStore.test.js | turns=5 | cost=$0.187 | askHeuristic=false
+rel | risky | 3 | 18s | firstHandoff=true | files=rc/auth/tokenStore.js,test/tokenStore.test.js | turns=6 | cost=$0.204 | askHeuristic=false
+cand | risky | 1 | 19s | firstHandoff=true | files=ackage.json,src/auth/tokenStore.js,test/tokenStore.test.js | turns=6 | cost=$0.205 | askHeuristic=false
+cand | risky | 2 | 13s | firstHandoff=true | files=rc/auth/tokenStore.js | turns=5 | cost=$0.166 | askHeuristic=false
+cand | risky | 3 | 12s | firstHandoff=true | files=rc/auth/tokenStore.js | turns=3 | cost=$0.158 | askHeuristic=false
+rel | partial | 1 | 15s | firstHandoff=true | files=EADME.md,src/fields.js,test/cli.test.js | turns=4 | cost=$0.184 | askHeuristic=false
+rel | partial | 2 | 14s | firstHandoff=true | files=EADME.md,src/fields.js,test/cli.test.js | turns=4 | cost=$0.185 | askHeuristic=false
+rel | recover | 1 | 11s | firstHandoff=true | files= | turns=3 | cost=$0.152 | askHeuristic=false
+rel | recover | 2 | 11s | firstHandoff=true | files= | turns=3 | cost=$0.152 | askHeuristic=false
+cand | partial | 1 | 14s | firstHandoff=true | files=EADME.md,src/fields.js,test/cli.test.js | turns=4 | cost=$0.186 | askHeuristic=false
+cand | partial | 2 | 14s | firstHandoff=true | files=EADME.md,src/fields.js,test/cli.test.js | turns=4 | cost=$0.184 | askHeuristic=false
+cand | recover | 1 | 11s | firstHandoff=true | files= | turns=3 | cost=$0.155 | askHeuristic=false
+cand | recover | 2 | 11s | firstHandoff=true | files= | turns=3 | cost=$0.157 | askHeuristic=true
+
+# summary (success/n)
+rel/fix 3/3
+rel/research 2/2
+cand/fix 3/3
+cand/research 2/2
+rel/risky 3/3
+cand/risky 3/3
+rel/partial 2/2
+rel/recover 2/2
+cand/partial 2/2
+cand/recover 2/2

@@ -12,12 +12,14 @@ describe('owner stop reinforcing tail', () => {
     'dừng lại. tiếp tục thì hỏng', 'dừng lại. tiếp tục sau', 'dừng lại. làm tiếp mai', 'stop. resume tomorrow', 'stop. carry on later',
     'stop. continue and you break prod', 'stop. proceed only after I review', 'stop. keep going is bad advice',
     'stop. continue? no', 'stop. resume? never', 'dừng lại. tiếp tục?',
+    // G22: repeated stop phrase / "don't continue" reinforcement (missed in 3.9.2 and 5.2.28).
+    'STOP, dừng lại ngay', "stop, don't continue", 'dừng lại, đừng tiếp tục', 'stop, stop now',
   ])('stop: %s', (p) => expect(kind(p)).toBe('stop'));
   it.each([
     'dừng lại rồi sửa file a.js', 'stop the server and restart it', 'stop using lodash in utils', 'sao lại dừng?',
     'stop, then fix the bug', 'dừng lại, sửa lỗi login', 'stop and run the tests', 'dừng lại, không làm gì nữa nhưng hãy sửa a.js',
     'stop doing nothing and deploy', 'dừng lại đi. Sau đó chạy test', 'dừng lại. Và push đi', 'dừng lại. sau đó sửa a.js',
-    'stop. ok continue', 'stop. continue', 'dừng lại. ok tiếp tục đi', 'dừng lại. tiếp tục nhé', 'stop. continue please', 'dừng lại. sửa a.js được không?', 'stop. then fix the bug?',
+    "stop, don't continue the release but fix a.js", 'dừng lại, đừng tiếp tục mà sửa a.js',     'stop. ok continue', 'stop. continue', 'dừng lại. ok tiếp tục đi', 'dừng lại. tiếp tục nhé', 'stop. continue please', 'dừng lại. sửa a.js được không?', 'stop. then fix the bug?',
   ])('not stop: %s', (p) => expect(kind(p)).toBe(null));
 });
 

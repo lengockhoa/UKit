@@ -122,7 +122,12 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
     const sess = active.sessions?.[reservedSafe(sessionKey)];
     if (sess?.lastInjectHash === hash) {
-      return { text: `[mission ${missionId}] context unchanged since last restore (${hash}); recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
+      // G22: the pointer may land in a fresh context window (same-id resume, compact without a new checkpoint), so it
+      // still names a standing owner STOP and the durable plan's next step — the two facts a new window must not lose.
+      const keep = [standingStop ? `owner STOP in ${standingStop.promptId}: wait for a new owner prompt` : '',
+        plan ? L.flatMap((l) => l.split('\n')).find((l) => l.startsWith('- next (')) || '' : '']
+        .filter(Boolean).map((x) => clip(x.replace(/^- /, ''), 220)).join('; ');
+      return { text: `[mission ${missionId}] context unchanged since last restore (${hash})${keep ? `; ${keep}` : ''}; recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
     }
     try {
       active.sessions = active.sessions || {};

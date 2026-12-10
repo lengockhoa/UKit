@@ -554,7 +554,7 @@ const OWNER_STOP_EN = /^(?:please\s+)?(?:stop|halt|pause|cancel|abort)(?:\s+(?:a
 const OWNER_STOP_VI = /^(?:(?:tam\s+)?(?:dừng|ngừng)|(?:tạm\s+)?(?:dừng|ngừng)|hủy|huỷ|tam\s+dung|tam\s+ngung|ngung|dung\s+(?:lai|thuc\s+thi|ngay)|huy)(?:\s+(?:thực\s+thi|thuc\s+thi|phiên\s+này|phien\s+nay|phiên|phien|lại|lai|ngay|ngay\s+lập\s+tức|tất\s+cả|tat\s+ca|mọi\s+thứ|moi\s+thu|việc|viec|công\s+việc|cong\s+viec|run|handoff|session|task))*$/;
 // A stop phrase may be followed by a reinforcing tail that adds no instruction ("dừng lại, không làm gì nữa",
 // "stop, do nothing more"). CLOSED token list on accent-folded text; any other word keeps the prompt a task.
-const OWNER_STOP_TAIL = /^(?:(?:(?:khong|dung)\s+lam\s+gi(?:\s+(?:nua|them))?|(?:cho|doi)\s+(?:toi|da)|do\s+nothing(?:\s+(?:more|else))?|(?:do\s+not|don't|dont)\s+do\s+anything(?:\s+(?:else|more))?|(?:khong|dung)\s+(?:nua|them)|het|lai|di|nua|them|thoi|nhe|ngay|now|wait|please|and|va)(?:\s+|$))+$/;
+const OWNER_STOP_TAIL = /^(?:(?:(?:khong|dung)\s+lam\s+gi(?:\s+(?:nua|them))?|(?:cho|doi)\s+(?:toi|da)|do\s+nothing(?:\s+(?:more|else))?|(?:do\s+not|don't|dont)\s+do\s+anything(?:\s+(?:else|more))?|(?:khong|dung)\s+(?:nua|them)|(?:do\s+not|don't|dont|khong|dung)\s+(?:continue|proceed|go\s+on|tiep\s+tuc|lam\s+tiep)|het|lai|di|nua|them|thoi|nhe|ngay|now|wait|please|and|va)(?:\s+|$))+$/;
 const ownerStopWithTail = (first) => {
   const words = first.replace(/,/g, ' ').trim().split(/\s+/);
   if (words[0] === 'thôi' || words[0] === 'thoi') words.shift();
@@ -562,7 +562,8 @@ const ownerStopWithTail = (first) => {
     const head = words.slice(0, i).join(' ');
     if (!OWNER_STOP_EN.test(head) && !OWNER_STOP_VI.test(head)) continue;
     const tail = words.slice(i).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
-    if (tail && OWNER_STOP_TAIL.test(tail)) return true;
+    // G22: a repeated stop phrase is reinforcement too ("STOP, dừng lại ngay").
+    if (tail && (OWNER_STOP_TAIL.test(tail) || OWNER_STOP_EN.test(words.slice(i).join(' ')) || OWNER_STOP_VI.test(words.slice(i).join(' ')))) return true;
   }
   return false;
 };

@@ -65,6 +65,12 @@ const CASES = [
     want: 2,
   },
   {
+    // G22 H016: a count-only read of a dotenv file prints no values and stays allowed (historically accepted).
+    name: 'count-only grep -c on .env passes',
+    payload: bash('grep -c API_KEY .env'),
+    want: 0,
+  },
+  {
     name: 'ordinary bash command passes',
     payload: bash('go test ./internal/secretguard/ -count=1'),
     want: 0,

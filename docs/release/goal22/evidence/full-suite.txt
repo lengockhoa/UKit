@@ -1,0 +1,15 @@
+# Full suite, single batched run (node .claude/ukit/index/test-batches.mjs run), darwin arm64 local, workers 1, cold vitest cache per batch
+[test-batches] FAIL vitest 2.1.9 run run-2026-12-10T01-52-56-155Z
+  inventory: 1236 files, 18316 tests · reported 18334
+  batches: 236/236 complete
+  passed 18320 · failed 3 · error 0 · skipped 11 · xfailed 0 · xpassed 0
+  workers 1
+  fail-first: 737 file(s) in 9 area(s) moved to the front
+  duration 2087 s · max batch RSS 1302 MB
+  FAILED tests/consistency/docContracts.test.js > docContracts — happy path on the real repo > runDocContractChecks({rootDir: repo}) reports zero errors
+     2088.29 real      1425.96 user       601.76 sys
+          1365344256  maximum resident set size
+sum of batch wall seconds: 1997 s over 236 batches (rest = per-batch process startup/collection overhead: 90 s)
+slowest batches: #154 180s/94 tests, #65 54s/505 tests, #199 41s/7 tests, #69 38s/112 tests, #105 37s/95 tests, #57 34s/88 tests, #106 29s/94 tests, #143 29s/39 tests
+3 failures = doc registry/contracts/payloadDocs: results.md was registered but not yet written at run time. After writing it (and folding STATUS.md to its 150-line budget) the 3 files rerun: 71/71 PASS.
+Files edited mid-run (publication-intent.mjs, restore.mjs, ownerStopTail/continuity-restore/sensitiveDataGuard tests) rerun targeted: 8 files 280/280 PASS.

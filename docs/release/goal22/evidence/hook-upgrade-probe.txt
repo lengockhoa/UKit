@@ -1,0 +1,17 @@
+# H038-H041 upgrade probe (fixture: 3.9.2-installed project + user-authored PreToolUse Bash hook + user allow rule)
+before (3.9.2):            total=24 dup=0 Stop=1 userHook=1 allowKept=true completionGate=1
+ukit update (npm latest):  total=24 dup=0 Stop=0 userHook=1 allowKept=true completionGate=0   (pulled 5.2.28 from npm)
+2nd ukit update:           total=24 dup=0 Stop=0 userHook=1 allowKept=true completionGate=0
+candidate install #1:      total=24 dup=0 Stop=0 userHook=1 allowKept=true completionGate=0   cli.json version 5.2.29
+candidate install #2:      total=24 dup=0 Stop=0 userHook=1 allowKept=true completionGate=0
+User hook entry kept verbatim (matcher Bash, command unchanged); moved after UKit's entries. Claude Code runs matching
+hooks of one event in parallel, so list position carries no execution-order meaning there.
+Retired Stop completion-gate removed on the first update and not recreated on later updates.
+Conflict probe on the upgraded project: identical to fresh candidate (STOP denies writes, .env read denied, Stop never forced).
+Side note: `ukit update` runs `npm install -g @ngockhoale/ukit` against the real global prefix even with HOME overridden (it installed npm latest 5.2.28).
+
+# H042 rollback probe (copy of the upgraded fixture -> /tmp/g22-rb-1796869082)
+restoreUpdateSnapshot(snapshot 1796867842883 = pre-update 3.9.2 state, written by ukit update):
+restore ok=true mismatches=[] | total=24 Stop=1 completionGate=1 userHook(USER_HOOK_G22)=1 allow=20
+=> previous (3.9.2) behaviour restored byte-exact, user hook + allow rules kept. Global package rollback: rollbackGlobalPackage
+   (npm install -g pkg@prev) covered by tests/core/updateProvenanceRollback.test.js; not re-run here (real global prefix).

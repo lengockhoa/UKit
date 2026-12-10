@@ -193,4 +193,30 @@ describe('performance — unmeasured slowness + confusable boundaries', () => {
     );
     expect(unmeasured.playbookId).toBe('investigation');
   });
+
+  // G22: an ORDER to make something faster is performance work before a number is stated — the playbook's step 1
+  // builds the baseline. Before G22 these fell to bug-fix (lane fallback), small-feature or no match, so the speedup
+  // was never measured/applied ("Hãy research cách giảm thời gian test … và apply" ended as recommendations).
+  it.each([
+    ['Hãy research cách giảm thời gian test. Cải tiến lại giảm thời gian test cho tôi, và apply'],
+    ['làm test chạy nhanh hơn'],
+    ['giảm thời gian chạy test xuống dưới 10 phút'],
+    ['tăng tốc bộ test giúp tôi'],
+    ['make the build faster'],
+    ['speed up the test suite'],
+    ['reduce the test run time'],
+  ])('case 8 (G22): unmeasured improvement order %j → performance', async (prompt) => {
+    const route = await resolvePlaybookRoute(routeArgs(prompt));
+    expect(route.playbookId).toBe('performance');
+  });
+
+  it.each([
+    ['the app feels slow', 'investigation'], // a complaint with no order still measures first
+    ['tại sao test chạy chậm vậy?', 'investigation'], // a question is not an order
+    ['fix the endpoint, it is slow and returns wrong results — make it faster', 'bug-fix'], // a defect verb keeps bug-fix
+    ['build a CSV export', 'small-feature'], // control: no speed vocabulary
+  ])('case 9 (G22 controls): %j → %s', async (prompt, expected) => {
+    const route = await resolvePlaybookRoute(routeArgs(prompt));
+    expect(route.playbookId).toBe(expected);
+  });
 });

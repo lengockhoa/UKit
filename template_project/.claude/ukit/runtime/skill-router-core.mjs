@@ -1961,7 +1961,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     const autonomyLevel = runtimeConfig?.autonomy?.level || 'balanced';
     const isConservative = autonomyLevel === 'conservative';
     const isFreeRun = autonomyLevel === 'free-run' || autonomyLevel === 'vibecode'; // V5-14: vibecode is an explicit owner opt-in to run to completion; no routine broad-verification ask
-    const requiresHumanConfirmationForBroadOrRisky = !isFreeRun && risky && broadOnlyPrimary;
+    // G22: a broad-only risky lane is verification Claude can run itself (once, batched). Only the owner's explicit
+    // conservative autonomy keeps the confirm-first ask; balanced/free-run/vibecode run it and report the result.
+    const requiresHumanConfirmationForBroadOrRisky = isConservative && !isFreeRun && risky && broadOnlyPrimary;
     const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
     const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);
     const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky && !isConservative;
