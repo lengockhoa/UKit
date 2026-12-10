@@ -173,11 +173,11 @@ describe('ready condition, handoff and recovery', () => {
     await dispatchStart({ ...c, toolUseId: 'bg', description: 'worker', background: true });
     await setPlanBlocker({ ...lib(c), id: 'B1', cause: 'needs creds' });
     const items = async () => (await check(c)).items;
-    expect(await items()).toEqual([`${a.rq}: no verified AC evidence`, 'open job bg', 'plan blocker B1']);
+    expect(await items()).toEqual([`${a.rq}: no verified AC evidence`, 'open job bg', 'plan blocker B1: needs creds; resume trigger not recorded']);
     await record(c, a.ac, { kind: 'test', ref: 'ok', taskId: a.task });
-    expect(await items()).toEqual(['open job bg', 'plan blocker B1']);
+    expect(await items()).toEqual(['open job bg', 'plan blocker B1: needs creds; resume trigger not recorded']);
     await dispatchEnd({ ...c, toolUseId: 'bg', status: 'completed', force: true });
-    expect(await items()).toEqual(['plan blocker B1']);
+    expect(await items()).toEqual(['plan blocker B1: needs creds; resume trigger not recorded']);
     await clearPlanBlocker({ ...lib(c), id: 'B1' });
     expect(await check(c)).toMatchObject({ verdict: 'closable', status: 'ok', items: [] });
   });

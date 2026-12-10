@@ -36,6 +36,7 @@ describe('the actual runner reports a controlled failure and an expected skip ex
   // V5-13 #344
   it('real vitest run: one pass, one expected skip, one controlled failure gives FAIL with exact counts and exit 1', () => {
     const root = project({
+      // 2026-12-10 fixture string: the generated test file carries an intentional expected skip (V5-13 #343/#344).
       'tests/a.test.js': "import { it, expect } from 'vitest';\nit('ok one', () => expect(1).toBe(1));\nit.skip('expected skip', () => expect(1).toBe(2));\n",
       'tests/b.test.js': "import { it, expect } from 'vitest';\nit('controlled failure', () => expect(1).toBe(2));\n",
     });

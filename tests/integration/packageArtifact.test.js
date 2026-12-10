@@ -823,7 +823,12 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   (~4.4 KB) + runHook exports in the index scripts; measured 11,848,078. Raised once -> 11,860,000.
     // 2026-12-09 5.2.22: ceiling kept at 11,860,000 (not raised); CHANGELOG 3.5.9-3.5.20 moved to
     //   docs/archive/ to make room for the EXEC-05 rules/playbooks.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_860_000);
+    // 2026-12-10 5.2.36 V5 gap-closing waves 3-4: ~34 KB of new shipped runtime (verification-plan Cargo
+    //   dependents, pending-confirmation options, mission plan scope/conflict/reported, sol-advisor revs,
+    //   memory trust/scope diagnosis). CHANGELOG 5.2.26-5.2.35 moved to docs/archive/ first (-17 KB);
+    //   remaining older sections are pinned by release-doc tests. Measured 11,876,653 before the 5.2.36
+    //   entry grew. Raised once 11,860,000 -> 11,905,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_905_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
