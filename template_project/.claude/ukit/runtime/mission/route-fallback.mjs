@@ -89,3 +89,22 @@ export function resolveWorkerRoute({ config = null, tier, role = 'worker', obser
   }
   return { ok: false, blocked: true, preferred: tier, reason: why, skipped };
 }
+
+// V5-05 #459: the exact condition under which a blocked worker route becomes eligible again. Observed limits name the
+// earliest cooldown expiry (or a success on that tier); configured ones need an owner config change; prohibited never lifts.
+export function nextRouteCondition({ config = null, blocked = null, observed = null } = {}) {
+  const u = config?.orchestration?.routeFallback?.unavailable;
+  const cfgSet = u && typeof u === 'object' && !Array.isArray(u) ? u : {};
+  const cfgTiers = []; const obs = [];
+  for (const s of blocked?.skipped || []) {
+    if (s.reason === 'prohibited') continue;
+    if (Object.prototype.hasOwnProperty.call(cfgSet, s.tier) && cfgSet[s.tier] !== false) cfgTiers.push(s.tier);
+    else if (Number.isFinite(observed?.[s.tier]?.until)) obs.push({ tier: s.tier, until: observed[s.tier].until });
+  }
+  obs.sort((a, b) => a.until - b.until);
+  const parts = [];
+  if (obs.length) parts.push(`${obs[0].tier} tier recovers at ${new Date(obs[0].until).toISOString()} (observed cooldown) or after a successful dispatch on it`);
+  if (cfgTiers.length) parts.push(`the owner clears orchestration.routeFallback.unavailable for ${cfgTiers.join('/')}`);
+  if (!parts.length) parts.push('the owner changes orchestration.routeFallback.prohibited (every tier is prohibited)');
+  return { retryAt: obs.length ? obs[0].until : null, configTiers: cfgTiers, text: `Next safe condition: ${parts.join('; or ')}.` };
+}

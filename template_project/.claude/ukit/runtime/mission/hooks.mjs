@@ -24,7 +24,7 @@ import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
-import { resolveWorkerRoute, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
+import { resolveWorkerRoute, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
@@ -492,8 +492,8 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       let observed = null;
       try { observed = observedUnavailable(readEventsOfKinds(projectRoot, missionId, ['route.unavailable', 'route.available'])); } catch { /* static config only */ }
       const wr = resolveWorkerRoute({ config: cfg, tier: l?.tier, observed });
-      let routeFallback = null; let routeBlocked = null;
-      if (wr.blocked) routeBlocked = { preferred: wr.preferred, reason: wr.reason };
+      let routeFallback = null; let routeBlocked = null; let routeNext = null;
+      if (wr.blocked) { routeNext = nextRouteCondition({ config: cfg, blocked: wr, observed }); routeBlocked = { preferred: wr.preferred, reason: wr.reason, ...(routeNext.retryAt ? { retryAt: routeNext.retryAt } : {}) }; }
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
       res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: declaredFiles(batch ? p : input, it.text), ...bound });
       if (res?.controllerHeld) {
@@ -509,7 +509,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       }
       if (res?.routeBlocked) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
-        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `No eligible worker route: ${routeBlocked.preferred} tier is ${routeBlocked.reason} and every substitute tier is unavailable or prohibited. Do not retry; run it inline or wait for capacity.` };
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `No eligible worker route: ${routeBlocked.preferred} tier is ${routeBlocked.reason} and every substitute tier is unavailable or prohibited. Do not retry; run it inline or wait for capacity. ${routeNext.text}` };
         return res;
       }
       if (res?.heavyDenied || res?.fileConflict) {
