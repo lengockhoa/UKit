@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { runStagedRelease } from './staged-release-core.mjs';
+import { runStagedRelease, describeRelease } from './staged-release-core.mjs';
 
 const root = process.cwd();
 const { name, version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -44,4 +44,5 @@ function localIntegrity() {
 }
 const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, integrity: localIntegrity(), log: (m) => console.log(`[staged-release] ${m}`) });
 if (!r.ok) { console.error(`[staged-release] STOPPED at ${r.stage}: ${r.reason} (ledger ${ledgerPath}; fix and re-run to resume)`); process.exit(1); }
+console.log(`[staged-release] state=${describeRelease(r.ledger).state} channel=${describeRelease(r.ledger).channel} integrity=${describeRelease(r.ledger).integrity ?? 'unknown'}`);
 console.log(`[staged-release] ${name}@${version} published to next, verified, promoted to latest, verified.`);

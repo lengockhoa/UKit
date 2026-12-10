@@ -39,13 +39,37 @@ function readTags(npm, pkg) {
   try { return JSON.parse(r.stdout); } catch { return {}; }
 }
 
+// Distinguishes what a ledger actually proves: nothing / packaged (intent only) / published-next (on the
+// registry, not yet verified) / verified-next / promoted (latest tag moved, not yet verified) / usable (verified
+// from latest). Never reports a state a receipt does not back.
+export function describeRelease(ledger) {
+  const st = ledger?.steps ?? {};
+  const r = (s) => Boolean(st[s]?.receipt);
+  let state = 'not-started';
+  if (st['publish-next']?.intent) state = 'packaged';
+  if (r('publish-next')) state = 'published-next';
+  if (r('verify-next')) state = 'verified-next';
+  if (r('promote-latest')) state = 'promoted';
+  if (r('verify-latest')) state = 'usable';
+  const failed = Object.entries(st).find(([, v]) => v?.failed);
+  return {
+    pkg: ledger?.pkg ?? null,
+    version: ledger?.version ?? null,
+    state,
+    channel: state === 'promoted' || state === 'usable' ? 'latest' : (r('publish-next') ? 'next' : null),
+    integrity: st['publish-next']?.integrity ?? null,
+    adopted: Boolean(st['publish-next']?.adopted),
+    failed: failed ? { stage: failed[0], reason: failed[1].failed } : null,
+  };
+}
+
 export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integrity = null, log = () => {}, now = () => new Date().toISOString() }) {
   const ledger = load(ledgerPath, pkg, version);
   const persist = () => save(ledgerPath, ledger);
   const done = (s) => ledger.steps[s]?.receipt;
   const intent = (s, extra = {}) => { ledger.steps[s] = { intent: now(), ...extra }; persist(); };
   const receipt = (s, extra = {}) => { ledger.steps[s] = { ...ledger.steps[s], receipt: now(), ...extra }; persist(); };
-  const stop = (s, reason) => { ledger.steps[s] = { ...ledger.steps[s], failed: reason }; persist(); return { ok: false, stage: s, reason, ledger }; };
+  const stop = (s, reason) => { ledger.steps[s] = { ...ledger.steps[s], failed: reason }; persist(); return { ok: false, stage: s, reason, ledger, summary: describeRelease(ledger) }; };
   const onRegistry = () => readVersion(npm, `${pkg}@${version}`) === version;
 
   // 1. publish to next. Non-atomic safe: a version already on the registry is adopted, never republished.
@@ -98,5 +122,5 @@ export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integr
     if (!r.ok) return stop('verify-latest', r.reason || 'verification from latest failed');
     receipt('verify-latest');
   }
-  return { ok: true, ledger };
+  return { ok: true, ledger, summary: describeRelease(ledger) };
 }
