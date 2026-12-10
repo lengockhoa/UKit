@@ -494,10 +494,32 @@ async function cargoPolicy(rootDir, crateDir) {
   return { cargo: channel ? `cargo +${channel}` : 'cargo', locked: lock ? ' --locked' : '' };
 }
 
+// V5-16 L264: an interface change in a library crate must verify the workspace crates that depend on it by path.
+// Section-scoped scan of the manifests under the repo (bounded depth; target/node_modules/.git skipped).
+const CARGO_DEP_SECTION = /^\[(?:[\w.\-"]+\.)?(?:dev-|build-)?dependencies(?:\.[^\]]+)?\][ \t]*\r?$([\s\S]*?)(?=^\s*\[|(?![\s\S]))/gm;
+async function findCrateDependents(rootDir, crate) {
+  const out = [];
+  const walk = async (dir, depth) => {
+    let entries; try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+    if (dir !== crate.dir && entries.some((e) => e.isFile() && e.name === 'Cargo.toml')) {
+      const toml = (await readText(path.join(dir, 'Cargo.toml'))) ?? '';
+      const name = parseCargoPackageName(toml);
+      const esc = crate.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const dep = new RegExp(`^\\s*${esc}\\s*=\\s*\\{[^}\\n]*path\\s*=|package\\s*=\\s*["']${esc}["'][^}\\n]*path\\s*=|path\\s*=[^}\\n]*package\\s*=\\s*["']${esc}["']`, 'm');
+      if (name && name !== crate.name && [...toml.matchAll(CARGO_DEP_SECTION)].some((m) => dep.test(m[1]))) out.push({ name, dir });
+    }
+    if (depth >= 4) return;
+    for (const e of entries) if (e.isDirectory() && !['target', 'node_modules', '.git', '.cache', '.ukit'].includes(e.name) && !e.name.startsWith('.')) await walk(path.join(dir, e.name), depth + 1);
+  };
+  await walk(rootDir, 0);
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function deriveCargoCommands({ rootDir, targets = [], risky = false, rootManifest = true } = {}) {
   const commands = [];
   const featureCommands = [];
   const nestedFallbacks = [];
+  const dependentCommands = [];
   let rootPolicy = null;
   for (const target of targets.filter((file) => /\.rs$/i.test(file)).slice(0, 4)) {
     const found = await findOwningCrate(rootDir, target);
@@ -522,11 +544,18 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
     const declared = parseCargoFeatures(await readText(path.join(found.dir, 'Cargo.toml')));
     const gated = gatedFeatures(await readText(path.join(rootDir, target))).filter((f) => declared.includes(f)).sort();
     if (gated.length) featureCommands.push(base.replace(' test -p ', ` test --features ${gated.join(',')} -p `));
+    if (/^src\//.test(relToCrate) && !integration) {
+      for (const dep of await findCrateDependents(rootDir, found)) {
+        const p = await cargoPolicy(rootDir, dep.dir);
+        const m = rootManifest ? '' : ` --manifest-path ${path.relative(rootDir, path.join(dep.dir, 'Cargo.toml')).split(path.sep).join('/')}`;
+        dependentCommands.push(`${p.cargo} test -p ${dep.name}${m}${p.locked}`);
+      }
+    }
   }
   if (rootManifest) rootPolicy = await cargoPolicy(rootDir, rootDir);
   // Default-feature runs first (bounded to 2), then at most one feature-gated run for the edited code.
   const unique_ = [...new Set(commands)].slice(0, 2);
-  const withFeatures = [...unique_, ...[...new Set(featureCommands)].slice(0, 1)];
+  const withFeatures = [...unique_, ...[...new Set(featureCommands)].slice(0, 1), ...[...new Set(dependentCommands)].filter((c) => !unique_.includes(c)).slice(0, 2)];
   const rootFallback = rootPolicy ? `${rootPolicy.cargo} test${rootPolicy.locked}` : 'cargo test';
   return {
     commands: withFeatures,
