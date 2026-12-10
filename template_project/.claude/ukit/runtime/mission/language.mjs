@@ -406,7 +406,9 @@ export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = []
     }
     if (closure.verdict !== 'closable') {
       const rest = text.split(/cần làm thêm/i)[1] || '';
-      if (!rest.replace(/[\s:\-–—*#.]/g, '').length || /^\W*(?:không|không có|none|n\/a)\W*$/iu.test(rest.trim())) {
+      // V5-09/V5-10: a sentence claiming nothing remains hides open items just like an empty section.
+      const nothingLeft = /không (?:có|còn) (?:việc|gì|mục|yêu cầu)[^\n]{0,40}(?:làm thêm|cần làm|còn lại|mở)|mọi yêu cầu đã (?:đạt|xong|hoàn thành)|tất cả (?:yêu cầu )?đã (?:đạt|xong|hoàn thành)|nothing (?:left|remains|outstanding)/iu;
+      if (!rest.replace(/[\s:\-–—*#.]/g, '').length || /^\W*(?:không|không có|none|n\/a)\W*$/iu.test(rest.trim()) || nothingLeft.test(rest)) {
         findings.push({ code: 'open-items-hidden', detail: `ledger is ${closure.status}; ${closure.items?.length || 0} item(s) must stay under Cần làm thêm` });
       }
     }
