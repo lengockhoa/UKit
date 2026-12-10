@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.38 - 2026-12-11
+
+### Gap-closing wave 7 (66 more V5 requirements proven against their sentence)
+- Product fixes: concurrent native prebuild installs each use a unique temp file, so two installs no longer race on the same path; the closure report and `mission restore` surface missing master-prompt material instead of passing over it; workers get the English view of a prompt next to the scoped original, and a replayed prompt no longer counts its normalization calls twice.
+- Release tooling: a staged-release summary separates packaged, published and usable states, with a Vietnamese delivery report; a `twin-trace` audit tool; bench scripts record delegation traces, speed-evidence rules and independent CPU/RAM limits for heavy work.
+- Evidence: V5-12 packed-artifact identity (every packed runtime file is byte-identical to source and the tarball matches its reported integrity), DAG gate equivalence, native old/new parity and fallback; V5-02 goal-first dispatch, races and job replay; V5-06 playbook refresh, rule-action proof and registry provenance; V5-15 slot concurrency, landing scope guard, user-owned work and English operating language.
+- Ledger: 2868 done, 8857 partial, 54 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
+
 ## 5.2.37 - 2026-12-10
 
 ### Gap-closing waves 5-6 (about 680 more V5 requirements proven against their sentence)
