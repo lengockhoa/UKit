@@ -412,9 +412,10 @@ export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = []
       if (Number(m[1]) !== satisfied || Number(m[2]) !== total) findings.push({ code: 'count-mismatch', detail: `report ${m[1]}/${m[2]}, ledger ${satisfied}/${total}` });
     }
     if (closure.verdict !== 'closable') {
-      const rest = text.split(/cần làm thêm/i)[1] || '';
+      // the remaining-items heading follows the bound delivery language (an English report says "Remaining").
+      const rest = text.split(delivery === 'vi' ? /cần làm thêm/i : /cần làm thêm|\bremaining\b/i)[1] || '';
       if (!rest.replace(/[\s:\-–—*#.]/g, '').length || /^\W*(?:không|không có|none|n\/a)\W*$/iu.test(rest.trim())) {
-        findings.push({ code: 'open-items-hidden', detail: `ledger is ${closure.status}; ${closure.items?.length || 0} item(s) must stay under Cần làm thêm` });
+        findings.push({ code: 'open-items-hidden', detail: `ledger is ${closure.status}; ${closure.items?.length || 0} item(s) must stay under ${delivery === 'vi' ? 'Cần làm thêm' : 'Remaining'}` });
       }
     }
   }
