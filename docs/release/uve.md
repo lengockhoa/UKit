@@ -20,7 +20,7 @@ import, or a textual reference to a changed file's basename are treated as extra
 `.ukit/storage/uve/evidence/<sha256>.json`, key = test content + transitive closure hashes + runner/version + config + lockfile + fixtures + node/platform + schema.
 A record is reusable only with a UVE-written receipt (run id, exit 0, result count >= 1, project id, not partial) and a valid integrity hash; otherwise it is ignored.
 Writes are atomic; LRU-pruned. `run --changed` skips unaffected tests only when `docs/release/uve-evidence/gate.json` (integrity + rules-hash checked) records
->= 1 seeded fault and 0 missed. No gate file exists yet, so the default is: run the full set and report what would have been skipped. A closed receipt
+>= 1 seeded fault and 0 missed. Without an open gate file the default is: run the full set and report what would have been skipped (the gate is open on all 5 platforms since 5.2.30). A closed receipt
 (missing results, collection error, incomplete batch) can never yield PASS.
 
 ## Shadow results (`scripts/bench/uve-shadow.mjs`, raw: `uve-evidence/shadow-2026-12-07.json`)
@@ -211,7 +211,14 @@ opens only when the entry for the platform it runs on is open (a record without 
   linux-arm64-gnu 24 / 13 / 0, linux-x64-gnu 24 / 15 / 0, win32-arm64 24 / 16 / 0, win32-x64 24 / 15 / 0. Every required kind (shared-core, contract, fixture,
   test-discovery-config) is covered on each platform. **`gate.json` is OPEN on all 5 platforms**, with `superseded: []`. No declaration was needed: the pre-fix misses are no longer
   counted because of the rulesHash change, not because a rule retired them. Detected counts vary by platform, because a mutation counts as detected only when a selected test fails on that platform.
-  This proves selection recall on these 24 seeded mutations per platform. It does not prove a measured time saving on a green run, which is still an open gap.
+  This proves selection recall on these 24 seeded mutations per platform. The measured time saving is in the next item.
+- **Measured run with the gate open** (2026-12-10, `uve-evidence/measured-run-2026-12-10.json`, darwin-arm64, 10 CPUs, one worktree, sequential). Command:
+  `test-batches.mjs run --changed --since HEAD~1`. Run 1 makes a one-line comment edit in the leaf module `src/bug/triageBug.js`. It is the first run after the index
+  build, so native impact is uncertain and all 1239 runnable files execute (3 cached): 18320 passed, PASS, 1829 s wall, and the native impact checkpoint is committed.
+  Run 2 makes a second comment edit to the same file. Native impact proves **325 of 1242 files unaffected and skips them**; 917 execute: 13574 passed, 0 failed, PASS,
+  **1464 s wall (-19.9%)**, checkpoint committed again. Cached reuse was 0 in run 2, because a test that reaches a non-import-closure seed (child process, non-literal
+  dynamic load) is never cacheable, and most of this suite does. Limits: one sample per side on one machine; a leaf edit only; the 917 required files are dominated by
+  that conservative rule, so a larger saving needs fewer spawn/dynamic-load seeds, not a weaker rule.
 
 ## Selection safety policy (341-360)
 

@@ -902,9 +902,11 @@
    "to": 20,
    "status": "partial",
    "refs": [
-    "doc:docs/release/uve.md"
+    "doc:docs/release/uve.md",
+    "doc:docs/release/uve-evidence/measured-run-2026-12-10.json",
+    "doc:docs/release/uve-evidence/gate.json"
    ],
-   "gap": "selection gate closed; the core promise (skip proven-unaffected tests) is not active"
+   "gap": "gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS; one sample on one darwin host, per-requirement evidence still theme-level"
   },
   {
    "row": "UVE",
@@ -1208,9 +1210,11 @@
    "status": "partial",
    "refs": [
     "test:tests/index/uve/uvePlanInvariant.test.js#transitive consumer is required, unrelated is unaf",
-    "test:tests/index/uve/uveAuthority.test.js#native certain: unaffected only when native proves"
+    "test:tests/index/uve/uveAuthority.test.js#native certain: unaffected only when native proves",
+    "doc:docs/release/uve-evidence/measured-run-2026-12-10.json",
+    "doc:docs/release/uve-evidence/gate.json"
    ],
-   "gap": "proof gate never satisfied: gate.json is CLOSED on every platform (miss rule v3, run 48440246895: darwin-arm64/linux-arm64-gnu/linux-x64-gnu 24 comparisons 0 misses each; win32-x64 2 confirmed misses traced to a win32 lock EPERM bug, fixed in ac46bc7e, rerun pending); the v5/gate criteria are merged (v5/gate is an ancestor of HEAD)"
+   "gap": "gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); native impact was the selection authority in the measured run (measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS); per-requirement proof still theme-level"
   },
   {
    "row": "UVE",
@@ -1219,9 +1223,10 @@
    "status": "partial",
    "refs": [
     "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content",
-    "test:tests/index/uve/uveCachedSafety.test.js#a test linked to a changed file only via import cl"
+    "test:tests/index/uve/uveCachedSafety.test.js#a test linked to a changed file only via import cl",
+    "doc:docs/release/uve-evidence/measured-run-2026-12-10.json"
    ],
-   "gap": "cached reuse never happens in practice while the gate is closed"
+   "gap": "cached reuse was 0 in the measured gate-open run: tests that reach a child-process or non-literal dynamic-load seed are never cacheable, and most of this suite does; reuse shown only on the 200-case synthetic warm run"
   },
   {
    "row": "UVE",
@@ -2470,9 +2475,10 @@
    "to": 781,
    "status": "partial",
    "refs": [
-    "doc:docs/release/uve-evidence/benchmark/reference-full-run-warm.json"
+    "doc:docs/release/uve-evidence/benchmark/reference-full-run-warm.json",
+    "doc:docs/release/uve-evidence/measured-run-2026-12-10.json"
    ],
-   "gap": "warm re-run (2026-12-09, 200-case synthetic, 3 runs) recognises cached=10/10 files but the selection gate is closed, so cached files still execute; reuse waits on the gate (799)"
+   "gap": "gate is open, but in the measured run no real-suite file was cacheable (child-process/dynamic-load seeds); warm reuse shown on the synthetic corpus only"
   },
   {
    "row": "UVE",
@@ -2674,17 +2680,20 @@
    "status": "partial",
    "refs": [
     "doc:docs/release/uve-evidence/ci-cross-platform-2026-12-08-v5211.json",
-    "doc:docs/release/uve-evidence/fresh-install-native-2026-12-09.json"
+    "doc:docs/release/uve-evidence/fresh-install-native-2026-12-09.json",
+    "doc:docs/release/uve-evidence/gate.json"
    ],
-   "gap": "selection gate CLOSED (2 win32-x64 misses from a win32 lock EPERM bug, fixed in ac46bc7e, v3 rerun pending); no single all-gates record on one candidate"
+   "gap": "gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); no single all-gates record (source, security, platform, package, review, publish) on one candidate"
   },
   {
    "row": "UVE",
    "from": 800,
    "to": 800,
    "status": "open",
-   "refs": [],
-   "gap": "Capability 21 not complete: 12 items in 771-800 partial, selection gate closed"
+   "refs": [
+    "doc:docs/release/uve-evidence/measured-run-2026-12-10.json"
+   ],
+   "gap": "Capability 21 not complete: measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS on one host only; 771-800 partials remain"
   },
   {
    "row": "UVE-P2",
@@ -2721,12 +2730,14 @@
    "row": "UVE",
    "from": 484,
    "to": 484,
-   "status": "partial",
+   "status": "done",
    "refs": [
     "commit:c16854d0",
-    "commit:9367c97c"
+    "commit:9367c97c",
+    "commit:9ea9fa16",
+    "doc:docs/release/uve-evidence/gate.json"
    ],
-   "gap": "benchmark corpus 29/29 detected, but the selection gate is closed by 2 confirmed win32-x64 misses, reproduced under v3 (run 48440246895) and traced to a win32 lock EPERM bug fixed in ac46bc7e; v3 rerun on the fix pending"
+   "gap": ""
   },
   {
    "row": "UVE",
@@ -2890,7 +2901,7 @@
    "to": 500,
    "status": "open",
    "refs": [],
-   "gap": "Capability 21 not complete: selection gate closed, 771-800 partials remain"
+   "gap": "Capability 21 not complete: gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses) and measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS, but 771-800 partials remain (warm-cache reuse, multi-platform timing, single all-gates record)"
   },
   {
    "row": "V5-12",

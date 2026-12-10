@@ -1,0 +1,117 @@
+{
+ "schema": 1,
+ "kind": "uve-measured-run",
+ "date": "2026-12-10",
+ "host": {
+  "platform": "darwin-arm64",
+  "cpus": 10,
+  "node": "v22.22.1"
+ },
+ "command": "node .claude/ukit/index/test-batches.mjs run --changed --since HEAD~1 --json",
+ "baseCommit": "7be2b968 (v5/post-5231, gate.json OPEN on 5 platforms, rules 42767867)",
+ "note": "Same worktree, same machine, sequential. Run 1 seeds the native impact checkpoint (first run after the index, so native impact is uncertain and every test runs). Run 2 is the next one-line leaf edit to the same file after a committed checkpoint. Both edits are comments in src/bug/triageBug.js (a leaf module). One sample per side; not a distribution.",
+ "runs": [
+  {
+   "change": "seed: comment appended to src/bug/triageBug.js",
+   "head": "f3ab33037d0bfb643f9b08205a9d8aca2746706b",
+   "base": "HEAD~1",
+   "candidate": "9ec6916c3bbd753a",
+   "authority": "conservative-fallback",
+   "universe": 1242,
+   "statuses": {
+    "executed": 1239,
+    "cached": 3
+   },
+   "selection": {
+    "execute": 1239,
+    "wouldSkip": 0,
+    "skipped": 0,
+    "cached": 3,
+    "gateOpen": true,
+    "gateReason": "gate open (darwin-arm64): 24 shadow comparisons, 0 confirmed misses"
+   },
+   "evidence": {
+    "written": 1228,
+    "skipped": 9,
+    "invalidated": []
+   },
+   "impactCheckpoint": {
+    "committed": true,
+    "reason": "committed"
+   },
+   "runId": "run-2026-12-10T06-14-48-064Z",
+   "counts": {
+    "passed": 18320,
+    "failed": 0,
+    "error": 0,
+    "skipped": 12,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "verdict": "PASS",
+   "exitCode": 0,
+   "wallSeconds": {
+    "real": 1828.94,
+    "user": 1267.97,
+    "sys": 501.83
+   }
+  },
+  {
+   "change": "measured: second comment appended to src/bug/triageBug.js",
+   "head": "c060c59d39cedc6caba9470b1f0b0324fe8decd0",
+   "base": "HEAD~1",
+   "candidate": "2d460fce644e27f4",
+   "authority": "native-impact",
+   "universe": 1242,
+   "statuses": {
+    "executed": 917,
+    "unaffected": 325
+   },
+   "selection": {
+    "execute": 917,
+    "wouldSkip": 325,
+    "skipped": 325,
+    "cached": 0,
+    "gateOpen": true,
+    "gateReason": "gate open (darwin-arm64): 24 shadow comparisons, 0 confirmed misses"
+   },
+   "evidence": {
+    "written": 906,
+    "skipped": 9,
+    "invalidated": []
+   },
+   "impactCheckpoint": {
+    "committed": true,
+    "reason": "committed"
+   },
+   "runId": "run-2026-12-10T06-45-49-193Z",
+   "counts": {
+    "passed": 13574,
+    "failed": 0,
+    "error": 0,
+    "skipped": 8,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "verdict": "PASS",
+   "exitCode": 0,
+   "wallSeconds": {
+    "real": 1464.47,
+    "user": 1176,
+    "sys": 460.02
+   }
+  }
+ ],
+ "result": {
+  "filesExecuted": [
+   1239,
+   917
+  ],
+  "filesSkippedProvenUnaffected": 325,
+  "wallSaving": 0.199,
+  "testsPassed": [
+   18320,
+   13574
+  ]
+ }
+}

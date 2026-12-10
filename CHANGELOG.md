@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.32 - 2026-12-10
+
+### Release tooling and evidence (no runtime change for installed projects)
+- Goal 22 scenario 1 (update on Windows) is now proven on real Windows: the manual `registry-consumer.yml` workflow installs the previous version from the public npm registry, writes a user setting, runs `ukit update`, and checks that the upgraded CLI starts and still reads the setting. It runs a plain path and a spaced Vietnamese path (`Người dùng UKit`, `Dự án thử`) on win32-x64, win32-arm64 and linux-x64 (run 48487315874, 17/17 checks each).
+- `trace-master.mjs` reads the Goal 22 checklist format (`- [ ] G22-NNN · …`, hook appendix `G22-HNNN`) and adds an `na` status that requires a written reason. The owner report labels it KHÔNG ÁP DỤNG. The ledger carries all 298 Goal 22 items: 292 done, 1 partial (H019), 5 n/a (246-250).
+- UVE measured on a green run with the gate open (darwin-arm64, `uve-evidence/measured-run-2026-12-10.json`): after a one-line edit to a leaf module, native impact proved 325 of 1242 test files unaffected and skipped them. 917 files ran, all PASS, and wall time went from 1829 s to 1464 s (-19.9%) against the full run just before. This is one sample on one host. Cached reuse was 0, because tests that start a child process or use a non-literal dynamic load are never cacheable. Ledger UVE 484 is now done; 500 and 800 stay open.
+- `worktreePreflight` test teardown no longer flakes with ENOTEMPTY: removal is retried with a deadline, the test children do not start the background embedding writer, and every spawned process has a timeout.
+
 ## 5.2.31 - 2026-12-10
 
 ### Goal 22 — finish the user's prompt instead of handing work back
