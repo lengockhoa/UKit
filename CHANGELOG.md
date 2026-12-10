@@ -9,7 +9,7 @@ All notable changes to UKit are documented here.
 - Product fixes (routing/advisor): a blocked route records its next condition and `retryAt`, as does a Sol cooldown; `sol-review status` shows an advisor summary; Director routing leaves a trace; model tiers are validated and omp `@role` names classify to tiers; route-task caches are keyed on playbook tiers.
 - Product fixes (language/reports): language records carry their producer and `normalize --release` exists; the owner report check flags "nothing left" sentences and accepts the English "Remaining" heading; worker excerpts include steering requirements; the journal falls back to the stored prefix when the full-text file is missing; the mission store resolves the repository root for moved trees; Cargo doc-test names with spaces are parsed.
 - Tests: the installed-consumer e2e journey is split into five budgeted files; fixed sleeps replaced by event-based waits.
-- Ledger: LEDGER_PENDING
+- Ledger: 3963 done, 7765 partial, 51 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
 
 ## 5.2.38 - 2026-12-11
 
