@@ -14,6 +14,7 @@ import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { readPlan, standingOwnerStop } from './plan.mjs';
 import { readActive } from './store.mjs';
+import { listMaterials } from './materials.mjs';
 
 // A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
 const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b(?:[^.\n]|\.(?=\S)){0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
@@ -146,6 +147,10 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     for (const j of rep.openJobs) rep.items.push(`open job ${j.id}`);
     if (rep.ownerStop) rep.items.push(`standing owner STOP (${rep.ownerStop.promptId})`);
     if (rep.goalStopped) rep.items.push(`goal ${rep.goalStopped.goalId} is stopped; resume it explicitly before closing`);
+    // V5-01 (106/301/303): material the master references but that was never readable stays visible with the exact file and
+    // how to recover it; only that dependency is open - requirements already satisfied keep their verdict.
+    rep.materials = listMaterials(projectRoot, mid).filter((m) => m.status === 'missing').map((m) => ({ ref: m.ref, promptId: m.promptId, reason: m.reason || 'unreadable' }));
+    for (const m of rep.materials) rep.items.push(`missing material ${m.ref} (referenced by ${m.promptId}, ${m.reason}); place it inside the project root - the next capture ingests it into this same task`);
     for (const b of rep.blockers) rep.items.push(`plan blocker ${b.id}: ${b.cause}${resumeOf.get(b.id) ? `; resume when: ${resumeOf.get(b.id)}` : '; resume trigger not recorded'}`);
     rep.status = rep.refused.length ? 'refused' : (rep.goalStopped || rep.ownerStop) ? 'stopped' : rep.items.length ? (rep.unverified.length || rep.dropped.length || !Object.keys(g.state.reqs).length ? 'unverified' : 'open') : 'ok';
     if (!rep.items.length) rep.verdict = 'closable';
