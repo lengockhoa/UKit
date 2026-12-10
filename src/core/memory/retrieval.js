@@ -309,7 +309,7 @@ export function resetRecordIndexForTests() {}
 // `v2Query` = an already-loaded queryV2Records() result for the same
 // projectRoot/projectId/homeDir (getContextInjection passes its own so one
 // recall reads config + store once, not twice).
-export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks, homeDir, now, v2Query } = {}) {
+export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks, homeDir, now, v2Query, taskId } = {}) {
   const startedAt = Date.now();
   const { state, records, policy, generation, indexStage, config } = v2Query ?? await queryV2Records(projectRoot, { projectId, homeDir });
   const effective = resolveEffectiveScope(
@@ -348,6 +348,7 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     projectId: effective.projectId,
     projectAliases: projectAliases ?? [],
     includeUser: effective.includeUser,
+    ...(typeof taskId === 'string' && taskId ? { taskId } : {}),
   };
 
   // Markdown source (docs/MEMORY.md bullets by default): read-only documents,
@@ -535,7 +536,13 @@ function buildInjectionSnippet(item) {
 function buildRecordSnippet(record) {
   if (record.type === 'markdown') return renderMarkdownDoc(record);
   const text = String(record.text ?? '').trim();
-  return `${record.type}=${text.length > 160 ? `${text.slice(0, 157)}...` : text}`;
+  // V5-17: task-local data is labelled with its task so it never reads as
+  // project policy; unreviewed (non-verified) text keeps its real trust tier.
+  const tier = record.trust_tier && record.trust_tier !== 'verified' ? ` (${record.trust_tier})` : '';
+  const task = record.scope === 'task'
+    ? ` (task${typeof record.meta?.taskId === 'string' ? ` ${record.meta.taskId}` : ''})`
+    : '';
+  return `${record.type}=${text.length > 160 ? `${text.slice(0, 157)}...` : text}${task}${tier}`;
 }
 
 function normalizePressurePhase(phase) {
@@ -669,6 +676,7 @@ export async function getContextInjection(
     inputCompression = true,
     projectAliases = [],
     homeDir,
+    taskId,
   } = {},
 ) {
   const v2Query = await queryV2Records(projectRoot, { projectId, homeDir });
@@ -681,8 +689,11 @@ export async function getContextInjection(
     limit,
     pressureState,
   });
-  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases, homeDir, v2Query });
-  const eligibleCtx = { projectId: projectId ?? null, projectAliases, includeUser: recallPlan.includeUserMemory };
+  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases, homeDir, v2Query, taskId });
+  const eligibleCtx = {
+    projectId: projectId ?? null, projectAliases, includeUser: recallPlan.includeUserMemory,
+    ...(typeof taskId === 'string' && taskId ? { taskId } : {}),
+  };
   // Markdown-source hits (read-only bullets) are cited data with provenance
   // `path:line`; they are never records and carry no evidence/freshness.
   const markdownRecord = (entry) => ({

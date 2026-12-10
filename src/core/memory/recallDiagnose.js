@@ -40,14 +40,14 @@ function sourceOf(hit, record, scrub) {
 }
 
 export async function diagnoseRecall(query, {
-  projectRoot, projectId = null, projectAliases = [], homeDir, limit = 5, now,
+  projectRoot, projectId = null, projectAliases = [], homeDir, limit = 5, now, taskId,
 } = {}) {
   const scrub = makeScrubber(projectRoot);
   const config = await loadRuntimeConfig(projectRoot, { homeDir }).catch(() => null);
   const policy = config?.memoryV2?.policy && typeof config.memoryV2.policy === 'object' ? config.memoryV2.policy : {};
   const { state, records } = await loadV2Records(projectRoot, {}, { config, projectId, homeDir });
   const byId = new Map(records.map((r) => [r.id, r]));
-  const hits = await search(query, 'all', limit, { projectRoot, projectId, projectAliases, homeDir, now });
+  const hits = await search(query, 'all', limit, { projectRoot, projectId, projectAliases, homeDir, now, taskId });
 
   const entries = hits.map((hit) => {
     const record = byId.get(hit.id) ?? null;
@@ -63,6 +63,8 @@ export async function diagnoseRecall(query, {
       status: record?.status ?? 'markdown',
       supersededBy: record?.superseded_by ?? null,
       supersedes: record?.supersedes ?? [],
+      trustTier: hit.trustTier ?? null,
+      authority: hit.authority ?? null,
       validUntil: hit.validUntil ?? null,
       freshness: hit.freshness?.state ?? null,
       validity: hit.validity ?? null,
@@ -78,13 +80,24 @@ export async function diagnoseRecall(query, {
   });
 
   // Excluded: counts by eligibility reason; superseded/forgotten as ids/counts only.
-  const ctx = { projectId, projectAliases, includeUser: false, now: typeof now === 'number' ? now : Date.now() };
+  const ctx = {
+    projectId, projectAliases, includeUser: false, now: typeof now === 'number' ? now : Date.now(),
+    ...(typeof taskId === 'string' && taskId ? { taskId } : {}),
+  };
   const excludedByReason = {};
   const superseded = [];
   let forgottenOrArchived = 0;
   for (const record of records) {
     if (record.superseded_by) {
-      superseded.push({ id: record.id, supersededBy: record.superseded_by });
+      // V5-17: the replacement's source identity (creator) and the reason the
+      // old record left the current view travel with the supersession entry.
+      const replacement = byId.get(record.superseded_by);
+      superseded.push({
+        id: record.id,
+        supersededBy: record.superseded_by,
+        reason: record.reason ?? null,
+        replacedByCreator: replacement?.created_by ?? null,
+      });
     } else if (record.status === 'archived') {
       forgottenOrArchived += 1;
     }
@@ -117,6 +130,6 @@ export function formatRecallDiagnosis(diag) {
   });
   const ex = diag.excluded;
   lines.push(`excluded: forgotten/archived=${ex.forgottenOrArchived} superseded=${ex.supersededCount} byReason=${JSON.stringify(ex.byReason)}`);
-  for (const s of ex.superseded) lines.push(`   superseded ${s.id} -> ${s.supersededBy}`);
+  for (const s of ex.superseded) lines.push(`   superseded ${s.id} -> ${s.supersededBy}${s.reason ? ` reason=${s.reason}` : ''}`);
   return lines.join('\n');
 }

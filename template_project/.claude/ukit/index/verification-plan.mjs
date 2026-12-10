@@ -375,6 +375,13 @@ async function readProjectVerificationFingerprint(rootDir) {
     const stat = await fs.stat(path.join(rootDir, 'Cargo.toml'));
     entries.push({ filePath: 'Cargo.toml', size: stat.size, mtimeMs: stat.mtimeMs });
   } catch { /* not a Rust project */ }
+  // V5-16: lockfile and toolchain pins change the derived cargo commands.
+  for (const relativePath of ['Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml']) {
+    try {
+      const stat = await fs.stat(path.join(rootDir, relativePath));
+      entries.push({ filePath: relativePath, size: stat.size, mtimeMs: stat.mtimeMs });
+    } catch { /* absent */ }
+  }
 
   return {
     pkg,
@@ -534,18 +541,39 @@ async function findCrateDependents(rootDir, crate) {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// V5-16 #45: a crate under the repo that the root workspace does not own (listed in `exclude`, or not matched by
+// `members`) is a vendored/nested crate, not the current workspace target: `cargo test -p` from the root cannot
+// select it, so it is addressed by its own manifest and is never pulled in as a workspace dependent.
+function tomlArray(body, key) {
+  const m = new RegExp(`^\\s*${key}\\s*=\\s*\\[([\\s\\S]*?)\\]`, 'm').exec(body ?? '');
+  return m ? [...m[1].matchAll(/["']([^"']+)["']/g)].map((x) => x[1].replace(/\/+$/, '')) : null;
+}
+const globRe = (g) => new RegExp(`^${g.split('/').map((seg) => (seg === '**' ? '.*' : escRe(seg).replace(/\\\*/g, '[^/]*'))).join('/')}$`);
+export function workspaceOwns(rootToml, relDir) {
+  const section = /^\[workspace\][ \t]*\r?$([\s\S]*?)(?=^\s*\[|(?![\s\S]))/m.exec(String(rootToml ?? ''));
+  if (!section || relDir === '' || relDir === '.') return true;
+  const exclude = tomlArray(section[1], 'exclude') ?? [];
+  if (exclude.some((e) => relDir === e || relDir.startsWith(`${e}/`) || globRe(e).test(relDir))) return false;
+  const members = tomlArray(section[1], 'members');
+  return members == null ? true : members.some((m) => globRe(m).test(relDir));
+}
+
 export async function deriveCargoCommands({ rootDir, targets = [], risky = false, rootManifest = true } = {}) {
   const commands = [];
   const featureCommands = [];
   const nestedFallbacks = [];
   const dependentCommands = [];
   let rootPolicy = null;
+  const rootToml = rootManifest ? ((await readText(path.join(rootDir, 'Cargo.toml'))) ?? '') : '';
   for (const target of targets.filter((file) => /\.rs$/i.test(file)).slice(0, 4)) {
     const found = await findOwningCrate(rootDir, target);
     if (!found) continue;
     const { cargo, locked } = await cargoPolicy(rootDir, found.dir);
-    // Without a root manifest cargo cannot run from the repo root: point it at the crate's manifest.
-    const manifest = rootManifest ? '' : ` --manifest-path ${path.relative(rootDir, path.join(found.dir, 'Cargo.toml')).split(path.sep).join('/')}`;
+    const relCrate = (dir) => path.relative(rootDir, dir).split(path.sep).join('/');
+    const owned = !rootManifest || workspaceOwns(rootToml, relCrate(found.dir));
+    // Without a root manifest (or for a crate the root workspace does not own) cargo cannot select it from the
+    // repo root: point it at the crate's manifest.
+    const manifest = rootManifest && owned ? '' : ` --manifest-path ${path.relative(rootDir, path.join(found.dir, 'Cargo.toml')).split(path.sep).join('/')}`;
     const crate = { ...found, name: `${found.name}${manifest}${locked}` };
     if (manifest) nestedFallbacks.push(`${cargo} test${manifest}${locked}`);
     const relToCrate = path.relative(crate.dir, path.join(rootDir, target)).split(path.sep).join('/');
@@ -565,6 +593,7 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
     if (gated.length) featureCommands.push(base.replace(' test -p ', ` test --features ${gated.join(',')} -p `));
     if (/^src\//.test(relToCrate) && !integration) {
       for (const dep of await findCrateDependents(rootDir, found)) {
+        if (rootManifest && !workspaceOwns(rootToml, relCrate(dep.dir))) continue;
         const p = await cargoPolicy(rootDir, dep.dir);
         const m = rootManifest ? '' : ` --manifest-path ${path.relative(rootDir, path.join(dep.dir, 'Cargo.toml')).split(path.sep).join('/')}`;
         dependentCommands.push(`${p.cargo} test -p ${dep.name}${m}${p.locked}`);

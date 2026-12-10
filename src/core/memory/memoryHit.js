@@ -63,6 +63,16 @@ export function buildMemoryHit(record, { freshness = null, score = 0, reasons = 
     freshness,
     reasons: Array.isArray(reasons) ? [...reasons] : [],
     relevanceScore: score,
+    // V5-17: the lookup result states the record's real status and trust level,
+    // the task it is bound to, and (for history views) what replaced it and why.
+    // Only a reviewed ('verified') record is a governing decision; migrated
+    // legacy-unverified (or any non-verified) text is an unendorsed suggestion.
+    status: record?.status ?? null,
+    trustTier: record?.trust_tier ?? 'verified',
+    authority: (record?.trust_tier ?? 'verified') === 'verified' ? 'governing' : 'unendorsed',
+    taskId: typeof record?.meta?.taskId === 'string' ? record.meta.taskId : null,
+    supersededBy: record?.superseded_by ?? null,
+    statusReason: record?.reason ?? null,
     // Backward-compat fields for existing search-result consumers.
     summary: snippet,
     source: record?.type ?? null,

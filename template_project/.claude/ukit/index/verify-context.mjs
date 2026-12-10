@@ -152,6 +152,9 @@ async function readProjectVerificationFingerprint(rootDir) {
         'bun.lockb',
         'bun.lock',
       ];
+  // V5-16: Cargo policy files change the derived cargo commands (--locked,
+  // cargo +<channel>), so they key the cached plan too.
+  trackedFiles.push('Cargo.toml', 'Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml');
 
   for (const relativePath of trackedFiles) {
     const absolutePath = path.join(rootDir, relativePath);
