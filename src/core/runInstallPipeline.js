@@ -256,6 +256,11 @@ export async function pruneObsoleteManagedPaths({
     if (!relativePath || activePathSet.has(relativePath) || !shouldAutoPruneObsoletePath(relativePath)) {
       continue;
     }
+    // The scope check above is a prefix match: a non-canonical entry (`.claude/skills/../../src/x`)
+    // would pass it and resolve outside the retirement scope. Only canonical paths are prunable.
+    if (path.posix.normalize(relativePath) !== relativePath || relativePath.split('/').includes('..')) {
+      continue;
+    }
     // M5-S3/S4: a retired (tombstoned) path or one an interrupted run already deleted is never
     // deleted again — whatever sits there now was recreated by the owner.
     if (tombstonedPaths.has(relativePath) || journal?.alreadyPruned?.has(relativePath)) {
