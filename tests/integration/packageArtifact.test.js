@@ -506,7 +506,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2026-12-11 5.2.38 wave 7: ~7 KB of new shipped runtime (staged-release packaged/published/usable summary,
     //   unique prebuild install temp, closure/restore missing-master-material notes, worker English view).
     //   Measured 11,912,150 with the 5.2.38 entry. Raised once 11,905,000 -> 11,925,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_925_000);
+    // 2026-12-11 5.2.39 wave 8: ~21 KB of new shipped runtime (slot identity/host limits, decision binding,
+    //   route retryAt + Director trace, owner-report checks, language producer, journal prefix fallback).
+    //   Measured 11,933,482 before the 5.2.39 entry. Raised once 11,925,000 -> 11,955,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_955_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
