@@ -656,7 +656,9 @@ async function runAdviseInner({
   if (ctx.ownerStop || await stopNow()) return { ...base, status: 'failed', reason: 'owner-stop: the user said STOP — no new advisor work' };
 
   // Anti-loop: identical question + unchanged state returns the previous answer with no model call.
-  const requestHash = sha([stage, String(question).trim(), ctx.diffHash, ctx.promptsKey, sha(evidenceText), sha(planText), ctx.ownerKey, files.join('|'),
+  // The advisor config (reviewer model, effort, access) is part of the environment the answer came from: a changed
+  // config never returns an answer produced under the old one.
+  const requestHash = sha([stage, String(question).trim(), ctx.diffHash, ctx.promptsKey, sha(evidenceText), sha(planText), ctx.ownerKey, files.join('|'), ctx.binding?.config || '',
     // Only the primary's own resolve/dismiss decisions count as state change (new "open" findings from the
     // previous answer do not), so re-asking the same thing without acting on it hits the cache.
     (ledger0.findings || []).filter((f) => f.status !== 'open').map((f) => `${f.id}:${f.status}`).join(',')].join('\0'), 16);
