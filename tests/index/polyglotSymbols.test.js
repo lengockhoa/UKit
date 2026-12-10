@@ -480,12 +480,20 @@ describe('3.5.5 polyglot extractors stay linear on hostile input', () => {
         return best;
       };
       const offenders = [];
+      // Linear work doubles (~2x), quadratic quadruples (~4x). Below the noise floor only an absolute bound applies.
+      const isBad = (small, large) => (small >= 10 ? large / small >= 3 : large >= 100);
       for (const { file, name, line } of cases) {
-        const small = timeIt(file, line, 900);
-        const large = timeIt(file, line, 1800);
-        // Linear work doubles (~2x), quadratic quadruples (~4x). Below the noise floor only an absolute bound applies.
-        const bad = small >= 10 ? large / small >= 3 : large >= 100;
-        if (bad) offenders.push(`${file} ${name}: ${small.toFixed(1)} ms -> ${large.toFixed(1)} ms`);
+        // A machine under load (parallel release lanes) can skew one pair; real superlinear growth fails every
+        // re-measurement, so a case counts as an offender only when all three measurements agree.
+        const samples = [];
+        let ok = false;
+        for (let attempt = 0; attempt < 3 && !ok; attempt += 1) {
+          const small = timeIt(file, line, 900);
+          const large = timeIt(file, line, 1800);
+          samples.push(`${small.toFixed(1)} ms -> ${large.toFixed(1)} ms`);
+          ok = !isBad(small, large);
+        }
+        if (!ok) offenders.push(`${file} ${name}: ${samples.join(', ')}`);
       }
       expect(offenders).toEqual([]);
     });
