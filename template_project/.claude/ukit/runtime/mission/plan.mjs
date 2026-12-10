@@ -19,7 +19,9 @@
 //   intendMutation({..., id, action, target?}) / confirmMutation({..., id, outcome, ref?})
 //        side effects (commit/tag/publish/upload) are recorded as intent BEFORE execution and receipt AFTER. An intent
 //        without a receipt is UNKNOWN: nextStep demands reconciliation against the real target, never a replay.
-//        intendMutation refuses on owner STOP, an unreconciled intent, or an already-succeeded id (no replay).
+//        intendMutation refuses on owner STOP, an unreconciled intent, or an already-succeeded id (no replay). Intent and
+//        receipt are keyed on id+attempt (racing duplicates collapse to one); the intent records the candidate it was made
+//        on and, for a session caller, its producer {session, generation?} (receipt: receiptBy).
 //   recordDecision({..., id, decision, scope?, rejected?, taskId?, reqId?, candidate?})   scoped decisions incl. rejected
 //        experiments; bound to the task/requirement it serves and the candidate it was made on (default: current), so a
 //        later candidate change marks it stale (read-time) instead of silently reusing it.
@@ -201,7 +203,19 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   const prev = st?.mutations.find((m) => m.id === id);
   if (prev?.status === 'success') return { ok: false, reason: 'already-done' };
   if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };
-  return emit(projectRoot, missionId, 'mutation.intent', { id: clean(id, 80), action: clean(action, 200), target: clean(target, 200), head: clean(head, 64) });
+  // V5-10: the intent is keyed on id+attempt, so racing intents for the same effect collapse in the store's locked dedupe
+  // (one intent, never two replays); it names the candidate it was made on and the session/controller that owns it.
+  const mid = clean(id, 80);
+  const attempt = (Number(prev?.attempt) || (prev ? 1 : 0)) + 1;
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...byOf(projectRoot, missionId, sessionKey) } });
+  if (r?.duplicate) return { ok: false, reason: 'unreconciled-intent' };
+  return { ok: Boolean(r?.ok), reason: r?.reason, attempt };
+}
+// Producer attribution for plan writes made by a session: session + controller generation when it holds the lease.
+function byOf(projectRoot, missionId, sessionKey) {
+  if (!sessionKey) return {};
+  const lease = controllerStatus(projectRoot, missionId);
+  return { by: { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } };
 }
 export async function confirmMutation({ projectRoot, missionId, id, outcome, ref = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -214,7 +228,13 @@ export async function confirmMutation({ projectRoot, missionId, id, outcome, ref
   if (prev.status !== 'unknown') {
     return prev.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${prev.status}` };
   }
-  return emit(projectRoot, missionId, 'mutation.receipt', { id: clean(id, 80), outcome, ref: clean(ref, 200) });
+  // Keyed on id+attempt: of two racing receipts for one intent exactly one is applied; the loser sees the settled status.
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey) } });
+  if (r?.duplicate) {
+    const now = readPlan(projectRoot, missionId)?.mutations.find((m) => m.id === prev.id);
+    return now?.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${now?.status || 'unknown'}` };
+  }
+  return { ok: Boolean(r?.ok), reason: r?.reason };
 }
 export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, taskId = '', reqId = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -368,12 +388,12 @@ function applyPlanEvents(st, events) {
       }
       case 'mutation.intent': {
         const rest = st.mutations.filter((m) => m.id !== d.id);
-        st.mutations = [...rest, { id: d.id, action: d.action, target: d.target, head: d.head || '', status: 'unknown', ts: e.ts }].slice(-40);
+        st.mutations = [...rest, { id: d.id, action: d.action, target: d.target, head: d.head || '', status: 'unknown', ts: e.ts, ...(d.attempt ? { attempt: d.attempt } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.by ? { by: d.by } : {}) }].slice(-40);
         break;
       }
       case 'mutation.receipt': {
         const m = st.mutations.find((x) => x.id === d.id);
-        if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; }
+        if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; if (d.by) m.receiptBy = d.by; }
         break;
       }
       case 'decision.record': st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope, rejected: d.rejected, ...(d.taskId ? { taskId: d.taskId } : {}), ...(d.reqId ? { reqId: d.reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ts: e.ts } }; break;
@@ -628,7 +648,8 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
   }
   for (const m of st.mutations.filter((x) => x.status === 'unknown')) {
     const moved = head && m.head && head !== m.head;
-    mismatches.push(`mutation ${m.id} (${m.action}) has an intent but no receipt${moved ? `; HEAD moved since the intent (${m.head.slice(0, 8)} -> ${String(head).slice(0, 8)}): it probably happened` : ''}`);
+    const superseded = m.candidate && st.candidate?.id && m.candidate !== st.candidate.id;
+    mismatches.push(`mutation ${m.id} (${m.action}) has an intent but no receipt${moved ? `; HEAD moved since the intent (${m.head.slice(0, 8)} -> ${String(head).slice(0, 8)}): it probably happened` : ''}${superseded ? `; intent made on superseded candidate ${m.candidate.slice(0, 16)} (current ${st.candidate.id.slice(0, 16)}): reassess before relying on it` : ''}`);
     actions.push(`check ${m.target || 'the target'} for ${m.action}; confirmMutation ${m.id} success|absent — never replay blindly`);
   }
   return { mismatches, actions };
