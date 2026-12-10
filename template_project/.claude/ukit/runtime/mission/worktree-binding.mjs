@@ -155,6 +155,11 @@ export function cleanupWorktrees({ projectRoot, sessionKey, dryRun = false }) {
     for (const s of worktreeSnapshot({ projectRoot: root, sessionKey })) {
       if (!s.bound) { out.kept.push({ path: s.path, reason: s.reason }); continue; }
       if (s.dirty.length) { out.kept.push({ path: s.path, reason: 'uncommitted-changes', dirty: s.dirty }); continue; }
+      // Git worktree remove also deletes ignored files, so treat them as unpreserved user data.
+      const ignored = gitRaw(s.path, ['ls-files', '--others', '--ignored', '--exclude-standard', '-z']);
+      if (ignored === null) { out.kept.push({ path: s.path, reason: 'git-refused' }); continue; }
+      const ignoredPaths = ignored.split('\0').filter(Boolean);
+      if (ignoredPaths.length) { out.kept.push({ path: s.path, reason: 'ignored-files', dirty: ignoredPaths }); continue; }
       // Detached HEAD may be the only reference to committed work; removal would make it unreachable.
       if (!git(s.path, ['symbolic-ref', '--quiet', 'HEAD'])) { out.kept.push({ path: s.path, reason: 'detached-head' }); continue; }
       if (dryRun) { out.removed.push({ path: s.path, head: s.head, dryRun: true }); continue; }

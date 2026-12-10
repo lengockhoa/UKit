@@ -65,6 +65,19 @@ describe('actual worktree state: directory, input revision and diff', () => {
 });
 
 describe('managed cleanup removes only task-owned worktrees whose outputs are preserved', () => {
+  // V5-04 #327
+  it('an ignored user file prevents cleanup from deleting the worktree', () => {
+    const A = add('ignored');
+    own('s1', A);
+    fs.writeFileSync(path.join(A, '.gitignore'), 'private.txt\n');
+    repo.git(['-C', A, 'add', '.gitignore']);
+    repo.git(['-C', A, 'commit', '-q', '-m', 'ignore private file']);
+    fs.writeFileSync(path.join(A, 'private.txt'), 'keep');
+    const r = cleanupWorktrees({ projectRoot: root, sessionKey: 's1' });
+    expect(r.removed).toEqual([]);
+    expect(fs.readFileSync(path.join(A, 'private.txt'), 'utf8')).toBe('keep');
+  });
+
   // V5-04 #127
   it('a detached worktree with an unreferenced commit is kept to preserve its output', () => {
     const A = add('detached');
