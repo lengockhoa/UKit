@@ -114,8 +114,10 @@ export function readPromptText(projectRoot, missionId, recordOrId) {
     if (p.missionId && p.missionId !== missionId) return { text: null, complete: false };
     if (!p.truncated) return { text: p.text, complete: true };
     if (p.fullRef && /^prompts\/P-\d+\.txt$/.test(p.fullRef)) {
-      const buf = fs.readFileSync(path.join(missionDir(projectRoot, missionId), p.fullRef));
-      if (crypto.createHash('sha256').update(buf).digest('hex') === p.fullSha256) return { text: buf.toString('utf8'), complete: true };
+      // A lost side file falls back to the inline prefix (also when looked up by id), never to text:null.
+      let buf = null;
+      try { buf = fs.readFileSync(path.join(missionDir(projectRoot, missionId), p.fullRef)); } catch { /* lost side file */ }
+      if (buf && crypto.createHash('sha256').update(buf).digest('hex') === p.fullSha256) return { text: buf.toString('utf8'), complete: true };
     }
     return { text: p.text, complete: false };
   } catch { return { text: typeof recordOrId === 'object' ? recordOrId?.text ?? null : null, complete: false }; }
