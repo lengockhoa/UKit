@@ -619,6 +619,26 @@ const SIDE_EFFECT = [[/\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+(commit|push|tag)\b/,
 // Anything the string cannot settle fails closed: shell expansion, an env override inside the command, a missing or
 // non-literal tag value, conflicting tags, or a configured default the caller could not read (configChannel === false).
 const TAG_VALUE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const OTHER_PKG_FLAG = /^(?:-w|--workspace|--workspaces|-ws|--prefix|-C|--dir|--filter|-F|--cwd|--recursive|-r)(?:=|$)/;
+const VALUE_FLAGS = /^(?:--otp|--access|--registry|--tag|--provenance-file|--userconfig|--loglevel|--auth-type)$/;
+function publishTargetsOtherPackage(text) {
+  const re = /\b(?:npm|yarn|pnpm)\b([^;&|]*?)\bpublish\b([^;&|]*)/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (/(?:^|[\s;&|(])(?:cd|pushd)\s+\S/.test(text.slice(0, m.index))) return 'cwd change';
+    const pre = m[1].trim().split(/\s+/).filter(Boolean);
+    const post = m[2].trim().split(/\s+/).filter(Boolean);
+    const flag = [...pre, ...post].find((a) => OTHER_PKG_FLAG.test(a));
+    if (flag) return flag.split('=')[0];
+    for (let i = 0; i < post.length; i++) {
+      const a = post[i];
+      if (VALUE_FLAGS.test(a)) { i++; continue; }
+      if (a.startsWith('-')) continue;
+      if (a === '.' || a === './') continue; // the project root itself
+      return `target ${a.slice(0, 40)}`;
+    }
+  }
+  return null;
+}
 export function publishChannel(command, configChannel = null) {
   const text = String(command ?? '');
   if (/[$`]/.test(text)) return { ok: false, detail: 'shell expansion' };
@@ -632,6 +652,10 @@ export function publishChannel(command, configChannel = null) {
   }
   if (new Set(tags).size > 1) return { ok: false, detail: `conflicting --tag values ${tags.join(', ')}` };
   if (tags.length) return { ok: true, channel: tags[0], source: 'command' };
+  // Without a literal tag the configured default is the project root's; a publish aimed at another package or folder
+  // (positional dir/tarball, workspace, prefix, cwd change) carries its own publishConfig/.npmrc, so it cannot be settled.
+  const other = publishTargetsOtherPackage(text);
+  if (other) return { ok: false, detail: `publish targets another package (${other}); pass a literal --tag` };
   if (configChannel === false) return { ok: false, detail: 'configured default tag unreadable' };
   if (configChannel) return TAG_VALUE.test(configChannel) ? { ok: true, channel: configChannel, source: 'config' } : { ok: false, detail: 'configured default tag is not literal' };
   return { ok: true, channel: 'latest', source: 'default' };
