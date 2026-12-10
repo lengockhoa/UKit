@@ -126,12 +126,14 @@ describe('obligation kinds', () => {
       'Defer the retry until the lock is released.',
       'Defer deletion until the next worker exits.',
       'Defer X to later stages of processing.',
+      'Defer the cleanup until the next cycle of the event loop.',
+      'Postpone writes until the next release of the lock.',
       'Defer the Windows installer to v2.',
       'Defer telemetry until the next release.',
       'Postpone the export feature for now.',
     ].map((t) => classifyKind(t));
-    expect(kinds.slice(0, 5).every((k) => k !== 'deferred')).toBe(true);
-    expect(kinds.slice(5)).toEqual(['deferred', 'deferred', 'deferred']);
+    expect(kinds.slice(0, 7).every((k) => k !== 'deferred')).toBe(true);
+    expect(kinds.slice(7)).toEqual(['deferred', 'deferred', 'deferred']);
   });
 
   // V5-01 #86
