@@ -144,7 +144,20 @@ export function classifyKind(text) {
 const FILE_WRAPPER_LINE = /^\s*<\/?file(?:\s+name=[^>]*)?>\s*$/i;
 function splitSegments(text) {
   const out = [];
-  for (const line of String(text ?? '').split(/\r?\n/)) {
+  // V5-01 (305): a CLOSED fenced block is an example/payload, never an order (a sample command stays inert).
+  const lines = String(text ?? '').split(/\r?\n/);
+  const inert = new Set();
+  for (let i = 0; i < lines.length; i += 1) {
+    const open = /^\s*(```+|~~~+)/.exec(lines[i]);
+    if (!open) continue;
+    const closeRe = new RegExp(`^\\s*${open[1][0]}{${open[1].length},}\\s*$`);
+    const close = lines.findIndex((l, j) => j > i && closeRe.test(l));
+    if (close < 0) continue; // unclosed fence: do not swallow the rest of the master
+    for (let j = i; j <= close; j += 1) inert.add(j);
+    i = close;
+  }
+  for (const [li, line] of lines.entries()) {
+    if (inert.has(li)) continue;
     if (FILE_WRAPPER_LINE.test(line)) continue; // omp @file attachment wrapper, not a requirement
     const clean = line.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim();
     if (!clean) continue;

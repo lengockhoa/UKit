@@ -32,6 +32,8 @@ import { addEvidence } from './plan.mjs';
 import { recordSessionBase, claimWorktree, worktreeAddPath } from './worktree-binding.mjs';
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
+import { extractRequirements } from './classify.mjs';
+import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
 export const COMBINED_RESTORE_CAP = 6000;
@@ -140,6 +142,27 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const { graph: g } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => {
       gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt);
     });
+    // V5-01: appendix referenced by the master but unreadable now -> recorded on this mission; one that has since appeared joins it.
+    try {
+      await refreshMaterials({
+        projectRoot, missionId: r.missionId, sessionKey, readFile: readMasterFile,
+        ingest: async (appText, mat) => {
+          const ar = await recordPrompt({ projectRoot, missionId: r.missionId, sessionKey, text: appText, engine });
+          if (!ar?.ok) return null;
+          const aw = readPromptText(projectRoot, r.missionId, ar.prompt);
+          const { value } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => {
+            const ap = aw.complete ? { ...ar.prompt, text: aw.text } : ar.prompt;
+            const out = gr.applyPrompt(ap, { classification: { relation: { type: 'independent', targets: [], score: 0, method: 'material' }, extracted: extractRequirements(ap.text) } });
+            const base = Object.values(gr.state.reqs).filter((q) => q.promptId === mat.promptId && /appendix|attach|phụ lục|đính kèm/i.test(q.text) && q.text.includes(mat.ref));
+            const reqIds = [...new Set([...(out?.reqIds || []), ...base.map((q) => q.id)])];
+            const taskIds = [...new Set([...(out?.taskIds || []), ...base.flatMap((q) => gr.tasksForReq(q.id).map((t) => t.id))])];
+            return { reqIds, taskIds };
+          });
+          return { promptId: ar.prompt.promptId, unlocked: value };
+        },
+      });
+      detectMaterials({ projectRoot, missionId: r.missionId, promptId: r.prompt.promptId, text: whole.complete ? whole.text : r.prompt.text, readFile: readMasterFile });
+    } catch { /* advisory */ }
     const findings = detectDrift(g, { checkpoint: latestCheckpoint(projectRoot, r.missionId) }).filter((f) => f.severity === 'warn');
     const sigFile = path.join(missionDir(projectRoot, r.missionId), 'drift-sig.txt');
     let prev = '';
