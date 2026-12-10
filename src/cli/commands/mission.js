@@ -42,6 +42,7 @@ export function printMissionHelp(log = console.log) {
   log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
   log('  metrics [--all] [--json] | metrics --compare <a> <b> [--json]  continuation efficiency from the journal: turns to completion, idle gaps after terminal events, duplicate dispatches/verifications');
   log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
+  log('  reply-check --owner-report [--literals a,b] --file <report.md>  check the final owner report: delivery language, sections, exact literals, ledger counts, release claims');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
   log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b] [--job id] [--worktree path]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
   log('  schedule-report [--json] [--evidence]  scheduling/resource evidence: peak concurrency, heavy admissions/denials, file-conflict denials, waits (from the journal)');
@@ -306,9 +307,10 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       log(`[UKit] mission: English representation stored for ${pid}.`);
       const cov = res.record.coverage;
       if (cov) {
-        log(`[UKit] mission: mapping ${cov.mapped}/${cov.sourceBlocks} source block(s) mapped, ${cov.missingLiterals} literal(s) missing.`);
-        for (const m of res.record.mapping.filter((x) => !x.en || x.missing.length).slice(0, 10)) {
-          log(safe(`[UKit]   - source lines ${m.src[0]}-${m.src[1]}${m.label ? ` (${m.label})` : ''}: ${m.en ? `missing ${m.missing.join(', ')}` : 'not mapped'}`));
+        log(`[UKit] mission: mapping ${cov.mapped}/${cov.sourceBlocks} source block(s) mapped, ${cov.missingLiterals} literal(s) missing${cov.forceLost ? `, ${cov.forceLost} force marker(s) lost` : ''}.`);
+        for (const m of res.record.mapping.filter((x) => !x.en || x.missing.length || x.forceLost?.length).slice(0, 10)) {
+          const why = !m.en ? 'not mapped' : [m.missing.length ? `missing ${m.missing.join(', ')}` : '', m.forceLost?.length ? `force lost: ${m.forceLost.join(', ')}` : ''].filter(Boolean).join('; ');
+          log(safe(`[UKit]   - source lines ${m.src[0]}-${m.src[1]}${m.label ? ` (${m.label})` : ''}: ${why}`));
         }
       }
       return;
@@ -318,10 +320,25 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       // V5-06 (Codex has no hooks): check a final reply against the active playbook's Reply contract (advisory).
       const arg = (n) => { const i = argv.indexOf(n); return i > 0 ? argv[i + 1] : undefined; };
       const file = arg('--file'); const pbId = arg('--playbook');
-      const skip = new Set([argv.indexOf('--file'), argv.indexOf('--file') + 1, argv.indexOf('--playbook'), argv.indexOf('--playbook') + 1].filter((i) => i > 0));
+      const skip = new Set([argv.indexOf('--file'), argv.indexOf('--file') + 1, argv.indexOf('--playbook'), argv.indexOf('--playbook') + 1, argv.indexOf('--literals'), argv.indexOf('--literals') + 1].filter((i) => i > 0));
       let replyText = argv.slice(1).filter((_, i) => !skip.has(i + 1)).join(' ').trim();
       if (file) { try { replyText = await fsp.readFile(path.resolve(projectRoot, file), 'utf8'); } catch (e) { fail(`cannot read reply file: ${e.code || e.message}`); return; } }
       if (!replyText.trim()) { fail('reply-check needs the reply: ukit mission reply-check [--playbook <id>] --file <reply.md> | "<reply text>"'); return; }
+      if (argv.includes('--owner-report')) {
+        // V5-20 (all hosts): the final owner report against the bound delivery language, the closure ledger and release records.
+        replyText = replyText.replace(/(^|\s)--owner-report(?=\s|$)/g, ' ').trim();
+        const [lang, closure, plan, journal] = await Promise.all([load(projectRoot, 'language.mjs'), load(projectRoot, 'closure.mjs'), load(projectRoot, 'plan.mjs'), load(projectRoot, 'journal.mjs')]);
+        if (!lang?.checkOwnerReport) { fail('reply-check runtime unavailable (run `ukit install`).'); return; }
+        const st = missionId && journal ? lang.languageState({ projectRoot, missionId, prompts: journal.listPrompts(projectRoot, missionId) }) : null;
+        const rep = missionId && closure ? await closure.closureCheck({ projectRoot, missionId, sessionKey }) : null;
+        const releases = missionId && plan ? (plan.readPlan(projectRoot, missionId)?.releases || []) : [];
+        const lits = String(arg('--literals') || '').split(',').map((x) => x.trim()).filter(Boolean);
+        const r = lang.checkOwnerReport({ reply: replyText, delivery: st?.binding.delivery || 'vi', requiredLiterals: lits, closure: rep, releases });
+        if (r.ok) { log('[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records.'); return; }
+        for (const f of r.findings) log(safe(`[UKit] mission reply-check: owner report ${f.code}: ${f.detail}`));
+        process.exitCode = 1;
+        return;
+      }
       let playbookFile = null;
       if (pbId) {
         const { loadRegistry } = await import('../../index/playbookRegistry.js');

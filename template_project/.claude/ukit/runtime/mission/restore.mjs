@@ -19,6 +19,7 @@ import { maintainMissionLocked, missionRoot, readActive, reservedSafe, writeJson
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
 import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
 import { goalStatus, jobLiveness, renderGoal, staleDispatches } from './goal.mjs';
+import { languageState, renderLanguageLine } from './language.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const short = (h) => String(h || '').slice(0, 7);
@@ -114,6 +115,9 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     }
     for (const h of b.hypotheses.slice(-5)) L.push(`HYPOTHESIS (unverified) ${h.id}: ${clip(h.text, 140)}`);
     for (const a of b.assumptions.slice(-5)) L.push(`ASSUMPTION (needs validation) ${a.id}: ${clip(a.text, 140)}`);
+    // V5-20: the language path (binding, per-prompt direct/normalized/pending, call count) is derived from disk, so a
+    // reconnect or a post-compaction session keeps the same selection and never re-translates a normalized prompt.
+    try { const ll = renderLanguageLine(languageState({ projectRoot, missionId, prompts })); if (ll) L.push(ll); } catch { /* advisory */ }
     if (!plan) L.push(`NEXT: ${clip(working?.nextAction, 200)}`);
     L.push(`Recall: ukit mission recall "<query>" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt ${prompts[0]?.promptId || 'P-1'} stays recoverable)`);
 
