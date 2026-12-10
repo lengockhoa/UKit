@@ -29,7 +29,7 @@ const release = (verify) => runStagedRelease({ pkg: PKG, version: V, npm: stub()
 describe('V5-11 and V5-16 Vietnamese delivery report content', () => {
   // V5-11 #226
   it('the report names package, version, channel, the predecessor update path and the relevant proof in Vietnamese', () => {
-    const text = formatReleaseReportVi(release(() => ({ ok: true })).summary, { updatePath: { from: '3.9.0' } });
+    const text = formatReleaseReportVi(release(() => ({ ok: true })).summary, { updatePath: { from: '3.9.0', verified: true } });
     expect(text).toContain('Gói: @x/pkg');
     expect(text).toContain('Phiên bản: 4.0.0');
     expect(text).toContain('Kênh: latest');
@@ -40,7 +40,7 @@ describe('V5-11 and V5-16 Vietnamese delivery report content', () => {
   // V5-11 #487
   it('the update path line appears only when a tested predecessor is supplied and never invents one', () => {
     const summary = release(() => ({ ok: true })).summary;
-    expect(formatReleaseReportVi(summary, { updatePath: { from: '3.10.4' } })).toContain('3.10.4 -> 4.0.0 qua ukit update');
+    expect(formatReleaseReportVi(summary, { updatePath: { from: '3.10.4', verified: true } })).toContain('3.10.4 -> 4.0.0 qua ukit update');
     const without = formatReleaseReportVi(summary);
     expect(without).not.toContain('Đường cập nhật');
     expect(without).not.toContain('ukit update');
