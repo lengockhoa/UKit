@@ -17,6 +17,7 @@ All notable changes to UKit are documented here.
 ### Release tooling
 - UVE gate supersede rule `fixed-and-cleared-v1`. A confirmed shadow miss is never deleted from the ledger. It stops closing the gate only when all three hold: a reviewed `uve-evidence/supersede-*.json` declaration (platform, evidence id, mutation, missed tests, fix commit, cause), git proof that the miss predates the fix, and a clean rerun of the identical mutation on the same platform at a commit that contains the fix. Anything it cannot prove keeps the miss counted. `gate.json` records each retired miss with its proof.
 - The shadow harness records a `mutationDigest` (sha256 of what each mutation changes) on every result, so a redefined mutation can never clear an old miss.
+- Editing `uve.mjs` changes the gate `rulesHash`, so all earlier shadow evidence (runs 48440246895 and 48447047988) no longer counts; the gate stays closed until a new `isolation-rerun-v3` shadow run under this rule.
 
 ## 5.2.29 - 2026-12-10
 
