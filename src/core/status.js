@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { pathExists, readJsonIfExists } from './fileOps.js';
 import { buildRuntimePaths } from './runtimePaths.js';
-import { loadRuntimeConfig, resolveDirector } from './runtimeConfig.js';
+import { loadRuntimeConfig, inspectRuntimeConfig, resolveDirector } from './runtimeConfig.js';
 import { summarizeOutputHistory } from './output/index.js';
 import { buildPromptCacheStats } from './token/index.js';
 import { countMemoryItems } from './memory/store.js';
@@ -9,6 +9,26 @@ import { buildCompactPressureState } from './compact/threshold.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
 import { inspectProjectImportant, inspectProjectImportantWiring } from './projectImportant.js';
 import { opencodeSteerMessage } from './opencodeSteer.js';
+
+// V5-05 #21: the Director as persisted (raw engine + raw model field, exactly as saved in config.json), the binding the
+// resolver actually uses, and the effective worker lane models — three separate observations, so a saved value the
+// resolver drops (unsupported engine, empty model) is visible instead of silently looking like the default.
+export function buildDirectorTrace(rawConfig, config) {
+  const raw = rawConfig?.orchestration && Object.hasOwn(rawConfig.orchestration, 'director') ? rawConfig.orchestration.director : undefined;
+  const persisted = raw === undefined ? null : {
+    engine: raw && typeof raw === 'object' && !Array.isArray(raw) && Object.hasOwn(raw, 'engine') ? raw.engine : undefined,
+    model: raw && typeof raw === 'object' && !Array.isArray(raw) && Object.hasOwn(raw, 'model') ? raw.model : undefined,
+  };
+  const resolved = resolveDirector(config);
+  const tiers = config?.orchestration?.modelTiers || {};
+  const workers = {};
+  for (const t of ['lite', 'code', 'smart']) {
+    const m = tiers[t] || {};
+    workers[t] = { claudeModel: m.claudeModel ?? null, genericModel: m.genericModel ?? null, ompRole: m.ompRole ?? null };
+  }
+  const dropped = persisted !== null && (persisted.engine !== resolved.engine || (persisted.model ?? null) !== resolved.model);
+  return { persisted, resolved, dropped, workers };
+}
 
 function formatPrimaryAgent(agentKey) {
   if (agentKey === 'claude-code') return 'Claude Code';
@@ -144,6 +164,7 @@ export async function buildStatusReport(projectRoot) {
   // reports an existing identity but never creates/modifies the registry.
   const projectContext = await detectProjectContext(projectRoot);
   const config = await loadRuntimeConfig(projectRoot);
+  const rawConfigForTrace = (await inspectRuntimeConfig(projectRoot).catch(() => null))?.rawConfig ?? null;
   const compactHistory = normalizeCompactEntries(await readStatusJson(runtimePaths.compactHistoryPath));
   const compactSummary = buildCompactSummary(compactHistory);
   const compactPressure = await buildCompactPressureState(
@@ -208,6 +229,7 @@ export async function buildStatusReport(projectRoot) {
     ),
     defaultModel: config.router.defaultModel,
     director: resolveDirector(config),
+    directorTrace: buildDirectorTrace(rawConfigForTrace, config),
     projectImportant,
   };
 }
@@ -259,5 +281,7 @@ export function formatStatusReport(report) {
     `${padLabel('Output lanes')} ${report.outputLanes}`,
     `${padLabel('Model')} ${report.defaultModel}`,
     ...(report.director ? [`${padLabel('Director')} ${report.director.engine} / model ${report.director.model ?? 'host default'}`] : []),
+    ...(report.directorTrace?.dropped ? [`${padLabel('Dir. saved')} engine ${JSON.stringify(report.directorTrace.persisted.engine ?? null)} / model ${JSON.stringify(report.directorTrace.persisted.model ?? null)} (not usable; resolved value above applies)`] : []),
+    ...(report.directorTrace ? [`${padLabel('Worker lanes')} ${['lite', 'code', 'smart'].map((t) => `${t} ${report.directorTrace.workers[t].claudeModel ?? '?'}|${report.directorTrace.workers[t].genericModel ?? '?'}|${report.directorTrace.workers[t].ompRole ?? '?'}`).join(' / ')}`] : []),
   ];
 }

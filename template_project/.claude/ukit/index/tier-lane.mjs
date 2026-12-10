@@ -128,7 +128,8 @@ const MODEL_TIER_ALIASES = [
 
 /** Maps a model alias/id/role to lite|code|smart (config modelTiers first, then name families). */
 export function classifyModelTier(model, config = null) {
-  const value = typeof model === 'string' ? model.trim().toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/:(off|minimal|low|medium|high|xhigh|max|auto)$/, '') : '';
+  const value = typeof model === 'string' ? model.trim().toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/:(off|minimal|low|medium|high|xhigh|max|auto)$/, '').replace(/^@(?=[a-z])/, '') : '';
+  // omp agent frontmatter names its role as `@slow`/`@default`/`@smol`; the configured ompRole omits the `@`.
   if (!value) {
     return null;
   }

@@ -115,7 +115,7 @@ describe('bounded recovery from a missing reviewer', () => {
     for (const q of ['a', 'b', 'c']) expect((await ask({ question: q })).status).toBe('unavailable');
     const paused = await ask({ question: 'd' });
     expect(paused).toMatchObject({ status: 'unavailable', unavailableReason: 'quota' });
-    expect(paused.reason).toBe('advisor failed 3 times in a row (last: quota) — paused for 10 min; continue with your own verification');
+    expect(paused.reason).toBe(`advisor failed 3 times in a row (last: quota) — paused for 10 min, new calls are admitted again at ${paused.retryAt}; continue with your own verification`);
     expect(calls()).toHaveLength(3);
     const disk = JSON.parse(fs.readFileSync(adv.advisorStateFile(tmp, SID), 'utf8'));
     expect(disk.advisor.session.calls.map((c) => `${c.status}:${c.reason}`)).toEqual(['failed:quota', 'failed:quota', 'failed:quota']);

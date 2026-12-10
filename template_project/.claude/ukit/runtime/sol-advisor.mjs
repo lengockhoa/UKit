@@ -491,6 +491,23 @@ function atomicWrite(file, text) {
   fs.writeFileSync(tmp, text); fs.renameSync(tmp, file);
 }
 export const _readAdvisorStateForTest = (root, sid) => readState(root, sid);
+// Read-only view of one engine-scoped advisor ledger (V5-07): lets `sol-review status` show advisor findings/calls
+// from their own file, so another session sees the same open state and elapsed time. Never creates the file.
+export function readAdvisorState(root, sessionId, engine = 'claude') {
+  if (!sessionId || sessionId === 'default') return null;
+  return readState(root, ledgerKey(engine, sessionId));
+}
+// Open advisor findings + last call of a ledger state, newest task key first. Pure.
+export function advisorSummary(st) {
+  const ledgers = Object.entries(st?.advisor || {});
+  const open = []; let calls = 0; let last = null;
+  for (const [taskKey, l] of ledgers) {
+    for (const f of l?.findings || []) if (f.status === 'open') open.push({ taskKey, id: f.id, kind: f.kind, title: clipBytes(f.title || '', 200), rev: f.binding?.rev || null, reopenCause: f.reopenCause || null });
+    for (const c of l?.calls || []) { calls++; if (!last || String(c.at || '') >= String(last.at || '')) last = { taskKey, id: c.id, stage: c.stage, status: c.status, at: c.at || null, reason: c.reason || null, rev: c.rev || null }; }
+  }
+  const nextAction = open.length ? `Decide ${open.length} open advisor finding${open.length > 1 ? 's' : ''} (${open.slice(0, 5).map((f) => f.id).join(', ')}) with advise --resolve/--dismiss --note.` : null;
+  return { openFindings: open, calls, lastCall: last, nextAction };
+}
 function readState(root, sid) {
   // a ledger written for another id (pre-3.5.32 file names collided: a/b and a_b) is never this session's
   // and a pre-3.5.32 ledger (no identity version) may have been written by another engine via --session: ignored.
@@ -680,7 +697,9 @@ async function runAdviseInner({
     if (recent.length === MAX_CONSECUTIVE_FAILURES && recent.every((c) => c.status === 'failed')
       && Date.now() - Date.parse(recent[recent.length - 1].at || 0) < FAILURE_COOLDOWN_MS) {
       const lastUr = unavailableCode(recent[recent.length - 1].reason);
-      return { ...base, status: lastUr ? 'unavailable' : 'failed', ...(lastUr ? { unavailableReason: lastUr } : {}), reason: `advisor failed ${MAX_CONSECUTIVE_FAILURES} times in a row (last: ${recent[recent.length - 1].reason || 'unknown'}) — paused for ${Math.round(FAILURE_COOLDOWN_MS / 60000)} min; continue with your own verification` };
+      // Exact recovery condition (V5-07): the instant the cooldown ends, so a later caller knows when a new call is admitted.
+      const retryAt = new Date(Date.parse(recent[recent.length - 1].at) + FAILURE_COOLDOWN_MS).toISOString();
+      return { ...base, status: lastUr ? 'unavailable' : 'failed', ...(lastUr ? { unavailableReason: lastUr } : {}), retryAt, reason: `advisor failed ${MAX_CONSECUTIVE_FAILURES} times in a row (last: ${recent[recent.length - 1].reason || 'unknown'}) — paused for ${Math.round(FAILURE_COOLDOWN_MS / 60000)} min, new calls are admitted again at ${retryAt}; continue with your own verification` };
     }
     l.attempts = attempts + 1;
     // Packet provenance (V5-07): the exact candidate revision + prompt revisions the packet was bound to; the stored
