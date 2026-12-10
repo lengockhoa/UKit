@@ -52,7 +52,12 @@ describe('route limits: valid fallback or an exact wait', () => {
     const c = await setup();
     const pref = await preferredTier(c);
     const r = await pre(c, 'blk', IMPL, cfg({ unavailable: { lite: 'quota', code: 'quota', smart: 'quota' } }, { maxConcurrentSubagents: 1 }));
-    expect(denyReason(r)).toBe(`No eligible worker route: ${pref} tier is quota and every substitute tier is unavailable or prohibited. Do not retry; run it inline or wait for capacity.`);
+    const reason = denyReason(r);
+    expect(reason.startsWith(`No eligible worker route: ${pref} tier is quota and every substitute tier is unavailable or prohibited. Do not retry; run it inline or wait for capacity. Next safe condition: the owner clears orchestration.routeFallback.unavailable for `)).toBe(true);
+    // the configured-unavailable tiers are named in route order (preferred first), each exactly once
+    const tiers = reason.match(/unavailable for ([a-z/]+)\.$/)[1].split('/');
+    expect(tiers[0]).toBe(pref);
+    expect([...tiers].sort()).toEqual(['code', 'lite', 'smart']);
     expect(endOf(c, 'blk')).toMatchObject({ status: 'killed', reason: 'route-blocked' });
     const next = await pre(c, 'ok1', IMPL, cfg({}, { maxConcurrentSubagents: 1 }));
     expect(denyReason(next)).toBeNull();

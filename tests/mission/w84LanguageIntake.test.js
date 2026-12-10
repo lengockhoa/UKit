@@ -219,7 +219,7 @@ describe('V5-01 normalization through the CLI entry point', () => {
     const c = await setup();
     await cli(c, 'capture', VI);
     const pid = listPrompts(c.projectRoot, c.missionId).at(-1).promptId;
-    expect((await cli(c, 'normalize', '--prompt', pid, '--reserve')).out).toBe(`[UKit] mission: reserved normalization of ${pid}; translate it, then run \`ukit mission normalize --prompt ${pid} --file <english.md>\`.`);
+    expect((await cli(c, 'normalize', '--prompt', pid, '--reserve')).out).toBe(`[UKit] mission: reserved normalization of ${pid}; translate it, then run \`ukit mission normalize --prompt ${pid} --file <english.md>\` (if the translation fails: \`ukit mission normalize --prompt ${pid} --release\`).`);
     fs.writeFileSync(path.join(c.projectRoot, 'en.md'), EN);
     expect((await cli(c, 'normalize', '--prompt', pid, '--file', 'en.md')).out).toContain(`English representation stored for ${pid}.`);
     const second = await cli(c, 'normalize', '--prompt', pid, '--file', 'en.md');
