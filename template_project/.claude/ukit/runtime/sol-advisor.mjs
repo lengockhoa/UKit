@@ -79,7 +79,16 @@ export function jaccard(a, b) {
 }
 export const findingId = (item) => `F-${sha(normalizeNote(item?.title || item?.issue || ''), 8)}`;
 
-export function guardItems(items, ledger = [], { maxNotes = 8, rev = null } = {}) {
+// Why a resolved finding re-raised now is a fresh observation (null = it is not): the code candidate changed, the
+// user requirements changed (new/steered prompt revisions), or it predates revision binding.
+const reopenCause = (prev, rev, promptRevs) => {
+  if (!prev || prev.status !== 'resolved' || !rev) return null;
+  if (!prev.binding?.rev) return 'unbound';
+  if (prev.binding.rev !== rev) return 'candidate-changed';
+  if (Array.isArray(promptRevs) && Array.isArray(prev.binding.promptRevs) && prev.binding.promptRevs.join(',') !== promptRevs.join(',')) return 'requirement-changed';
+  return null;
+};
+export function guardItems(items, ledger = [], { maxNotes = 8, rev = null, promptRevs = null } = {}) {
   const byId = new Map((ledger || []).map((f) => [f.id, f]));
   const kept = []; const dropped = []; const seen = new Set();
   for (const raw of Array.isArray(items) ? items : []) {
@@ -101,10 +110,11 @@ export function guardItems(items, ledger = [], { maxNotes = 8, rev = null } = {}
     }
     // A resolved finding re-raised on a different candidate revision is a fresh observation: it reopens.
     // A resolved finding with no recorded revision (pre-binding ledger) is unbound: re-check it, never silently carry it.
-    const reopen = Boolean(prev && rev && prev.status === 'resolved' && prev.binding?.rev !== rev);
-    if (prev && !reopen && rank <= (RANK[prev.kind] || 1)) { dropped.push({ id, reason: prev.status === 'resolved' ? 'already-resolved' : 'already-raised' }); continue; }
+    // A requirement change (prompt revisions differ from the resolution's binding) invalidates its proof the same way.
+    const cause = reopenCause(prev, rev, promptRevs);
+    if (prev && !cause && rank <= (RANK[prev.kind] || 1)) { dropped.push({ id, reason: prev.status === 'resolved' ? 'already-resolved' : 'already-raised' }); continue; }
     seen.add(id);
-    kept.push({ ...raw, id, escalated: Boolean(prev) });
+    kept.push({ ...raw, id, escalated: Boolean(prev), ...(cause ? { reopenCause: cause } : {}) });
   }
   // Critical findings are exempt from the budget; the rest keep the highest-severity notes.
   const critical = kept.filter((k) => k.kind === 'critical');
@@ -540,12 +550,17 @@ export function readAdvisorLedger(root, sid, taskKey) {
 }
 const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
 
+// Per-finding lifecycle (V5-07): raised / reopened (with its cause) / resolved / dismissed, bounded.
+const pushHistory = (f, ev) => { f.history = [...(Array.isArray(f.history) ? f.history : []), ev].slice(-20); };
 export function markFindings(root, sid, taskKey, ids, status, note = '') {
   if (!ids?.length) return 0;
   return tryMutate(root, sid, (st) => {
     const l = st.advisor[taskKey]; if (!l) return 0;
     let n = 0;
-    for (const f of l.findings || []) if (ids.includes(f.id) && f.status !== status) { f.status = status; if (note) f.note = clipBytes(note, 300); f.at = new Date().toISOString(); n++; }
+    for (const f of l.findings || []) if (ids.includes(f.id) && f.status !== status) {
+      f.status = status; if (note) f.note = clipBytes(note, 300); f.at = new Date().toISOString(); n++;
+      pushHistory(f, { event: status, at: f.at, ...(note ? { note: clipBytes(note, 300) } : {}) });
+    }
     return n;
   }, 0);
 }
@@ -725,7 +740,7 @@ async function runAdviseInner({
     let out = null; try { out = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* malformed */ }
     if (!validateAdvice(out)) { setCall({ status: 'failed', reason: 'malformed', ms }); return { ...base, status: 'failed', reason: 'malformed advisor response (ignored, not approval)' }; }
     if (await stopNow()) { setCall({ status: 'cancelled', reason: 'owner-stop', ms }); return { ...base, status: 'cancelled', reason: 'owner STOP arrived; late advice discarded' }; }
-    const { items, dropped } = guardItems(out.items, ledger0.findings, { maxNotes: cfg.maxNotes, rev: ctx.binding?.rev });
+    const { items, dropped } = guardItems(out.items, ledger0.findings, { maxNotes: cfg.maxNotes, rev: ctx.binding?.rev, promptRevs: ctx.binding?.promptRevs });
     const assessment = items.length === 0 && out.assessment !== 'on-track' && out.items.length > 0 ? 'on-track' : out.assessment;
     const result = { assessment, summary: clipBytes(out.summary, 2000), items, dropped };
     // The advice is already valid; a lock timeout only skips the ledger update (the call's pid is dead, so it is not busy).
@@ -735,8 +750,10 @@ async function runAdviseInner({
       if (c) Object.assign(c, verified ? { status: 'done', ms, assessment, summary: clipBytes(out.summary, 400), result } : { status: 'done', ms, assessment });
       for (const it of verified ? items : []) {
         const f = l.findings.find((x) => x.id === it.id);
-        if (f) Object.assign(f, { kind: it.kind, status: 'open', title: it.title, lastSeen: new Date().toISOString(), binding: ctx.binding });
-        else l.findings.push({ id: it.id, kind: it.kind, title: clipBytes(it.title, 300), status: 'open', firstSeen: new Date().toISOString(), callId, binding: ctx.binding });
+        const at = new Date().toISOString();
+        const ev = { event: f ? (it.reopenCause ? 'reopened' : 'escalated') : 'raised', at, callId, rev: ctx.binding?.rev || null, ...(it.reopenCause ? { cause: it.reopenCause } : {}) };
+        if (f) { Object.assign(f, { kind: it.kind, status: 'open', title: it.title, lastSeen: at, binding: ctx.binding, ...(it.reopenCause ? { reopenCause: it.reopenCause } : {}) }); pushHistory(f, ev); }
+        else { const nf = { id: it.id, kind: it.kind, title: clipBytes(it.title, 300), status: 'open', firstSeen: at, callId, binding: ctx.binding }; pushHistory(nf, ev); l.findings.push(nf); }
       }
       if (l.findings.length > 200) l.findings = l.findings.slice(-200);
       l.lastDiffHash = ctx.diffHash;
