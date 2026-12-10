@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+// Opt-in E2E: a real user's path through the PUBLIC npm registry (no local registry, no packed checkout).
+//
+// 1. `npm install -g @ngockhoale/ukit@<from>` (default: the version published just before `latest`)
+// 2. `ukit install` + `ukit doctor` in a fresh git project
+// 3. `ukit update` (the real updater: `npm install -g @ngockhoale/ukit` from the registry, then project reinstall)
+// 4. global package == registry latest, project install.json == latest, `ukit doctor` clean, second update is a no-op
+//
+// Isolated HOME/USERPROFILE, npm prefix and cache: nothing touches the real ~/.ukit, ~/.claude or global npm.
+// Network: npm registry reads only, done by the npm CLI child processes (this script opens no socket).
+// Used by .github/workflows/registry-consumer.yml (manual only) to cover Windows consumers.
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { npmInvocation } from '../../src/core/npmCommand.js';
+
+const PKG = '@ngockhoale/ukit';
+const TIMEOUT = 600000;
+
+function npm(args, opts) {
+  const inv = npmInvocation(args, { env: opts.env });
+  const r = spawnSync(inv.command, inv.args, { encoding: 'utf8', timeout: TIMEOUT, ...opts, ...inv.options });
+  return { status: r.status, stdout: r.stdout || '', out: `${r.stdout || ''}${r.stderr || ''}${r.error ? r.error.message : ''}` };
+}
+function node(args, opts) {
+  const r = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: TIMEOUT, ...opts });
+  return { status: r.status, out: `${r.stdout || ''}${r.stderr || ''}${r.error ? r.error.message : ''}` };
+}
+const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
+const semver = (s) => s.split('.').map(Number);
+const cmp = (a, b) => { const x = semver(a); const y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+const globalRootOf = (prefix) => (process.platform === 'win32' ? path.join(prefix, 'node_modules') : path.join(prefix, 'lib', 'node_modules'));
+
+function walk(dir, base = dir, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === '.git') continue;
+    const f = path.join(dir, e.name);
+    if (e.isDirectory()) walk(f, base, out); else out.push(path.relative(base, f)); // symlinks (e.g. .codex/skills) are leaves
+  }
+  return out;
+}
+const fileDigest = (p) => {
+  const st = fs.lstatSync(p);
+  const data = st.isSymbolicLink() ? `symlink:${fs.readlinkSync(p)}` : st.isFile() ? fs.readFileSync(p) : `other:${st.mode}`;
+  return crypto.createHash('sha1').update(data).digest('hex');
+};
+const hashTree = (dir) => Object.fromEntries(walk(dir).map((f) => [f, fileDigest(path.join(dir, f))]));
+function projectVersion(proj) {
+  for (const p of [path.join(proj, '.claude', 'ukit', '.ukit', 'install.json'), path.join(proj, '.ukit', 'install.json'), path.join(proj, '.ukit', 'storage', 'install.json')]) {
+    const j = readJson(p);
+    if (j?.version || j?.ukitVersion) return j.version || j.ukitVersion;
+  }
+  return null;
+}
+
+export function runRegistryConsumer({ from = null, log = console.log, keep = false } = {}) {
+  const checks = [];
+  const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` -- ${detail}` : ''}`); };
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-regcons-'));
+  const home = path.join(root, 'home'); const prefix = path.join(root, 'prefix'); const cache = path.join(root, 'cache'); const proj = path.join(root, 'project');
+  for (const d of [home, prefix, cache, proj]) fs.mkdirSync(d, { recursive: true });
+  const realHome = os.homedir();
+  const snapshotReal = () => ['.ukit', '.claude'].map((d) => { try { return fs.statSync(path.join(realHome, d)).mtimeMs; } catch { return null; } });
+  const realBefore = snapshotReal();
+  const env = { ...process.env, HOME: home, USERPROFILE: home, npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
+  for (const k of Object.keys(env)) if (/^npm_config_.*registry$/i.test(k)) delete env[k]; // public registry only
+  const binDir = process.platform === 'win32' ? prefix : path.join(prefix, 'bin');
+  const sub = { cwd: proj, env: { ...env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` } };
+  const ukit = path.join(globalRootOf(prefix), PKG, 'bin', 'ukit');
+  const installedVersion = () => readJson(path.join(globalRootOf(prefix), PKG, 'package.json'))?.version;
+  const result = { ok: false, checks, platform: `${process.platform}-${process.arch}`, node: process.version, from: null, latest: null };
+  try {
+    const view = npm(['view', PKG, 'dist-tags.latest', 'versions', '--json'], { env });
+    const meta = JSON.parse(view.stdout.slice(view.stdout.indexOf('{')));
+    const latest = meta['dist-tags.latest'];
+    const stable = meta.versions.filter((v) => /^\d+\.\d+\.\d+$/.test(v) && cmp(v, latest) < 0).sort(cmp);
+    const start = from ?? stable.at(-1);
+    result.from = start; result.latest = latest;
+    log(`registry latest ${latest}; starting from ${start}`);
+    check('registry has a published version older than latest', Boolean(start) && cmp(start, latest) < 0, `${start} -> ${latest}`);
+
+    const ig = npm(['install', '-g', `${PKG}@${start}`], { env });
+    check(`npm install -g ${PKG}@${start} from the public registry`, ig.status === 0 && installedVersion() === start, ig.status === 0 ? String(installedVersion()) : ig.out.slice(-400));
+    check('ukit --version reports the installed version', node([ukit, '--version'], sub).out.trim().endsWith(start));
+
+    spawnSync('git', ['init', '-q'], sub);
+    const inst = node([ukit, 'install', '--tools=all'], sub);
+    check('ukit install --tools=all succeeds', inst.status === 0, inst.status === 0 ? '' : inst.out.slice(-400));
+    check('project install.json records the installed version', projectVersion(proj) === start, String(projectVersion(proj)));
+    const d1 = node([ukit, 'doctor'], sub);
+    check('ukit doctor clean before update', d1.status === 0, d1.status === 0 ? '' : d1.out.split('\n').filter((l) => /✗|FAIL|Some checks/.test(l)).join(' | ').slice(0, 400));
+
+    const marker = 'OWNER-CUSTOM-SECTION-REGCONS';
+    fs.appendFileSync(path.join(proj, 'CLAUDE.md'), `\n## Owner Notes\n${marker}\n`);
+
+    const up = node([ukit, 'update'], sub);
+    log(up.out.split('\n').slice(-20).join('\n'));
+    check('ukit update exits 0', up.status === 0);
+    check('global package is registry latest after update', installedVersion() === latest, String(installedVersion()));
+    check('project install.json is registry latest after update', projectVersion(proj) === latest, String(projectVersion(proj)));
+    check('owner section in CLAUDE.md kept in place', fs.readFileSync(path.join(proj, 'CLAUDE.md'), 'utf8').includes(marker));
+    const d2 = node([ukit, 'doctor'], sub);
+    check('ukit doctor clean after update', d2.status === 0, d2.status === 0 ? '' : d2.out.split('\n').filter((l) => /✗|FAIL|Some checks/.test(l)).join(' | ').slice(0, 400));
+
+    const volatile = /(^|[\\/])((\.claude[\\/]ukit[\\/]\.ukit[\\/](install\.json|update-snapshots|backups))|(\.ukit[\\/](storage[\\/](cli\.json|cache|journal|logs|runtime|mission|missions|events)|update-snapshots))|\.cache)([\\/]|$)/;
+    const s1 = hashTree(proj);
+    const up2 = node([ukit, 'update'], sub);
+    check('second ukit update exits 0', up2.status === 0, up2.status === 0 ? '' : up2.out.slice(-300));
+    const s2 = hashTree(proj);
+    const changed = Object.keys({ ...s1, ...s2 }).filter((f) => s1[f] !== s2[f] && !volatile.test(f));
+    check('second update changes no managed project file', changed.length === 0, changed.slice(0, 8).join(', '));
+    check('real HOME untouched', JSON.stringify(snapshotReal()) === JSON.stringify(realBefore));
+  } catch (e) {
+    check('harness completed without an exception', false, String(e?.stack ?? e).slice(0, 400));
+  } finally {
+    if (keep) log(`kept ${root}`); else fs.rmSync(root, { recursive: true, force: true });
+  }
+  result.ok = checks.length > 0 && checks.every((c) => c.ok);
+  return result;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const fromArg = process.argv.find((a) => a.startsWith('--from='))?.slice(7) || null;
+  const outArg = process.argv.find((a) => a.startsWith('--out='))?.slice(6) || null;
+  const r = runRegistryConsumer({ from: fromArg, keep: process.argv.includes('--keep') });
+  if (outArg) { fs.mkdirSync(path.dirname(path.resolve(outArg)), { recursive: true }); fs.writeFileSync(outArg, `${JSON.stringify({ kind: 'ukit-registry-consumer', ranAt: new Date().toISOString(), ...r }, null, 2)}\n`); }
+  console.log(r.ok ? 'REGISTRY CONSUMER: PASS' : 'REGISTRY CONSUMER: FAIL');
+  process.exit(r.ok ? 0 : 1);
+}
