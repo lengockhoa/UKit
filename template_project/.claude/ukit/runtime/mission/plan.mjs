@@ -534,6 +534,21 @@ export function publishDecision(st, { version, registryVersion, requiredEvidence
   return { decision: missing.length ? 'not-eligible' : 'eligible', missing };
 }
 
+// V5-14: why a new owner decision/grant is necessary - one line per missing gate, naming evidence that exists but is bound
+// to a superseded candidate (or a grant for another version), so the owner is asked once for exactly what changed.
+export function explainMissing(st, { version, requiredEvidence } = {}) {
+  const pd = publishDecision(st, { version, requiredEvidence });
+  if (pd.decision !== 'not-eligible' || !st) return [];
+  const cur = st.candidate?.id || '';
+  return pd.missing.map((k) => {
+    const old = st.evidence.filter((x) => x.kind === k && x.ok && x.stale);
+    const other = k === 'release-grant' ? st.evidence.filter((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur && x.ref !== `publish@${version}`) : [];
+    if (old.length) return `${k}: bound to superseded candidate ${String(old[old.length - 1].candidate).slice(0, 24)}, current is ${cur.slice(0, 24) || 'none'}`;
+    if (other.length) return `${k}: granted for ${other[other.length - 1].ref}, not publish@${version}`;
+    return `${k}: none recorded`;
+  });
+}
+
 // V5-09 Codex (no PreToolUse hook): may this shell command run now? Side-effect commands (git commit/push/tag, npm/yarn/pnpm publish)
 // are refused while an owner STOP stands, and a publish also while the plan's release gates are unmet. Pure; fail-open on non-matches.
 const SIDE_EFFECT = [[/\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+(commit|push|tag)\b/, 'git'], [/\b(?:npm|yarn|pnpm)\s+(?:-\S+\s+)*publish\b/, 'publish']];

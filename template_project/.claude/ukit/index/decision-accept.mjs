@@ -32,17 +32,20 @@ export const OWNER_PREFERENCE_KEYS = Object.freeze(['route.intent-kind.v1']);
  * of an auto-apply. Returns null when not applicable.
  * @returns {{recommended:string, options:string[], margin:number}|null}
  */
-export function detectEquivalence({ probabilities, candidates = [], margin = DEFAULT_EQUIVALENCE_MARGIN } = {}) {
+export function detectEquivalence({ probabilities, candidates = [], margin = DEFAULT_EQUIVALENCE_MARGIN, excluded = [] } = {}) {
   if (!probabilities || typeof probabilities !== 'object') return null;
+  // V5-14: options that are unavailable or inferior under the actual constraints never take part in the comparison.
+  const out = new Set(Array.isArray(excluded) ? excluded : []);
   const scored = candidates
-    .filter((c) => Number.isFinite(probabilities[c]))
+    .filter((c) => !out.has(c) && Number.isFinite(probabilities[c]))
     .map((c) => ({ c, p: probabilities[c] }))
     .sort((a, b) => b.p - a.p);
   if (scored.length < 2) return null;
   const m = Number.isFinite(margin) && margin >= 0 ? margin : DEFAULT_EQUIVALENCE_MARGIN;
   if (scored[0].p - scored[1].p > m) return null;
   const tied = scored.filter((s) => scored[0].p - s.p <= m).map((s) => s.c);
-  return { recommended: tied[0], options: tied, margin: m };
+  // `difference` = the material difference the owner is asked to settle: the score gap and each tied option's score.
+  return { recommended: tied[0], options: tied, margin: m, difference: { gap: Number((scored[0].p - scored[tied.length - 1].p).toFixed(4)), scores: Object.fromEntries(tied.map((c) => [c, probabilities[c]])) } };
 }
 
 export function resolveAcceptPolicy(config = null, planeStage = 'off') {
@@ -83,7 +86,7 @@ function receiptOf({ decisionKey, applied, reason, previousValue, appliedValue, 
  * guard returns true when the accepted value is allowed (e.g. does not contradict a deterministic floor).
  * @returns {{applied:boolean, value:string|null, reason:string|null, receipt:object}}
  */
-export function decideAcceptance({ decisionKey, deterministicValue, candidates = [], result = null, policy, guard = null, ownerPreference = undefined } = {}) {
+export function decideAcceptance({ decisionKey, deterministicValue, candidates = [], result = null, policy, guard = null, ownerPreference = undefined, excluded = [] } = {}) {
   const threshold = policy?.threshold ?? DEFAULT_ACCEPT_THRESHOLD;
   const base = { decisionKey, previousValue: deterministicValue ?? null, threshold, result };
   const fallback = (reason, confidence = null, choice = null) => ({
@@ -102,7 +105,7 @@ export function decideAcceptance({ decisionKey, deterministicValue, candidates =
   const answer = (Array.isArray(result.answers) ? result.answers : []).find((a) => a?.decisionKey === decisionKey);
   if (!answer) return fallback('no-answer');
   if (answer.validationStatus !== 'valid' || typeof answer.value !== 'string') return fallback('invalid-answer');
-  if (!candidates.includes(answer.value)) return fallback('off-candidate');
+  if (!candidates.includes(answer.value) || (Array.isArray(excluded) && excluded.includes(answer.value))) return fallback('off-candidate');
   // UNIC_DECISION_SPEC §7/§11: output marked 'uncalibrated' (e.g. a model-stated distribution) MUST NOT
   // cross a hard threshold, and its near-ties are not evidence of equivalent options. The stated
   // probability is still recorded on the receipt (shadow evidence for held-out calibration).
@@ -111,7 +114,7 @@ export function decideAcceptance({ decisionKey, deterministicValue, candidates =
     return fallback('uncalibrated', Number.isFinite(stated) ? stated : null);
   }
   if (ownerPreference ?? OWNER_PREFERENCE_KEYS.includes(decisionKey)) {
-    const eq = detectEquivalence({ probabilities: answer.probabilities, candidates, margin: policy.equivalenceMargin });
+    const eq = detectEquivalence({ probabilities: answer.probabilities, candidates, margin: policy.equivalenceMargin, excluded });
     // V5-14: a valid saved owner preference among the tied options settles the tie without asking again
     // (the high-risk guard still applies); otherwise the owner gets one simple choice.
     const saved = policy.preferences?.[decisionKey];
@@ -127,6 +130,7 @@ export function decideAcceptance({ decisionKey, deterministicValue, candidates =
       return fallback('equivalent-options', null, {
         kind: 'simple-choice',
         recommended: eq.recommended,
+        difference: eq.difference,
         options: eq.options.map((value, i) => ({ value, recommended: i === 0 })),
       });
     }
