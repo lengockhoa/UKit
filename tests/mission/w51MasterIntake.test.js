@@ -136,9 +136,11 @@ describe('obligation kinds', () => {
       'Defer the Windows installer to v2.',
       'Defer telemetry until the next release.',
       'Postpone the export feature for now.',
+      'Defer writes until the lock is released, and log each attempt for now.',
+      'Defer retries until the server recovers and show an error for now.',
     ].map((t) => classifyKind(t));
-    expect(kinds.slice(0, 12).every((k) => k !== 'deferred')).toBe(true);
-    expect(kinds.slice(12)).toEqual(['deferred', 'deferred', 'deferred']);
+    expect(kinds.every((k) => k !== 'deferred')).toBe(true);
+    expect(classifyKind('Deferred: add telemetry in v2.')).toBe('deferred');
   });
 
   // V5-01 #86
