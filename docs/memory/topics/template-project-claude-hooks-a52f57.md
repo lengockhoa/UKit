@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/hooks
-<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=f6748016013e185a533677700aa61111c8dc1013 files=40 -->
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=4a9922eeab87525daaba05d264324ae77770d59c files=40 -->
 
-Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12-09). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12-10). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/hooks/edit-hint.mjs`: edit-hint.mjs — PostToolUse Edit|Write chain step (advisory, always code 0). After a successful edit of file X, hands the MODEL the edit-graph hint once per file per task (mirror to fix, ...
@@ -30,7 +30,7 @@ Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/hooks/edit-hint.mjs` used by `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/hooks/editHint.test.js` (+2)
-- `template_project/.claude/hooks/mission-capture.mjs` used by `tests/mission/a05UnrelatedGoal.test.js`, `tests/mission/a25AdhocWorktree.test.js`, `tests/mission/dispatchCap.test.js` (+2)
+- `template_project/.claude/hooks/mission-capture.mjs` used by `tests/mission/a02a03RestoreChildren.test.js`, `tests/mission/a02a03RestoreJourney.test.js`, `tests/mission/a05UnrelatedGoal.test.js` (+2)
 - `template_project/.claude/hooks/owner-stop-gate.mjs` used by `tests/contract/v4StopReplacement.test.js`, `tests/decision/acceptStopAndGateway.test.js`, `tests/hooks/ownerStopPreToolGate.test.js` (+2)
 - `template_project/.claude/hooks/delegation-gate.mjs` used by `tests/hooks/delegationGate.test.js`
 - `template_project/.claude/hooks/block-dangerous.mjs` used by `tests/hooks/blockDangerousHeredoc.test.js`, `tests/hooks/guardRound1Bugs.test.js`
