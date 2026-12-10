@@ -284,6 +284,12 @@ const cargo = {
   parseReport(ctx, files, report) {
     const text = readText(report);
     if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no result file written (cargo died before finishing?)' };
+    // V5-16 L287: an unavailable cargo/rustup toolchain is reported as such, never as a run with zero failures.
+    const missing = /error: spawn(?:Sync)? cargo (ENOENT|EACCES)/.exec(text);
+    const rustup = /error: (?:no override and no default toolchain|rustup could not choose a version of cargo|toolchain '[^']+' is not installed)[^\n]*/.exec(text);
+    if (missing || rustup) {
+      return { ok: false, results: [], fileErrors: [], error: missing ? `cargo toolchain unavailable (${missing[1]}): install Rust via rustup and make cargo reachable on PATH` : `cargo toolchain unavailable: ${rustup[0].replace(/^error:\s*/, '')}; run rustup default stable or install the pinned toolchain` };
+    }
     const parsed = parseCargoTestOutput(text);
     if (!parsed.results.length && !parsed.summaries.length && parsed.fileErrors.length) {
       return { ok: false, results: [], fileErrors: parsed.fileErrors, error: `cargo test did not run any test: ${parsed.fileErrors[0].message}` };
