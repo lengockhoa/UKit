@@ -215422,6 +215422,341 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
    "wave": "w6e"
+  },
+  {
+   "row": "UVE",
+   "from": 103,
+   "to": 103,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #103 same-named repos in different directories"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 105,
+   "to": 105,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #105 evidence copied from another repo"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 109,
+   "to": 109,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #109 committed segments are content-addressed"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 111,
+   "to": 111,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #111 evidence rewrite over an existing record",
+    "test:tests/native/w59WinPersistence.test.js#UVE #111 pointer replace while a reader holds"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 112,
+   "to": 112,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #112 a half-written segment",
+    "test:tests/native/w59WinPersistence.test.js#UVE #112 a truncated evidence file"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 114,
+   "to": 114,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #114 a reader pin keeps its segment"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 115,
+   "to": 115,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #115 a reclaim that lost the race",
+    "test:tests/native/w59WinPersistence.test.js#UVE #115 orphaned segments"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 116,
+   "to": 116,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #116 a corrupt pointer is rebuilt"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 117,
+   "to": 117,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #117 a pointer with an unknown schema"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 120,
+   "to": 120,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPersistence.test.js#UVE #120 a lock left by a crashed process",
+    "test:tests/native/w59WinPersistence.test.js#UVE #120 concurrent writer processes"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 681,
+   "to": 681,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #681 a slot held by another real process"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 685,
+   "to": 685,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #685 a run queued behind another process",
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #685 a worker lease held by another process"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 689,
+   "to": 689,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #689 available memory is read live"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 694,
+   "to": 694,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #694 waiting and timing out never kills"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 705,
+   "to": 705,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #705 an exclusive resource held by another process"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 706,
+   "to": 706,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #706 cancelling queued work"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 707,
+   "to": 707,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #707 a hard-killed slot holder",
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #707 a hard-killed worker lease holder"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 708,
+   "to": 708,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w59WinCoordinator.test.js#UVE #708 a contended run writes structured metrics"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 416,
+   "to": 416,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/w59WinAdapters.test.js#UVE #416 pytest uses the project venv interpreter",
+    "test:tests/scripts/w59WinAdapters.test.js#UVE #416 vitest adapter runs a file under a path with spaces and Unicode"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 412,
+   "to": 412,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/w59WinAdapters.test.js#UVE #412 a failing test keeps the native nonzero exit code"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 402,
+   "to": 402,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/w59WinAdapters.test.js#UVE #402 a local install is preferred",
+    "test:tests/scripts/w59WinAdapters.test.js#UVE #402 without a local install the runner falls back to npx"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "UVE",
+   "from": 403,
+   "to": 403,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/w59WinAdapters.test.js#UVE #403 cargo output with Windows backslash target paths",
+    "test:tests/scripts/w59WinAdapters.test.js#UVE #403 cargo targets under spaced Unicode crate paths"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w6f"
+  },
+  {
+   "row": "V5-16",
+   "from": 72,
+   "to": 72,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPlatform.test.js#V5-16 #072 a crate owned by the root workspace",
+    "test:tests/native/w59WinPlatform.test.js#V5-16 #072 cargo manifest paths"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w6f"
+  },
+  {
+   "row": "V5-16",
+   "from": 133,
+   "to": 133,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPlatform.test.js#V5-16 #133 the shipped prebuild for this host"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w6f"
+  },
+  {
+   "row": "V5-16",
+   "from": 194,
+   "to": 194,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPlatform.test.js#V5-16 #194 an artifact for another platform",
+    "test:tests/native/w59WinPlatform.test.js#V5-16 #194 operator recovery"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w6f"
+  },
+  {
+   "row": "V5-16",
+   "from": 226,
+   "to": 226,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPlatform.test.js#V5-16 #226 every supported platform key ships a binary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w6f"
+  },
+  {
+   "row": "V5-16",
+   "from": 367,
+   "to": 367,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w59WinPlatform.test.js#V5-16 #367 a host outside the matrix"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w6f"
   }
  ]
 }
