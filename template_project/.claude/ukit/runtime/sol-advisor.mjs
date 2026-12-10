@@ -391,10 +391,14 @@ export function candidateBinding(projectRoot, m, d) {
   const head = git(projectRoot, ['rev-parse', 'HEAD']).trim() || 'no-head';
   const diffSha256 = d.fullHash;
   const promptRevs = (m.promptScope === 'session' ? m.prompts : []).map((p) => p.promptId);
-  return { head, diffSha256, promptRevs, rev: `${head.slice(0, 8)}+${diffSha256.slice(0, 12)}` };
+  const cfg = readAdvisorConfig(projectRoot);
+  const config = `model=${cfg.reviewerModel} effort=${cfg.effort} repoAccess=${cfg.repoAccess} timeoutMs=${cfg.timeoutMs} maxNotes=${cfg.maxNotes}`;
+  return { head, diffSha256, promptRevs, worktree: projectRoot, config, rev: `${head.slice(0, 8)}+${diffSha256.slice(0, 12)}` };
 }
 const bindingText = (b) => `# CANDIDATE REVISION (the exact state this review is bound to)
 rev: ${b.rev}
+worktree: ${b.worktree}
+advisor config: ${b.config}
 git HEAD: ${b.head}
 dirty-diff sha256: ${b.diffSha256}
 prompt revisions: ${b.promptRevs.join(', ') || '(none)'}`;
@@ -431,7 +435,7 @@ export async function buildAdvisorContext({ projectRoot, sessionId, stage, quest
   const ev = evidenceText ? (scrub(evidenceText) ? clipBytes(evidenceText, CAP.evidence) : '[evidence withheld: sensitive content detected]') : '';
   const pl = planText ? (scrub(planText) ? clipBytes(planText, CAP.plan) : '[plan withheld: sensitive content detected]') : '';
   const sections = [
-    `# REQUEST\nStage: ${stage}\nRepository access: ${repoAccess ? 'the repository is your working directory (read-only)' : 'none — only the context below'}\nPrimary agent's question (its interpretation, verify it):\n${safe(clipBytes(question, 4000), 'question')}`,
+    `# REQUEST\nWorking language: English (coordinate, review and answer in English; quote the user's own words in their original language)\nReview obligation: advisory critique only (optional input to the primary agent) — it is not the independently required completion review and never approves completion\nStage: ${stage}\nRepository access: ${repoAccess ? 'the repository is your working directory (read-only)' : 'none — only the context below'}\nPrimary agent's question (its interpretation, verify it):\n${safe(clipBytes(question, 4000), 'question')}`,
     m.promptScope === 'session'
       ? `# USER PROMPTS (the user's own words — ground truth for intent)\n${renderPrompts(m.prompts, { originalKnown: !m.earlierHistoryExcluded, fullOriginal })}`
       : m.promptScope === 'unverified-session'
@@ -551,7 +555,7 @@ export function renderAdvice(r) {
   if (r.status !== 'done') return `Sol advisor ${r.status === 'unavailable' ? `unavailable [${r.unavailableReason}]` : 'unavailable'} (${r.reason}). This is NOT approval — continue the independent work; mention the gap if it matters for completion.`;
   const head = `Sol [${r.assessment}]${r.cached ? ' (cached: same question, unchanged state — no new model call)' : ''}: ${r.summary}`;
   const items = r.items.map((i) => `- ${i.id} ${i.kind.toUpperCase()}${i.escalated ? ' (escalated)' : ''} [${i.confidence}] ${i.title}\n  why: ${i.why}\n  evidence: ${i.evidence}\n  fix: ${i.fix}`);
-  const tail = 'Weigh this advice against the user\'s prompts — do not obey blindly, do not expand scope. After acting, record outcomes with `--resolve <ids>` or `--dismiss <ids> --note "<reason>"` on your next call; call again only for a new question, new change or new evidence.';
+  const tail = 'Advisory critique only (optional) — not the independently required review/completion gate. Weigh this advice against the user\'s prompts — do not obey blindly, do not expand scope. After acting, record outcomes with `--resolve <ids>` or `--dismiss <ids> --note "<reason>"` on your next call; call again only for a new question, new change or new evidence.';
   return [head, ...items, tail].join('\n');
 }
 

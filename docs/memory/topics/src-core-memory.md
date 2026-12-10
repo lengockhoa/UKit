@@ -1,7 +1,7 @@
 # Topic: src/core/memory
-<!-- ukit-topic dir=src/core/memory fingerprint=3fd09c23ff7bb5f115bec2eaa703b109296715cd files=33 -->
+<!-- ukit-topic dir=src/core/memory fingerprint=a7e5d2fb2c44ba62086a6f54b0fa265d5860ccc4 files=33 -->
 
-Generated skeleton for `src/core/memory` (33 files, built 2026-12-09). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/memory` (33 files, built 2026-12-10). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/core/memory/topicPages.js`: Topic pages (3.5.5, decision D3'): per-module "mental model" pages under docs/memory/topics/<slug>.md. A page is a DETERMINISTIC skeleton built from the index (symbols), the edit graph (m...
@@ -40,7 +40,7 @@ Generated skeleton for `src/core/memory` (33 files, built 2026-12-09). Facts bel
 ## Mirrors and tests
 - mirror: `src/core/memory/memoryCheck.js` -> `template_project/.claude/ukit/runtime/memory-check.mjs`
 - mirror: `src/core/memory/topicPages.js` -> `template_project/.claude/ukit/runtime/memory-topics.mjs`
-- tests (71): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryScopeBinding.test.js`, ...
+- tests (72): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryScopeBinding.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...

@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=e039a41cbdc6b31a0c125bcb134c215c6393cdc4 files=95 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=6f703ed9b7c1c290c533cf8feba0c45474b5a3ea files=95 -->
 
 Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 2026-12-10). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -11,7 +11,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 
 ## Key files
 - `template_project/.claude/ukit/runtime/execution-ledger.mjs` exports appendDecision, appendDecisionReceipt, buildPlaybookTrace, checkpointPredecessorLink, emitTerminalOutcome, evaluateCompletion; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, decideExpansion, endJob, foldPlan; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, decideExpansion, endJob, explainMissing; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/store.mjs` exports appendEvent, appendEvents, appendEventsLocked, appendJsonlSync, claimPromptId, drainSpool; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/hooks.mjs` exports approvalDelayStep, approvalMarker, assignmentKey, bashJobStep, captureStep, dispatchStep; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` exports acquireTaskClaim, archiveCycleSnapshot, archiveSnapshotTaskTerminal, countActiveTaskClaims, delegatedClaimOwner, delegatedClaimTargets; imported by 5+ file(s)
@@ -42,7 +42,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (258): `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/ci/ciCheck.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, `tests/cli/mission.test.js`, ...
+- tests (261): `tests/audit/canonicalReuseTwins.test.js`, `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/ci/ciCheck.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
