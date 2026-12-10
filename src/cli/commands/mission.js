@@ -43,7 +43,7 @@ export function printMissionHelp(log = console.log) {
   log('  metrics [--all] [--json] | metrics --compare <a> <b> [--json]  continuation efficiency from the journal: turns to completion, idle gaps after terminal events, duplicate dispatches/verifications');
   log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
-  log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
+  log('  verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b] [--job id] [--worktree path]  record evidence that verifies acceptance criteria (the only road to verified; Codex has no hooks)');
   log('  schedule-report [--json] [--evidence]  scheduling/resource evidence: peak concurrency, heavy admissions/denials, file-conflict denials, waits (from the journal)');
   log('  dispatch start <id> "<brief>" [--background] [--task T-n] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
@@ -483,15 +483,18 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
 
     if (sub === 'verify') {
       const KINDS = ['receipt', 'test', 'commit', 'review'];
-      let files = null; const pos = [];
+      let files = null; const pos = []; const origin = {};
       for (let i = 1; i < argv.length; i += 1) {
         const a = argv[i];
-        if (a === '--files') { files = String(argv[i + 1] || ''); i += 1; } else if (a.startsWith('--files=')) files = a.slice(8); else pos.push(a);
+        const opt = ['--job', '--worktree'].find((o) => a === o || a.startsWith(`${o}=`));
+        if (a === '--files') { files = String(argv[i + 1] || ''); i += 1; } else if (a.startsWith('--files=')) files = a.slice(8);
+        else if (opt) { const v = a === opt ? String(argv[(i += 1)] || '') : a.slice(opt.length + 1); if (v) origin[opt === '--job' ? 'jobId' : 'worktree'] = v; }
+        else pos.push(a);
       }
       files = files ? files.split(',').map((f) => f.trim()).filter(Boolean) : null;
       const [target, kind, ...refParts] = pos;
       const ref = safe(refParts.join(' ').trim());
-      if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b]'); return; }
+      if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b] [--job <id>] [--worktree <path>]'); return; }
       if (!KINDS.includes(kind)) { fail(`unknown evidence kind ${kind} (expected ${KINDS.join('|')}).`); return; }
       if (!missionId) { fail('verify needs an active mission (nothing captured yet).'); return; }
       const ctl = await load(projectRoot, 'controller.mjs');
@@ -508,7 +511,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         else { unknown = true; return false; }
         if (!ids.length) return false;
         for (const id of ids) {
-          if (g.recordEvidence(id, { kind, ref, files: files || undefined, missionId })) ok.push(id);
+          if (g.recordEvidence(id, { kind, ref, files: files || undefined, missionId, ...origin })) ok.push(id);
           else refused.push(`${id} (${g.lastRejection || 'rejected'})`);
         }
         return true;
