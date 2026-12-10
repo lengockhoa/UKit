@@ -5,6 +5,10 @@
 // 2. `ukit install` + `ukit doctor` in a fresh git project
 // 3. `ukit update` (the real updater: `npm install -g @ngockhoale/ukit` from the registry, then project reinstall)
 // 4. global package == registry latest, project install.json == latest, `ukit doctor` clean, second update is a no-op
+// 5. a user setting written before the update (router.defaultModel) is still read by the upgraded CLI (`ukit status`)
+//
+// --layout=simple (default) uses plain ASCII dirs; --layout=spaced puts HOME, the npm prefix and the project under a
+// path with spaces and Vietnamese diacritics (the path shape Windows update reports involved).
 //
 // Isolated HOME/USERPROFILE, npm prefix and cache: nothing touches the real ~/.ukit, ~/.claude or global npm.
 // Network: npm registry reads only, done by the npm CLI child processes (this script opens no socket).
@@ -56,11 +60,16 @@ function projectVersion(proj) {
   return null;
 }
 
-export function runRegistryConsumer({ from = null, log = console.log, keep = false } = {}) {
+const LAYOUTS = { simple: ['home', 'prefix', 'project'], spaced: ['Người dùng UKit/home dir', 'Người dùng UKit/npm prefix', 'Dự án thử/my project'] };
+const USER_MODEL = 'owner-custom-model-regcons';
+
+export function runRegistryConsumer({ from = null, log = console.log, keep = false, layout = 'simple' } = {}) {
+  if (!LAYOUTS[layout]) throw new Error(`unknown layout ${layout} (simple|spaced)`);
   const checks = [];
   const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` -- ${detail}` : ''}`); };
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-regcons-'));
-  const home = path.join(root, 'home'); const prefix = path.join(root, 'prefix'); const cache = path.join(root, 'cache'); const proj = path.join(root, 'project');
+  const [homeRel, prefixRel, projRel] = LAYOUTS[layout];
+  const home = path.join(root, homeRel); const prefix = path.join(root, prefixRel); const cache = path.join(root, 'cache'); const proj = path.join(root, projRel);
   for (const d of [home, prefix, cache, proj]) fs.mkdirSync(d, { recursive: true });
   const realHome = os.homedir();
   const snapshotReal = () => ['.ukit', '.claude'].map((d) => { try { return fs.statSync(path.join(realHome, d)).mtimeMs; } catch { return null; } });
@@ -71,7 +80,8 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
   const sub = { cwd: proj, env: { ...env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` } };
   const ukit = path.join(globalRootOf(prefix), PKG, 'bin', 'ukit');
   const installedVersion = () => readJson(path.join(globalRootOf(prefix), PKG, 'package.json'))?.version;
-  const result = { ok: false, checks, platform: `${process.platform}-${process.arch}`, node: process.version, from: null, latest: null };
+  const result = { ok: false, checks, platform: `${process.platform}-${process.arch}`, os: `${os.type()} ${os.release()}`, node: process.version, layout, projectDir: proj, from: null, latest: null };
+  const statusModel = () => { const r = node([ukit, 'status'], sub); return (/^\s*Model:\s+(\S+)/m.exec(r.out) || [])[1] ?? `status exit ${r.status}: ${r.out.slice(-200)}`; };
   try {
     const view = npm(['view', PKG, 'dist-tags.latest', 'versions', '--json'], { env });
     const meta = JSON.parse(view.stdout.slice(view.stdout.indexOf('{')));
@@ -93,6 +103,13 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
     const d1 = node([ukit, 'doctor'], sub);
     check('ukit doctor clean before update', d1.status === 0, d1.status === 0 ? '' : d1.out.split('\n').filter((l) => /✗|FAIL|Some checks/.test(l)).join(' | ').slice(0, 400));
 
+    const cfgPath = path.join(proj, '.ukit', 'storage', 'config.json');
+    const cfg = readJson(cfgPath);
+    check('runtime config.json exists after install', Boolean(cfg?.router), cfgPath);
+    if (cfg?.router) { cfg.router.defaultModel = USER_MODEL; fs.writeFileSync(cfgPath, `${JSON.stringify(cfg, null, 2)}\n`); }
+    const before = statusModel();
+    check(`old CLI ${start} reads the user setting`, before === USER_MODEL, before);
+
     const marker = 'OWNER-CUSTOM-SECTION-REGCONS';
     fs.appendFileSync(path.join(proj, 'CLAUDE.md'), `\n## Owner Notes\n${marker}\n`);
 
@@ -102,6 +119,8 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
     check('global package is registry latest after update', installedVersion() === latest, String(installedVersion()));
     check('project install.json is registry latest after update', projectVersion(proj) === latest, String(projectVersion(proj)));
     check('owner section in CLAUDE.md kept in place', fs.readFileSync(path.join(proj, 'CLAUDE.md'), 'utf8').includes(marker));
+    const after = statusModel();
+    check('upgraded CLI starts and reads the original user setting', after === USER_MODEL, after);
     const d2 = node([ukit, 'doctor'], sub);
     check('ukit doctor clean after update', d2.status === 0, d2.status === 0 ? '' : d2.out.split('\n').filter((l) => /✗|FAIL|Some checks/.test(l)).join(' | ').slice(0, 400));
 
@@ -125,7 +144,8 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const fromArg = process.argv.find((a) => a.startsWith('--from='))?.slice(7) || null;
   const outArg = process.argv.find((a) => a.startsWith('--out='))?.slice(6) || null;
-  const r = runRegistryConsumer({ from: fromArg, keep: process.argv.includes('--keep') });
+  const layoutArg = process.argv.find((a) => a.startsWith('--layout='))?.slice(9) || 'simple';
+  const r = runRegistryConsumer({ from: fromArg, keep: process.argv.includes('--keep'), layout: layoutArg });
   if (outArg) { fs.mkdirSync(path.dirname(path.resolve(outArg)), { recursive: true }); fs.writeFileSync(outArg, `${JSON.stringify({ kind: 'ukit-registry-consumer', ranAt: new Date().toISOString(), ...r }, null, 2)}\n`); }
   console.log(r.ok ? 'REGISTRY CONSUMER: PASS' : 'REGISTRY CONSUMER: FAIL');
   process.exit(r.ok ? 0 : 1);

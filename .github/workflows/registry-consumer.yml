@@ -1,5 +1,5 @@
 # Real-user path through the PUBLIC npm registry on Windows (and Linux as a control):
-# npm install -g @ngockhoale/ukit@<previous> -> ukit install --tools=all -> doctor -> ukit update (registry) -> doctor.
+# npm install -g @ngockhoale/ukit@<previous> -> ukit install --tools=all -> doctor -> user setting -> ukit update (registry) -> setting still read -> doctor.
 # MANUAL ONLY: workflow_dispatch is the sole trigger. Standard GitHub-hosted runners, no secrets, read-only token.
 # Dispatch:  gh workflow run registry-consumer.yml --ref main [-f from=<version>]
 name: registry-consumer
@@ -21,13 +21,15 @@ concurrency:
 
 jobs:
   consumer:
-    name: registry consumer ${{ matrix.os }}
+    name: registry consumer ${{ matrix.os }} (${{ matrix.layout }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, windows-11-arm, ubuntu-latest]
+        # spaced = HOME, npm prefix and project under paths with spaces and Vietnamese diacritics.
+        layout: [simple, spaced]
     steps:
       - uses: actions/checkout@v4
 
@@ -40,11 +42,11 @@ jobs:
         shell: bash
         env:
           FROM: ${{ inputs.from }}
-        run: node scripts/e2e/registry-consumer.mjs ${FROM:+--from=$FROM} --out=registry-consumer-${{ matrix.os }}.json
+        run: node scripts/e2e/registry-consumer.mjs ${FROM:+--from=$FROM} --layout=${{ matrix.layout }} --out=registry-consumer-${{ matrix.os }}-${{ matrix.layout }}.json
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: registry-consumer-${{ matrix.os }}
-          path: registry-consumer-${{ matrix.os }}.json
+          name: registry-consumer-${{ matrix.os }}-${{ matrix.layout }}
+          path: registry-consumer-${{ matrix.os }}-${{ matrix.layout }}.json
           if-no-files-found: ignore
