@@ -336,6 +336,15 @@ async function applyRouteEscalation(projectRoot, payload, config, l) {
     return { ...l, lane, tier, ...(tier !== l.tier ? { escalatedFrom: l.tier } : {}), reason: `lane ${l.lane}->${lane} ${why}${l.reason ? `; ${l.reason}` : ''}` };
   } catch { return l; }
 }
+// V5-05 (144/363): deterministic text cues. An assignment whose own text says the target is ambiguous
+// (or asks for an architecture/design decision) needs Tier 3 judgment; a defect that spans modules is
+// concrete complexity evidence, so it raises effort (never tier) to High. Narrow phrases only.
+const AMBIGUITY_CUE_RE = /\b(?:ambiguous|ambiguity|underspecified|unclear\s+(?:which|what|whether|how|requirements?|scope)|not\s+(?:sure|clear)\s+(?:which|what|whether|how)|several\s+(?:possible\s+)?interpretations|architecture\s+(?:decision|trade-?off|choice))\b/i;
+const CROSS_MODULE_CUE_RE = /\b(?:cross-?module|across\s+(?:\d+|two|three|several|multiple|many)?\s*modules|spans?\s+(?:\d+|two|three|several|multiple)\s+modules|between\s+(?:the\s+)?\w[\w./-]*\s+and\s+(?:the\s+)?\w[\w./-]*\s+modules)\b/i;
+export function assignmentDepthCues(text) {
+  const t = String(text || '');
+  return { ambiguity: AMBIGUITY_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
+}
 async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
   try {
     if (!text) return null;
@@ -363,9 +372,12 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
       return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
     }
     if (mode === 'informational') return { lane: mode, tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
-    const { tier, effort } = resolveModelTier({ executionMode: mode, riskFloor });
-    if (!tier) return null;
-    return { lane: mode, tier, effort, requestedTier };
+    const cues = assignmentDepthCues(text);
+    const { tier: baseTier, effort } = resolveModelTier({ executionMode: mode, riskFloor, complexityEvidence: cues.crossModule });
+    if (!baseTier) return null;
+    const tier = cues.ambiguity ? 'smart' : baseTier;
+    const why = [cues.ambiguity ? 'ambiguity' : '', cues.crossModule ? 'cross-module' : ''].filter(Boolean).join(',');
+    return { lane: mode, tier, effort, ...(why ? { reason: `depth: ${why}` } : {}), requestedTier };
   } catch { return null; }
 }
 
