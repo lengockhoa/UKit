@@ -207,12 +207,12 @@ describe('original, identity and bounded records', () => {
     const back = readPromptText(c.projectRoot, c.missionId, big.prompt);
     expect(back.complete).toBe(true);
     expect(Buffer.from(back.text, 'utf8').equals(Buffer.from(long, 'utf8'))).toBe(true);
-    // file master: interior bytes survive (only surrounding blank space is trimmed)
+    // file master: every byte survives, including the surrounding blank lines
     fs.writeFileSync(path.join(c.projectRoot, 'm.md'), `\n${body}\n`);
     const lines = [];
     await runMission({ projectRoot: c.projectRoot, argv: ['capture', '--master', 'm.md'], log: (l) => lines.push(l), sessionKey: c.sessionKey });
     const rec = listPrompts(c.projectRoot, c.missionId).at(-1);
-    expect(readPromptText(c.projectRoot, c.missionId, rec).text).toBe(body.trimEnd());
+    expect(readPromptText(c.projectRoot, c.missionId, rec).text).toBe(`\n${body}\n`);
   });
 
   // V5-01 #65

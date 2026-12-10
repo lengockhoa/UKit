@@ -115,8 +115,10 @@ export function readMasterFile(projectRoot, ref) {
     const st = fs.statSync(real);
     if (!st.isFile()) return { ok: false, reason: 'not-a-file' };
     if (st.size > MASTER_FILE_MAX) return { ok: false, reason: 'too-large' };
-    const text = fs.readFileSync(real, 'utf8').trim();
-    return text ? { ok: true, text, rel } : { ok: false, reason: 'empty' };
+    // V5-01 (63): file-backed input keeps its exact bytes (leading/trailing whitespace, CRLF, BOM) so the journal sha
+    // matches the file; only the emptiness check looks at trimmed text.
+    const text = fs.readFileSync(real, 'utf8');
+    return text.trim() ? { ok: true, text, rel } : { ok: false, reason: 'empty' };
   } catch (e) { return { ok: false, reason: e.code || 'unreadable' }; }
 }
 
