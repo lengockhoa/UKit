@@ -38,6 +38,10 @@ function verify(tag) {
   return { ok: true };
 }
 
-const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, log: (m) => console.log(`[staged-release] ${m}`) });
+// Local artifact integrity (npm pack --dry-run --json) lets a pre-existing version with different bytes be reported as a conflict.
+function localIntegrity() {
+  try { const o = npm(['pack', '--dry-run', '--json']); return JSON.parse(o.stdout)[0]?.integrity ?? null; } catch { return null; }
+}
+const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, integrity: localIntegrity(), log: (m) => console.log(`[staged-release] ${m}`) });
 if (!r.ok) { console.error(`[staged-release] STOPPED at ${r.stage}: ${r.reason} (ledger ${ledgerPath}; fix and re-run to resume)`); process.exit(1); }
 console.log(`[staged-release] ${name}@${version} published to next, verified, promoted to latest, verified.`);

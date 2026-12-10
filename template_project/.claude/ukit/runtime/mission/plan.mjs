@@ -141,7 +141,11 @@ export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '',
   if (!jobId || !JOB_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
   const jid = clean(jobId, 80);
   const evs = readKeyedEvents(projectRoot, missionId, jid, { field: 'jobId', kinds: /^job\.(start|end)$/, open: 'job.start' });
-  if (evs.some((e) => e.kind === 'job.end') && !readPlan(projectRoot, missionId)?.jobs.some((x) => x.jobId === jid && x.derived)) return { ok: true, duplicate: true }; // a replayed result never ends a job twice
+  if (evs.some((e) => e.kind === 'job.end') && !readPlan(projectRoot, missionId)?.jobs.some((x) => x.jobId === jid && x.derived)) {
+    // A replayed result never ends a job twice; a replay that DISAGREES with the recorded outcome is reported, not applied.
+    const recorded = evs.find((e) => e.kind === 'job.end')?.data?.outcome;
+    return recorded && recorded !== outcome ? { ok: true, duplicate: true, conflict: { recorded, received: outcome } } : { ok: true, duplicate: true };
+  }
   return emit(projectRoot, missionId, 'job.end', { jobId: clean(jobId, 80), outcome, ref: clean(ref, 200) });
 }
 export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '', consumerRef = '', sessionKey = null, controllerGeneration = null } = {}) {
