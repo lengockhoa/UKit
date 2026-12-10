@@ -250,7 +250,9 @@ describe('capability, configuration and concurrency variation', () => {
   it('two concurrent CLI calls in one session make one model call; the other is refused busy with exit 3', async () => {
     process.env.FAKE_MODE = 'slow';
     const first = cliAsync(['advise', '--question', 'first', '--json']);
-    await new Promise((r) => setTimeout(r, 400));
+    // the fake logs the call before its slow finish: wait for that event instead of a fixed delay
+    for (let i = 0; i < 400 && w.calls().length < 1; i += 1) await new Promise((r) => setTimeout(r, 10));
+    expect(w.calls()).toHaveLength(1);
     const second = await cliAsync(['advise', '--question', 'second', '--json']);
     const a = await first;
     expect(a.json.status).toBe('done');

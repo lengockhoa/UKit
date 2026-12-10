@@ -138,15 +138,18 @@ describe('a background job is running work, not idle time', () => {
     await l.start('d1', { description: 'Edit src/a.js' });
     expect((await jobStart({ ...l.ctx, engine: 'codex', taskId: 'bg1', command: 'yarn test' })).ok).toBe(true);
     await l.end('d1');
-    await new Promise((r) => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 60));
     await jobEnd({ ...l.ctx, taskId: 'bg1', status: 'completed' });
     await l.start('d2', { description: 'Edit src/b.js' });
     const evs = fs.readFileSync(path.join(missionDir(l.root, l.mid), 'events.jsonl'), 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x));
     const jobEndTs = evs.find((e) => e.kind === 'goal.job.end').ts;
     const d2Ts = evs.filter((e) => e.kind === 'dispatch').pop().ts;
+    const d1EndTs = evs.find((e) => e.kind === 'dispatch.end').ts;
     const lat = l.eff().latency;
     expect(lat.gaps).toEqual([d2Ts - jobEndTs]);
-    expect(lat.gaps[0]).toBeLessThan(300);
+    // the span the job covered (d1 end -> job end) is not counted as idle
+    expect(lat.gaps[0]).toBeLessThan(d2Ts - d1EndTs);
+    expect(jobEndTs - d1EndTs).toBeGreaterThanOrEqual(50);
   });
   // V5-04 #194
   it('platform differences: an omp-style job id and a Claude task id are both counted while open', () => {
