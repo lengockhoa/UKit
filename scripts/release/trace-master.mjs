@@ -28,7 +28,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Ref syntax: `commit:<sha>` | `test:<path>#<test name substring>` | `file:<path>` | `doc:<path>`.
 // Row files hold a `refs` table (key -> ref string); a requirement's `evidence` lists keys of that table.
 
-export const STATUSES = ['done', 'partial', 'open'];
+// `na` = not applicable by scope/platform (the checklist's N/A); it always carries the reason in `gap`.
+export const STATUSES = ['done', 'partial', 'open', 'na'];
 export const TEXT_SHA_LEN = 16;
 export const DEFAULT_OUT = 'docs/release/v5-trace';
 export const SUMMARY_FILE = 'docs/release/v5-trace-summary.md';
@@ -40,6 +41,8 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 export const textSha = (text) => sha(text.replace(/\s+/g, ' ').trim()).slice(0, TEXT_SHA_LEN);
 const REQ_LINE = /^\s*(?:<pasted_content[^>]*>\s*)?(\d{3})\.\s+(\S.*)$/;
 const WRAPPER = /^\s*<\/?pasted_content[^>]*>\s*$/;
+// Goal 22 checklist items: "- [ ] G22-001 · text" and "- [ ] G22-H001 · text" (ids 001-250, H001-H048).
+const CHECK_LINE = /^\s*- \[[ xX]\] G22-(H?\d{3}) · (\S.*)$/;
 
 function titleOf(text) {
   for (const raw of text.split('\n')) {
@@ -53,6 +56,12 @@ function titleOf(text) {
 export function parseMaster(text) {
   const reqs = []; const warnings = []; const seen = new Set();
   const lines = text.split(/\r?\n/);
+  const checks = [];
+  for (const line of lines) { const c = CHECK_LINE.exec(line); if (c) checks.push({ id: c[1], text: c[2] }); }
+  if (checks.length >= 50) {
+    const ids = new Set(checks.map((c) => c.id));
+    return { kind: 'checklist', reqs: checks.filter((c, i) => checks.findIndex((x) => x.id === c.id) === i), warnings: ids.size < checks.length ? ['duplicate checklist id ignored'] : [] };
+  }
   for (const line of lines) {
     const m = REQ_LINE.exec(line);
     if (!m) continue;
@@ -69,10 +78,12 @@ function rowOfText(text) {
   const v = /V5-(\d{2})\b/.exec(head);
   if (v) return `V5-${v[1]}`;
   if (/Capability\s*#?\s*21/i.test(head)) return 'UVE';
+  if (/Mục tiêu 22|Goal 22/.test(head)) return 'G22';
   return null;
 }
 
-const ordinal = (id) => parseInt(id.replace(/^L/, ''), 10);
+// H-ids (Goal 22 hook appendix) sort after the 250 workbook ids: H001 -> 1001.
+const ordinal = (id) => (id.startsWith('H') ? 1000 : 0) + parseInt(id.replace(/^[LH]/, ''), 10);
 
 /** Apply range seeds in order (later seed wins on overlap). Returns the requirement records for a row. */
 export function applySeeds(row, parsed, seeds, resolveRef, sourceRefs = null) {
@@ -136,7 +147,7 @@ export function makeResolver(root) {
 }
 
 export function totalsOf(requirements) {
-  const t = { total: requirements.length, done: 0, partial: 0, open: 0 };
+  const t = { total: requirements.length, done: 0, partial: 0, open: 0, na: 0 };
   for (const r of requirements) t[r.status] += 1;
   return t;
 }
@@ -148,7 +159,7 @@ export function serializeRow(row) {
 }
 
 export function readRows(out) {
-  return readdirSync(out).filter((f) => /^(V5-\d\d|UVE[\w-]*)\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(path.join(out, f), 'utf8')));
+  return readdirSync(out).filter((f) => /^(V5-\d\d|UVE[\w-]*|G22)\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(path.join(out, f), 'utf8')));
 }
 
 function readTranscriptArgs(file, lineNo) {
@@ -163,8 +174,8 @@ function readTranscriptArgs(file, lineNo) {
 /** Collect master texts keyed by row: [{row, ref, text}] */
 export function parseExtracts(spec) {
   return String(spec ?? '').split(',').filter(Boolean).map((x) => {
-    const m = /^(V5-\d\d)@(\d+)-(\d+)$/.exec(x.trim());
-    if (!m || +m[2] > +m[3]) throw new Error(`bad --extract entry "${x}" (want V5-NN@from-to)`);
+    const m = /^(V5-\d\d|G22)@(\d+)-(\d+)$/.exec(x.trim());
+    if (!m || +m[2] > +m[3]) throw new Error(`bad --extract entry "${x}" (want V5-NN@from-to or G22@from-to)`);
     return { row: m[1], from: +m[2], to: +m[3] };
   });
 }
@@ -217,7 +228,8 @@ export function buildRows({ byRow, seeds, root, onlyFound = false }) {
     }
     merged.reqs.sort((a, b) => a.id.localeCompare(b.id));
     const { requirements, refs } = applySeeds(row, merged, seeds, resolve, sources.map((x) => x.ref));
-    rows.push({ row, title: titleOf(list[0].text), idScheme: merged.kind === 'numbered' ? 'numbered (NNN)' : 'line-numbered (LNNN, non-blank line ordinal)', sources, warnings: [...new Set(merged.warnings)], missingInput: null, refs, requirements });
+    const idScheme = { numbered: 'numbered (NNN)', checklist: 'checklist (G22-NNN, G22-HNNN)' }[merged.kind] ?? 'line-numbered (LNNN, non-blank line ordinal)';
+    rows.push({ row, title: titleOf(list[0].text), idScheme, sources, warnings: [...new Set(merged.warnings)], missingInput: null, refs, requirements });
   }
   for (const [row, why] of onlyFound ? [] : Object.entries(MISSING_ROWS)) {
     if (!rows.some((r) => r.row === row)) rows.push({ row, title: ROW_MISSING_TITLE[row], idScheme: 'n/a', sources: [], warnings: [], missingInput: why, refs: {}, requirements: [] });
@@ -274,15 +286,15 @@ export function renderSummary(rows) {
     'Every requirement has `{row, id, text-sha, status, evidence[], gap}` in its row file. `done` is only possible with a commit that exists in git',
     'or a named test that exists in its file; `node scripts/release/trace-master.mjs verify` re-resolves every ref. Raw master text is not stored in the repo',
     '(text-sha prefix + the master\'s own short title only). Theme-level judgements seeded from `docs/release/v5-acceptance-matrix.md` and the gap ledger stay `partial`/`open` until a requirement cites its own evidence.', '',
-    '| Row | Master | Id scheme | Requirements | done | partial | open |', '|---|---|---|---:|---:|---:|---:|'];
-  const sum = { total: 0, done: 0, partial: 0, open: 0 };
+    '| Row | Master | Id scheme | Requirements | done | partial | open | n/a |', '|---|---|---|---:|---:|---:|---:|---:|'];
+  const sum = { total: 0, done: 0, partial: 0, open: 0, na: 0 };
   for (const r of rows) {
     const t = totalsOf(r.requirements);
     for (const k of Object.keys(sum)) sum[k] += t[k];
     const src = r.missingInput ? '**MISSING INPUT**' : r.sources.map((s) => s.ref).join(', ');
-    L.push(`| ${r.row} | ${src} | ${r.idScheme} | ${t.total} | ${t.done} | ${t.partial} | ${t.open} |`);
+    L.push(`| ${r.row} | ${src} | ${r.idScheme} | ${t.total} | ${t.done} | ${t.partial} | ${t.open} | ${t.na} |`);
   }
-  L.push(`| **Total** | | | ${sum.total} | ${sum.done} | ${sum.partial} | ${sum.open} |`, '');
+  L.push(`| **Total** | | | ${sum.total} | ${sum.done} | ${sum.partial} | ${sum.open} | ${sum.na} |`, '');
   const missing = rows.filter((r) => r.missingInput);
   if (missing.length) {
     L.push('## Missing input', '');
@@ -300,35 +312,37 @@ export function renderSummary(rows) {
 // Owner report: the combined master copied verbatim, with a status line under every numbered requirement. Status comes
 // only from the ledger, matched by row + id AND text-sha, so reworded text is reported "KHÔNG ĐỐI CHIẾU ĐƯỢC" and never
 // borrows a status.
-const REPORT_LABEL = { done: 'ĐÃ XONG', partial: 'MỘT PHẦN', open: 'CHƯA LÀM', unmatched: 'KHÔNG ĐỐI CHIẾU ĐƯỢC' };
+const REPORT_LABEL = { done: 'ĐÃ XONG', partial: 'MỘT PHẦN', open: 'CHƯA LÀM', na: 'KHÔNG ÁP DỤNG', unmatched: 'KHÔNG ĐỐI CHIẾU ĐƯỢC' };
 export function renderReport(master, rowList, { commit = 'UNKNOWN', extra = '', now = new Date().toISOString() } = {}) {
   const rows = new Map(rowList.map((r) => [r.row, r]));
   let row = null;
   const tally = new Map();
-  const bump = (r, st) => { const t = tally.get(r) ?? { done: 0, partial: 0, open: 0, unmatched: 0 }; t[st] += 1; tally.set(r, t); };
+  const bump = (r, st) => { const t = tally.get(r) ?? { done: 0, partial: 0, open: 0, na: 0, unmatched: 0 }; t[st] += 1; tally.set(r, t); };
   const body = [];
   for (const line of master.split(/\r?\n/)) {
     const b = /BEGIN (V5-\d\d)/.exec(line); if (b) row = b[1];
     if (/END V5-20/.test(line)) row = null;
     if (/Capability #21: Universal Intelligent Verification Engine/.test(line)) row = 'UVE';
+    if (/^# UKit V5 • Mục tiêu 22\b/.test(line)) row = 'G22';
     body.push(line);
-    const m = row && /^(\d{3})\.\s+(\S.*)$/.exec(line);
+    const m = row === 'G22' ? CHECK_LINE.exec(line) : row && /^(\d{3})\.\s+(\S.*)$/.exec(line);
     if (!m) continue;
     const led = rows.get(row);
-    const id = row === 'UVE' || !led?.idScheme?.startsWith('line') ? m[1] : `L${m[1]}`;
+    const id = row === 'UVE' || row === 'G22' || !led?.idScheme?.startsWith('line') ? m[1] : `L${m[1]}`;
     const q = led?.requirements.find((r) => r.id === id);
     if (!q || q.textSha !== textSha(m[2])) { bump(row, 'unmatched'); body.push(`     ↳ [${REPORT_LABEL.unmatched}] văn bản không khớp ledger (${row}/${id})`); continue; }
     bump(row, q.status);
     const ev = (q.evidence ?? []).map((k) => led.refs[k]).filter(Boolean);
     body.push(`     ↳ [${REPORT_LABEL[q.status]}]${ev.length ? ` Bằng chứng: ${ev.slice(0, 3).join(' ; ')}${ev.length > 3 ? ` (+${ev.length - 3})` : ''}` : ''}`);
-    if (q.status !== 'done') body.push(`       Còn thiếu: ${q.gap}`);
+    if (q.status !== 'done') body.push(`       ${q.status === 'na' ? 'Lý do' : 'Còn thiếu'}: ${q.gap}`);
   }
   const head = ['='.repeat(100), 'BÁO CÁO TRẠNG THÁI UKit v5 — đối chiếu từng yêu cầu của file này', `Sinh lúc ${now} bởi scripts/release/trace-master.mjs report từ docs/release/v5-trace (ledger), commit ${commit}.`,
-    'Quy ước: [ĐÃ XONG] = có commit/test cụ thể chứng minh · [MỘT PHẦN] = có hành vi + bằng chứng theo chủ đề, còn thiếu ghi ở "Còn thiếu" · [CHƯA LÀM] = chưa có hành vi giao được.',
-    'Văn bản gốc của từng yêu cầu được giữ nguyên; dòng "↳" bên dưới là phần báo cáo.', '', 'TỔNG HỢP', '| Nhóm | Tổng | Đã xong | Một phần | Chưa làm | Không đối chiếu |', '|---|---:|---:|---:|---:|---:|'];
-  const sum = { done: 0, partial: 0, open: 0, unmatched: 0 };
-  for (const [r, t] of tally) { for (const k of Object.keys(sum)) sum[k] += t[k]; head.push(`| ${r} | ${t.done + t.partial + t.open + t.unmatched} | ${t.done} | ${t.partial} | ${t.open} | ${t.unmatched} |`); }
-  head.push(`| **Tổng** | ${sum.done + sum.partial + sum.open + sum.unmatched} | ${sum.done} | ${sum.partial} | ${sum.open} | ${sum.unmatched} |`, '');
+    'Quy ước: [ĐÃ XONG] = có commit/test cụ thể chứng minh · [MỘT PHẦN] = có hành vi + bằng chứng theo chủ đề, còn thiếu ghi ở "Còn thiếu" · [CHƯA LÀM] = chưa có hành vi giao được · [KHÔNG ÁP DỤNG] = N/A theo phạm vi, lý do ghi ở "Lý do".',
+    'Văn bản gốc của từng yêu cầu được giữ nguyên; dòng "↳" bên dưới là phần báo cáo.', '', 'TỔNG HỢP', '| Nhóm | Tổng | Đã xong | Một phần | Chưa làm | Không áp dụng | Không đối chiếu |', '|---|---:|---:|---:|---:|---:|---:|'];
+  const sum = { done: 0, partial: 0, open: 0, na: 0, unmatched: 0 };
+  const all = (t) => t.done + t.partial + t.open + t.na + t.unmatched;
+  for (const [r, t] of tally) { for (const k of Object.keys(sum)) sum[k] += t[k]; head.push(`| ${r} | ${all(t)} | ${t.done} | ${t.partial} | ${t.open} | ${t.na} | ${t.unmatched} |`); }
+  head.push(`| **Tổng** | ${all(sum)} | ${sum.done} | ${sum.partial} | ${sum.open} | ${sum.na} | ${sum.unmatched} |`, '');
   if (extra) head.push(extra.trimEnd(), '');
   head.push('='.repeat(100), '');
   return { text: `${[...head, ...body].join('\n')}\n`, totals: sum };
@@ -363,7 +377,7 @@ export function main(argv, cwd = process.cwd()) {
     const stale = existsSync(summaryPath) ? readFileSync(summaryPath, 'utf8') !== renderSummary(rows) : true;
     if (stale) errors.push(`${path.relative(root, summaryPath)} is missing or stale (run summary)`);
     for (const e of errors.slice(0, 40)) console.error(`FAIL ${e}`);
-    console.log(`${errors.length ? 'FAIL' : 'PASS'} trace: ${totals.total} requirements, done ${totals.done}, partial ${totals.partial}, open ${totals.open}, ${errors.length} errors`);
+    console.log(`${errors.length ? 'FAIL' : 'PASS'} trace: ${totals.total} requirements, done ${totals.done}, partial ${totals.partial}, open ${totals.open}, n/a ${totals.na}, ${errors.length} errors`);
     return errors.length ? 1 : 0;
   }
   if (cmd === 'reconcile') {

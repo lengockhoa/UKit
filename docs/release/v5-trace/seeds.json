@@ -125941,6 +125941,1470 @@
     "doc:docs/release/v5-trace-summary.md"
    ],
    "gap": "revised master text (UKit-v5-ALL-PROMPTS.txt): requirements renumbered and reworded vs the earlier capture master-r2.md#L199-207; that capture's per-requirement evidence is not carried over (different text per id); theme-level evidence only via the acceptance matrix row, re-map per requirement still to do"
+  },
+  {
+   "row": "G22",
+   "from": 1,
+   "to": 5,
+   "status": "done",
+   "refs": [
+    "commit:ab715ed3",
+    "file:docs/release/registry-consumer-evidence/r48487315874-registry-consumer-windows-latest-spaced.json",
+    "file:docs/release/registry-consumer-evidence/r48487315874-registry-consumer-windows-11-arm-spaced.json",
+    "file:docs/release/registry-consumer-evidence/r48487315874-registry-consumer-windows-latest-simple.json",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 6,
+   "to": 10,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 11,
+   "to": 15,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 16,
+   "to": 20,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 21,
+   "to": 25,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 26,
+   "to": 30,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 31,
+   "to": 35,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 36,
+   "to": 40,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 41,
+   "to": 45,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 46,
+   "to": 50,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 51,
+   "to": 55,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 56,
+   "to": 60,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 61,
+   "to": 65,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 66,
+   "to": 70,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 71,
+   "to": 75,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 76,
+   "to": 80,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 81,
+   "to": 85,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 86,
+   "to": 90,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 91,
+   "to": 95,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 96,
+   "to": 100,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 101,
+   "to": 105,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 106,
+   "to": 110,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 111,
+   "to": 115,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 116,
+   "to": 120,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 121,
+   "to": 125,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 126,
+   "to": 130,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 131,
+   "to": 135,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 136,
+   "to": 140,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 141,
+   "to": 145,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 146,
+   "to": 150,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 151,
+   "to": 155,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 156,
+   "to": 160,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 161,
+   "to": 165,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 166,
+   "to": 170,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 171,
+   "to": 175,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 176,
+   "to": 180,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 181,
+   "to": 185,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 186,
+   "to": 190,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 191,
+   "to": 195,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 196,
+   "to": 200,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 201,
+   "to": 205,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 206,
+   "to": 210,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 211,
+   "to": 215,
+   "status": "done",
+   "refs": [
+    "commit:e09b5a3f",
+    "commit:9d389097",
+    "commit:cacd74ad",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 216,
+   "to": 220,
+   "status": "done",
+   "refs": [
+    "commit:e09b5a3f",
+    "commit:9d389097",
+    "commit:cacd74ad",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 221,
+   "to": 225,
+   "status": "done",
+   "refs": [
+    "commit:e09b5a3f",
+    "commit:9d389097",
+    "commit:cacd74ad",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 226,
+   "to": 230,
+   "status": "done",
+   "refs": [
+    "commit:e09b5a3f",
+    "commit:9d389097",
+    "commit:cacd74ad",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 231,
+   "to": 235,
+   "status": "done",
+   "refs": [
+    "commit:e09b5a3f",
+    "commit:9d389097",
+    "commit:cacd74ad",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 236,
+   "to": 240,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 241,
+   "to": 245,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 246,
+   "to": 250,
+   "status": "na",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "N/A: Goal 22 changes product code (RC2–RC5), so a no-op release decision does not apply",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1001,
+   "to": 1001,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1002,
+   "to": 1002,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1003,
+   "to": 1003,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1004,
+   "to": 1004,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1005,
+   "to": 1005,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1006,
+   "to": 1006,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1007,
+   "to": 1007,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1008,
+   "to": 1008,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1009,
+   "to": 1009,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1010,
+   "to": 1010,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1011,
+   "to": 1011,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1012,
+   "to": 1012,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1013,
+   "to": 1013,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1014,
+   "to": 1014,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1015,
+   "to": 1015,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1016,
+   "to": 1016,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1017,
+   "to": 1017,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1018,
+   "to": 1018,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1019,
+   "to": 1019,
+   "status": "partial",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "H019: next step survives resume/compact pointer (RC5); no execution trace (U2, intentionally no hook)",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1020,
+   "to": 1020,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1021,
+   "to": 1021,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1022,
+   "to": 1022,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1023,
+   "to": 1023,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1024,
+   "to": 1024,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1025,
+   "to": 1025,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1026,
+   "to": 1026,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1027,
+   "to": 1027,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1028,
+   "to": 1028,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1029,
+   "to": 1029,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1030,
+   "to": 1030,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1031,
+   "to": 1031,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1032,
+   "to": 1032,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1033,
+   "to": 1033,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1034,
+   "to": 1034,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1035,
+   "to": 1035,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1036,
+   "to": 1036,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1037,
+   "to": 1037,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1038,
+   "to": 1038,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1039,
+   "to": 1039,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1040,
+   "to": 1040,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1041,
+   "to": 1041,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1042,
+   "to": 1042,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1043,
+   "to": 1043,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1044,
+   "to": 1044,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1045,
+   "to": 1045,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1046,
+   "to": 1046,
+   "status": "done",
+   "refs": [
+    "commit:e09b5a3f",
+    "commit:9d389097",
+    "commit:cacd74ad",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1047,
+   "to": 1047,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
+  },
+  {
+   "row": "G22",
+   "from": 1048,
+   "to": 1048,
+   "status": "done",
+   "refs": [
+    "commit:c691da9e",
+    "commit:bea76c69",
+    "commit:7ff3c6f1",
+    "commit:7e1cb11f",
+    "doc:docs/release/goal22/results.md"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L11055-11541"
   }
  ]
 }

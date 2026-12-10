@@ -17,7 +17,7 @@ const master = ['Header line', '========== BEGIN V5-01 | x ==========', '001. Fi
 describe('trace-master report', () => {
   it('copies the master verbatim and annotates by id + text-sha; reworded text is never given a status', () => {
     const { text, totals } = renderReport(master, [rowFile()], { commit: 'c0ffee1', now: 'T' });
-    expect(totals).toEqual({ done: 1, partial: 1, open: 0, unmatched: 1 });
+    expect(totals).toEqual({ done: 1, partial: 1, open: 0, na: 0, unmatched: 1 });
     for (const l of master.split('\n')) expect(text).toContain(l);
     expect(text).toMatch(/001\. First requirement\.\n {5}↳ \[ĐÃ XONG\] Bằng chứng: commit:abc1234/);
     expect(text).toMatch(/002\. Second requirement\.\n {5}↳ \[MỘT PHẦN\]\n {7}Còn thiếu: live run missing/);

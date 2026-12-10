@@ -5,32 +5,33 @@ Every requirement has `{row, id, text-sha, status, evidence[], gap}` in its row 
 or a named test that exists in its file; `node scripts/release/trace-master.mjs verify` re-resolves every ref. Raw master text is not stored in the repo
 (text-sha prefix + the master's own short title only). Theme-level judgements seeded from `docs/release/v5-acceptance-matrix.md` and the gap ledger stay `partial`/`open` until a requirement cites its own evidence.
 
-| Row | Master | Id scheme | Requirements | done | partial | open |
-|---|---|---|---:|---:|---:|---:|
-| UVE-P2 | transcript-line-21513 | line-numbered (LNNN, non-blank line ordinal) | 691 | 0 | 691 | 0 |
-| UVE | P-1351, transcript-line-21858, transcript-line-22023 | numbered (NNN) | 800 | 101 | 697 | 2 |
-| V5-01 | UKit-v5-ALL-PROMPTS.txt#L27-526 | numbered (NNN) | 500 | 0 | 500 | 0 |
-| V5-02 | UKit-v5-ALL-PROMPTS.txt#L530-1029 | numbered (NNN) | 500 | 0 | 500 | 0 |
-| V5-03 | UKit-v5-ALL-PROMPTS.txt#L1033-1532 | numbered (NNN) | 500 | 0 | 500 | 0 |
-| V5-04 | UKit-v5-ALL-PROMPTS.txt#L1536-2035 | numbered (NNN) | 500 | 0 | 500 | 0 |
-| V5-05 | P-1158 | numbered (NNN) | 500 | 8 | 492 | 0 |
-| V5-06 | P-1159 | numbered (NNN) | 500 | 0 | 500 | 0 |
-| V5-07 | P-1160 | numbered (NNN) | 500 | 29 | 471 | 0 |
-| V5-08 | P-1161 | numbered (NNN) | 500 | 2 | 498 | 0 |
-| V5-09 | P-1162 | line-numbered (LNNN, non-blank line ordinal) | 500 | 8 | 492 | 0 |
-| V5-10 | P-1164 | line-numbered (LNNN, non-blank line ordinal) | 500 | 2 | 498 | 0 |
-| V5-11 | P-1165 | line-numbered (LNNN, non-blank line ordinal) | 500 | 14 | 486 | 0 |
-| V5-12 | UKit-v5-ALL-PROMPTS.txt#L5560-6059 | numbered (NNN) | 500 | 0 | 500 | 0 |
-| V5-13 | P-1167 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 |
-| V5-14 | P-1168 | line-numbered (LNNN, non-blank line ordinal) | 500 | 7 | 493 | 0 |
-| V5-15 | P-1169 | line-numbered (LNNN, non-blank line ordinal) | 500 | 1 | 499 | 0 |
-| V5-16 | P-1171 | line-numbered (LNNN, non-blank line ordinal) | 500 | 11 | 489 | 0 |
-| V5-17 | P-1172 | line-numbered (LNNN, non-blank line ordinal) | 500 | 27 | 473 | 0 |
-| V5-18 | P-1173 | line-numbered (LNNN, non-blank line ordinal) | 500 | 2 | 498 | 0 |
-| V5-19 | P-1174 | line-numbered (LNNN, non-blank line ordinal) | 500 | 3 | 497 | 0 |
-| V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 0 | 500 | 0 |
-| **Total** | | | 11491 | 215 | 11274 | 2 |
+| Row | Master | Id scheme | Requirements | done | partial | open | n/a |
+|---|---|---|---:|---:|---:|---:|---:|
+| G22 | UKit-v5-ALL-PROMPTS.txt#L11055-11541 | checklist (G22-NNN, G22-HNNN) | 298 | 292 | 1 | 0 | 5 |
+| UVE-P2 | transcript-line-21513 | line-numbered (LNNN, non-blank line ordinal) | 691 | 0 | 691 | 0 | 0 |
+| UVE | P-1351, transcript-line-21858, transcript-line-22023 | numbered (NNN) | 800 | 101 | 697 | 2 | 0 |
+| V5-01 | UKit-v5-ALL-PROMPTS.txt#L27-526 | numbered (NNN) | 500 | 0 | 500 | 0 | 0 |
+| V5-02 | UKit-v5-ALL-PROMPTS.txt#L530-1029 | numbered (NNN) | 500 | 0 | 500 | 0 | 0 |
+| V5-03 | UKit-v5-ALL-PROMPTS.txt#L1033-1532 | numbered (NNN) | 500 | 0 | 500 | 0 | 0 |
+| V5-04 | UKit-v5-ALL-PROMPTS.txt#L1536-2035 | numbered (NNN) | 500 | 0 | 500 | 0 | 0 |
+| V5-05 | P-1158 | numbered (NNN) | 500 | 8 | 492 | 0 | 0 |
+| V5-06 | P-1159 | numbered (NNN) | 500 | 0 | 500 | 0 | 0 |
+| V5-07 | P-1160 | numbered (NNN) | 500 | 29 | 471 | 0 | 0 |
+| V5-08 | P-1161 | numbered (NNN) | 500 | 2 | 498 | 0 | 0 |
+| V5-09 | P-1162 | line-numbered (LNNN, non-blank line ordinal) | 500 | 8 | 492 | 0 | 0 |
+| V5-10 | P-1164 | line-numbered (LNNN, non-blank line ordinal) | 500 | 2 | 498 | 0 | 0 |
+| V5-11 | P-1165 | line-numbered (LNNN, non-blank line ordinal) | 500 | 14 | 486 | 0 | 0 |
+| V5-12 | UKit-v5-ALL-PROMPTS.txt#L5560-6059 | numbered (NNN) | 500 | 0 | 500 | 0 | 0 |
+| V5-13 | P-1167 | line-numbered (LNNN, non-blank line ordinal) | 500 | 0 | 500 | 0 | 0 |
+| V5-14 | P-1168 | line-numbered (LNNN, non-blank line ordinal) | 500 | 7 | 493 | 0 | 0 |
+| V5-15 | P-1169 | line-numbered (LNNN, non-blank line ordinal) | 500 | 1 | 499 | 0 | 0 |
+| V5-16 | P-1171 | line-numbered (LNNN, non-blank line ordinal) | 500 | 11 | 489 | 0 | 0 |
+| V5-17 | P-1172 | line-numbered (LNNN, non-blank line ordinal) | 500 | 27 | 473 | 0 | 0 |
+| V5-18 | P-1173 | line-numbered (LNNN, non-blank line ordinal) | 500 | 2 | 498 | 0 | 0 |
+| V5-19 | P-1174 | line-numbered (LNNN, non-blank line ordinal) | 500 | 3 | 497 | 0 | 0 |
+| V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 0 | 500 | 0 | 0 |
+| **Total** | | | 11789 | 507 | 11275 | 2 | 5 |
 
 Rows V5-09..V5-19 (and UVE part 2) carry no printed requirement numbers; their ids are non-blank line ordinals and seed ranges for them are row-wide.
 
-V5-01, V5-02, V5-03, V5-04, V5-12, V5-20 are cut from a line range of one combined master file (see Master column for file and range), not a standalone prompt capture.
+G22, V5-01, V5-02, V5-03, V5-04, V5-12, V5-20 are cut from a line range of one combined master file (see Master column for file and range), not a standalone prompt capture.

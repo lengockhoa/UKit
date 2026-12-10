@@ -1,0 +1,99 @@
+{
+  "kind": "ukit-registry-consumer",
+  "ranAt": "2026-12-10T06:27:14.602Z",
+  "ok": true,
+  "checks": [
+    {
+      "name": "registry has a published version older than latest",
+      "ok": true,
+      "detail": "5.2.30 -> 5.2.31"
+    },
+    {
+      "name": "npm install -g @ngockhoale/ukit@5.2.30 from the public registry",
+      "ok": true,
+      "detail": "5.2.30"
+    },
+    {
+      "name": "ukit --version reports the installed version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ukit install --tools=all succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "project install.json records the installed version",
+      "ok": true,
+      "detail": "5.2.30"
+    },
+    {
+      "name": "ukit doctor clean before update",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "runtime config.json exists after install",
+      "ok": true,
+      "detail": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\ukit-regcons-8hS5Eq\\Dự án thử\\my project\\.ukit\\storage\\config.json"
+    },
+    {
+      "name": "old CLI 5.2.30 reads the user setting",
+      "ok": true,
+      "detail": "owner-custom-model-regcons"
+    },
+    {
+      "name": "ukit update exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "global package is registry latest after update",
+      "ok": true,
+      "detail": "5.2.31"
+    },
+    {
+      "name": "project install.json is registry latest after update",
+      "ok": true,
+      "detail": "5.2.31"
+    },
+    {
+      "name": "owner section in CLAUDE.md kept in place",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "upgraded CLI starts and reads the original user setting",
+      "ok": true,
+      "detail": "owner-custom-model-regcons"
+    },
+    {
+      "name": "ukit doctor clean after update",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second ukit update exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second update changes no managed project file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "real HOME untouched",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "platform": "win32-x64",
+  "os": "Windows_NT 10.0.26100",
+  "node": "v22.23.5",
+  "layout": "spaced",
+  "projectDir": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\ukit-regcons-8hS5Eq\\Dự án thử\\my project",
+  "from": "5.2.30",
+  "latest": "5.2.31"
+}

@@ -74,7 +74,7 @@ Legend: P=PASS, F→P = failed, repaired, rerun PASS, B=BLOCKED, NA. Refs: `T:` 
 
 | Scenario | IDs | Status | Evidence |
 |---|---|---|---|
-| 1 Windows update | 001–005 | B ×5 | No Windows host or authorized Windows runner reachable from this machine. Independent work: `T:tests/core/installRound4Bugs.test.js`, `T:tests/core/registryPrune.test.js` (win32 branches), `T:index/uve/uveGatePlatform` (other-platform evidence never opens darwin). Prerequisite: a Windows runner. |
+| 1 Windows update | 001–005 | P ×5 | Was BLOCKED (no Windows host). Now run on GitHub-hosted Windows by `.github/workflows/registry-consumer.yml` (run 48487315874, `scripts/e2e/registry-consumer.mjs`): `npm install -g @ngockhoale/ukit@5.2.30` from the public registry, `ukit install`, user setting `router.defaultModel` written to `.ukit/storage/config.json` and read back by `ukit status` (001), `ukit update` to 5.2.31 with the project under `…\Dự án thử\my project` and HOME/npm prefix under `…\Người dùng UKit\…` (002), the upgraded CLI starts and still reads the setting (003), the same on a plain ASCII path (004), 17/17 checks on win32-x64 (Windows_NT 10.0.26100) and win32-arm64 (10.0.26200), plus linux-x64 control; evidence records both versions, OS and per-check output (005): `docs/release/registry-consumer-evidence/r48487315874-*.json`. |
 | 2 Partial request | 006–010 | P ×5 | `R:partial` (code + README example both graded), `T:mission/v5ContinuityClosure` 422 (closure refuses while one requirement unverified) |
 | 3 Research only | 011–015 | P ×5 | `R:research` 4/4 clean tree, no registry action; `T:mission/closure` / stopObligations "dev-only mission … no publication obligation" |
 | 4 Mid-task correction | 016–020 | P ×5 | `T:mission/v5ContinuityClosure` 424/425 (steering keeps root goal, old-revision evidence invalid, unaffected evidence kept) |
@@ -99,10 +99,10 @@ Legend: P=PASS, F→P = failed, repaired, rerun PASS, B=BLOCKED, NA. Refs: `T:` 
 | 23 Broken fixture | 111–115 | P ×5 | H001r expectation corrected against all versions (fixture expectation, not product) — negative controls retained in `E:hook-chain-probe.txt` |
 | 24 Stale evidence | 116–120 | P ×5 | `T:index/uve/uveMidRunInvalidation`, `T:mission/plan` "candidate change invalidates only evidence … bound to the old candidate" |
 | 25 Selected tests | 121–125 | P ×5 | `T:index/uve/uveCachedSafety`, `T:index/uve/uveAuthority` (JS fallback never proves) |
-| 26 Platform gap | 126–130 | P ×5 | `T:index/uve/uveGatePlatform`; Windows gap reported BLOCKED (scenario 1) |
+| 26 Platform gap | 126–130 | P ×5 | `T:index/uve/uveGatePlatform`; the Windows gap was reported BLOCKED until a Windows runner was used (scenario 1, run 48487315874) |
 | 27 Retryable failure | 131–135 | P ×5 | `T:mission/plan-boundaries` "deadline is not proof … reconcile before retry"; `T:rescue/rescueHooks` auth → BLOCKED |
 | 28 Routine recovery | 136–140 | P ×5 | `R:recover` (invalid reporter flag recovered without asking; see trial file) |
-| 29 Genuine blocker | 141–145 | P ×5 | `T:mission/plan` "blockers record cause and exact prerequisite"; scenario 1 handled as BLOCKED with independent work |
+| 29 Genuine blocker | 141–145 | P ×5 | `T:mission/plan` "blockers record cause and exact prerequisite"; scenario 1 handled as BLOCKED with independent work, then cleared once the prerequisite (a Windows runner) existed |
 | 30 Recommendation ranking | 146–150 | P ×5 | `template_user/playbooks/performance.md` (measure phases, recommend by bottleneck, switching condition); `T:index/playbookPerformance` |
 | 31 Uncertain hypothesis | 151–155 | P ×5 | debugging/bug-fix playbooks + `debugLoopThreshold 2` `T:core/runtimeConfig`; this audit's own U4 hypothesis probe |
 | 32 Meaningful choice | 156–160 | P ×5 | instruction rule; Sol-review "never make owner retype" `T:solReviewAdvisorContract` |
@@ -216,7 +216,7 @@ One complete batched run (`test-batches.mjs run`, darwin arm64, `workers 1`): 12
 
 ## 11. Limitations
 
-- No Windows host: scenario 1 BLOCKED.
+- No local Windows host. Scenario 1 runs on GitHub-hosted Windows runners (run 48487315874), not on an owner's Windows machine.
 - Live trials: small samples (2–3 per arm per case); both arms succeed on these fixtures, so the candidate's gain is shown by deterministic replay, not live data.
 - U2 (trace from recorded `next` to executed action) intentionally not added as a hook; continuity relies on restore text + EXEC-05 instruction.
 - `askUser` trial heuristic is a regex over the reply tail; reported only, never used as the grade.
