@@ -28,6 +28,30 @@ function registryPathFor(homeDir) {
   return path.join(storageRoot, 'projects', 'registry.json');
 }
 
+const STAMP_FILE = 'project-identity.json';
+
+function stampPathFor(projectRoot) {
+  return path.join(projectRoot, '.ukit', 'storage', STAMP_FILE);
+}
+
+/** Repo-local projectId stamp; null when absent/corrupt/foreign. */
+async function readStamp(projectRoot) {
+  try {
+    const data = await readJsonIfExists(stampPathFor(projectRoot));
+    return data && typeof data.projectId === 'string' ? data.projectId : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Best-effort stamp write (never throws; identity must not fail on a read-only repo). */
+async function writeStamp(projectRoot, projectId) {
+  try {
+    if ((await readStamp(projectRoot)) === projectId) return;
+    await writeJson(stampPathFor(projectRoot), { schemaVersion: 1, projectId });
+  } catch { /* best effort */ }
+}
+
 function emptyRegistry() {
   return { schemaVersion: REGISTRY_SCHEMA_VERSION, projects: {}, aliasIndex: {} };
 }
@@ -186,6 +210,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
 
   const byRoot = findByRoot(registry, realRoot);
   if (byRoot) {
+    if (mint) await writeStamp(projectRoot, byRoot);
     return {
       projectId: byRoot,
       source: 'registry',
@@ -199,6 +224,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   const commonDir = await resolveGitCommonDir(projectRoot);
   const byGit = findByGitCommonDir(registry, commonDir);
   if (byGit) {
+    if (mint) await writeStamp(projectRoot, byGit);
     return {
       projectId: byGit,
       source: 'git-common-dir',
@@ -217,8 +243,11 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
     // V5-17 moved project: the alias names exactly one project and none of its
     // recorded roots exist any more, so this root IS that project at a new
     // path. A nearby copy leaves the original root on disk and stays denied.
+    // Privacy: reuse requires the repo-local stamp to match that id, so an unrelated
+    // same-named repo (no/foreign stamp) fails closed instead of inheriting it.
     const moved = aliasHits.size === 1 ? [...aliasHits][0] : null;
-    const roots = moved && moved !== 'ambiguous' ? registry.projects[moved]?.roots : null;
+    const roots = moved && moved !== 'ambiguous' && (await readStamp(projectRoot)) === moved
+      ? registry.projects[moved]?.roots : null;
     if (Array.isArray(roots) && roots.length > 0 && !(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) {
       if (mint) {
         await withFileLock(regPath, async () => {
@@ -231,6 +260,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
           await writeJson(regPath, fresh);
         });
       }
+      if (mint) await writeStamp(projectRoot, moved);
       return { projectId: moved, source: 'registry', ambiguous: false, aliases };
     }
     return { projectId: null, source: 'alias', ambiguous: true };
@@ -265,6 +295,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   if (typeof minted === 'object') {
     // Amortised stale-entry cleanup (never awaited by the caller's deadline path beyond its
     // own bounded budget; failure-proof). Runs after the lock is released.
+    await writeStamp(projectRoot, minted.projectId);
     await maybeAutoPrune({ homeDir, entryCount: minted.entryCount, currentRoot: realRoot });
     return { projectId: minted.projectId, source: 'registry', ambiguous: false, aliases };
   }

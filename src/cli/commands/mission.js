@@ -53,7 +53,7 @@ export function printMissionHelp(log = console.log) {
   log('  guard <command>  Codex: run BEFORE git commit/push/tag or npm publish; exit 1 = refused (owner STOP or release gate unmet)');
   log('  job start <id> "<command>" [--pid N] | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex); --pid records the OS process + start time');
   log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');
-  log('  worktree claim <path> | status [--json] | cleanup [--dry-run] [--json]   claim/report this session\'s worktrees; cleanup removes none (reports each claimed worktree as kept: ownership-unproven)');
+  log('  worktree claim <path> | status [--json] | cleanup [--dry-run] [--json]   claim/report this session\'s worktrees; cleanup removes only this session\'s provable, clean worktrees and reports every other one as kept with its reason');
   log('  controller acquire [--ttl-min N] | renew | release | status   session-level controller lease: only the holder may dispatch/close; takeover after expiry bumps the generation');
   log('  delay start <id> <quota|approval|other> [note] | delay end <id> | delay report   record/summarize quota or approval waits (UNKNOWN when unrecorded)');
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
