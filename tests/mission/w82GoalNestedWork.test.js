@@ -23,7 +23,7 @@ const liveProbe = (start) => () => ({ exists: true, start });
 const cli = (root) => async (...argv) => { const lines = []; process.exitCode = 0; await runMission({ projectRoot: root, argv, log: (l) => lines.push(l) }); return { out: lines.join('\n'), code: process.exitCode }; };
 
 describe('every subordinate operation advances the same root goal', () => {
-  // V5-02 #121 #321
+  // V5-02 #321
   it('a worker, an async-launched worker, a background job and a Sol review all carry the one goal id', async () => {
     const c = await setup();
     await send(c, LONG);
@@ -99,7 +99,7 @@ describe('every subordinate operation advances the same root goal', () => {
     expect(text).toContain('- STALE dispatch w1: launched under T-1 r1, task now r2 (worker saw older requirements)');
   });
 
-  // V5-02 #133 #140
+  // V5-02 #133
   it('an omp batch task becomes one dispatch per assignment on the same goal', async () => {
     const c = await setup();
     await send(c, LONG);
@@ -124,7 +124,7 @@ describe('job and worker results are used once', () => {
     expect(status(c).dispatches[0].status).toBe('completed');
   });
 
-  // V5-02 #350 #141
+  // V5-02 #350
   it('a background worker launch ack does not end it and only its forced notification end does', async () => {
     const c = await setup();
     await send(c, LONG);
@@ -172,7 +172,7 @@ describe('job and worker results are used once', () => {
     expect(status(c).jobs[0].status).toBe('running');
   });
 
-  // V5-02 #139
+  // V5-02 #334
   it('a job end for an unknown task id returns the exact skip and records no end', async () => {
     const c = await setup();
     await send(c, LONG);
@@ -184,7 +184,7 @@ describe('job and worker results are used once', () => {
 });
 
 describe('stop, resume and lifecycle on the same goal', () => {
-  // V5-02 #161 #361
+  // V5-02 #341
   it('a stopped goal refuses new jobs and keeps its id, and an explicit resume admits new work on the same goal', async () => {
     const c = await setup();
     await send(c, LONG);
@@ -210,7 +210,7 @@ describe('stop, resume and lifecycle on the same goal', () => {
     expect((await renderRestore(base(c))).text).toMatch(/goal G-[a-f0-9]{10} \(from P-1\): 1 dispatch\(es\), 1 running, 0 open job\(s\) \[STOPPED\]/);
   });
 
-  // V5-02 #201 #202
+  // V5-02 #331
   it('closing the goal starts a fresh goal on the next dispatch with a new id', async () => {
     const c = await setup();
     await send(c, LONG);
@@ -265,7 +265,7 @@ describe('isolation and placement of a distinct task', () => {
     expect(status(c, 'sA').dispatches.map((d) => d.toolUseId)).toEqual(['a1']);
   });
 
-  // V5-02 #131 #57
+  // V5-02 #301
   it('a dispatch reusing a host id across sessions is a separate logical dispatch for each session', async () => {
     const c = await setup('sA');
     await send(c, LONG, 'sA');
@@ -295,7 +295,7 @@ describe('the hookless CLI path (Codex) reaches the same goal runtime', () => {
     expect(kinds(c, 'dispatch')[0].engine).toBe('codex');
   });
 
-  // V5-02 #284 #287
+  // V5-02 #359
   it('a reused cli dispatch id of an ended dispatch is refused with the exact reason', async () => {
     const c = await setup('codex');
     const run = cli(c.projectRoot);
@@ -307,7 +307,7 @@ describe('the hookless CLI path (Codex) reaches the same goal runtime', () => {
     expect(kinds(c, 'dispatch')).toHaveLength(1);
   });
 
-  // V5-02 #134
+  // V5-02 #339
   it('the cli status line shows the goal that the dispatch created', async () => {
     const c = await setup('codex');
     const run = cli(c.projectRoot);

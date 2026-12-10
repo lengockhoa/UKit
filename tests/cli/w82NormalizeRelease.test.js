@@ -42,7 +42,7 @@ describe('ukit mission normalize --release', () => {
     expect(r.code).toBe(0);
   });
 
-  // V5-20 #163 #376
+  // V5-20 #170
   it('the owning session releases its reservation and another session is reserved immediately', async () => {
     const { root, run } = await prepared();
     await run('normalize', '--prompt', 'P-1', '--reserve');
@@ -63,7 +63,7 @@ describe('ukit mission normalize --release', () => {
     expect(find(root, /\.intent\.json$/)).toHaveLength(1);
   });
 
-  // V5-20 #169 #399
+  // V5-20 #169
   it('release with nothing reserved reports it and a stored result keeps serving with its producer', async () => {
     const { root, run } = await prepared();
     expect(await run('normalize', '--prompt', 'P-1', '--release')).toEqual({ out: '[UKit] mission: no reservation held for P-1.', code: 0 });
@@ -79,7 +79,7 @@ describe('ukit mission normalize --release', () => {
     expect(JSON.parse(fs.readFileSync(recFile[0], 'utf8')).english).toBe(EN);
   });
 
-  // V5-20 #165 #195
+  // V5-20 #165
   it('another session reads the stored representation through the same cli without a new translation', async () => {
     const { root, run } = await prepared();
     await run('normalize', '--prompt', 'P-1', '--file', 'english.md');

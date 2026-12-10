@@ -36,7 +36,7 @@ async function viMission(sk = 's1') {
 const state = (c) => languageState({ projectRoot: c.projectRoot, missionId: c.missionId, prompts: listPrompts(c.projectRoot, c.missionId) });
 
 describe('a failed translation keeps the budget and the truthful state', () => {
-  // V5-20 #161 #361
+  // V5-20 #361
   it('a produce that throws stores nothing, clears the reservation and propagates the exact error', async () => {
     const c = await viMission();
     await expect(requestNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.sha, source: VI, produce: async () => { throw new Error('provider 503 upstream'); } })).rejects.toThrow('provider 503 upstream');
@@ -61,7 +61,7 @@ describe('a failed translation keeps the budget and the truthful state', () => {
     expect(state(c)).toMatchObject({ calls: 1, pending: [] });
   });
 
-  // V5-20 #179 #180
+  // V5-20 #180
   it('an empty translation is refused with an exact reason and leaves the slot free for the next requester', async () => {
     const c = await viMission();
     const r = await requestNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.sha, source: VI, produce: async () => '   ' });
@@ -83,7 +83,7 @@ describe('a failed translation keeps the budget and the truthful state', () => {
 });
 
 describe('owner-checked release of a reservation', () => {
-  // V5-20 #163 #167
+  // V5-20 #179
   it('the owner releases its own reservation and another requester is elected at once', async () => {
     const c = await viMission();
     reserveNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.sha, owner: 'codex-111' });
@@ -92,7 +92,7 @@ describe('owner-checked release of a reservation', () => {
     expect(reserveNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.sha, owner: 'omp-222' })).toEqual({ status: 'reserved' });
   });
 
-  // V5-20 #168 #172
+  // V5-20 #177
   it('a release by another session is refused and the reservation stays with its owner', async () => {
     const c = await viMission();
     reserveNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.sha, owner: 'codex-111' });
@@ -112,7 +112,7 @@ describe('owner-checked release of a reservation', () => {
     expect(getNormalized(c.projectRoot, c.missionId, c.sha).english).toBe(EN);
   });
 
-  // V5-20 #378
+  // V5-20 #369
   it('a release with a malformed digest is refused without touching any file', async () => {
     const c = await viMission();
     reserveNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.sha, owner: 'codex-111' });
@@ -180,7 +180,7 @@ describe('provenance and durable reuse of the English representation', () => {
     expect(getNormalized(c.projectRoot, c.missionId, c.sha).english).toBe(EN);
   });
 
-  // V5-20 #192 #197
+  // V5-20 #168
   it('a record whose mission id or digest does not match is never served and is replaced by a correct store', async () => {
     const c = await viMission();
     fs.mkdirSync(normDir(c), { recursive: true });
@@ -216,7 +216,7 @@ describe('English fast path through the real capture and dispatch entry points',
     expect(intents(c)).toEqual([]);
   });
 
-  // V5-20 #64 #79
+  // V5-20 #64
   it('English work still goes through the goal and worker dispatch APIs with a recorded dispatch', async () => {
     const c = await setup();
     await send(c, ENP);
@@ -238,7 +238,7 @@ describe('English fast path through the real capture and dispatch entry points',
     expect(st.pending).toEqual(['P-2']);
   });
 
-  // V5-20 #74
+  // V5-20 #261
   it('a Vietnamese brief to an English mission gets the brief advisory without any normalization being created', async () => {
     const c = await setup();
     await send(c, ENP);
@@ -248,7 +248,7 @@ describe('English fast path through the real capture and dispatch entry points',
     expect(recs(c)).toEqual([]);
   });
 
-  // V5-20 #273
+  // V5-20 #188
   it('a system-origin prompt is evidence only and never shows as a pending normalization', async () => {
     const c = await setup();
     const { recordPrompt } = await import('../../template_project/.claude/ukit/runtime/mission/journal.mjs');
@@ -260,7 +260,7 @@ describe('English fast path through the real capture and dispatch entry points',
     expect(renderLanguageLine(st)).toBe('');
   });
 
-  // V5-20 #72
+  // V5-20 #200
   it('the language instruction is identical for every harness because it depends only on prompt language and cache state', () => {
     const a = languageInstruction({ lang: 'vi', cached: false, promptId: 'P-3', delivery: 'vi' });
     expect(a).toContain('ukit mission normalize --prompt P-3 --file <english.md>');
