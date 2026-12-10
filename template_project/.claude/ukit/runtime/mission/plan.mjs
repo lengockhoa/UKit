@@ -56,7 +56,7 @@ import path from 'node:path';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
-import { guardController } from './controller.mjs';
+import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
 import { selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
 
@@ -116,7 +116,11 @@ export async function setCandidate({ projectRoot, missionId, id, version = '', r
 export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!kind || !ref) return { ok: false, reason: 'invalid' };
-  return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: candidate === undefined ? null : clean(candidate, 80) });
+  // V5-08: evidence written by a session keeps its producer (session + controller generation when a lease is held), so
+  // results of a prior controller stay distinguishable from the current one's after a takeover.
+  const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
+  const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
+  return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: candidate === undefined ? null : clean(candidate, 80), ...(by ? { by } : {}) });
 }
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
@@ -317,7 +321,7 @@ function applyPlanEvents(st, events) {
         if (st.candidate?.id !== d.id) { if (st.candidate) st.candidates = [...st.candidates, st.candidate].slice(-8); st.candidate = { id: d.id, version: d.version, ref: d.ref, ts: e.ts }; }
         break;
       case 'evidence.add':
-        st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ts: e.ts }].slice(-60);
+        st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }].slice(-60);
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
       case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; } break; }
