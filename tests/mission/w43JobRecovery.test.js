@@ -62,6 +62,14 @@ describe('executed scope and terminal result', () => {
     expect(job(c, 'v1').scopeMismatch).toBeUndefined();
   });
 
+  // V5-08 #103 (2026-12-10 review minor)
+  it('a success that omits the executed scope for a job with a requested scope is kept but marked unknown, not verified', async () => {
+    const c = await planned();
+    await startJob({ ...lib(c), jobId: 'v1', kind: 'verify', scope: 'tests/mission' });
+    expect(await endJob({ ...lib(c), jobId: 'v1', outcome: 'success', ref: 'run-1' })).toMatchObject({ ok: true });
+    expect(job(c, 'v1')).toMatchObject({ status: 'success', executedScope: 'unknown' });
+  });
+
   // V5-08 #103 #330
   it('the Codex CLI job end path reconciles the receipt against the requested scope before finalizing', async () => {
     const c = await planned();

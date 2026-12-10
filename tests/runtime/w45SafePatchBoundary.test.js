@@ -35,6 +35,16 @@ describe('V5-15 other projects stay outside the write boundary', () => {
     expect(fs.readFileSync(outside, 'utf8')).toBe(SRC);
   });
 
+  // V5-15 #47 (2026-12-10 review minor): a link swapped in after the first check is refused right before the write.
+  it('refuses when the target becomes a symlink to another project between the first check and the write', async () => {
+    const outside = path.join(other, 'x.js');
+    fs.writeFileSync(outside, SRC);
+    const target = path.join(proj, 'src', 'm.js');
+    const swap = () => { fs.rmSync(target); fs.symlinkSync(outside, target); };
+    await expect(patch({ beforeCommit: swap })).rejects.toThrow(/escapes project root/);
+    expect(fs.readFileSync(outside, 'utf8')).toBe(SRC);
+  });
+
   // V5-15 #124
   it('refuses a symlinked directory that leads outside the project and leaves the external file byte identical', async () => {
     fs.mkdirSync(path.join(other, 'lib'));

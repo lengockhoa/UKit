@@ -155,7 +155,13 @@ function selectOption(options, reply) {
   if (num) return options[Number(num[1]) - 1] || null;
   const hits = options.filter((o) => { const l = norm(o.label).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); return l && (t === l || ` ${t} `.includes(` ${l} `)); });
   // A rejected option is never a selection: "not GCS", "don't use S3", "tránh GCS", "GCS thì không" stay ambiguous.
-  if (hits.length === 1) return optionNegated(raw, hits[0].label) ? null : hits[0];
+  if (hits.length === 1) {
+    if (optionNegated(raw, hits[0].label)) return null;
+    // "no, GCS" may refuse GCS or refuse the question and pick GCS: a leading stand-alone refusal clause stays ambiguous.
+    const [lead, ...rest] = raw.split(/[,.;:!—–]+/);
+    if (rest.length && classifyConfirmationReply(lead.trim()) === 'no') return null;
+    return hits[0];
+  }
   return hits.length === 0 && classifyConfirmationReply(raw) === 'no' ? 'declined' : null;
 }
 

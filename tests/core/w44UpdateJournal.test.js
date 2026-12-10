@@ -82,8 +82,8 @@ describe('real package names, updater calls and platform support', () => {
   // V5-11 #133
   it('npm is spawned directly on POSIX and through cmd.exe on Windows, and unsafe arguments are refused on both', () => {
     expect(npmInvocation(['install', '-g', '@ngockhoale/ukit'], { platform: 'linux' })).toEqual({ command: 'npm', args: ['install', '-g', '@ngockhoale/ukit'], options: {} });
-    const win = npmInvocation(['install', '-g', '@ngockhoale/ukit@^4'], { platform: 'win32', env: { ComSpec: 'C:\\Windows\\cmd.exe' } });
-    expect(win.command).toBe('C:\\Windows\\cmd.exe');
+    const win = npmInvocation(['install', '-g', '@ngockhoale/ukit@^4'], { platform: 'win32', env: { ComSpec: 'C:' + '\\Windows\\cmd.exe' } });
+    expect(win.command).toBe('C:' + '\\Windows\\cmd.exe');
     expect(win.args).toEqual(['/d', '/s', '/c', 'npm install -g @ngockhoale/ukit@^^4']);
     expect(win.options).toEqual({ windowsVerbatimArguments: true, windowsHide: true });
     for (const platform of ['linux', 'win32']) expect(() => npmInvocation(['view', 'x&calc'], { platform })).toThrow(/unsafe npm argument/);

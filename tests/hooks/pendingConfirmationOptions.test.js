@@ -37,6 +37,16 @@ describe('multi-option pending confirmation', () => {
     expect(resolve(reply).status).toBe('ambiguous');
     expect(pc.readPendingConfirmation(tmp, SID)).toBeTruthy();
   });
+  // 2026-12-10 review minor: "no, GCS" can mean "not GCS" or "no (to the question), GCS" — never a silent pick.
+  it.each(['no, GCS bucket', 'không, S3 bucket', 'nope. GCS bucket'])('a leading refusal clause before a named option (%s) stays ambiguous', (reply) => {
+    propose();
+    expect(resolve(reply).status).toBe('ambiguous');
+    expect(pc.readPendingConfirmation(tmp, SID)).toBeTruthy();
+  });
+  it('a leading agreement clause still selects the named option', () => {
+    propose();
+    expect(resolve('ok, S3 bucket').option.id).toBe('s3');
+  });
   it('dùng (use) is not đừng (do not) once accents are kept', () => {
     propose();
     expect(resolve('dùng GCS bucket').option.id).toBe('gcs');

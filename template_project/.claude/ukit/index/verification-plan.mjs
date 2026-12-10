@@ -214,6 +214,7 @@ export async function deriveVerificationPlan({
         if (mode === 'minimal') mode = 'targeted-tests-first';
         reasons.push('cargoProject');
         commands.push(...cargo.commands);
+        if (cargo.omittedDependents?.length) notes.push(`More dependent crates not in this plan (run before release): ${cargo.omittedDependents.join(', ')}`);
       }
       fallbackCommands.push(...cargo.fallbackCommands);
     }
@@ -603,10 +604,14 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
   if (rootManifest) rootPolicy = await cargoPolicy(rootDir, rootDir);
   // Default-feature runs first (bounded to 2), then at most one feature-gated run for the edited code.
   const unique_ = [...new Set(commands)].slice(0, 2);
-  const withFeatures = [...unique_, ...[...new Set(featureCommands)].slice(0, 1), ...[...new Set(dependentCommands)].filter((c) => !unique_.includes(c)).slice(0, 2)];
+  const depCmds = [...new Set(dependentCommands)].filter((c) => !unique_.includes(c));
+  const withFeatures = [...unique_, ...[...new Set(featureCommands)].slice(0, 1), ...depCmds.slice(0, 2)];
+  // Dependents beyond the bound are named, never dropped silently.
+  const omittedDependents = depCmds.slice(2).map((c) => (/ -p (\S+)/.exec(c) || [])[1]).filter(Boolean);
   const rootFallback = rootPolicy ? `${rootPolicy.cargo} test${rootPolicy.locked}` : 'cargo test';
   return {
     commands: withFeatures,
+    ...(omittedDependents.length ? { omittedDependents } : {}),
     fallbackCommands: !rootManifest ? (risky ? [...new Set(nestedFallbacks)].slice(0, 2) : []) : (unique_.length === 0 || risky ? [rootFallback] : []),
   };
 }

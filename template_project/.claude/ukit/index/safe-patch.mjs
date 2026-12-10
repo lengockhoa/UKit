@@ -30,14 +30,17 @@ export async function applySafePatch({ projectRoot = process.cwd(), filePath, an
   if (!resolved) throw new Error('Missing --file.');
   // V5-15: the lexical check above does not follow symlinks; a link inside the project that points into another
   // project or shared location must never be written through. Compare real paths (missing file -> analyze fails below).
-  try {
-    const realRoot = await fs.realpath(path.resolve(projectRoot));
-    const realTarget = await fs.realpath(resolved.absolute);
-    const rel = path.relative(realRoot, realTarget);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw Object.assign(new Error(`Path escapes project root: ${filePath}`), { code: 'ESCAPE' });
-  } catch (error) {
-    if (error?.code === 'ESCAPE') throw error;
-  }
+  const assertInsideRoot = async () => {
+    try {
+      const realRoot = await fs.realpath(path.resolve(projectRoot));
+      const realTarget = await fs.realpath(resolved.absolute);
+      const rel = path.relative(realRoot, realTarget);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw Object.assign(new Error(`Path escapes project root: ${filePath}`), { code: 'ESCAPE' });
+    } catch (error) {
+      if (error?.code === 'ESCAPE') throw error;
+    }
+  };
+  await assertInsideRoot();
   if (!anchor) throw new Error('Missing --anchor.');
   if (!oldString) throw new Error('Missing --old.');
 
@@ -83,6 +86,8 @@ export async function applySafePatch({ projectRoot = process.cwd(), filePath, an
   if (current !== beforeProfile.sha256) {
     throw new Error('Stale snapshot: file changed while the patch was being prepared; re-read before patching.');
   }
+  // A symlink swapped in after the first check is refused here, right before the write.
+  await assertInsideRoot();
   await writeTextWithProfile(resolved.absolute, nextText, beforeProfile);
   const afterProfile = await analyzeTextFile(resolved.absolute);
 

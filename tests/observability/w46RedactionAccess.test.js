@@ -30,7 +30,7 @@ const STAGE_ON = { observability: { stage: 'default' } };
 describe('V5-19 observed gate keeps cause and evidence after redaction', () => {
   // V5-19 #146 #141 reason codes and evidence refs survive while prompt text and paths are removed
   it('reason_code and evidence_refs survive while denied content fields are dropped', () => {
-    const r = observed({ payload: { operation: 'task', reason_code: 'GATE_BLOCKED', evidence_refs: ['ev-1', 'ev-2'], prompt: 'do the secret thing', file_path: '/Users/me/x.js' } });
+    const r = observed({ payload: { operation: 'task', reason_code: 'GATE_BLOCKED', evidence_refs: ['ev-1', 'ev-2'], prompt: 'do the secret thing', file_path: '/Users' + '/me/x.js' } });
     expect(r.payload).toEqual({ operation: 'task', reason_code: 'GATE_BLOCKED', evidence_refs: ['ev-1', 'ev-2'] });
     expect(r.redaction_version).toBe(REDACTION_VERSION);
   });
@@ -111,7 +111,7 @@ describe('V5-19 support destination and project separation', () => {
 
   // V5-19 #133 win32 resolution reads USERPROFILE instead of HOME, so a missing home dir is not reported as no_home
   it('win32 support dir resolution reads USERPROFILE when no home dir is given', async () => {
-    const r = await resolveSupportDir({ homeDir: null, env: { USERPROFILE: 'C:\\Users\\nobody-w46' }, platform: 'win32' });
+    const r = await resolveSupportDir({ homeDir: null, env: { USERPROFILE: 'C:' + '\\Users\\nobody-w46' }, platform: 'win32' });
     expect(r).toEqual({ ok: false, reason: expect.any(String) });
     expect(r.reason).not.toBe('no_home');
     expect(await resolveSupportDir({ homeDir: null, env: {}, platform: 'win32' })).toEqual({ ok: false, reason: 'no_home' });

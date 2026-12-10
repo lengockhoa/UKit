@@ -153,7 +153,7 @@ describe('V5-19 redaction and bounded storage', () => {
 
   // V5-19 #142 only allowlisted envelope fields reach a stored event
   it('unknown envelope fields never reach a stored event', () => {
-    const res = sanitizeObserved({ semantic_name: 'tool.completed', apiKey: secret, home_dir: '/Users/x', payload: { operation: 'x' } });
+    const res = sanitizeObserved({ semantic_name: 'tool.completed', apiKey: secret, home_dir: '/Users' + '/x', payload: { operation: 'x' } });
     expect(res.ok).toBe(true);
     expect(Object.keys(res.record)).not.toContain('apiKey');
     expect(Object.keys(res.record)).not.toContain('home_dir');

@@ -163,7 +163,9 @@ export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '',
     return { ...r, outcome: 'failure', scopeMismatch: { requested, executed } };
   }
   // V5-09: `reported` = the genuine result the worker reported when the disposition differs (e.g. completed after STOP -> cancelled).
-  return emit(projectRoot, missionId, 'job.end', { jobId: jid, outcome, ref: clean(ref, 200), ...(executed ? { scope: executed } : {}), ...(reported && reported !== outcome ? { reported } : {}) });
+  // A success that reports no executed scope for a job with a requested scope is kept, but marked unverified.
+  const requestedAny = !executed && outcome === 'success' ? readPlan(projectRoot, missionId)?.jobs.find((x) => x.jobId === jid)?.scope : '';
+  return emit(projectRoot, missionId, 'job.end', { jobId: jid, outcome, ref: clean(ref, 200), ...(executed ? { scope: executed } : {}), ...(requestedAny ? { scopeUnverified: true } : {}), ...(reported && reported !== outcome ? { reported } : {}) });
 }
 export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '', consumerRef = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -333,7 +335,7 @@ function applyPlanEvents(st, events) {
         st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }].slice(-60);
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
-      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; } break; }
+      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; if (d.scopeUnverified) j.executedScope = 'unknown'; } break; }
       case 'job.conflict': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j) j.conflicts = [...(j.conflicts || []), { recorded: d.recorded, received: d.received, ref: d.ref || '', ts: e.ts }].slice(-5); break; }
       case 'release.record': {
         const i = st.releases.findIndex((r) => r.version === d.version && r.tag === d.tag);

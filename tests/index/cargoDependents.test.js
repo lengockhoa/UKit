@@ -41,6 +41,9 @@ describe('cargo dependents and unrelated crates', () => {
     // bounded plan (2 dependents max): every named dependent must be one of the detected ones, never `other`
     expect(all.filter((c) => /^cargo test -p (?:app|cli|wsd|wsd2)$/.test(c))).toHaveLength(2);
     expect(all.join(' ')).not.toMatch(/-p other/);
+    // 2026-12-10 review minor: dependents past the bound are named, never dropped silently.
+    const planned = all.map((c) => (/^cargo test -p (\S+)$/.exec(c) || [])[1]).filter(Boolean);
+    expect([...planned, ...(deps.omittedDependents || [])].sort()).toEqual(['app', 'cli', 'wsd', 'wsd2']);
   });
 
   it('a workspace-inherited dependency is not a path dependent when the workspace entry is a registry version', async () => {

@@ -13,6 +13,7 @@ All notable changes to UKit are documented here.
 - Sol advisor (V5-07): each call records its packet revision and prompt revisions and stores a scrubbed question; resolved findings reopen when the requirement changes, with per-finding history.
 - Routing (V5-05): `orchestration.routeFallback` route classes, reasons and provider references are validated; the role flow records why a role was reordered. Decisions: a rejected option is never selected.
 - Index (V5-18): deleting a code file no longer leaves stale symbols after a full rebuild. Observability (V5-19): audit-only route rows no longer claim `telemetry_complete`.
+- Review follow-ups: a job success that omits its executed scope when one was requested is kept with `executedScope: unknown`; safe-patch re-checks the real path right before writing (a symlink swapped in meanwhile is refused); a Cargo plan names dependent crates beyond its bound instead of dropping them; a reply opening with a stand-alone refusal ("no, GCS") stays ambiguous instead of selecting the named option.
 - CHANGELOG 5.2.26-5.2.35 moved to `docs/archive/CHANGELOG-5.2.26-5.2.35.md`.
 - Ledger: 2126 done, 9595 partial, 58 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
 
