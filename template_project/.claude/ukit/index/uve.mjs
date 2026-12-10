@@ -312,12 +312,70 @@ const countedFor = (entries, rules) => entries.filter((e) => hasSnapshot(e.rec) 
 
 const platformOf = (rec) => (typeof rec.platform === 'string' && rec.platform ? rec.platform : 'unknown');
 
+// ---------------------------------------------------------------- miss supersession (rule fixed-and-cleared-v1)
+// A confirmed miss is never deleted from the ledger. It stops closing the gate ONLY when ALL of these hold:
+//  1. a declaration docs/release/uve-evidence/supersede-*.json (kind uve-supersede, rule SUPERSEDE_RULE) names its platform,
+//     the miss evidence file id (sha256 of the file: editing it voids the match), the mutation id and every missed test file,
+//     the fix commit (40-hex) and a non-empty cause;
+//  2. git proves the miss snapshot is a strict ancestor of the fix commit (the miss predates the fix);
+//  3. a DIFFERENT counted evidence file on the SAME platform, whose snapshot contains the fix commit, re-ran the IDENTICAL
+//     mutation (same id, file, category, kind and mutationDigest = sha256 of what it changes, recorded by uve-shadow.mjs,
+//     which is outside rulesHash) without error and with 0 false negatives.
+// Anything unprovable (no git, unknown commit, malformed declaration, missing digest, repeated id in one evidence file) keeps
+// the miss counted: fail closed. Ancestry needs git, so readGate spawns it on the daily path only while a miss exists.
+export const SUPERSEDE_RULE = 'fixed-and-cleared-v1';
+const HEX40 = /^[0-9a-f]{40}$/;
+
+export function readSupersessions(root, dir = ledgerDir(root)) {
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => /^supersede-.*\.json$/.test(n)).sort(); } catch { return []; }
+  return names.map((n) => { const f = path.join(dir, n); const rec = readJson(f); return rec?.kind === 'uve-supersede' ? { name: n, id: idOfFile(f), rec } : null; }).filter(Boolean);
+}
+
+/** git-backed ancestry check (a is an ancestor of b, or equal); false when either commit is unknown or git is unavailable. */
+export const gitIsAncestor = (root) => (a, b) => HEX40.test(a ?? '') && HEX40.test(b ?? '')
+  && spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: root, timeout: 20000 }).status === 0;
+
+/** Key of one comparison inside one evidence file (mutation id + mutated file). */
+export const missKey = (evidenceId, r) => `${evidenceId}#${r.id}#${r.file}`;
+const DIGEST = /^[0-9a-f]{64}$/;
+const sameMutation = (a, b) => a.id === b.id && a.file === b.file && a.category === b.category && a.kind === b.kind
+  && DIGEST.test(a.mutationDigest ?? '') && a.mutationDigest === b.mutationDigest;
+
+/** missKey()s of counted misses retired under SUPERSEDE_RULE, with the proof for each. Pure given isAncestor. */
+export function supersededMisses(counted, supersessions = [], isAncestor = () => false) {
+  const keys = new Set(); const proof = [];
+  const decls = supersessions.map((s) => ({ ...s.rec, declId: s.id })).filter((d) => d.rule === SUPERSEDE_RULE && HEX40.test(d.fixCommit ?? '')
+    && typeof d.platform === 'string' && typeof d.cause === 'string' && d.cause.trim() && Array.isArray(d.misses));
+  for (const e of counted) {
+    const results = e.rec.results ?? [];
+    for (const r of results) {
+      const fn = r.error ? [] : (r.falseNegatives ?? []);
+      if (!fn.length) continue;
+      if (results.filter((x) => x.id === r.id).length !== 1) continue; // ambiguous id within one evidence file (even if a twin errored): no proof, stricter by design
+      const plat = platformOf(e.rec); const head = e.rec.snapshot.head;
+      for (const d of decls) {
+        if (d.platform !== plat) continue;
+        const m = d.misses.find((x) => x?.evidence === e.id && x.id === r.id && Array.isArray(x.tests) && fn.every((t) => x.tests.includes(t)));
+        if (!m || head === d.fixCommit || !isAncestor(head, d.fixCommit)) continue;
+        const clear = counted.find((c) => c.id !== e.id && platformOf(c.rec) === plat && isAncestor(d.fixCommit, c.rec.snapshot.head)
+          && (c.rec.results ?? []).some((cr) => sameMutation(cr, r) && !cr.error && (cr.falseNegatives ?? []).length === 0));
+        if (!clear) continue;
+        keys.add(missKey(e.id, r));
+        proof.push({ platform: plat, evidence: e.id, mutation: r.id, tests: fn, fixCommit: d.fixCommit, declaration: d.declId, clearedBy: clear.id });
+        break;
+      }
+    }
+  }
+  return { keys, proof };
+}
+
 /** Criteria for ONE platform group of counted entries. `live` = the live native probe applies (current platform only). */
-function checkGroup(mine, { nativeOk, live, criteria }) {
+function checkGroup(mine, { nativeOk, live, criteria, superseded = new Set() }) {
   const reasons = [];
   const results = mine.flatMap((e) => (e.rec.results ?? []).map((r) => ({ ...r, evidence: e.id })));
   const ok = results.filter((r) => !r.error);
-  const misses = ok.reduce((a, r) => a + (r.falseNegatives?.length ?? 0), 0);
+  const misses = ok.reduce((a, r) => a + (superseded.has(missKey(r.evidence, r)) ? 0 : (r.falseNegatives?.length ?? 0)), 0);
   const detected = ok.filter((r) => r.detected).length;
   const kinds = new Set(ok.map((r) => r.category).filter(Boolean));
   const stats = { evidenceFiles: mine.length, comparisons: ok.length, errored: results.length - ok.length, detected, misses, kinds: [...kinds].sort() };
@@ -342,11 +400,12 @@ function checkGroup(mine, { nativeOk, live, criteria }) {
  * Entries without a platform are grouped as 'unknown' and never open anything. A confirmed miss on ANY platform closes all.
  * Returns the current platform's { open, reasons, stats, evidence, snapshots } plus `platforms` { key: { open, reasons, stats, evidenceIds } }.
  */
-export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, criteria = GATE_CRITERIA, platform = prebuildKey() } = {}) {
+export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, criteria = GATE_CRITERIA, platform = prebuildKey(), supersessions = [], isAncestor = () => false } = {}) {
   const mine = countedFor(entries, rules);
+  const sup = supersededMisses(mine, supersessions, isAncestor);
   const groups = new Map([[platform, []]]);
   for (const e of mine) { const k = platformOf(e.rec); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
-  const checked = new Map([...groups].map(([k, g]) => [k, checkGroup(g, { nativeOk, live: k === platform, criteria })]));
+  const checked = new Map([...groups].map(([k, g]) => [k, checkGroup(g, { nativeOk, live: k === platform, criteria, superseded: sup.keys })]));
   const totalMisses = [...checked.values()].reduce((a, c) => a + c.misses, 0);
   const platforms = {};
   for (const [k, c] of checked) {
@@ -356,7 +415,7 @@ export function checkCriteria(entries, { rules = rulesHash(), nativeOk = false, 
     platforms[k] = { open: reasons.length === 0, reasons, stats: c.stats, evidenceIds: c.evidence, snapshotIds: c.snapshots };
   }
   const cur = platforms[platform]; const c = checked.get(platform);
-  return { open: cur.open, reasons: cur.reasons, stats: cur.stats, evidence: c.evidence, snapshots: c.snapshots, platform, platforms, totalMisses };
+  return { open: cur.open, reasons: cur.reasons, stats: cur.stats, evidence: c.evidence, snapshots: c.snapshots, platform, platforms, totalMisses, superseded: sup.proof };
 }
 
 /** Prebuild key as in prebuilds/manifest.json (src/native/prebuilds.js NATIVE_TARGETS): linux keys carry the libc. */
@@ -404,11 +463,11 @@ export function writeGate(root, { seeded = 0, missed = 0, extra = {} }, file = g
 const nativeEnv = (root) => { const bin = process.env.UKIT_NATIVE_BIN ? null : repoPrebuiltBin(root); return bin ? { ...process.env, UKIT_NATIVE_BIN: bin } : process.env; };
 export async function evaluateGate(root, { nativeProbe = () => probeNativeImpact({ env: nativeEnv(root) }), file = gatePath(root), dir = ledgerDir(root), now = new Date() } = {}) {
   const entries = readLedger(root, dir);
-  const check = checkCriteria(entries, { nativeOk: await nativeProbe() });
+  const check = checkCriteria(entries, { nativeOk: await nativeProbe(), supersessions: readSupersessions(root, dir), isAncestor: gitIsAncestor(root) });
   const s = check.stats;
   const rec = writeGate(root, {
     seeded: check.open ? s.comparisons : 0, missed: check.totalMisses,
-    extra: { open: check.open, platform: check.platform, platforms: check.platforms, criteria: GATE_CRITERIA, stats: s, reasons: check.reasons, evidenceIds: check.evidence, snapshotIds: check.snapshots, producingVersion: producingVersion(root), evaluatedAt: now.toISOString() },
+    extra: { open: check.open, platform: check.platform, platforms: check.platforms, criteria: GATE_CRITERIA, stats: s, reasons: check.reasons, evidenceIds: check.evidence, snapshotIds: check.snapshots, superseded: check.superseded, supersedeRule: SUPERSEDE_RULE, producingVersion: producingVersion(root), evaluatedAt: now.toISOString() },
   }, file);
   return { open: check.open, reasons: check.reasons, stats: s, file, record: rec };
 }
@@ -428,7 +487,9 @@ export function readGate(root, file = gatePath(root), dir = ledgerDir(root)) {
   const entries = readLedger(root, dir);
   const have = new Set(entries.map((e) => e.id));
   if (plat.evidenceIds.some((id) => !have.has(id))) return { open: false, reason: 'gate evidence missing or modified (re-evaluate)' };
-  const misses = countedFor(entries, rec.rulesHash).reduce((a, e) => a + (e.rec.results ?? []).reduce((b, r) => b + (r.falseNegatives?.length ?? 0), 0), 0);
+  const counted = countedFor(entries, rec.rulesHash);
+  const sup = counted.some((e) => (e.rec.results ?? []).some((r) => r.falseNegatives?.length)) ? supersededMisses(counted, readSupersessions(root, dir), gitIsAncestor(root)).keys : new Set();
+  const misses = counted.reduce((a, e) => a + (e.rec.results ?? []).reduce((b, r) => b + (sup.has(missKey(e.id, r)) ? 0 : (r.falseNegatives?.length ?? 0)), 0), 0);
   if (misses > 0) return { open: false, reason: `gate closed: ${misses} confirmed miss(es) in the shadow ledger` };
   return { open: true, reason: `gate open (${key}): ${rec.seeded} shadow comparisons, 0 confirmed misses`, seeded: rec.seeded };
 }

@@ -198,6 +198,14 @@ opens only when the entry for the platform it runs on is open (a record without 
   are the run-48440246895 records from before the lock fix. The gate rule is "a confirmed miss on any platform closes all", so `gate.json` is still **CLOSED everywhere**. It was not
   forced open: superseding pre-fix miss evidence needs an explicit, reviewed rule (for example retiring misses whose cause has a merged fix plus a clean rerun on the fix commit), not a
   ledger edit.
+- **Supersede rule `fixed-and-cleared-v1`** (`SUPERSEDE_RULE` in `uve.mjs`). A confirmed miss is never deleted from the ledger. It stops closing the gate only when all three hold:
+  1. A declaration `uve-evidence/supersede-*.json` (`kind: uve-supersede`) names the platform, the miss evidence file id (its sha256, so editing the file voids the match), the mutation id, every missed test, the fix commit and a cause.
+  2. `git merge-base --is-ancestor` proves the miss snapshot is strictly older than the fix.
+  3. A different counted evidence file on the same platform, at a snapshot that contains the fix, ran the **identical** mutation with no error and 0 false negatives. Identical means the same id, file, category and kind, plus the same `mutationDigest`: the harness records a sha256 of what each mutation changes.
+
+  Anything unprovable keeps the miss counted: no git, an unknown commit, a missing digest, or a mutation id repeated inside one evidence file. `gate.json` lists each retired miss with its proof under `superseded`. Removing the declaration makes the miss count again in `readGate`.
+
+  This edit changes `uve.mjs`, so it changes `rulesHash`. All earlier evidence, including runs 48440246895 and 48447047988, no longer counts. The gate state comes only from a new v3 shadow run at a commit that contains the fix.
 
 ## Selection safety policy (341-360)
 

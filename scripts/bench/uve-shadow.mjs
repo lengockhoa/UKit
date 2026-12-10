@@ -7,6 +7,7 @@
 //   node scripts/bench/uve-shadow.mjs --scratch <dir outside /tmp> [--dirs tests/core,tests/index] [--only <n,n>]
 // The scratch dir is a git worktree of HEAD (created if absent, node_modules symlinked); every mutation is reverted.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -127,8 +128,10 @@ for (const m of MUTATIONS) {
   const abs = path.join(scratch, m.file);
   const orig = fs.readFileSync(abs, 'utf8');
   m.from = m.from.replace(/\\n/g, '\n'); m.to = m.to.replace(/\\n/g, '\n');
+  // What the mutation actually does: a clean rerun can retire a miss (uve.mjs SUPERSEDE_RULE) only for the identical mutation.
+  const mutationDigest = crypto.createHash('sha256').update(JSON.stringify([m.category, m.kind, m.file, m.from, m.to])).digest('hex');
   const n = orig.split(m.from).length - 1;
-  if (n !== 1) { results.push({ id: m.id, kind: m.kind, file: m.file, error: `mutation anchor matched ${n} times` }); continue; }
+  if (n !== 1) { results.push({ id: m.id, kind: m.kind, file: m.file, mutationDigest, error: `mutation anchor matched ${n} times` }); continue; }
   try {
     fs.writeFileSync(abs, orig.replace(m.from, () => m.to));
     refreshIndex(m.file); // the normal flow: index refreshed after an edit
@@ -152,7 +155,7 @@ for (const m of MUTATIONS) {
         try { const r = runVitest([file], `m${m.id}-iso`); return { failed: r.failed.length > 0, detail: r.failed.length ? r.detail : null }; } finally { fs.writeFileSync(abs, mutatedText); }
       },
     });
-    results.push({ id: m.id, category: m.category, kind: m.kind, file: m.file, authority: plan.authority, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, accountingEqual: acct === universe.length, counts: plan.counts, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, outsideSelection: outside, falseNegatives: falseNeg, falseNegativeEvidence: confirmedEvidence, unconfirmedOutside: unconfirmed });
+    results.push({ id: m.id, category: m.category, kind: m.kind, file: m.file, mutationDigest, authority: plan.authority, changed, forcedAll: plan.forcedAll, selected: selected.size, universe: universe.length, accountingEqual: acct === universe.length, counts: plan.counts, selectionRatio: +(selected.size / universe.length).toFixed(4), failingTests: failing, detected, outsideSelection: outside, falseNegatives: falseNeg, falseNegativeEvidence: confirmedEvidence, unconfirmedOutside: unconfirmed });
     console.error(`[uve-shadow] #${m.id} ${m.kind} ${m.file}: selected ${selected.size}/${universe.length}, failing ${failing.length}, FN ${falseNeg.length}`);
   } finally {
     sh('git', ['checkout', '--', m.file]); // revert the mutation (file-scoped)
