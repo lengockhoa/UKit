@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.29 - 2026-12-10
+
+### Fixes
+- Windows: a lock directory that another process is still deleting makes `mkdir` fail with EPERM/EACCES instead of EEXIST. `withAsyncLock` now treats that as lock contention and waits, so concurrent state updates are no longer lost on win32 (found by the UVE shadow run). Other platforms still throw on EPERM.
+
+### Release tooling
+- UVE shadow miss rule `isolation-rerun-v3`: baseline and mutated reruns are interleaved and every rerun records its failing cases; the gate counts only evidence produced under the current rule.
+- `trace-report.mjs` writes an owner report that copies the combined master and adds a status line under every requirement. Trace seeds are bound to the master capture they were written for.
+
 ## 5.2.28 - 2026-12-10
 
 ### Features
