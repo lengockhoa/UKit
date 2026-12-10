@@ -254,11 +254,31 @@ export function repairTornTail(base) {
   } catch { return false; }
 }
 
+// Highest P-n recorded in the journal. Prompt ids grow with journal order, so only the newest non-empty segment is
+// read (bounded by SEGMENT_MAX_BYTES); used once, when the claims directory holds no marker.
+function lastJournalPromptNum(projectRoot, mid) {
+  const files = segmentFiles(path.join(missionDir(projectRoot, mid), 'journal'));
+  for (let i = files.length - 1; i >= 0; i -= 1) {
+    let raw = '';
+    try { raw = fs.readFileSync(files[i], 'utf8'); } catch { continue; }
+    let max = 0;
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue;
+      try { const p = JSON.parse(line); max = Math.max(max, Number(String(p?.promptId ?? '').replace(/\D/g, '')) || 0); } catch { /* torn line */ }
+    }
+    if (max > 0) return max;
+  }
+  return 0;
+}
+
 export function claimPromptId(projectRoot, mid) {
   const dir = path.join(missionDir(projectRoot, mid), 'claims');
   fs.mkdirSync(dir, { recursive: true });
   let n = 0;
   try { for (const f of fs.readdirSync(dir)) n = Math.max(n, Number(f.replace(/\D/g, '')) || 0); } catch { /* */ }
+  // V5-11 #102: mission state carried over without its claim markers (a predecessor store copied or restored
+  // without the empty claims/ files) must not restart at P-1 and reuse an id the journal already holds.
+  if (n === 0) n = lastJournalPromptNum(projectRoot, mid);
   for (let i = 0; i < 10000; i += 1) {
     n += 1;
     try { fs.closeSync(fs.openSync(path.join(dir, String(n)), 'wx')); return `P-${n}`; } catch (e) { if (e.code !== 'EEXIST') throw e; }
