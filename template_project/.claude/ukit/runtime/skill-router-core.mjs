@@ -1701,7 +1701,13 @@ function planRequiredEvidence(plan, routeSummary = {}) {
         ...(config?.memoryV2 && typeof config.memoryV2 === 'object' ? config.memoryV2 : {}),
       },
     };
-    const eligibleItems = items
+    const stage = flags.resolveMemoryStage(memoryConfig, 'eligibility', { projectId: identity?.projectId ?? null });
+    let legacy = stage === 'off' || stage === 'shadow';
+    if (!legacy) {
+      try { await fs.promises.access(path.join(buildRuntimePaths(projectRoot).memoryRoot, 'v2', 'records.json')); }
+      catch (error) { legacy = error?.code === 'ENOENT'; }
+    }
+    const eligibleItems = (legacy ? items : [])
       .filter((item) => item.type !== 'user')
       .filter((item) => (
         item.type === 'project'
@@ -1724,7 +1730,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
         includeUser: false,
         now,
       };
-      for (const record of Array.isArray(doc?.records) ? doc.records : []) {
+      const records = typeof doc?.schemaVersion === 'number' && doc.schemaVersion <= 2 && Array.isArray(doc.records) ? doc.records : [];
+      for (const record of records) {
         if (!record || typeof record !== 'object' || record.status !== 'active') continue;
         if (record.valid_until != null && record.valid_until <= now) continue;
         if (!policyMirror.eligible(record, eligibleCtx).ok) continue;

@@ -1190,7 +1190,7 @@ export async function listMemoryV2RecordItems(runtimePathsOrRoot, { config, proj
     return [];
   }
   const doc = await readJson(path.join(memoryRoot, 'v2', 'records.json'), null);
-  const records = Array.isArray(doc?.records) ? doc.records : [];
+  const records = typeof doc?.schemaVersion === 'number' && doc.schemaVersion <= 2 && Array.isArray(doc.records) ? doc.records : [];
   const now = Date.now();
 
   return records
@@ -1213,8 +1213,16 @@ export async function listMemoryV2RecordItems(runtimePathsOrRoot, { config, proj
 async function listMemoryItems(projectRoot, { config, projectId } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const userMemory = (await readJson(runtimePaths.userMemoryPath, null)) ?? { preferences: {}, rules: [] };
-  const projectMemories = await readDirectoryJsonItems(runtimePaths.projectsDir);
-  const sessionMemories = await readDirectoryJsonItems(runtimePaths.sessionsDir);
+  // Once a v2 store exists it is authoritative, including archived records and
+  // tombstones. Never revive its legacy source files after forget or corruption.
+  const stage = resolveMemoryStage(config, 'eligibility', { projectId });
+  let legacy = stage === 'off' || stage === 'shadow';
+  if (!legacy) {
+    try { await fs.access(path.join(runtimePaths.memoryRoot, 'v2', 'records.json')); }
+    catch (error) { legacy = error?.code === 'ENOENT'; }
+  }
+  const projectMemories = legacy ? await readDirectoryJsonItems(runtimePaths.projectsDir) : [];
+  const sessionMemories = legacy ? await readDirectoryJsonItems(runtimePaths.sessionsDir) : [];
   const recordMemories = await listMemoryV2RecordItems(runtimePaths, { config, projectId });
   return [
     {
