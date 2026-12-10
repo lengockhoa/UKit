@@ -18,8 +18,9 @@
 //   addRequirement({promptId,text,kind,priority,workstream,parent,scope}) / addTask({reqIds,title,workstream,paths,parent,outcome})
 //   addAc({taskId,reqId,text}) / addEdge({from,to,type,promptId}) (edges: DEPENDS_ON BLOCKS IMPLEMENTS RELATES_TO MODIFIES SUPERSEDES REGRESSES VERIFIED_BY)
 //   setTaskStatus(taskId, status, {owner,paths}) -- 'verified' is REJECTED here; the only road to verified is recordEvidence.
-//   recordEvidence(acId, {kind:'receipt'|'test'|'commit'|'review', ref, gitRev?, ts?, missionId?, files?, candidate?}) -> bool   (kind+ref required)
-//     binds mission+candidate+file hashes; foreign missionId rejected (g.lastRejection='foreign-mission'); same kind+ref twice credits once
+//   recordEvidence(acId, {kind:'receipt'|'test'|'commit'|'review', ref, gitRev?, ts?, missionId?, taskId?, jobId?, worktree?, taskRevision?, files?, candidate?}) -> bool
+//     binds mission+task+job+worktree+issued task revision+candidate+file hashes; foreign missionId/taskId rejected
+//     (g.lastRejection='foreign-mission'|'foreign-task', persisted as ac.rejected[] with the true origin); same kind+ref twice credits once
 //        AC -> verified; task -> verified once all its ACs are verified.
 //   readySet() -> task[]   topological: pending/ready/invalidated, all DEPENDS_ON deps verified, no BLOCKS from unverified tasks, no blocker.
 //   invalidateByPaths(paths) -> taskIds   only verified/done_unverified tasks whose paths overlap are invalidated (their ACs go stale).
@@ -133,6 +134,8 @@ export function createGraph(snap) {
         const ac = s.acs[d.id];
         if (d.evidence) { ac.evidence = [...(ac.evidence || []), d.evidence]; ac.status = 'verified'; } else Object.assign(ac, d.patch);
       } break;
+      // V5-08: a refused receipt association is kept beside the AC with the receipt's true origin (never as evidence).
+      case 'ac.reject': if (s.acs[d.id]) { const ac = s.acs[d.id]; ac.rejected = [...(ac.rejected || []), d.rejection].slice(-10); } break;
       case 'edge.add': { const k = `${d.edge.from}|${d.edge.to}|${d.edge.type}`; if (!edgeKeys.has(k)) { edgeKeys.add(k); s.edges.push(d.edge); } } break;
       case 'ws.add': if (!s.workstreams[d.ws.id]) { s.workstreams[d.ws.id] = d.ws; bump('W', d.ws.id); } break;
       case 'bind': bindings.delete(d.iid); bindings.set(d.iid, { taskId: d.taskId, reqIds: d.reqIds || [] });
@@ -248,8 +251,19 @@ export function createGraph(snap) {
         g.lastRejection = null;
         if (!ac || !EVIDENCE_KINDS.has(evidence.kind) || !evidence.ref) return false;
         // Foreign receipt: evidence minted under another mission never verifies an AC here.
-        if (evidence.missionId && g.missionId && evidence.missionId !== g.missionId) { g.lastRejection = 'foreign-mission'; return false; }
         const ref = String(evidence.ref);
+        // V5-08: origin provenance the receipt carries (issuing task, job, worktree). Never defaulted to the AC's own task.
+        const origin = {};
+        for (const k of ['missionId', 'taskId', 'jobId', 'worktree']) if (evidence[k]) origin[k] = String(evidence[k]).slice(0, 200);
+        if (Number.isInteger(evidence.taskRevision) && evidence.taskRevision > 0) origin.taskRevision = evidence.taskRevision;
+        const reject = (reason) => {
+          g.lastRejection = reason;
+          emit('ac.reject', { id: acId, rejection: { reason, kind: evidence.kind, ref: ref.slice(0, 200), association: { missionId: g.missionId || null, taskId: ac.taskId }, origin, ts: Date.now() } });
+          return false;
+        };
+        if (evidence.missionId && g.missionId && evidence.missionId !== g.missionId) return reject('foreign-mission');
+        // A receipt issued for another task (e.g. a similar command run for it) never verifies this AC.
+        if (evidence.taskId && evidence.taskId !== ac.taskId) return reject('foreign-task');
         // A38: a result recorded as UNKNOWN/unavailable (live run, gateway, ...) is the absence of evidence, never proof.
         if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { g.lastRejection = 'unavailable-evidence'; return false; }
         // Replay: same kind+ref on this AC credits once.
@@ -257,8 +271,10 @@ export function createGraph(snap) {
         const mid = evidence.missionId || g.missionId || null;
         const root = g.projectRoot;
         const bound = evidence.files && root ? bindFiles(root, evidence.files) : null;
-        const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now(), taskRevision: taskRevision(s.tasks[ac.taskId]) };
+        const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now(), taskId: ac.taskId, taskRevision: origin.taskRevision || taskRevision(s.tasks[ac.taskId]) };
         if (mid) rec.missionId = mid;
+        if (origin.jobId) rec.jobId = origin.jobId;
+        if (origin.worktree) rec.worktree = origin.worktree;
         const cand = evidence.candidate || (root ? candidateOf(root) : null);
         if (cand) rec.candidate = cand;
         if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
@@ -500,7 +516,7 @@ export async function loadGraph({ projectRoot, missionId } = {}) {
 }
 
 // Event kinds the reducer folds into graph state (keep in sync with reduce() above).
-export const GRAPH_EVENT_KINDS = new Set(['req.add', 'req.update', 'task.add', 'task.update', 'ac.add', 'ac.update',
+export const GRAPH_EVENT_KINDS = new Set(['req.add', 'req.update', 'task.add', 'task.update', 'ac.add', 'ac.update', 'ac.reject',
   'edge.add', 'ws.add', 'bind', 'blocker.set', 'blocker.clear']);
 
 export async function persistGraph(graph, { projectRoot, missionId, expectGraphSeq } = {}) {

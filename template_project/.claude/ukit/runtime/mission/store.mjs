@@ -68,8 +68,11 @@ export function ensureMission({ projectRoot, sessionKey } = {}) {
       active.activeMissionId = `M-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
       created = true;
     }
-    const mid = active.activeMissionId;
     const key = reservedSafe(sessionKey || 'default');
+    // V5-08: a session already bound to a mission keeps it, so its prompts (an owner STOP above all) are journaled in the
+    // same mission the session map and the STOP gate read; only an unbound session joins the active mission.
+    const own = active.sessions[key]?.missionId;
+    const mid = own && fs.existsSync(missionDir(projectRoot, own)) ? own : active.activeMissionId;
     if (!active.sessions[key] || active.sessions[key].missionId !== mid) {
       active.sessions[key] = { ...(active.sessions[key] || {}), missionId: mid, lastSeq: active.sessions[key]?.lastSeq || 0 };
       created = created || false;
