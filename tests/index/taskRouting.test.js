@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -31,7 +31,7 @@ async function createRouteFixtureFile(relativePath, contents = 'export default t
   await fs.writeFile(absolutePath, contents, 'utf8');
 }
 
-async function seedOrchestrationLadderFixtureProject() {
+async function buildOrchestrationLadderFixtureProject() {
   await fs.writeFile(
     path.join(tmpDir, 'package.json'),
     JSON.stringify({
@@ -56,6 +56,25 @@ async function seedOrchestrationLadderFixtureProject() {
 
   await buildCodeIndex({ rootDir: tmpDir });
 }
+
+// Fast-tests: the ladder fixture (files + code index) is identical for every test that seeds it, so it is
+// built once per file and copied (timestamps kept, so index freshness checks see the same state) into
+// each test's own tmpDir. Each test still owns an isolated copy; nothing is shared mutable state.
+let ladderTemplateDir = null;
+async function seedOrchestrationLadderFixtureProject() {
+  if (!ladderTemplateDir) {
+    const target = tmpDir;
+    ladderTemplateDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-task-route-ladder-'));
+    tmpDir = ladderTemplateDir;
+    await fs.mkdir(path.join(tmpDir, '.claude', 'skills'), { recursive: true });
+    try { await buildOrchestrationLadderFixtureProject(); } finally { tmpDir = target; }
+  }
+  await fs.cp(ladderTemplateDir, tmpDir, { recursive: true, preserveTimestamps: true, force: true });
+}
+
+afterAll(async () => {
+  if (ladderTemplateDir) await fs.rm(ladderTemplateDir, { recursive: true, force: true });
+});
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-task-route-'));
