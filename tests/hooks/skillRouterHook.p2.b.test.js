@@ -209,8 +209,8 @@ describe('skill-router hook (2/6)', () => {
     await fs.writeFile(file, `${entries.map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
     return file;
   }
-// G22: confirm-first is the owner's conservative opt-in; the default (balanced) runs the broad check itself.
-it.each([['conservative', true], ['balanced', false]])('broad risky verification with no related tests under %s autonomy: ask=%s', async (level, ask) => {
+// G22: confirm-first is the owner's conservative opt-in (the balanced default lives in skillRouterAutonomy.test.js).
+it('marks broad risky verification for confirmation when there are no related tests under conservative autonomy', async () => {
     await createSkill('discover-security');
     await createIndexCoreStub(`
 export async function resolveContext({ targetFile, taskType }) {
@@ -243,10 +243,8 @@ export async function resolveContext({ targetFile, taskType }) {
       }, null, 2),
       'utf8',
     );
-    if (level === 'conservative') {
-      await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
-      await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({ autonomy: { level } }), 'utf8');
-    }
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({ autonomy: { level: 'conservative' } }), 'utf8');
 
     runHookSync({
       cwd: tmpDir,
@@ -263,18 +261,11 @@ export async function resolveContext({ targetFile, taskType }) {
     );
 
     expect(state).not.toHaveProperty('verificationRecommendation');
-    if (ask) {
-      expect(state).not.toHaveProperty('helpers');
-      expect(state.routeSummary.helperHint).toBe('verify-context.mjs target=src/auth/tokenStore.js type=non-trivial');
-      expect(state.routeSummary.policyMode).toBe('confirm-then-broad');
-      expect(state.routeSummary.nextActionType).toBe('ask-user-confirmation');
-      expect(state.routeSummary.nextActionCommand).toBeNull();
-    } else {
-      expect(state.routeSummary.policyMode).toBe('auto-run-primary');
-      expect(state.routeSummary.nextActionType).not.toBe('ask-user-confirmation');
-      expect(state.routeSummary.nextActionCommand).toBe('yarn test');
-      expect(state.helpers.verificationHelperHint).toBe('verify-context.mjs target=src/auth/tokenStore.js type=non-trivial');
-    }
+    expect(state).not.toHaveProperty('helpers');
+    expect(state.routeSummary.helperHint).toBe('verify-context.mjs target=src/auth/tokenStore.js type=non-trivial');
+    expect(state.routeSummary.policyMode).toBe('confirm-then-broad');
+    expect(state.routeSummary.nextActionType).toBe('ask-user-confirmation');
+    expect(state.routeSummary.nextActionCommand).toBeNull();
     expect(state.routeSummary.primaryCommands).toEqual(['yarn test']);
     expect(state.routeSummary.fallbackCommands).toEqual(['yarn lint']);
   });

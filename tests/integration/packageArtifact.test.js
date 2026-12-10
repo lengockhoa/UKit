@@ -823,7 +823,6 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   (~4.4 KB) + runHook exports in the index scripts; measured 11,848,078. Raised once -> 11,860,000.
     // 2026-12-09 5.2.22: ceiling kept at 11,860,000 (not raised); CHANGELOG 3.5.9-3.5.20 moved to
     //   docs/archive/ to make room for the EXEC-05 rules/playbooks.
-    // 2026-12-10 5.2.29 (Goal 22): ceiling kept; CHANGELOG 5.1.5-5.2.0 moved to docs/archive/.
     expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_860_000);
 
     const canvasFontFiles = (packMeta.files || [])
