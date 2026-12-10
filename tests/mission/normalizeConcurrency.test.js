@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanRoots, setup, mkRoot } from './_wp3-helpers.js';
 import { requestNormalized, getNormalized, putNormalized } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
 import { missionDir } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
@@ -95,6 +95,22 @@ describe('lost acknowledgment', () => {
     await expect(requestNormalized({ ...c, sha: SHA, produce: async () => { throw new Error('provider down'); } })).rejects.toThrow('provider down');
     const r = await requestNormalized({ ...c, sha: SHA, produce: s.produce });
     expect(r.status).toBe('accepted'); expect(s.n).toBe(1);
+  });
+});
+
+describe('volumes without hard links', () => {
+  it('putNormalized falls back to an exclusive write when link is unsupported, still never overwriting', async () => {
+    const c = await setup();
+    const spy = vi.spyOn(fs, 'linkSync').mockImplementation(() => { const e = new Error('not supported'); e.code = 'ENOTSUP'; throw e; });
+    try {
+      const a = putNormalized({ ...c, sha: SHA, english: 'First.' });
+      expect(a.ok).toBe(true);
+      const b = putNormalized({ ...c, sha: SHA, english: 'Second.' });
+      expect(b.ok).toBe(false); expect(b.reason).toBe('budget-exhausted');
+      expect(getNormalized(c.projectRoot, c.missionId, SHA).english).toBe('First.');
+      expect(spy).toHaveBeenCalled(); // the fallback path really ran
+    } finally { spy.mockRestore(); }
+    expect(fs.readdirSync(path.dirname(`${nDir(c)}.json`)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   });
 });
 

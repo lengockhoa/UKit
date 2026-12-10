@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=48a11121ae1d26967166a418abe9c4b3f7f39e0a files=95 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=e039a41cbdc6b31a0c125bcb134c215c6393cdc4 files=95 -->
 
 Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 2026-12-10). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -22,8 +22,8 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 - `template_project/.claude/ukit/runtime/handoff-provenance.mjs` exports adoptLegacyHandoffRun, authorityPath, bindHandoffRun, claimHandoffResume, currentHandoffRecovery, describeLegacyHandoffCursor; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/language.mjs` exports bindDelivery, buildMapping, detectLanguage, getNormalized, isShortPrompt, languageInstruction; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/token-utils.mjs` exports buildCompactMachineKey, buildRuntimePaths, compactContextBlock, compressLine, compressMarkdownLines, estimateTokenCount; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/mission/classify.mjs` exports advisoryClause, classifyKind, classifyPrompt, extractRequirements, fenceSkipLines, foldIntent; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/observability-emit.mjs` exports buildOutcomeObservedRecord, deriveEnforcement, emitOutcomeObserved, emitSessionBoot, loadEmitConfig, outcomePlaybook; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/memory-validity.mjs` exports STALE_MARKER, anchorKey, captureAnchors, extractAnchors, isFilePath, loadAnchors; imported by 5+ file(s)
 - ... 81 more file(s) under `template_project/.claude/ukit/runtime`.
 
 ## Entry points (imported from outside the module)
@@ -42,7 +42,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (259): `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/ci/ciCheck.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, `tests/cli/mission.test.js`, ...
+- tests (258): `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/ci/ciCheck.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, `tests/cli/mission.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...

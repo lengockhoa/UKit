@@ -62,6 +62,11 @@ describe('V5-01 305: operation-looking command inside an example stays inert', (
     expect(texts.some((t) => /production database/.test(t))).toBe(false);
     expect(texts.some((t) => /pagination/.test(t))).toBe(true);
   });
+  it('ordinary words before a plain fence ("theo mẫu sau:", "sample app spec") do not make it an example', () => {
+    const F = '```';
+    expect(extractRequirements(`Làm theo mẫu sau:\n${F}\n1. Add dark mode.\n2. Add export.\n${F}`).requirements.map((r) => r.text)).toEqual(expect.arrayContaining(['Add dark mode', 'Add export']));
+    expect(extractRequirements(`Implement the sample app spec below:\n${F}\n1. Add pagination.\n${F}`).requirements.map((r) => r.text)).toContain('Add pagination');
+  });
   it('an unclosed fence does not swallow the rest of the master', () => {
     const texts = extractRequirements('Add dark mode.\n```\nnever closed\nAlso add pagination.').requirements.map((r) => r.text);
     expect(texts.some((t) => /pagination/.test(t))).toBe(true);

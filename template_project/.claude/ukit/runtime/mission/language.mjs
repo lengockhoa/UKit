@@ -205,7 +205,7 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
     const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), missionId, ts: Date.now() };
     const tmp = `${f}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(rec));
-    try { fs.linkSync(tmp, f); } finally { try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ } } // link = atomic + no-clobber
+    try { linkOrCopyExclusive(tmp, f); } finally { try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ } } // atomic + no-clobber
     return { ok: true, record: rec };
   } catch (e) { return { ok: false, reason: e?.code === 'EEXIST' ? 'budget-exhausted' : 'error', ...(e?.code === 'EEXIST' ? { existing: getNormalized(projectRoot, missionId, sha) } : {}) }; }
 }
@@ -217,6 +217,15 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
 // -> {status:'accepted'|'pending'|'refused', record?, reused?, produced?, reason?}
 const intentFile = (projectRoot, missionId, sha) => path.join(missionDir(projectRoot, missionId), 'normalized', `${sha}.intent.json`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// link = atomic publish that never overwrites. Volumes without hard links (exFAT/FAT, some network shares) fall back to an
+// exclusive create of the same bytes: still no-clobber (EEXIST propagates), only the atomic-visibility guarantee is weaker.
+const NO_LINK = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'ENOSYS', 'EINVAL']);
+function linkOrCopyExclusive(src, dest) {
+  try { fs.linkSync(src, dest); } catch (e) {
+    if (!NO_LINK.has(e?.code)) throw e;
+    fs.writeFileSync(dest, fs.readFileSync(src), { flag: 'wx' });
+  }
+}
 function readIntent(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
 // A reservation's age comes from its ts; a file just created by a wx writer can be read before its content lands, so an
 // unreadable reservation is aged by its mtime (fresh = still pending), never assumed stale.
@@ -237,7 +246,7 @@ function takeOverStale(f, judged) {
   const aside = `${f}.stale-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
   try { fs.renameSync(f, aside); } catch { return; }
   const moved = intentState(aside);
-  if (moved && moved.key !== judged.key) { try { fs.linkSync(aside, f); } catch { /* a newer reservation exists */ } }
+  if (moved && moved.key !== judged.key) { try { linkOrCopyExclusive(aside, f); } catch { /* a newer reservation exists */ } }
   try { fs.rmSync(aside, { force: true }); } catch { /* best effort */ }
 }
 function clearIntent(f) {

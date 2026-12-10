@@ -11,7 +11,7 @@ import { fenceSkipLines } from './classify.mjs';
 
 const REF = /(?:appendix|appendices|attachment|attached|phụ lục|đính kèm)[^\n]{0,80}?[`"'(\[]?([\w][\w./-]*\.(?:md|txt|json|csv|ya?ml))\b/gi;
 // Project config/lock/secret-looking files are never adopted as material even when a master calls them "attached".
-const NOT_MATERIAL = /(?:^|\/)(?:package(?:-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|tsconfig[^/]*\.json|\.[^/]+|[^/]*(?:secret|credential|token|password)[^/]*)$/i;
+const NOT_MATERIAL = /(?:^|\/)(?:package(?:-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|tsconfig[^/]*\.json|\.[^/]+|[^/]*(?:secret|credential)[^/]*|[^/]*\.(?:pem|key|p12|pfx))$/i;
 const file = (projectRoot, mid) => path.join(missionDir(projectRoot, mid), 'materials.json');
 
 export function listMaterials(projectRoot, mid) {

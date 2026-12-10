@@ -143,10 +143,13 @@ export function classifyKind(text) {
 
 const FILE_WRAPPER_LINE = /^\s*<\/?file(?:\s+name=[^>]*)?>\s*$/i;
 // V5-01 (305): a closed fenced block is inert only when it is an EXAMPLE — a code/shell language tag (```sh, ```js ...)
-// or an example cue on the nearest non-empty line before it ("Example:", "e.g.", "do not run", "ví dụ", "mẫu").
+// or the nearest non-empty line before it is an example LABEL ("Example:", "E.g.:", "Ví dụ:" — starts with the cue, ends
+// with ":") or an explicit do-not-run instruction. Ordinary words ("theo mẫu sau:", "the sample app spec below:") are not cues.
 // A plain/text fence is a pasted payload (often the master itself): its lines stay requirements, only the markers go.
 const PROSE_FENCE_TAGS = new Set(['', 'text', 'txt', 'plain', 'plaintext', 'md', 'markdown']);
-const EXAMPLE_CUE = /(?:\bexamples?\b|\be\.g\.|\bfor instance\b|\bsample\b|\bdo not run\b|\bdon'?t run\b|\bnot to run\b|ví dụ|mẫu|đừng chạy|không chạy)/iu;
+const EXAMPLE_LABEL = /^\s*(?:[-*>#]+\s*)?(?:examples?|e\.g\.|for (?:example|instance)|ví dụ)(?![\p{L}])[^\n]*:\s*$/iu;
+const DO_NOT_RUN = /(?:\bdo not (?:run|execute)\b|\bdon'?t (?:run|execute)\b|\bnot to (?:run|execute)\b|đừng chạy|không được chạy)/iu;
+const isExampleCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN.test(line);
 /** Line indexes that are not requirement content: fence markers, and the whole body of closed example fences. */
 export function fenceSkipLines(lines) {
   const skip = new Set();
@@ -159,7 +162,7 @@ export function fenceSkipLines(lines) {
     let k = i - 1;
     while (k >= 0 && !lines[k].trim()) k -= 1;
     const tag = open[2].toLowerCase();
-    const example = !PROSE_FENCE_TAGS.has(tag) || (k >= 0 && EXAMPLE_CUE.test(lines[k]));
+    const example = !PROSE_FENCE_TAGS.has(tag) || (k >= 0 && isExampleCue(lines[k]));
     if (example) for (let j = i; j <= close; j += 1) skip.add(j);
     else { skip.add(i); skip.add(close); }
     i = close;

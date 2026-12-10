@@ -34,6 +34,11 @@ describe('missing appendix material (V5-01 302/304/307)', () => {
     await cap(c, 'Use the attached `package.json` and the attached file .env.local and attached secrets.json for setup.');
     expect(listMaterials(c.projectRoot, c.missionId)).toEqual([]);
   });
+  it('an ordinary appendix whose name contains "token" is still tracked', async () => {
+    const c = await setup();
+    await cap(c, 'Build the mapper from the attached appendix `docs/token-map.md`.');
+    expect(listMaterials(c.projectRoot, c.missionId).map((m) => m.ref)).toEqual(['docs/token-map.md']);
+  });
   it('304: the appendix rejoins the SAME goal and the requirement that referenced it (no new mission, no new goal)', async () => {
     const c = await setup();
     await cap(c, master);
