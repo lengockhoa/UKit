@@ -13,7 +13,22 @@ import { mergeManagedTemplate } from '../../src/core/managedTemplateMerge.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const preflight = path.join(repoRoot, 'scripts/dev/worktree-preflight.mjs');
-const git = (args, cwd = fixtureRepo) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+const git = (args, cwd = fixtureRepo) => spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 60_000 });
+// No detached post-install embed writer: it can outlive the child and race the sandbox teardown.
+const childEnv = { ...process.env, UKIT_INDEX_EMBED_AUTO: '0' };
+// rmSync's own retries give up on ENOTEMPTY while a just-exited writer still adds entries;
+// keep retrying (bounded ~30 s) until the tree is really gone.
+function removeTree(dir) {
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (error) {
+      if (!['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(error?.code) || Date.now() > deadline) throw error;
+    }
+    if (!fs.existsSync(dir)) return;
+    if (Date.now() > deadline) return;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+  }
+}
 const realCommonDir = (root) => {
   const result = git(['rev-parse', '--git-common-dir'], root);
   if (result.status !== 0) throw new Error(`cannot identify fixture common-dir: ${result.stderr}`);
@@ -21,10 +36,10 @@ const realCommonDir = (root) => {
 };
 const sourceWorktrees = () => git(['worktree', 'list', '--porcelain'], repoRoot).stdout;
 const run = (root, extra = []) =>
-  spawnSync(process.execPath, [preflight, '--root', root, '--json', ...extra], { encoding: 'utf8', timeout: 90_000 });
+  spawnSync(process.execPath, [preflight, '--root', root, '--json', ...extra], { encoding: 'utf8', timeout: 90_000, env: childEnv });
 
 const runAsync = (root) => new Promise((resolve) => {
-  const child = execFile(process.execPath, [preflight, '--root', root, '--json'], { encoding: 'utf8', timeout: 90_000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+  const child = execFile(process.execPath, [preflight, '--root', root, '--json'], { encoding: 'utf8', timeout: 90_000, env: childEnv, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
     resolve({ status: err ? (typeof err.code === 'number' ? err.code : null) : 0, stdout: stdout || '', stderr: stderr || '' });
   });
   child.stdin.on('error', () => {});
@@ -85,9 +100,9 @@ beforeAll(() => {
   fs.mkdirSync(fixtureRepo);
   // Export tracked HEAD bytes, not the real repo's metadata, retained trees or owner delta.
   // Binary tar must not pass through a UTF-8 string.
-  const tar = spawnSync('git', ['archive', 'HEAD'], { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024 });
+  const tar = spawnSync('git', ['archive', 'HEAD'], { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
   expect(tar.status).toBe(0);
-  const extracted = spawnSync('tar', ['-xf', '-', '-C', fixtureRepo], { input: tar.stdout });
+  const extracted = spawnSync('tar', ['-xf', '-', '-C', fixtureRepo], { input: tar.stdout, timeout: 60_000 });
   expect(extracted.status).toBe(0);
   expect(git(['init'], fixtureRepo).status).toBe(0);
   fixtureCommonDir = realCommonDir(fixtureRepo);
@@ -118,7 +133,7 @@ afterAll(() => {
       // A detached post-install writer (index/semantic lane) can still be adding files when git
       // deletes the tree ("Directory not empty"); finish the removal with fs retries, then prune.
       expect(removed.stderr).toMatch(/Directory not empty/);
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      removeTree(root);
     }
     expect(fs.existsSync(root)).toBe(false);
   }
@@ -131,11 +146,11 @@ afterAll(() => {
   void originalWorktrees;
   expect(sourceWorktrees()).not.toContain(sandbox);
   // A just-exited git child or a detached post-install writer can still add a dir entry (ENOTEMPTY);
-  // retry long enough (~10 s) for that writer to finish — the sandbox must still end up removed.
-  fs.rmSync(sandbox, { recursive: true, maxRetries: 50, retryDelay: 200 });
+  // retry long enough (~30 s) for that writer to finish — the sandbox must still end up removed.
+  removeTree(sandbox);
   expect(fs.existsSync(sandbox)).toBe(false);
   console.log(`[worktree-preflight fixture] cleaned sandbox ${sandbox}; source registrations unchanged`);
-});
+}, 90_000);
 
 describe('worktree-preflight', () => {
   it('a clean worktree is missing the generated runtime (precondition)', () => {
@@ -214,7 +229,7 @@ describe('worktree-preflight', () => {
   // Micro-fix #3 — root CLAUDE.md/AGENTS.md are gitignored *render outputs* (layout.yaml), but
   // `ukit install` overwrites them with the install flavour (no Release Policy section).
   it('leaves root CLAUDE.md/AGENTS.md render-clean (docs:render:check exits 0)', () => {
-    const check = spawnSync(process.execPath, [path.join(wt, 'scripts/docs/render-instructions.mjs'), '--check'], { cwd: wt, encoding: 'utf8' });
+    const check = spawnSync(process.execPath, [path.join(wt, 'scripts/docs/render-instructions.mjs'), '--check'], { cwd: wt, encoding: 'utf8', timeout: 90_000 });
     expect(check.stdout).toBe('');
     expect(check.status).toBe(0);
     expect(fs.readFileSync(path.join(wt, 'CLAUDE.md'), 'utf8')).toContain('## Release Policy');
