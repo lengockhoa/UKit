@@ -79,7 +79,7 @@ export async function deriveVerificationPlan({
   });
   const context = summarizeContext(resolvedContext);
   const effectiveTaskType = resolvedContext?.taskType ?? taskType ?? 'simple';
-  const projectVerification = await readProjectVerificationFingerprint(absoluteRoot);
+  const projectVerification = await readProjectVerificationFingerprint(absoluteRoot, targetFile);
   const verificationPlanCacheKey = buildVerificationPlanCacheKey({
     rootDir: absoluteRoot,
     projectFingerprint: projectVerification.fingerprint,
@@ -326,7 +326,7 @@ async function readPackageJson(rootDir) {
   }
 }
 
-async function readProjectVerificationFingerprint(rootDir) {
+async function readProjectVerificationFingerprint(rootDir, targetFile = null) {
   const entries = [];
   let pkg = null;
 
@@ -383,12 +383,43 @@ async function readProjectVerificationFingerprint(rootDir) {
       entries.push({ filePath: relativePath, size: stat.size, mtimeMs: stat.mtimeMs });
     } catch { /* absent */ }
   }
+  if (entries.some((e) => e.filePath === 'Cargo.toml') || /\.rs$/i.test(String(targetFile ?? ''))) {
+    entries.push(...await nestedCargoFingerprintEntries(rootDir));
+  }
 
   return {
     pkg,
     entries,
     fingerprint: JSON.stringify(entries),
   };
+}
+
+// V5-16: member/nested crate manifests decide the package name, declared features, path dependents and nested
+// lockfile/toolchain policy of a cargo plan, so a cached plan must not outlive a change to any of them. Same bounded
+// walk as findCrateDependents (depth 4; target/node_modules/.git and dot dirs skipped); root files are keyed above.
+const NESTED_CARGO_FILES = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml'];
+export async function nestedCargoFingerprintEntries(rootDir, { maxEntries = 256 } = {}) {
+  const out = [];
+  const walk = async (dir, depth) => {
+    if (out.length >= maxEntries) return;
+    let entries; try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+    if (dir !== rootDir) {
+      for (const e of entries) {
+        if (!e.isFile() || !NESTED_CARGO_FILES.includes(e.name)) continue;
+        try {
+          const stat = await fs.stat(path.join(dir, e.name));
+          out.push({ filePath: path.relative(rootDir, path.join(dir, e.name)).split(path.sep).join('/'), size: stat.size, mtimeMs: stat.mtimeMs });
+        } catch { /* raced away */ }
+      }
+    }
+    if (depth >= 4) return;
+    for (const e of entries.filter((x) => x.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (['target', 'node_modules', '.git', '.cache', '.ukit'].includes(e.name) || e.name.startsWith('.')) continue;
+      await walk(path.join(dir, e.name), depth + 1);
+    }
+  };
+  await walk(path.resolve(rootDir), 0);
+  return out.slice(0, maxEntries);
 }
 
 async function loadProjectVerificationEnvironment({

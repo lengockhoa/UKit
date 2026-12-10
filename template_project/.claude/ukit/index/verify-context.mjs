@@ -8,7 +8,7 @@ import {
   readRecentCacheEntry,
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
-import { deriveVerificationPlan } from './verification-plan.mjs';
+import { deriveVerificationPlan, nestedCargoFingerprintEntries } from './verification-plan.mjs';
 
 const {
   resolveContext,
@@ -172,6 +172,10 @@ async function readProjectVerificationFingerprint(rootDir) {
         mtimeMs: null,
       });
     }
+  }
+  // V5-16: nested crate manifests/locks/toolchains shape the cargo plan too (only walked for Rust work).
+  if (entries.some((e) => e.filePath === 'Cargo.toml' && e.mtimeMs !== null) || /\.rs$/i.test(String(targetFile ?? ''))) {
+    entries.push(...await nestedCargoFingerprintEntries(rootDir));
   }
 
   return {

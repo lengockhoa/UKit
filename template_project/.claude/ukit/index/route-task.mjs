@@ -19,7 +19,7 @@ import {
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
 import { ROUTE_CATALOG } from './route-catalog.mjs';
-import { deriveVerificationPlan } from './verification-plan.mjs';
+import { deriveVerificationPlan, nestedCargoFingerprintEntries } from './verification-plan.mjs';
 import { normalizeSkillList } from './lib/skill-tombstones.mjs';
 import { buildTierLane, classifyModelTier, resolveMainTier } from './tier-lane.mjs';
 // Public surface unchanged for tests and callers that import the lane helpers from the route CLI.
@@ -6103,6 +6103,11 @@ async function readProjectVerificationFingerprint(rootDir) {
         mtimeMs: null,
       });
     }
+  }
+
+  // V5-16: nested crate manifests/locks/toolchains shape the cargo plan (walked only for a Rust root).
+  if (entries.some((e) => e.filePath === 'Cargo.toml' && e.mtimeMs !== null)) {
+    entries.push(...await nestedCargoFingerprintEntries(rootDir));
   }
 
   return {
