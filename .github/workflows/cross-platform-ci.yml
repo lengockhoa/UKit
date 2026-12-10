@@ -114,6 +114,8 @@ jobs:
             tests/hooks/blockDangerous.test.js \
             tests/native \
             tests/index/uve/uveNativeReal.test.js \
+            tests/native/w59WinPersistence.test.js \
+            tests/index/uve/w59WinCoordinator.test.js \
             -t '^(?!.*keeps the dev mirror byte-identical)' \
             --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/native-report.json"
 
