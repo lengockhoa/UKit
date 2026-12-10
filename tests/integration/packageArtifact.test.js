@@ -828,7 +828,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   memory trust/scope diagnosis). CHANGELOG 5.2.26-5.2.35 moved to docs/archive/ first (-17 KB);
     //   remaining older sections are pinned by release-doc tests. Measured 11,876,653 before the 5.2.36
     //   entry grew. Raised once 11,860,000 -> 11,905,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_905_000);
+    // 2026-12-11 5.2.38 wave 7: ~7 KB of new shipped runtime (staged-release packaged/published/usable summary,
+    //   unique prebuild install temp, closure/restore missing-master-material notes, worker English view).
+    //   Measured 11,912,150 with the 5.2.38 entry. Raised once 11,905,000 -> 11,925,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_925_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
@@ -929,6 +932,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/dev/worktree-preflight.mjs',
     '!scripts/dev/dead-code-check.mjs',
     '!scripts/audit/dead-modules.mjs',
+    // twin-trace: repo-only audit tool (imports dead-modules, itself excluded); no shipped src/bin/runtime import.
+    '!scripts/audit/twin-trace.mjs',
     // Live Codex acceptance runner for the UKit Advisor; imports tests/helpers, never shipped.
     '!scripts/dev/advisor-live-eval.mjs',
     '!scripts/measure-decision-gateway.mjs',
