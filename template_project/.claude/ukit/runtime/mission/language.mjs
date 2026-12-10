@@ -346,7 +346,7 @@ export function languageState({ projectRoot, missionId, prompts = [], config } =
   let bound = null;
   try { bound = JSON.parse(fs.readFileSync(bindFile(projectRoot, missionId), 'utf8')); } catch { /* not bound yet */ }
   const binding = bound ? { operating: bound.operating, delivery: bound.delivery, bound: true } : { ...resolveLanguagePolicy(config), bound: false };
-  const out = []; let calls = 0;
+  const out = []; let calls = 0; const counted = new Set(); // a digest is produced once: a replayed prompt reuses its record
   for (const p of prompts) {
     if (!p || (p.origin && p.origin !== 'user')) continue;
     const row = { promptId: p.promptId, lang: p.lang === 'vi' ? 'vi' : 'en', sha: p.textSha256 };
@@ -354,8 +354,9 @@ export function languageState({ projectRoot, missionId, prompts = [], config } =
     const rec = getNormalized(projectRoot, missionId, p.textSha256);
     if (rec) {
       const n = Number.isInteger(rec.calls) && rec.calls > 0 ? rec.calls : 1;
-      calls += n;
-      out.push({ ...row, path: 'normalized', calls: n, ref: path.join('normalized', `${p.textSha256}.json`), model: rec.model });
+      const again = counted.has(p.textSha256); counted.add(p.textSha256);
+      if (!again) calls += n;
+      out.push({ ...row, path: 'normalized', calls: again ? 0 : n, ref: path.join('normalized', `${p.textSha256}.json`), model: rec.model });
       continue;
     }
     const reserved = SHA.test(String(p.textSha256)) && fs.existsSync(intentFile(projectRoot, missionId, p.textSha256));
