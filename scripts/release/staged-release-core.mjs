@@ -63,6 +63,34 @@ export function describeRelease(ledger) {
   };
 }
 
+const STATE_VI = {
+  'not-started': 'chưa bắt đầu',
+  packaged: 'đã đóng gói, chưa phát hành',
+  'published-next': 'đã phát hành lên kênh next, chưa xác minh',
+  'verified-next': 'đã xác minh từ kênh next, chưa nâng lên latest',
+  promoted: 'đã nâng lên latest, chưa xác minh sau khi nâng',
+  usable: 'đã phát hành và xác minh dùng được từ latest',
+};
+
+// Vietnamese delivery report: package, version, channel, integrity, consumer result and the failing stage.
+// consumerVerified is true only when a receipt backs the isolated-install verification of that channel.
+export function formatReleaseReportVi(summary, { candidate = null } = {}) {
+  const s = summary ?? describeRelease(null);
+  const consumer = s.state === 'usable' ? 'đạt (cài sạch từ latest)' : (s.state === 'verified-next' || s.state === 'promoted' ? 'đạt từ kênh next' : 'chưa xác minh');
+  const lines = [
+    `Gói: ${s.pkg ?? 'không rõ'}`,
+    `Phiên bản: ${s.version ?? 'không rõ'}`,
+    `Trạng thái: ${STATE_VI[s.state] ?? s.state}`,
+    `Kênh: ${s.channel ?? 'chưa có'}`,
+    `Integrity: ${s.integrity ?? 'không rõ'}`,
+    `Kết quả người dùng cài sạch: ${consumer}`,
+  ];
+  if (candidate) lines.push(`Ứng viên: ${candidate}`);
+  if (s.adopted) lines.push('Lưu ý: bản đã có sẵn trên registry và được nhận lại, không phát hành lần hai.');
+  if (s.failed) lines.push(`Dừng tại ${s.failed.stage}: ${s.failed.reason}`);
+  return lines.join('\n');
+}
+
 export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integrity = null, log = () => {}, now = () => new Date().toISOString() }) {
   const ledger = load(ledgerPath, pkg, version);
   const persist = () => save(ledgerPath, ledger);

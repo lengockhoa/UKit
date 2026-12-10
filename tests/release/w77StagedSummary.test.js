@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runStagedRelease, describeRelease } from '../../scripts/release/staged-release-core.mjs';
+import { runStagedRelease, describeRelease, formatReleaseReportVi } from '../../scripts/release/staged-release-core.mjs';
 
 const PKG = '@x/pkg';
 const V = '4.0.0';
@@ -63,5 +63,32 @@ describe('V5-11 no ambiguous distinction between packaged, released and usable',
     s.versions.add(V); s.tags.next = V;
     const r = run(npm, f, () => ({ ok: true }));
     expect(r.summary).toMatchObject({ state: 'usable', adopted: true });
+  });
+});
+
+describe('V5-11 Vietnamese delivery report', () => {
+  // V5-11 #226 #496
+  it('V5-11 #226 #496 a usable release is reported in Vietnamese with package, version, channel, integrity and consumer result', () => {
+    const { npm } = stub();
+    const r = run(npm, ledgerFile(), () => ({ ok: true }));
+    const text = formatReleaseReportVi(r.summary);
+    expect(text).toContain('Gói: @x/pkg');
+    expect(text).toContain('Phiên bản: 4.0.0');
+    expect(text).toContain('Kênh: latest');
+    expect(text).toContain('Integrity: sha512-X');
+    expect(text).toContain('Kết quả người dùng cài sạch: đạt (cài sạch từ latest)');
+    expect(text).toContain('đã phát hành và xác minh dùng được từ latest');
+  });
+
+  // V5-11 #226 #496
+  it('V5-11 #226 #496 a failed verification is never reported as a verified consumer result and names the stopping stage', () => {
+    const { npm } = stub();
+    const r = run(npm, ledgerFile(), () => ({ ok: false, reason: 'boom' }));
+    const text = formatReleaseReportVi(r.summary, { candidate: 'abc123' });
+    expect(text).toContain('Kênh: next');
+    expect(text).toContain('Kết quả người dùng cài sạch: chưa xác minh');
+    expect(text).toContain('Dừng tại verify-next: boom');
+    expect(text).toContain('Ứng viên: abc123');
+    expect(text).not.toContain('đạt');
   });
 });
