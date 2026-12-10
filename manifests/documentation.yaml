@@ -1659,6 +1659,18 @@ entries:
     archive_policy: never
     notes: UKit v5 Lean Code audit - deleted dead modules with caller evidence (V5-13); maintainer-only, not shipped to user projects
 
+  - id: docs-release-v5-16-native-boundary
+    path: docs/release/v5-16-native-boundary.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-16-native-boundary.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 native boundary decision record - prebuilt CLI vs Node-API binding criteria, no head-to-head benchmark run (V5-16); maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-heldout-review
     path: docs/release/v5-heldout-review.md
     class: canonical
