@@ -10,7 +10,7 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | G22 | UKit-v5-ALL-PROMPTS.txt#L11055-11541 | checklist (G22-NNN, G22-HNNN) | 298 | 293 | 0 | 0 | 5 |
 | UVE-P2 | transcript-line-21513 | line-numbered (LNNN, non-blank line ordinal) | 691 | 0 | 691 | 0 | 0 |
 | UVE | P-1351, transcript-line-21858, transcript-line-22023 | numbered (NNN) | 800 | 102 | 696 | 2 | 0 |
-| V5-01 | UKit-v5-ALL-PROMPTS.txt#L27-526 | numbered (NNN) | 500 | 35 | 453 | 12 | 0 |
+| V5-01 | UKit-v5-ALL-PROMPTS.txt#L27-526 | numbered (NNN) | 500 | 40 | 454 | 6 | 0 |
 | V5-02 | UKit-v5-ALL-PROMPTS.txt#L530-1029 | numbered (NNN) | 500 | 44 | 447 | 9 | 0 |
 | V5-03 | UKit-v5-ALL-PROMPTS.txt#L1033-1532 | numbered (NNN) | 500 | 113 | 387 | 0 | 0 |
 | V5-04 | UKit-v5-ALL-PROMPTS.txt#L1536-2035 | numbered (NNN) | 500 | 57 | 442 | 1 | 0 |
@@ -29,8 +29,8 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | V5-17 | P-1172 | line-numbered (LNNN, non-blank line ordinal) | 500 | 27 | 473 | 0 | 0 |
 | V5-18 | P-1173 | line-numbered (LNNN, non-blank line ordinal) | 500 | 2 | 498 | 0 | 0 |
 | V5-19 | P-1174 | line-numbered (LNNN, non-blank line ordinal) | 500 | 3 | 497 | 0 | 0 |
-| V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 17 | 473 | 10 | 0 |
-| **Total** | | | 11789 | 801 | 10949 | 34 | 5 |
+| V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 22 | 473 | 5 | 0 |
+| **Total** | | | 11789 | 811 | 10950 | 23 | 5 |
 
 Rows V5-09..V5-19 (and UVE part 2) carry no printed requirement numbers; their ids are non-blank line ordinals and seed ranges for them are row-wide.
 

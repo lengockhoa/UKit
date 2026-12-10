@@ -88,7 +88,7 @@ describe('lost acknowledgment', () => {
 });
 
 describe('cross-task isolation', () => {
-  it('386: another mission\'s cached result (same digest) is never served; own request produces and B stays untouched', async () => {
+  it('386: a cached result of another mission (same digest) is never served; own request produces and B stays untouched', async () => {
     const a = await setup('sA'); const b = await setup('sB'); // distinct project roots and missions
     putNormalized({ ...b, sha: SHA, english: 'B result.' });
     const bFile = `${nDir(b)}.json`; const before = fs.readFileSync(bFile, 'utf8');
@@ -99,7 +99,7 @@ describe('cross-task isolation', () => {
     expect(fs.readFileSync(bFile, 'utf8')).toBe(before);
   });
 
-  it('386: a record copied from task B into task A\'s slot (same project, same digest) is rejected by identity', async () => {
+  it('386: a record copied from task B into the slot of task A (same project, same digest) is rejected by identity', async () => {
     const root = mkRoot();
     const A = { projectRoot: root, missionId: 'M-A' }; const B = { projectRoot: root, missionId: 'M-B' };
     putNormalized({ ...B, sha: SHA, english: 'B result.' });

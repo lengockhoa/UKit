@@ -127668,9 +127668,11 @@
    "row": "V5-01",
    "from": 265,
    "to": 265,
-   "status": "open",
-   "refs": [],
-   "gap": "no test that an unrelated task cannot read a stored master by its digest",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/masterV501Intake.test.js#another mission presenting the stored master record/digest cannot read the master text"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127898,9 +127900,11 @@
    "row": "V5-01",
    "from": 302,
    "to": 302,
-   "status": "open",
-   "refs": [],
-   "gap": "no test with an attached appendix unavailable at first intake",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/masterAppendixMaterial.test.js#302: an appendix absent at first intake is recorded as missing material on the mission"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127918,18 +127922,23 @@
    "row": "V5-01",
    "from": 304,
    "to": 304,
-   "status": "open",
-   "refs": [],
-   "gap": "no test recovers a missing appendix into the same task/Goal",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/masterAppendixMaterial.test.js#304: the appendix arriving later joins the SAME mission and goal (no new mission)"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
    "row": "V5-01",
    "from": 305,
    "to": 305,
-   "status": "open",
-   "refs": [],
-   "gap": "no test that an operation-looking command inside an example stays inert in mapping",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/masterV501Intake.test.js#the graph holds no requirement or task for the example command",
+    "test:tests/mission/masterV501Intake.test.js#extractRequirements drops closed fenced blocks but keeps the surrounding orders"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -127945,9 +127954,11 @@
    "row": "V5-01",
    "from": 307,
    "to": 307,
-   "status": "open",
-   "refs": [],
-   "gap": "no record of material availability unlocking assignments",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/masterAppendixMaterial.test.js#307: availability is recorded with the requirements and tasks it unlocked, once"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -128120,9 +128131,11 @@
    "row": "V5-01",
    "from": 345,
    "to": 345,
-   "status": "open",
-   "refs": [],
-   "gap": "no interrupted-admission test between source persistence and dispatch",
+   "status": "partial",
+   "refs": [
+    "test:tests/mission/masterV501Intake.test.js#a retry reuses the persisted source: one side file, one prompt record, nothing lost"
+   ],
+   "gap": "covers a crash after the side-file write and before the journal append (long prompts only); an interruption after the journal record but before worker dispatch is not exercised",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
   },
   {
@@ -141530,27 +141543,35 @@
    "row": "V5-20",
    "from": 283,
    "to": 283,
-   "status": "open",
-   "refs": [],
-   "gap": "No concurrent-worker test: only a wx-flag store; parallel workers requesting the representation are not exercised.",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/normalizeConcurrency.test.js#283/284: 5 real processes request the same representation: one producer, identical accepted result"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
    "row": "V5-20",
    "from": 284,
    "to": 284,
-   "status": "open",
-   "refs": [],
-   "gap": "No test shows concurrent workers wait on or share one accepted result.",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/normalizeConcurrency.test.js#283/284: in-process parallel requesters invoke produce once and share the bytes",
+    "test:tests/mission/normalizeConcurrency.test.js#284: a waiter picks up the result once the producer writes it"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
    "row": "V5-20",
    "from": 285,
    "to": 285,
-   "status": "open",
-   "refs": [],
-   "gap": "No lost-acknowledgment handling/test for normalization; agent-side translation is not reserved before invocation.",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/normalizeConcurrency.test.js#285: reservation without result stays pending until stale, never a blind second call",
+    "test:tests/mission/normalizeConcurrency.test.js#285/364: result accepted but caller crashed before the ack: retry reuses it, invocation count stays 1"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
@@ -141856,9 +141877,11 @@
    "row": "V5-20",
    "from": 364,
    "to": 364,
-   "status": "open",
-   "refs": [],
-   "gap": "No lost-acknowledgment simulation after an accepted normalization exists.",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/normalizeConcurrency.test.js#364: provider accepted and wrote the result, then the caller lost the response: second request makes no call"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
@@ -141909,9 +141932,12 @@
    "row": "V5-20",
    "from": 386,
    "to": 386,
-   "status": "open",
-   "refs": [],
-   "gap": "No test presents another mission/task cached normalization and checks isolation.",
+   "status": "done",
+   "refs": [
+    "test:tests/mission/normalizeConcurrency.test.js#386: a cached result of another mission (same digest) is never served; own request produces and B stays untouched",
+    "test:tests/mission/normalizeConcurrency.test.js#386: a record copied from task B into the slot of task A (same project, same digest) is rejected by identity"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083"
   },
   {
