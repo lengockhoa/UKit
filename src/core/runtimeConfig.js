@@ -191,6 +191,46 @@ function pushPositiveNumberError(errors, value, label) {
   }
 }
 
+// V5-05 runtime fallback (mission/route-fallback.mjs): orchestration.routeFallback = { unavailable: {<tier>: <reason>|false},
+// prohibited: [<tier|model id|omp role>], substitute: {<tier>: <tier>} }. Route classes must be known worker tiers, reasons one of
+// the distinct unavailable reasons, and every prohibited entry must reference a configured tier, model id or omp role, so a
+// typo can never silently leave a route the owner meant to forbid eligible.
+export const ROUTE_UNAVAILABLE_REASONS = new Set(['capacity', 'quota', 'missing-model', 'permission-denied', 'unavailable']);
+function validateRouteFallback(errors, orchestration) {
+  const rf = orchestration.routeFallback;
+  if (rf === undefined) return;
+  if (!isPlainObject(rf)) { errors.push('orchestration.routeFallback must be an object.'); return; }
+  const tiersCfg = isPlainObject(orchestration.modelTiers) ? orchestration.modelTiers : {};
+  const order = Array.isArray(orchestration.escalation?.tierOrder) && orchestration.escalation.tierOrder.length
+    ? orchestration.escalation.tierOrder : ['lite', 'code', 'smart'];
+  const tiers = new Set(order.filter((t) => typeof t === 'string'));
+  const refs = new Set(tiers);
+  for (const t of tiers) {
+    const m = isPlainObject(tiersCfg[t]) ? tiersCfg[t] : {};
+    for (const k of ['claudeModel', 'genericModel', 'ompRole']) if (typeof m[k] === 'string' && m[k]) refs.add(m[k]);
+  }
+  const tierList = [...tiers].join('/');
+  if (rf.unavailable !== undefined) {
+    if (!isPlainObject(rf.unavailable)) errors.push('orchestration.routeFallback.unavailable must be an object of tier -> reason.');
+    else for (const [tier, reason] of Object.entries(rf.unavailable)) {
+      if (!tiers.has(tier)) errors.push(`orchestration.routeFallback.unavailable.${tier} is not a worker tier (${tierList}).`);
+      else if (reason !== false && !ROUTE_UNAVAILABLE_REASONS.has(reason)) errors.push(`orchestration.routeFallback.unavailable.${tier} must be false or one of: ${[...ROUTE_UNAVAILABLE_REASONS].join(', ')}.`);
+    }
+  }
+  if (rf.prohibited !== undefined) {
+    if (!Array.isArray(rf.prohibited)) errors.push('orchestration.routeFallback.prohibited must be an array of tier names, model ids or omp roles.');
+    else for (const p of rf.prohibited) {
+      if (typeof p !== 'string' || !refs.has(p)) errors.push(`orchestration.routeFallback.prohibited entry ${JSON.stringify(p)} does not reference a configured tier, model id or omp role.`);
+    }
+  }
+  if (rf.substitute !== undefined) {
+    if (!isPlainObject(rf.substitute)) errors.push('orchestration.routeFallback.substitute must be an object of tier -> tier.');
+    else for (const [from, to] of Object.entries(rf.substitute)) {
+      if (!tiers.has(from) || !tiers.has(to) || from === to) errors.push(`orchestration.routeFallback.substitute.${from} must map a worker tier to a different worker tier (${tierList}).`);
+    }
+  }
+}
+
 function pushNonEmptyStringError(errors, value, label) {
   if (typeof value !== 'string' || value.trim() === '') {
     errors.push(`${label} must be a non-empty string.`);
@@ -1127,6 +1167,7 @@ export function validateRuntimeConfig(config) {
     if (config.orchestration.routeCooldownMs !== undefined) {
       pushPositiveNumberError(errors, config.orchestration.routeCooldownMs, 'orchestration.routeCooldownMs');
     }
+    validateRouteFallback(errors, config.orchestration);
     const director = config.orchestration.director;
     if (director !== undefined) {
       if (!isPlainObject(director)) {
