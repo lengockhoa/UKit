@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary } from './sol-advisor.mjs';
+import { userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, sensitivePath } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
@@ -738,14 +738,6 @@ function untracked(cwd) {
 }
 
 // ---------- bundle ----------
-function sensitivePath(rel) {
-  const p = rel.split(path.sep).join('/');
-  const b = path.posix.basename(p);
-  if (/^\.env/i.test(b) && b !== '.env.example') return true;
-  if (/\.(pem|key|p12)$/i.test(b) || /^credentials/i.test(b)) return true;
-  if ((/^id_(rsa|dsa|ecdsa|ed25519)/i.test(b) && !/\.pub$/i.test(b)) || /\.pfx$/i.test(b) || /^\.(npmrc|netrc|pgpass|git-credentials)$/i.test(b)) return true;
-  return p.startsWith('.ukit/storage/') || p.startsWith('.claude/ukit/');
-}
 
 // The name-status listing (sensitive filter) and the patch are taken at different times; if the
 // listing changed in between, the patch may include files the filter never saw -> omit it.

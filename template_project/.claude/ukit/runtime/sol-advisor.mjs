@@ -177,7 +177,8 @@ Reply ONLY with JSON matching the schema.`;
 function git(cwd, args, max = 32 * 1024 * 1024) {
   try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: max, timeout: 15000 })); } catch { return ''; }
 }
-function sensitivePath(rel) {
+// V5-13: the one secret-path filter shared by the Sol advisor packet and the Sol review bundle (sol-review imports it).
+export function sensitivePath(rel) {
   const p = String(rel).split(path.sep).join('/');
   const b = path.posix.basename(p);
   if (/^\.env/i.test(b) && b !== '.env.example') return true;
