@@ -125,7 +125,7 @@ export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
 const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
-export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', now = Date.now(), sessionKey = null, controllerGeneration = null } = {}) {
+export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', now = Date.now(), sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !kind) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId, { now });
@@ -137,10 +137,10 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   if (prior.some((j) => j.status === 'running')) return { ok: false, reason: 'already-running' };
   if (prior.some((j) => j.derived === 'deadline-passed')) return { ok: false, reason: 'unreconciled-timeout' };
   const attempt = prior.filter((j) => j.status !== 'success').length + 1;
-  const r = await emit(projectRoot, missionId, 'job.start', { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt });
+  const r = await emit(projectRoot, missionId, 'job.start', { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt });
   return { ...r, attempt };
 }
-export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', scope = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !JOB_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
   const jid = clean(jobId, 80);
@@ -154,7 +154,15 @@ export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '',
     await appendEvent(projectRoot, missionId, { kind: 'job.conflict', dedupeKey: `job.conflict:${jid}:${outcome}:${conflict.ref}`, data: { jobId: jid, ...conflict } });
     return { ok: true, duplicate: true, conflict };
   }
-  return emit(projectRoot, missionId, 'job.end', { jobId: clean(jobId, 80), outcome, ref: clean(ref, 200) });
+  // V5-08 #103: a success is validated against the requested scope. When the job recorded a requested scope and the result
+  // reports a different executed scope, it is recorded as a failure with both scopes (recovery applies), never as success.
+  const requested = scope ? readPlan(projectRoot, missionId)?.jobs.find((x) => x.jobId === jid)?.scope : '';
+  const executed = clean(scope, 200);
+  if (outcome === 'success' && requested && executed && executed !== requested) {
+    const r = await emit(projectRoot, missionId, 'job.end', { jobId: jid, outcome: 'failure', ref: clean(ref, 200), scopeMismatch: { requested, executed } });
+    return { ...r, outcome: 'failure', scopeMismatch: { requested, executed } };
+  }
+  return emit(projectRoot, missionId, 'job.end', { jobId: jid, outcome, ref: clean(ref, 200), ...(executed ? { scope: executed } : {}) });
 }
 export async function recordRelease({ projectRoot, missionId, version, tag = 'latest', gitHead = '', integrity = '', candidate, verifiedRef = '', consumerRef = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -324,7 +332,7 @@ function applyPlanEvents(st, events) {
         st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }].slice(-60);
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
-      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; } break; }
+      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; } break; }
       case 'job.conflict': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j) j.conflicts = [...(j.conflicts || []), { recorded: d.recorded, received: d.received, ref: d.ref || '', ts: e.ts }].slice(-5); break; }
       case 'release.record': {
         const i = st.releases.findIndex((r) => r.version === d.version && r.tag === d.tag);
@@ -625,7 +633,7 @@ export function renderPlan(st, maxChars = 900) {
     const unsure = st.jobs.some((j) => j.status === 'running' || j.derived === 'deadline-passed');
     L.push(`- SUSPENDED: ${st.suspended.reason.slice(0, 140)} — ${unsure ? 'a recorded job may still be alive (reconcile its host id)' : 'nothing is running'}; resumes at the next host invocation`);
   }
-  for (const j of st.jobs.filter((x) => x.status === 'running' || (!x.stale && ['failure', 'timeout'].includes(x.status))).slice(-3)) L.push(`- job ${j.jobId} ${j.kind} ${j.status}${j.derived ? ` (${j.derived})` : ''}${j.blocks ? ` blocks: ${j.blocks.slice(0, 60)}` : ''}`);
+  for (const j of st.jobs.filter((x) => x.status === 'running' || (!x.stale && ['failure', 'timeout'].includes(x.status))).slice(-3)) L.push(`- job ${j.jobId} ${j.kind} ${j.status}${j.derived ? ` (${j.derived})` : ''}${j.scopeMismatch ? ` (executed scope ${j.scopeMismatch.executed.slice(0, 40)} != requested ${j.scopeMismatch.requested.slice(0, 40)})` : ''}${j.blocks ? ` blocks: ${j.blocks.slice(0, 60)}` : ''}`);
   const optional = st.expansions.filter((x) => x.status === 'proposed');
   if (optional.length) L.push(`- optional expansion awaiting owner decision (does not hold this scope open): ${optional.map((x) => `${x.id} ${x.title.slice(0, 60)}`).join('; ')}`.slice(0, 260));
   const tr = st.trace?.[st.trace.length - 1];
