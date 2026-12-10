@@ -56,7 +56,7 @@ export function printMissionHelp(log = console.log) {
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
-  log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref]');
+  log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>]');
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
   log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected]');
   log('  plan grant <version> [--action publish] [--by owner]  V5-14 grant bound to the current candidate (needed when releaseGates name release-grant)');
@@ -118,7 +118,12 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
       done(r, `job ${args[0]} started (attempt ${r.attempt ?? '?'})`);
       return;
     }
-    if (op === 'end') { done(await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' ') }), `job ${args[0]} ${args[1]}`); return; }
+    if (op === 'end') {
+      // --reported <outcome>: the genuine worker result when the recorded disposition differs (e.g. cancelled after STOP).
+      const rep = flag(args, '--reported');
+      done(await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' '), reported: typeof rep === 'string' ? rep : '' }), `job ${args[0]} ${args[1]}`);
+      return;
+    }
     fail('plan job start|end');
     return;
   }
@@ -475,6 +480,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         for (const d of rep.deferred || []) log(safe(`[UKit]   deferred: ${d.id} (${d.reason})`));
         for (const d of rep.cancelled || []) log(safe(`[UKit]   cancelled: ${d.id} (${d.reason})`));
         for (const w of rep.warnings) log(`[UKit]   warning: ${w.id} ${w.code}`);
+        if (rep.releaseScope && !rep.releaseScope.applicable) log(safe(`[UKit]   release: not applicable (${rep.releaseScope.reason}, ${rep.releaseScope.requirement})`));
         if (closed) log('[UKit] mission: goal closed (closure-verified).');
       }
       if (rep.verdict !== 'closable') process.exitCode = 1;
