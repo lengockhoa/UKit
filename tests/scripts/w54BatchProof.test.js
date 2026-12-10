@@ -1,3 +1,4 @@
+// @test-size medium
 // V5-04 W5-4: sequential batching and aggregate proof through the real runner: inventory and gate semantics, a
 // controlled failure in a later batch, expected skips against true executed membership, genuine per-batch exits,
 // grouping kept for aggregation, and an interrupted batch that never reads green and recovers on a fresh rerun.

@@ -1,3 +1,4 @@
+// @test-size medium
 // V5-02 wave-5: stopping the root with live work, queued work after reconnect, controller-fenced resume and
 // reconciliation of existing jobs before any new reservation.
 import { afterEach, describe, expect, it } from 'vitest';

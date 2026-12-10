@@ -208421,7 +208421,7 @@
    "to": 165,
    "status": "done",
    "refs": [
-    "test:tests/mission/w52JobContinuation.test.js#equivalent failures are counted by operation and input"
+    "test:tests/mission/w52JobContinuationReplay.test.js#equivalent failures are counted by operation and input"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
@@ -208433,8 +208433,8 @@
    "to": 166,
    "status": "done",
    "refs": [
-    "test:tests/mission/w52JobContinuation.test.js#a passed deadline is reconciled before any retry",
-    "test:tests/mission/w52JobContinuation.test.js#retry is bounded"
+    "test:tests/mission/w52JobContinuationReplay.test.js#a passed deadline is reconciled before any retry",
+    "test:tests/mission/w52JobContinuationReplay.test.js#retry is bounded"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
@@ -208622,8 +208622,8 @@
    "to": 349,
    "status": "done",
    "refs": [
-    "test:tests/mission/w52JobContinuation.test.js#a replayed job end is a duplicate",
-    "test:tests/mission/w52JobContinuation.test.js#a result replayed after reconnect is applied once"
+    "test:tests/mission/w52JobContinuationReplay.test.js#a replayed job end is a duplicate",
+    "test:tests/mission/w52JobContinuationReplay.test.js#a result replayed after reconnect is applied once"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
@@ -208648,7 +208648,7 @@
    "to": 360,
    "status": "done",
    "refs": [
-    "test:tests/mission/w52JobContinuation.test.js#a candidate change marks earlier results stale"
+    "test:tests/mission/w52JobContinuationReplay.test.js#a candidate change marks earlier results stale"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
@@ -208660,7 +208660,7 @@
    "to": 363,
    "status": "done",
    "refs": [
-    "test:tests/mission/w52JobContinuation.test.js#replayed dispatches, callbacks and repeated turns are recorded"
+    "test:tests/mission/w52JobContinuationReplay.test.js#replayed dispatches, callbacks and repeated turns are recorded"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
@@ -208810,7 +208810,7 @@
    "to": 448,
    "status": "done",
    "refs": [
-    "test:tests/mission/w52JobContinuation.test.js#a result run on an earlier candidate keeps that candidate as its scope"
+    "test:tests/mission/w52JobContinuationReplay.test.js#a result run on an earlier candidate keeps that candidate as its scope"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
@@ -208822,8 +208822,8 @@
    "to": 453,
    "status": "done",
    "refs": [
-    "test:tests/mission/w52JobContinuation.test.js#active, failed, timed-out, cancelled and successful jobs keep distinct states",
-    "test:tests/mission/w52JobContinuation.test.js#waiting, blocked and done milestones"
+    "test:tests/mission/w52JobContinuationReplay.test.js#active, failed, timed-out, cancelled and successful jobs keep distinct states",
+    "test:tests/mission/w52JobContinuationReplay.test.js#waiting, blocked and done milestones"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",

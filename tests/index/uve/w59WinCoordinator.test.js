@@ -27,13 +27,13 @@ const SLOT_CHILD = `import(${JSON.stringify(SLOTS_URL)}).then(async (m) => {
   const o = JSON.parse(process.argv[1]);
   const h = await m.acquireSlot({ ...o, pollMs: 5, timeoutMs: 20000, installHandlers: false, memory: () => ({ availableMb: 100000, source: 'test', pressure: 'normal' }) });
   process.stdout.write(JSON.stringify({ ok: h.ok, file: h.file, pid: process.pid }) + '\\n');
-  setInterval(() => {}, 1000);
+  const keep = setInterval(() => {}, 1000); process.on('SIGTERM', () => { clearInterval(keep); process.exit(0); });
 });`;
 const LEASE_CHILD = `import(${JSON.stringify(RES_URL)}).then((m) => {
   const o = JSON.parse(process.argv[1]);
   const l = m.acquireLease({ requested: o.requested, env: { UKIT_UVE_LEASES_DIR: o.dir, UKIT_UVE_RESOURCE_SLOTS: '4' }, profile: { budget: 4, logicalCores: 64, availableMemMb: 1e6 }, loadavg: () => [0], installHandlers: false });
   process.stdout.write(JSON.stringify({ slots: l.slots, file: l.file, pid: process.pid }) + '\\n');
-  setInterval(() => {}, 1000);
+  const keep = setInterval(() => {}, 1000); process.on('SIGTERM', () => { clearInterval(keep); process.exit(0); });
 });`;
 const holder = (script, arg) => new Promise((res, rej) => {
   const c = spawn(process.execPath, ['-e', script, JSON.stringify(arg)], { stdio: ['ignore', 'pipe', 'inherit'] }); kids.push(c);

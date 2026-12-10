@@ -1,3 +1,4 @@
+// @test-size medium
 // V5-04 W5-4: STOP with active nested work and a queued (denied) child, owned-only cancellation, late results kept at
 // their origin, rejoin with running children, nested starts at one free slot and at full occupancy (installed hook path).
 import { afterEach, describe, expect, it } from 'vitest';

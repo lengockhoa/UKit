@@ -76,7 +76,8 @@ describe('missing reviewer and bounded recovery', () => {
     await say('Goal.');
     process.env.FAKE_MODE = 'slow';
     const first = ask({ question: 'slow one' });
-    await new Promise((r) => setTimeout(r, 400));
+    // condition wait: the fake codex logs its call before it starts its slow finish, so the first call is in flight
+    for (let i = 0; i < 400 && w.calls().length === 0; i += 1) await new Promise((r) => setImmediate(r));
     const dup = await ask({ question: 'duplicate' });
     expect(dup.status).toBe('busy');
     // independent verification during the wait: a non-Sol check on the same tree completes immediately

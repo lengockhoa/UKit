@@ -1,3 +1,4 @@
+// @test-size medium
 // V5-04 W5-4: readiness and reconcile around the worker ledger: candidate/requirement changes, independent ready work
 // while a job is pending, visible UNKNOWN observations, captured provenance per host, the Codex CLI heavy budget, and
 // the Director role flow.
