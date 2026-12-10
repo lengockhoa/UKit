@@ -83,6 +83,8 @@ const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|
 // G22: an ORDER to speed up something that exists (make X faster / speed up X / reduce X run time). Descriptive
 // "faster" (add a faster export, migrate for faster builds) and config times (token expiry time) stay off (review R1).
 const PERF_IMPROVE_RE = /\bmake\s+(?:[\w-]+\s+){0,4}?faster\b|\bspeed(?:\s+it)?\s+up\b|\breduce\s+(?:the\s+)?(?:[\w-]+\s+){0,2}?(?:(?:run|build|test|load|startup|response|execution|wall)[- ]?time|runtime|duration|latency)\b|(?<![\p{L}\p{N}_])(?:làm\s+(?:\S+\s+){0,5}?nhanh\s+hơn|cho\s+nhanh\s+hơn|tăng\s+tốc|giảm\s+(?:bớt\s+)?thời\s+gian\s+(?:chạy|test|build|kiểm\s+thử|phản\s+hồi|tải)|rút\s+ngắn\s+thời\s+gian\s+(?:chạy|test|build|kiểm\s+thử|phản\s+hồi|tải))(?![\p{L}\p{N}_])/iu;
+// G22 review: a create verb in front of the speed phrase names a feature ("add a speed up button", "thêm tính năng tăng tốc video"), not a speed order.
+const SPEED_FEATURE_RE = /\b(?:add|build|implement|create)\s+(?:(?!to\b|for\b)[\w-]+\s+){0,3}?speed[- ]?up\b|(?<![\p{L}\p{N}_])(?:thêm|tạo|làm)\s+(?:tính\s+năng|nút|chức\s+năng)\s+(?:\S+\s+){0,2}?tăng\s+tốc/iu;
 const DECISION_TRIGGER_RE = /\b(should we|choose between|which is better|design fork|pick between|vs\b|versus\b)\b/i;
 const PROTOTYPE_TRIGGER_RE = /\b(spike|prototype|try (?:a|out|the)|proof[- ]of[- ]concept|poc\b|experiment with)\b/i;
 const MIGRATION_TRIGGER_RE = /\b(migrat\w*|move (?:the |this |all )?[\w-]*\b|new schema|port (?:the|to)|upgrade (?:the )?(?:schema|data))\b/i;
@@ -596,7 +598,7 @@ async function buildRouteSignals({
       || (INTERMITTENT_RE.test(signalText) && !TEST_HARNESS_RE.test(signalText)),
     testHarness: TEST_HARNESS_RE.test(signalText),
     measurable: /\d/.test(signalText) || MEASURABLE_RE.test(signalText),
-    perfImproveOrder: PERF_IMPROVE_RE.test(signalText) && defectIdx === -1 && !questionAsk && !explanationAsk,
+    perfImproveOrder: PERF_IMPROVE_RE.test(signalText) && !SPEED_FEATURE_RE.test(signalText) && defectIdx === -1 && !questionAsk && !explanationAsk,
     dataMove: DATA_MOVE_RE.test(signalText),
     hasResumableRecord: await hasResumableRecord(projectRoot),
     // BL-026 review fix: ask to convert/author a skill — beats defect verbs in

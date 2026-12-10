@@ -205,6 +205,7 @@ describe('performance — unmeasured slowness + confusable boundaries', () => {
     ['make the build faster'],
     ['speed up the test suite'],
     ['reduce the test run time'],
+    ['add caching to speed up the build'], // the create verb serves the speed order
   ])('case 8 (G22): unmeasured improvement order %j → performance', async (prompt) => {
     const route = await resolvePlaybookRoute(routeArgs(prompt));
     expect(route.playbookId).toBe('performance');
@@ -223,6 +224,8 @@ describe('performance — unmeasured slowness + confusable boundaries', () => {
     ['migrate to vite for faster builds', 'feature-implementation'],
     ['refactor the parser to be faster', 'refactor'],
     ['reduce the token expiry time to 1h', null],
+    ['add a speed up button', 'small-feature'],
+    ['thêm tính năng tăng tốc video', 'small-feature'],
   ])('case 9 (G22 controls): %j → %s', async (prompt, expected) => {
     const route = await resolvePlaybookRoute(routeArgs(prompt));
     expect(route.playbookId).toBe(expected);
