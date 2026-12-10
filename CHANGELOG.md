@@ -12,7 +12,8 @@ All notable changes to UKit are documented here.
 - Routing (V5-05): an owner-preferred substitute (`orchestration.routeFallback.substitute`) is honoured when the tier is allowed and available. Rust skill (V5-06) gains review/compatibility guidance (semver, MSRV, features, `--locked`) and defers `cargo publish` to the release authority path.
 - Mission intake: a do-not-run pronoun ("this", "these", "it", "them") points at the next fenced block only when nothing but punctuation follows it, so "Do not run these tests in CI:" keeps the fenced requirements.
 - Release/control (V5-08..11): the staged-release publish intent records channel and integrity, and a differing integrity at an existing version is reported as a precise conflict (no publish); a disagreeing duplicate job result is reported as `conflict: {recorded, received}` and never applied. New tests cover controller takeover fencing, owner STOP across sessions, late results after STOP and resume re-evaluation, plus prebuilt recovery and pending-confirmation persistence.
-- Ledger: 1159 done, 10561 partial, 59 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
+- Sol advisor (V5-07): the advice packet binds the worktree path and the advisor configuration, states the English working language, and the rendered advice is labelled as optional critique, not the required review or completion gate. New tests cover routing presets/tier keys and Rust detection from real manifests (V5-05, V5-06).
+- Ledger: 1177 done, 10543 partial, 59 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
 
 ## 5.2.35 - 2026-12-10
 

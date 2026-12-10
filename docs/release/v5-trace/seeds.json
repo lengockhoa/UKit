@@ -143964,13 +143964,14 @@
    "row": "V5-05",
    "from": 45,
    "to": 45,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/core/directorLanes.test.js#rejects non-string / empty director model",
     "test:tests/core/directorLanes.test.js#defaults to claude-code with host-default (null) model",
-    "test:tests/core/directorLanes.test.js#keeps an owner-saved director and modelRoles across a template merge"
+    "test:tests/core/directorLanes.test.js#keeps an owner-saved director and modelRoles across a template merge",
+    "test:tests/core/directorLanes.test.js#rejects non-string / empty director model",
+    "test:tests/orchestration/v505RoutingClusterA.test.js#absent director, null model and explicit model"
    ],
-   "gap": "audit downgrade: Absent/default, explicit and invalid shown; inherited value case not exercised.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538"
   },
   {
@@ -144329,11 +144330,12 @@
    "row": "V5-05",
    "from": 83,
    "to": 83,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/core/directorLanes.test.js#declares a model mapping to a known tier"
+    "test:tests/core/directorLanes.test.js#declares a model mapping to a known tier",
+    "test:tests/orchestration/v505RoutingClusterA.test.js#modelTiers keeps the canonical keys"
    ],
-   "gap": "audit downgrade: Only checks agent model maps to known tier; canonical config key/enum preservation not tested.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538"
   },
   {
@@ -144414,9 +144416,11 @@
    "row": "V5-05",
    "from": 92,
    "to": 92,
-   "status": "partial",
-   "refs": [],
-   "gap": "No test shows this sentence: \"Establish all seven canonical presets are valid and duplicate-free as observable proof for t\"; needs a test of the named behaviour, not found in tests/",
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/v505RoutingClusterA.test.js#each preset declares a frontmatter name"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538"
   },
   {
@@ -144734,11 +144738,12 @@
    "row": "V5-05",
    "from": 126,
    "to": 126,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/core/directorLanes.test.js#invalid director in config.json: doctor path reports it and runtime loads defaults"
+    "test:tests/core/directorLanes.test.js#invalid director in config.json: doctor path reports it and runtime loads defaults",
+    "test:tests/orchestration/v505RoutingClusterA.test.js#an invalid director update is reported"
    ],
-   "gap": "audit downgrade: Runtime falls back to defaults; preservation of other current valid state after invalid update not asserted.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538"
   },
   {
@@ -144985,9 +144990,11 @@
    "row": "V5-05",
    "from": 153,
    "to": 153,
-   "status": "partial",
-   "refs": [],
-   "gap": "No test shows this sentence: \"Establish haiku or lite, Sonnet or code, Opus or smart classes observed where configured as\"; needs a test of the named behaviour, not found in tests/",
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/v505RoutingClusterA.test.js#classifies"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538"
   },
   {
@@ -149861,23 +149868,25 @@
    "row": "V5-06",
    "from": 182,
    "to": 182,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/v506RustDetectionCluster.test.js#a source file under a crate with a manifest",
     "test:tests/index/verificationPlanCargo.test.js#parses the [package] name and ignores virtual workspaces"
    ],
-   "gap": "audit downgrade: Parses Cargo.toml package name only; toolchain metadata not used.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041"
   },
   {
    "row": "V5-06",
    "from": 183,
    "to": 183,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/v506RustDetectionCluster.test.js#two workspace members get distinct",
     "test:tests/index/verificationPlanCargo.test.js#routes a src module to a crate-scoped filter inside a workspace member",
     "test:tests/mission/a20a26PlaybookJourney.test.js#mixed-language repo: the nested crate is verified through --manifest-path"
    ],
-   "gap": "audit downgrade: Package (-p) and manifest-path selection shown; feature and target checks not exercised.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041"
   },
   {
@@ -150625,22 +150634,24 @@
    "row": "V5-06",
    "from": 264,
    "to": 264,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/index/v506RustDetectionCluster.test.js#a JS project with a crate-named file",
     "test:tests/index/verificationPlanCargo.test.js#adds nothing for a non-Rust project"
    ],
-   "gap": "audit downgrade: Non-Rust fixture lacks shared textual vocabulary with Rust; overlap not exercised.",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041"
   },
   {
    "row": "V5-06",
    "from": 265,
    "to": 265,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/index/routeCatalogRust.test.js#does not route unrelated files or prompts"
+    "test:tests/index/routeCatalogRust.test.js#does not route unrelated files or prompts",
+    "test:tests/index/v506RustDetectionCluster.test.js#rust file signals need real Rust paths"
    ],
-   "gap": "unrelated prompts are not routed; no test with a non-Rust fixture sharing Rust vocabulary",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041"
   },
   {
@@ -153219,12 +153230,13 @@
    "row": "V5-07",
    "from": 43,
    "to": 43,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/hooks/solAdvisorPacketV507.test.js#stays read-only",
     "test:tests/hooks/solReviewAdvisorContract.test.js#a real bug found by Sol is fixed by Opus",
     "test:tests/hooks/solReviewAdvisorContract.test.js#the Stop gate completes on independent evidence even while Sol says"
    ],
-   "gap": "Sol is advisor-only and Opus fixes the bug; no test asserts plugin never edits and primary owns integration beyond the read-only argv (SR_ARGV)",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544"
   },
   {
@@ -153298,12 +153310,13 @@
    "row": "V5-07",
    "from": 50,
    "to": 50,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/hooks/solAdvisorPacketV507.test.js#capability removed between two calls",
     "test:tests/hooks/solReview.test.js#final is rejected as stale when the working tree changes while it runs",
     "test:tests/hooks/solReviewAdvisorContract.test.js#Sol answers late on an old diff"
    ],
-   "gap": "Stale detection when tree changes during a run is tested; no test changes capability (e.g. CLI removed) between decision and execution",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544"
   },
   {
@@ -153374,36 +153387,39 @@
    "row": "V5-07",
    "from": 57,
    "to": 57,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/hooks/solReviewUnavailable.test.js#quota failure: unavailable result",
-    "test:tests/hooks/solReviewUnavailable.test.js#a later successful round clears the marker"
+    "test:tests/hooks/solAdvisorPacketV507.test.js#capability removed between two calls",
+    "test:tests/hooks/solReviewUnavailable.test.js#a later successful round clears the marker",
+    "test:tests/hooks/solReviewUnavailable.test.js#quota failure: unavailable result"
    ],
-   "gap": "Unavailable marker and clear on later success exist; no test names the recovery condition for a failed plugin role specifically",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544"
   },
   {
    "row": "V5-07",
    "from": 58,
    "to": 58,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/hooks/solAdvisorPacketV507.test.js#a malformed model alias in settings is not passed",
     "test:tests/hooks/solReview.test.js#malformed output is rejected, never approval",
     "test:tests/hooks/solReviewUnavailable.test.js#non-availability exit failure stays a plain failure"
    ],
-   "gap": "Malformed output rejected and plain failure kept distinct; no test shows plugin-role input semantics unchanged by this change",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544"
   },
   {
    "row": "V5-07",
    "from": 59,
    "to": 59,
-   "status": "partial",
+   "status": "done",
    "refs": [
+    "test:tests/hooks/solAdvisorPacketV507.test.js#honours custom solReview settings",
     "test:tests/hooks/solReview.test.js#denied by default, allowed after /codex:rescue",
     "test:tests/hooks/solReviewSession.test.js#another session never sees or obeys this session"
    ],
-   "gap": "Rescue permission and session isolation are tested; custom settings (config toggles disabling sol) not tested along the full command path",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544"
   },
   {
@@ -153459,11 +153475,12 @@
    "row": "V5-07",
    "from": 64,
    "to": 64,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/hooks/solAdvisor.test.js#every bundle carries HEAD, dirty-diff sha256"
+    "test:tests/hooks/solAdvisor.test.js#every bundle carries HEAD, dirty-diff sha256",
+    "test:tests/hooks/solAdvisorPacketV507.test.js#binds worktree path, advisor configuration, English working context"
    ],
-   "gap": "HEAD, dirty-diff sha256 and prompt ids are bound; no test asserts worktree path and relevant configuration are bound in the packet",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544"
   },
   {
@@ -153494,11 +153511,12 @@
    "row": "V5-07",
    "from": 67,
    "to": 67,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/hooks/solAdvisor.test.js#sends the original and every later prompt verbatim"
+    "test:tests/hooks/solAdvisor.test.js#sends the original and every later prompt verbatim",
+    "test:tests/hooks/solAdvisorPacketV507.test.js#keeps exact command and source literals verbatim"
    ],
-   "gap": "Prompts are sent verbatim; no test asserts exact command and source literals survive packet construction (clipping tests show truncation of middle prompts)",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544"
   },
   {
@@ -153685,12 +153703,13 @@
    "row": "V5-07",
    "from": 84,
    "to": 84,
-   "status": "partial",
+   "status": "done",
    "refs": [
-    "test:tests/hooks/solReviewAdvisorContract.test.js#the Stop gate completes on independent evidence even while Sol says",
-    "test:tests/hooks/solReviewAdvisorContract.test.js#a required test that still fails keeps the independent gate"
+    "test:tests/hooks/solAdvisorPacketV507.test.js#renders advice as optional advisory critique",
+    "test:tests/hooks/solReviewAdvisorContract.test.js#a required test that still fails keeps the independent gate",
+    "test:tests/hooks/solReviewAdvisorContract.test.js#the Stop gate completes on independent evidence even while Sol says"
    ],
-   "gap": "Advisory Sol vs independent completion gate separation tested; no test labels optional critique vs independently required review in output",
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544"
   },
   {
@@ -153741,9 +153760,11 @@
    "row": "V5-07",
    "from": 89,
    "to": 89,
-   "status": "partial",
-   "refs": [],
-   "gap": "No test asserts custom config settings (solReview.* toggles) stay effective along the timing decision path",
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/solAdvisorPacketV507.test.js#honours custom solReview settings"
+   ],
+   "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544"
   },
   {
