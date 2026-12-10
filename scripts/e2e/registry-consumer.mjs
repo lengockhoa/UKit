@@ -86,7 +86,7 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
     check(`npm install -g ${PKG}@${start} from the public registry`, ig.status === 0 && installedVersion() === start, ig.status === 0 ? String(installedVersion()) : ig.out.slice(-400));
     check('ukit --version reports the installed version', node([ukit, '--version'], sub).out.trim().endsWith(start));
 
-    spawnSync('git', ['init', '-q'], sub);
+    spawnSync('git', ['init', '-q'], { ...sub, timeout: 60000 });
     const inst = node([ukit, 'install', '--tools=all'], sub);
     check('ukit install --tools=all succeeds', inst.status === 0, inst.status === 0 ? '' : inst.out.slice(-400));
     check('project install.json records the installed version', projectVersion(proj) === start, String(projectVersion(proj)));
