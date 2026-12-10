@@ -1203,6 +1203,14 @@ export function validateRuntimeConfig(config) {
     if (maxSub !== undefined && !(Number.isInteger(maxSub) && maxSub >= 1 && maxSub <= 8)) {
       errors.push('orchestration.maxConcurrentSubagents must be an integer between 1 and 8.');
     }
+    const hostLimits = config.orchestration.hostSubagentLimits;
+    if (hostLimits !== undefined) {
+      if (!hostLimits || typeof hostLimits !== 'object' || Array.isArray(hostLimits)) errors.push('orchestration.hostSubagentLimits must be an object.');
+      else for (const [k, v] of Object.entries(hostLimits)) {
+        if (!['claude', 'codex', 'omp'].includes(k)) errors.push(`orchestration.hostSubagentLimits.${k} is not a supported host (claude, codex, omp).`);
+        else if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= 8)) errors.push(`orchestration.hostSubagentLimits.${k} must be null or an integer between 1 and 8.`);
+      }
+    }
     const heavyCap = config.orchestration.heavyJobCap;
     if (heavyCap !== undefined && !(Number.isInteger(heavyCap) && heavyCap >= 1 && heavyCap <= 8)) {
       errors.push('orchestration.heavyJobCap must be an integer between 1 and 8.');

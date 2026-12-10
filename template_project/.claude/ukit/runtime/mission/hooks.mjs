@@ -22,7 +22,7 @@ import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
-import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveSubagentCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
+import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
@@ -468,7 +468,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) });
       return last;
     }
-    const cap = resolveSubagentCap(cfg);
+    const { cap, bound: capBound } = resolveEffectiveCap(cfg, engine);
     const parts = shape.items.map((it) => it.raw);
     const started = [];
     let res = null; let advisory = null;
@@ -499,7 +499,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       let routeFallback = null; let routeBlocked = null; let routeNext = null;
       if (wr.blocked) { routeNext = nextRouteCondition({ config: cfg, blocked: wr, observed }); routeBlocked = { preferred: wr.preferred, reason: wr.reason, ...(routeNext.retryAt ? { retryAt: routeNext.retryAt } : {}) }; }
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: declaredFiles(batch ? p : input, it.text), ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: declaredFiles(batch ? p : input, it.text), worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, ...bound });
       if (res?.controllerHeld) {
         for (const id of started) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' };
@@ -528,7 +528,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: batch
           ? `${before} subagents already running for this task (cap ${res.cap}); this batch requests ${parts.length}. Wait for some to finish, send fewer assignments, or run inline.`
-          : `${res.cap} subagents already running for this task; wait for one to finish or run it inline.` };
+          : `${res.cap} subagents already running for this task${res.capBound?.startsWith('host:') ? ` (${res.capBound.slice(5)} host limit)` : ''}; wait for one to finish or run it inline.` };
         return res;
       }
       if (!(advisory?.additionalContext || '').includes('[lane]') && l && l.requestedTier && l.tier === 'smart' && TIER_RANK[l.requestedTier] < TIER_RANK.smart) {
@@ -590,6 +590,10 @@ export function isBackgroundBashResult(payload) {
   if (payload.hook_event_name !== 'PostToolUse') return false;
   if (payload.tool_input?.run_in_background === true) return true;
   return Boolean(a && (a.state === 'running' || OMP_END[a.state]));
+}
+// V5-04 #63: the directory a worker is launched from (host cwd, else process cwd as on Codex), realpath-resolved.
+function launchDir(payload) {
+  try { return fs.realpathSync(typeof payload?.cwd === 'string' && path.isAbsolute(payload.cwd) ? payload.cwd : process.cwd()); } catch { return null; }
 }
 // V5-15 (A25): true when the session cwd is the project root itself (absent cwd = process cwd, the Codex case).
 function isMainCheckout(projectRoot, cwd) {

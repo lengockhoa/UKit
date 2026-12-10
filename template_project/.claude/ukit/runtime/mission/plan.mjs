@@ -20,7 +20,9 @@
 //        side effects (commit/tag/publish/upload) are recorded as intent BEFORE execution and receipt AFTER. An intent
 //        without a receipt is UNKNOWN: nextStep demands reconciliation against the real target, never a replay.
 //        intendMutation refuses on owner STOP, an unreconciled intent, or an already-succeeded id (no replay).
-//   recordDecision({..., id, decision, scope?, rejected?})           scoped decisions incl. rejected experiments
+//   recordDecision({..., id, decision, scope?, rejected?, taskId?, reqId?, candidate?})   scoped decisions incl. rejected
+//        experiments; bound to the task/requirement it serves and the candidate it was made on (default: current), so a
+//        later candidate change marks it stale (read-time) instead of silently reusing it.
 //   recordRelease({..., version, tag?, gitHead?, integrity?, candidate?, verifiedRef?, consumerRef?})   idempotent per version+tag;
 //        verifiedRef = post-publish verification evidence (artifact matches the qualified candidate)
 //   grantRelease({..., action, version, candidate?, by?})            V5-14 candidate-bound grant (evidence kind
@@ -214,10 +216,12 @@ export async function confirmMutation({ projectRoot, missionId, id, outcome, ref
   }
   return emit(projectRoot, missionId, 'mutation.receipt', { id: clean(id, 80), outcome, ref: clean(ref, 200) });
 }
-export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, sessionKey = null, controllerGeneration = null } = {}) {
+export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, taskId = '', reqId = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !decision) return { ok: false, reason: 'invalid' };
-  return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true });
+  // V5-12/V5-04: a decision whose validity depends on the task, requirement and candidate names them.
+  const cand = candidate === undefined ? (readPlan(projectRoot, missionId)?.candidate?.id || '') : clean(candidate, 80);
+  return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true, ...(taskId ? { taskId: clean(taskId, 40) } : {}), ...(reqId ? { reqId: clean(reqId, 40) } : {}), ...(cand ? { candidate: cand } : {}) });
 }
 export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -372,7 +376,7 @@ function applyPlanEvents(st, events) {
         if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; }
         break;
       }
-      case 'decision.record': st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope, rejected: d.rejected, ts: e.ts } }; break;
+      case 'decision.record': st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope, rejected: d.rejected, ...(d.taskId ? { taskId: d.taskId } : {}), ...(d.reqId ? { reqId: d.reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ts: e.ts } }; break;
       case 'next.set':
         // Trace (G22-H019): the Next recorded before this event -> the action reported as executed -> its result.
         // Events written before 5.2.33 carry no result: shown as 'unknown', never assumed 'ok'.
@@ -419,7 +423,7 @@ function finalizePlan(raw, now) {
   });
   st.blockers = Object.values(st.blockers);
   st.expansions = st.expansions || [];
-  st.decisions = Object.values(st.decisions);
+  st.decisions = Object.values(st.decisions).map((x) => (x.candidate ? { ...x, stale: x.candidate !== cur } : x));
   st.complete = st.milestones.length > 0 && st.milestones.every((m) => m.status === 'done');
   return st;
 }
@@ -647,7 +651,7 @@ export function renderPlan(st, maxChars = 900) {
   if (st.candidate) L.push(`- candidate ${st.candidate.id.slice(0, 16)}${st.candidate.version ? ` (${st.candidate.version})` : ''}`);
   const rel = st.releases[st.releases.length - 1];
   if (rel) L.push(`- last release ${rel.version}@${rel.tag}${rel.gitHead ? ` ${rel.gitHead.slice(0, 8)}` : ''}${rel.verifiedRef ? ' (post-publish verified)' : ' (post-publish UNVERIFIED)'} — intermediate unless all milestones are done`);
-  for (const d of st.decisions.slice(-3)) L.push(`- decision ${d.id}${d.rejected ? ' (rejected)' : ''}: ${d.decision.slice(0, 100)}${d.scope ? ` [scope: ${d.scope.slice(0, 60)}]` : ''}`);
+  for (const d of st.decisions.slice(-3)) L.push(`- decision ${d.id}${d.rejected ? ' (rejected)' : ''}${d.stale ? ` (made on superseded candidate ${d.candidate.slice(0, 16)}; reassess)` : ''}: ${d.decision.slice(0, 100)}${d.scope ? ` [scope: ${d.scope.slice(0, 60)}]` : ''}`);
   if (st.suspended) {
     const unsure = st.jobs.some((j) => j.status === 'running' || j.derived === 'deadline-passed');
     L.push(`- SUSPENDED: ${st.suspended.reason.slice(0, 140)} — ${unsure ? 'a recorded job may still be alive (reconcile its host id)' : 'nothing is running'}; resumes at the next host invocation`);

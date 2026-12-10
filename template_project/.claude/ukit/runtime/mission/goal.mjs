@@ -36,6 +36,16 @@ export function resolveSubagentCap(config = null) {
   const n = Math.floor(Number(config?.orchestration?.maxConcurrentSubagents));
   return Number.isFinite(n) ? Math.min(MAX_SUBAGENTS, Math.max(1, n)) : MAX_SUBAGENTS;
 }
+// V5-04 #47: a host adapter that admits fewer concurrent children than the task cap keeps its lower limit
+// (orchestration.hostSubagentLimits.{claude|codex|omp}, integer 1..8). Returns the effective cap and which bound controls it.
+export function resolveEffectiveCap(config = null, engine = null) {
+  const cap = resolveSubagentCap(config);
+  const host = ['claude', 'codex', 'omp'].includes(engine) ? engine : null;
+  const n = host ? Math.floor(Number(config?.orchestration?.hostSubagentLimits?.[host])) : NaN;
+  if (Number.isFinite(n) && n >= 1 && n < cap) return { cap: n, bound: `host:${host}` };
+  const configured = Number.isFinite(Math.floor(Number(config?.orchestration?.maxConcurrentSubagents)));
+  return { cap, bound: configured && cap < MAX_SUBAGENTS ? 'config' : 'max' };
+}
 export function resolveParallelDefault(config = null) {
   const n = Math.floor(Number(config?.handoff?.maxParallelAgents));
   return Math.min(resolveSubagentCap(config), Number.isFinite(n) && n >= 1 ? n : 2);
@@ -210,13 +220,14 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, parentAgent = null, capBound = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
     const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration, now });
     if (!gate.ok) return { ok: false, reason: gate.reason, controllerHeld: true };
-    // V5-04: the slot record names the controller generation that admitted it and the plan candidate it works on.
+    // V5-04: the slot record names the controller generation that admitted it, the plan candidate it works on, the host
+    // engine that launched it, the worktree (working directory) it was launched from and, for a nested launch, its parent agent.
     const generation = gate.enforced === false ? null : (Number.isInteger(gate.generation) ? gate.generation : null);
     let candidate = '';
     try { candidate = readPlan(projectRoot, missionId)?.candidate?.id || ''; } catch { /* no plan */ }
@@ -251,7 +262,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const heavyJobs = view.jobs.filter((x) => x.status === 'running' && x.heavy && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS);
       const heavyRunning = live.filter((x) => x.heavy).length + heavyJobs.length;
       const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40), ...(Number.isFinite(routeBlocked.retryAt) ? { retryAt: routeBlocked.retryAt } : {}) } } : {}) };
-      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...extra } });
+      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
       const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}) } });
       if (!replay && stopNow) {
@@ -273,7 +284,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
         batch.push(endEv('file-conflict', conflict));
       } else if (Number.isFinite(cap) && !replay && running >= cap) {
         // The call is denied and never runs: record it, but close it at once so it holds no slot.
-        Object.assign(out, { overCap: true, running, cap });
+        Object.assign(out, { overCap: true, running, cap, ...(capBound ? { capBound: clean(capBound, 20) } : {}) });
         batch.push(endEv('over-cap'));
       }
       const res = appendEventsLocked(projectRoot, missionId, batch);

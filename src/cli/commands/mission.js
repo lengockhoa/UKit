@@ -59,7 +59,7 @@ export function printMissionHelp(log = console.log) {
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
   log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--scope s] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>] [--scope executed] [--candidate <ran-on>]');
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
-  log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected]');
+  log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R]');
   log('  plan grant <version> [--action publish] [--by owner]  V5-14 grant bound to the current candidate (needed when releaseGates name release-grant)');
   log('  plan expansion propose <id> "<title>" [--evidence e] [--modules a,b] [--value v] [--scope s] | expansion accepted|declined <id>');
   log('  plan blocker set <id> "<cause>" "<prerequisite>" [--milestone M] | blocker clear <id> | suspend "<reason>"');
@@ -161,7 +161,9 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'receipt') { done(await plan.confirmMutation({ ...ctx, id: args[0], outcome: args[1], ref: args.slice(2).join(' ') }), `receipt ${args[0]} ${args[1]}`); return; }
   if (sub === 'decision') {
     const rejected = flag(args, '--rejected') === true; const scope = flag(args, '--scope');
-    done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: typeof scope === 'string' ? scope : '', rejected }), `decision ${args[0]} recorded`);
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const taskId = str(flag(args, '--task')); const reqId = str(flag(args, '--req'));
+    done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: str(scope), rejected, taskId, reqId }), `decision ${args[0]} recorded`);
     return;
   }
   if (sub === 'grant') {
@@ -273,6 +275,12 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!text) { fail('capture needs a prompt: ukit mission capture "<prompt>" | --master <file>'); return; }
       const hooks = await load(projectRoot, 'hooks.mjs');
       if (!hooks) { fail('hooks runtime unavailable.'); return; }
+      // mission.enabled false records nothing (same as the hook path); say so instead of claiming a capture.
+      if (hooks.missionEnabled) {
+        let cfg = null;
+        try { cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* missing/corrupt = defaults */ }
+        if (!hooks.missionEnabled(cfg)) { log('[UKit] mission: recording disabled (mission.enabled false in .ukit/storage/config.json); prompt not captured.'); return; }
+      }
       const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex' } });
       log('[UKit] mission: prompt captured.');
       if (drift) log(safe(drift));
