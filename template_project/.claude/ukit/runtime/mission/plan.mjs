@@ -565,7 +565,7 @@ export function explainMissing(st, { version, requiredEvidence } = {}) {
 
 // V5-09 Codex (no PreToolUse hook): may this shell command run now? Side-effect commands (git commit/push/tag, npm/yarn/pnpm publish)
 // are refused while an owner STOP stands, and a publish also while the plan's release gates are unmet. Pure; fail-open on non-matches.
-const SIDE_EFFECT = [[/\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+(commit|push|tag)\b/, 'git'], [/\b(?:npm|yarn|pnpm)\s+(?:-\S+\s+)*publish\b/, 'publish']];
+const SIDE_EFFECT = [[/\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+(commit|push|tag)\b/, 'git'], [/\b(?:npm|yarn|pnpm)\s+(?:-\S+\s+(?:[^-\s;&|]\S*\s+)?)*publish\b/, 'publish']]; // flags may take a value (pnpm --filter pkg publish)
 export function guardCommand(command, { st = null, stop = false } = {}) {
   const text = String(command ?? '');
   const hit = SIDE_EFFECT.find(([re]) => re.test(text));
