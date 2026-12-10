@@ -47,6 +47,8 @@ describe('V5-16 prebuilt recovery and diagnosis', () => {
     const project = mk();
     await installNativePrebuild({ packageRoot: pkg, projectRoot: project, ...lin });
     const dir = nativeDirOf(project);
+    // the loader looks for the host binary name (ukit-native.exe on Windows); keep the linux bytes under that name
+    if (binName !== 'ukit-native') fs.renameSync(path.join(dir, 'ukit-native'), path.join(dir, binName));
     const mf = path.join(dir, 'manifest.json');
     const good = JSON.parse(fs.readFileSync(mf, 'utf8'));
     const write = (o) => { fs.writeFileSync(mf, JSON.stringify(o)); resetNativeBackendCache(); return resolveNativeBackend({ env: {}, nativeDir: dir }); };
