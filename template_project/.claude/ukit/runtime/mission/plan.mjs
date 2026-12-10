@@ -588,7 +588,11 @@ export function nextStep(st) {
     }
   }
   if (st.next?.action) return { kind: 'action', action: st.next.action };
-  const open = st.milestones.filter((x) => !parked.has(x.id) && x.status !== 'blocked');
+  // A milestone declaring `after` is eligible only once every dependency that exists in the plan is done.
+  const doneIds = new Set(st.milestones.filter((x) => x.status === 'done').map((x) => x.id));
+  const known = new Set(st.milestones.map((x) => x.id));
+  const depsMet = (x) => !Array.isArray(x.after) || x.after.every((d) => doneIds.has(d) || !known.has(d));
+  const open = st.milestones.filter((x) => !parked.has(x.id) && x.status !== 'blocked' && depsMet(x));
   const m = open.find((x) => x.status === 'in_progress') || open.find((x) => x.status !== 'done');
   if (!m && st.milestones.some((x) => x.status !== 'done')) return { kind: 'blocked', blockers: st.blockers };
   if (m) return { kind: 'milestone', milestone: m.id, action: `${m.status === 'in_progress' ? 'Continue' : 'Start'} ${m.id}: ${m.title}` };

@@ -61,7 +61,7 @@ describe('V5-04 plan readiness and authority', () => {
     await setPlanBlocker({ ...ctx, id: 'bk1', cause: 'owner approval pending', prerequisite: 'owner grant', milestone: 'A' });
     const s = step(ctx);
     expect(s.kind).toBe('milestone');
-    expect(s.milestone).toBe('B');
+    expect(s.milestone).toBe('C');
   });
 
   // V5-04 #470
