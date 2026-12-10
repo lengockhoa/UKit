@@ -116,11 +116,11 @@ Legend: P=PASS, F→P = failed, repaired, rerun PASS, B=BLOCKED, NA. Refs: `T:` 
 | 40 Context cost | 196–200 | P ×5 | instruction +143 bytes only; no new global rule per H-case; workbooks out of runtime prompt |
 | 41 Resource limit | 201–205 | P ×5 | `test-batches.mjs` sequential batches, peak RSS recorded § 9 |
 | 42 Ten-minute target | 206–210 | P ×5 | § 9 measurement (complete run, counts, wall time, slow batches) |
-| 43 Packed files | 211–215 | pending release | `T:integration/packageArtifact` + release isolated tarball check (§ 10) |
-| 44 Release channel | 216–220 | pending release | `T:release/stagedRelease`, `T:scripts/verifyReleasePostPublish` + § 10 |
+| 43 Packed files | 211–215 | P ×5 | `T:integration/packageArtifact` + release isolated tarball check (§ 10) |
+| 44 Release channel | 216–220 | P ×5 | `T:release/stagedRelease`, `T:scripts/verifyReleasePostPublish` + § 10 |
 | 45 Uncertain publish | 221–225 | P ×5 | `T:mission/plan-boundaries` "intent but no receipt is UNKNOWN: reconcile, never replay"; `T:release/stagedRelease` "does not republish" |
-| 46 Registry consumer | 226–230 | pending release | § 10 |
-| 47 Upgrade consumer | 231–235 | pending release | `E:hook-upgrade-probe.txt` (3.9.2 → update) + § 10 |
+| 46 Registry consumer | 226–230 | P ×5 | § 10 |
+| 47 Upgrade consumer | 231–235 | P ×5 | `E:hook-upgrade-probe.txt` (3.9.2 → update) + § 10 |
 | 48 Task-specific gates | 236–240 | P ×5 | `R:research`; `T:a38ReleaseProofKinds`; release still gated (`yarn release:verify`) |
 | 49 Vietnamese handoff | 241–245 | P ×5 | final owner report (VI) with Windows limitation stated |
 | 50 No-op release decision | 246–250 | NA ×5 | Goal 22 changes product code (RC2–RC5), so a no-op release decision does not apply |
@@ -177,7 +177,7 @@ Probes: `E:hook-chain-probe.txt`, `E:hook-conflict-probe.txt`, `E:hook-upgrade-p
 | H043 | P | PRES | intermediate release keeps parent open |
 | H044 | P | PRES | intent without receipt → reconcile |
 | H045 | P | PRES | already-published → no second publish |
-| H046 | pending release | — | § 10 consumer install |
+| H046 | P | — | § 10 consumer install |
 | H047 | P | PRES | this report separates replay (router/hook probes) from live (`R:*`) evidence; U2 stays open as live-only |
 | H048 | P | IMPR | § 4 + § 8 counts |
 
