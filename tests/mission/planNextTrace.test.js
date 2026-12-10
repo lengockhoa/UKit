@@ -61,6 +61,18 @@ describe('mission plan Next -> executed action -> result trace (G22-H019)', () =
     expect(renderPlan(st)).toMatch(/last step: \(no recorded next\) -> executed "ad-hoc hotfix" -> ok/);
   });
 
+  it('a recorded Next is linked to at most one executed step', async () => {
+    const ctx = await setup();
+    await planned(ctx);
+    await setNext({ ...ctx, action: 'A' });
+    await setNext({ ...ctx, verified: 'did A' }); // verified-only: Next stays 'A' for resume
+    expect(readPlan(ctx.projectRoot, ctx.missionId).next.action).toBe('A');
+    await setNext({ ...ctx, action: 'B', verified: 'did X' });
+    await setNext({ ...ctx, action: 'C', verified: 'did B' });
+    const st = readPlan(ctx.projectRoot, ctx.missionId);
+    expect(st.trace.map((x) => [x.next, x.executed])).toEqual([['A', 'did A'], ['', 'did X'], ['B', 'did B']]);
+  });
+
   it('renderPlan shows the last traced step; the trace is capped at 20 entries', async () => {
     const ctx = await setup();
     await planned(ctx);

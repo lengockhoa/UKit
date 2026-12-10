@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/hooks
-<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=4a9922eeab87525daaba05d264324ae77770d59c files=40 -->
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=5775eb2500fd1ca8648e07a4134de5baa60516bd files=40 -->
 
 Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12-10). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -20,11 +20,11 @@ Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12
 - `template_project/.claude/hooks/record-execution.mjs` exports isDirectRun, runHook; imported by 2 file(s)
 - `template_project/.claude/hooks/stop-failure-rescue.mjs` exports appendEvent, runHook; imported by 2 file(s)
 - `template_project/.claude/hooks/security-batch-guard.mjs` exports runHook; imported by 2 file(s)
+- `template_project/.claude/hooks/shell-watch.mjs` exports runHook; imported by 2 file(s)
 - `template_project/.claude/hooks/protect-files.mjs` exports classifyTarget, evaluateFileGuard, protectedMatch, refusalReason, runHook, shellMutationTargets; imported by 1 file(s)
 - `template_project/.claude/hooks/sensitive-data-guard.mjs` exports isDirectRun, runHook; imported by 1 file(s)
 - `template_project/.claude/hooks/post-compact-observe.mjs` exports runHook; imported by 1 file(s)
 - `template_project/.claude/hooks/session-episode-start.mjs` exports runHook; imported by 1 file(s)
-- `template_project/.claude/hooks/shell-watch.mjs` exports runHook; imported by 1 file(s)
 - `template_project/.claude/hooks/handoff-model-guard.mjs` exports needsFullCheck, runHook; imported by 0 file(s)
 - ... 25 more file(s) under `template_project/.claude/hooks`.
 
@@ -39,7 +39,7 @@ Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12
 - `template_project/.claude/hooks/security-batch-guard.mjs` used by `tests/hooks/round11SolFixes.test.js`, `tests/security/batch-guard-hook.test.js`
 
 ## Mirrors and tests
-- tests (82): `tests/cli/hookChainDoctor.test.js`, `tests/contract/v4StopReplacement.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/core/observability/c91Observability.test.js`, `tests/core/observability/outcomes.test.js`, `tests/core/observability/sessionBoot.test.js`, `tests/decision/acceptStopAndGateway.test.js`, ...
+- tests (83): `tests/cli/hookChainDoctor.test.js`, `tests/contract/v4StopReplacement.test.js`, `tests/core/memoryValidity.test.js`, `tests/core/memoryWriteGate.test.js`, `tests/core/observability/c91Observability.test.js`, `tests/core/observability/outcomes.test.js`, `tests/core/observability/sessionBoot.test.js`, `tests/decision/acceptStopAndGateway.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:21] [2026-11-15] Edit graph 3.5.2: template_project/.claude/ukit/index/edit-graph.mjs + template_project/.claude/hooks/edit-hint.mjs attach notes by the paths a note names; bench scripts/bench/edit-hint-history.mjs. Detail: docs/me...

@@ -6,7 +6,7 @@ All notable changes to UKit are documented here.
 
 ### Next-step trace (Goal 22 H019)
 - The mission plan now keeps a trace that links each recorded Next step to the action actually executed and its result: `ukit mission plan next "<new next>" --verified "<what ran>" [--result ok|fail]` appends `{next, executed, result}` to `st.trace` (newest 20 kept). `ukit mission plan trace` prints it; `plan show` and the restore PLAN section show the last step. No hook is added; it works the same on Claude Code, Codex and omp because it is plan state written through the CLI.
-- The plan fold cache version is bumped so an existing snapshot is rebuilt once and earlier steps are not lost. An unknown `--result` value, a bare `--result`, or `--result` without `--verified` is refused (`invalid-result`) without writing anything. Steps recorded by 5.2.32 (no result field) are shown as `unknown`, never assumed `ok`.
+- The plan fold cache version is bumped so an existing snapshot is rebuilt once and earlier steps are not lost. An unknown `--result` value, a bare `--result`, or `--result` without `--verified` is refused (`invalid-result`) without writing anything. Steps recorded by 5.2.32 (no result field) are shown as `unknown`, never assumed `ok`. A recorded Next is linked to at most one executed step; a later step without a new Next is traced as having no recorded next.
 - Ledger: G22-H019 is now done (Goal 22: 293 done, 5 n/a).
 
 ## 5.2.32 - 2026-12-10
