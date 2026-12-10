@@ -124,12 +124,14 @@ describe('obligation kinds', () => {
       'Defer loading images until they are visible in the viewport.',
       'Postpone the retry by 5 seconds after a 429 response.',
       'Defer the retry until the lock is released.',
+      'Defer deletion until the next worker exits.',
+      'Defer X to later stages of processing.',
       'Defer the Windows installer to v2.',
       'Defer telemetry until the next release.',
       'Postpone the export feature for now.',
     ].map((t) => classifyKind(t));
-    expect(kinds.slice(0, 3).every((k) => k !== 'deferred')).toBe(true);
-    expect(kinds.slice(3)).toEqual(['deferred', 'deferred', 'deferred']);
+    expect(kinds.slice(0, 5).every((k) => k !== 'deferred')).toBe(true);
+    expect(kinds.slice(5)).toEqual(['deferred', 'deferred', 'deferred']);
   });
 
   // V5-01 #86
