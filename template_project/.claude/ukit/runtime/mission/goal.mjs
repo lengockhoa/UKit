@@ -10,13 +10,13 @@
 //       (force:true) does, and it also ends the matching plan job.
 //   closeGoal({projectRoot, missionId, sessionKey, reason})  the next dispatch after a close opens a new goal.
 //   goalStatus(projectRoot, missionId, sessionKey) -> {goalId, promptId, dispatches[], openJobs[]} | null
-import { fileConflict } from './schedule.mjs';
+import { classifyHeavy, fileConflict } from './schedule.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendEvent, appendEventsLocked, drainSpool, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
 import { listPrompts } from './journal.mjs';
-import { startJob, endJob, standingOwnerStop } from './plan.mjs';
+import { startJob, endJob, standingOwnerStop, readPlan } from './plan.mjs';
 import { redactText } from './redact.mjs';
 import { startSpan } from '../hook-span.mjs';
 import { classifyCapacityFailure, classifyRouteFailure, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
@@ -121,7 +121,7 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
     if (!g) return { ok: true, skipped: 'no-goal' };
     if (g.stopped) return { ok: true, skipped: 'goal-stopped' };
     if (g.jobs.some((x) => x.taskId === tid)) return { ok: true, duplicate: true, goalId: g.goalId };
-    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
+    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(classifyHeavy(command) ? { heavy: classifyHeavy(command) } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
     if (!ev.ok) return { ok: false, reason: ev.reason };
     // V5-08: a concurrent start of the same host task lost the dedupe race; the winner owns the plan job (no second one).
     if (ev.duplicate) return { ok: true, duplicate: true, goalId: g.goalId };
@@ -193,6 +193,10 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
     const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration, now });
     if (!gate.ok) return { ok: false, reason: gate.reason, controllerHeld: true };
+    // V5-04: the slot record names the controller generation that admitted it and the plan candidate it works on.
+    const generation = gate.enforced === false ? null : (Number.isInteger(gate.generation) ? gate.generation : null);
+    let candidate = '';
+    try { candidate = readPlan(projectRoot, missionId)?.candidate?.id || ''; } catch { /* no plan */ }
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
     // A dispatch.end spooled on a lock timeout must land before the slots are counted, or the finished agent keeps
     // its slot until STALE_RUNNING_MS (live run 2026-12-09: the cap behaved as 7). No-op when nothing is spooled.
@@ -220,9 +224,11 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const running = live.length;
       const fileList = Array.isArray(files) ? files.map((f) => clean(f, 200)).filter(Boolean).slice(0, 20) : [];
       const conflict = !replay ? fileConflict(fileList, live) : null;
-      const heavyRunning = live.filter((x) => x.heavy).length;
+      // V5-04: the primary agent's own heavy background shells (full suite, build, release verify) share the heavy budget.
+      const heavyJobs = view.jobs.filter((x) => x.status === 'running' && x.heavy && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS);
+      const heavyRunning = live.filter((x) => x.heavy).length + heavyJobs.length;
       const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40) } } : {}) };
-      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...extra } });
+      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
       const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}) } });
       if (!replay && stopNow) {
@@ -235,7 +241,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
         batch.push(endEv('route-blocked'));
       } else if (heavy && Number.isFinite(heavyCap) && !replay && heavyRunning >= heavyCap) {
         // V5-04: heavy jobs (full suite / release verify / build / bench) are admitted up to orchestration.heavyJobCap at once.
-        const owner = live.find((x) => x.heavy)?.toolUseId || null;
+        const owner = live.find((x) => x.heavy)?.toolUseId || (heavyJobs[0] ? `job:${heavyJobs[0].taskId}` : null);
         Object.assign(out, { heavyDenied: true, heavyRunning, heavyCap, owner });
         batch.push(endEv('heavy-cap', { owner }));
       } else if (conflict) {
