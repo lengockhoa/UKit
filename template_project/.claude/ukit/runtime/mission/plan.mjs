@@ -139,7 +139,11 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   if (prior.some((j) => j.status === 'running')) return { ok: false, reason: 'already-running' };
   if (prior.some((j) => j.derived === 'deadline-passed')) return { ok: false, reason: 'unreconciled-timeout' };
   const attempt = prior.filter((j) => j.status !== 'success').length + 1;
-  const r = await emit(projectRoot, missionId, 'job.start', { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt });
+  // A job id is started at most once: the start is keyed on the job id so racing replays that all passed the checks above
+  // collapse in the store's locked dedupe (one job.start); the losers see duplicate-job-id like a sequential replay would.
+  const r0 = await appendEvent(projectRoot, missionId, { kind: 'job.start', dedupeKey: `job.start:${clean(jobId, 80)}`, data: { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt } });
+  if (r0?.duplicate) return { ok: false, reason: 'duplicate-job-id' };
+  const r = { ok: Boolean(r0?.ok), reason: r0?.reason };
   return { ...r, attempt };
 }
 export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', reported = '', scope = '', candidate = '', sessionKey = null, controllerGeneration = null } = {}) {
