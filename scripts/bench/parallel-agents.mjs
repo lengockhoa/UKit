@@ -103,6 +103,9 @@ export function runLevel(n, cmd, { timeoutMs = LEVEL_TIMEOUT_MS } = {}) {
       const failureClass = classifyAgent({ ...extra, output, timedOut: extra.timedOut });
       agents[i] = {
         agent: i + 1,
+        // V5-12: what triggered the agent, how its input was represented, and what it returned (exit code / signal below).
+        trigger: { command: cmd, via: 'shell' },
+        input: 'none (stdin ignored)',
         exitCode: extra.exitCode ?? null,
         signal: extra.signal ?? null,
         stderrTail: redactTail(rec.err),
