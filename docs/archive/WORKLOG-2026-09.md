@@ -1,6 +1,14 @@
 # Worklog archive (rotated from docs/WORKLOG.md)
 
 
+## 2026-09-24 — Cycle C68: decision-first-runtime G6 (selective optimization, omp-scoped)
+
+- **Promotion** (`promotion.js`): caller-wait policy — frozen typed foreground reasons; handle only for long-class non-critical ops; pure deterministic.
+- **Resource policy** (`resourcePolicy.js`): critical always emit; progress coalesce/defer with bounded maxDeferMs; unknown/malformed→emit (no drop); frozen result.
+- **Flag wiring** (runtimeConfig `decisionRuntime.promotion|resourcePolicy` + supervisor/scheduler consults): shadow = evaluate + bounded in-memory receipts (128 FIFO, never fs); throw/malformed → deterministic fallback; stage resolved per call; off-path byte-identical.
+- **Evaluation gate** (`evaluation.js` + `decision-runtime-variant.mjs` + g6-preregistration.md + g6-variant-report.json): paired A/B, pre-registered non-inferiority floor (forbiddenFailures=0 hard gate, score≥baseline−0.05, p95≤baseline) signed before variant run; --runs 9 verdict=non-inferior = rollback-standing (flags stay off); no chars/4 estimates, tokens UNKNOWN.
+- 4/4 approved (0 fix rounds); pushed a9a96ce5. G7 remains queued (final).
+
 ## 2026-09-27 — C83 pstack→UKit playbook advisor study (docs-only)
 
 - Cycle C83: 11 research/spec tasks, all approved (2 fix rounds). Deliverables in `docs/pstack/c82/`: GROUND_TRUTH_AUDIT, TELEMETRY_MEASUREMENT, GAP_ANALYSIS (13 mechanisms), PSTACK_PLAYBOOK_CENSUS (23 playbooks → 9 adopt/6 merge/8 defer), UKIT_PLAYBOOK_ARCHITECTURE_SPEC (15 work groups, contracts, review policy, cross-check matrix), UKIT_PLAYBOOK_TASKS (BL-001..033), UKIT_PLAYBOOK_DRAFTS, EVAL_MATRIX, INTEGRATION_MATRIX, UKIT_PLAYBOOK_ROADMAP (6 phases), ADVISOR_REPORT.
