@@ -905,6 +905,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/release/progress-reporter.mjs',
     // maintainer-only real v3->v4 migration harness (spawns npm against the live registry)
     '!scripts/release/migration-e2e.mjs',
+    // maintainer-only registry consumer e2e (npm CLI against the public registry, isolated HOME; registry-consumer.yml)
+    '!scripts/e2e/registry-consumer.mjs',
     // maintainer-only predecessor->candidate migration check (V5-11; loopback registry, isolated HOME)
     '!scripts/release/migration-check.mjs',
     '!scripts/release/audit-template-skills.mjs',
