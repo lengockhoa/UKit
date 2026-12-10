@@ -1,0 +1,277 @@
+{
+  "schema": 2,
+  "kind": "uve-shadow",
+  "date": "2026-12-10T01:53:20.579Z",
+  "head": "ac46bc7e0531172785528d06d7d8193865f7bc4f",
+  "snapshot": {
+    "head": "ac46bc7e0531172785528d06d7d8193865f7bc4f",
+    "tree": "1d121fb9be89068e1a99b7ed7853dd7b05fe7497",
+    "clean": true
+  },
+  "rulesHash": "3453c8f336cc9448f77f9f164579f3f7741e89525dc2abc29cbffc3a0e42f1af",
+  "platform": "linux-x64-gnu",
+  "producingVersion": "5.2.28",
+  "suiteDirs": [
+    "tests/core",
+    "tests/index",
+    "tests/cli",
+    "tests/consistency",
+    "tests/mission",
+    "tests/contract"
+  ],
+  "universe": 601,
+  "baselineFailing": [
+    "tests/consistency/c33Guidance.test.js",
+    "tests/consistency/configDocsSync.test.js",
+    "tests/consistency/contextDocsParity.test.js",
+    "tests/consistency/docContracts.test.js",
+    "tests/consistency/docRegistry.test.js",
+    "tests/consistency/g0Verdict.test.js",
+    "tests/consistency/installedInstructionParity.test.js",
+    "tests/consistency/instructionRender.test.js",
+    "tests/consistency/ompContextLayer.test.js",
+    "tests/consistency/ownersInventory.test.js",
+    "tests/consistency/ponytailEvidence.test.js",
+    "tests/consistency/reviewPanelContract.test.js",
+    "tests/consistency/settingsTimeoutBudget.test.js",
+    "tests/consistency/solutionDisciplineDelivery.test.js",
+    "tests/consistency/solutionDisciplineImplementer.test.js",
+    "tests/consistency/solutionDisciplineReviewerRubric.test.js",
+    "tests/consistency/templateParity.test.js",
+    "tests/core/observability/rollout.test.js",
+    "tests/core/reviewPanelAggregate.test.js",
+    "tests/core/runtimeConfig.test.js",
+    "tests/core/runtimeConfigCompactDefault.test.js",
+    "tests/index/indexCoreParity.test.js",
+    "tests/index/indexDiscoveryLiveness.test.js",
+    "tests/index/indexing.test.js",
+    "tests/index/symbolCoverage.test.js",
+    "tests/index/uve/uveFullRunFrozenKeys.test.js",
+    "tests/mission/a38ClaimAudit.test.js"
+  ],
+  "accountingEqualAll": true,
+  "mutations": 6,
+  "mutationsDetectedByTests": 6,
+  "failingTestFilesTotal": 17,
+  "falseNegatives": 0,
+  "unconfirmedOutsideTotal": 0,
+  "recall": 1,
+  "meanSelectionRatio": 0.8361,
+  "note": "recall = failing test files inside the UVE selection / all failing test files; a false negative is a failing file outside the selection that fails alone more often under the mutation than on the baseline, 5 interleaved reruns per side (uve-shadow-confirm.mjs); other outside-selection failures are kept as unconfirmedOutside with their rerun evidence. Selection = status required (cached evidence not applied in shadow).",
+  "missRule": "isolation-rerun-v3",
+  "results": [
+    {
+      "id": 13,
+      "category": "shared-core",
+      "kind": "shared-core-edit (label)",
+      "file": "src/core/status.js",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/core/status.js"
+      ],
+      "forcedAll": null,
+      "selected": 376,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 225,
+        "required": 376
+      },
+      "selectionRatio": 0.6256,
+      "failingTests": [
+        "tests/index/playbookDelivery.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 14,
+      "category": "contract",
+      "kind": "contract-edit (supported versions)",
+      "file": "template_project/.claude/ukit/index/execution-contracts.mjs",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "template_project/.claude/ukit/index/execution-contracts.mjs"
+      ],
+      "forcedAll": null,
+      "selected": 479,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 122,
+        "required": 479
+      },
+      "selectionRatio": 0.797,
+      "failingTests": [
+        "tests/consistency/executionContractSingleSource.test.js",
+        "tests/consistency/executionPlanV2.test.js",
+        "tests/index/playbookDelivery.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 15,
+      "category": "contract",
+      "kind": "contract-edit (plan version)",
+      "file": "template_project/.claude/ukit/index/execution-contracts.mjs",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "template_project/.claude/ukit/index/execution-contracts.mjs"
+      ],
+      "forcedAll": null,
+      "selected": 479,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 122,
+        "required": 479
+      },
+      "selectionRatio": 0.797,
+      "failingTests": [
+        "tests/consistency/executionContractSingleSource.test.js",
+        "tests/consistency/executionPlan.test.js",
+        "tests/consistency/executionPlanNative.test.js",
+        "tests/consistency/executionPlanV2.test.js",
+        "tests/index/playbookDelivery.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 16,
+      "category": "contract",
+      "kind": "contract-edit (manifest schema version)",
+      "file": "manifests/hostCapabilities.yaml",
+      "authority": "conservative-fallback",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "manifests/hostCapabilities.yaml"
+      ],
+      "forcedAll": [
+        "changed-not-in-import-graph: manifests/hostCapabilities.yaml"
+      ],
+      "selected": 601,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 0,
+        "required": 601
+      },
+      "selectionRatio": 1,
+      "failingTests": [
+        "tests/consistency/hostCapabilityMatrix.test.js",
+        "tests/index/playbookDelivery.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 17,
+      "category": "contract",
+      "kind": "contract-edit (execution contract field)",
+      "file": "template_project/.claude/ukit/index/execution-contracts.mjs",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "template_project/.claude/ukit/index/execution-contracts.mjs"
+      ],
+      "forcedAll": null,
+      "selected": 479,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 122,
+        "required": 479
+      },
+      "selectionRatio": 0.797,
+      "failingTests": [
+        "tests/consistency/executionContractSingleSource.test.js",
+        "tests/consistency/executionContractSync.test.js",
+        "tests/index/playbookDelivery.test.js",
+        "tests/index/taskRouting.test.js",
+        "tests/index/v3RouteCorpus.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 18,
+      "category": "fixture",
+      "kind": "fixture-edit (mission prompt)",
+      "file": "tests/fixtures/mission/twenty-prompts.json",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "tests/fixtures/mission/twenty-prompts.json"
+      ],
+      "forcedAll": [
+        "shared-input-changed: tests/fixtures/mission/twenty-prompts.json (shared test helper/fixture)"
+      ],
+      "selected": 601,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 0,
+        "required": 601
+      },
+      "selectionRatio": 1,
+      "failingTests": [
+        "tests/index/playbookDelivery.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    }
+  ]
+}

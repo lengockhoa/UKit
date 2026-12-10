@@ -192,6 +192,12 @@ opens only when the entry for the platform it runs on is open (a record without 
   `mkdir` of a lock directory that another process is still deleting fails with EPERM, not EEXIST, and `withAsyncLock` threw it, so the caller's write was dropped. This is a **real product bug on
   win32**, not a selection miss, but the rule counts it honestly. Fix: `isLockContention()` in `async-lock.mjs` treats EPERM/EACCES on win32 as contention (commit ac46bc7e,
   `tests/hooks/lockContentionWin32.test.js`). `gate.json` stays **CLOSED everywhere** until a v3 run on the fixed commit shows 0 misses on win32-x64 (run 48447047988 dispatched on ac46bc7e).
+- **Second v3 run, on the fix** (run 48447047988 @ac46bc7e, `uve-evidence/shadow-ci-<platform>-r48447047988-shard*.json`, all 20 shards completed, rules 3453c8f3): **0 false
+  negatives on every platform**, recall 1.0 in every shard, 6 mutations per shard. win32-x64 (the platform that missed before) and win32-arm64 included. Ledger totals after `gate --evaluate`:
+  darwin-arm64 48 comparisons / 33 detected / 0 misses, linux-arm64-gnu 48 / 27 / 0, linux-x64-gnu 48 / 32 / 0, win32-arm64 30 / 19 / 0, win32-x64 42 / 28 / **2**. The 2 win32-x64 misses
+  are the run-48440246895 records from before the lock fix. The gate rule is "a confirmed miss on any platform closes all", so `gate.json` is still **CLOSED everywhere**. It was not
+  forced open: superseding pre-fix miss evidence needs an explicit, reviewed rule (for example retiring misses whose cause has a merged fix plus a clean rerun on the fix commit), not a
+  ledger edit.
 
 ## Selection safety policy (341-360)
 
