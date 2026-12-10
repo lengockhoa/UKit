@@ -7,7 +7,7 @@ import { cleanRoots, setup, loadGraph, persistGraph } from './_wp3-helpers.js';
 import {
   setPlan, setCandidate, addEvidence, startJob, endJob, readPlan, nextStep, _planFoldFile,
 } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
-import { acquireController } from '../../template_project/.claude/ukit/runtime/mission/controller.mjs';
+import { acquireController, controllerStatus } from '../../template_project/.claude/ukit/runtime/mission/controller.mjs';
 import { dispatchStart, goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { expect } from 'vitest';
@@ -84,7 +84,8 @@ export async function dependencies(area) {
 // takes over and finishes the job.
 export async function continuation(area) {
   const c = await planned('sA');
-  await acquireController({ ...lib(c), sessionKey: 'sA', ttlMs: 60 });
+  // deterministic lease clock: sA's lease cannot lapse under load while it works; sB takes over at an injected later time
+  await acquireController({ ...lib(c), sessionKey: 'sA', ttlMs: 60_000 });
   await addEvidence({ ...lib(c), sessionKey: 'sA', kind: 'test', ref: `${area}-1.json` });
   await startJob({ ...lib(c), sessionKey: 'sA', jobId: `${area}-run`, kind: 'test-suite', hostId: 'bg-77', blocks: 'B' });
   const warm = plan(c);
@@ -94,8 +95,10 @@ export async function continuation(area) {
   expect(nextStep(cold)).toMatchObject({ kind: 'await-job', jobs: [{ jobId: `${area}-run`, hostId: 'bg-77', blocks: 'B' }] });
   expect(cold.candidate.id).toBe('cand-1');
   expect(cold.evidence[0]).toMatchObject({ ref: `${area}-1.json`, by: { session: 'sA', generation: 1 } });
-  await new Promise((r) => setTimeout(r, 90));
-  expect(await acquireController({ ...lib(c), sessionKey: 'sB' })).toMatchObject({ ok: true, generation: 2 });
+  const lease = controllerStatus(c.projectRoot, c.missionId);
+  expect(lease).toMatchObject({ held: true, active: true, owner: 'sA', generation: 1 });
+  expect(await acquireController({ ...lib(c), sessionKey: 'sB', now: lease.heartbeat + 30_000 })).toMatchObject({ ok: false, reason: 'controller-held' });
+  expect(await acquireController({ ...lib(c), sessionKey: 'sB', now: lease.heartbeat + lease.ttlMs + 1 })).toMatchObject({ ok: true, generation: 2 });
   expect(await endJob({ ...lib(c), sessionKey: 'sB', jobId: `${area}-run`, outcome: 'success', ref: 'exit 0' })).toMatchObject({ ok: true });
   expect(plan(c).jobs[0]).toMatchObject({ status: 'success', ref: 'exit 0' });
 }
