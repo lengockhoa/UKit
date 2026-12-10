@@ -531,7 +531,10 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
       filesToParse = codeFiles.map((file) => file.filePath);
     }
   }
-  const canReuseAllParsedArtifacts = canReuseParsedArtifacts && filesToParse.length === 0 && reusableCodeFiles.length === codeFiles.length;
+  // V5-18: a deleted/renamed-away code file leaves no entry in codeFiles but its rows are still in the previous
+  // artifacts; the artifacts may be kept verbatim only when the code file set is also unchanged (no removals).
+  const canReuseAllParsedArtifacts = canReuseParsedArtifacts && filesToParse.length === 0 && reusableCodeFiles.length === codeFiles.length
+    && previousCodeMetaByPath.size === codeFiles.length;
 
   // Parse through the same fixed pool as discovery stats: reads stay bounded
   // by INDEX_PARSE_BATCH_SIZE and the caller's signal is re-checked before
