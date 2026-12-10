@@ -215108,6 +215108,66 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
    "wave": "w6c"
+  },
+  {
+   "row": "V5-14",
+   "from": 194,
+   "to": 194,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w66ConsentDefaultsAndHosts.test.js#each engine resolves only its own session"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w6d"
+  },
+  {
+   "row": "V5-14",
+   "from": 72,
+   "to": 72,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w66ConsentDefaultsAndHosts.test.js#UKIT_HARNESS selects the named engine"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w6d"
+  },
+  {
+   "row": "V5-14",
+   "from": 383,
+   "to": 383,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w66ConfirmGateDifferences.test.js#text-only numbered reply and the label reply"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w6d"
+  },
+  {
+   "row": "V5-14",
+   "from": 53,
+   "to": 53,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w66EvidenceProducerAndResume.test.js#evidence written by a session keeps"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w6d"
+  },
+  {
+   "row": "V5-14",
+   "from": 54,
+   "to": 54,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w66EvidenceProducerAndResume.test.js#fresh reader with no cached fold"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w6d"
   }
  ]
 }
