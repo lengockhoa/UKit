@@ -67,6 +67,9 @@ export function ensureMission({ projectRoot, sessionKey } = {}) {
     if (!active.activeMissionId) {
       active.activeMissionId = `M-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
       created = true;
+      // V5-08 #198: the mission records the project root it was created in, so restore in a copied/relocated tree (or a
+      // store reused by another project) reports "repository root differs" before any write. Older stores have none: no check.
+      try { active.repoRoot = fs.realpathSync(projectRoot); } catch { active.repoRoot = path.resolve(String(projectRoot)); }
     }
     const key = reservedSafe(sessionKey || 'default');
     // V5-08: a session already bound to a mission keeps it, so its prompts (an owner STOP above all) are journaled in the
