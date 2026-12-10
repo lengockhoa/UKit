@@ -307,9 +307,10 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       log(`[UKit] mission: English representation stored for ${pid}.`);
       const cov = res.record.coverage;
       if (cov) {
-        log(`[UKit] mission: mapping ${cov.mapped}/${cov.sourceBlocks} source block(s) mapped, ${cov.missingLiterals} literal(s) missing.`);
-        for (const m of res.record.mapping.filter((x) => !x.en || x.missing.length).slice(0, 10)) {
-          log(safe(`[UKit]   - source lines ${m.src[0]}-${m.src[1]}${m.label ? ` (${m.label})` : ''}: ${m.en ? `missing ${m.missing.join(', ')}` : 'not mapped'}`));
+        log(`[UKit] mission: mapping ${cov.mapped}/${cov.sourceBlocks} source block(s) mapped, ${cov.missingLiterals} literal(s) missing${cov.forceLost ? `, ${cov.forceLost} force marker(s) lost` : ''}.`);
+        for (const m of res.record.mapping.filter((x) => !x.en || x.missing.length || x.forceLost?.length).slice(0, 10)) {
+          const why = !m.en ? 'not mapped' : [m.missing.length ? `missing ${m.missing.join(', ')}` : '', m.forceLost?.length ? `force lost: ${m.forceLost.join(', ')}` : ''].filter(Boolean).join('; ');
+          log(safe(`[UKit]   - source lines ${m.src[0]}-${m.src[1]}${m.label ? ` (${m.label})` : ''}: ${why}`));
         }
       }
       return;
