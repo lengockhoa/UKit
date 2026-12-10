@@ -32,7 +32,7 @@ describe('V5-04 assignment packet', () => {
   });
 
   // V5-04 #105
-  it('packet text is redacted and bounded', async () => {
+  it('packet anchors and proof are bounded', async () => {
     const c = await setup();
     await pre(c, 'p3', { ukit_anchors: Array.from({ length: 30 }, (_, i) => `f${i}.js`), ukit_proof: 'x'.repeat(500) });
     const d = disp(c, 'p3');
