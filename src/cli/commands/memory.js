@@ -968,7 +968,8 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
   if (subcommand === 'search') {
-    const query = rest.join(' ').trim();
+    const taskFlag = extractFlag(rest, '--task');
+    const query = taskFlag.rest.join(' ').trim();
     if (!query) {
       throw new Error('Missing query. Usage: ukit memory search <query>');
     }
@@ -982,6 +983,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       projectId: projectContext.project.id ?? null,
       projectAliases: projectContext.project.aliases ?? [],
       homeDir,
+      taskId: taskFlag.value ?? undefined,
     });
     if (results.length === 0) {
       console.log('[UKit] No memory matches found.');
@@ -1032,7 +1034,10 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   if (subcommand === 'recall') {
     const explain = rest.includes('--explain');
     const asJson = rest.includes('--json');
-    const query = rest.filter((arg) => arg !== '--explain' && arg !== '--json').join(' ').trim();
+    // V5-17: `--task <id>` restricts task-scope records to that task.
+    const taskFlag = extractFlag(rest, '--task');
+    const taskId = taskFlag.value ?? undefined;
+    const query = taskFlag.rest.filter((arg) => arg !== '--explain' && arg !== '--json').join(' ').trim();
     if (!query) {
       throw new Error('Missing task/query. Usage: ukit memory recall <task>');
     }
@@ -1054,6 +1059,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
         projectRoot, homeDir,
         projectId: projectContext.project.id ?? null,
         projectAliases: projectContext.project.aliases ?? [],
+        taskId,
       });
       console.log(asJson ? JSON.stringify(diag, null, 2) : formatRecallDiagnosis(diag));
       return;
@@ -1065,6 +1071,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       promptCache: Boolean(runtimeConfig.tokenPipeline?.promptCache),
       inputCompression: Boolean(runtimeConfig.tokenPipeline?.inputCompression),
       homeDir,
+      taskId,
     });
 
     if (!injection) {
