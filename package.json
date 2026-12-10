@@ -40,7 +40,6 @@
     "!scripts/measure-decision-gateway.mjs",
     "!scripts/probe/codex-capability-probe.mjs",
     "!scripts/release/trace-master.mjs",
-    "!scripts/release/trace-report.mjs",
     "!scripts/audit/field-telemetry.mjs",
     "!scripts/audit/field-replay.mjs",
     "!scripts/audit/test-speed-inventory.mjs",

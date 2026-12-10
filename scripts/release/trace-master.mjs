@@ -19,6 +19,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 //   reconcile [--row <R>] [--out <dir>] [--root <repo>]   Per row: partial/open counts, and `done` requirements whose refs no
 //          longer resolve (or that lost their strong ref). Exit 1 when any done requirement is stale.
 //   summary [--out <dir>] [--check]        Writes (or with --check compares) the generated summary md.
+//   report --master <txt> --report <out.txt> [--commit <sha>] [--extra <notes.md>]   Owner report: the master copied
+//          verbatim with a status line (ĐÃ XONG / MỘT PHẦN / CHƯA LÀM / KHÔNG ĐỐI CHIẾU ĐƯỢC) under every requirement.
 //
 // Status rules (conservative): `done` only if the requirement cites >=1 commit that exists in git or >=1
 // test file + test name that exists in that file, and every cited ref resolves; otherwise a `done` seed is
@@ -295,6 +297,43 @@ export function renderSummary(rows) {
   return L.join('\n');
 }
 
+// Owner report: the combined master copied verbatim, with a status line under every numbered requirement. Status comes
+// only from the ledger, matched by row + id AND text-sha, so reworded text is reported "KHÔNG ĐỐI CHIẾU ĐƯỢC" and never
+// borrows a status.
+const REPORT_LABEL = { done: 'ĐÃ XONG', partial: 'MỘT PHẦN', open: 'CHƯA LÀM', unmatched: 'KHÔNG ĐỐI CHIẾU ĐƯỢC' };
+export function renderReport(master, rowList, { commit = 'UNKNOWN', extra = '', now = new Date().toISOString() } = {}) {
+  const rows = new Map(rowList.map((r) => [r.row, r]));
+  let row = null;
+  const tally = new Map();
+  const bump = (r, st) => { const t = tally.get(r) ?? { done: 0, partial: 0, open: 0, unmatched: 0 }; t[st] += 1; tally.set(r, t); };
+  const body = [];
+  for (const line of master.split(/\r?\n/)) {
+    const b = /BEGIN (V5-\d\d)/.exec(line); if (b) row = b[1];
+    if (/END V5-20/.test(line)) row = null;
+    if (/Capability #21: Universal Intelligent Verification Engine/.test(line)) row = 'UVE';
+    body.push(line);
+    const m = row && /^(\d{3})\.\s+(\S.*)$/.exec(line);
+    if (!m) continue;
+    const led = rows.get(row);
+    const id = row === 'UVE' || !led?.idScheme?.startsWith('line') ? m[1] : `L${m[1]}`;
+    const q = led?.requirements.find((r) => r.id === id);
+    if (!q || q.textSha !== textSha(m[2])) { bump(row, 'unmatched'); body.push(`     ↳ [${REPORT_LABEL.unmatched}] văn bản không khớp ledger (${row}/${id})`); continue; }
+    bump(row, q.status);
+    const ev = (q.evidence ?? []).map((k) => led.refs[k]).filter(Boolean);
+    body.push(`     ↳ [${REPORT_LABEL[q.status]}]${ev.length ? ` Bằng chứng: ${ev.slice(0, 3).join(' ; ')}${ev.length > 3 ? ` (+${ev.length - 3})` : ''}` : ''}`);
+    if (q.status !== 'done') body.push(`       Còn thiếu: ${q.gap}`);
+  }
+  const head = ['='.repeat(100), 'BÁO CÁO TRẠNG THÁI UKit v5 — đối chiếu từng yêu cầu của file này', `Sinh lúc ${now} bởi scripts/release/trace-master.mjs report từ docs/release/v5-trace (ledger), commit ${commit}.`,
+    'Quy ước: [ĐÃ XONG] = có commit/test cụ thể chứng minh · [MỘT PHẦN] = có hành vi + bằng chứng theo chủ đề, còn thiếu ghi ở "Còn thiếu" · [CHƯA LÀM] = chưa có hành vi giao được.',
+    'Văn bản gốc của từng yêu cầu được giữ nguyên; dòng "↳" bên dưới là phần báo cáo.', '', 'TỔNG HỢP', '| Nhóm | Tổng | Đã xong | Một phần | Chưa làm | Không đối chiếu |', '|---|---:|---:|---:|---:|---:|'];
+  const sum = { done: 0, partial: 0, open: 0, unmatched: 0 };
+  for (const [r, t] of tally) { for (const k of Object.keys(sum)) sum[k] += t[k]; head.push(`| ${r} | ${t.done + t.partial + t.open + t.unmatched} | ${t.done} | ${t.partial} | ${t.open} | ${t.unmatched} |`); }
+  head.push(`| **Tổng** | ${sum.done + sum.partial + sum.open + sum.unmatched} | ${sum.done} | ${sum.partial} | ${sum.open} | ${sum.unmatched} |`, '');
+  if (extra) head.push(extra.trimEnd(), '');
+  head.push('='.repeat(100), '');
+  return { text: `${[...head, ...body].join('\n')}\n`, totals: sum };
+}
+
 function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -342,7 +381,14 @@ export function main(argv, cwd = process.cwd()) {
     if (a.check) return existsSync(summaryPath) && readFileSync(summaryPath, 'utf8') === text ? 0 : 1;
     mkdirSync(path.dirname(summaryPath), { recursive: true }); writeFileSync(summaryPath, text); return 0;
   }
-  console.error('usage: trace-master.mjs build|verify|reconcile|summary [options]');
+  if (cmd === 'report') {
+    if (!a.master || !a.report) { console.error('report needs --master <combined master.txt> --report <out.txt> [--commit <sha>] [--extra <notes.md>]'); return 2; }
+    const { text, totals } = renderReport(readFileSync(path.resolve(a.master), 'utf8'), readRows(out), { commit: a.commit === true ? 'UNKNOWN' : (a.commit ?? 'UNKNOWN'), extra: a.extra ? readFileSync(path.resolve(a.extra), 'utf8') : '' });
+    writeFileSync(path.resolve(a.report), text);
+    console.log(JSON.stringify({ out: path.resolve(a.report), ...totals }));
+    return 0;
+  }
+  console.error('usage: trace-master.mjs build|verify|reconcile|summary|report [options]');
   return 2;
 }
 
