@@ -245,7 +245,8 @@ describe.skipIf(!hasHost)('V5-16 real host prebuild selection and CLI use', () =
   });
 
   // V5-16 #334
-  it('V5-16 #334 a crashing binary is captured as crashed and later ops fall back without respawning', async () => {
+  // shebang stub binaries cannot execute on Windows (same convention as nativeHash/nativeGrep)
+  it.skipIf(process.platform === 'win32')('V5-16 #334 a crashing binary is captured as crashed and later ops fall back without respawning', async () => {
     const bins = mk();
     const bad = path.join(bins, 'bad-native');
     const counter = path.join(bins, 'count');
@@ -258,7 +259,8 @@ describe.skipIf(!hasHost)('V5-16 real host prebuild selection and CLI use', () =
   });
 
   // V5-16 #335 #142
-  it('V5-16 #335 #142 capabilities are re-proven when the selected binary changes instead of reusing the old handshake', async () => {
+  // shebang stub binaries cannot execute on Windows (same convention as nativeHash/nativeGrep)
+  it.skipIf(process.platform === 'win32')('V5-16 #335 #142 capabilities are re-proven when the selected binary changes instead of reusing the old handshake', async () => {
     const bins = mk();
     const old = path.join(bins, 'old-native');
     fs.writeFileSync(old, `#!${process.execPath}\nlet r='';process.stdin.on('data',c=>r+=c);process.stdin.on('end',()=>console.log(JSON.stringify({ok:true,protocol:1,capabilities:['discover']})));\n`, { mode: 0o755 });

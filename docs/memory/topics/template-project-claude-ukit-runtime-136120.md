@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=6f703ed9b7c1c290c533cf8feba0c45474b5a3ea files=95 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=513f1a0134cf274a61bcdf403bd24b2a7c3f2098 files=95 -->
 
 Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 2026-12-10). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -17,24 +17,24 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` exports acquireTaskClaim, archiveCycleSnapshot, archiveSnapshotTaskTerminal, countActiveTaskClaims, delegatedClaimOwner, delegatedClaimTargets; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/compact-threshold.mjs` exports buildCompactPressureState, buildCompactThresholds, buildThresholdCompactPlan, detectLatestCompactBoundaryAt, isHardCapExceeded, readCompactPressureState; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/memory-recall.mjs` exports collapseTwins, demoteByValidity, docTermStats, docTokens, dropSuperseded, expandMemorySources; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/playbook-execution.mjs` exports activeFeatureSteps, assessIntegration, assessWorkers, buildHandbackRecord, emptyPlaybookRun, evaluatePlaybookAcceptance; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/goal.mjs` exports closeGoal, dispatchAsync, dispatchEnd, dispatchStart, foldCached, goalStatus; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/safe-patch-core.mjs` exports buildLineWindow, classifySafePatchRisk, countOccurrences, inferAdhocWorktree, inferSessionWorktree, isOsTempPath; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/mission/language.mjs` exports bindDelivery, buildMapping, checkOwnerReport, detectLanguage, forceOf, getNormalized; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/handoff-provenance.mjs` exports adoptLegacyHandoffRun, authorityPath, bindHandoffRun, claimHandoffResume, currentHandoffRecovery, describeLegacyHandoffCursor; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/mission/language.mjs` exports bindDelivery, buildMapping, detectLanguage, getNormalized, isShortPrompt, languageInstruction; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/token-utils.mjs` exports buildCompactMachineKey, buildRuntimePaths, compactContextBlock, compressLine, compressMarkdownLines, estimateTokenCount; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/classify.mjs` exports advisoryClause, classifyKind, classifyPrompt, extractRequirements, fenceSkipLines, foldIntent; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/observability-emit.mjs` exports buildOutcomeObservedRecord, deriveEnforcement, emitOutcomeObserved, emitSessionBoot, loadEmitConfig, outcomePlaybook; imported by 5+ file(s)
 - ... 81 more file(s) under `template_project/.claude/ukit/runtime`.
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/ukit/runtime/execution-ledger.mjs` used by `scripts/dev/benchmark-verification-currency.mjs`, `src/core/techIntel/lifecycle.js`, `src/core/techIntel/run.js` (+2)
 - `template_project/.claude/ukit/runtime/mission/plan.mjs` used by `template_project/.claude/hooks/owner-stop-gate.mjs`
 - `template_project/.claude/ukit/runtime/mission/store.mjs` used by `template_project/.claude/ukit/index/decision-accept-route.mjs`
-- `template_project/.claude/ukit/runtime/mission/hooks.mjs` used by `template_project/.claude/hooks/sol-review-gate.mjs`, `tests/mission/a02a03RestoreChildren.test.js`, `tests/mission/a02a03RestoreJourney.test.js` (+2)
+- `template_project/.claude/ukit/runtime/mission/hooks.mjs` used by `template_project/.claude/hooks/sol-review-gate.mjs`, `tests/core/w42DirectorLaneConfig.test.js`, `tests/mission/a02a03RestoreChildren.test.js` (+2)
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` used by `template_project/.claude/ukit/index/route-task.mjs`, `tests/core/resumableRun.test.js`
 - `template_project/.claude/ukit/runtime/compact-threshold.mjs` used by `src/core/compact/threshold.js`, `tests/core/compactRuntimeParity.test.js`, `tests/core/stateFileLocks.test.js`
 - `template_project/.claude/ukit/runtime/memory-recall.mjs` used by `src/core/memory/recallEngine.js`, `template_project/.claude/hooks/edit-hint.mjs`, `template_project/.claude/ukit/index/route-task.mjs`
-- `template_project/.claude/ukit/runtime/mission/goal.mjs` used by `tests/cli/missionDispatch.test.js`
+- `template_project/.claude/ukit/runtime/playbook-execution.mjs` used by `tests/consistency/playbookStepMapDrift.test.js`, `tests/hooks/delegationGate.test.js`, `tests/mission/w31PlaybookObligations.test.js` (+1)
 
 ## Mirrors and tests
 - mirror: `template_project/.claude/ukit/runtime/compact-threshold.mjs` -> `src/core/compact/threshold.js`
@@ -42,7 +42,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (261): `tests/audit/canonicalReuseTwins.test.js`, `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/ci/ciCheck.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/metricsCommand.test.js`, ...
+- tests (268): `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/audit/w57LiveCallers.test.js`, `tests/benchmarks/solutionDisciplineScorersSafety.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/mission.test.js`, `tests/cli/missionDispatch.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
