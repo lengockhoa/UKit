@@ -292,6 +292,15 @@ export async function resolveProjectIdentityMirror(projectRoot, { homeDir } = {}
   // denies (ambiguous) rather than letting a same-named repo inherit an id.
   const aliasHits = findByAlias(registry, aliases);
   if (aliasHits.size > 0) {
+    // V5-17 moved project (same rule as projectIdentity.js, read-only): the alias
+    // names exactly one project and none of its recorded roots exist any more, so
+    // this root IS that project at a new path. Hook lanes must recover its memory
+    // before the CLI ever registers the new root; a nearby copy stays denied.
+    const moved = aliasHits.size === 1 ? [...aliasHits][0] : null;
+    const roots = moved && moved !== 'ambiguous' ? registry.projects[moved]?.roots : null;
+    if (Array.isArray(roots) && roots.length > 0 && !(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) {
+      return { projectId: moved, source: 'registry', ambiguous: false, aliases };
+    }
     return { projectId: null, source: 'alias', ambiguous: true };
   }
 
