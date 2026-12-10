@@ -210,7 +210,7 @@ export function buildMapping(source, english) {
 
 // Budget = 1 call per sha: a second store is refused (the first English representation is reused).
 // mapping omitted + source given -> the deterministic buildMapping() result is stored with its coverage.
-export function putNormalized({ projectRoot, missionId, sha, english, mapping, source, model = 'unknown' }) {
+export function putNormalized({ projectRoot, missionId, sha, english, mapping, source, model = 'unknown', producer = null }) {
   try {
     if (!SHA.test(sha)) return { ok: false, reason: 'bad-sha' };
     if (typeof english !== 'string' || !english.trim()) return { ok: false, reason: 'empty' };
@@ -220,7 +220,7 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
     if (fs.existsSync(f)) return { ok: false, reason: 'budget-exhausted', existing: getNormalized(projectRoot, missionId, sha) };
     fs.mkdirSync(path.dirname(f), { recursive: true });
     const built = !Array.isArray(mapping) && typeof source === 'string' ? buildMapping(source, english) : null;
-    const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), missionId, ts: Date.now() };
+    const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), ...(producer ? { producer: String(producer).slice(0, 120) } : {}), missionId, ts: Date.now() };
     const tmp = `${f}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(rec));
     try { linkOrCopyExclusive(tmp, f); } finally { try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ } } // atomic + no-clobber
@@ -298,8 +298,15 @@ export function reserveNormalized({ projectRoot, missionId, sha, owner = `pid-${
   return { status: 'pending' };
 }
 
-export function releaseNormalizedIntent({ projectRoot, missionId, sha }) {
-  if (SHA.test(sha)) clearIntent(intentFile(projectRoot, missionId, sha));
+// ownerPrefix given: only a reservation whose owner starts with it is released (a worker never drops another's election).
+// -> {released, owner?}
+export function releaseNormalizedIntent({ projectRoot, missionId, sha, ownerPrefix = null }) {
+  if (!SHA.test(sha)) return { released: false };
+  const f = intentFile(projectRoot, missionId, sha);
+  const it = readIntent(f);
+  if (ownerPrefix != null && (!it || !String(it.owner ?? '').startsWith(ownerPrefix))) return { released: false, owner: it?.owner ?? null };
+  clearIntent(f);
+  return { released: Boolean(it), owner: it?.owner ?? null };
 }
 
 export async function requestNormalized({ projectRoot, missionId, sha, produce, source, owner = `pid-${process.pid}`, staleMs = 120000, waitMs = 0, pollMs = 25, model }) {
@@ -329,7 +336,7 @@ export async function requestNormalized({ projectRoot, missionId, sha, produce, 
     if (late) { clearIntent(f); return { status: 'accepted', record: late, reused: true }; }
     try {
       const english = await produce();
-      const res = putNormalized({ projectRoot, missionId, sha, english, source, model });
+      const res = putNormalized({ projectRoot, missionId, sha, english, source, model, producer: owner });
       const record = res.ok ? res.record : res.existing;
       if (!record) return { status: 'refused', reason: res.reason };
       return { status: 'accepted', record, produced: res.ok };

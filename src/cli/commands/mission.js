@@ -292,9 +292,18 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         // Agent-side translation of a long master can take many minutes: the reservation is only taken over after 30 min.
         const r = lang.reserveNormalized({ projectRoot, missionId, sha: rec.textSha256, owner: `${sessionKey || 'cli'}-${process.pid}`, staleMs: 30 * 60 * 1000 });
         if (r.status === 'accepted') log(`[UKit] mission: normalization for ${pid} already stored; reuse it (no new translation).`);
-        else if (r.status === 'reserved') log(`[UKit] mission: reserved normalization of ${pid}; translate it, then run \`ukit mission normalize --prompt ${pid} --file <english.md>\`.`);
+        else if (r.status === 'reserved') log(`[UKit] mission: reserved normalization of ${pid}; translate it, then run \`ukit mission normalize --prompt ${pid} --file <english.md>\` (if the translation fails: \`ukit mission normalize --prompt ${pid} --release\`).`);
         else if (r.status === 'pending') log(`[UKit] mission: normalization of ${pid} is being produced by another worker; wait and run \`ukit mission normalize --prompt ${pid}\` to read it (do not translate again).`);
         else { fail(`normalize reserve refused: ${r.reason}`); }
+        return;
+      }
+      if (argv.includes('--release') && lang.releaseNormalizedIntent) {
+        // A translation that failed or was abandoned hands the election back at once (no 30 min stale wait); only this
+        // session's own reservation is released, and a stored result is never touched.
+        const r = lang.releaseNormalizedIntent({ projectRoot, missionId, sha: rec.textSha256, ownerPrefix: `${sessionKey || 'cli'}-` });
+        if (r.released) log(`[UKit] mission: reservation of ${pid} released; the next \`ukit mission normalize --prompt ${pid} --reserve\` may translate it.`);
+        else if (r.owner) fail(`normalize release refused: reservation of ${pid} is held by ${r.owner}.`);
+        else log(`[UKit] mission: no reservation held for ${pid}.`);
         return;
       }
       const cached = lang.getNormalized(projectRoot, missionId, rec.textSha256);
@@ -302,7 +311,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const english = await fsp.readFile(path.resolve(projectRoot, file), 'utf8');
       const model = arg('--model') || process.env.UKIT_MODEL || 'unknown';
       const src = journal.readPromptText ? journal.readPromptText(projectRoot, missionId, rec) : null;
-      const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text });
+      const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text, producer: `${sessionKey || 'cli'}-${process.pid}` });
       lang.releaseNormalizedIntent?.({ projectRoot, missionId, sha: rec.textSha256 });
       if (!res.ok) { fail(res.reason === 'budget-exhausted' ? `normalization for ${pid} already stored (budget 1); reuse it.` : `normalize refused: ${res.reason}`); return; }
       log(`[UKit] mission: English representation stored for ${pid}.`);
