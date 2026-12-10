@@ -666,7 +666,10 @@ async function runAdviseInner({
       return { ...base, status: lastUr ? 'unavailable' : 'failed', ...(lastUr ? { unavailableReason: lastUr } : {}), reason: `advisor failed ${MAX_CONSECUTIVE_FAILURES} times in a row (last: ${recent[recent.length - 1].reason || 'unknown'}) — paused for ${Math.round(FAILURE_COOLDOWN_MS / 60000)} min; continue with your own verification` };
     }
     l.attempts = attempts + 1;
-    l.calls.push({ id: callId, stage, question: clipBytes(String(question), 2000), requestHash, at: new Date().toISOString(), status: 'running', pid: null, bytes: ctx.bytes });
+    // Packet provenance (V5-07): the exact candidate revision + prompt revisions the packet was bound to; the stored
+    // question is scrubbed like the packet itself, so a secret pasted into it never lands in the routine ledger.
+    l.calls.push({ id: callId, stage, question: safe(clipBytes(String(question), 2000), 'question'), requestHash, at: new Date().toISOString(), status: 'running', pid: null, bytes: ctx.bytes,
+      rev: ctx.binding?.rev || null, promptRevs: ctx.binding?.promptRevs || [] });
     if (l.calls.length > 60) l.calls = l.calls.slice(-60);
     return null;
   }); } catch (e) {
