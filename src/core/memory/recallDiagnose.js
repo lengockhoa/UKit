@@ -92,7 +92,7 @@ export async function diagnoseRecall(query, {
     if (!verdict.ok) excludedByReason[verdict.reason] = (excludedByReason[verdict.reason] ?? 0) + 1;
   }
   return {
-    query: scrub(query),
+    query: scrub(redactWritePayload({ text: String(query ?? '') }, { config }).payload.text),
     projectId,
     store: state,
     returned: entries.length,
