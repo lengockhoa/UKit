@@ -51,7 +51,9 @@ function normalizeRow(row) {
   const ledger = isPlainObject(row.ledger) ? row.ledger : row;
   const requestKey = asString(audit.requestKey) ?? asString(ledger.requestKey);
   if (!requestKey) return null;
-  return { audit, ledger, requestKey };
+  // telemetry is complete only when the owner join supplied a real ledger row;
+  // an audit-only row (no ledger evidence) must not claim completeness.
+  return { audit, ledger, requestKey, hasLedger: isPlainObject(row.ledger) };
 }
 
 function executionSemantic(audit, ledger) {
@@ -137,7 +139,7 @@ export function adaptRouteOutcomes(rows, options = {}) {
       repeat_count: Number.isInteger(audit.repeatCount) ? audit.repeatCount : 0,
       rescue_mode: asString(audit.rescueMode),
       receipt_refs: receiptRefs(ledger),
-      telemetry_complete: isPlainObject(row.ledger),
+      telemetry_complete: row.hasLedger,
     };
     const exec = emitRecord(ctx, {
       semantic_name: executionSemantic(audit, ledger),
