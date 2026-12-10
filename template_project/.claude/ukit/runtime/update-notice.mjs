@@ -112,6 +112,13 @@ export async function getUpdateNotice({
   }
 }
 
+/** Record that `text` (a notice from getUpdateNotice) was delivered; callers that pass markShown:false call this after output. */
+export async function markNoticeShown({ projectRoot, sessionId = '', text, now = Date.now() }) {
+  const m = /UKit (\S+) \(bản cũ\) — npm đã có (\S+)\./.exec(String(text || ''));
+  if (!m) return;
+  await writeJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'update-notice.json'), { key: `${m[1]}->${m[2]}`, sessionId: sessionId || null, at: now });
+}
+
 /** Background refresher: one registry GET with a hard timeout; writes { checkedAt, latest } or keeps the old cache. */
 export async function refreshCache(cacheFile, { fetchImpl = globalThis.fetch, now = Date.now } = {}) {
   const prev = (await readJson(cacheFile)) || {};
@@ -119,10 +126,12 @@ export async function refreshCache(cacheFile, { fetchImpl = globalThis.fetch, no
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
     timer.unref?.();
-    const res = await fetchImpl(REGISTRY_URL, { signal: ctl.signal, headers: { accept: 'application/json' } });
-    clearTimeout(timer);
-    if (!res?.ok) return false;
-    const body = await res.json();
+    let body;
+    try {
+      const res = await fetchImpl(REGISTRY_URL, { signal: ctl.signal, headers: { accept: 'application/json' } });
+      if (!res?.ok) return false;
+      body = await res.json(); // body read stays under the same 5 s abort
+    } finally { clearTimeout(timer); }
     if (!parseVersion(body?.version)) return false;
     await writeJson(cacheFile, { ...prev, checkedAt: now(), latest: body.version });
     return true;
@@ -132,6 +141,7 @@ export async function refreshCache(cacheFile, { fetchImpl = globalThis.fetch, no
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === SELF && process.argv[2] === '--refresh' && process.argv[3]) {
+  setTimeout(() => process.exit(0), 2 * FETCH_TIMEOUT_MS).unref(); // hard cap for the detached child
   refreshCache(process.argv[3]).finally(() => process.exit(0));
 }
 

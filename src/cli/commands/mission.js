@@ -10,14 +10,14 @@ const SESSION_KEY = 'codex';
 
 // Codex has no prompt hook: the cached "UKit older than npm" reminder rides on `mission restore`
 // (session start). Reads caches only; the npm lookup is a detached child at most once per intervalHours.
-async function printUpdateNotice(projectRoot) {
+async function printUpdateNotice(projectRoot, log = console.log) {
   try {
     const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').catch(() => '{}'));
     const local = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'update-notice.mjs');
     const file = await fsp.access(local).then(() => local, () => path.join(PKG_MISSION, '..', 'update-notice.mjs'));
     const un = await import(pathToFileURL(file).href);
     const notice = await un.getUpdateNotice({ projectRoot, config: cfg, sessionId: `codex-${new Date().toISOString().slice(0, 10)}` });
-    if (notice) console.log(notice);
+    if (notice) log(notice);
   } catch { /* advisory */ }
 }
 
@@ -503,7 +503,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (refused.length) { log(safe(`[UKit] mission: refused ${refused.join(', ')}`)); process.exitCode = 1; }
       return;
     }
-    if (sub === 'restore') await printUpdateNotice(projectRoot);
+    if (sub === 'restore') await printUpdateNotice(projectRoot, log);
     if (!missionId) { log('[UKit] mission: none active (nothing captured yet).'); return; }
 
     if (sub === 'status') {

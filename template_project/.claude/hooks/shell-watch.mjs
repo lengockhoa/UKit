@@ -22,13 +22,19 @@ export async function runHook(ctx = {}) {
     let timer;
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(''), Math.max(100, deadlineMs - 100)); timer.unref?.(); });
     // Update reminder (cached; the npm lookup runs in a detached child at most once per intervalHours).
+    // Each check races the deadline on its own, so a slow notice never drops the shell-watch ACTION line;
+    // the notice is marked shown only once it is actually part of the output.
+    const sessionId = String(ctx.payload?.session_id || '');
+    let un = null;
     const notice = (async () => {
       try {
-        const un = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'update-notice.mjs')).href);
-        return await un.getUpdateNotice({ projectRoot, config, sessionId: String(ctx.payload?.session_id || '') });
+        un = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'update-notice.mjs')).href);
+        return await un.getUpdateNotice({ projectRoot, config, sessionId, markShown: false });
       } catch { return ''; }
     })();
-    const [watch, update] = await Promise.race([Promise.all([mod.runShellWatch({ projectRoot, config }), notice]), timeout.then(() => ['', ''])]).finally(() => clearTimeout(timer));
+    const settle = (p) => Promise.race([p.catch(() => ''), timeout]);
+    const [watch, update] = await Promise.all([settle(mod.runShellWatch({ projectRoot, config })), settle(notice)]).finally(() => clearTimeout(timer));
+    if (update && un?.markNoticeShown) await un.markNoticeShown({ projectRoot, sessionId, text: update }).catch(() => {});
     const text = [watch, update].filter(Boolean).join('\n');
     if (!text) return NONE;
     const env = ctx.env || process.env;
