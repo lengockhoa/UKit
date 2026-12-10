@@ -31,6 +31,27 @@ describe('cargo dependents and unrelated crates', () => {
     expect(cmds.commands).toContain('cargo test -p app');
   });
 
+  it('table-form and workspace-inherited path dependencies are dependents too', async () => {
+    await workspace();
+    await write('Cargo.toml', '[workspace]\nmembers = ["crates/*"]\n\n[workspace.dependencies]\ncore-lib = { path = "crates/core" }\n');
+    await write('crates/wsd/Cargo.toml', '[package]\nname = "wsd"\n\n[dependencies]\ncore-lib.workspace = true\n');
+    await write('crates/wsd2/Cargo.toml', '[package]\nname = "wsd2"\n\n[dependencies]\ncore-lib = { workspace = true }\n');
+    const deps = await deriveCargoCommands({ rootDir: root, targets: ['crates/core/src/parser.rs'] });
+    const all = [...deps.commands];
+    // bounded plan (2 dependents max): every named dependent must be one of the detected ones, never `other`
+    expect(all.filter((c) => /^cargo test -p (?:app|cli|wsd|wsd2)$/.test(c))).toHaveLength(2);
+    expect(all.join(' ')).not.toMatch(/-p other/);
+  });
+
+  it('a workspace-inherited dependency is not a path dependent when the workspace entry is a registry version', async () => {
+    await write('Cargo.toml', '[workspace]\nmembers = ["crates/*"]\n\n[workspace.dependencies]\ncore-lib = "1.0"\n');
+    await write('crates/core/Cargo.toml', '[package]\nname = "core-lib"\n');
+    await write('crates/core/src/parser.rs', 'pub fn parse() {}\n');
+    await write('crates/wsd/Cargo.toml', '[package]\nname = "wsd"\n\n[dependencies]\ncore-lib.workspace = true\n');
+    const cmds = await deriveCargoCommands({ rootDir: root, targets: ['crates/core/src/parser.rs'] });
+    expect(cmds.commands).toEqual(['cargo test -p core-lib parser']);
+  });
+
   it('an unrelated nested crate is never selected for a change in another crate', async () => {
     await workspace();
     const cmds = await deriveCargoCommands({ rootDir: root, targets: ['crates/core/src/parser.rs'] });

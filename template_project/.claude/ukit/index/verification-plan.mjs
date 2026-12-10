@@ -497,16 +497,35 @@ async function cargoPolicy(rootDir, crateDir) {
 // V5-16 L264: an interface change in a library crate must verify the workspace crates that depend on it by path.
 // Section-scoped scan of the manifests under the repo (bounded depth; target/node_modules/.git skipped).
 const CARGO_DEP_SECTION = /^\[(?:[\w.\-"]+\.)?(?:dev-|build-)?dependencies(?:\.[^\]]+)?\][ \t]*\r?$([\s\S]*?)(?=^\s*\[|(?![\s\S]))/gm;
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The workspace declares the crate by path in [workspace.dependencies] (inline or as a table): members that inherit it
+// (`core-lib.workspace = true`, `core-lib = { workspace = true }`) depend on it by path too.
+function workspacePathDep(rootToml, name) {
+  const esc = escRe(name);
+  const table = new RegExp(`^\\[workspace\\.dependencies\\.${esc}\\][ \\t]*\\r?$(?:(?!^\\s*\\[)[\\s\\S])*?^\\s*path\\s*=`, 'm');
+  const section = /^\[workspace\.dependencies\][ \t]*\r?$([\s\S]*?)(?=^\s*\[|(?![\s\S]))/m.exec(rootToml);
+  return Boolean((section && new RegExp(`^\\s*${esc}\\s*=\\s*\\{[^}\\n]*path\\s*=`, 'm').test(section[1])) || table.test(rootToml));
+}
+// One dependency section `m` (header + body) names the crate by path: inline table, renamed (`package = "..."`),
+// a `[dependencies.<crate>]` sub-table, or a workspace-inherited entry when the workspace dependency is a path.
+function dependsOn(m, name, wsPath) {
+  const esc = escRe(name);
+  const header = /^\[([^\]]+)\]/.exec(m[0])?.[1] ?? '';
+  const sub = new RegExp(`(?:^|\\.)(?:dev-|build-)?dependencies\\.(?:"${esc}"|${esc})$`).test(header);
+  if (sub) return /^\s*path\s*=/m.test(m[1]) || (wsPath && /^\s*workspace\s*=\s*true\b/m.test(m[1]));
+  if (!/(?:^|\.)(?:dev-|build-)?dependencies$/.test(header)) return false;
+  const inherit = wsPath ? `|^\\s*${esc}\\s*=\\s*\\{[^}\\n]*workspace\\s*=\\s*true|^\\s*${esc}\\.workspace\\s*=\\s*true` : '';
+  return new RegExp(`^\\s*${esc}\\s*=\\s*\\{[^}\\n]*path\\s*=|^\\s*${esc}\\.path\\s*=|package\\s*=\\s*["']${esc}["'][^}\\n]*path\\s*=|path\\s*=[^}\\n]*package\\s*=\\s*["']${esc}["']${inherit}`, 'm').test(m[1]);
+}
 async function findCrateDependents(rootDir, crate) {
   const out = [];
+  const wsPath = workspacePathDep((await readText(path.join(rootDir, 'Cargo.toml'))) ?? '', crate.name);
   const walk = async (dir, depth) => {
     let entries; try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
     if (dir !== crate.dir && entries.some((e) => e.isFile() && e.name === 'Cargo.toml')) {
       const toml = (await readText(path.join(dir, 'Cargo.toml'))) ?? '';
       const name = parseCargoPackageName(toml);
-      const esc = crate.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const dep = new RegExp(`^\\s*${esc}\\s*=\\s*\\{[^}\\n]*path\\s*=|package\\s*=\\s*["']${esc}["'][^}\\n]*path\\s*=|path\\s*=[^}\\n]*package\\s*=\\s*["']${esc}["']`, 'm');
-      if (name && name !== crate.name && [...toml.matchAll(CARGO_DEP_SECTION)].some((m) => dep.test(m[1]))) out.push({ name, dir });
+      if (name && name !== crate.name && [...toml.matchAll(CARGO_DEP_SECTION)].some((m) => dependsOn(m, crate.name, wsPath))) out.push({ name, dir });
     }
     if (depth >= 4) return;
     for (const e of entries) if (e.isDirectory() && !['target', 'node_modules', '.git', '.cache', '.ukit'].includes(e.name) && !e.name.startsWith('.')) await walk(path.join(dir, e.name), depth + 1);

@@ -32,6 +32,15 @@ describe('multi-option pending confirmation', () => {
     expect(r.option.id).toBe(id);
     expect(JSON.parse(fs.readFileSync(pc.confirmationFile(tmp, SID), 'utf8'))).toMatchObject({ status: 'selected', selectedOption: id });
   });
+  it.each(['not GCS bucket', 'no GCS bucket', 'tránh GCS bucket', 'GCS bucket thì không', "don't use S3 bucket", 'đừng dùng S3 bucket'])('a reply that rejects the only option it names (%s) is not a selection', (reply) => {
+    propose();
+    expect(resolve(reply).status).toBe('ambiguous');
+    expect(pc.readPendingConfirmation(tmp, SID)).toBeTruthy();
+  });
+  it('dùng (use) is not đừng (do not) once accents are kept', () => {
+    propose();
+    expect(resolve('dùng GCS bucket').option.id).toBe('gcs');
+  });
   it('an out-of-range number, an unrelated word or two named options stay ambiguous and pending', () => {
     propose();
     for (const reply of ['9', 'xin chào', 'GCS bucket hoặc S3 bucket']) expect(resolve(reply).status).toBe('ambiguous');

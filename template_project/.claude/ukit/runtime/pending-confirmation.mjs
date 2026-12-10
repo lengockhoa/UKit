@@ -130,6 +130,23 @@ export function classifyConfirmationReply(text) {
 
 // A reply selects exactly one option: a bare number ("2", "phương án 2", "option 2"), or a label named by exactly one option.
 // Anything naming zero or several options stays ambiguous; a plain refusal declines the whole choice.
+// Negation is read on the accented text (đừng ≠ dùng once folded) and scoped to the clause that names the option.
+const NEG_BEFORE = new Set(['not', 'no', "don't", 'dont', 'never', 'avoid', 'without', 'except', 'không', 'ko', 'đừng', 'tránh', 'chẳng', 'chứ', 'bỏ', 'trừ']);
+const NEG_AFTER = /^(?:(?:thì|là)\s+)?(?:không|ko|thôi|bỏ)(?![\p{L}])/u;
+function optionNegated(raw, label) {
+  const want = norm(label).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!want.length) return false;
+  for (const clause of String(raw).normalize('NFC').toLowerCase().split(/[,.;:!—–]+/)) {
+    const toks = clause.split(/[^\p{L}\p{N}']+/u).filter(Boolean);
+    const folded = toks.map((w) => norm(w).replace(/[^a-z0-9]/g, ''));
+    for (let i = 0; i + want.length <= folded.length; i += 1) {
+      if (!want.every((w, j) => folded[i + j] === w)) continue;
+      if (toks.slice(Math.max(0, i - 3), i).some((w) => NEG_BEFORE.has(w.replace(/’/g, "'")))) return true;
+      if (NEG_AFTER.test(toks.slice(i + want.length, i + want.length + 2).join(' '))) return true;
+    }
+  }
+  return false;
+}
 function selectOption(options, reply) {
   const raw = String(reply ?? '').trim();
   if (!raw || raw.length > 80 || /[?？]/.test(raw)) return null;
@@ -137,7 +154,8 @@ function selectOption(options, reply) {
   const num = /^(?:(?:phuong an|option|so|chon|lua chon)\s+)*(\d{1,2})$/.exec(t);
   if (num) return options[Number(num[1]) - 1] || null;
   const hits = options.filter((o) => { const l = norm(o.label).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); return l && (t === l || ` ${t} `.includes(` ${l} `)); });
-  if (hits.length === 1) return hits[0];
+  // A rejected option is never a selection: "not GCS", "don't use S3", "tránh GCS", "GCS thì không" stay ambiguous.
+  if (hits.length === 1) return optionNegated(raw, hits[0].label) ? null : hits[0];
   return hits.length === 0 && classifyConfirmationReply(raw) === 'no' ? 'declined' : null;
 }
 
