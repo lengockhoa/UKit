@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES } from './sol-advisor.mjs';
+import { userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
@@ -1459,7 +1459,10 @@ async function main(argv) {
   if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}` }, 2);
   if (cmd === 'status') {
     const s = readSolState(root, sid);
-    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, reviewer: reviewerStatus(s), timing: computeSolTiming(s, { now: Date.now() }), tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
+    // The advisor ledger lives in its own engine-scoped file: fold it in so status shows advisor findings and their time.
+    const advSt = readAdvisorState(root, sid, hostIdentity(process.env)?.engine || 'claude');
+    const advisor = advisorSummary(advSt);
+    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, reviewer: reviewerStatus(s), advisor, timing: computeSolTiming({ ...(s || {}), advisor: advSt?.advisor || {} }, { now: Date.now() }), tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
   }
   if (cmd === 'cancel') return out({ status: 'cancelled', ...cancelSession(root, sid, 'cli-cancel') }, 4);
   if (cmd === 'preflight') {
