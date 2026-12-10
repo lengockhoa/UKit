@@ -36,6 +36,7 @@ export function printMissionHelp(log = console.log) {
   log('  status      active mission, requirement/task/AC counts, completion');
   log('  recall <q>  search mission memory (progressive disclosure index)');
   log('  detail <id> show one requirement/task/AC/prompt/decision');
+  log('  raw <P-n>   print the exact journaled original of one prompt (the restore Recall line names it)');
   log('  maintain    re-chunk oversized journal/event segments (order and bytes preserved; also runs on restore)');
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
@@ -209,7 +210,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'raw', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -295,6 +296,13 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const rec = journal?.getPrompt(projectRoot, missionId, pid);
       if (!lang || !rec) { fail(`prompt ${pid} not found.`); return; }
       const file = arg('--file');
+      // V5-20 English fast path: an English owner prompt is already the working representation — zero normalization
+      // calls. Neither a reservation nor a stored "translation" is ever made for it (the journal original is used).
+      if (rec.lang !== 'vi' && (file || argv.includes('--reserve'))) {
+        if (file) fail(`normalize refused: ${pid} is English; it is used directly as the working representation (0 normalization calls).`);
+        else log(`[UKit] mission: ${pid} is English; no normalization is needed (0 calls) — work from the original (ukit mission detail ${pid}).`);
+        return;
+      }
       if (argv.includes('--reserve') && lang.reserveNormalized) {
         // Reserve before translating: only the requester told `reserved` translates; others reuse or wait (no second call).
         // Agent-side translation of a long master can take many minutes: the reservation is only taken over after 30 min.
@@ -593,6 +601,17 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const goalLine = goalMod ? goalMod.renderGoal(goalMod.goalStatus(projectRoot, missionId, sessionKey)) : '';
       if (goalLine) log(`[UKit] mission ${safe(goalLine)}`);
       log(`[UKit] mission drift: ${drift.length ? drift.slice(0, 3).map((f) => `${f.code} ${f.ref}`).join(', ') : 'none'}`);
+      return;
+    }
+    if (sub === 'raw') {
+      // The restore Recall line promises `raw <P- id>`: the verbatim journaled original (side file for long masters).
+      const pid = argv[1];
+      if (!pid || !missionId) { fail('raw needs an active mission and a prompt id: ukit mission raw P-n'); return; }
+      const journal = await load(projectRoot, 'journal.mjs');
+      const r = journal?.readPromptText ? journal.readPromptText(projectRoot, missionId, pid) : null;
+      if (!r || r.text == null) { fail(`prompt ${pid} not found.`); return; }
+      log(safe(r.text));
+      if (!r.complete) { log(`[UKit] mission: ${pid} original is incomplete (side file missing or changed); the text above is the stored prefix.`); process.exitCode = 1; }
       return;
     }
     if (sub === 'recall' || sub === 'detail') {

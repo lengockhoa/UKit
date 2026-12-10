@@ -419,7 +419,12 @@ export function englishExcerpts(projectRoot, missionId, graph, task) {
       const m = rec?.mapping?.find((x) => x.en && x.srcSpan && x.srcSpan.start <= r.span.start && r.span.end <= x.srcSpan.end);
       if (!m) continue;
       const en = String(rec.english).replace(/\r\n?/g, '\n').split('\n').slice(m.en[0] - 1, m.en[1]).join(' ').replace(/\s+/g, ' ').trim().slice(0, 300);
-      if (en) lines.push(`- ${r.id} (${r.promptId} English): ${en}`);
+      if (!en) continue;
+      lines.push(`- ${r.id} (${r.promptId} English): ${en}`);
+      // V5-20 fidelity: a block whose English lost an exact literal or a force marker (negation, mandatory, condition,
+      // optional) is not served as equivalent — the worker is told what was lost and that the original excerpt wins.
+      const lost = [m.missing?.length ? `literal(s) ${m.missing.slice(0, 6).join(', ')}` : '', m.forceLost?.length ? `force ${m.forceLost.join(', ')}` : ''].filter(Boolean);
+      if (lost.length) lines.push(`  ! ${r.id} English view lost ${lost.join('; ')} — the original excerpt above wins`);
     }
     return lines.length ? `[language] ${task.id} English working representation of the same requirement(s):\n${lines.join('\n')}` : '';
   } catch { return ''; }

@@ -177,7 +177,8 @@ Reply ONLY with JSON matching the schema.`;
 function git(cwd, args, max = 32 * 1024 * 1024) {
   try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: max, timeout: 15000 })); } catch { return ''; }
 }
-function sensitivePath(rel) {
+// V5-13: the one secret-path filter shared by the Sol advisor packet and the Sol review bundle (sol-review imports it).
+export function sensitivePath(rel) {
   const p = String(rel).split(path.sep).join('/');
   const b = path.posix.basename(p);
   if (/^\.env/i.test(b) && b !== '.env.example') return true;
@@ -249,6 +250,22 @@ async function missionContext(projectRoot, sessionId, { verified = true, engine 
         if (by && own.has(by.promptId)) sup.push({ promptId: by.promptId, reqId: old.id, oldPromptId: old.promptId, text: clip(old.text, 160) });
       }
       out.supersedes = sup.slice(-12);
+    } catch { /* optional */ }
+    // V5-20: a reviewer works from the same English working representation as every other role — the stored,
+    // digest-bound normalization of this session's Vietnamese prompts (the originals above stay verbatim).
+    if (out.promptScope === 'session') try {
+      const language = await import(pathToFileURL(path.join(HERE, 'mission', 'language.mjs')).href);
+      const E = [];
+      for (const p of out.prompts.filter((x) => x.lang === 'vi')) {
+        const rec = language.getNormalized(projectRoot, mid, p.textSha256);
+        const cov = rec?.coverage;
+        // the stored fidelity check (literals, force markers, unmapped blocks) travels with the view a reviewer reads
+        const fid = cov && (cov.missingLiterals || cov.forceLost || cov.unmapped) ? `; fidelity: ${cov.missingLiterals || 0} literal(s) missing, ${cov.forceLost || 0} force marker(s) lost, ${cov.unmapped || 0} block(s) unmapped — the original wins` : '';
+        if (rec && String(rec.english || '').trim()) E.push(`## ${p.promptId} English (normalized ${String(p.textSha256).slice(0, 12)}, model ${rec.model || 'unknown'}${fid})\n${clipBytes(String(rec.english).trim(), CAP.middlePrompt * 6)}`);
+        else if (!p.truncated && language.isShortPrompt(p.text)) E.push(`## ${p.promptId}: short Vietnamese prompt — read the original above directly; no normalization needed`);
+        else E.push(`## ${p.promptId} English: not produced yet (prerequisite: ukit mission normalize --prompt ${p.promptId} --reserve) — work from the original above`);
+      }
+      out.english = E.length ? safe(clipBytes(E.join('\n\n'), CAP.mission), 'English working representation') : '';
     } catch { /* optional */ }
   } catch { /* mission unavailable */ }
   return out;
@@ -454,6 +471,7 @@ export async function buildAdvisorContext({ projectRoot, sessionId, stage, quest
     steeringSection(m),
     bindingText(binding),
     oa ? `${OA_HEAD}\n${oa}` : '',
+    m.english ? `# ENGLISH WORKING REPRESENTATION (shared by all roles; the user's original words above win on conflict)\n${m.english}` : '',
     m.restore ? `# TASK STATE (UKit mission record — restrictions, decisions, blockers)\n${m.restore}` : '',
     `# PROJECT RULES\n${projectRules(projectRoot)}`,
     pl ? `# PRIMARY AGENT PLAN\n${pl}` : '',
