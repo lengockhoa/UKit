@@ -336,11 +336,11 @@ function applyPlanEvents(st, events) {
       case 'next.set':
         // Trace (G22-H019): the Next recorded before this event -> the action reported as executed -> its result.
         // Events written before 5.2.33 carry no result: shown as 'unknown', never assumed 'ok'.
-        // A recorded Next is linked at most once: if the last entry already consumed it (a verified-only step kept
-        // st.next for resume), the following entry is traced honestly as having no recorded next.
+        // A recorded Next is linked at most once: linking marks it consumed (st.next stays for resume); later steps
+        // without a new Next are traced honestly as having no recorded next. A new Next starts unconsumed.
         if (d.verified) {
-          const used = st.next?.ts != null && st.trace.length > 0 && st.trace[st.trace.length - 1].nextAt === st.next.ts;
-          const link = st.next && !used ? st.next : null;
+          const link = st.next && !st.next.linked ? st.next : null;
+          if (link) st.next = { ...st.next, linked: true };
           st.trace = [...st.trace, { next: link?.action || '', nextAt: link?.ts ?? null, executed: d.verified, result: d.result || 'unknown', at: e.ts, seq: e.seq ?? null }].slice(-TRACE_CAP);
           st.lastVerified = { action: d.verified, ts: e.ts };
         }

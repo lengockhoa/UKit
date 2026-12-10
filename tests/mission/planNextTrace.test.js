@@ -71,6 +71,11 @@ describe('mission plan Next -> executed action -> result trace (G22-H019)', () =
     await setNext({ ...ctx, action: 'C', verified: 'did B' });
     const st = readPlan(ctx.projectRoot, ctx.missionId);
     expect(st.trace.map((x) => [x.next, x.executed])).toEqual([['A', 'did A'], ['', 'did X'], ['B', 'did B']]);
+    // several verified-only steps in a row after one Next: only the first links it
+    await setNext({ ...ctx, verified: 'did C' });
+    await setNext({ ...ctx, verified: 'did Y' });
+    await setNext({ ...ctx, verified: 'did Z' });
+    expect(readPlan(ctx.projectRoot, ctx.missionId).trace.slice(-3).map((x) => x.next)).toEqual(['C', '', '']);
   });
 
   it('renderPlan shows the last traced step; the trace is capped at 20 entries', async () => {
