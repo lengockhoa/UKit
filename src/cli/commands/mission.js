@@ -56,7 +56,7 @@ export function printMissionHelp(log = console.log) {
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
-  log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>]');
+  log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--scope s] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>] [--scope executed]');
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
   log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected]');
   log('  plan grant <version> [--action publish] [--by owner]  V5-14 grant bound to the current candidate (needed when releaseGates name release-grant)');
@@ -113,15 +113,17 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     if (op === 'start') {
       const min = Number(flag(args, '--deadline-min'));
       const str = (v) => (typeof v === 'string' ? v : '');
-      const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks'));
-      const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
+      const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks')); const scope = str(flag(args, '--scope'));
+      const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, scope, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
       done(r, `job ${args[0]} started (attempt ${r.attempt ?? '?'})`);
       return;
     }
     if (op === 'end') {
       // --reported <outcome>: the genuine worker result when the recorded disposition differs (e.g. cancelled after STOP).
       const rep = flag(args, '--reported');
-      done(await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' '), reported: typeof rep === 'string' ? rep : '' }), `job ${args[0]} ${args[1]}`);
+      const sc = flag(args, '--scope');
+      const r = await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' '), reported: typeof rep === 'string' ? rep : '', scope: typeof sc === 'string' ? sc : '' });
+      done(r, r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`);
       return;
     }
     fail('plan job start|end');
