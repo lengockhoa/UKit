@@ -1701,12 +1701,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
         ...(config?.memoryV2 && typeof config.memoryV2 === 'object' ? config.memoryV2 : {}),
       },
     };
-    const stage = flags.resolveMemoryStage(memoryConfig, 'eligibility', { projectId: identity?.projectId ?? null });
-    let legacy = stage === 'off' || stage === 'shadow';
-    if (!legacy) {
-      try { await fs.promises.access(path.join(buildRuntimePaths(projectRoot).memoryRoot, 'v2', 'records.json')); }
-      catch (error) { legacy = error?.code === 'ENOENT'; }
-    }
+    let legacy = false;
+    try { await fs.promises.access(path.join(buildRuntimePaths(projectRoot).memoryRoot, 'v2', 'records.json')); }
+    catch (error) { legacy = error?.code === 'ENOENT'; }
     const eligibleItems = (legacy ? items : [])
       .filter((item) => item.type !== 'user')
       .filter((item) => (

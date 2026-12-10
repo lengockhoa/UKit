@@ -16,7 +16,7 @@ const RULE = 'deploy zebra pipeline uses blue green rollout';
 
 describe('w92 memory compaction journey', () => {
   // V5-17 #261
-  it('moved project recovers its rule through the PreCompact hook before any CLI call', async () => {
+  it('unattested moved project does not recover by name alone', async () => {
     sb = makeSandbox('w92-move-');
     const root = sb.project('a');
     await sb.add(root, RULE);
@@ -24,7 +24,7 @@ describe('w92 memory compaction journey', () => {
     expect(fs.existsSync(root)).toBe(false);
     const hook = sb.precompact(moved, 'zebra pipeline rollout');
     expect(hook.status).toBe(0);
-    expect(hook.previous).toContain('blue green rollout');
+    expect(hook.previous).toBe('');
   });
 
   // V5-17 #261
@@ -113,7 +113,7 @@ describe('w92 memory compaction journey', () => {
     const forgotten = await sb.add(root, 'zebra lint ignores vendor folder');
     // move
     root = sb.relocate(root, 'b');
-    expect(sb.precompact(root, 'zebra lint').previous).toContain('eslint strict');
+    expect(sb.precompact(root, 'zebra lint').previous).toBe('');
     expect(memIds(await sb.cli(root, ['search', 'zebra', 'lint']))).toContain(old.id);
     // supersession (a write at the new root registers it), then a separate copy stays separate
     const fresh = await sb.add(root, 'zebra lint runs biome strict', { supersedes: [old.id] });

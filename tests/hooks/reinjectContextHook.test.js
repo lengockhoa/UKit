@@ -207,7 +207,7 @@ describe('reinject-context hook', () => {
     expect(output).toContain('.claude/skills/testing-quality/SKILL.md');
   });
 
-  it('reuses compact shared previous context from route state before scanning memory', async () => {
+  it('does not trust cached previous context without current memory', async () => {
     await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
@@ -235,10 +235,9 @@ describe('reinject-context hook', () => {
 
     const output = runHookSync(tmpDir);
 
-    expect(output).toContain('Previous context');
-    expect(output).toContain('Use PostgreSQL');
-    expect(output).toContain('Implement authentication flow');
-    expect(output).toContain('add refresh token flow');
+    expect(output).not.toContain('Previous context');
+    expect(output).not.toContain('Use PostgreSQL');
+    expect(output).not.toContain('add refresh token flow');
   });
 
   it('injects previous context from shared memory and records compact runtime metrics', async () => {

@@ -1215,12 +1215,9 @@ async function listMemoryItems(projectRoot, { config, projectId } = {}) {
   const userMemory = (await readJson(runtimePaths.userMemoryPath, null)) ?? { preferences: {}, rules: [] };
   // Once a v2 store exists it is authoritative, including archived records and
   // tombstones. Never revive its legacy source files after forget or corruption.
-  const stage = resolveMemoryStage(config, 'eligibility', { projectId });
-  let legacy = stage === 'off' || stage === 'shadow';
-  if (!legacy) {
-    try { await fs.access(path.join(runtimePaths.memoryRoot, 'v2', 'records.json')); }
-    catch (error) { legacy = error?.code === 'ENOENT'; }
-  }
+  let legacy = false;
+  try { await fs.access(path.join(runtimePaths.memoryRoot, 'v2', 'records.json')); }
+  catch (error) { legacy = error?.code === 'ENOENT'; }
   const projectMemories = legacy ? await readDirectoryJsonItems(runtimePaths.projectsDir) : [];
   const sessionMemories = legacy ? await readDirectoryJsonItems(runtimePaths.sessionsDir) : [];
   const recordMemories = await listMemoryV2RecordItems(runtimePaths, { config, projectId });
@@ -1295,14 +1292,6 @@ function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
     : shown.join('; ');
 }
 
-function readSharedPreviousContextLine(state) {
-  const line = typeof state?.previousContext?.line === 'string'
-    ? state.previousContext.line.trim()
-    : '';
-
-  return line || null;
-}
-
 async function buildPreviousContextLines(projectRoot, state, config) {
   if (!config?.memory?.enabled || !config?.memory?.progressiveRetrieval) {
     return [];
@@ -1316,11 +1305,6 @@ async function buildPreviousContextLines(projectRoot, state, config) {
   ).trim();
   if (!taskQuery) {
     return [];
-  }
-
-  const sharedPreviousContextLine = readSharedPreviousContextLine(state);
-  if (sharedPreviousContextLine) {
-    return [`- Previous context: ${sharedPreviousContextLine}`];
   }
 
   const binding = await resolveProjectBinding(projectRoot);
