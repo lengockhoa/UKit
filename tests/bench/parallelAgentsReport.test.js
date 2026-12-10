@@ -62,3 +62,16 @@ describe('parallel-agents per-agent report', () => {
     expect(parseLockWaitMs('nothing here')).toBeNull();
   });
 });
+
+describe('parallel-agents trigger and input record', () => {
+  // V5-12 #91
+  it('each agent record names its trigger command, input representation, and return value', async () => {
+    const cmd = 'node -e "process.exit(4)"';
+    const r = await runLevel(2, cmd);
+    for (const a of r.agents) {
+      expect(a.trigger).toEqual({ command: cmd, via: 'shell' });
+      expect(a.input).toBe('none (stdin ignored)');
+      expect(a.exitCode).toBe(4);
+    }
+  });
+});
