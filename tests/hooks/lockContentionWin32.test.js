@@ -56,4 +56,25 @@ describe('lock contention on win32', () => {
       Object.defineProperty(process, 'platform', desc);
     }
   });
+
+  it('on win32 a persistent EPERM ends busy with the cause named, never runs the callback', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lock-eperm-'));
+    const target = path.join(dir, 'state.json');
+    const real = fs.mkdir;
+    vi.spyOn(fs, 'mkdir').mockImplementation(async (p, o) => {
+      if (p === `${target}.lock`) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+      return real(p, o);
+    });
+    const desc = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      const { withAsyncLock } = await import(`${MOD}?win32-perm-${Date.now()}`);
+      let ran = false;
+      const r = await withAsyncLock(target, { deadlineMs: 150 }, async () => { ran = true; });
+      expect(r).toMatchObject({ ok: false, reason: 'busy', cause: 'EPERM' });
+      expect(ran).toBe(false);
+    } finally {
+      Object.defineProperty(process, 'platform', desc);
+    }
+  });
 });

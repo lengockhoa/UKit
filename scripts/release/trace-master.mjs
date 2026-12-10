@@ -383,9 +383,9 @@ export function main(argv, cwd = process.cwd()) {
   }
   if (cmd === 'report') {
     if (!a.master || !a.report) { console.error('report needs --master <combined master.txt> --report <out.txt> [--commit <sha>] [--extra <notes.md>]'); return 2; }
-    const { text, totals } = renderReport(readFileSync(path.resolve(a.master), 'utf8'), readRows(out), { commit: a.commit === true ? 'UNKNOWN' : (a.commit ?? 'UNKNOWN'), extra: a.extra ? readFileSync(path.resolve(a.extra), 'utf8') : '' });
-    writeFileSync(path.resolve(a.report), text);
-    console.log(JSON.stringify({ out: path.resolve(a.report), ...totals }));
+    const { text, totals } = renderReport(readFileSync(path.resolve(root, a.master), 'utf8'), readRows(out), { commit: a.commit === true ? 'UNKNOWN' : (a.commit ?? 'UNKNOWN'), extra: a.extra ? readFileSync(path.resolve(root, a.extra), 'utf8') : '' });
+    writeFileSync(path.resolve(root, a.report), text);
+    console.log(JSON.stringify({ out: path.resolve(root, a.report), ...totals }));
     return 0;
   }
   console.error('usage: trace-master.mjs build|verify|reconcile|summary|report [options]');

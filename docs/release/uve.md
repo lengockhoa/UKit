@@ -187,7 +187,7 @@ opens only when the entry for the platform it runs on is open (a record without 
   A miss is still confirmed when mutated failures > baseline failures. Every shadow artifact now records `missRule`, and `checkCriteria` only counts evidence whose `missRule` equals `SHADOW_MISS_RULE`, so v1 and v2 artifacts neither open nor close the gate. Reopening the gate on any platform needs a new shadow run on v3.
 - **First v3 run** (run 48440246895 @a3b2aa91, `uve-evidence/shadow-ci-<platform>-r48440246895-shard*.json`, 15 v3 shards; win32-arm64 shards 1/2/4 and win32-x64 shard 4 were cancelled
   before finishing and carry no v3 evidence). darwin-arm64, linux-arm64-gnu, linux-x64-gnu: 24 comparisons each, **0 confirmed misses**. win32-x64 shard 3: **2 confirmed misses again**,
-  #14 and #17 (`execution-contracts.mjs`) -> `tests/core/stateFileLocks.test.js` (interleaved order `MMBMBMBMBB`: mutated 2/5 and 1/5 fail, baseline 0/5). `failureDetail` shows the cause: concurrent
+  #14 and #17 (`execution-contracts.mjs`) -> `tests/core/stateFileLocks.test.js` (interleaved orders `MMBMBMBMBB` and `MMMMBMBBBB`: mutated 2/5 and 1/5 fail, baseline 0/5). `failureDetail` shows the cause: concurrent
   updates lost ("30 concurrent distinct entries lose none: expected false to be true"), and the same shard logged `EPERM: operation not permitted, mkdir '…recent-cache.json.lock'`. On Windows a
   `mkdir` of a lock directory that another process is still deleting fails with EPERM, not EEXIST, and `withAsyncLock` threw it, so the caller's write was dropped. This is a **real product bug on
   win32**, not a selection miss, but the rule counts it honestly. Fix: `isLockContention()` in `async-lock.mjs` treats EPERM/EACCES on win32 as contention (commit ac46bc7e,

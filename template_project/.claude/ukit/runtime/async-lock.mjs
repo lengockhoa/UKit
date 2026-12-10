@@ -473,6 +473,9 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
   const releaseRetry = (op) => withTransientFsRetry(op, { deadlineMs: LOCK_RESERVE_MS });
 
   let parentFailed = false;
+  // win32 EPERM/EACCES on the acquire is read as contention; if it is still the last acquire error when the budget
+  // runs out, the busy outcome names it (cause) so a real permission problem is not hidden as plain contention.
+  let permCause = null;
   while (true) {
     // Abort wins over every other condition, checked once per iteration: an abort
     // landing mid-sweep/mid-op must still surface the typed aborted outcome — the
@@ -531,6 +534,7 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
       // a broken store, not a lock holder. Waiting out the budget for it would burn the
       // whole acquisition slice and then report 'busy'; surface the real error instead.
       if (parentFailed || !isLockContention(error)) throw error;
+      permCause = error?.code === 'EEXIST' ? null : error.code;
     }
 
     // Someone holds the lock. Reclaim it only after the stale threshold AND only when
@@ -584,7 +588,7 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
     if (waitedMs >= budget) {
       // Fail closed: the caller's policy decides what a busy lock means. The callback
       // is NOT invoked unlocked.
-      return { ok: false, reason: 'busy', waitedMs };
+      return permCause ? { ok: false, reason: 'busy', waitedMs, cause: permCause } : { ok: false, reason: 'busy', waitedMs };
     }
 
     // Jittered async backoff, clamped so a sleep never overshoots the budget.
