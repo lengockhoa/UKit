@@ -182,6 +182,9 @@ opens only when the entry for the platform it runs on is open (a record without 
   `tests/core/stateFileLocks.test.js` (alone mutated 3/5 fail, baseline 0/5). Same file failed alone on the baseline 1/5 (#15) and 5/5 (#17) in that shard and its static imports do not reach
   `execution-contracts.mjs`, so it looks like a Windows lock-timing flake; kept as recorded. `gate.json` stays **CLOSED everywhere** (2 confirmed misses on win32-x64). Known limit of the rule
   (Sol F-67031952): an order-dependent regression that does not reproduce alone on either side is reported `unconfirmedOutside` and does not close the gate.
+- **Miss rule `isolation-rerun-v3`**: v2 ran every mutated rerun first and every baseline rerun after, as two separate blocks. A disturbance that is correlated in time, such as runner load that eases during the shard, therefore landed on one side only and was read as an effect of the mutation. The two win32-x64 misses above are both concurrency/lock-timing files whose imports do not reach the mutated module.
+  v3 still probes under the mutation until the first isolated failure. After that, the remaining runs **alternate baseline and mutated** (B, M, B, M, …) until each side has 5 runs. The evidence records the run `order` and, per run, the names and first message line of the failing cases (`failureDetail`).
+  A miss is still confirmed when mutated failures > baseline failures. Every shadow artifact now records `missRule`, and `checkCriteria` only counts evidence whose `missRule` equals `SHADOW_MISS_RULE`, so v1 and v2 artifacts neither open nor close the gate. Reopening the gate on any platform needs a new shadow run on v3.
 
 ## Selection safety policy (341-360)
 

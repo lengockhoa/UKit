@@ -32,6 +32,13 @@ describe('gate evaluate: each criterion closes it', () => {
   it('a required kind is missing', async () => { const { r } = await closed(goodResults().filter((x) => x.category !== 'fixture')); expect(r.reasons.join(' ')).toMatch(/kind fixture/); });
   it('legacy/mutable evidence (no immutable snapshot) does not count', async () => { const { r } = await closed(goodResults(), { snapshot: { head: 'x', tree: 'y', clean: false } }); expect(r.open).toBe(false); expect(r.stats.comparisons).toBe(0); });
   it('evidence recorded under other selection rules does not count', async () => { const { r } = await closed(goodResults(), { rulesHash: 'old' }); expect(r.stats.comparisons).toBe(0); expect(r.open).toBe(false); });
+  it('evidence confirmed under an older miss rule (block-ordered reruns) neither opens nor closes the gate', async () => {
+    const legacy = goodResults(); legacy[1] = { ...legacy[1], falseNegatives: ['tests/core/stateFileLocks.test.js'] };
+    for (const missRule of ['isolation-rerun-v2', undefined]) {
+      const { r } = await closed(legacy, { missRule });
+      expect(r.stats.comparisons).toBe(0); expect(r.stats.misses).toBe(0); expect(r.open).toBe(false);
+    }
+  });
   it('untrusted inventory (accounting mismatch)', async () => { const g = goodResults(); g[3].accountingEqual = false; const { r } = await closed(g); expect(r.reasons.join(' ')).toMatch(/inventory not trusted/); });
   it('conservative-authority comparison', async () => { const g = goodResults(); g[2].authority = 'conservative-fallback'; const { r } = await closed(g); expect(r.reasons.join(' ')).toMatch(/native impact authority/); });
   it('a forced full-suite comparison counts regardless of its authority label', async () => {

@@ -295,6 +295,10 @@ export const GATE_CRITERIA = Object.freeze({
   requireNativeAuthority: true,  // plan authority native-impact in every non-forced comparison (a forced full suite cannot miss) AND a live native impact probe
 });
 const SHADOW_SCHEMA = 2;
+// Miss-confirmation rule the shadow harness (scripts/bench/uve-shadow-confirm.mjs) must have used for evidence to count.
+// v3 interleaves baseline/mutated isolation reruns; v1/v2 ran them as two time blocks, so time-correlated runner noise
+// could read as a mutation effect. Evidence under an older rule neither opens nor closes the gate: re-run uve-shadow.
+export const SHADOW_MISS_RULE = 'isolation-rerun-v3';
 const idOfFile = (f) => sha256(fs.readFileSync(f));
 
 /** Shadow evidence files in the ledger directory (schema 2 only: legacy files lack snapshot/rules provenance and cannot count). */
@@ -304,7 +308,7 @@ export function readLedger(root, dir = ledgerDir(root)) {
   return names.map((n) => { const f = path.join(dir, n); const rec = readJson(f); return rec && rec.kind === 'uve-shadow' ? { name: n, id: idOfFile(f), rec } : null; }).filter(Boolean);
 }
 const hasSnapshot = (rec) => rec.schema === SHADOW_SCHEMA && /^[0-9a-f]{40}$/.test(rec.snapshot?.head ?? '') && /^[0-9a-f]{40}$/.test(rec.snapshot?.tree ?? '') && rec.snapshot?.clean === true;
-const countedFor = (entries, rules) => entries.filter((e) => hasSnapshot(e.rec) && e.rec.rulesHash === rules);
+const countedFor = (entries, rules) => entries.filter((e) => hasSnapshot(e.rec) && e.rec.rulesHash === rules && e.rec.missRule === SHADOW_MISS_RULE);
 
 const platformOf = (rec) => (typeof rec.platform === 'string' && rec.platform ? rec.platform : 'unknown');
 
