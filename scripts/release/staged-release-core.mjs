@@ -29,17 +29,21 @@ function readVersion(npm, spec) {
   const r = npm(['view', spec, 'version']);
   return r.status === 0 ? String(r.stdout).trim() : null;
 }
+function readIntegrity(npm, spec) {
+  const r = npm(['view', spec, 'dist.integrity']);
+  return r.status === 0 ? String(r.stdout).trim() || null : null;
+}
 function readTags(npm, pkg) {
   const r = npm(['view', pkg, 'dist-tags', '--json']);
   if (r.status !== 0) return {};
   try { return JSON.parse(r.stdout); } catch { return {}; }
 }
 
-export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, log = () => {}, now = () => new Date().toISOString() }) {
+export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integrity = null, log = () => {}, now = () => new Date().toISOString() }) {
   const ledger = load(ledgerPath, pkg, version);
   const persist = () => save(ledgerPath, ledger);
   const done = (s) => ledger.steps[s]?.receipt;
-  const intent = (s) => { ledger.steps[s] = { intent: now() }; persist(); };
+  const intent = (s, extra = {}) => { ledger.steps[s] = { intent: now(), ...extra }; persist(); };
   const receipt = (s, extra = {}) => { ledger.steps[s] = { ...ledger.steps[s], receipt: now(), ...extra }; persist(); };
   const stop = (s, reason) => { ledger.steps[s] = { ...ledger.steps[s], failed: reason }; persist(); return { ok: false, stage: s, reason, ledger }; };
   const onRegistry = () => readVersion(npm, `${pkg}@${version}`) === version;
@@ -48,11 +52,15 @@ export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, log = 
   if (!done('publish-next')) {
     const hadIntent = Boolean(ledger.steps['publish-next']?.intent);
     if (onRegistry()) {
+      const registryIntegrity = readIntegrity(npm, `${pkg}@${version}`);
+      if (!hadIntent && integrity && registryIntegrity && registryIntegrity !== integrity) {
+        return stop('publish-next', `conflict: ${pkg}@${version} already exists with different integrity (registry ${registryIntegrity}, local ${integrity}); refusing to publish over it`);
+      }
       if (!hadIntent) return stop('publish-next', `${pkg}@${version} already exists without a ledger intent; refusing to publish over it`);
       log(`publish-next: ${pkg}@${version} already on registry (unreceipted intent) - adopting, not republishing`);
       receipt('publish-next', { adopted: true });
     } else {
-      intent('publish-next');
+      intent('publish-next', { channel: 'next', integrity });
       const r = npm(['publish', '--tag', 'next']);
       if (r.status !== 0) {
         // A failed/crashed publish may still have landed: re-read before declaring failure.
