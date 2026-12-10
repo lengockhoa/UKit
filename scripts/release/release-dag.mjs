@@ -74,15 +74,25 @@ export function createOwnLoadTracker({ now = Date.now, tauMs = LOADAVG_TAU_MS } 
   };
 }
 
+// Independent CPU and RAM limits for heavy jobs: each resource yields its own cap and the admitted count is the
+// tighter of the two, so memory pressure cannot be masked by an idle CPU (or the reverse).
+export function heavyCapLimits({ cpus = os.cpus().length, freeMemMb = null, externalLoad = 0 } = {}) {
+  const perCore = cpus > 0 ? Math.max(0, externalLoad) / cpus : 0;
+  let cpu = DEFAULT_HEAVY_CAP;
+  if (cpus >= 8 && perCore < IDLE_PER_CORE) cpu = 3;
+  if (perCore > 0.9) cpu = 1;
+  let ram = 3;
+  if (freeMemMb != null) ram = freeMemMb < 2500 ? 1 : freeMemMb >= 6000 ? 3 : DEFAULT_HEAVY_CAP;
+  return { cpu, ram };
+}
+
 export function adaptiveHeavyCap({ env = process.env, cap, cpus = os.cpus().length, freeMemMb = null, loadavg1 = os.loadavg()[0], runningHeavy = 0, ownLoad = null } = {}) {
   const forced = Number(env.UKIT_VERIFY_CONCURRENCY);
   if (Number.isInteger(forced) && forced >= 1) return Math.min(forced, 16);
   const own = Number.isFinite(ownLoad) ? Math.max(0, ownLoad) : Math.max(0, runningHeavy) * OWN_LOAD_PER_HEAVY;
   const externalLoad = Math.max(0, loadavg1 - own);
-  const perCore = cpus > 0 ? externalLoad / cpus : 0;
-  let n = DEFAULT_HEAVY_CAP;
-  if (cpus >= 8 && perCore < IDLE_PER_CORE && (freeMemMb == null || freeMemMb >= 6000)) n = 3;
-  if (perCore > 0.9 || (freeMemMb != null && freeMemMb < 2500)) n = 1;
+  const lim = heavyCapLimits({ cpus, freeMemMb, externalLoad });
+  const n = Math.min(lim.cpu, lim.ram);
   return Math.max(1, Math.min(n, cap));
 }
 
