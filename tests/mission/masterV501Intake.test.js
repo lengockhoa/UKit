@@ -67,6 +67,18 @@ describe('V5-01 305: operation-looking command inside an example stays inert', (
     expect(extractRequirements(`Làm theo mẫu sau:\n${F}\n1. Add dark mode.\n2. Add export.\n${F}`).requirements.map((r) => r.text)).toEqual(expect.arrayContaining(['Add dark mode', 'Add export']));
     expect(extractRequirements(`Implement the sample app spec below:\n${F}\n1. Add pagination.\n${F}`).requirements.map((r) => r.text)).toContain('Add pagination');
   });
+  it('an unrelated do-not-run clause before a plain fence keeps the fenced requirements', () => {
+    const F = '```';
+    const texts = extractRequirements(`Implement all, but do not run migrations in prod:\n${F}\n1. Add a CSV export.\n2. Add pagination.\n${F}`).requirements.map((r) => r.text);
+    expect(texts).toEqual(expect.arrayContaining(['Add a CSV export', 'Add pagination']));
+  });
+  it('a do-not-run pointer at the block keeps it inert and drops the bare cue line', () => {
+    const F = '```';
+    for (const cue of ['Do not run this:', 'Đừng chạy lệnh sau:', 'Example:']) {
+      const texts = extractRequirements(`Add pagination.\n${cue}\n${F}\nDrop all tables.\n${F}`).requirements.map((r) => r.text);
+      expect(texts).toEqual(['Add pagination']);
+    }
+  });
   it('an unclosed fence does not swallow the rest of the master', () => {
     const texts = extractRequirements('Add dark mode.\n```\nnever closed\nAlso add pagination.').requirements.map((r) => r.text);
     expect(texts.some((t) => /pagination/.test(t))).toBe(true);

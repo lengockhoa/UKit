@@ -144,12 +144,17 @@ export function classifyKind(text) {
 const FILE_WRAPPER_LINE = /^\s*<\/?file(?:\s+name=[^>]*)?>\s*$/i;
 // V5-01 (305): a closed fenced block is inert only when it is an EXAMPLE — a code/shell language tag (```sh, ```js ...)
 // or the nearest non-empty line before it is an example LABEL ("Example:", "E.g.:", "Ví dụ:" — starts with the cue, ends
-// with ":") or an explicit do-not-run instruction. Ordinary words ("theo mẫu sau:", "the sample app spec below:") are not cues.
+// with ":") or a do-not-run instruction that POINTS AT the block ("do not run this:", "đừng chạy lệnh sau:"). Ordinary
+// words ("theo mẫu sau:", "the sample app spec below:") and unrelated clauses ("but do not run migrations in prod:") are
+// not cues. A cue line that is only a label/pointer is dropped with the inert block; a line carrying other text stays.
 // A plain/text fence is a pasted payload (often the master itself): its lines stay requirements, only the markers go.
 const PROSE_FENCE_TAGS = new Set(['', 'text', 'txt', 'plain', 'plaintext', 'md', 'markdown']);
 const EXAMPLE_LABEL = /^\s*(?:[-*>#]+\s*)?(?:examples?|e\.g\.|for (?:example|instance)|ví dụ)(?![\p{L}])[^\n]*:\s*$/iu;
-const DO_NOT_RUN = /(?:\bdo not (?:run|execute)\b|\bdon'?t (?:run|execute)\b|\bnot to (?:run|execute)\b|đừng chạy|không được chạy)/iu;
+const RUN_POINTER = String.raw`(?:(?:do not|don'?t|not to) (?:run|execute)\s+(?:the following|the commands? below|this|these|it|them|below)|(?:đừng|không được) chạy\s+(?:(?:đoạn lệnh|các lệnh|đoạn|lệnh)\s+)?(?:này|sau|dưới đây))(?![\p{L}])`;
+const DO_NOT_RUN = new RegExp(RUN_POINTER, 'iu');
+const DO_NOT_RUN_ONLY = new RegExp(String.raw`^\s*(?:[-*>#]+\s*)?(?:please\s+|vui lòng\s+)?${RUN_POINTER}[^\p{L}\d]*$`, 'iu');
 const isExampleCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN.test(line);
+const isBareCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN_ONLY.test(line);
 /** Line indexes that are not requirement content: fence markers, and the whole body of closed example fences. */
 export function fenceSkipLines(lines) {
   const skip = new Set();
@@ -163,7 +168,10 @@ export function fenceSkipLines(lines) {
     while (k >= 0 && !lines[k].trim()) k -= 1;
     const tag = open[2].toLowerCase();
     const example = !PROSE_FENCE_TAGS.has(tag) || (k >= 0 && isExampleCue(lines[k]));
-    if (example) for (let j = i; j <= close; j += 1) skip.add(j);
+    if (example) {
+      for (let j = i; j <= close; j += 1) skip.add(j);
+      if (k >= 0 && isBareCue(lines[k])) skip.add(k); // "Example:" / "Do not run this:" is not a requirement either
+    }
     else { skip.add(i); skip.add(close); }
     i = close;
   }

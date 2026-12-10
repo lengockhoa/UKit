@@ -127938,6 +127938,8 @@
     "test:tests/mission/masterV501Intake.test.js#the graph holds no requirement or task for the example command",
     "test:tests/mission/masterV501Intake.test.js#extractRequirements drops a closed example fence but keeps the surrounding orders",
     "test:tests/mission/masterV501Intake.test.js#a master pasted inside a plain fence keeps every numbered requirement (only the fence markers go)",
+    "test:tests/mission/masterV501Intake.test.js#an unrelated do-not-run clause before a plain fence keeps the fenced requirements",
+    "test:tests/mission/masterV501Intake.test.js#a do-not-run pointer at the block keeps it inert and drops the bare cue line",
     "test:tests/mission/masterV501Intake.test.js#ordinary words before a plain fence (\"theo mẫu sau:\", \"sample app spec\") do not make it an example"
    ],
    "gap": "",
