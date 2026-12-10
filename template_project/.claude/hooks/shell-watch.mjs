@@ -12,6 +12,7 @@ const NONE = { code: 0, stdout: '', stderr: '' };
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 export async function runHook(ctx = {}) {
+  const startedAt = Date.now(); // the slot budget includes config read + runtime import
   try {
     const projectRoot = ctx.projectRoot || process.cwd();
     let config = null;
@@ -19,9 +20,8 @@ export async function runHook(ctx = {}) {
     const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'shell-watch.mjs')).href);
     // Deadline contract: never outlive the chain slot (ctx.deadlineMs or HOOK_DEADLINE_MS).
     const deadlineMs = Number(ctx.deadlineMs || process.env.HOOK_DEADLINE_MS) || 2000;
-    const startedAt = Date.now();
     let timer;
-    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(''), Math.max(100, deadlineMs - 100)); timer.unref?.(); });
+    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(''), Math.max(100, deadlineMs - 100 - (Date.now() - startedAt))); timer.unref?.(); });
     // Update reminder (cached; the npm lookup runs in a detached child at most once per intervalHours).
     // Each check races the deadline on its own, so a slow notice never drops the shell-watch ACTION line;
     // the notice is marked shown only once it is actually part of the output.
