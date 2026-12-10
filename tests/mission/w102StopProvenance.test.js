@@ -67,7 +67,6 @@ describe('provenance of scheduler, review and background results', () => {
     expect(r.scopeMismatch).toEqual({ requested: 'tests/a', executed: 'tests/b' });
   });
 
-  // V5-09 #78
   it('a conflicting late delivery is kept as a job conflict and the recorded outcome stands', async () => {
     const c = await base();
     await startJob({ ...A(c), jobId: 'j3', kind: 'verify' });
@@ -80,7 +79,6 @@ describe('provenance of scheduler, review and background results', () => {
 });
 
 describe('STOP fence on background operations', () => {
-  // V5-09 #91
   it('after STOP a new job and mutation intent are refused with owner-stop while the standing STOP is on the plan', async () => {
     const c = await base();
     await startJob({ ...A(c), jobId: 'run1', kind: 'verify' });
