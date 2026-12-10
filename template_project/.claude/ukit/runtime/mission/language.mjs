@@ -50,7 +50,13 @@ const normFile = (projectRoot, missionId, sha) => path.join(missionDir(projectRo
 const SHA = /^[a-f0-9]{64}$/;
 
 export function getNormalized(projectRoot, missionId, sha) {
-  try { return SHA.test(sha) ? JSON.parse(fs.readFileSync(normFile(projectRoot, missionId, sha), 'utf8')) : null; } catch { return null; }
+  try {
+    if (!SHA.test(sha)) return null;
+    const rec = JSON.parse(fs.readFileSync(normFile(projectRoot, missionId, sha), 'utf8'));
+    // Identity guard: a record carrying another mission's id or a different digest is never served (isolation).
+    if (rec.missionId != null && rec.missionId !== missionId) return null;
+    return rec.sourceSha256 === sha ? rec : null;
+  } catch { return null; }
 }
 
 // Deterministic source -> English mapping (no LLM). Blocks are split on blank lines / headings / numbered items (fenced
@@ -191,13 +197,85 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
     if (!SHA.test(sha)) return { ok: false, reason: 'bad-sha' };
     if (typeof english !== 'string' || !english.trim()) return { ok: false, reason: 'empty' };
     const f = normFile(projectRoot, missionId, sha);
+    if (fs.existsSync(f) && !getNormalized(projectRoot, missionId, sha)) fs.rmSync(f, { force: true }); // foreign/corrupt slot is not a stored result
     if (fs.existsSync(f)) return { ok: false, reason: 'budget-exhausted', existing: getNormalized(projectRoot, missionId, sha) };
     fs.mkdirSync(path.dirname(f), { recursive: true });
     const built = !Array.isArray(mapping) && typeof source === 'string' ? buildMapping(source, english) : null;
-    const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), ts: Date.now() };
+    const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), missionId, ts: Date.now() };
     fs.writeFileSync(f, JSON.stringify(rec), { flag: 'wx' });
     return { ok: true, record: rec };
   } catch (e) { return { ok: false, reason: e?.code === 'EEXIST' ? 'budget-exhausted' : 'error' }; }
+}
+
+// Reserve-before-invoke: concurrent requesters for the same mission+sha elect ONE producer through a wx intent record
+// (owner + ts) written BEFORE `produce()` (the provider/agent-side translation) runs. Others reuse the accepted result or
+// wait (bounded poll). A result already on disk (e.g. caller crashed before recording its ack) is reused, never re-invoked.
+// An intent without a result stays `pending` until older than staleMs; only then is it taken over (rename election).
+// -> {status:'accepted'|'pending'|'refused', record?, reused?, produced?, reason?}
+const intentFile = (projectRoot, missionId, sha) => path.join(missionDir(projectRoot, missionId), 'normalized', `${sha}.intent.json`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function readIntent(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
+// CLI split of requestNormalized for agent-side translation (Claude Code, Codex, omp): `ukit mission normalize --reserve`
+// runs the election step only; the agent translates only on `reserved`, then `--file` stores the result and clears it.
+// -> {status:'accepted', record} | {status:'reserved'} | {status:'pending', owner, ts} | {status:'refused', reason}
+export function reserveNormalized({ projectRoot, missionId, sha, owner = `pid-${process.pid}`, staleMs = 120000 }) {
+  if (!SHA.test(sha)) return { status: 'refused', reason: 'bad-sha' };
+  const f = intentFile(projectRoot, missionId, sha);
+  for (let i = 0; i < 3; i += 1) {
+    const hit = getNormalized(projectRoot, missionId, sha);
+    if (hit) { try { fs.rmSync(f, { force: true }); } catch { /* best effort */ } return { status: 'accepted', record: hit }; }
+    try {
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, JSON.stringify({ owner, ts: Date.now(), missionId, sha }), { flag: 'wx' });
+      return { status: 'reserved' };
+    } catch (e) {
+      if (e?.code !== 'EEXIST') return { status: 'refused', reason: 'error' };
+      const it = readIntent(f);
+      if (it && Date.now() - Number(it.ts) <= staleMs) return { status: 'pending', owner: it.owner, ts: it.ts };
+      const again = readIntent(f);
+      if (!again || again.ts === it?.ts) { try { fs.renameSync(f, `${f}.stale-${process.pid}-${Date.now()}`); } catch { /* another requester won */ } }
+    }
+  }
+  return { status: 'pending' };
+}
+
+export function releaseNormalizedIntent({ projectRoot, missionId, sha }) {
+  try { if (SHA.test(sha)) fs.rmSync(intentFile(projectRoot, missionId, sha), { force: true }); } catch { /* best effort */ }
+}
+
+export async function requestNormalized({ projectRoot, missionId, sha, produce, source, owner = `pid-${process.pid}`, staleMs = 120000, waitMs = 0, pollMs = 25, model }) {
+  if (!SHA.test(sha)) return { status: 'refused', reason: 'bad-sha' };
+  const deadline = Date.now() + Math.max(0, waitMs);
+  const f = intentFile(projectRoot, missionId, sha);
+  for (;;) {
+    const hit = getNormalized(projectRoot, missionId, sha);
+    if (hit) { try { fs.rmSync(f, { force: true }); } catch { /* best effort */ } return { status: 'accepted', record: hit, reused: true }; }
+    try {
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, JSON.stringify({ owner, ts: Date.now(), missionId, sha }), { flag: 'wx' });
+    } catch (e) {
+      if (e?.code !== 'EEXIST') return { status: 'refused', reason: 'error' };
+      const it = readIntent(f);
+      if (it && Date.now() - Number(it.ts) <= staleMs) { // live reservation: wait, never a blind second call
+        if (Date.now() >= deadline) return { status: 'pending', owner: it.owner, ts: it.ts };
+        await sleep(pollMs); continue;
+      }
+      // stale (or unreadable) reservation: one winner renames it away, then everyone re-enters the election
+      const again = readIntent(f); // only displace the reservation we judged stale, not a fresh one a faster taker just wrote
+      if (!again || again.ts === it?.ts) { try { fs.renameSync(f, `${f}.stale-${process.pid}-${Date.now()}`); } catch { /* another requester won */ } }
+      continue;
+    }
+    // reservation held: re-check a result that landed between our read and our reservation
+    const late = getNormalized(projectRoot, missionId, sha);
+    if (late) { fs.rmSync(f, { force: true }); return { status: 'accepted', record: late, reused: true }; }
+    try {
+      const english = await produce();
+      const res = putNormalized({ projectRoot, missionId, sha, english, source, model });
+      const record = res.ok ? res.record : res.existing;
+      if (!record) return { status: 'refused', reason: res.reason };
+      return { status: 'accepted', record, produced: res.ok };
+    } finally { try { fs.rmSync(f, { force: true }); } catch { /* best effort */ } }
+  }
 }
 
 const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.';
