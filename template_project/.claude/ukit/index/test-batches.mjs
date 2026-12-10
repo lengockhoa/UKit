@@ -662,6 +662,25 @@ export async function waitForMemory({ criticalFreeMb, maxWaitMs, pollMs, probe =
 // every batch runs in a fresh process unless the adapter explicitly declares reuseSafe AND measured evidence
 // (docs/release/evidence/uve-isolation-bench.json, passed in by the caller) shows reuse is faster with no
 // order dependence. Unknown adapters and missing evidence mean fresh process. `reasons` explains the choice.
+// V5-15: the bench decision that `isolationPolicy` trusts. Reuse qualifies only as the FASTEST ELIGIBLE option: it must be
+// >= 20% faster than the best per-batch observation of the same files (min of each, so noise cannot favour reuse) AND show
+// no outcome difference vs fresh, between orders, or in exit code. Speed never waives the order-dependence gate.
+export const REUSE_MIN_SPEEDUP_RATIO = 0.8;
+export function benchReuseDecision({ batchMs = [], reuseMs = [], orderDiffs = {}, batchCode = 0, reuseCodes = [] } = {}) {
+  const finite = (a) => a.filter((x) => Number.isFinite(x));
+  const b = finite(batchMs); const r = finite(reuseMs);
+  if (!b.length || !r.length) return { persistentReuse: false, bestBatchMs: null, bestReuseMs: null, speedupVsBatch: null, reason: 'no comparable measurement for both modes (unverified)' };
+  const bestBatch = Math.min(...b); const bestReuse = Math.min(...r);
+  const faster = bestReuse < bestBatch * REUSE_MIN_SPEEDUP_RATIO;
+  const diffCount = (k) => (Array.isArray(orderDiffs[k]) ? orderDiffs[k].length : 0);
+  const codeDiff = reuseCodes.some((c) => c !== batchCode);
+  const orderDep = diffCount('reuseVsFresh') > 0 || diffCount('reuseForwardVsReversed') > 0 || codeDiff;
+  const reasons = [];
+  if (!faster) reasons.push(`best reuse ${bestReuse} ms is not >=20% faster than best per-batch ${bestBatch} ms`);
+  if (orderDep) reasons.push(`order/isolation dependence observed (${diffCount('reuseVsFresh')} outcome differences vs fresh, ${diffCount('reuseForwardVsReversed')} between orders, exit codes ${reuseCodes.join('/')} vs ${batchCode})`);
+  return { persistentReuse: faster && !orderDep, bestBatchMs: bestBatch, bestReuseMs: bestReuse, speedupVsBatch: Number((bestBatch / bestReuse).toFixed(2)), batchMsObservations: b, reason: reasons.join('; ') || 'faster and order-independent in this sample', policy: 'persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true' };
+}
+
 export function isolationPolicy(framework, { evidence = null, persistent = false } = {}) {
   const m = adapterManifest(framework);
   const reasons = [];
