@@ -36,6 +36,7 @@
     "!scripts/dev/worktree-preflight.mjs",
     "!scripts/dev/dead-code-check.mjs",
     "!scripts/audit/dead-modules.mjs",
+    "!scripts/audit/twin-trace.mjs",
     "!scripts/dev/advisor-live-eval.mjs",
     "!scripts/measure-decision-gateway.mjs",
     "!scripts/probe/codex-capability-probe.mjs",
