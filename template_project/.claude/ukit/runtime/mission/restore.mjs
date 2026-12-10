@@ -18,7 +18,7 @@ import { redactText } from './redact.mjs';
 import { maintainMissionLocked, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
 import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
-import { goalStatus, jobLiveness, renderGoal, staleDispatches } from './goal.mjs';
+import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches } from './goal.mjs';
 import { languageState, renderLanguageLine } from './language.mjs';
 import { listMaterials } from './materials.mjs';
 
@@ -70,14 +70,18 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // Session Goal (V5-02): identity, stop state and open jobs survive a new session.
     // A new session (resume after exit/compaction under a different session id) has no goal of its own yet: show the
     // mission's goal from the predecessor session(s) so its children are not silently lost (A02).
+    // Each predecessor session's goal is folded on its own (a merged fold lets one session's later goal hide another's
+    // still-running children); open work first. Liveness is read under the session that launched the job.
     const own = goalStatus(projectRoot, missionId, sessionKey);
-    const goal = own || goalStatus(projectRoot, missionId, null);
+    const preds = own ? [] : predecessorGoals(projectRoot, missionId, { exclude: sessionKey });
+    const goal = own || preds[0]?.goal || null;
+    const goalSession = own ? sessionKey : preds[0]?.sessionKey;
     if (goal) {
       L.push(`${renderGoal(goal)}${goal.stopped ? ' [STOPPED]' : ''}${own ? '' : ' [from a previous session]'}`);
       const stale = staleDispatches(g, goal.dispatches);
       const staleIds = new Set(stale.map((d) => d.toolUseId));
       for (const d of stale.slice(0, 5)) L.push(`- STALE dispatch ${d.toolUseId}: launched under ${d.taskId} r${d.launchedRevision}, task now r${d.currentRevision} (worker saw older requirements)`);
-      if (goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
+      if (goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey: goalSession }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
       for (const j of goal.openJobs.slice(0, 5)) L.push(`- open job ${j.taskId || j.toolUseId}${j.description ? `: ${clip(j.description, 60)}` : ''}`);
       // V5-01 A02/A03: every child dispatch (not only background ones) with its state and next action, so a new session
       // can tell which workers are live, which finished and what to do with each. Running first, then the newest ended.
@@ -87,6 +91,11 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       if (kids.length) L.push(`CHILDREN (${kids.length}):`);
       for (const d of kids.slice(0, 8)) L.push(`- ${d.toolUseId} [${d.status}${d.background ? ', background' : ''}]${d.taskId ? ` ${d.taskId} r${d.taskRevision ?? 1}` : ''}${staleIds.has(d.toolUseId) ? ' STALE' : ''}${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${nextOf(d)}`);
       if (kids.length > 8) L.push(`- +${kids.length - 8} more dispatches (ukit mission status)`);
+    }
+    for (const p of preds.slice(1).filter((x) => x.goal.openJobs.length).slice(0, 3)) {
+      L.push(`${renderGoal(p.goal)}${p.goal.stopped ? ' [STOPPED]' : ''} [from a previous session]`);
+      if (p.goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey: p.sessionKey }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
+      for (const d of p.goal.dispatches.filter((x) => x.status === 'running').slice(0, 5)) L.push(`- ${d.toolUseId} [running${d.background ? ', background' : ''}]${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${d.stopRequested ? 'stop requested: confirm it ended' : 'await its result (do not relaunch)'}`);
     }
 
     const task = activeTaskOf(g);

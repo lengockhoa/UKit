@@ -127,6 +127,17 @@ export function goalStatus(projectRoot, missionId, sessionKey) {
   } catch { return null; }
 }
 
+// V5-08: every session's own goal (per-session fold), open work first, then newest. A merged fold (sessionKey null) lets a
+// later goal.activate in one session hide another session's still-running children; a resuming session must see them all.
+export function predecessorGoals(projectRoot, missionId, { exclude = null } = {}) {
+  try {
+    // newest-active session first (reverse event order), then sessions with open work ahead of idle ones (stable sort)
+    const keys = [...new Set(readEventsOfKinds(projectRoot, missionId, GOAL_KIND_LIST).map((e) => e.sessionKey).filter((k) => k != null && k !== exclude).reverse())];
+    return keys.map((sessionKey) => ({ sessionKey, goal: goalStatus(projectRoot, missionId, sessionKey) })).filter((x) => x.goal)
+      .sort((a, b) => Number(b.goal.openJobs.length > 0) - Number(a.goal.openJobs.length > 0));
+  } catch { return []; }
+}
+
 // V5-08: a background shell command is goal work. Attaches only to an existing, un-stopped goal (never activates one).
 // taskId = the host's background task id (PostToolUse launch ack); its <task-notification> ends it.
 // pid = the real OS pid of the launched process (Codex has no host task id): recorded with its start time so a reused pid is never
