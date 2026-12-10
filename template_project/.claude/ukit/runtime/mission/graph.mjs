@@ -393,6 +393,8 @@ export function createGraph(snap) {
           reqIds.push(req.id);
           if (c.suggestions?.length && kind !== 'suggestion') emit('req.update', { id: req.id, patch: { suggestions: c.suggestions } });
           if (isRestriction(kind, c.text)) { reduce('req.update', { id: req.id, patch: { status: 'active' } }); continue; }
+          // V5-01 (085): explicitly deferred work is recorded as deferred with its own wording as the owner-visible reason.
+          if (kind === 'deferred') { g.deferRequirement(req.id, `deferred by the source: ${c.text}`); continue; }
           const task = g.addTask({ reqIds: [req.id], title: c.text, workstream: ws, paths: c.files, steerKey });
           const ac = task && g.addAc({ taskId: task.id, reqId: req.id });
           if (task) taskIds.push(task.id);
