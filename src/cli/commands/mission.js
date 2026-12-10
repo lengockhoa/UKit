@@ -132,7 +132,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'next') {
     const verified = flag(args, '--verified');
     const result = flag(args, '--result');
-    done(await plan.setNext({ ...ctx, action: args.join(' '), verified: typeof verified === 'string' ? verified : undefined, result: typeof result === 'string' ? result : undefined }), 'next action set');
+    done(await plan.setNext({ ...ctx, action: args.join(' '), verified: typeof verified === 'string' ? verified : undefined, result: result === undefined ? undefined : String(result) }), 'next action set'); // a bare --result (no value) fails as invalid-result
     return;
   }
   if (sub === 'trace') {

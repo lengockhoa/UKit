@@ -32,7 +32,8 @@
 //   suspend({..., reason})   honest suspended state when the host stops with work left; cleared by the next plan event
 //   setNext({..., action, verified?, result?})                       last verified action + next eligible action. When
 //        `verified` is given and a Next was recorded before, a trace entry links that recorded Next to the action actually
-//        executed and its result (ok|fail; default ok): st.trace (newest last, capped 20). G22-H019 — no hook involved.
+//        executed and its result (ok|fail; default ok; result without verified = invalid-result; pre-5.2.33 events
+//        without a result show 'unknown'): st.trace (newest last, capped 20). G22-H019 — no hook involved.
 //   setPlanBlocker({..., id, cause, prerequisite, milestone?}) / clearPlanBlocker({..., id})
 //        a milestone-scoped blocker parks only that milestone; independent milestones keep running
 //   readPlan(projectRoot, missionId, {now?}) -> state | null
@@ -208,7 +209,8 @@ export async function suspend({ projectRoot, missionId, reason, sessionKey = nul
 export async function setNext({ projectRoot, missionId, action, verified, result, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!action && !verified) return { ok: false, reason: 'invalid' };
-  if (result !== undefined && !TRACE_RESULTS.has(result)) return { ok: false, reason: 'invalid-result' };
+  // A result must be ok|fail and belongs to an executed step: --result without --verified is rejected, never dropped.
+  if (result !== undefined && (!TRACE_RESULTS.has(result) || !verified)) return { ok: false, reason: 'invalid-result' };
   return emit(projectRoot, missionId, 'next.set', { action: clean(action || '', 300), verified: verified === undefined ? null : clean(verified, 300), result: verified ? (result || 'ok') : null });
 }
 export async function setPlanBlocker({ projectRoot, missionId, id, cause, prerequisite, milestone = '', sessionKey = null, controllerGeneration = null } = {}) {
@@ -333,8 +335,9 @@ function applyPlanEvents(st, events) {
       case 'decision.record': st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope, rejected: d.rejected, ts: e.ts } }; break;
       case 'next.set':
         // Trace (G22-H019): the Next recorded before this event -> the action reported as executed -> its result.
+        // Events written before 5.2.33 carry no result: shown as 'unknown', never assumed 'ok'.
         if (d.verified) {
-          st.trace = [...st.trace, { next: st.next?.action || '', nextAt: st.next?.ts || null, executed: d.verified, result: d.result || 'ok', at: e.ts, seq: e.seq ?? null }].slice(-TRACE_CAP);
+          st.trace = [...st.trace, { next: st.next?.action || '', nextAt: st.next?.ts || null, executed: d.verified, result: d.result || 'unknown', at: e.ts, seq: e.seq ?? null }].slice(-TRACE_CAP);
           st.lastVerified = { action: d.verified, ts: e.ts };
         }
         if (d.action) st.next = { action: d.action, ts: e.ts };

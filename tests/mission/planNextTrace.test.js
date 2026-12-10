@@ -47,6 +47,9 @@ describe('mission plan Next -> executed action -> result trace (G22-H019)', () =
     await setNext({ ...ctx, action: 'build' });
     expect(await setNext({ ...ctx, verified: 'built', result: 'maybe' })).toMatchObject({ ok: false, reason: 'invalid-result' });
     expect(readPlan(ctx.projectRoot, ctx.missionId).trace).toEqual([]);
+    // a result without an executed step is rejected, never silently dropped
+    expect(await setNext({ ...ctx, action: 'x', result: 'fail' })).toMatchObject({ ok: false, reason: 'invalid-result' });
+    expect(readPlan(ctx.projectRoot, ctx.missionId).next.action).toBe('build');
   });
 
   it('a verified step without a prior Next is traced honestly as having no recorded next', async () => {
@@ -83,6 +86,18 @@ describe('mission plan Next -> executed action -> result trace (G22-H019)', () =
     delete snap.state.trace; snap.v = 1; // what a 5.2.32 runtime wrote
     fs.writeFileSync(snaps[0], JSON.stringify(snap));
     expect(readPlan(ctx.projectRoot, ctx.missionId).trace).toEqual([expect.objectContaining({ next: 'deploy', executed: 'deployed' })]);
+    // a 5.2.32 runtime wrote next.set events with verified but no result: traced as 'unknown', never assumed 'ok'
+    const evFiles = [];
+    const walk2 = (d) => { for (const n of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, n.name); if (n.isDirectory()) walk2(p); else if (/\.jsonl$/.test(n.name)) evFiles.push(p); } };
+    walk2(dir);
+    let patched = 0;
+    for (const f of evFiles) {
+      const out = fs.readFileSync(f, 'utf8').split('\n').map((l) => { if (!l.includes('"next.set"')) return l; try { const e = JSON.parse(l); const data = e.data || e.payload; if (data && data.verified) { delete data.result; patched += 1; return JSON.stringify(e); } } catch { /* keep */ } return l; }).join('\n');
+      fs.writeFileSync(f, out);
+    }
+    expect(patched).toBe(1);
+    for (const p of snaps) fs.rmSync(p, { force: true });
+    expect(readPlan(ctx.projectRoot, ctx.missionId).trace[0]).toMatchObject({ next: 'deploy', executed: 'deployed', result: 'unknown' });
   });
 });
 
@@ -105,6 +120,15 @@ describe('ukit mission plan next/trace (Codex path)', () => {
       await run('plan', 'show');
       expect(lines.join('\n')).toMatch(/last step: next "write the exporter" -> executed "exporter written" -> ok/);
       expect(process.exitCode).toBe(0);
+      await run('plan', 'next', 'y', '--result', 'fail'); // result without --verified
+      expect(process.exitCode).not.toBe(0);
+      process.exitCode = 0;
+      await run('plan', 'next', 'z', '--verified', 'did z', '--result'); // bare --result
+      expect(process.exitCode).not.toBe(0);
+      process.exitCode = 0;
+      lines.length = 0;
+      await run('plan', 'trace');
+      expect(lines.join('\n').match(/^\d+\./gm)).toHaveLength(1); // neither rejected call was recorded
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
       process.exitCode = 0;
