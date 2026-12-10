@@ -1,6 +1,5 @@
 // @test-size medium
 import { describe, it, expect, afterAll } from 'vitest';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fixture, passing, tool, verify, guardRun, cleanup } from './w108VerifierHarness.js';
 import { candidateFingerprint } from '../../scripts/release/candidate-state.mjs';

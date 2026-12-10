@@ -26,7 +26,6 @@ describe('verifier result.json records the baseline environment and comparable t
     expect(rec.invocation.platform).toBe(process.platform);
     expect(rec.invocation.osRelease).toBe(os.release());
     expect(rec.invocation.config).toMatchObject({ UKIT_VERIFY_CONCURRENCY: '4', UKIT_VERIFY_STEP_TIMEOUT_MS: '45000' });
-    expect(typeof root).toBe('string');
   });
 
   // V5-12 #44
