@@ -162,12 +162,24 @@ export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, statu
   try {
     const tid = clean(taskId, 80);
     if (!projectRoot || !missionId || !sessionKey || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
-    const g = goalStatus(projectRoot, missionId, sessionKey);
-    const job = g?.jobs.find((x) => x.taskId === tid);
+    let owner = sessionKey;
+    let g = goalStatus(projectRoot, missionId, owner);
+    let job = g?.jobs.find((x) => x.taskId === tid);
+    if (!job) {
+      // V5-08 #275: after a resume under a new session id the host still delivers the end of a job the previous session
+      // launched (restore lists it as an open job). Host task ids are mission-unique (goal.job dedupe), so the end is
+      // attributed to the launching session's goal instead of being dropped and leaving the job running forever.
+      const launch = readEventsOfKinds(projectRoot, missionId, ['goal.job']).filter((e) => e.data?.taskId === tid).at(-1);
+      if (launch?.sessionKey && launch.sessionKey !== sessionKey) {
+        owner = launch.sessionKey;
+        g = goalStatus(projectRoot, missionId, owner);
+        job = g?.jobs.find((x) => x.taskId === tid);
+      }
+    }
     if (!job) return { ok: true, skipped: 'unknown-job' };
     if (job.status !== 'running') return { ok: true, duplicate: true };
     const outcome = job.stopRequested ? 'cancelled' : OUTCOME[status];
-    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: `goal.job.end:${tid}`, sessionKey, data: { goalId: g.goalId, taskId: tid, status } });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: `goal.job.end:${tid}`, sessionKey: owner, data: { goalId: g.goalId, taskId: tid, status, ...(owner !== sessionKey ? { endedBy: clean(sessionKey, 80) } : {}) } });
     await endJob({ projectRoot, missionId, jobId: `bash-${tid}`, outcome, ref: tid, ...(job.stopRequested ? { reported: OUTCOME[status] } : {}) });
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
