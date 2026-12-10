@@ -180,7 +180,8 @@ export function parseCargoTestOutput(stdout) {
     if (run) { file = toPosix(run[1]); continue; }
     const doc = /^Doc-tests\s+(\S+)/.exec(line);
     if (doc) { file = `doctest:${doc[1]}`; continue; }
-    const t = /^test\s+(\S+)\s+\.\.\.\s+(ok|FAILED|ignored)\b/.exec(line);
+    // Doc-test names carry spaces (`src/lib.rs - add (line 3)`): match up to the ` ... <status>` separator.
+    const t = /^test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b/.exec(line);
     if (t && file) { results.push({ id: `${file}::${t[1]}`, file, outcome: map[t[2]] }); continue; }
     const r = /^test result:\s+(ok|FAILED)\.\s+(\d+)\s+passed;\s+(\d+)\s+failed;\s+(\d+)\s+ignored/.exec(line);
     if (r) { summaries.push({ file, ok: r[1] === 'ok', passed: Number(r[2]), failed: Number(r[3]), ignored: Number(r[4]) }); continue; }
