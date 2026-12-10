@@ -29,3 +29,9 @@ export function verify(root, bin, env = {}) {
   if (evidence) roots.push(evidence);
   return { r, evidence, run: evidence ? JSON.parse(fs.readFileSync(path.join(evidence, 'result.json'), 'utf8')) : null };
 }
+
+export const GUARD = path.join(REPO, 'scripts/release/publish-guard-core.mjs');
+export const guardRun = (root, resultPath, env = {}) => {
+  const r = spawnSync(process.execPath, [GUARD, '--verify-result', resultPath, '--review-receipt', path.join(root, 'no-receipt.json')], { cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, ...env } });
+  return { status: r.status, out: `${r.stdout}${r.stderr}` };
+};

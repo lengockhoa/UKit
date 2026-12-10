@@ -1,11 +1,11 @@
 // @test-size medium
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
 import os from 'node:os';
 import { fixture, passing, verify, cleanup } from './w108VerifierHarness.js';
 import { releaseSteps } from '../../scripts/release/release-steps.mjs';
 import { runDag } from '../../scripts/release/release-dag.mjs';
 
-afterEach(cleanup);
+afterAll(cleanup);
 let cached;
 function run() {
   if (cached) return cached;
