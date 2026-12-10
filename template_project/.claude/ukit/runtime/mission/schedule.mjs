@@ -98,7 +98,7 @@ export function scheduleEvidence({ projectRoot, missionId } = {}) {
     const denied = end && DENY_REASONS.has(end.data.reason) ? end.data.reason : null;
     rows.push({
       toolUseId: d.toolUseId,
-      lane: d.lane ?? UNK, tier: d.tier ?? UNK,
+      lane: d.lane ?? UNK, tier: d.tier ?? UNK, host: d.host ?? UNK,
       heavy: d.heavy ? d.heavy : false,
       declaredFiles: Array.isArray(d.files) ? d.files : [],
       background: Boolean(d.background),
@@ -124,6 +124,7 @@ export function scheduleEvidence({ projectRoot, missionId } = {}) {
   const unknown = [];
   if (rows.some((r) => r.lane === UNK)) unknown.push('lane (not recorded on some dispatches)');
   if (rows.some((r) => r.tier === UNK)) unknown.push('tier (not recorded on some dispatches)');
+  if (rows.some((r) => r.host === UNK)) unknown.push('host (not recorded on some dispatches)');
   if (rows.some((r) => r.endedAt === UNK)) unknown.push('end time (dispatch still running or end never recorded)');
   const lastOf = (f) => { for (const s of [...starts.values()].reverse()) if (Number.isFinite(s.data[f])) return s.data[f]; return UNK; };
   const caps = { dispatchCap: lastOf('cap'), heavyJobCap: lastOf('heavyCap') };
