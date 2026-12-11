@@ -9,6 +9,7 @@
  *
  * Usage:
  *   node scripts/bench/parallel-agents.mjs [--levels 1,3,5,10] [--cmd "<test command>"] [--out <path>]
+ *     [--test-scope <scope>] [--input-fixture <fixture>] [--provider <name>] [--quota <limit>]   (undeclared -> UNKNOWN)
  */
 
 import fs from 'node:fs';
@@ -29,10 +30,10 @@ const SLOWDOWN_LIMIT = 2.0;
 const LEVEL_TIMEOUT_MS = Number(process.env.UKIT_BENCH_LEVEL_TIMEOUT_MS) || 30 * 60 * 1000; // 30 min
 
 function parseArgs(argv) {
-  const opts = { levels: '1,3,5,10', cmd: 'yarn test:release-core', out: '.cache/bench/parallel-agents.json', 'test-scope': 'whole --cmd command', 'input-fixture': 'repository working tree' };
+  const opts = { levels: '1,3,5,10', cmd: 'yarn test:release-core', out: '.cache/bench/parallel-agents.json', 'test-scope': null, 'input-fixture': null, provider: null, quota: null };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
-    if (!['--levels', '--cmd', '--out', '--test-scope', '--input-fixture'].includes(key)) {
+    if (!['--levels', '--cmd', '--out', '--test-scope', '--input-fixture', '--provider', '--quota'].includes(key)) {
       throw new Error(`unknown argument: ${key}`);
     }
     const val = argv[i + 1];
@@ -219,15 +220,20 @@ export function benchEnvironment(opts, levels, { root = process.cwd() } = {}) {
   let installedPackage;
   try { const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); installedPackage = `${pkg.name}@${pkg.version}`; } catch { /* stays UNKNOWN */ }
   return {
-    ...captureEnvironment({ commit, installedPackage, config: { levels, cmd: opts.cmd }, root }),
+    ...captureEnvironment({ commit, installedPackage, config: { levels, cmd: opts.cmd }, provider: opts.provider ?? undefined, quota: opts.quota ?? undefined, root }),
     allowedCompute: { maxConcurrentAgents: Math.max(...levels), levelTimeoutMs: LEVEL_TIMEOUT_MS, slowdownLimit: SLOWDOWN_LIMIT },
   };
 }
 
 /** V5-12: the exact workload - command, test scope, input fixture and the output every agent must produce. */
 export function benchWorkload(opts) {
-  const w = { command: opts.cmd, testScope: opts['test-scope'], inputFixture: opts['input-fixture'], outputObligations: ['every agent exits 0 without a signal or deadline kill'] };
+  // Scope and fixture must be declared by the caller; an undeclared one is recorded as UNKNOWN (listed in `undeclared`), never a
+  // placeholder description. A declared-but-blank value is refused by validateWorkload before any agent starts.
+  const undeclared = ['test-scope', 'input-fixture'].filter((k) => opts[k] === null || opts[k] === undefined);
+  const val = (k) => (undeclared.includes(k) ? 'UNKNOWN' : opts[k]);
+  const w = { command: opts.cmd, testScope: val('test-scope'), inputFixture: val('input-fixture'), outputObligations: ['every agent exits 0 without a signal or deadline kill'] };
   validateWorkload(w);
+  if (undeclared.length) w.undeclared = undeclared;
   return w;
 }
 

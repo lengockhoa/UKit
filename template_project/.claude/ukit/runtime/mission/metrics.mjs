@@ -7,7 +7,8 @@
 //   thrash({projectRoot, missionId, now?}) -> boolean            >=3 compactions in 10 min OR <5 tool calls between the last two
 //   repeatedInjection({projectRoot, missionId}) -> {repeated, count, bytes}   same non-deduped hash injected consecutively
 //   readMetrics(projectRoot, missionId) -> {compactions[], toolCalls, injections[]}
-//   continuationEfficiency({projectRoot, missionId}) -> {missionId, turns, completion, latency, duplicates}   (continuation efficiency)
+//   continuationEfficiency({projectRoot, missionId}) -> {missionId, workload, turns, completion, latency, duplicates}   (continuation efficiency)
+//        workload     = {requirements, hash} of the mission's non-cancelled requirement texts (null when none recorded).
 //        Pure derivation from the recorded journal + events; nothing is stored and nothing is estimated.
 //        turns        = user prompts journaled (origin 'user'); completion = {closed, closedAt, turnsToCompletion} where completion is the
 //                       mission's own goal.close with reason 'closure-verified' (null/false when the journal has none).
@@ -18,6 +19,7 @@
 //                       an earlier AC+kind at the same task revision with a different ref. A dispatch the scheduler refused
 //                       (over-cap, heavy-cap, file-conflict, owner-stop, route-blocked) never ran: it is neither a duplicate
 //                       nor makes its retry one, and it neither ends nor splits an idle span.
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { listPrompts } from './journal.mjs';
 import { missionDir, readEvents, readJsonFile, writeJsonAtomicFile } from './store.mjs';
@@ -79,12 +81,21 @@ const REFUSED = new Set(['over-cap', 'heavy-cap', 'file-conflict', 'owner-stop',
 const median = (xs) => { if (!xs.length) return null; const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2); };
 
 export function continuationEfficiency({ projectRoot, missionId } = {}) {
-  const out = { missionId: missionId || null, turns: 0, completion: { closed: false, closedAt: null, turnsToCompletion: null }, latency: { samples: 0, medianMs: null, maxMs: null, totalMs: 0, gaps: [] }, duplicates: { dispatches: 0, verifications: 0, items: [] } };
+  const out = { missionId: missionId || null, workload: null, turns: 0, completion: { closed: false, closedAt: null, turnsToCompletion: null }, latency: { samples: 0, medianMs: null, maxMs: null, totalMs: 0, gaps: [] }, duplicates: { dispatches: 0, verifications: 0, items: [] } };
   try {
     if (!projectRoot || !missionId) return out;
     const events = readEvents(projectRoot, missionId);
     const prompts = listPrompts(projectRoot, missionId, { origin: 'user' });
     out.turns = prompts.length;
+    // Workload identity: the mission's own requirement set (ids are positional, so only the texts count), hashed. Two runs are the
+    // same workload only when they were asked for the same requirements - turns are an outcome, never a workload.
+    const reqText = new Map();
+    for (const e of events) {
+      if (e.kind === 'req.add' && e.data?.req?.id) reqText.set(e.data.req.id, { text: String(e.data.req.text || ''), status: e.data.req.status });
+      else if (e.kind === 'req.update' && reqText.has(e.data?.id)) Object.assign(reqText.get(e.data.id), e.data.patch?.text !== undefined ? { text: String(e.data.patch.text) } : {}, e.data.patch?.status ? { status: e.data.patch.status } : {});
+    }
+    const texts = [...reqText.values()].filter((r) => r.status !== 'cancelled').map((r) => r.text.trim()).filter(Boolean).sort();
+    if (texts.length) out.workload = { requirements: texts.length, hash: crypto.createHash('sha256').update(texts.join('\n')).digest('hex').slice(0, 16) };
     const close = events.find((e) => e.kind === 'goal.close' && e.data?.reason === 'closure-verified');
     if (close) out.completion = { closed: true, closedAt: close.ts, turnsToCompletion: prompts.filter((p) => p.ts <= close.ts).length };
 
@@ -141,10 +152,12 @@ export function compareEfficiency(a, b) {
   for (const k of Object.keys(A)) if (k !== 'closed') delta[k] = dl(A[k], B[k]);
   // Equivalence caveats: a time/resource delta is only a like-for-like effect when both runs did the same workload and reached
   // the same observable acceptance (closed vs not). Anything else is reported, never silently compared as equal.
+  // Workload = the recorded requirement-set identity (continuationEfficiency.workload), never the turn count: turns are an outcome.
   const caveats = [];
-  if (A.turns === null || B.turns === null) caveats.push('workload-unrecorded');
-  else if (A.turns !== B.turns) caveats.push('workload-differs');
+  const wa = a?.workload?.hash ?? null; const wb = b?.workload?.hash ?? null;
+  if (!wa || !wb) caveats.push('workload-unrecorded');
+  else if (wa !== wb) caveats.push('workload-differs');
   if (A.closed !== B.closed) caveats.push('acceptance-differs');
   const comparable = caveats.length === 0;
-  return { baseline: { missionId: a?.missionId ?? null, ...A }, candidate: { missionId: b?.missionId ?? null, ...B }, delta, comparable, caveats };
+  return { baseline: { missionId: a?.missionId ?? null, workload: a?.workload ?? null, ...A }, candidate: { missionId: b?.missionId ?? null, workload: b?.workload ?? null, ...B }, delta, comparable, caveats };
 }

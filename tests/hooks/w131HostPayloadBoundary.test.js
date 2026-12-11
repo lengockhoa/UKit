@@ -1,6 +1,7 @@
 // @test-size small
 import { describe, it, expect } from 'vitest';
 import { Readable } from 'node:stream';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -9,14 +10,19 @@ const { readHookInput } = await import(MOD);
 const stream = (...parts) => Readable.from(parts.map((p) => Buffer.from(p)));
 
 describe('hook stdin observed boundary', () => {
-  // V5-01 #43
-  it('identifies stdin as the host path that exposes the complete multiline payload', async () => {
-    const body = JSON.stringify({ prompt: 'line1\nline2\nline3', attachments: [{ name: 'a.txt', text: 'x\ny' }] });
-    const r = await readHookInput({ stdin: stream(body.slice(0, 20), body.slice(20)), maxBytes: 4096, tempRoot: os.tmpdir() });
-    expect(r.observed.completePayloadPath).toBe('stdin');
-    expect(r.observed.complete).toBe(true);
-    expect(JSON.parse(r.text).prompt.split('\n')).toHaveLength(3);
-    expect(r.observed.receivedBytes).toBe(Buffer.byteLength(body));
+  it('names a real file holding every received byte only under the temp-file policy, never a fixed label', async () => {
+    const body = JSON.stringify({ prompt: 'line1\nline2\nline3' });
+    const plain = await readHookInput({ stdin: stream(body.slice(0, 10), body.slice(10)), maxBytes: 4096, tempRoot: os.tmpdir() });
+    expect(plain.observed.completePayloadPath).toBeNull();
+    expect(plain.observed.complete).toBe(true);
+    expect(plain.observed.receivedBytes).toBe(Buffer.byteLength(body));
+    const kept = await readHookInput({ stdin: stream(body.slice(0, 10), body.slice(10)), maxBytes: 4096, overflowPolicy: 'temp-file', tempRoot: os.tmpdir() });
+    expect(fs.readFileSync(kept.observed.completePayloadPath, 'utf8')).toBe(body);
+    fs.rmSync(path.dirname(kept.observed.completePayloadPath), { recursive: true, force: true });
+    const cut = await readHookInput({ stdin: stream('c'.repeat(100)), maxBytes: 40, overflowPolicy: 'temp-file', tempRoot: os.tmpdir() });
+    expect(cut.observed.complete).toBe(false);
+    expect(cut.observed.completePayloadPath).toBeNull();
+    fs.rmSync(path.dirname(cut.tempPath), { recursive: true, force: true });
   });
 
   it('reports no complete path when the payload was cut', async () => {
@@ -32,9 +38,10 @@ describe('hook stdin observed boundary', () => {
     expect(r.observed.deliveredBytes).toBe(40);
   });
 
-  it('claims no transformation for an untouched payload (host-side changes are not asserted)', async () => {
+  it('marks host-side changes before stdin as not observable instead of claiming none', async () => {
     const r = await readHookInput({ stdin: stream('[Pasted text #1 +20 lines]'), maxBytes: 4096 });
     expect(r.observed.transformations).toEqual([]);
+    expect(r.observed.hostTransformations).toBe('not-observable');
     expect(r.text).toBe('[Pasted text #1 +20 lines]');
   });
 

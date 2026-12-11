@@ -82,13 +82,16 @@ export async function readHookInput({
   const transformations = truncated
     ? [{ boundary: 'hook-stdin', kind: 'byte-truncation', droppedBytes: received - textBody.length }]
     : [];
+  // hostTransformations is 'not-observable', never []: an empty list would read as "the host changed nothing" when this
+  // process simply cannot see edits made before stdin. completePayloadPath is only a real file that holds every received byte.
   const observed = {
     boundary: 'hook-stdin',
     receivedBytes: received,
     deliveredBytes: textBody.length,
     complete: !truncated,
     transformations,
-    completePayloadPath: truncated ? null : (tempPath ? tempPath : 'stdin'),
+    hostTransformations: 'not-observable',
+    completePayloadPath: truncated ? null : tempPath,
   };
   return { text: textBody.toString('utf8'), truncated, tempPath, observed };
 }
@@ -128,6 +131,7 @@ async function cli(argv) {
       bytes: Buffer.byteLength(result.text),
       truncated: result.truncated,
       tempPath: result.tempPath,
+      observed: result.observed,
     })}\n`,
   );
   return 0;

@@ -45,6 +45,8 @@ describe('V5-12 bench run record', () => {
     expect(typeof e.storageFreeGb).toBe('number');
     expect(e.provider).toBe('UNKNOWN');
     expect(e.quota).toBe('UNKNOWN');
+    const declared = run(['--levels', '1', '--cmd', 'node -e 0', '--provider', 'anthropic', '--quota', '5h-window']).json.environment;
+    expect(declared).toMatchObject({ provider: 'anthropic', quota: '5h-window' });
     expect(e.allowedCompute).toMatchObject({ maxConcurrentAgents: 2, levelTimeoutMs: 1800000, slowdownLimit: 2 });
   });
 
@@ -54,7 +56,8 @@ describe('V5-12 bench run record', () => {
       command: 'node -e 0', testScope: 'noop probe', inputFixture: 'none',
       outputObligations: ['every agent exits 0 without a signal or deadline kill'],
     });
-    expect(run(['--levels', '1', '--cmd', 'node -e 0']).json.workload).toMatchObject({ testScope: 'whole --cmd command', inputFixture: 'repository working tree' });
+    expect(run(['--levels', '1', '--cmd', 'node -e 0']).json.workload).toMatchObject({ testScope: 'UNKNOWN', inputFixture: 'UNKNOWN', undeclared: ['test-scope', 'input-fixture'] });
+    expect(get().json.workload.undeclared).toBeUndefined();
   });
 
   // V5-12 #45
