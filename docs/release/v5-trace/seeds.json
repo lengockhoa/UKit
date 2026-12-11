@@ -238632,6 +238632,399 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
    "wave": "w13b"
+  },
+  {
+   "row": "V5-16",
+   "from": 40,
+   "to": 40,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w141NativeBench.test.js#discovery bench compares the js and native backends",
+    "test:tests/native/w141NativeBench.test.js#every migrated batch op except impact has a bench"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-16",
+   "from": 260,
+   "to": 260,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w141NativeBench.test.js#discovery bench compares the js and native backends"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-16",
+   "from": 102,
+   "to": 102,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w141NativeBench.test.js#end-to-end bench profiles build-index"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-16",
+   "from": 118,
+   "to": 118,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w141NativeBench.test.js#a missing native binary fails the bench"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-16",
+   "from": 222,
+   "to": 222,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w141NativeCaller.test.js#cargo verification commands are identical with native disabled"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 8,
+   "to": 8,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w142GoalIdentityParallel.test.js#the same goal id is on the coding dispatch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 81,
+   "to": 81,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#an option excluded by the actual constraints",
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#the request asks exactly one question",
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#the state packet is scoped"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 97,
+   "to": 97,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#a stored finding answers the same prompt again"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 55,
+   "to": 55,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#a mission controller change",
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#policy, stage and owner grant each gate readiness",
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#the execution state condition: a high-risk",
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#the source condition"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 53,
+   "to": 53,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#a refused recommendation produces no applied row",
+    "test:tests/decision/w142DecisionSeamInputReady.test.js#every applied recommendation lands one decisions.tsv row"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-16",
+   "from": 408,
+   "to": 408,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/w142TestPlanDuplication.test.js#a partially implemented plan is caught"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 19,
+   "to": 19,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w142ScopeUserWork.test.js#a change outside the assigned scope is refused",
+    "test:tests/orchestration/w142ScopeUserWork.test.js#a user file that already occupies a target path",
+    "test:tests/orchestration/w142ScopeUserWork.test.js#an uncommitted user edit",
+    "test:tests/orchestration/w142ScopeUserWork.test.js#landing writes only the assigned target"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 74,
+   "to": 74,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w142PrecedenceInvocationValidation.test.js#a saved preference never overrides a clear leader",
+    "test:tests/decision/w142PrecedenceInvocationValidation.test.js#callers that never enabled accept get null",
+    "test:tests/decision/w142PrecedenceInvocationValidation.test.js#precedence order the callers rely on"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 322,
+   "to": 322,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w143IntakePlaybook.test.js#real bug-fix task with irrelevant adjacent"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 328,
+   "to": 328,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w143IntakePlaybook.test.js#a prompt with no signal is inapplicable",
+    "test:tests/orchestration/w143IntakePlaybook.test.js#trivial lane is recorded as inapplicable"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 340,
+   "to": 340,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w143RouteAdapters.test.js#the shipped skill-router hook boundary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 140,
+   "to": 140,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w143RouteAdapters.test.js#entry point hook and direct routeTask caller"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 141,
+   "to": 141,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w143LaneDependency.test.js#configured worker routing hands code and lite lanes",
+    "test:tests/orchestration/w143LaneDependency.test.js#ready queue releases the independent subtasks first"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 149,
+   "to": 149,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w143LaneDependency.test.js#checkDispatch keeps the failure semantics",
+    "test:tests/orchestration/w143LaneDependency.test.js#missing or non-decomposed input yields an empty ready queue"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 159,
+   "to": 159,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w143LaneDependency.test.js#replan keeps finished work only for unchanged scope"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 351,
+   "to": 351,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w143LaneDependency.test.js#inapplicable decomposition cases record their actual scope condition"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 191,
+   "to": 191,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w143AcceptPromptPermission.test.js#evidence provenance stays distinct"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 397,
+   "to": 397,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w143AcceptPromptPermission.test.js#inapplicable cases record their actual scope condition"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 399,
+   "to": 399,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w143AcceptPromptPermission.test.js#receipt actual result is reconciled"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 201,
+   "to": 201,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w143StaleDecisionRecovery.test.js#a cached answer is revalidated at apply time",
+    "test:tests/decision/w143StaleDecisionRecovery.test.js#a cached answer that lost its validity",
+    "test:tests/decision/w143StaleDecisionRecovery.test.js#only definitive gateway answers are cached"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 161,
+   "to": 161,
+   "status": "done",
+   "refs": [
+    "test:tests/consistency/w143VerificationProof.test.js#applicable guards: a receipt satisfies the proof",
+    "test:tests/consistency/w143VerificationProof.test.js#proof selection: the changed paths pick the artifact class"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 171,
+   "to": 171,
+   "status": "done",
+   "refs": [
+    "test:tests/consistency/w143VerificationProof.test.js#the real shipped schema validates"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 174,
+   "to": 174,
+   "status": "done",
+   "refs": [
+    "test:tests/consistency/w143VerificationProof.test.js#scope: verification is scoped to the actual change"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 180,
+   "to": 180,
+   "status": "done",
+   "refs": [
+    "test:tests/consistency/w143VerificationProof.test.js#supported input and failure semantics"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w143DeliveryProvenance.test.js#a registry version or dist-tag that differs",
+    "test:tests/release/w143DeliveryProvenance.test.js#the exact artifact contents are checked",
+    "test:tests/release/w143DeliveryProvenance.test.js#the source relationship is verified"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
+  },
+  {
+   "row": "V5-03",
+   "from": 469,
+   "to": 469,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w143DeliveryProvenance.test.js#authority is not reused when the recorded scope no longer matches",
+    "test:tests/release/w143DeliveryProvenance.test.js#valid authority is reused while the exact action and scope match"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w14b"
   }
  ]
 }
