@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.47 - 2026-12-11
+
+### Batch 4: V5-07 / V5-15 (36 more requirements proven against their sentence)
+- Sol review: a final/plan review result rejected as stale (candidate changed mid-run) now returns the exact recovery ("rerun the same phase on the current candidate"); `sol-review.mjs status` reports per-adapter capabilities (advisor on every engine; plan/final review, task binding and timing scope only on Claude Code, with the reason on Codex/omp). An unidentified host (no `UKIT_HARNESS`, no host session id, no Claude Code marker) is reported as undetermined instead of being assumed to be Claude Code.
+- Sol timing: `computeSolTiming.missing[]` lists each unobserved round or remediation with the exact prerequisite to observe it; totals sum only observed values, never a gap as 0.
+- Sol advisor: findings keep the model-cited `evidence` and `fix` (clipped to 300 bytes, secret-scrubbed).
+- Ledger: 36 claims accepted by independent review (V5-07 x13, V5-15 x23); 23 rejected claims stay partial with the reviewer's reason (local pack integrity presented as registry integrity, hand-written evidence, generic job/decision attribution reused across sentences, values read back, missing clauses).
+- Tests: w134SolRecoveryStatus, w135PlanAuthority, w135PlanCarry, w135StagedCli, w136ScorecardCost, w136SpeedBottleneck, w136EvidenceBinding, w136OwnerReport, w136PlanHandoff, w136ScopeProvenance, w136SafePatchSemantics.
+
 ## 5.2.46 - 2026-12-11
 
 ### Batch 3: V5-01 / V5-12 / V5-13 (47 more requirements proven against their sentence)
