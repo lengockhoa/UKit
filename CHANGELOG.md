@@ -8,6 +8,7 @@ All notable changes to UKit are documented here.
 - Memory access limits: `expand` never hands a record across a project binding (aliases honoured) or to another task's scope, and never serves a forgotten record; superseded history stays readable. `ukit memory expand <id> --task <id>` applies the task limit from the CLI.
 - `forget` now marks records with reason `forgotten` (new record reason), so forgetting an already-superseded record also closes `expand`; forgetting an already-forgotten record stays a no-op.
 - Ledger: 24 claims accepted by independent review (V5-17 x19, V5-18 x4, V5-19 x1); 15 rejected claims stay partial with the reviewer's reason (circular identity checks, values set by the test and read back, unproven dependency gating).
+- Known limits: a superseded record forgotten before 5.2.45 has no `forgotten` marker - run `ukit memory forget <id>` again to close it (now re-marks it); a downgrade to 5.2.44 reads `forgotten` as `manual`; the task limit applies when a task id is given (`--task`); with memory v2 disabled the legacy `expand` path keeps its old behaviour.
 - Tests: `w121MemoryAccess`, `w121MemoryUpgrade`, `w122ParallelIndependent`, `w122HostIdentity`, `w122RoutineDefaults`, `w122RestoreIdentityAxes`, `w122VerifierProvenance`, `w123PlanOutcomes`, `w123MemoryControl`, `w123InterruptedUpdate`, `w123InstalledConsumer`.
 
 ## 5.2.44 - 2026-12-11
