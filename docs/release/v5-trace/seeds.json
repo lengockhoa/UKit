@@ -238277,6 +238277,442 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
    "wave": "w13a"
+  },
+  {
+   "row": "V5-07",
+   "from": 148,
+   "to": 148,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w134SolRecoveryStatus.test.js#rejected with the exact rerun condition"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 95,
+   "to": 95,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w134SolRecoveryStatus.test.js#Codex and omp hosts report plan/final review"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 156,
+   "to": 156,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w134SolRecoveryStatus.test.js#the status CLI surfaces the adapter status"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 296,
+   "to": 296,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w134SolRecoveryStatus.test.js#an unobserved duration is listed with the exact prerequisite"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 303,
+   "to": 303,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w134SolRecoveryStatus.test.js#the stored finding keeps the cited source evidence"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w135StagedCli.test.js#latest is never promoted when the consumer verification",
+    "test:tests/release/w135StagedCli.test.js#publishes to next, verifies from a consumer install of next"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w135StagedCli.test.js#each consumer install runs in a clean temp HOME"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 494,
+   "to": 494,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w135StagedCli.test.js#outside a git checkout no candidate is invented",
+    "test:tests/release/w135StagedCli.test.js#the report states the exact final candidate"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 454,
+   "to": 454,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w135PlanAuthority.test.js#a pending grant (capability",
+    "test:tests/mission/w135PlanAuthority.test.js#a running reviewer job does not stop independent"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 470,
+   "to": 470,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w135PlanAuthority.test.js#independent preparation completes in full while approval is pending"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 469,
+   "to": 469,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w135PlanAuthority.test.js#the same grant is reused for the same action"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 471,
+   "to": 471,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w135PlanAuthority.test.js#a candidate (source) change marks proof",
+    "test:tests/mission/w135PlanAuthority.test.js#a package version change needs a new grant"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-07",
+   "from": 462,
+   "to": 462,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w135PlanCarry.test.js#while sibling work is still integrating"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 497,
+   "to": 497,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136ScopeProvenance.test.js#two independent blockers stay separately identified"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 250,
+   "to": 250,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136ScopeProvenance.test.js#a blocker keeps its cause and exact prerequisite"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 296,
+   "to": 296,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136ScopeProvenance.test.js#a blocker keeps its cause and exact prerequisite"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 240,
+   "to": 240,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136ScopeProvenance.test.js#recovery is retry until the attempt cap"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 228,
+   "to": 228,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136EvidenceBinding.test.js#a candidate change reopens"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 291,
+   "to": 291,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136EvidenceBinding.test.js#a requirement change (steering"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 312,
+   "to": 312,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136EvidenceBinding.test.js#after a corrective change a replayed ref"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 292,
+   "to": 292,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136EvidenceBinding.test.js#an UNKNOWN or unavailable result"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 258,
+   "to": 258,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136EvidenceBinding.test.js#logs, plans and predictions"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 433,
+   "to": 433,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136EvidenceBinding.test.js#logs, plans and predictions"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 256,
+   "to": 256,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136EvidenceBinding.test.js#verifying one of two requirements"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 431,
+   "to": 431,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136EvidenceBinding.test.js#verifying one of two requirements"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 193,
+   "to": 193,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w136SpeedBottleneck.test.js#reuse is adopted only when its best time"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 404,
+   "to": 404,
+   "status": "done",
+   "refs": [
+    "test:tests/index/w136SpeedBottleneck.test.js#reuse is adopted only when its best time"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 88,
+   "to": 88,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w136SafePatchSemantics.test.js#replacement text with dollar sequences"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 284,
+   "to": 284,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w136SafePatchSemantics.test.js#replacement text with dollar sequences"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 288,
+   "to": 288,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w136SafePatchSemantics.test.js#every failure class reports"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 96,
+   "to": 96,
+   "status": "done",
+   "refs": [
+    "test:tests/runtime/w136SafePatchSemantics.test.js#the pre-commit step is never reached"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 237,
+   "to": 237,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136PlanHandoff.test.js#a fresh read from the files alone"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 368,
+   "to": 368,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136PlanHandoff.test.js#the trace pairs the action recorded as Next"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 391,
+   "to": 391,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136PlanHandoff.test.js#the trace pairs the action recorded as Next"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 414,
+   "to": 414,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136PlanHandoff.test.js#the trace pairs the action recorded as Next"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
+  },
+  {
+   "row": "V5-15",
+   "from": 437,
+   "to": 437,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w136PlanHandoff.test.js#the trace pairs the action recorded as Next"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w13b"
   }
  ]
 }
