@@ -39,8 +39,15 @@ describe('exact-copy / parity asks count as clone asks', () => {
     'không thiếu edge case',
     'Add a replicate function',
     'the result must be identical to the expected output',
+    'write an exact copy constructor',
+    'keep the docs in parity with source',
+    'why does the UAT to PRD job fail?',
   ])('ordinary ask %s raises neither flag', (prompt) => {
     expect(sig(prompt)).toMatchObject({ cloneIntent: false, parityIntent: false });
+  });
+
+  it('a question about an env move counts only with a change verb', () => {
+    expect(sig('can you copy schema from QAS to PRD?')).toMatchObject({ parityIntent: true });
   });
 
   it('a dev->prod move counts only with a migrate/deploy/sync verb', () => {

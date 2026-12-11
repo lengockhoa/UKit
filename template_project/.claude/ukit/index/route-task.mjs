@@ -5988,7 +5988,9 @@ function inferTaskType({ promptText, commandText, selectedIds, targetFile = null
   }
   // Exact-copy / environment-parity asks ("y chang QAS", "giống hệt", identical, QAS→PRD) must
   // miss nothing: route them non-trivial so the project docs/code map load before the inventory.
-  if (/(?<![a-z0-9_])(?:y (?:chang|het|hệt)|giống hệt|giong het)(?![a-z0-9_])|\b(?:identical|exact) (?:copy|replica|clone)\b|\b(?:schema|data|env(?:ironment)?) parity\b|\b(?:qas|uat|staging|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod|production)\b/.test(lower)) {
+  if (/(?<![a-z0-9_])(?:y (?:chang|het|hệt)|giống hệt|giong het)(?![a-z0-9_])|\b(?:identical|exact) (?:copy|replica|clone) of\b|\b(?:schema|data|env(?:ironment)?) parity\b|\b(?:qas|uat|staging|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod|production)\b/.test(lower)
+    && (!/\?\s*$|^\s*(?:why|what|how|when|where|which|is|are|does|do|did|can|tại sao|vì sao|sao)(?![\p{L}\p{N}_])/u.test(lower)
+      || /(?<![\p{L}\p{N}_])(?:create|make|copy|clone|build|migrate|deploy|sync|generate|add|tạo|làm|chuyển|đồng bộ|nhân bản|sao chép)(?![\p{L}\p{N}_])/u.test(lower))) {
     return 'non-trivial';
   }
 

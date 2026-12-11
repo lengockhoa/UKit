@@ -6,8 +6,8 @@
 import fs from 'node:fs/promises';
 
 const HANDBACK = [
-  /\bbạn\s+(?:hãy\s+|vui\s+lòng\s+|cần\s+|có\s+thể\s+|nên\s+)?(?:chạy|dán|gửi|thực\s+hiện|paste|run)(?![\p{L}\p{N}_])/iu,
-  /\bchạy\s+giúp\b/iu,
+  /(?<![\p{L}\p{N}_])bạn\s+(?:hãy\s+|vui\s+lòng\s+|cần\s+|có\s+thể\s+|nên\s+)?(?:chạy|dán|gửi|thực\s+hiện|paste|run)(?![\p{L}\p{N}_])/iu,
+  /(?<![\p{L}\p{N}_])chạy\s+giúp(?![\p{L}\p{N}_])/iu,
   /\b(?:gửi|dán|paste)\s+(?:lại\s+)?(?:cho\s+)?(?:tôi|mình)?\s*(?:kết\s+quả|output|log)(?![\p{L}\p{N}_])/iu,
   /\bgửi\s+(?:tôi|mình)\s+(?:kết\s+quả|output|log)(?![\p{L}\p{N}_])/iu,
   /\bplease\s+(?:run|execute|paste|send|share)\b/i,

@@ -1,5 +1,5 @@
 # Topic: src/index
-<!-- ukit-topic dir=src/index fingerprint=2dd9f14bb096df5c701a54159fe19b004d957c86 files=22 -->
+<!-- ukit-topic dir=src/index fingerprint=f46bd02d8ebd23cb3740e008da598c2c7c419d49 files=22 -->
 
 Generated skeleton for `src/index` (22 files, built 2026-12-11). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
 

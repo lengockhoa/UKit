@@ -160,7 +160,16 @@ const CLONE_INTENT_RE = /(?:\b(?:clone|duplicate|copy)\s+(?:the\s+|this\s+|that\
 // Exact-copy / parity ask (owner 2026-12-11: "y chang QAS", "giống hệt", "identical", QAS->PRD):
 // the target must equal the source with nothing missed, so the route asks for a full source
 // inventory up front. Counts as a clone ask; a plain "làm giống trang X" stays a reference ask.
-const PARITY_INTENT_RE = /(?<![A-Za-z0-9_])(?:y\s+(?:chang|hệt|het|như\s+đúc)|giống\s+(?:hệt|y\s+(?:chang|hệt))|giong\s+(?:het|y\s+chang))(?![A-Za-z0-9_])|\b(?:identical|exact)\s+(?:copy|replica|clone|mirror)\b|\breplicate\s+(?:the\s+|this\s+|our\s+)?(?:[\w-]{1,32}\s)?(?:schema|database|db|tables?|env(?:ironment)?|setup|page|screen|module|feature|component)\b|\b(?:schema|data|env(?:ironment)?)\s+parity\b|\bin\s+parity\s+with\b|\b(?:qas|uat|stag(?:e|ing)|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod(?:uction)?)\b|\b(?:migrate|deploy|sync|promote|copy|clone|đồng\s+bộ|dong\s+bo|chuyển|chuyen)\b[^\n]{0,40}\b(?:dev|test)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod(?:uction)?)\b|\b(?:prd|prod(?:uction)?)\b[^\n]{0,40}(?:giống|giong|same\s+as)\s+(?:bên\s+|ben\s+)?(?:qas|uat|stag(?:e|ing))\b/i;
+const PARITY_INTENT_RE = /(?<![A-Za-z0-9_])(?:y\s+(?:chang|hệt|het|như\s+đúc)|giống\s+(?:hệt|y\s+(?:chang|hệt))|giong\s+(?:het|y\s+chang))(?![A-Za-z0-9_])|\b(?:identical|exact)\s+(?:copy|replica|clone|mirror)\s+of\b|\breplicate\s+(?:the\s+|this\s+|our\s+)?(?:[\w-]{1,32}\s)?(?:schema|database|db|tables?|env(?:ironment)?|setup|page|screen|module|feature|component)\b|\b(?:schema|data|env(?:ironment)?)\s+parity\b|\b(?:schema|database|db|tables?|env(?:ironment)?|data|module|page|screen)\b[^\n]{0,30}\bin\s+parity\s+with\b|\b(?:qas|uat|stag(?:e|ing)|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod(?:uction)?)\b|\b(?:migrate|deploy|sync|promote|copy|clone|đồng\s+bộ|dong\s+bo|chuyển|chuyen)\b[^\n]{0,40}\b(?:dev|test)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod(?:uction)?)\b|\b(?:prd|prod(?:uction)?)\b[^\n]{0,40}(?:giống|giong|same\s+as)\s+(?:bên\s+|ben\s+)?(?:qas|uat|stag(?:e|ing))\b/i;
+
+// A question about an env move ("why does the UAT to PRD job fail?") is not a copy ask unless it
+// also carries a change verb; statements keep the plain regex result.
+const PARITY_QUESTION_RE = /\?\s*$|^\s*(?:why|what|how|when|where|which|who|is|are|does|do|did|can|could|tại\s+sao|vì\s+sao|sao|có\s+phải)(?![\p{L}\p{N}_])/iu;
+const PARITY_CHANGE_VERB_RE = /(?<![\p{L}\p{N}_])(?:create|make|copy|clone|build|migrate|deploy|sync|generate|add|port|replicate|tạo|làm|chuyển|đồng\s+bộ|dong\s+bo|nhân\s+bản|sao\s+chép)(?![\p{L}\p{N}_])/iu;
+function hasParityIntent(text) {
+  if (!PARITY_INTENT_RE.test(text)) return false;
+  return !PARITY_QUESTION_RE.test(text) || PARITY_CHANGE_VERB_RE.test(text);
+}
 // SQL-work ask: the prompt lives in the database layer (a .sql file, a view,
 // column, table, stored function). Vietnamese table words break \b, hence the
 // lookarounds.
@@ -218,8 +227,8 @@ export function deriveRouteOrchestrationSignals({ promptText = '', commandText =
   }
   return {
     referenceTarget: REFERENCE_TARGET_RE.test(signalText),
-    cloneIntent: CLONE_INTENT_RE.test(signalText) || PARITY_INTENT_RE.test(signalText),
-    parityIntent: PARITY_INTENT_RE.test(signalText),
+    cloneIntent: CLONE_INTENT_RE.test(signalText) || hasParityIntent(signalText),
+    parityIntent: hasParityIntent(signalText),
     sqlIntent: hasSqlIntent(signalText),
     sqlSchemaChange: hasSqlIntent(signalText) && SQL_SCHEMA_RE.test(signalText),
     reuseFirst: REUSE_FIRST_RE.test(signalText),
@@ -568,7 +577,7 @@ async function buildRouteSignals({
     || /(?:chưa|chua|đúng không|dung khong|không|khong)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
   const questionAsk = questionShaped && !changeRequested;
   const referenceTarget = REFERENCE_TARGET_RE.test(signalText);
-  const cloneIntent = CLONE_INTENT_RE.test(signalText) || PARITY_INTENT_RE.test(signalText);
+  const cloneIntent = CLONE_INTENT_RE.test(signalText) || hasParityIntent(signalText);
   const sqlIntent = hasSqlIntent(signalText);
   const reuseFirst = REUSE_FIRST_RE.test(signalText);
   return {
