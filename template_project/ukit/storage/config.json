@@ -197,7 +197,7 @@
   },
   "orchestration": {
     "enabled": true,
-    "orchestratorModel": "claude-sonnet-5",
+    "orchestratorModel": "claude-opus-5",
     "maxConcurrentSubagents": 8,
     "director": {
       "engine": "claude-code",
@@ -812,7 +812,7 @@
       "director": "Primary decision and integration owner. engine: claude-code (default), codex or omp; model: null uses the host default model, or a non-empty model name. Invalid values are rejected by config validation and the runtime falls back to the defaults.",
       "maxConcurrentSubagents": "Maximum subagents running at once for one main task (default 8, clamped to 1..8). A dispatch beyond the cap is denied with a short reason (Claude Code and omp); handoff.maxParallelAgents is only a default batch size and never exceeds this cap.",
       "hostSubagentLimits": "Optional lower concurrent-subagent limit per host adapter ({claude|codex|omp}: 1..8 or null). A host limit below maxConcurrentSubagents is enforced for dispatches launched from that host and recorded on the slot record as capBound host:<engine>.",
-      "orchestratorModel": "Model fallback cho phi\u00ean ch\u00ednh (Tier 2, m\u1eb7c \u0111\u1ecbnh claude-sonnet-5). C\u00f4ng vi\u1ec7c c\u1ea7n suy lu\u1eadn m\u1ea1nh (Tier 3) \u0111i qua c\u00e1c agent \u0111\u01b0\u1ee3c ghim model (code-reviewer, handoff-planner, ukit-deep-reasoner), kh\u00f4ng ch\u1ea1y tr\u00ean phi\u00ean ch\u00ednh.",
+      "orchestratorModel": "Model fallback cho phi\u00ean ch\u00ednh (Tier 3, m\u1eb7c \u0111\u1ecbnh claude-opus-5). Phi\u00ean ch\u00ednh \u0111i\u1ec1u ph\u1ed1i v\u00e0 suy lu\u1eadn; vi\u1ec7c code th\u01b0\u1eddng \u0111\u01b0\u1ee3c t\u1ef1 \u0111\u1ed9ng giao cho worker Tier 2 (unic-code) khi c\u1ea7n. Mu\u1ed1n \u0111\u1ed5i, ghim model trong .claude/settings.local.json.",
       "permissionMode": "Ch\u1ebf \u0111\u1ed9 quy\u1ec1n c\u1ee7a orchestration. Ba gi\u00e1 tr\u1ecb d\u00e0nh ri\u00eang: interactive, safe-auto, unattended. Chu k\u1ef3 n\u00e0y ch\u1ec9 tri\u1ec3n khai unattended.",
       "allowUnsafeEval": "M\u1eb7c \u0111\u1ecbnh false. Ch\u1ec9 khi user t\u1ef1 b\u1eadt true, .omp/config.yml m\u1edbi render tools.approval.eval: allow; m\u1ecdi tr\u01b0\u1eddng h\u1ee3p kh\u00e1c render deny (fail-closed, kh\u00f4ng bao gi\u1edd prompt). Residual risk: eval ch\u1ea1y payload subprocess (os.remove, shutil.rmtree) m\u00e0 bash.patterns text deny kh\u00f4ng ch\u1eb7n \u0111\u01b0\u1ee3c \u2014 ch\u1ec9 d\u1ef1a v\u00e0o bridge eval->Bash c\u1ee7a TASK-004.",
       "contracts": "B\u1ed9 contract cho 7 t\u1ea7ng \u0111i\u1ec1u ph\u1ed1i: tiny-fix, local-fix, local-build, find-cause, shared-edit, map-impact, review-release. Khi m\u01a1 h\u1ed3, UKit n\u00ean l\u1ec7ch l\u00ean t\u1ea7ng an to\u00e0n h\u01a1n d\u00f9 t\u1ed1n token h\u01a1n."

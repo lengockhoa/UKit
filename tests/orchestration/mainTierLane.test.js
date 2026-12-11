@@ -46,9 +46,9 @@ describe('resolveMainTier', () => {
       .toEqual({ tier: 'smart', source: 'env:ANTHROPIC_MODEL' });
   });
 
-  it('falls back to orchestration.orchestratorModel, then unknown', async () => {
+  it('falls back to orchestration.orchestratorModel (shipped default: Opus = smart), then unknown', async () => {
     const { resolveMainTier } = await load();
-    expect(resolveMainTier({ rootDir: root, config: TIERS, env: {} })).toEqual({ tier: 'code', source: 'orchestration.orchestratorModel' });
+    expect(resolveMainTier({ rootDir: root, config: TIERS, env: {} })).toEqual({ tier: 'smart', source: 'orchestration.orchestratorModel' });
     expect(resolveMainTier({ rootDir: root, config: null, env: {} })).toEqual({ tier: null, source: 'unknown' });
   });
 

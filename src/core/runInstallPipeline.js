@@ -665,7 +665,7 @@ export async function runInstallPipeline({
         } catch { /* unparseable template: no provenance record */ }
       }
       if (entry.settingsDefaultsMigrated?.length) {
-        console.log(`[UKit] .claude/settings.json: migrated previous UKit default(s) ${entry.settingsDefaultsMigrated.join(' + ')}: model "opus" was the previous UKit default and is now "sonnet" (Tier 2 main session; Tier 3 is reached via pinned agents), effortLevel "medium"; previous file backed up. To pin your own choice, set it in .claude/settings.local.json (UKit never edits it).`);
+        console.log(`[UKit] .claude/settings.json: migrated previous UKit default(s) ${entry.settingsDefaultsMigrated.join(' + ')}: the main session now defaults to model "opus" (Tier 3 orchestrator; coding work is handed to Tier 2 workers automatically), effortLevel "medium"; previous file backed up. To pin your own choice, set it in .claude/settings.local.json (UKit never edits it).`);
       }
     }
 

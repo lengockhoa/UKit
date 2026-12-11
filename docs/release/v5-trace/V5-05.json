@@ -79,7 +79,7 @@
     "r64": "test:tests/core/w42DirectorLaneConfig.test.js#user-level custom lane model applies",
     "r65": "test:tests/core/w42DirectorLaneConfig.test.js#default lanes serialize as lite, code and smart",
     "r66": "test:tests/core/w42DirectorLaneConfig.test.js#custom lane values map to their tier",
-    "r67": "test:tests/orchestration/settingsDefaultsMigration.test.js#v1-marked opus/medium -> sonnet",
+    "r67": "test:tests/orchestration/settingsDefaultsMigration.test.js#v2-marked sonnet/medium (the shipped v2 default) -> opus, other keys kept",
     "r68": "test:tests/mission/w31RouteFallback.test.js#stored preference stays raw",
     "r69": "test:tests/core/runtimeConfigMerge.test.js#upgrade old→new: bumps version, fills new keys, keeps user values",
     "r70": "test:tests/core/runtimeConfigMerge.test.js#migration failure: invalid merged config leaves the user file untouched",

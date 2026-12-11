@@ -140,6 +140,10 @@ async function checkLinkStatus(targetPath, linkTarget) {
 //   v1 `orchestrator-opus-medium-v1`: shipped sonnet/high -> opus/medium (main = Tier 3).
 //   v2 `orchestrator-sonnet-v2`: shipped opus/medium -> sonnet/medium (main = Tier 2; Tier 3 is
 //      reached through pinned agents, not the main session).
+//   v3 `orchestrator-opus-v3` (owner direction 2026-12-11): shipped sonnet/medium -> opus/medium
+//      (main = Tier 3 orchestrator; coding lanes are handed to Tier 2 workers automatically).
+//   - marker === v2 id: the file was managed through the sonnet era; migrate only when the FULL pair
+//     is still exactly model "sonnet" + effortLevel "medium";
 // A key is migrated ONLY when the file is UKit-tracked, v2 has not run (install.json
 // `settingsDefaultsMigration`), and the user's values still equal a default UKit provably shipped:
 //   - marker === v1 id: the file was managed through the opus era; migrate only when the FULL pair
@@ -149,10 +153,12 @@ async function checkLinkStatus(targetPath, linkTarget) {
 //     (sonnet stays sonnet, effortLevel high -> medium), key by key.
 // A bare value match without provenance never overwrites anything; settings.local.json and user
 // settings (never edited by UKit) always win at runtime.
-export const SETTINGS_DEFAULTS_MIGRATION_ID = 'orchestrator-sonnet-v2';
+export const SETTINGS_DEFAULTS_MIGRATION_ID = 'orchestrator-opus-v3';
+export const SETTINGS_DEFAULTS_MIGRATION_V2_ID = 'orchestrator-sonnet-v2';
 export const SETTINGS_DEFAULTS_MIGRATION_V1_ID = 'orchestrator-opus-medium-v1';
 const LEGACY_SHIPPED_SETTINGS = { model: 'sonnet', effortLevel: 'high' };
 const V1_SHIPPED_SETTINGS = { model: 'opus', effortLevel: 'medium' };
+const V2_SHIPPED_SETTINGS = { model: 'sonnet', effortLevel: 'medium' };
 const UKIT_OWNED_TOP_LEVEL_KEYS = new Set(['hooks']);
 const PERMISSION_LIST_KEYS = new Set(['allow', 'deny', 'ask', 'additionalDirectories']);
 const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -196,6 +202,7 @@ function legacyDefaultKeys(existing, rendered, options) {
   if (!migrateDefaults || migrationMarker === SETTINGS_DEFAULTS_MIGRATION_ID) return [];
   const differs = (key) => key in rendered && rendered[key] !== existing[key];
   const pairProven = (migrationMarker === SETTINGS_DEFAULTS_MIGRATION_V1_ID && pairMatches(existing, V1_SHIPPED_SETTINGS))
+    || (migrationMarker === SETTINGS_DEFAULTS_MIGRATION_V2_ID && pairMatches(existing, V2_SHIPPED_SETTINGS))
     || pairMatches(existing, shippedDefaults);
   if (pairProven) return ['model', 'effortLevel'].filter(differs);
   if (migrationMarker) return [];

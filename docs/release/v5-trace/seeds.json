@@ -144561,7 +144561,7 @@
    "status": "done",
    "refs": [
     "test:tests/core/w42DirectorLaneConfig.test.js#custom lane values map to their tier",
-    "test:tests/orchestration/settingsDefaultsMigration.test.js#v1-marked opus/medium -> sonnet"
+    "test:tests/orchestration/settingsDefaultsMigration.test.js#v2-marked sonnet/medium (the shipped v2 default) -> opus, other keys kept"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538"

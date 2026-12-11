@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.43 - 2026-12-11
+
+### Opus is the default main model again (owner direction)
+- The main session defaults to Opus (Tier 3): `.claude/settings.json` ships `model: "opus"`, and `orchestration.orchestratorModel` (runtime config, Codex adapter hint) is `claude-opus-5`. The main orchestrates and decides (plan, root cause, review verdict, acceptance); working models are chosen per lane automatically - coding lanes go to Tier 2 workers, lite chores to lite, small edits stay inline - and the main verifies each worker's diff and tests itself. omp already starts fresh sessions on the `slow` role; Codex cannot bind a model (unchanged).
+- Instructions: the main also spots in-scope follow-up the task needs (missed callers/mirrors, docs, tests, an exposed regression) and does it in the same cycle, without asking and without growing scope.
+- Update migration `orchestrator-opus-v3`: a UKit-managed `settings.json` still on the shipped v2 pair (`sonnet` + effort `medium`) moves to `opus`; any other value (changed effort, custom model) and anything in `settings.local.json` is left alone. To keep Sonnet, pin it in `.claude/settings.local.json`.
+- Tests: `opusDefaultMain` (shipped defaults on every surface, Opus main resolves to smart, owner pin wins, coding lanes delegated with main verification, escalation keeps analysis on the main); migration tests rewritten for v3.
+
 ## 5.2.42 - 2026-12-11
 
 ### Gap-closing wave 11 (8 more V5 requirements proven against their sentence)
