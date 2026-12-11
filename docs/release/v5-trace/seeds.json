@@ -237707,6 +237707,576 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
    "wave": "w12"
+  },
+  {
+   "row": "V5-01",
+   "from": 198,
+   "to": 198,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w131ClosureInventory.test.js#a candidate change, a requirement change and an environment change"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 291,
+   "to": 291,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w131ClosureInventory.test.js#an appendix arriving before final integration"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 299,
+   "to": 299,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w131ClosureInventory.test.js#recorded proof carries the actual candidate"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 308,
+   "to": 308,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w131ClosureInventory.test.js#an unreceipted operation and a vanished job"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 203,
+   "to": 203,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolPacketObligations.test.js#the primary agent keeps responsibility"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 210,
+   "to": 210,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolPacketObligations.test.js#supported input and failure semantics survive"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 212,
+   "to": 212,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolPacketObligations.test.js#an in-flight call stays attributable"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 213,
+   "to": 213,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolPacketObligations.test.js#the call record keeps the trigger, input representation"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 217,
+   "to": 217,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolPacketObligations.test.js#parts sol cannot observe carry a clear status"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 218,
+   "to": 218,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolPacketObligations.test.js#validation happens before the downstream effect"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 93,
+   "to": 93,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w131AdmissionAttribution.test.js#a decision on an extracted requirement names its task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 209,
+   "to": 209,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolRecoveryRefs.test.js#after repeated material failures the refusal names the exact instant"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 220,
+   "to": 220,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolRecoveryRefs.test.js#a changed requirement keeps the explicit requirement references"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 95,
+   "to": 95,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolRecoveryRefs.test.js#a part of the master the adapter cannot read is reported as missing material"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 96,
+   "to": 96,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w131SolRecoveryRefs.test.js#system-origin text is validated out before extraction"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 428,
+   "to": 428,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132EvidenceAudit.test.js#the record stores the current git candidate"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 488,
+   "to": 488,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132EvidenceAudit.test.js#a fresh session retrieves the original"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 489,
+   "to": 489,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132EvidenceAudit.test.js#every requirement span maps back"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 490,
+   "to": 490,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132EvidenceAudit.test.js#a lost side file is reported as refused"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 492,
+   "to": 492,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132EvidenceAudit.test.js#one scoped dispatch carries a resolver"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 314,
+   "to": 314,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132Reevaluation.test.js#steering after a closable result reopens the SAME task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 360,
+   "to": 360,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132Reevaluation.test.js#a dispatch launched after steering"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 395,
+   "to": 395,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132Reevaluation.test.js#after a session change the verified requirement"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 450,
+   "to": 450,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132Reevaluation.test.js#editing one requirement file leaves"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 373,
+   "to": 373,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132Reevaluation.test.js#a steering variation bumps the revision"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 429,
+   "to": 429,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132ClosureCli.test.js#reconciliation covers the accepted master text"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 350,
+   "to": 350,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132DispatchStatus.test.js#the dispatcher hands the same goal"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 355,
+   "to": 355,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132DispatchStatus.test.js#the dispatch records the selected task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 357,
+   "to": 357,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132DispatchStatus.test.js#over-cap records a denied dispatch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 400,
+   "to": 400,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132ResumeRecovery.test.js#a fresh session restore names the original prompt"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 392,
+   "to": 392,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132ResumeRecovery.test.js#the open worker is recognised as awaited"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 419,
+   "to": 419,
+   "status": "done",
+   "refs": [
+    "test:tests/hooks/w132SolCandidateBinding.test.js#reopens a resolved finding as candidate-changed",
+    "test:tests/hooks/w132SolCandidateBinding.test.js#requirement-changed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-13",
+   "from": 22,
+   "to": 22,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w132WorktreeIdentity.test.js#a detached head",
+    "test:tests/mission/w132WorktreeIdentity.test.js#candidate head moves",
+    "test:tests/mission/w132WorktreeIdentity.test.js#reports worktree path, branch, candidate head"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-13",
+   "from": 33,
+   "to": 33,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w132RunRecord.test.js#records the actual executed scope",
+    "test:tests/release/w132RunRecord.test.js#records the source commit equal to the real checked-out head",
+    "test:tests/release/w132RunRecord.test.js#records tool and host versions"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-13",
+   "from": 26,
+   "to": 26,
+   "status": "done",
+   "refs": [
+    "test:tests/core/agentRuntime/w122HostIdentity.test.js#codex reports the controls it lacks as unsupported",
+    "test:tests/core/agentRuntime/w122HostIdentity.test.js#each engine is identified from its own session markers"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w132DeliveryClosure.test.js#npm publication runs the guard before packaging"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-01",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w132DeliveryClosure.test.js#required review and verification both bind"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-12",
+   "from": 43,
+   "to": 43,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w133BenchRunRecord.test.js#records commit, installed package, host"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-12",
+   "from": 45,
+   "to": 45,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w133BenchRunRecord.test.js#defines exact workload"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-12",
+   "from": 81,
+   "to": 81,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w133ConcurrencyLevels.test.js#the supported scheduler reaches the requested concurrency"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-12",
+   "from": 286,
+   "to": 286,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w133ConcurrencyLevels.test.js#lower concurrency wins when it is faster or equally effective"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-12",
+   "from": 226,
+   "to": 226,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w133ComparatorDecisions.test.js#v4 behaviour is preserved"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-12",
+   "from": 71,
+   "to": 71,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w133ComparatorDecisions.test.js#extra caching or abstraction is adopted only"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-12",
+   "from": 63,
+   "to": 63,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w133ComparatorDecisions.test.js#an optimization targets only a slow path"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-12",
+   "from": 268,
+   "to": 268,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w133ComparatorDecisions.test.js#a time-sink claim is reevaluated"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-13",
+   "from": 386,
+   "to": 386,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w133CompilerFreeConsumer.test.js#with no cargo or rustc reachable"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w13a"
+  },
+  {
+   "row": "V5-13",
+   "from": 121,
+   "to": 121,
+   "status": "done",
+   "refs": [
+    "test:tests/audit/w133TestPortfolio.test.js#every existing regression, integration, migration, security and release suite"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w13a"
   }
  ]
 }
