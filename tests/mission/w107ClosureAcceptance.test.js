@@ -85,7 +85,7 @@ describe('what invalidates acceptance after a change', () => {
     const c = await repoWith('Add pagination to the audit table.');
     const ac = Object.values((await loadGraph(c)).state.acs)[0];
     const g = await loadGraph(c);
-    const other = { ...envOf(), node: '1' };
+    const other = { ...envOf(), platform: 'other-os' };
     expect(g.recordEvidence(ac.id, { kind: 'test', ref: 'vitest pagination 2 passed', files: ['src/a.js'], env: other })).toBe(true);
     await persistGraph(g, c);
     const r = await check(c);
@@ -101,6 +101,29 @@ describe('what invalidates acceptance after a change', () => {
     expect(ev.env).toEqual(envOf());
     expect(evidenceStale(c.projectRoot, ev)).toBeNull();
     expect(evidenceStale(c.projectRoot, ev, undefined, { ...envOf(), platform: 'other-os' })).toEqual({ reason: 'environment-changed', files: [] });
+  });
+  // V5-01 #228 (review I1): the recording CLI's Node major is not the runner's, so it is not stamped by default;
+  // a runner-reported node is compared only against an env that also reports one.
+  it('the default stamp omits the Node major; an explicit runner env compares only keys both sides carry', async () => {
+    const c = await repoWith('Add pagination to the audit table.');
+    expect(envOf()).not.toHaveProperty('node');
+    const ev = { kind: 'test', ref: 'x', env: { ...envOf(), node: '20' } };
+    expect(evidenceStale(c.projectRoot, ev)).toBeNull();
+    expect(evidenceStale(c.projectRoot, ev, undefined, { ...envOf(), node: '22' })).toEqual({ reason: 'environment-changed', files: [] });
+  });
+  // V5-01 #228 (review I2): re-running the same check after an environment change records fresh proof.
+  it('re-recording the identical ref after an environment change appends fresh evidence and clears the staleness', async () => {
+    const c = await repoWith('Add pagination to the audit table.');
+    const ac = Object.values((await loadGraph(c)).state.acs)[0];
+    const g = await loadGraph(c);
+    expect(g.recordEvidence(ac.id, { kind: 'test', ref: 'vitest pagination 2 passed', env: { ...envOf(), platform: 'other-os' } })).toBe(true);
+    await persistGraph(g, c);
+    expect((await check(c)).stale[0].reason).toBe('environment-changed');
+    const g2 = await loadGraph(c);
+    expect(g2.recordEvidence(ac.id, { kind: 'test', ref: 'vitest pagination 2 passed' })).toBe(true);
+    await persistGraph(g2, c);
+    expect((await loadGraph(c)).state.acs[ac.id].evidence).toHaveLength(2);
+    expect((await check(c)).stale).toEqual([]);
   });
 });
 

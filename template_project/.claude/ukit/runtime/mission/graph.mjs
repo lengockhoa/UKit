@@ -34,7 +34,7 @@ import { classifyKind, classifyPrompt, isRestrictionReq } from './classify.mjs';
 import {
   appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readSnapshot, writeSnapshot,
 } from './store.mjs';
-import { bindFiles, candidateOf, envOf } from './evidence.mjs';
+import { bindFiles, candidateOf, envOf, evidenceStale } from './evidence.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -266,10 +266,14 @@ export function createGraph(snap) {
         if (evidence.taskId && evidence.taskId !== ac.taskId) return reject('foreign-task');
         // A38: a result recorded as UNKNOWN/unavailable (live run, gateway, ...) is the absence of evidence, never proof.
         if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { g.lastRejection = 'unavailable-evidence'; return false; }
-        // Replay: same kind+ref on this AC credits once.
-        if ((ac.evidence || []).some((e) => e.kind === evidence.kind && e.ref === ref)) return true;
-        const mid = evidence.missionId || g.missionId || null;
         const root = g.projectRoot;
+        // Replay: same kind+ref on this AC credits once. Exception: when every earlier record of it is stale only
+        // because it came from another environment, the same check re-run here is fresh proof and is recorded
+        // (otherwise close-check stays environment-stale forever). After a code/file change a replayed ref is still
+        // never reused (V5-10 #289) — that needs a new check.
+        const same = (ac.evidence || []).filter((e) => e.kind === evidence.kind && e.ref === ref);
+        if (same.length && !(root && same.every((e) => evidenceStale(root, e)?.reason === 'environment-changed'))) return true;
+        const mid = evidence.missionId || g.missionId || null;
         const bound = evidence.files && root ? bindFiles(root, evidence.files) : null;
         const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now(), taskId: ac.taskId, taskRevision: origin.taskRevision || taskRevision(s.tasks[ac.taskId]) };
         if (mid) rec.missionId = mid;
