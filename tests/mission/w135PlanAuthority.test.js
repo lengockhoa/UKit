@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import {
-  setPlan, setCandidate, addEvidence, grantRelease, updateMilestone, setPlanBlocker, startJob, endJob,
+  setPlan, setCandidate, addEvidence, grantRelease, updateMilestone, setPlanBlocker, startJob,
   readPlan, nextStep, publishDecision, explainMissing, guardCommand, reconcile,
 } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 
