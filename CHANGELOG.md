@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.46 - 2026-12-11
+
+### Batch 3: V5-01 / V5-12 / V5-13 (47 more requirements proven against their sentence)
+- Mission efficiency compare: `continuationEfficiency` records a workload identity (`workload: {requirements, hash}` of the mission's non-cancelled requirement texts). `compareEfficiency` / `ukit mission metrics --compare` call a delta like-for-like only when both runs recorded the same workload and reached the same acceptance (closed vs not); otherwise it lists `workload-unrecorded` / `workload-differs` / `acceptance-differs`. Turn count is an outcome, never the workload.
+- Hook stdin boundary: `readHookInput` returns an `observed` report (received/delivered bytes, completeness, UKit's own byte truncation) and states `hostTransformations: 'not-observable'` instead of claiming the host changed nothing; `completePayloadPath` is only a real temp file holding every received byte. The CLI JSON line now includes it.
+- Bench record: `scripts/bench/parallel-agents.mjs` writes the run environment (commit, package, host/OS/node, config, CPU/RAM/storage, allowed compute) and the exact workload; `--test-scope` / `--input-fixture` / `--provider` / `--quota` are taken from the invocation, undeclared ones are recorded as `UNKNOWN` (listed in `undeclared`), a declared-but-blank scope is refused before any agent starts.
+- Worktree snapshot carries the branch (null for a detached HEAD).
+- Ledger: 47 claims accepted by independent review (V5-01 x34, V5-12 x8, V5-13 x5); 26 rejected claims stay partial with the reviewer's reason (fixed labels, turns used as workload, test-injected quality values, no-op update path, generic closure checks).
+- Tests: w131HostPayloadBoundary, w131SolPacketObligations, w131SolRecoveryRefs, w131AdmissionAttribution, w131ClosureInventory, w132SolCandidateBinding, w132ClosureCli, w132DispatchStatus, w132EfficiencyCompare, w132EvidenceAudit, w132Reevaluation, w132ResumeRecovery, w132WorktreeIdentity, w132DeliveryClosure, w132RunRecord, w133LeanDeletionProof, w133TestPortfolio, w133BenchRunRecord, w133ComparatorDecisions, w133ConcurrencyLevels, w133CompilerFreeConsumer.
+
 ## 5.2.45 - 2026-12-11
 
 ### Batch 2: V5-17 / V5-18 / V5-19 (24 more requirements proven against their sentence)
