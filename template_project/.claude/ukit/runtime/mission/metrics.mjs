@@ -87,11 +87,11 @@ export function continuationEfficiency({ projectRoot, missionId } = {}) {
     const events = readEvents(projectRoot, missionId);
     const prompts = listPrompts(projectRoot, missionId, { origin: 'user' });
     out.turns = prompts.length;
-    // Workload identity: the mission's own requirement set (ids are positional, so only the texts count), hashed. Two runs are the
+    // Workload identity (first req.add per id wins, like the graph reducer): the mission's own requirement set (ids are positional, so only the texts count), hashed. Two runs are the
     // same workload only when they were asked for the same requirements - turns are an outcome, never a workload.
     const reqText = new Map();
     for (const e of events) {
-      if (e.kind === 'req.add' && e.data?.req?.id) reqText.set(e.data.req.id, { text: String(e.data.req.text || ''), status: e.data.req.status });
+      if (e.kind === 'req.add' && e.data?.req?.id && !reqText.has(e.data.req.id)) reqText.set(e.data.req.id, { text: String(e.data.req.text || ''), status: e.data.req.status });
       else if (e.kind === 'req.update' && reqText.has(e.data?.id)) Object.assign(reqText.get(e.data.id), e.data.patch?.text !== undefined ? { text: String(e.data.patch.text) } : {}, e.data.patch?.status ? { status: e.data.patch.status } : {});
     }
     const texts = [...reqText.values()].filter((r) => r.status !== 'cancelled').map((r) => r.text.trim()).filter(Boolean).sort();

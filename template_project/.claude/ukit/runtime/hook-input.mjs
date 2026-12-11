@@ -2,7 +2,9 @@
 // hook-input.mjs — canonical bounded stdin transport for UKit hooks (H01).
 //
 // readHookInput({ maxBytes, overflowPolicy, stdin }) ->
-//   Promise<{ text, truncated, tempPath }>
+//   Promise<{ text, truncated, tempPath, observed }>
+//   observed = { boundary, receivedBytes, deliveredBytes, complete, transformations, hostTransformations: 'not-observable',
+//                completePayloadPath (a temp file holding every received byte, else null) }
 //
 // Policies: 'truncate' | 'temp-file' | 'refuse' (throws HookInputOverflow
 // after draining stdin, so producers never see EPIPE).
