@@ -14,8 +14,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { captureEnvironment, validateWorkload } from './speed-evidence.mjs';
 
 const SLOWDOWN_LIMIT = 2.0;
 
@@ -28,10 +29,10 @@ const SLOWDOWN_LIMIT = 2.0;
 const LEVEL_TIMEOUT_MS = Number(process.env.UKIT_BENCH_LEVEL_TIMEOUT_MS) || 30 * 60 * 1000; // 30 min
 
 function parseArgs(argv) {
-  const opts = { levels: '1,3,5,10', cmd: 'yarn test:release-core', out: '.cache/bench/parallel-agents.json' };
+  const opts = { levels: '1,3,5,10', cmd: 'yarn test:release-core', out: '.cache/bench/parallel-agents.json', 'test-scope': 'whole --cmd command', 'input-fixture': 'repository working tree' };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
-    if (key !== '--levels' && key !== '--cmd' && key !== '--out') {
+    if (!['--levels', '--cmd', '--out', '--test-scope', '--input-fixture'].includes(key)) {
       throw new Error(`unknown argument: ${key}`);
     }
     const val = argv[i + 1];
@@ -210,6 +211,26 @@ export function computeRecommendation(rows) {
 }
 
 
+/** V5-12: per-run record of commit, installed package, host/OS/versions, active config, CPU, RAM, storage and compute limits. */
+export function benchEnvironment(opts, levels, { root = process.cwd() } = {}) {
+  let commit;
+  const g = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 5000 });
+  if (g.status === 0 && /^[0-9a-f]{40}$/.test(g.stdout.trim())) commit = g.stdout.trim();
+  let installedPackage;
+  try { const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); installedPackage = `${pkg.name}@${pkg.version}`; } catch { /* stays UNKNOWN */ }
+  return {
+    ...captureEnvironment({ commit, installedPackage, config: { levels, cmd: opts.cmd }, root }),
+    allowedCompute: { maxConcurrentAgents: Math.max(...levels), levelTimeoutMs: LEVEL_TIMEOUT_MS, slowdownLimit: SLOWDOWN_LIMIT },
+  };
+}
+
+/** V5-12: the exact workload - command, test scope, input fixture and the output every agent must produce. */
+export function benchWorkload(opts) {
+  const w = { command: opts.cmd, testScope: opts['test-scope'], inputFixture: opts['input-fixture'], outputObligations: ['every agent exits 0 without a signal or deadline kill'] };
+  validateWorkload(w);
+  return w;
+}
+
 async function main() {
   const opts = (() => {
     try {
@@ -226,6 +247,8 @@ async function main() {
   }
 
   const cpuCount = os.cpus().length;
+  const environment = benchEnvironment(opts, levels);
+  const workload = benchWorkload(opts);
   const loadAvgStart = os.loadavg();
   const startedAt = new Date().toISOString();
 
@@ -248,6 +271,8 @@ async function main() {
       n, wallClockMs, slowdownFactor, perRunCost, failures, failureClasses, agents, concurrencyHighWaterMark, timedOut, unmeasurable,
     })),
     recommended,
+    workload,
+    environment,
     measurementConditions: { loadAvgStart, loadAvgEnd, startedAt, finishedAt, cpuCount },
   };
 
