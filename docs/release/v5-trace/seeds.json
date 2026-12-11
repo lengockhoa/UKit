@@ -238328,18 +238328,6 @@
   },
   {
    "row": "V5-07",
-   "from": 303,
-   "to": 303,
-   "status": "done",
-   "refs": [
-    "test:tests/hooks/w134SolRecoveryStatus.test.js#the stored finding keeps the cited source evidence"
-   ],
-   "gap": "",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
-   "wave": "w13b"
-  },
-  {
-   "row": "V5-07",
    "from": 463,
    "to": 463,
    "status": "done",
@@ -238452,30 +238440,6 @@
   },
   {
    "row": "V5-15",
-   "from": 250,
-   "to": 250,
-   "status": "done",
-   "refs": [
-    "test:tests/mission/w136ScopeProvenance.test.js#a blocker keeps its cause and exact prerequisite"
-   ],
-   "gap": "",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
-   "wave": "w13b"
-  },
-  {
-   "row": "V5-15",
-   "from": 296,
-   "to": 296,
-   "status": "done",
-   "refs": [
-    "test:tests/mission/w136ScopeProvenance.test.js#a blocker keeps its cause and exact prerequisite"
-   ],
-   "gap": "",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
-   "wave": "w13b"
-  },
-  {
-   "row": "V5-15",
    "from": 240,
    "to": 240,
    "status": "done",
@@ -238492,7 +238456,9 @@
    "to": 228,
    "status": "done",
    "refs": [
-    "test:tests/mission/w136EvidenceBinding.test.js#a candidate change reopens"
+    "test:tests/mission/w136EvidenceBinding.test.js#a candidate change reopens",
+    "test:tests/mission/w136EvidenceBinding.test.js#a requirement change (steering bumps",
+    "test:tests/mission/w136EvidenceBinding.test.js#an environment change reopens"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
@@ -238600,7 +238566,7 @@
    "to": 404,
    "status": "done",
    "refs": [
-    "test:tests/index/w136SpeedBottleneck.test.js#reuse is adopted only when its best time"
+    "test:tests/index/w136SpeedBottleneck.test.js#measured time drives the ranking"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
@@ -238612,6 +238578,7 @@
    "to": 88,
    "status": "done",
    "refs": [
+    "test:tests/runtime/w136SafePatchSemantics.test.js#every failure class reports its own actual error",
     "test:tests/runtime/w136SafePatchSemantics.test.js#replacement text with dollar sequences"
    ],
    "gap": "",
@@ -238661,54 +238628,6 @@
    "status": "done",
    "refs": [
     "test:tests/mission/w136PlanHandoff.test.js#a fresh read from the files alone"
-   ],
-   "gap": "",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
-   "wave": "w13b"
-  },
-  {
-   "row": "V5-15",
-   "from": 368,
-   "to": 368,
-   "status": "done",
-   "refs": [
-    "test:tests/mission/w136PlanHandoff.test.js#the trace pairs the action recorded as Next"
-   ],
-   "gap": "",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
-   "wave": "w13b"
-  },
-  {
-   "row": "V5-15",
-   "from": 391,
-   "to": 391,
-   "status": "done",
-   "refs": [
-    "test:tests/mission/w136PlanHandoff.test.js#the trace pairs the action recorded as Next"
-   ],
-   "gap": "",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
-   "wave": "w13b"
-  },
-  {
-   "row": "V5-15",
-   "from": 414,
-   "to": 414,
-   "status": "done",
-   "refs": [
-    "test:tests/mission/w136PlanHandoff.test.js#the trace pairs the action recorded as Next"
-   ],
-   "gap": "",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
-   "wave": "w13b"
-  },
-  {
-   "row": "V5-15",
-   "from": 437,
-   "to": 437,
-   "status": "done",
-   "refs": [
-    "test:tests/mission/w136PlanHandoff.test.js#the trace pairs the action recorded as Next"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",

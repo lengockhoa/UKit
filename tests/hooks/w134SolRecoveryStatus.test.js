@@ -51,6 +51,7 @@ describe('per-adapter status of what Sol parts a host cannot run or observe', ()
     expect(u.planFinalReview.reason).toMatch(/cannot determine the host/);
     expect(u.taskBinding.observable).toBe(false);
     expect(w.sol.adapterCapabilities({ CLAUDECODE: '1' })).toMatchObject({ engine: 'claude', planFinalReview: { supported: true } });
+    expect(w.sol.adapterCapabilities({ CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'c1', OMP_SESSION_ID: 'o1' })).toMatchObject({ engine: null, determined: false, planFinalReview: { supported: false } });
   });
 
   // V5-07 #95 #156

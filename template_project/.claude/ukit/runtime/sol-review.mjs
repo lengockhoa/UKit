@@ -1436,7 +1436,10 @@ export function computeSolTiming(s, { now = null } = {}) {
 // Plan/final review needs the Claude Code hook gate and route state; the advisor is a plain CLI and runs on every engine.
 export function adapterCapabilities(env = process.env) {
   let engine = hostIdentity(env)?.engine || null;
-  if (!engine) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : env.CLAUDECODE === '1' ? 'claude' : null; }
+  // Two or more host session ids with no UKIT_HARNESS is ambiguous: never fall back to an inherited CLAUDECODE.
+  const ids = [env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, env.OMP_SESSION_ID, env.CODEX_SESSION_ID].filter(Boolean).length;
+  const ambiguous = !engine && !env.UKIT_HARNESS && ids > 1;
+  if (!engine && !ambiguous) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : env.CLAUDECODE === '1' ? 'claude' : null; }
   const claude = engine === 'claude';
   // An unidentified host is never assumed to be Claude Code: plan/final review is reported as undetermined, not supported.
   const no = engine ? 'needs the Claude Code hook gate (UserPromptExpansion/router task binding) which this host does not provide'

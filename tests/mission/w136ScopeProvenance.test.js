@@ -79,15 +79,17 @@ describe('V5-15 decisions are bound to task, requirement and candidate', () => {
 });
 
 describe('V5-15 blockers name their actual cause and the resume prerequisite', () => {
-  // V5-15 #497 #250 #296
+  // V5-15 #497
   it('a blocker keeps its cause and exact prerequisite visible and is not a pass; clearing it removes it', async () => {
     const c = await start();
     await plan.setPlanBlocker({ ...base(c, 'A'), id: 'b1', cause: 'registry credential missing', prerequisite: 'owner provides npm token', milestone: 'm1' });
     const st = read(c);
     expect(st.blockers.find((b) => b.id === 'b1')).toMatchObject({ cause: 'registry credential missing', prerequisite: 'owner provides npm token', milestone: 'm1' });
     expect(plan.renderPlan(st, 2000)).toContain('b1 needs owner provides npm token');
+    // the only milestone is parked by the blocker, so the plan reports blocked (never complete) and names the prerequisite
     const next = plan.nextStep(st);
-    expect(next.kind).not.toBe('done');
+    expect(next.kind).toBe('blocked');
+    expect(next.blockers.find((b) => b.id === 'b1')).toMatchObject({ prerequisite: 'owner provides npm token' });
     await plan.clearPlanBlocker({ ...base(c, 'A'), id: 'b1' });
     expect(read(c).blockers.find((b) => b.id === 'b1')).toBeUndefined();
   });
