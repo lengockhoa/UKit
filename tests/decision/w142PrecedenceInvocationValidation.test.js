@@ -33,7 +33,8 @@ describe('V5-03 authority precedence compared with behaviour its callers depend 
   // V5-03 #74
   it('precedence order the callers rely on: the risk guard beats a saved preference and the model, which beat the deterministic value', async () => {
     const prefCfg = CFG({ preferences: { [ACCEPT_KEY]: 'informational' } });
-    // guard > saved preference: the preferred option is a tied informational one, but the route is high-risk
+    // guard > saved preference: the preferred option is a tied informational one, but the route is high-risk —
+    // the high-risk route refuses to auto-apply the tie (equivalent-options), so the deterministic mutation intent stands
     writeAcceptCachedResult(root, 'tie', ans('review', { probabilities: { informational: 0.46, review: 0.45, mutation: 0.05 } }), null);
     const guarded = await run('tie', prefCfg, route('high-risk'));
     expect(guarded.o).toMatchObject({ applied: false, reason: 'equivalent-options' });

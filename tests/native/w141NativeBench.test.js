@@ -4,10 +4,13 @@ import fs from 'node:fs';
 import { NATIVE_OPS, runNativeOp, resetNativeBackendCache, getLastNativeStatus } from '../../template_project/.claude/ukit/index/lib/native.mjs';
 import { discoverProjectFiles } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import { resolveHostBinary } from './helpers/hostBinary.js';
+import { prebuildKeyFor } from '../../src/native/prebuilds.js';
 import { makeFixtureRepo, runBench, REPO } from './w141BenchHarness.js';
 import path from 'node:path';
 
 const hostBin = resolveHostBinary();
+// A committed prebuild for this host must exist: a vanished artifact fails instead of skipping the profiling claims.
+it.skipIf(process.platform === 'win32' || !prebuildKeyFor())('the shipped prebuild for this host resolves', () => { expect(hostBin).toBeTruthy(); });
 const tmps = [];
 const saved = { n: process.env.UKIT_NATIVE, b: process.env.UKIT_NATIVE_BIN };
 const use = (n, b) => { for (const [k, v] of [['UKIT_NATIVE', n], ['UKIT_NATIVE_BIN', b]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } resetNativeBackendCache(); };
@@ -53,7 +56,9 @@ describe.skipIf(!hostBin || process.platform === 'win32')('V5-16 hotspot profili
     }
     expect(r.stdout).toMatch(/^mismatches: 0$/m);
   });
+});
 
+describe.skipIf(process.platform === 'win32')('V5-16 bench and loader with a missing native binary', () => {
   // V5-16 #118
   it('a missing native binary fails the bench with the exact path, exit 1, and the loader reports the same condition while the JS path still answers', async () => {
     const missing = path.join(REPO, 'no-such-dir', 'ukit-native');

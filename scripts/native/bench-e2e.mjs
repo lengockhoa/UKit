@@ -15,9 +15,10 @@ const runsIdx = args.indexOf('--runs');
 const runs = runsIdx >= 0 ? Number(args[runsIdx + 1]) || 3 : 3;
 const root = path.resolve(args.find((a, i) => !a.startsWith('--') && i !== runsIdx + 1) ?? repo);
 const exe = process.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native';
-const bin = [process.env.UKIT_NATIVE_BIN, path.join(repo, 'native', 'target', 'release', exe), prebuildKeyFor() ? path.join(repo, 'prebuilds', prebuildKeyFor(), exe) : null]
-  .find((p) => p && fs.existsSync(p));
-if (!bin) { console.error('no native binary found'); process.exit(1); }
+const hostKey = prebuildKeyFor();
+const tried = [process.env.UKIT_NATIVE_BIN, path.join(repo, 'native', 'target', 'release', exe), hostKey ? path.join(repo, 'prebuilds', hostKey, exe) : null].filter(Boolean);
+const bin = tried.find((p) => fs.existsSync(p));
+if (!bin) { console.error(`no native binary found; tried: ${tried.join(', ')}`); process.exit(1); }
 
 const idx = path.join(repo, 'template_project', '.claude', 'ukit', 'index');
 const queryCache = path.join(root, '.claude', 'ukit', 'query-index-cache.json');
