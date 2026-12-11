@@ -649,6 +649,12 @@ export function reviewerUnavailableCode(reason) {
   if (/unauthori[sz]ed|\bauth|not logged in|login/i.test(r)) return 'auth';
   return 'error';
 }
+// Exact recovery condition per rejected-result kind (V5-07): what the primary does next so a fresh result can land.
+const REJECT_RECOVERY = Object.freeze({
+  stale: 'candidate changed while the review ran (diff or plan differs from the one reviewed): rerun the same phase on the current candidate; this result was discarded and changed nothing',
+  late: 'a newer review job superseded this one: use the newer job result; this result was discarded',
+  cancelled: 'the task was cancelled or the owner said STOP: no rerun until the owner restarts review',
+});
 const UNAVAILABLE_NOTE = 'Sol unavailable — not an approval and not a block: continue the allowed work with your own verification and tell the owner Sol did not review.';
 
 // Informational only (advisor model, 3.7.8): Sol's verdict never grants or withholds permission to edit source.
@@ -1252,7 +1258,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     else if (!latest || latest.id !== jobId) reject = 'late';
     else if (phase === 'plan' && ct.plan?.hash !== planHash) reject = 'stale';
     else if (phase === 'final' && ((await currentFingerprint(projectRoot)) !== startFp || (ct.plan?.hash || null) !== planHash)) reject = 'stale';
-    if (reject) { setJob({ status: 'rejected', reason: reject }); return { status: 'rejected', reason: reject }; }
+    if (reject) { setJob({ status: 'rejected', reason: reject }); return { status: 'rejected', reason: reject, recovery: REJECT_RECOVERY[reject] }; }
 
     let verdict = null;
     try { verdict = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* malformed */ }
@@ -1405,19 +1411,41 @@ export function computeSolTiming(s, { now = null } = {}) {
   const tasks = Object.values(s?.tasks || {}).filter(Boolean);
   for (const t of tasks) for (const j of t.jobs || []) {
     const end = j.endedAt || (j.status === 'running' && now ? new Date(now).toISOString() : null);
-    rounds.push({ id: j.id, phase: j.phase, status: j.status, startedAt: j.startedAt || null, endedAt: j.endedAt || null, ms: span(j.startedAt, end) });
+    rounds.push({ id: j.id, source: 'review-job', phase: j.phase, status: j.status, startedAt: j.startedAt || null, endedAt: j.endedAt || null, ms: span(j.startedAt, end) });
   }
   for (const l of Object.values(s?.advisor || {})) {
-    for (const c of l?.calls || []) rounds.push({ id: c.id, phase: c.stage || 'advise', status: c.status, startedAt: c.at || null, endedAt: null, ms: Number.isFinite(c.ms) ? c.ms : null });
+    for (const c of l?.calls || []) rounds.push({ id: c.id, source: 'advisor-call', phase: c.stage || 'advise', status: c.status, startedAt: c.at || null, endedAt: null, ms: Number.isFinite(c.ms) ? c.ms : null });
     for (const f of l?.findings || []) {
       const closed = f.status === 'resolved' || f.status === 'dismissed';
       remediation.push({ id: f.id, status: f.status, openedAt: f.firstSeen || null, closedAt: closed ? f.at || null : null, ms: closed ? span(f.firstSeen, f.at) : null });
     }
   }
+  // A missing observation stays visible with the exact prerequisite (never a 0 or a pass).
+  const missing = [
+    ...rounds.filter((r) => r.ms === null).map((r) => ({ kind: 'round', id: r.id, need: r.source === 'review-job' ? 'job endedAt (the round must finish) or a still-running job with now' : 'recorded call ms (the call must finish)' })),
+    ...remediation.filter((r) => r.closedAt && r.ms === null).map((r) => ({ kind: 'remediation', id: r.id, need: 'finding firstSeen timestamp' })),
+    ...remediation.filter((r) => !r.closedAt).map((r) => ({ kind: 'remediation', id: r.id, need: 'primary --resolve/--dismiss of the open finding' })),
+  ];
   const reviewMs = sumKnown(rounds.map((r) => r.ms));
   const remediationMs = sumKnown(remediation.map((r) => r.ms));
-  return { rounds, remediation, reviewMs, remediationMs, totalMs: reviewMs === null && remediationMs === null ? null : (reviewMs || 0) + (remediationMs || 0),
+  return { rounds, remediation, missing, reviewMs, remediationMs, totalMs: reviewMs === null && remediationMs === null ? null : (reviewMs || 0) + (remediationMs || 0),
     unknown: { rounds: rounds.filter((r) => r.ms === null).length, remediation: remediation.filter((r) => r.closedAt && r.ms === null).length, openFindings: remediation.filter((r) => !r.closedAt).length } };
+}
+
+// Per-adapter status (V5-07): which Sol parts the calling host can execute or observe, with the reason for the rest.
+// Plan/final review needs the Claude Code hook gate and route state; the advisor is a plain CLI and runs on every engine.
+export function adapterCapabilities(env = process.env) {
+  let engine = hostIdentity(env)?.engine || null;
+  if (!engine) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : 'claude'; }
+  const claude = engine === 'claude';
+  const no = 'needs the Claude Code hook gate (UserPromptExpansion/router task binding) which this host does not provide';
+  return {
+    engine,
+    advisor: { supported: true },
+    planFinalReview: claude ? { supported: true } : { supported: false, reason: no },
+    taskBinding: claude ? { observable: true } : { observable: false, reason: 'route-state task id is written only by the Claude Code router hook' },
+    timing: { observable: true, scope: claude ? 'review jobs and advisor calls' : 'advisor calls only (no plan/final jobs run on this host)' },
+  };
 }
 
 // Concise "what is the reviewer doing / what next" answer, derived only from persisted state. Fail-open.
@@ -1454,7 +1482,7 @@ async function main(argv) {
     // The advisor ledger lives in its own engine-scoped file: fold it in so status shows advisor findings and their time.
     const advSt = readAdvisorState(root, sid, hostIdentity(process.env)?.engine || 'claude');
     const advisor = advisorSummary(advSt);
-    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, reviewer: reviewerStatus(s), advisor, timing: computeSolTiming({ ...(s || {}), advisor: advSt?.advisor || {} }, { now: Date.now() }), tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
+    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, reviewer: reviewerStatus(s), adapter: adapterCapabilities(process.env), advisor, timing: computeSolTiming({ ...(s || {}), advisor: advSt?.advisor || {} }, { now: Date.now() }), tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
   }
   if (cmd === 'cancel') return out({ status: 'cancelled', ...cancelSession(root, sid, 'cli-cancel') }, 4);
   if (cmd === 'preflight') {
