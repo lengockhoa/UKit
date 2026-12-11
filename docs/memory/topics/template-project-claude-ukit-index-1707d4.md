@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=6442ab00f4680747d8457cff73aada7d39df5977 files=72 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=dbaed4407eb34075328e221de1c8f28b9fde3253 files=72 -->
 
-Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 2026-12-10). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 2026-12-11). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/index/test-batches.mjs`: Memory-safe test execution + test-design audit (UKit testing standard). node .claude/ukit/index/test-batches.mjs plan [opts] discover + print the batch plan (runs nothing)

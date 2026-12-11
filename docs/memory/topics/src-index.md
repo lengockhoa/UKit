@@ -1,7 +1,7 @@
 # Topic: src/index
-<!-- ukit-topic dir=src/index fingerprint=37e86ff442920ec401fd3384320b2a0f72e74b85 files=22 -->
+<!-- ukit-topic dir=src/index fingerprint=2dd9f14bb096df5c701a54159fe19b004d957c86 files=22 -->
 
-Generated skeleton for `src/index` (22 files, built 2026-12-10). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/index` (22 files, built 2026-12-11). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/index/buildIndex.js`: Thin adapter: the index build algorithm lives once in the installed runtime (template_project/.claude/ukit/index/lib/index-core.mjs). Only CLI-only glue stays here.
@@ -33,7 +33,7 @@ Generated skeleton for `src/index` (22 files, built 2026-12-10). Facts below com
 - `src/index/queryIndex.js` used by `scripts/bench/embed-retrieval-eval.mjs`, `scripts/bench/outline-savings.mjs`, `scripts/index/query-index.mjs` (+2)
 - `src/index/verificationMap.js` used by `src/cli/commands/doctor.js`, `tests/consistency/receiptSatisfactionParity.test.js`, `tests/consistency/verificationMapParity.test.js` (+2)
 - `src/index/languageTools.js` used by `tests/hooks/progressQuestionRouting.test.js`, `tests/index/projectIntelligenceRouting.test.js`, `tests/index/queryVocabularyExpansion.test.js` (+1)
-- `src/index/playbookRegistry.js` used by `src/cli/commands/mission.js`, `tests/consistency/playbookDeliveryBudget.test.js`, `tests/consistency/registryParity.test.js` (+1)
+- `src/index/playbookRegistry.js` used by `src/cli/commands/mission.js`, `src/cli/commands/playbook.js`, `tests/consistency/playbookDeliveryBudget.test.js` (+1)
 - `src/index/relatedTests.js` used by `src/bug/triageBug.js`, `tests/index/queryIndexRobustness.test.js`, `tests/index/relatedTestsRobustness.test.js`
 
 ## Mirrors and tests
@@ -44,7 +44,7 @@ Generated skeleton for `src/index` (22 files, built 2026-12-10). Facts below com
 - mirror: `src/index/semanticLane.js` -> `template_project/.claude/ukit/index/lib/semantic-lane.mjs`
 - mirror: `src/index/taskRouting.js` -> `template_project/.claude/ukit/index/route-task.mjs`
 - mirror: `src/index/verificationPlan.js` -> `template_project/.claude/ukit/index/lib/index-core.mjs`
-- tests (74): `tests/audit/cli.test.js`, `tests/audit/codeintel.test.js`, `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/testHealth.test.js`, `tests/cli/indexTools.test.js`, `tests/cli/installCommand.test.js`, `tests/cli/metricsCommand.test.js`, ...
+- tests (76): `tests/audit/canonicalReuseTwins.test.js`, `tests/audit/cli.test.js`, `tests/audit/codeintel.test.js`, `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/testHealth.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...

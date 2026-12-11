@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=d699a84ba1e2e616be5ea0770a20b5c5c947c08a files=95 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=6087b5fc2ed76f78ddcccd15b9f338b6f0a2bd00 files=99 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 2026-12-11). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (99 files, built 2026-12-11). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/sol-review.mjs`: sol-review.mjs — runtime for `/ukit:sol-review` (Opus main + Sonnet implementer + Sol reviewer via `codex exec`). Contract: docs/plans/SOL_REVIEW_DESIGN.md. Node built-ins + sibling runti...
@@ -12,7 +12,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 
 ## Key files
 - `template_project/.claude/ukit/runtime/sol-review.mjs` exports _buildBundleForTest, _parseArgsForTest, _stealLockForTest, _withLockForTest, activeFor, addTaskGoal; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/execution-ledger.mjs` exports appendDecision, appendDecisionReceipt, buildPlaybookTrace, checkpointPredecessorLink, emitTerminalOutcome, evaluateCompletion; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/execution-ledger.mjs` exports appendDecision, appendDecisionReceipt, buildPlaybookTrace, checkpointPredecessorLink, completionContinuationReasonHash, completionContinuationTaskId; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, decideExpansion, endJob, explainMissing; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/store.mjs` exports appendEvent, appendEvents, appendEventsLocked, appendJsonlSync, claimPromptId, drainSpool; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/hooks.mjs` exports approvalDelayStep, approvalMarker, assignmentDepthCues, assignmentKey, bashJobStep, captureStep; imported by 5+ file(s)
@@ -25,7 +25,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 - `template_project/.claude/ukit/runtime/mission/language.mjs` exports bindDelivery, buildMapping, checkOwnerReport, detectLanguage, forceOf, getNormalized; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/handoff-provenance.mjs` exports adoptLegacyHandoffRun, authorityPath, bindHandoffRun, claimHandoffResume, currentHandoffRecovery, describeLegacyHandoffCursor; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/token-utils.mjs` exports buildCompactMachineKey, buildRuntimePaths, compactContextBlock, compressLine, compressMarkdownLines, estimateTokenCount; imported by 5+ file(s)
-- ... 81 more file(s) under `template_project/.claude/ukit/runtime`.
+- ... 85 more file(s) under `template_project/.claude/ukit/runtime`.
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/ukit/runtime/sol-review.mjs` used by `template_project/.claude/hooks/sol-review-gate.mjs`, `tests/decision/w66ConsentDefaultsAndHosts.test.js`, `tests/hooks/solReviewTiming.test.js` (+1)
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (295): `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/audit/w57LiveCallers.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/mission.test.js`, `tests/cli/missionDispatch.test.js`, `tests/cli/statusCommand.test.js`, ...
+- tests (301): `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testHealth.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/audit/w57LiveCallers.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/mission.test.js`, `tests/cli/missionDispatch.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
@@ -52,7 +52,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (95 files, built 
 - [docs/MEMORY.md:23] [2026-10-25] Async-lock cancellation after owner stamping returns inside the release try/finally (template_project/.claude/ukit/runtime/async-lock.mjs). Detail: docs/memory/runtime-hooks.md.
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 95 file(s) under `template_project/.claude/ukit/runtime`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 99 file(s) under `template_project/.claude/ukit/runtime`
 - notes: docs/MEMORY.md:17, docs/MEMORY.md:20, docs/MEMORY.md:22, docs/MEMORY.md:23
 
 ## Agent notes (fill in; kept across rebuilds)

@@ -165,7 +165,10 @@ export async function runRealV3Upgrade({ log = console.log, keep = false } = {})
     const pruned = v3Files.filter((f) => !after.has(f));
     log(`v3 files no longer present after update: ${pruned.length}${pruned.length ? ` (e.g. ${pruned.slice(0, 6).join(', ')})` : ''}`);
     const stop = JSON.stringify(readJson(path.join(proj, '.claude', 'settings.json'))?.hooks?.Stop ?? []);
-    check('no legacy ukit Stop hook left in settings', !stop.includes('ukit'), stop.slice(0, 200));
+    // 5.2.44 (owner: V3.9 behaviour restored): the Stop completion gate is registered again; only the
+    // retired v3 task-watchdog Stop entry must be gone, and the gate must appear exactly once.
+    check('no legacy ukit Stop hook left in settings', !stop.includes('task-watchdog'), stop.slice(0, 200));
+    check('restored Stop completion gate registered once', (stop.match(/completion-gate\.sh/g) || []).length === 1, stop.slice(0, 200));
 
     const doc = await runAsync(process.execPath, [ukit, 'doctor'], { cwd: proj, env: upEnv });
     log(doc.status === 0 ? doc.out.split('\n').slice(-15).join('\n') : doc.out.split('\n').filter((l) => /✗|FAIL|Some checks/.test(l)).join('\n'));
