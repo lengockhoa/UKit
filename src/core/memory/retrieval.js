@@ -444,7 +444,7 @@ function findRelatedItemIds(targetItem, allItems) {
     .slice(0, 5);
 }
 
-export async function expand(id, { projectRoot, projectId, projectAliases, homeDir } = {}) {
+export async function expand(id, { projectRoot, projectId, projectAliases, homeDir, taskId } = {}) {
   const { state, records, policy } = await queryV2Records(projectRoot, { projectId, homeDir });
   if (!v2AllowsLegacyFallback(state)) {
     const effective = resolveEffectiveScope({ projectId: projectId ?? null }, 'all');
@@ -464,7 +464,13 @@ export async function expand(id, { projectRoot, projectId, projectAliases, homeD
         : legacyKind === 'project'
           ? records.find((record) => record.project_id === legacyId)
           : null);
-    if (!target) {
+    // V5-17 access limits: expand serves history (archived/superseded stay readable) but never
+    // crosses a project binding or another task's scope; such a target reads as not found.
+    const foreignProject = target && effective.projectId != null && target.project_id != null
+      && target.project_id !== effective.projectId && !(projectAliases ?? []).includes(target.project_id);
+    const foreignTask = target && target.scope === 'task' && typeof taskId === 'string' && taskId
+      && typeof target.meta?.taskId === 'string' && target.meta.taskId !== taskId;
+    if (!target || foreignProject || foreignTask) {
       return { id, fullContent: '', relatedItems: [] };
     }
     const [hit] = await attachFreshness([buildMemoryHit(target)], [target], { projectRoot });
