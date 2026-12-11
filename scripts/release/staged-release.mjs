@@ -50,9 +50,9 @@ const argOf = (flag) => { const i = process.argv.indexOf(flag); return i > 0 ? p
 const evidencePath = argOf('--upgrade-evidence') ?? path.join(root, '.ukit', 'storage', 'release-guard', `upgrade-${version}.json`);
 let upgradeEvidence = null;
 try { upgradeEvidence = JSON.parse(readFileSync(evidencePath, 'utf8')); } catch { /* no evidence: any --from stays unverified */ }
-const updatePath = resolveUpdatePath({ from: argOf('--from'), evidence: upgradeEvidence, version });
 let candidate = null;
 try { candidate = candidateFingerprint(root); } catch { /* not a git checkout: no candidate line rather than an invented one */ }
+const updatePath = resolveUpdatePath({ from: argOf('--from'), evidence: upgradeEvidence, version, fingerprint: candidate });
 const limits = `${process.platform}-${process.arch}, node ${process.version}, cài sạch qua npm trong thư mục tạm`;
 console.log(formatReleaseReportVi(r.summary, { candidate, updatePath, limits }));
 if (!r.ok) { console.error(`[staged-release] STOPPED at ${r.stage}: ${r.reason} (ledger ${ledgerPath}; fix and re-run to resume)`); process.exit(1); }

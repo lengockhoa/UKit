@@ -90,6 +90,10 @@ describe('update path is verified only with upgrade evidence', () => {
     expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, ok: false }, version: '4.0.0' }).verified).toBe(false);
     expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, candidate: '3.9.1' }, version: '4.0.0' }).verified).toBe(false);
     expect(resolveUpdatePath({ from: null, evidence: null, version: '4.0.0' })).toBeNull();
+    // Bound to the exact build: same version from another candidate (or unbound evidence) is not proof for this one.
+    expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, candidateFingerprint: 'aa' }, version: '4.0.0', fingerprint: 'aa' }).verified).toBe(true);
+    expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, candidateFingerprint: 'bb' }, version: '4.0.0', fingerprint: 'aa' }).verified).toBe(false);
+    expect(resolveUpdatePath({ from: '3.9.0', evidence: ok, version: '4.0.0', fingerprint: 'aa' }).verified).toBe(false);
   });
 
   // V5-11 #487
@@ -97,9 +101,15 @@ describe('update path is verified only with upgrade evidence', () => {
     const p = project();
     const unverified = cli(p, ['--from', '3.9.0']);
     expect(unverified).toContain('3.9.0 -> 4.0.0 qua ukit update (chưa kiểm chứng trong lần chạy này)');
-    const ev = path.join(p.root, 'upgrade.json');
-    fs.writeFileSync(ev, JSON.stringify({ ok: true, predecessor: '3.9.0', candidate: '4.0.0' }));
-    const verified = cli(p, ['--from', '3.9.0', '--upgrade-evidence', ev, '--ledger', path.join(p.root, 'l2.json')]);
+    // Evidence and the second ledger live outside the checkout so they do not change the candidate they are bound to.
+    const side = fs.mkdtempSync(path.join(path.dirname(p.root), 'w101-side-')); dirs.push(side);
+    const ev = path.join(side, 'upgrade.json');
+    const fp = candidateFingerprint(p.root);
+    fs.writeFileSync(ev, JSON.stringify({ ok: true, predecessor: '3.9.0', candidate: '4.0.0', candidateFingerprint: 'other-build' }));
+    const otherBuild = cli(p, ['--from', '3.9.0', '--upgrade-evidence', ev, '--ledger', path.join(side, 'l1.json')]);
+    expect(otherBuild).toContain('3.9.0 -> 4.0.0 qua ukit update (chưa kiểm chứng trong lần chạy này)');
+    fs.writeFileSync(ev, JSON.stringify({ ok: true, predecessor: '3.9.0', candidate: '4.0.0', candidateFingerprint: fp }));
+    const verified = cli(p, ['--from', '3.9.0', '--upgrade-evidence', ev, '--ledger', path.join(side, 'l2.json')]);
     expect(verified).toContain('Đường cập nhật: 3.9.0 -> 4.0.0 qua ukit update\n');
   });
 });

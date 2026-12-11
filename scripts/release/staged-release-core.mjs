@@ -75,8 +75,11 @@ const STATE_VI = {
 // Vietnamese delivery report: package, version, channel, integrity, consumer result and the failing stage.
 // consumerVerified is true only when a receipt backs the isolated-install verification of that channel.
 /** Update path claim + evidence: verified only when a passing upgrade-evidence file names this predecessor and candidate. */
-export function resolveUpdatePath({ from = null, evidence = null, version }) {
-  const proven = evidence && evidence.ok === true && evidence.candidate === version && typeof evidence.predecessor === 'string' && evidence.predecessor;
+// `fingerprint` (the current candidate) binds the evidence to this exact build: evidence naming another build of the same
+// version, or no build at all, is not proof for this candidate.
+export function resolveUpdatePath({ from = null, evidence = null, version, fingerprint = null }) {
+  const sameBuild = !fingerprint || evidence?.candidateFingerprint === fingerprint;
+  const proven = evidence && evidence.ok === true && evidence.candidate === version && sameBuild && typeof evidence.predecessor === 'string' && evidence.predecessor;
   if (proven && (!from || from === evidence.predecessor)) return { from: evidence.predecessor, verified: true };
   return from ? { from, verified: false } : null;
 }

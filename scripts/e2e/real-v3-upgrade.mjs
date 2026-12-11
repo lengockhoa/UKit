@@ -208,7 +208,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const ei = process.argv.indexOf('--evidence');
   if (ei > 0 && process.argv[ei + 1]) {
     fs.mkdirSync(path.dirname(process.argv[ei + 1]), { recursive: true });
-    fs.writeFileSync(process.argv[ei + 1], `${JSON.stringify({ schema: 'ukit-upgrade-evidence/1', ok: r.ok, predecessor: r.predecessor, candidate: r.candidate, via: 'ukit update', finishedAt: new Date().toISOString() }, null, 2)}\n`);
+    let candidateFingerprint = null;
+    try { candidateFingerprint = (await import('../release/candidate-state.mjs')).candidateFingerprint(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')); } catch { /* not a git checkout */ }
+    fs.writeFileSync(process.argv[ei + 1], `${JSON.stringify({ schema: 'ukit-upgrade-evidence/1', ok: r.ok, predecessor: r.predecessor, candidate: r.candidate, candidateFingerprint, via: 'ukit update', finishedAt: new Date().toISOString() }, null, 2)}\n`);
   }
   process.exit(r.ok ? 0 : 1);
 }

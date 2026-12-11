@@ -5,10 +5,10 @@ All notable changes to UKit are documented here.
 ## 5.2.41 - 2026-12-11
 
 ### Gap-closing wave 10 (189 more V5 requirements proven against their sentence)
-- Product fixes (memory identity): installs stamp `.ukit/storage/project-identity.json`; a moved repo recovers its memory by alias only when the stamp matches, every recorded root is gone and exactly one alias matches - otherwise it fails closed (a repo moved before this update has no stamp yet and is not recovered).
+- Product fixes (memory identity): resolving a project identity with minting stamps `.ukit/storage/project-identity.json` in that root; a moved repo recovers its memory by alias only when the stamp matches, every recorded root is gone and exactly one alias matches - otherwise it fails closed (a repo moved before this update has no stamp yet and is not recovered).
 - Product fixes (mission): `plan next` respects `after` dependencies; worktree allocation records dirty paths (capped at 200, `dirtyTruncated`); schedule evidence names its host (UNKNOWN when missing); dispatch can carry an opt-in `packet` (anchors, playbook, proof) - no engine emits it by default; `mission cleanup` help states that nothing is removed today and every claimed worktree is reported as kept.
 - Product fixes (acceptance evidence): proof is stamped with its platform and arch and goes stale with `environment-changed` when they differ (a runner-reported Node major is compared only when both sides carry one; the CLI's own Node is not stamped); re-recording the same check after an environment-only change records fresh proof; close-check reports every stale reason.
-- Product fixes (release): the staged release report names the candidate fingerprint and a verified update path (labelled unverified without matching upgrade evidence); release verification records OS release, CPUs, memory and git HEAD.
+- Product fixes (release): the staged release report names the candidate fingerprint and a verified update path (labelled unverified without upgrade evidence for this exact candidate fingerprint); release verification records OS release, CPUs, memory and git HEAD.
 - Tests: wave-10 suites for staged reports, stop provenance, plan readiness, closure acceptance, dispatch binding, recovery identity and memory provenance.
 - Ledger: 4584 done, 7147 partial, 48 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
 

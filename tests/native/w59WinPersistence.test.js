@@ -176,7 +176,8 @@ describe('UVE persistence on the real host filesystem', () => {
     fs.writeFileSync(lp, JSON.stringify({ pid: deadPid(), host: os.hostname(), token: 'gone', at: Date.now() }));
     fs.writeFileSync(path.join(q.root, 'b.js'), 'b3');
     const t0 = Date.now(); const r = computeImpact(q);
-    expect(r.commit).toBe('committed'); expect(Date.now() - t0).toBeLessThan(1000);
+    // "At once" = without waiting out the 10 s staleness window; a slow Windows runner may still take >1 s for the work itself.
+    expect(r.commit).toBe('committed'); expect(Date.now() - t0).toBeLessThan(5000);
     expect(fs.existsSync(lp)).toBe(false);
     // Start-token pid-reuse guard: unobservable on win32 (dead-pid reclaim only), observable elsewhere.
     if (process.platform === 'win32') expect(processStartToken(process.pid)).toBeNull(); else expect(processStartToken(process.pid)).toMatch(/\S/);
