@@ -34,8 +34,10 @@ export async function readHookInput({
   let total = 0;
   let truncated = false;
   let overflow = false;
+  let received = 0;
   for await (const chunk of stdin) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    received += buf.length;
     if (truncated || overflow) continue;
     if (total + buf.length > maxBytes) {
       if (overflowPolicy === 'refuse') {
@@ -74,7 +76,21 @@ export async function readHookInput({
     tempPath = path.join(dir, 'payload');
     fs.writeFileSync(tempPath, body);
   }
-  return { text: textBody.toString('utf8'), truncated, tempPath };
+  // Observed-boundary report: what this process actually saw on stdin. Transformations applied
+  // by the host BEFORE stdin (paste collapsing, attachment inlining) are not observable here and are
+  // never claimed; only the cut made at this boundary is reported.
+  const transformations = truncated
+    ? [{ boundary: 'hook-stdin', kind: 'byte-truncation', droppedBytes: received - textBody.length }]
+    : [];
+  const observed = {
+    boundary: 'hook-stdin',
+    receivedBytes: received,
+    deliveredBytes: textBody.length,
+    complete: !truncated,
+    transformations,
+    completePayloadPath: truncated ? null : (tempPath ? tempPath : 'stdin'),
+  };
+  return { text: textBody.toString('utf8'), truncated, tempPath, observed };
 }
 
 function parseArgs(argv) {
