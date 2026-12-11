@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.42 - 2026-12-11
+
+### Gap-closing wave 11 (8 more V5 requirements proven against their sentence)
+- Product fixes (mission goal): `goal activate` records the host's goal support level (`ukit-continuation` today; a native goal probe is a documented seam, not used) with the adapter version and lifecycle limits that follow the fallback reason; `goal status` shows it.
+- Product fixes (mission schedule): dispatch rows carry their task id and task revision.
+- Product fixes (release): the staged release update path fails closed when no candidate fingerprint is known (never verified from upgrade evidence alone).
+- Tests: wave-11 suites for release evidence, prebuilt clean installs, staged updates, journal checkpoints, goal support, schedule binding and exact dirty paths with spaces.
+- Ledger: 4592 done, 7139 partial, 48 open, 10 n/a over 11789 requirements; `trace-master verify` PASS. Not all conditions pass yet.
+
 ## 5.2.41 - 2026-12-11
 
 ### Gap-closing wave 10 (189 more V5 requirements proven against their sentence)

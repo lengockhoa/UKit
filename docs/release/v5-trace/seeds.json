@@ -237307,6 +237307,103 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
    "wave": "w10"
+  },
+  {
+   "row": "V5-11",
+   "from": 492,
+   "to": 492,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w111ReleaseEvidence.test.js#exactly one verified artifact is selected"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w11"
+  },
+  {
+   "row": "V5-11",
+   "from": 446,
+   "to": 446,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w111ReleaseEvidence.test.js#records environment, invocation, expected versus observed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w11"
+  },
+  {
+   "row": "V5-11",
+   "from": 121,
+   "to": 121,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w111PrebuildClean.test.js#package contents"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w11"
+  },
+  {
+   "row": "V5-11",
+   "from": 131,
+   "to": 131,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w111PrebuildClean.test.js#dependencies are resolved first"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w11"
+  },
+  {
+   "row": "V5-11",
+   "from": 134,
+   "to": 134,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w111PrebuildClean.test.js#the installer owns the persistent effect"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w11"
+  },
+  {
+   "row": "V5-02",
+   "from": 85,
+   "to": 85,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w112GoalSupport.test.js#detects an unavailable or unverified native path before falling back",
+    "test:tests/mission/w112GoalSupport.test.js#uses the native path only when it is available and verified"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w11"
+  },
+  {
+   "row": "V5-02",
+   "from": 283,
+   "to": 283,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w112GoalSupport.test.js#exercises the fallback on a host whose native operation is absent"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w11"
+  },
+  {
+   "row": "V5-02",
+   "from": 45,
+   "to": 45,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w112ScheduleMasterMap.test.js#each scheduled dispatch row names its master task"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w11"
   }
  ]
 }
