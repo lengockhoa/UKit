@@ -528,6 +528,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         log(`[UKit] metrics compare ${cmp.baseline.missionId || refs[0]} -> ${cmp.candidate.missionId || refs[1]} (delta = candidate - baseline; n/a = not recorded)`);
         log(`[UKit]   turns ${f(cmp.delta.turns)}; turns to completion ${f(cmp.delta.turnsToCompletion)}; median latency ${f(cmp.delta.medianLatencyMs)} ms; max latency ${f(cmp.delta.maxLatencyMs)} ms`);
         log(`[UKit]   duplicate dispatches ${f(cmp.delta.duplicateDispatches)}; duplicate verifications ${f(cmp.delta.duplicateVerifications)}`);
+        log(cmp.comparable ? '[UKit]   equivalent workload and acceptance: yes' : `[UKit]   NOT a like-for-like comparison (${cmp.caveats.join(', ')}); deltas are not an efficiency effect`);
         return;
       }
       let ids = missionId ? [missionId] : [];

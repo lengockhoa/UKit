@@ -135,10 +135,11 @@ export function worktreeSnapshot({ projectRoot, sessionKey }) {
     return Object.entries(read(root).claims).filter(([, c]) => c.sessionKey === sessionKey).map(([wt, c]) => {
       const v = verifyWorktreeBinding({ projectRoot: root, sessionKey, worktree: wt });
       const head = v.worktree ? git(wt, ['rev-parse', 'HEAD']) : null;
+      const branch = head ? git(wt, ['symbolic-ref', '--short', '-q', 'HEAD']) : null; // null = detached HEAD or unbound
       const changed = head ? (git(wt, ['diff', '--name-only', `${c.base}..HEAD`]) || '').split('\n').filter(Boolean) : [];
       // -z keeps each record's leading status column (git() trims stdout, which would eat " M"'s space) and raw paths.
       const dirty = head ? (gitRaw(wt, ['status', '--porcelain', '-z', '--untracked-files=all']) || '').split('\0').filter((l) => l.length > 3).map((l) => l.slice(3)) : [];
-      return { path: wt, bound: Boolean(v.worktree), reason: v.reason, base: c.base, head, changed, dirty, missionId: c.missionId ?? null };
+      return { path: wt, bound: Boolean(v.worktree), reason: v.reason, base: c.base, head, branch, changed, dirty, missionId: c.missionId ?? null };
     });
   } catch { return []; }
 }

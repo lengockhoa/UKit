@@ -139,5 +139,12 @@ export function compareEfficiency(a, b) {
   const A = pick(a); const B = pick(b);
   const delta = {};
   for (const k of Object.keys(A)) if (k !== 'closed') delta[k] = dl(A[k], B[k]);
-  return { baseline: { missionId: a?.missionId ?? null, ...A }, candidate: { missionId: b?.missionId ?? null, ...B }, delta };
+  // Equivalence caveats: a time/resource delta is only a like-for-like effect when both runs did the same workload and reached
+  // the same observable acceptance (closed vs not). Anything else is reported, never silently compared as equal.
+  const caveats = [];
+  if (A.turns === null || B.turns === null) caveats.push('workload-unrecorded');
+  else if (A.turns !== B.turns) caveats.push('workload-differs');
+  if (A.closed !== B.closed) caveats.push('acceptance-differs');
+  const comparable = caveats.length === 0;
+  return { baseline: { missionId: a?.missionId ?? null, ...A }, candidate: { missionId: b?.missionId ?? null, ...B }, delta, comparable, caveats };
 }
