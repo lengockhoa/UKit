@@ -49,6 +49,11 @@ describe('settings defaults migration (v3: opus main)', () => {
     expect(run({ model: 'sonnet', effortLevel: 'high' }, { migrateDefaults: true })).toMatchObject({ model: 'opus', effortLevel: 'medium' });
   });
 
+  it('no marker + sonnet/medium (pre-marker install): only the legacy-shipped model key moves to opus', () => {
+    expect(run({ model: 'sonnet', effortLevel: 'medium', statusLine: { type: 'x' } }, { migrateDefaults: true, migrationMarker: null }))
+      .toMatchObject({ model: 'opus', effortLevel: 'medium', statusLine: { type: 'x' } });
+  });
+
   it('no marker + legacy mixed migrates only the shipped key', () => {
     expect(run({ model: 'sonnet', effortLevel: 'low' }, { migrateDefaults: true })).toMatchObject({ model: 'opus', effortLevel: 'low' });
   });

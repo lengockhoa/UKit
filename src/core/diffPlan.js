@@ -142,15 +142,15 @@ async function checkLinkStatus(targetPath, linkTarget) {
 //      reached through pinned agents, not the main session).
 //   v3 `orchestrator-opus-v3` (owner direction 2026-12-11): shipped sonnet/medium -> opus/medium
 //      (main = Tier 3 orchestrator; coding lanes are handed to Tier 2 workers automatically).
-//   - marker === v2 id: the file was managed through the sonnet era; migrate only when the FULL pair
-//     is still exactly model "sonnet" + effortLevel "medium";
-// A key is migrated ONLY when the file is UKit-tracked, v2 has not run (install.json
+// A key is migrated ONLY when the file is UKit-tracked, v3 has not run (install.json
 // `settingsDefaultsMigration`), and the user's values still equal a default UKit provably shipped:
-//   - marker === v1 id: the file was managed through the opus era; migrate only when the FULL pair
-//     is still exactly model "opus" + effortLevel "medium" (a changed effort = deliberate edit);
+//   - marker === v2 id: the file was managed through the sonnet era; migrate only when the FULL pair
+//     is still exactly model "sonnet" + effortLevel "medium" (a changed effort = deliberate edit);
+//   - marker === v1 id: the file was managed through the opus era; the FULL pair "opus" + "medium"
+//     already equals the v3 template, so nothing changes;
 //   - install.json `settingsShippedDefaults` (recorded when UKit created the file) equals the full pair;
 //   - no marker (very old install): legacy sonnet/high chain straight to the template
-//     (sonnet stays sonnet, effortLevel high -> medium), key by key.
+//     (model sonnet -> opus, effortLevel high -> medium), key by key.
 // A bare value match without provenance never overwrites anything; settings.local.json and user
 // settings (never edited by UKit) always win at runtime.
 export const SETTINGS_DEFAULTS_MIGRATION_ID = 'orchestrator-opus-v3';

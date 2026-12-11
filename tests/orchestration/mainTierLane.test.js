@@ -5,9 +5,10 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const load = () => import('../../template_project/.claude/ukit/index/route-task.mjs');
-const TIERS = JSON.parse(fs.readFileSync(path.resolve('template_project/ukit/storage/config.json'), 'utf8'));
+const TIERS = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'template_project/ukit/storage/config.json'), 'utf8'));
 
 let root;
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-main-tier-')); });

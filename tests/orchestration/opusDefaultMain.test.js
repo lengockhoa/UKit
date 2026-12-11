@@ -8,8 +8,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildTierLane, resolveMainTier, TIER_WORKER_AGENT } from '../../template_project/.claude/ukit/index/tier-lane.mjs';
 import { buildDefaultRuntimeConfig } from '../../src/core/runtimeConfig.js';
+import { fileURLToPath } from 'node:url';
 
-const readJson = (p) => JSON.parse(fs.readFileSync(path.resolve(p), 'utf8'));
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const repoPath = (p) => path.join(REPO, p);
+
+const readJson = (p) => JSON.parse(fs.readFileSync(repoPath(p), 'utf8'));
 const SHIPPED = readJson('template_project/ukit/storage/config.json');
 
 let root;
@@ -22,13 +26,13 @@ describe('Opus is the default main (orchestrator) model', () => {
     expect(SHIPPED.orchestration.orchestratorModel).toBe('claude-opus-5');
     expect(buildDefaultRuntimeConfig().orchestration.orchestratorModel).toBe('claude-opus-5');
     // .codex/settings.json is a rendered template (not strict JSON before render): match the field text.
-    const codex = fs.readFileSync(path.resolve('template_project/.codex/settings.json'), 'utf8');
+    const codex = fs.readFileSync(repoPath('template_project/.codex/settings.json'), 'utf8');
     expect(codex).toMatch(/"modelField": "orchestration\.orchestratorModel",\s*"defaultModel": "claude-opus-5"/);
   });
 
   it('a fresh Claude Code project resolves the main tier to smart from the shipped settings.json', () => {
     fs.mkdirSync(path.join(root, '.claude'), { recursive: true });
-    fs.copyFileSync(path.resolve('template_project/.claude/settings.json'), path.join(root, '.claude', 'settings.json'));
+    fs.copyFileSync(repoPath('template_project/.claude/settings.json'), path.join(root, '.claude', 'settings.json'));
     expect(resolveMainTier({ rootDir: root, config: SHIPPED, env: {} })).toEqual({ tier: 'smart', source: '.claude/settings.json' });
   });
 
