@@ -99,6 +99,8 @@ export function scheduleEvidence({ projectRoot, missionId } = {}) {
     rows.push({
       toolUseId: d.toolUseId,
       lane: d.lane ?? UNK, tier: d.tier ?? UNK, host: d.host ?? UNK,
+      // V5-02 #45: the master requirement map reaches scheduling through the task a dispatch is bound to.
+      taskId: d.taskId ?? null, taskRevision: d.taskRevision ?? null,
       heavy: d.heavy ? d.heavy : false,
       declaredFiles: Array.isArray(d.files) ? d.files : [],
       background: Boolean(d.background),
