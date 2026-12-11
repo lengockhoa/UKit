@@ -464,7 +464,9 @@ export async function expand(id, { projectRoot, projectId, projectAliases, homeD
         : legacyKind === 'project'
           ? records.find((record) => record.project_id === legacyId)
           : null);
-    if (!target) {
+    // Forget means forget: an archived record that was not replaced by a newer one (forgotten or
+    // archived by the owner) is never served back through expand. Superseded history stays viewable.
+    if (!target || (target.status === 'archived' && !target.superseded_by)) {
       return { id, fullContent: '', relatedItems: [] };
     }
     const [hit] = await attachFreshness([buildMemoryHit(target)], [target], { projectRoot });

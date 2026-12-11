@@ -39,6 +39,11 @@ describe('w123 forget and derived index', () => {
     expect(hook.previous).toContain('every month');
     // the derived index no longer holds the forgotten id after the next query
     expect(indexDocIds(root)).toEqual([keep.id]);
+    // expand by exact id (the remaining normal retrieval path) no longer serves the forgotten body
+    const expanded = await sb.cli(root, ['expand', gone.id]);
+    expect(expanded).not.toContain('every quarter');
+    expect(expanded).not.toContain(gone.id);
+    expect(await sb.cli(root, ['expand', keep.id])).toContain('every month'); // sibling still opens
   });
 
   // V5-17 #335
