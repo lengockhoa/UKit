@@ -88,8 +88,8 @@ describe('V5-16 mismatched candidate identity is rejected before use', () => {
 });
 
 describe.skipIf(!hostBin || process.platform === 'win32')('V5-16 supported input and failure semantics preserved by the rewired discovery', () => {
-  // V5-16 #149
-  it('files that vanish between listing and hashing and over-cap files give the same records on native and JS paths', async () => {
+  // parity extra (not claimed)
+  it('over-cap and empty files give the same records on native and JS paths', async () => {
     const root = makeFixtureRepo(tmps);
     fs.writeFileSync(path.join(root, 'src', 'big.js'), 'x'.repeat(9 * 1024 * 1024));
     fs.writeFileSync(path.join(root, 'src', 'empty.js'), '');
