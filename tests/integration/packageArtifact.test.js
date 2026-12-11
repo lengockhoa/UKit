@@ -512,7 +512,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2026-12-11 5.2.40 wave 9: ~14 KB of new shipped runtime (predecessor goals, bench reuse rule, attempt-keyed
     //   receipts, mission raw, fidelity warnings, publish channel guard, migrated-store recall in hook/router).
     //   Measured 11,947,255 before the 5.2.40 entry. Raised once 11,955,000 -> 11,975,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_975_000);
+    // 2026-12-11 5.2.42 wave 11: ~2 KB of new shipped runtime (goal support level + lifecycle limits,
+    //   schedule dispatch task binding, fail-closed update path). CI measured 11,975,574 with the 5.2.42 entry.
+    //   Raised once 11,975,000 -> 11,985,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_985_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
