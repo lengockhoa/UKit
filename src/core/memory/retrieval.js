@@ -470,7 +470,7 @@ export async function expand(id, { projectRoot, projectId, projectAliases, homeD
       && target.project_id !== effective.projectId && !(projectAliases ?? []).includes(target.project_id);
     const foreignTask = target && target.scope === 'task' && typeof taskId === 'string' && taskId
       && typeof target.meta?.taskId === 'string' && target.meta.taskId !== taskId;
-    const forgotten = target && target.status === 'archived' && !target.superseded_by;
+    const forgotten = target && target.status === 'archived' && (!target.superseded_by || target.reason === 'forgotten');
     if (!target || foreignProject || foreignTask || forgotten) {
       return { id, fullContent: '', relatedItems: [] };
     }

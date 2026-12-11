@@ -1007,7 +1007,9 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
   if (subcommand === 'expand') {
-    const id = rest.join(' ').trim();
+    // V5-17: `--task <id>` keeps another task's task-scope record unreadable.
+    const taskFlag = extractFlag(rest, '--task');
+    const id = taskFlag.rest.join(' ').trim();
     if (!id) {
       throw new Error('Missing memory id. Usage: ukit memory expand <id>');
     }
@@ -1018,6 +1020,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       projectId: projectContext.project.id ?? null,
       projectAliases: projectContext.project.aliases ?? [],
       homeDir,
+      ...(taskFlag.value ? { taskId: taskFlag.value } : {}),
     });
     // FR-007: the hit block carries citation/freshness/reasons — provenance
     // surface only, never record meta. Legacy lane has no hit; its

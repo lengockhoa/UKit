@@ -1,5 +1,5 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=b4d6990cb0d017cf9954b2d4f9cc0a0c09e717d5 files=72 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=887460e2664c51a6e94cb8f1713d856b6301f07e files=72 -->
 
 Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 2026-12-11). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 20
 - mirror: `template_project/.claude/ukit/index/lib/semantic-lane.mjs` -> `src/index/semanticLane.js`
 - mirror: `template_project/.claude/ukit/index/route-catalog.mjs` -> `src/index/routeCatalog.js`
 - mirror: `template_project/.claude/ukit/index/route-task.mjs` -> `src/index/taskRouting.js`
-- tests (238): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
+- tests (237): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...

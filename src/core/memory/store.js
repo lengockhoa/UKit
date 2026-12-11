@@ -361,7 +361,8 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   const archiveAll = async (records) => {
     let archived = 0;
     for (const record of records) {
-      if (record.status !== 'archived') {
+      // A superseded (already archived) record is still marked forgotten so expand stops serving it.
+      if (record.status !== 'archived' || record.reason !== 'forgotten') {
         const res = await mutateMemory(
           { kind: 'project', projectRoot, homeDir },
           { op: 'forget', payload: { id: record.id } },

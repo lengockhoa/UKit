@@ -44,6 +44,7 @@ export const RECORD_REASONS = Object.freeze([
   'purged',
   'review',
   'unknown-status',
+  'forgotten',
 ]);
 
 export const EVIDENCE_KINDS = Object.freeze([

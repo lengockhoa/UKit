@@ -46,6 +46,20 @@ describe('w123 forget and derived index', () => {
     expect(await sb.cli(root, ['expand', keep.id])).toContain('every month'); // sibling still opens
   });
 
+  // V5-17 #321
+  it('forgetting an already superseded record also closes expand, while unforgotten superseded history still opens', async () => {
+    sb = makeSandbox('w123-forget-sup-');
+    const root = sb.project('a');
+    const old = await sb.add(root, 'ibis backup window is sunday night');
+    await sb.add(root, 'ibis backup window is saturday night', { supersedes: [old.id] });
+    const hist = await sb.add(root, 'ibis restore drill is quarterly');
+    await sb.add(root, 'ibis restore drill is monthly', { supersedes: [hist.id] });
+    expect(await sb.cli(root, ['expand', old.id])).toContain('sunday night'); // superseded history is viewable
+    await sb.cli(root, ['forget', old.id]);
+    expect(await sb.cli(root, ['expand', old.id])).not.toContain('sunday night');
+    expect(await sb.cli(root, ['expand', hist.id])).toContain('quarterly');
+  });
+
   // V5-17 #335
   // V5-17 #358
   it('a corrective change rebuilds only the changed index entry and queries reflect it, not the earlier cached result', async () => {

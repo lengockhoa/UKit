@@ -37,6 +37,9 @@ describe('w121 V5-17 access limits and current context', () => {
     expect((await expand(task.id, { projectRoot: a, projectId: idA, homeDir: sb.home, taskId: 'T-1' })).fullContent).toContain('T-1 only');
     expect(await expand(task.id, { projectRoot: a, projectId: idA, homeDir: sb.home, taskId: 'T-2' }))
       .toEqual({ id: task.id, fullContent: '', relatedItems: [] });
+    // the CLI expand honours the same task limit
+    expect(await sb.cli(a, ['expand', task.id, '--task', 'T-1'])).toContain(task.id);
+    expect(await sb.cli(a, ['expand', task.id, '--task', 'T-2'])).not.toContain(task.id);
     // the CLI search lane for the other project returns nothing either
     expect(await sb.cli(b, ['search', 'zebra', 'export', 'rule'])).toBe('[UKit] No memory matches found.');
   });
