@@ -791,8 +791,8 @@ async function runAdviseInner({
         const f = l.findings.find((x) => x.id === it.id);
         const at = new Date().toISOString();
         const ev = { event: f ? (it.reopenCause ? 'reopened' : 'escalated') : 'raised', at, callId, rev: ctx.binding?.rev || null, ...(it.reopenCause ? { cause: it.reopenCause } : {}) };
-        if (f) { Object.assign(f, { kind: it.kind, status: 'open', title: it.title, lastSeen: at, binding: ctx.binding, ...(it.reopenCause ? { reopenCause: it.reopenCause } : {}) }); pushHistory(f, ev); }
-        else { const nf = { id: it.id, kind: it.kind, title: clipBytes(it.title, 300), status: 'open', firstSeen: at, callId, binding: ctx.binding }; pushHistory(nf, ev); l.findings.push(nf); }
+        if (f) { Object.assign(f, { kind: it.kind, status: 'open', title: it.title, evidence: safe(clipBytes(it.evidence, 300), 'evidence'), fix: safe(clipBytes(it.fix, 300), 'fix'), lastSeen: at, binding: ctx.binding, ...(it.reopenCause ? { reopenCause: it.reopenCause } : {}) }); pushHistory(f, ev); }
+        else { const nf = { id: it.id, kind: it.kind, title: clipBytes(it.title, 300), status: 'open', firstSeen: at, callId, binding: ctx.binding, evidence: safe(clipBytes(it.evidence, 300), 'evidence'), fix: safe(clipBytes(it.fix, 300), 'fix') }; pushHistory(nf, ev); l.findings.push(nf); }
       }
       if (l.findings.length > 200) l.findings = l.findings.slice(-200);
       l.lastDiffHash = ctx.diffHash;
