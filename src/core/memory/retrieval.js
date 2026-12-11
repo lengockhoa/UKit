@@ -464,13 +464,14 @@ export async function expand(id, { projectRoot, projectId, projectAliases, homeD
         : legacyKind === 'project'
           ? records.find((record) => record.project_id === legacyId)
           : null);
-    // V5-17 access limits: expand serves history (archived/superseded stay readable) but never
-    // crosses a project binding or another task's scope; such a target reads as not found.
+    // V5-17 access limits: expand serves superseded history but never crosses a project binding
+    // or another task's scope, and never serves back a forgotten (archived, not superseded) record.
     const foreignProject = target && effective.projectId != null && target.project_id != null
       && target.project_id !== effective.projectId && !(projectAliases ?? []).includes(target.project_id);
     const foreignTask = target && target.scope === 'task' && typeof taskId === 'string' && taskId
       && typeof target.meta?.taskId === 'string' && target.meta.taskId !== taskId;
-    if (!target || foreignProject || foreignTask) {
+    const forgotten = target && target.status === 'archived' && !target.superseded_by;
+    if (!target || foreignProject || foreignTask || forgotten) {
       return { id, fullContent: '', relatedItems: [] };
     }
     const [hit] = await attachFreshness([buildMemoryHit(target)], [target], { projectRoot });
