@@ -377,7 +377,7 @@ export function renderLanguageLine(st, max = 400) {
   if (!st?.prompts?.length) return '';
   const rows = st.prompts.slice(-6).map((r) => `${r.promptId} ${r.lang} ${r.path}${r.path === 'normalized' ? ` (${r.calls} call${r.calls === 1 ? '' : 's'}, ${r.ref})` : ''}`);
   const more = st.prompts.length > 6 ? `; +${st.prompts.length - 6} earlier` : '';
-  const t = `LANGUAGE: operating ${st.binding.operating} / delivery ${st.binding.delivery}${st.binding.bound ? ' (bound)' : ''}; normalization calls ${st.calls}; ${rows.join('; ')}${more}${st.pending.length ? `; reuse or reserve before translating: ukit mission normalize --prompt ${st.pending.at(-1)} --reserve` : ''}`;
+  const t = `LANGUAGE: operating ${st.binding.operating} / delivery ${st.binding.delivery}${st.binding.bound ? ' (bound)' : ''}; normalization calls ${st.calls}; ${rows.join('; ')}${more}${st.pending.length ? `; optional English note not stored for ${st.pending.at(-1)}; read the original` : ''}`;
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
@@ -426,7 +426,7 @@ export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = []
   return { ok: findings.length === 0, findings };
 }
 
-const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.';
+const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.';
 
 // G22 short-prompt lane: a short one-task Vietnamese prompt (the laptop flow: many short consecutive prompts) is read
 // directly — the normalize round-trip only pays off for long masters whose tail requirements must survive compaction.
@@ -438,10 +438,15 @@ export function isShortPrompt(text) {
 
 // Short English instruction injected through the capture additionalContext path.
 export function languageInstruction({ lang, cached, promptId, delivery = 'vi', short = false }) {
+  // Owner direction (2026-12-11): Vietnamese in, Vietnamese out, English inside — but NEVER translate the
+  // ask first. A translated working copy loses project terms and the prompt's context, so the original
+  // is always read directly as the source of truth; `cached`/`short` are kept for callers, not used.
+  void short;
   const parts = [];
-  if (lang === 'vi' && !cached && short) parts.push(`Owner prompt ${promptId} is a short Vietnamese task: read it directly (no normalization needed) and complete it this turn.`);
-  else if (lang === 'vi' && !cached) parts.push(`Owner prompt ${promptId} is Vietnamese: produce its English working representation once, store it with \`ukit mission normalize --prompt ${promptId} --file <english.md>\`, then operate in English.`);
-  else if (lang === 'vi') parts.push(`Owner prompt ${promptId} is Vietnamese: use its cached English representation (ukit mission recall ${promptId} / normalized/) and operate in English.`);
+  if (lang === 'vi') {
+    parts.push(`Owner prompt ${promptId} is Vietnamese: read the original directly — it is the source of truth for every requirement, term and name (do not translate or rewrite the ask first); think, plan, code and brief workers in English; complete it this turn.`);
+    if (cached) parts.push(`An earlier English note for ${promptId} exists (ukit mission recall ${promptId}); use it only next to the original, never instead of it.`);
+  }
   if (delivery === 'vi') parts.push(FINAL);
   return parts.join(' ');
 }

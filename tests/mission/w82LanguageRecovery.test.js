@@ -77,7 +77,7 @@ describe('a failed translation keeps the budget and the truthful state', () => {
     const st = state(c);
     expect(st.prompts[0].path).toBe('pending');
     expect(st.pending).toEqual(['P-1']);
-    expect(renderLanguageLine(st)).toContain('P-1 vi pending; reuse or reserve before translating: ukit mission normalize --prompt P-1 --reserve');
+    expect(renderLanguageLine(st)).toContain('P-1 vi pending; optional English note not stored for P-1; read the original');
     expect(reserveNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.sha, owner: 'omp-222' })).toMatchObject({ status: 'pending', owner: 'codex-111' });
   });
 });
@@ -196,7 +196,7 @@ describe('provenance and durable reuse of the English representation', () => {
     const c = await viMission();
     putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.sha, english: EN, source: VI });
     const out = await send(c, VI);
-    expect(out).toContain('Owner prompt P-2 is Vietnamese: use its cached English representation');
+    expect(out).toContain('An earlier English note for P-2 exists');
     expect(out).not.toContain('produce its English working representation once');
   });
 });
@@ -263,8 +263,8 @@ describe('English fast path through the real capture and dispatch entry points',
   // V5-20 #200
   it('the language instruction is identical for every harness because it depends only on prompt language and cache state', () => {
     const a = languageInstruction({ lang: 'vi', cached: false, promptId: 'P-3', delivery: 'vi' });
-    expect(a).toContain('ukit mission normalize --prompt P-3 --file <english.md>');
+    expect(a).toContain('read the original directly');
     expect(languageInstruction({ lang: 'en', cached: false, promptId: 'P-3', delivery: 'en' })).toBe('');
-    expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P-3', delivery: 'vi', short: true })).toContain('short Vietnamese task: read it directly');
+    expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P-3', delivery: 'vi', short: true })).toContain('read the original directly');
   });
 });

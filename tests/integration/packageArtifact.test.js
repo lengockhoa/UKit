@@ -343,7 +343,9 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2026-10-30 owner authorization (one-time): route publication protocol + handoff provenance authority.
     //   Packed ceiling 3,470,000 -> 3,500,000; measured 3,476,336 (HEAD 3,464,577, +11,759), 746 files vs 745
     //   (new shipped handoff-provenance.mjs). No further increase authorized; no safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_500_000);
+    // 2026-12-11 v3.9 Stop completion gate restored (owner decision): stop-coordinator + ledger evaluator
+    //   (~+100 KB packed). Ceiling 3,500,000 -> 3,700,000; measured 3,600,805. No safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_700_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -515,7 +517,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2026-12-11 5.2.42 wave 11: ~2 KB of new shipped runtime (goal support level + lifecycle limits,
     //   schedule dispatch task binding, fail-closed update path). CI measured 11,975,574 with the 5.2.42 entry.
     //   Raised once 11,975,000 -> 11,985,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_985_000);
+    //   2026-12-11: Stop completion gate restored (owner decision) -> unpacked ceiling 11,985,000 -> 12,500,000 (measured 12,367,112).
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_500_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

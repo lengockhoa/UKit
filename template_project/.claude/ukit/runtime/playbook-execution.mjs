@@ -14,6 +14,8 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 
 export const FEATURE_PLAYBOOK_ID = 'feature-implementation';
+// Refused main-thread source writes (delegation-gate.mjs) before the run ends as BLOCKED.
+export const DELEGATION_VIOLATION_LIMIT = 3;
 
 // ─── Phase 1: the step contract ─────────────────────────────────────────────
 // ONE registry. execution-ledger.mjs builds its PLAYBOOK_STEP_MAPS entry from
@@ -494,7 +496,7 @@ export function assessIntegration(run, { cwd, verdictCurrent = null } = {}) {
 // ─── Phase 4: review inputs and obligation ──────────────────────────────────
 /**
  * Pure mapping from run facts to the EXISTING review policy's inputs. This
- * module decides nothing: callers merge these into their single
+ * module decides nothing: stop-coordinator merges these into its single
  * evaluateReviewPolicy call (no second decision plane). Non-delegated runs
  * return {applicable:false} and the policy sees exactly what it saw before.
  */
@@ -569,6 +571,7 @@ export function reviewObligation(run, decision) {
 export function evaluatePlaybookAcceptance({
   playbookId, missingSteps = [], requiredSteps = [], run = null, cwd, verdictCurrent = null,
   reviewDecision = null, delegationRequired = false, host = 'claude-code', contractEvidence = null,
+  delegationBlocked = false,
 } = {}) {
   if (playbookId !== FEATURE_PLAYBOOK_ID) return { applicable: false, delegated: false, verdict: 'NOT_APPLICABLE', facts: {}, reasons: [], unsupported: [] };
   const integration = assessIntegration(run || emptyPlaybookRun(), { cwd, verdictCurrent });
@@ -585,6 +588,7 @@ export function evaluatePlaybookAcceptance({
     executor: { required: delegationRequired === true, ok: true, inlineWrites: run?.inlineWrites || 0 },
   };
   if (missingSteps.length) reasons.push(`missing-required-step:${missingSteps.join(',')}`);
+  if (delegationBlocked) { facts.executor.ok = false; reasons.push('delegation-violation-blocked'); }
   if (delegationRequired && (!delegated || normalizeHost(host) === 'omp')) {
     // Inline writes are NEGATIVE evidence the orchestrator itself edited, and that holds on omp too:
     // its ledgers are session-keyed and a worker runs in its OWN session (live: the main ledger held

@@ -8,11 +8,12 @@ describe('internal work is operated in English while delivery follows the owner 
     const vi = 'Hãy sửa lỗi đăng nhập và chạy lại toàn bộ kiểm thử cho tôi nhé, cảm ơn nhiều.';
     expect(detectLanguage(vi).lang).toBe('vi');
     const ins = languageInstruction({ lang: 'vi', cached: false, promptId: 'p1', delivery: 'vi' });
-    expect(ins).toContain('English working representation');
-    expect(ins).toContain('operate in English');
+    expect(ins).toContain('read the original directly');
+    expect(ins).toContain('do not translate or rewrite the ask first');
+    expect(ins).toContain('think, plan, code and brief workers in English');
     const cachedIns = languageInstruction({ lang: 'vi', cached: true, promptId: 'p1', delivery: 'vi' });
-    expect(cachedIns).toContain('operate in English');
-    expect(cachedIns).toContain('cached English representation');
+    expect(cachedIns).toContain('think, plan, code and brief workers in English');
+    expect(cachedIns).toContain('use it only next to the original, never instead of it');
   });
 
   // V5-15 #16

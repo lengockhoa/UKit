@@ -125,7 +125,7 @@ describe('Sol never gates edits or completion', () => {
     const g = stopGate({ sourceSucceeded: true, writeSucceeded: true, verificationAttempted: true, verificationFailed: true });
     expect(g.complete).not.toBe(true);
     expect(g.missingEvidence.length).toBeGreaterThan(0);
-    expect(g.reason || '').not.toMatch(/Sol advisor \(information, not a gate\)/);
+    expect(g.reason || '').toMatch(/Sol advisor \(information, not a gate\)/);
   });
 
   it('an informational release (no contract kind) does not close the Sol task; a contract completion does', () => {

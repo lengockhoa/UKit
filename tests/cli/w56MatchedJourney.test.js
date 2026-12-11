@@ -55,7 +55,8 @@ describe('matched masters through the installed CLI', () => {
     fs.writeFileSync(path.join(root, 'master.md'), VI);
     fs.writeFileSync(path.join(root, 'english.md'), EN);
     const cap = await run('capture', '--master', 'master.md');
-    expect(cap.out).toContain('ukit mission normalize --prompt P-1 --file <english.md>');
+    expect(cap.out).toContain('read the original directly');
+    expect(cap.out).not.toContain('ukit mission normalize');
     expect((await run('normalize', '--prompt', 'P-1', '--reserve')).out).toContain('reserved normalization of P-1');
     expect((await run('normalize', '--prompt', 'P-1', '--reserve')).out).toContain('being produced by another worker');
     const store = await run('normalize', '--prompt', 'P-1', '--file', 'english.md');

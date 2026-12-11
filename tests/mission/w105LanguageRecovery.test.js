@@ -101,7 +101,7 @@ describe('V5-20 delivery binding, short lane and mapping order', () => {
     expect(isShortPrompt(LONG_VI)).toBe(false);
     const c = await mk(short);
     expect(lang(c).prompts[0]).toMatchObject({ lang: 'vi', path: 'short', calls: 0 });
-    expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P', short: true, delivery: 'en' })).toMatch(/short Vietnamese task: read it directly/);
+    expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P', short: true, delivery: 'en' })).toMatch(/read the original directly/);
   });
 
   // V5-20 #71

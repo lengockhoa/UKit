@@ -42,7 +42,7 @@ describe('playbook: pre-stop reconciliation section exists (text)', () => {
 
   it('states v4 has no blocking Stop gate and the executor carries the run forward', () => {
     expect(command).toMatch(/registers no blocking Stop hook/i);
-    expect(command).toMatch(/No Stop gate \(UKit v4\)/);
+    expect(command).toMatch(/Stop gate \(v3\.9 semantics, finite\)/);
   });
 
   it('reconciles all ten stop dimensions by name', () => {

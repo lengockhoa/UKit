@@ -21,11 +21,13 @@ describe('short Vietnamese prompts (G22)', () => {
     const c = await setup();
     const out = await run(c, 'sửa lỗi nút lưu không chạy giúp anh');
     expect(out).not.toContain('normalize');
-    expect(out).toMatch(/short Vietnamese task: read it directly .*complete it this turn/);
+    expect(out).toMatch(/read the original directly .*complete it this turn/);
     expect(out).toContain('pick the sensible default, state it in one line and finish the task');
   });
 
   it('the instruction stays the long-master wording when short is not set', () => {
-    expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P-1' })).toContain('ukit mission normalize --prompt P-1');
+    const ins = languageInstruction({ lang: 'vi', cached: false, promptId: 'P-1' });
+    expect(ins).toContain('read the original directly');
+    expect(ins).not.toContain('normalize');
   });
 });

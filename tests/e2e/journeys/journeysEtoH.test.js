@@ -8,16 +8,16 @@ import { makeSandbox, cleanupAll, install, ukit, readSettings, runInstalledHook,
 afterEach(cleanupAll);
 const STOP_FAMILY = ['Stop', 'SubagentStop', 'TaskCompleted', 'TeammateIdle'];
 
-describe('Journey E: turn end is never gated', () => {
-  it('installed settings register no Stop-family hook and no retired gate command', () => {
+describe('Journey E: turn end is gated only by the finite v3.9 completion gate', () => {
+  it('installed settings register the completion gate on Stop only (no subagent/task/teammate gating)', () => {
     const s = makeSandbox();
     install(s);
     const hooks = readSettings(s).hooks;
-    for (const e of STOP_FAMILY) expect(hooks[e], e).toBeUndefined();
-    expect(JSON.stringify(hooks)).not.toMatch(/completion-gate|stop-coordinator/);
+    for (const e of STOP_FAMILY.filter((x) => x !== 'Stop')) expect(hooks[e], e).toBeUndefined();
+    expect(JSON.stringify(hooks.Stop).match(/completion-gate/g)).toHaveLength(1);
   }, TIMEOUT * 2);
 
-  it('a leftover legacy completion-gate registration is neutral for every Stop-family event', () => {
+  it('the completion gate releases (empty verdict) for every Stop-family event on a fresh project with no routed task', () => {
     const s = makeSandbox();
     install(s);
     for (const event of STOP_FAMILY) {

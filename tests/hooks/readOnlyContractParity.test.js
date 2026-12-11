@@ -89,7 +89,9 @@ it.each(['kind', 'evidence', 'verification'])('records invariant disagreement fo
     fs.writeFileSync(file, JSON.stringify(state));
   }
   const native = hook('completion-gate.sh', { session_id: 'invariant', hook_event_name: 'Stop', stop_hook_active: false });
-  expect(native.stdout.trim()).toBe(''); // v4: Stop never blocks or emits advisories
+  // v3.9 gate: the stored contract stays intact; Stop may advise or block but never rewrites it
+  expect(JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'))).routeSummary.executionContract).toEqual(state.routeSummary.executionContract);
+  if (native.stdout.trim()) expect(['block', undefined]).toContain(JSON.parse(native.stdout).decision);
 });
 
 it('boundary: the real skill-router.sh process routes a read-only review and an implementation', { boundary: true }, () => {
@@ -99,13 +101,13 @@ it('boundary: the real skill-router.sh process routes a read-only review and an 
   expect(JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'))).routeSummary.executionContract.taskKind).toBe('CODE_IMPLEMENTATION');
 });
 
-it('Stop is neutral for an incomplete publication and for a new same-session task', async () => {
+it('Stop blocks an incomplete publication and for a new same-session task', async () => {
   await route('Publish the package.', 'duplicate');
-  for (let index = 0; index < 2; index += 1) {
-    expect(hook('completion-gate.sh', { session_id: 'duplicate', hook_event_name: 'Stop', stop_hook_active: false }).stdout.trim()).toBe('');
-  }
+  const stopOnce = () => JSON.parse(hook('completion-gate.sh', { session_id: 'duplicate', hook_event_name: 'Stop', stop_hook_active: false }).stdout.trim() || '{}');
+  expect(stopOnce().decision).toBe('block');
+  expect(['block', undefined]).toContain(stopOnce().decision); // repeat is finite (handback), never a crash
   await route(implementation, 'duplicate');
-  expect(hook('completion-gate.sh', { session_id: 'duplicate', hook_event_name: 'Stop', stop_hook_active: false }).stdout.trim()).toBe('');
+  expect(['block', undefined]).toContain(stopOnce().decision);
 });
 
 const cases = [
@@ -150,7 +152,7 @@ it.each(cases)('%s', async (name, prompt, kind, previous, other, resume) => {
     const native = hook('completion-gate.sh', { session_id: 'foreign', hook_event_name: 'Stop', stop_hook_active: false });
     foreign = { ...routedForeign, native, stop: {} };
     expect(foreign.state.taskInstanceId).not.toBe(identity);
-    expect(native.stdout.trim()).toBe(''); // v4: Stop never blocks
+    if (native.stdout.trim()) expect(JSON.parse(native.stdout).decision).toBe('block'); // v3.9 gate: block or release only
   }
   let resumed;
   if (resume) resumed = await route('Continue', session);
@@ -182,7 +184,7 @@ it.each(cases)('%s', async (name, prompt, kind, previous, other, resume) => {
       expect(contract.completionEvidence).not.toContain('operation-verification');
       expect(contract.completionEvidence).not.toContain('release-publication');
     }
-    expect(nativeStop.stdout.trim()).toBe(''); // v4: Stop never blocks; debt stays in the stored contract
+    if (nativeStop.stdout.trim()) expect(stop.decision).toBe('block'); // v3.9 gate; debt stays in the stored contract
     if (name.startsWith('F')) expect(contract.operationGoal.requiredTargets).toContain('push');
   }
 });

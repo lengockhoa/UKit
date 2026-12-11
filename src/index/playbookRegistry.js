@@ -158,6 +158,10 @@ const REFERENCE_TARGET_RE = /(?:\b(?:like|same\s+as|similar\s+to|based\s+on|mode
 // trang này", "copy the login screen"). A bare "clone the repo" (git) and a
 // bare "copy" without a surface noun stay unmatched.
 const CLONE_INTENT_RE = /(?:\b(?:clone|duplicate|copy)\s+(?:the\s+|this\s+|that\s+|our\s+|my\s+)?(?:existing\s+)?[\w-]{0,32}\s?(?:page|screen|module|component|feature|view|flow|form)\b)|(?<![A-Za-z0-9_])(?:nhân\s+bản|nhan\s+ban|sao\s+chép|sao\s+chep)(?![A-Za-z0-9_])/i;
+// Exact-copy / parity ask (owner 2026-12-11: "y chang QAS", "giống hệt", "identical", QAS->PRD):
+// the target must equal the source with nothing missed, so the route asks for a full source
+// inventory up front. Counts as a clone ask; a plain "làm giống trang X" stays a reference ask.
+const PARITY_INTENT_RE = /(?<![A-Za-z0-9_])(?:y\s+(?:chang|chan|hệt|het|như\s+đúc)|giống\s+(?:hệt|y\s+(?:chang|hệt)|100)|giong\s+(?:het|y\s+chang)|không\s+(?:được\s+)?(?:sót|thiếu)|khong\s+(?:duoc\s+)?(?:sot|thieu))(?![A-Za-z0-9_])|\b(?:identical(?:ly)?|exact\s+(?:copy|replica|clone|mirror)|replicate|mirror\s+(?:of|the|from)|(?:schema|feature|data|env(?:ironment)?)\s+parity|in\s+parity\s+with)\b|\b(?:qas|uat|stag(?:e|ing)|dev|test|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod(?:uction)?|live)\b|\b(?:prd|prod(?:uction)?)\b[^\n]{0,40}\b(?:giống|giong|như|nhu|same\s+as|like)\s+(?:bên\s+|ben\s+)?(?:qas|uat|stag(?:e|ing))\b/i;
 // SQL-work ask: the prompt lives in the database layer (a .sql file, a view,
 // column, table, stored function). Vietnamese table words break \b, hence the
 // lookarounds.
@@ -211,11 +215,12 @@ export function deriveRouteOrchestrationSignals({ promptText = '', commandText =
     .filter(Boolean)
     .join('\n');
   if (!signalText) {
-    return { referenceTarget: false, cloneIntent: false, sqlIntent: false, sqlSchemaChange: false, reuseFirst: false, runAll: false };
+    return { referenceTarget: false, cloneIntent: false, parityIntent: false, sqlIntent: false, sqlSchemaChange: false, reuseFirst: false, runAll: false };
   }
   return {
     referenceTarget: REFERENCE_TARGET_RE.test(signalText),
-    cloneIntent: CLONE_INTENT_RE.test(signalText),
+    cloneIntent: CLONE_INTENT_RE.test(signalText) || PARITY_INTENT_RE.test(signalText),
+    parityIntent: PARITY_INTENT_RE.test(signalText),
     sqlIntent: hasSqlIntent(signalText),
     sqlSchemaChange: hasSqlIntent(signalText) && SQL_SCHEMA_RE.test(signalText),
     reuseFirst: REUSE_FIRST_RE.test(signalText),
@@ -267,6 +272,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
       /implement|add|create|build|integrat|ship|deliver|wir(?:e|ed|ing)/i,
       REFERENCE_TARGET_RE,
       CLONE_INTENT_RE,
+      PARITY_INTENT_RE,
       REUSE_FIRST_RE,
     ],
     // confusable pairs 1/5/8: articulated contract OR ≥1 escalation trigger OR
@@ -563,7 +569,7 @@ async function buildRouteSignals({
     || /(?:chưa|chua|đúng không|dung khong|không|khong)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
   const questionAsk = questionShaped && !changeRequested;
   const referenceTarget = REFERENCE_TARGET_RE.test(signalText);
-  const cloneIntent = CLONE_INTENT_RE.test(signalText);
+  const cloneIntent = CLONE_INTENT_RE.test(signalText) || PARITY_INTENT_RE.test(signalText);
   const sqlIntent = hasSqlIntent(signalText);
   const reuseFirst = REUSE_FIRST_RE.test(signalText);
   return {

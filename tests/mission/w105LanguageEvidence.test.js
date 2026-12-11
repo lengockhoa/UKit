@@ -69,7 +69,7 @@ describe('V5-20 original, budget and Vietnamese report', () => {
     expect(map.mapping[0].missing).toContain('Tổng tiền');
     expect(buildMapping(VI, EN).mapping[0].missing).toEqual([]);
     const ins = languageInstruction({ lang: 'vi', cached: false, promptId: 'P-1', delivery: 'vi' });
-    expect(ins).toMatch(/Owner prompt P-1 is Vietnamese: produce its English working representation once/);
+    expect(ins).toMatch(/Owner prompt P-1 is Vietnamese: read the original directly/);
     const DIA = /[ạảãàáâăấầẩẫậắằẳẵặèéẹẻẽêếềểễệìíịỉĩòóọỏõôốồổỗộơớờởỡợùúụủũưứừửữựỳýỵỷỹđ]/i;
     expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P-1', delivery: 'en' })).not.toMatch(DIA);
     expect(ins.replace(/Đã làm|Đã kiểm chứng|Cần làm thêm|Còn dở/g, '')).not.toMatch(DIA);
@@ -122,7 +122,7 @@ describe('V5-20 binding, attribution, status and recovery', () => {
     let st = state(c);
     expect(st.prompts[0].path).toBe('required');
     expect(st.pending).toEqual([c.p.promptId]);
-    expect(renderLanguageLine(st)).toContain('ukit mission normalize --prompt ' + c.p.promptId + ' --reserve');
+    expect(renderLanguageLine(st)).toContain('optional English note not stored for ' + c.p.promptId + '; read the original');
     expect(reserveNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.p.textSha256, owner: 'w1' }).status).toBe('reserved');
     st = state(c);
     expect(st.prompts[0].path).toBe('pending');

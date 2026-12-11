@@ -33,8 +33,12 @@
  *                                   the ONLY way to mutate state: one lock-scoped
  *                                   read → updater → write. Committed state, or a
  *                                   typed `lock-timeout` outcome with no mutation.
- *   (UKit v4: the Stop-branch evaluator was retired — budgets surface only as
- *   PostToolUse advisories; nothing here blocks or continues a turn.)
+ *   evaluateStopWatchdog({...})   — TASK-025: the Stop-branch evaluation extracted
+ *                                   from task-watchdog.sh's heredoc. Returns a
+ *                                   normalized { kind, reason?, systemMessage? }
+ *                                   result for the stop coordinator, which merges
+ *                                   it with the completion gate's decision and
+ *                                   emits at most one Stop decision.
  *
  * The hard clock does not reset on Progress appends on purpose: trickling entries
  * every 4 minutes must not buy an unlimited task. The newest Progress timestamp is
@@ -342,4 +346,138 @@ export async function bumpHardBlocks(state, id) {
   const next = Number(state.hardBlocks[id] || 0) + 1;
   state.hardBlocks[id] = next;
   return next;
+}
+
+export function pickLastGreen(task) {
+  if (!task?.lastProgressIso) return null;
+  return { iso: task.lastProgressIso, label: 'milestone' };
+}
+
+// ─── Stop evaluation (TASK-025) ───────────────────────────────────────────
+/**
+ * Evaluate the watchdog policy for ONE Stop event and return a normalized result
+ * the stop coordinator (stop-coordinator.mjs) can merge with the completion gate's
+ * decision:
+ *   { kind: 'block', reason }
+ *   { kind: 'advisory', systemMessage }
+ *   { kind: 'none' }
+ *
+ * Semantics are the extracted Stop branch of task-watchdog.sh, unchanged:
+ * anchors firstSeen once per task in one lock-scoped read-modify-write, then
+ * evaluates budgets; split policy + hard trip bumps the task's hardBlocks counter
+ * exactly once (cap-checked inside the same critical section); pause policy and
+ * degraded/cap-exhausted paths are advisory only and never emit a decision.
+ *
+ * Throws on infrastructure failure — the coordinator owns the failure policy
+ * (advisory lane: reported verbatim, never blocking the completion decision).
+ *
+ * @param {object} [options]
+ * @param {string} options.projectRoot - installed project root
+ * @param {number} [options.now] - evaluation clock (epochMs)
+ * @param {object} [options.config] - pre-loaded config (defaults to loadConfig of
+ *   `<root>/.ukit/storage/config.json`, fail-open defaults)
+ * @param {Array} [options.tasks] - pre-discovered in_progress tasks (defaults to
+ *   listInProgressTasks(projectRoot))
+ * @param {number} [options.lockBudgetMs] - per-acquisition lock budget; the
+ *   coordinator passes a short slice so two acquisitions fit the hook deadline
+ * @param {string} [options.cycle] - the run's current cycle (`Cycle:` from RUN.md,
+ *   `cycle-NN`/`NN`). Task ids restart per cycle, so anchors recorded under a
+ *   DIFFERENT cycle say nothing about this cycle's tasks: the state's
+ *   firstSeen/hardBlocks are reset and re-stamped before evaluation. Absent or
+ *   unparseable → legacy cycle-blind behavior (state kept as-is).
+ */
+export async function evaluateStopWatchdog({ projectRoot, now = Date.now(), config = null, tasks = null, lockBudgetMs, cycle } = {}) {
+  if (!config) config = await loadConfig(path.join(projectRoot, '.ukit', 'storage', 'config.json'));
+  if (!tasks) tasks = await listInProgressTasks(projectRoot);
+
+  const statePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'task-watchdog', 'state.json');
+  const state = await readState(statePath);
+  // Same identity rule as the claim stamps (resumable-run.mjs normalizeClaimCycle):
+  // `cycle-NN`/`NN` → `cycle-NN`, anything else → no scoping this pass.
+  const cycleMatch = String(cycle ?? '').trim().match(/^(?:cycle-)?(\d+)$/i);
+  const cycleTag = cycleMatch ? `cycle-${cycleMatch[1].padStart(2, '0')}` : null;
+  // A missing stamp (pre-upgrade state) resets too: the only legacy window is
+  // the upgrade transition, and a fresh clock under-enforces mildly where a
+  // stale one false-trips a brand-new task. Same-cycle stamps keep everything.
+  const staleCycle = cycleTag !== null && state.cycle !== cycleTag;
+  const lockOptions = Number.isFinite(lockBudgetMs) ? { deadlineMs: lockBudgetMs } : {};
+
+  // Anchor firstSeen via one lock-scoped read-modify-write (TASK-024 semantics).
+  try {
+    await mutateWatchdogState(statePath, (fresh) => {
+      if (staleCycle) {
+        // New cycle: the reused ids are NEW tasks — fresh clocks, fresh caps.
+        fresh.firstSeen = {};
+        fresh.hardBlocks = {};
+      }
+      if (cycleTag !== null) fresh.cycle = cycleTag;
+      for (const task of tasks) {
+        try {
+          ensureFirstSeen(fresh, task.id, now);
+        } catch {}
+      }
+    }, lockOptions);
+  } catch {}
+
+  // A successful reset above re-anchored everything at `now`; evaluate against
+  // the reset view even if the lock failed (empty view → `now` anchors, which
+  // can only under-report, never falsely trip a fresh cycle's task).
+  const effectiveState = staleCycle ? { firstSeen: {}, hardBlocks: {} } : state;
+  const evals = evaluateBudgets({ tasks, state: effectiveState, now, config });
+  const hardResults = evals.filter((r) => r.phase === 'hard');
+  const softResults = evals.filter((r) => r.phase === 'soft');
+
+  if (hardResults.length === 0) {
+    if (softResults.length > 0) {
+      return {
+        kind: 'advisory',
+        systemMessage: softResults.map((r) => describeSoft(r, r.id)).join('\n'),
+      };
+    }
+    return { kind: 'none' };
+  }
+
+  const hardPolicy = String(config.taskBudgets?.hardPolicy || 'split');
+  const firstHard = hardResults[0];
+
+  if (hardPolicy !== 'split') {
+    // pause (or anything non-split) → advisory only, never a decision.
+    return {
+      kind: 'advisory',
+      systemMessage: hardResults.map((r) => describePause({ id: r.id, result: r })).join('\n'),
+    };
+  }
+
+  // split policy + hard trip: the cap check and the bump are ONE lock-scoped
+  // read-modify-write — one invocation bumps at most once (TASK-024).
+  let bumped = false;
+  const bumpOutcome = await mutateWatchdogState(statePath, (fresh) => {
+    const current = Number(fresh.hardBlocks[firstHard.id] || 0);
+    if (current >= (HARD_BLOCK_CAP || 2)) return;
+    try {
+      bumpHardBlocks(fresh, firstHard.id);
+      bumped = true;
+    } catch {}
+  }, lockOptions);
+  const persistedBlocks = Number(
+    (bumpOutcome.ok ? bumpOutcome.state : state)?.hardBlocks?.[firstHard.id] || 0,
+  );
+
+  if (!bumpOutcome.ok || !bumped) {
+    return {
+      kind: 'advisory',
+      systemMessage: describeDegraded({ id: firstHard.id, hardBlocks: persistedBlocks }),
+    };
+  }
+
+  const task = tasks.find((t) => t.id === firstHard.id) || { id: firstHard.id };
+  return {
+    kind: 'block',
+    reason: describeSplitReason({
+      id: firstHard.id,
+      result: firstHard,
+      hardBlocks: persistedBlocks,
+      lastGreen: pickLastGreen(task),
+    }),
+  };
 }

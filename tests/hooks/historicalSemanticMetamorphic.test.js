@@ -60,6 +60,9 @@ it.each(fixtures.flatMap(file => transformations.map(([name, transform]) => [fil
   expect(reconciled.routeSummary.executionContract).toEqual(contract);
   expect(contract.completionEvidence).not.toContain('operation-verification');
   expect(contract.completionEvidence).not.toContain('release-publication');
-  expect(stop).toEqual({}); // v4: Stop never blocks
+  // v3.9 gate: an implementation contract with no evidence blocks; a read-only contract never demands a write
+  // (it may still demand the verification its own contract names, e.g. hash-bound review).
+  if (kind === 'READ_ONLY') expect(stop.reason || '').not.toMatch(/write-evidence/);
+  else expect(stop.decision).toBe('block');
 });
 });

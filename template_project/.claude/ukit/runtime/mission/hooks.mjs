@@ -435,7 +435,7 @@ export function englishBriefAdvisory(projectRoot, missionId) {
   const cached = vi.filter((p) => getNormalized(projectRoot, missionId, p.textSha256));
   const base = '[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese).';
   if (cached.length) return `${base} Use the cached English representation of ${cached.map((p) => p.promptId).join(', ')}: ${cached.map((p) => path.join(missionDir(projectRoot, missionId), 'normalized', `${p.textSha256}.json`)).join(', ')} (field "english").`;
-  if (vi.length) return `${base} Produce the English representation of ${vi.at(-1).promptId} once: run \`ukit mission normalize --prompt ${vi.at(-1).promptId} --reserve\` first and translate only when it says reserved, then store it with \`ukit mission normalize --prompt ${vi.at(-1).promptId} --file <english.md>\` and brief from it.`;
+  if (vi.length) return `${base} No English note is stored for ${vi.at(-1).promptId}: read the original Vietnamese requirement directly (do not translate it first) and brief from it in English.`;
   return base;
 }
 

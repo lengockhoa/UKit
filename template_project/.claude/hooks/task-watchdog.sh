@@ -7,11 +7,19 @@
 #   hook measures wall-clock per in_progress task against approved budgets
 #   (S 8/15, M 15/30, L 25/45 minutes by default).
 #
-# Budgets are reported as PostToolUse advisories only (systemMessage); this hook
-# NEVER emits a decision.
+# TASK-025 (PLAN §2 H17): the watchdog no longer owns any Stop decision. A single
+# coordinator (.claude/ukit/runtime/stop-coordinator.mjs, registered once on Stop
+# through completion-gate.sh) evaluates BOTH the completion policy and this
+# watchdog's budget policy and emits at most one continuation decision — two
+# independent blockers used to double-block the same Stop.
 #
 # Dispatch on hook_event_name:
-#   PostToolUse   → advisory only; re-evaluates so the runtime state stays warm.
+#   Stop         → thin delegate: hand the staged payload to the stop coordinator
+#                  and pass its single decision through. Kept for legacy settings
+#                  that still register this script on Stop; the coordinator's
+#                  once-per-stop dedupe keeps a double-registered Stop inert.
+#   PostToolUse  → advisory only (systemMessage); NEVER emits decision. Re-evaluates
+#                  so the runtime state stays warm for the next Stop.
 #   anything else → exit 0 silently.
 #
 #   Everything fails open and stays inside the 4s hook-chain budget:
@@ -102,6 +110,7 @@ const fsp = require('fs/promises');
 // hook silently became a no-op (empty payload → irrelevant event → exit 0).
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 
 // Wall-clock watchdog. Anything that stalls here must end in clean exit 0 —
@@ -135,8 +144,64 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
   // Silent degrade for non-relevant events — same posture as every other
   // UKit advisory hook: only do work when the event type is ours.
-  if (hookEvent !== 'PostToolUse') {
+  if (hookEvent !== 'Stop' && hookEvent !== 'PostToolUse') {
     process.exit(0);
+  }
+
+  // TASK-025: Stop is a thin delegate — the stop coordinator owns every Stop
+  // decision (completion policy + this watchdog's budget policy, merged into at
+  // most one continuation decision). Fail-open: a missing coordinator (pre-install
+  // tree) just means no watchdog Stop evaluation, as before the delegate existed.
+  if (hookEvent === 'Stop') {
+    const coordinatorPath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'stop-coordinator.mjs');
+    try {
+      await fsp.access(coordinatorPath);
+    } catch {
+      process.exit(0);
+    }
+    const delegateInput = rawInput;
+    const child = spawn(process.execPath, [coordinatorPath, '--evaluate-stop'], {
+      cwd: projectRoot,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    let delegatedOutput = '';
+    // BUG-C23-07: spawn-error / killed-empty-output paths abandoned the delegated
+    // stop evaluation silently — announce a degrade (SPEC §8(ii)) when the child
+    // fails or is force-killed with nothing to say. Fail-open posture kept.
+    let killedByDeadline = false;
+    const emitDelegateDegrade = (reason) => {
+      try {
+        process.stdout.write(`${JSON.stringify({
+          systemMessage: `UKit task-watchdog: delegated stop evaluation ${reason} — this stop passed without coordinator review.`,
+        })}\n`);
+      } catch {}
+    };
+    // Fire marginally BEFORE the process self-deadline so the close handler still
+    // has a tick to emit the degrade after the kill lands.
+    const killTimer = setTimeout(() => {
+      killedByDeadline = true;
+      try { child.kill('SIGKILL'); } catch {}
+    }, Math.max(100, HOOK_DEADLINE_MS - 250));
+    if (typeof killTimer.unref === 'function') killTimer.unref();
+    child.stdout.on('data', (chunk) => { delegatedOutput += chunk; });
+    child.stdin.on('error', () => {}); // a stub coordinator that never reads stdin must not crash us
+    child.on('error', (spawnErr) => {
+      emitDelegateDegrade(`failed to spawn (${String(spawnErr?.message ?? spawnErr).slice(0, 150)})`);
+      try { process.exit(0); } catch {}
+    });
+    child.on('close', () => {
+      try {
+        if (delegatedOutput.trim()) {
+          process.stdout.write(delegatedOutput);
+        } else if (killedByDeadline) {
+          emitDelegateDegrade(`exceeded its ${HOOK_DEADLINE_MS}ms deadline and was killed`);
+        }
+      } catch {}
+      process.exit(0);
+    });
+    child.stdin.end(delegateInput);
+    return;
   }
 
   const runtimePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'task-watchdog.mjs');

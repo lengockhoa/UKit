@@ -51,8 +51,11 @@ function v3Settings() {
 }
 function expectConverged() {
   const s = settings();
-  for (const ev of STOP_FAMILY) expect(cmds(s.hooks, ev).join('\n')).not.toMatch(/completion-gate|hook-chain-runner|task-watchdog/);
-  expect(s.hooks.Stop).toEqual([USER_STOP]);
+  for (const ev of STOP_FAMILY) expect(cmds(s.hooks, ev).join('\n')).not.toMatch(/task-watchdog/);
+  // v3.9 gate restored: exactly one completion-gate Stop registration plus the user's own hook
+  expect(cmds(s.hooks, 'Stop').filter((c) => /completion-gate/.test(c))).toHaveLength(1);
+  expect(cmds(s.hooks, 'Stop')).toContain(USER_STOP.hooks[0].command);
+  expect(cmds(s.hooks, 'Stop')).toHaveLength(2);
   expect(s.hooks.PreToolUse).toContainEqual(USER_PRE);
   const all = allCmds(s.hooks);
   expect(new Set(all).size).toBe(all.length);
@@ -75,8 +78,8 @@ describe('mixed v3/v4 project converges to v4 on update', { timeout: 300_000 }, 
     expectConverged();
     expect(fs.readFileSync(path.join(project, '.claude/skills/my-custom/SKILL.md'), 'utf8')).toBe('mine\n');
     expect(fs.readFileSync(path.join(project, 'docs/notes.md'), 'utf8')).toBe('# docs\n');
-    // v4 template no longer ships the gate; the untracked/modified leftover is not registered anywhere.
-    expect(allCmds(settings().hooks).join('\n')).not.toMatch(/completion-gate/);
+    // v3.9 gate restored: registered exactly once (as the Stop hook), never duplicated by the leftover.
+    expect(allCmds(settings().hooks).filter((c) => /completion-gate/.test(c))).toHaveLength(1);
   });
 
   it('v3 install.json (tracks the old gate) with some v4 files already present', async () => {
@@ -98,10 +101,10 @@ describe('mixed v3/v4 project converges to v4 on update', { timeout: 300_000 }, 
     await run();
 
     expectConverged();
-    // v4 still ships completion-gate.sh as a neutral shim: the blocking v3 body must be replaced.
+    // v3.9 gate restored: the installed completion-gate.sh is the template's (coordinator-delegating) body.
     const gate = fs.readFileSync(path.join(project, OLD), 'utf8');
-    expect(gate).toContain('retired UKit v4 compatibility shim');
-    expect(gate).not.toContain('exit 2');
+    expect(gate).toContain('stop-coordinator.mjs');
+    expect(gate).not.toContain('compatibility shim');
     const after = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
     expect(after.schemaVersion).toBe(2);
     expect(fs.readFileSync(path.join(project, 'docs/notes.md'), 'utf8')).toBe('# docs\n');

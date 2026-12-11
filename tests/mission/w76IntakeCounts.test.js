@@ -123,6 +123,6 @@ describe('blocker handoff and Vietnamese delivery', () => {
     expect(st.prompts.map((p) => [p.promptId, p.path, p.calls])).toEqual([['P-1', 'normalized', 1], ['P-2', 'required', 0]]);
     expect(st.calls).toBe(1); // the unchanged master is not translated again
     expect(st.pending).toEqual(['P-2']);
-    expect(renderLanguageLine(st)).toContain('normalize --prompt P-2 --reserve');
+    expect(renderLanguageLine(st)).toContain('optional English note not stored for P-2; read the original');
   });
 });

@@ -25,9 +25,8 @@ describe('Journey I: legacy install -> current upgrade', () => {
 
     install(s);
     const after = readSettings(s);
-    expect(after.hooks.Stop).toBeUndefined();
+    expect(JSON.stringify(after.hooks.Stop).match(/completion-gate/g)).toHaveLength(1); // legacy entry deduped, gate registered once
     expect(after.hooks.SubagentStop).toBeUndefined();
-    expect(JSON.stringify(after.hooks)).not.toMatch(/completion-gate/);
     expect(after.hooks.PreToolUse.length).toBeGreaterThan(0);
     expect(fs.readFileSync(userMarker, 'utf8')).toBe('# my own notes\n');
   }, TIMEOUT * 3);

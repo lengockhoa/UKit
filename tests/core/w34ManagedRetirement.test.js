@@ -25,17 +25,17 @@ const prune = (files, extra = {}) => pruneObsoleteManagedPaths({
 describe('retirement of superseded managed paths', () => {
   // V5-11 #124
   it('removes proven superseded runtime files and dangling adapter links that UKit recorded unchanged', async () => {
-    await put('.claude/ukit/runtime/stop-coordinator.mjs', 'v3 stop');
+    await put('.claude/hooks/protect-files.sh', 'v3 hook');
     await put('.claude/skills/old/SKILL.md', 'old skill');
     await fs.mkdir(path.join(root, '.antigravity'), { recursive: true });
     await fs.symlink('../gone/target', path.join(root, '.antigravity/rules'));
     const r = await prune([
-      { p: '.claude/ukit/runtime/stop-coordinator.mjs', h: sha('v3 stop') },
+      { p: '.claude/hooks/protect-files.sh', h: sha('v3 hook') },
       { p: '.claude/skills/old/SKILL.md', h: sha('old skill') },
       { p: '.antigravity/rules' },
     ]);
-    expect(r.paths.sort()).toEqual(['.antigravity/rules', '.claude/skills/old/SKILL.md', '.claude/ukit/runtime/stop-coordinator.mjs']);
-    expect(await exists('.claude/ukit/runtime/stop-coordinator.mjs')).toBe(false);
+    expect(r.paths.sort()).toEqual(['.antigravity/rules', '.claude/hooks/protect-files.sh', '.claude/skills/old/SKILL.md']);
+    expect(await exists('.claude/hooks/protect-files.sh')).toBe(false);
     expect(await exists('.antigravity/rules')).toBe(false);
     expect(await exists('.claude/skills/old')).toBe(false); // emptied parent cleaned up
   });

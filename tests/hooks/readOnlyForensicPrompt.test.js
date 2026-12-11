@@ -83,8 +83,10 @@ describe('Round4 owner review-only routing', () => {
         cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp }, encoding: 'utf8',
         input: JSON.stringify({ session_id: 'sess-p1a', hook_event_name: 'Stop', stop_hook_active: false }),
       });
-      // v4: Stop never decides; the gate shim settles silently for every order.
-      expect(output).toBe('');
+      // v3.9 gate: publication prohibited -> advisory release; implementation order without evidence -> block.
+      const verdict = output.trim() ? JSON.parse(output) : {};
+      if (publication) expect(verdict.decision).not.toBe('block');
+      else expect(verdict.decision).toBe('block');
     });
 });
 

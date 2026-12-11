@@ -53,7 +53,7 @@ describe('language state derived from disk', () => {
     const st = state(c);
     expect(st.prompts[0].path).toBe('pending');
     expect(st.pending).toEqual([c.prompt.promptId]);
-    expect(renderLanguageLine(st)).toContain(`ukit mission normalize --prompt ${c.prompt.promptId} --reserve`);
+    expect(renderLanguageLine(st)).toContain(`optional English note not stored for ${c.prompt.promptId}; read the original`);
   });
   // V5-20 #383
   it('verifies exact source and representation bindings by digest', async () => {
@@ -115,7 +115,7 @@ describe('restore after compaction or a new session', () => {
     reserveNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.prompt.textSha256, owner: 'w1' });
     const t = (await renderRestore({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'resumed' })).text;
     expect(t).toContain(`${c.prompt.promptId} vi pending`);
-    expect(t).toContain(`reuse or reserve before translating: ukit mission normalize --prompt ${c.prompt.promptId} --reserve`);
+    expect(t).toContain(`optional English note not stored for ${c.prompt.promptId}; read the original`);
     // the reservation still blocks a second producer after restore
     expect(reserveNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: c.prompt.textSha256, owner: 'w2' }).status).toBe('pending');
   });

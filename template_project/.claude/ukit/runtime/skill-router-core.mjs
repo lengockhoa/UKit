@@ -1445,6 +1445,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       if (sig.referenceTarget || sig.cloneIntent) {
         advice.push('Reference/clone: locate the named source page/component with `node .claude/ukit/index/resolve-context.mjs "<ask>"`, read it and its API/loader dependencies first, reuse the existing component, change only target-specific parts, and leave the reference untouched.');
       }
+      if (sig.cloneIntent || sig.parityIntent) {
+        advice.push('Clone/parity — nothing may be missed: (1) inventory EVERY source item first, in one read batch: all files incl. separate migration/patch scripts, and for DB work every table, column (type + default), index/constraint, sequence, function and view — from the live source when reachable, not only repo scripts; (2) build the full target from that list in one pass; (3) diff target vs source (counts + names) and close every gap yourself before replying. A copy/parity inventory is not a repo-wide scan; never hand inventory or comparison steps back to the owner.');
+      }
       if (sig.sqlIntent) {
         const ids = [...new Set(text.match(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g) || [])].slice(0, 3);
         advice.push(`SQL: resolve the identifier in the real DDL${ids.length ? ` (${ids.map((i) => `\`query-index.mjs --symbol ${i}\``).join(', ')})` : ''}; an exact alias match is not proof of a source column — verify table/schema, never invent a column, keep the requested output alias distinct from the source column, then check dependent objects.`);

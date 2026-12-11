@@ -2537,16 +2537,16 @@ describe('TASK-002 (cycle 45): session_stop → session-episode.sh chain', () =>
     expect(episodeExecs).toHaveLength(1);
   });
 
-  it('case 2 (v4): missing completion evidence never blocks — the episode chain still runs and nothing continues', async () => {
+  it('case 2: missing completion evidence on a released-options stop — blocked, no episode', async () => {
     const { pi, execCalls, messages } = makeFakePi();
     const result = await runSessionStop(
       pi,
       { type: 'session_stop', session_id: 'sess-ep2' },
       { ...releasedStopOptions(), ledger: {} },
     );
-    expect(result).toBeUndefined();
-    expect(messages).toEqual([]);
-    expect(execsCarrying(execCalls, 'session-episode.sh')).toHaveLength(1);
+    // v3.9 semantics: the gate blocks the stop (continue:true) and the episode chain does not run on a blocked stop.
+    expect(result?.continue === true || result?.decision === 'block').toBe(true);
+    expect(execsCarrying(execCalls, 'session-episode.sh')).toHaveLength(0);
   });
 
   it('case 4 (edge): a failing episode script is advisory — stop still releases with one warning', async () => {
@@ -2645,32 +2645,31 @@ describe('omp auto_compaction_end rescue adapter (WP-R4)', () => {
   });
 });
 
-// ── UKit v4: session_stop is a neutral observer ─────────────────────────────
-// Ending an omp turn never blocks, never requests another turn, never posts a visible or hidden
-// continuation message — for main agents and subagents alike, whatever the route, ledger, RUN.md
-// cursor or reentrancy state says. The only side effect is the advisory session-episode chain.
-describe('UKit v4: omp session_stop never blocks or continues', () => {
+// ── Stop completion gate restored (v3.9 semantics): omp session_stop runs the coordinator ──
+// A main session with unmet handoff/completion obligations is blocked (bounded by the continuation caps);
+// a subagent session (host header parentSession) is never gated; a failing host API never throws.
+describe('omp session_stop completion gate (v3.9 semantics)', () => {
   let root;
-  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-v4stop-')); });
+  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-stopgate-')); });
   afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
-  const variants = [
-    ['implement task with write evidence missing', { stop_hook_active: false }],
-    ['reentrant stop (stop_hook_active)', { stop_hook_active: true }],
-    ['subagent session', { subagent: true }],
-  ];
-  it.each(variants)('%s → undefined, no messages', async (_name, opts) => {
+  const seed = () => {
     fs.mkdirSync(path.join(root, 'docs', 'AI_HANDOFF'), { recursive: true });
     fs.writeFileSync(path.join(root, 'docs', 'AI_HANDOFF', 'RUN.md'), 'Phase: P3\nPaused: no\nNext: run TASK-002\n');
     fs.mkdirSync(path.join(root, '.claude', 'ukit'), { recursive: true });
     fs.writeFileSync(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), JSON.stringify({
       routeSummary: { executionMode: 'shared-edit', completionState: { claimAllowed: false, missingEvidence: ['write-evidence', 'release-publication'] } },
     }));
-    const { pi, messages } = makeFakePi();
-    const context = opts.subagent ? { ...makeContext(), parentSession: 'parent-1' } : makeContext();
-    const result = await runSessionStop(pi, { type: 'session_stop', session_id: 's-v4', stop_hook_active: opts.stop_hook_active }, { projectRoot: root, context });
-    expect(result).toBeUndefined();
-    expect(messages).toEqual([]);
+  };
+  it.each([
+    ['implement task with write evidence missing', { stop_hook_active: false }],
+    ['reentrant stop (stop_hook_active) is still gated', { stop_hook_active: true }],
+  ])('%s → block', async (_name, opts) => {
+    seed();
+    const { pi } = makeFakePi();
+    const result = await runSessionStop(pi, { type: 'session_stop', session_id: 's-v39', stop_hook_active: opts.stop_hook_active }, { projectRoot: root, context: makeContext() });
+    expect(result?.decision).toBe('block');
+    expect(typeof result.reason).toBe('string');
   });
 
   it('a throwing host API never turns into a block', async () => {

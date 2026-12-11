@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.44 - 2026-12-11
+
+### V3.9 working behaviour restored (owner direction)
+- Stop completion gate is back "full như V3.9": `.claude/settings.json` registers Stop again (`hook-chain-runner.mjs` -> `completion-gate.sh` -> `stop-coordinator.mjs --evaluate-stop`). A turn that claims or implies completion of an implementation/mutating/operational task without its required evidence (write, verification, repro, release publication, playbook evidence) is sent back to continue; it releases on owner STOP, read-only/question/trivial tasks, real external blockers, genuine owner-only needs, the continuation cap with a state-fingerprint hand-back, and on any gate crash (bounded breakers). New in v5: a final message that hands doable steps back to the owner ("bạn chạy…", "gửi tôi kết quả") is also sent back. omp coordinates through its bridge `session_stop`; Codex (no hooks) keeps the instruction rule plus `ukit mission close-check`. `ukit update` keeps/re-adds the gate and only retires the old `task-watchdog.sh` Stop entry.
+- Clone / exact copy: "y chang", "giống hệt", "không được sót", identical, replicate, parity and env moves (QAS->PRD) are recognised as clone asks (a plain "làm giống trang X" stays a reference ask). They route non-trivial (project docs + code map load) and the router/playbook require a full source inventory (all files incl. migrations; DB tables, columns, indexes, functions, views, live when reachable), building all of it, diffing target vs source and closing every gap before replying.
+- No translation step for Vietnamese prompts: the original is always read directly as the source of truth for requirements, project terms and names; internal work (thinking, plan, code, worker briefs) stays English; the owner report stays Vietnamese. A stored English note may only be used next to the original. Restore lines, worker briefs and Sol packets no longer demand `mission normalize` first.
+- No hand-back: the final-report instruction forbids handing back steps the agent can run, read or check itself and stopping after one sub-step; the file-guard refusal now points at a safe alternative instead of telling the owner to make the change.
+- Package ceilings raised for the restored gate code (packed 3.7 MB, unpacked 12.5 MB).
+- Tests: `stopGateMatrix`, `stopHandbackDetect`, `parityCloneRouting`; Stop-retirement/contract/omp/journey tests rewritten to the restored semantics; language tests updated to the no-translation policy.
+
 ## 5.2.43 - 2026-12-11
 
 ### Opus is the default main model again (owner direction)

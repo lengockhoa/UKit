@@ -142,8 +142,9 @@ describe('release artifact smoke: packed install contracts', { timeout: process.
         const stopDiag = `Stop stdout=${stdout.slice(0, 600)} stderr=${String(stopStderr).slice(0, 600)}`;
         // UKit v4: the packed legacy completion-gate.sh is a neutral shim — empty stdout/stderr for every
         // task kind, never a block or a continuation request, even with write evidence missing.
-        expect(stdout, stopDiag).toBe('');
-        expect(String(stopStderr), stopDiag).toBe('');
+        // v3.9 gate restored: READ_ONLY releases silently; an implementation task with no evidence blocks (finite).
+        if (kind === 'READ_ONLY') expect(stdout.trim() ? JSON.parse(stdout).decision : undefined, stopDiag).not.toBe('block');
+        else expect(JSON.parse(stdout).decision, stopDiag).toBe('block');
       }
     };
     await replay();

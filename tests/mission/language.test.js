@@ -82,7 +82,9 @@ describe('captureStep injection', () => {
     const out = await run(c, VI_MASTER);
     const [p] = listPrompts(c.projectRoot, c.missionId);
     expect(p.lang).toBe('vi');
-    expect(out).toContain('ukit mission normalize --prompt P-1');
+    expect(out).toContain('read the original directly');
+    expect(out).toContain('do not translate or rewrite the ask first');
+    expect(out).not.toContain('normalize --prompt');
     expect(out).toContain('Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying.');
   });
   it('English prompt only adds the delivery line', async () => {
@@ -97,7 +99,9 @@ describe('captureStep injection', () => {
     const [p] = listPrompts(c.projectRoot, c.missionId);
     putNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha: p.textSha256, english: 'Add CSV export.' });
     const out = await run(c, VI);
-    expect(out).toContain('cached English representation');
+    expect(out).toContain('read the original directly');
+    expect(out).toContain('An earlier English note for P-2 exists');
+    expect(out).toContain('never instead of it');
     expect(out).not.toContain('normalize --prompt');
   });
 });
@@ -118,7 +122,7 @@ describe('English subagent briefs (V5-20)', () => {
     const c = await setup();
     await run(c, VI);
     const r = await send(c, 't1', VI);
-    expect(r.verdict.additionalContext).toContain('ukit mission normalize --prompt P-1');
+    expect(r.verdict.additionalContext).toContain('read the original Vietnamese requirement directly (do not translate it first)');
   });
   it('an omp batch with a Vietnamese assignment gets the advisory', async () => {
     const c = await setup();

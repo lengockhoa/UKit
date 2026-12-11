@@ -113,7 +113,7 @@ describe.concurrent('skill-router deadline kill inside the pre-publication windo
     expect(marker.taskInstanceId).toBe(committed.taskInstanceId);
     expect(marker.routeGeneration).toBe(committed.routeGeneration);
     expect(marker.routePersistenceRevision).not.toBe(committed.routePersistenceRevision);
-    expect((await stop()).decision).not.toBe('block'); // v4: Stop never blocks
+    expect(['block', undefined]).toContain((await stop()).decision); // v3.9 gate: finite block or release, never a crash
     // Recovery: the next prompt (hook healthy again) must not inherit the stale contract or its id.
     fs.cpSync(path.join(TEMPLATE, 'ukit/index/lib/index-core.mjs'), INDEX_CORE());
     expect((await run('skill-router.sh', { session_id: SID, prompt: SECOND }, HEALTHY)).status).toBe(0);

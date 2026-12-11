@@ -139,14 +139,14 @@ describe('V5-11 updater entry and superseded hooks', () => {
 
   // V5-11 #65
   it('superseded hooks are identified by the real caller reference, user hooks stay', () => {
-    expect(RETIRED_UKIT_HOOK_SCRIPTS).toEqual(['completion-gate.sh', 'task-watchdog.sh']);
+    expect(RETIRED_UKIT_HOOK_SCRIPTS).toEqual(['task-watchdog.sh']);
     const settings = { hooks: {
-      Stop: [{ hooks: [{ type: 'command', command: 'bash .claude/hooks/completion-gate.sh' }, { type: 'command', command: 'afplay x.aiff' }] }],
+      Stop: [{ hooks: [{ type: 'command', command: 'bash .claude/hooks/task-watchdog.sh' }, { type: 'command', command: 'bash .claude/hooks/completion-gate.sh' }, { type: 'command', command: 'afplay x.aiff' }] }],
       PostToolUse: [{ hooks: [{ type: 'command', command: 'bash .claude/hooks/task-watchdog.sh' }] }],
     } };
     const removed = stripRetiredStopHooks(settings);
-    expect(removed.map((r) => `${r.event}:${r.command}`)).toEqual(['Stop:bash .claude/hooks/completion-gate.sh']);
-    expect(settings.hooks.Stop[0].hooks).toEqual([{ type: 'command', command: 'afplay x.aiff' }]);
+    expect(removed.map((r) => `${r.event}:${r.command}`)).toEqual(['Stop:bash .claude/hooks/task-watchdog.sh']);
+    expect(settings.hooks.Stop[0].hooks.map((h) => h.command)).toEqual(['bash .claude/hooks/completion-gate.sh', 'afplay x.aiff']);
     expect(settings.hooks.PostToolUse).toHaveLength(1);
     expect(isRetiredUkitStopHook({ command: 'bash .claude/hooks/task-watchdog.sh' }, 'Stop')).toBe(true);
     expect(isRetiredUkitStopHook({ command: 'bash .claude/hooks/task-watchdog.sh' }, 'PostToolUse')).toBe(false);

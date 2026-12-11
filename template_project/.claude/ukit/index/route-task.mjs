@@ -232,8 +232,9 @@ Reference reuse: an ask naming an existing surface ("like the Customer page",
 "giống trang X") → read it first and mirror its structure; it defines done.
 Reuse-first: an ask naming an existing function/helper/pattern ("dùng hàm có
 sẵn") → reuse it, extend or wrap before new logic; name the reuse.
-Clone: an ask duplicating a feature ("nhân bản tính năng X") → copy its
-structure, rename and adapt each surface, verify it like the original.
+Clone/exact copy ("nhân bản X", "y chang", QAS→PRD) → list every source item
+first (files, migrations; DB tables/columns/indexes/functions/views, live when
+reachable), build all, diff vs source, close each gap before replying.
 Tests: plan category, case count, focused files within budget, fixture
 teardown, data isolated before import (testing-quality); full suite via
 test-batches.mjs run.
@@ -5983,6 +5984,11 @@ function inferTaskType({ promptText, commandText, selectedIds, targetFile = null
     || selectedIds.includes('repo-maintenance')
     || /\b(auth|security|token|permission|secret|migration|uninstall|delete all|drop table|race|flaky|timeout)\b/.test(lower)
   ) {
+    return 'non-trivial';
+  }
+  // Exact-copy / environment-parity asks ("y chang QAS", "giống hệt", identical, QAS→PRD) must
+  // miss nothing: route them non-trivial so the project docs/code map load before the inventory.
+  if (/(?<![a-z0-9_])(?:y (?:chang|het|hệt)|giống hệt|giong het|identical|exact (?:copy|replica|clone)|replicate|parity)(?![a-z0-9_])|\b(?:qas|uat|staging|dev|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod|production|live)\b/.test(lower)) {
     return 'non-trivial';
   }
 

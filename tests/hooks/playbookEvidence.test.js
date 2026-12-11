@@ -184,7 +184,7 @@ describe('greeting / no-playbook routes have no requirements', () => {
 
     expect(result.continue).toBe(false);
     expect(result.complete).toBe(true);
-    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
+    expect(result.playbookAdvisory).toBeUndefined(); // no playbook: nothing to advise
   });
 });
 
@@ -319,7 +319,7 @@ describe('playbook trace on the real (locked) ledger', () => {
     expect(result.continue).toBe(false);
     expect(result.complete).toBe(true);
     expect(result.missingEvidence).toEqual([]);
-    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
+    expect(result.playbookAdvisory).toMatch(/playbook note/); // v3.9 advisory restored
   });
 
   it('steps already derived stay done after the 24-receipt window evicts their receipts (no false analog-search/verify note)', async () => {
@@ -345,7 +345,7 @@ describe('playbook trace on the real (locked) ledger', () => {
     const result = evaluateCompletion({ state: stateFor('sess-full'), ledger, cwd: root });
 
     expect(result.complete).toBe(true);
-    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
+    expect(result.playbookAdvisory).toBeUndefined(); // complete trace: no advisory
   });
 
   it('the bug-fix hard gate is unchanged and gets no advisory', () => {
@@ -377,7 +377,7 @@ describe('playbook trace on the real (locked) ledger', () => {
     expect(result.continue).toBe(true);
     expect(result.outcome).toBe('blocked');
     expect(result.missingEvidence).toEqual(['repro-before', 'repro-after', 'root-cause']);
-    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
+    expect(result.playbookAdvisory).toBeUndefined(); // hard gate carries no advisory
   });
 
   it('a READ_ONLY contract never demands the bug-fix repro/root-cause floor', () => {
@@ -419,7 +419,7 @@ describe('playbook trace on the real (locked) ledger', () => {
     expect(result.continue).toBe(false);
     expect(result.notify).toBe(true);
     expect(result.missingEvidence).toEqual(['verification-evidence']);
-    expect(result.playbookAdvisory).toBeUndefined(); // advisory retired in v4
+    expect(result.playbookAdvisory).toMatch(/playbook note/); // v3.9 advisory restored
   });
 });
 

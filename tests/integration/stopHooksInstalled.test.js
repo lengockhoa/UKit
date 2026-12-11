@@ -54,10 +54,11 @@ describe('installed project: legacy UKit Stop registration is migrated away', { 
 
     const s = readSettings();
     expect(s.model).toBe('haiku');
-    expect(s.hooks.Stop).toEqual([THIRD_PARTY]);
+    expect(commands(s.hooks, 'Stop').filter((c) => /completion-gate/.test(c))).toHaveLength(1); // restored gate, registered once
+    expect(s.hooks.Stop).toContainEqual(THIRD_PARTY);
     expect(s.hooks.SubagentStop).toBeUndefined();
-    expect(readSettings('settings.local.json').hooks.Stop).toEqual([USER_HOOK]);
-    for (const ev of STOP_FAMILY) expect(commands(s.hooks, ev).join('\n')).not.toMatch(/completion-gate|hook-chain-runner/);
+    expect(readSettings('settings.local.json').hooks.Stop).toContainEqual(USER_HOOK); // user hook kept
+    for (const ev of STOP_FAMILY.filter((e) => e !== 'Stop')) expect(commands(s.hooks, ev).join('\n')).not.toMatch(/completion-gate|hook-chain-runner/);
   });
 
   it('a second install is a no-op for the migrated settings', async () => {
@@ -105,7 +106,7 @@ describe('installed project: nothing UKit-managed blocks Stop', { timeout: 300_0
     }
   });
 
-  it('(E) every installed hook script fed a Stop/SubagentStop payload with pending mission + unverified work never blocks', async () => {
+  it('(E) every installed hook script fed a Stop/SubagentStop payload with pending mission + unverified work never blocks except the Stop gate', async () => {
     cloneTree(golden, project);
     const state = path.join(project, '.ukit/storage/cache/route-state');
     fs.mkdirSync(state, { recursive: true });
@@ -131,8 +132,12 @@ describe('installed project: nothing UKit-managed blocks Stop', { timeout: 300_0
       })));
     }
     for (const { f, ev, direct, chained } of results) {
-      expect(blocks(direct), `${f}/${ev} direct (status ${direct.status})`).toBe(false);
-      expect(blocks(chained), `${f}/${ev} chained (status ${chained.status})`).toBe(false);
+      // v3.9 gate: only the Stop gate delegates (completion-gate.sh / task-watchdog.sh -> stop-coordinator) may block, and never on SubagentStop.
+      const gate = ev === 'Stop' && /^(completion-gate|task-watchdog)\.sh$/.test(f);
+      if (!gate) {
+        expect(blocks(direct), `${f}/${ev} direct (status ${direct.status})`).toBe(false);
+        expect(blocks(chained), `${f}/${ev} chained (status ${chained.status})`).toBe(false);
+      }
     }
   });
 });

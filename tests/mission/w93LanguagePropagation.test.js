@@ -51,8 +51,8 @@ describe('V5-20 English working context across Goal, worker, tools and Sol revie
   it('generated capture and restore instructions for a vietnamese prompt are english while the objective stays the owner text', async () => {
     const c = await vi();
     const note = String(c.cap);
-    expect(note).toMatch(/Owner prompt P-1 is Vietnamese: produce its English working representation once/);
-    expect(note).toMatch(/then operate in English/);
+    expect(note).toMatch(/Owner prompt P-1 is Vietnamese: read the original directly/);
+    expect(note).toMatch(/brief workers in English/);
     const r = await renderRestore({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'sess-b' });
     expect(r.text).toMatch(/LANGUAGE: operating en \/ delivery vi \(bound\)/);
     expect(r.text).toMatch(/ACTIVE REQUIREMENTS \(5\):/);
@@ -135,10 +135,10 @@ describe('V5-20 English working context across Goal, worker, tools and Sol revie
   it('the missing normalization is named as the dependency in restore, the worker packet and the sol packet', async () => {
     const c = await vi();
     const r = await renderRestore({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'sess-b' });
-    expect(r.text).toContain('P-1 vi required; reuse or reserve before translating: ukit mission normalize --prompt P-1 --reserve');
+    expect(r.text).toContain('P-1 vi required; optional English note not stored for P-1; read the original');
     const d = await worker(c, 'w1', 'T-1', 'Hãy làm nhiệm vụ này và giữ nguyên tệp xuất báo cáo cho khách hàng nhé');
-    expect(d.verdict.additionalContext).toContain('run `ukit mission normalize --prompt P-1 --reserve` first and translate only when it says reserved');
-    expect(section((await sol(c)).text)).toContain('## P-1 English: not produced yet (prerequisite: ukit mission normalize --prompt P-1 --reserve)');
+    expect(d.verdict.additionalContext).toContain('read the original Vietnamese requirement directly (do not translate it first)');
+    expect(section((await sol(c)).text)).toContain('## P-1: Vietnamese prompt — read the original above directly (no translation step)');
   });
 
   // V5-20 #133
@@ -198,7 +198,7 @@ describe('V5-20 English working context across Goal, worker, tools and Sol revie
     const rec = JSON.parse(fs.readFileSync(f, 'utf8'));
     fs.writeFileSync(f, JSON.stringify({ ...rec, missionId: 'M-other' }));
     expect(getNormalized(c.projectRoot, c.missionId, p.textSha256)).toBeNull();
-    expect(section((await sol(c)).text)).toContain('P-1 English: not produced yet');
+    expect(section((await sol(c)).text)).toContain('P-1: Vietnamese prompt — read the original above directly');
     fs.writeFileSync(f, JSON.stringify({ ...rec, sourceSha256: 'f'.repeat(64) }));
     expect(getNormalized(c.projectRoot, c.missionId, p.textSha256)).toBeNull();
     expect((await worker(c, 'w1', 'T-1')).verdict.additionalContext).not.toContain('English working representation of the same requirement');
@@ -208,7 +208,8 @@ describe('V5-20 English working context across Goal, worker, tools and Sol revie
   it('the next caller receives either the verified english view or the precise outstanding command, never both', async () => {
     const c = await vi();
     const before = section((await sol(c)).text);
-    expect(before).toContain('prerequisite: ukit mission normalize --prompt P-1 --reserve');
+    expect(before).toContain('read the original above directly');
+    expect(before).not.toContain('prerequisite');
     expect(before).not.toContain('Do not rename');
     await store(c);
     const after = section((await sol(c)).text);
@@ -226,7 +227,7 @@ describe('V5-20 English working context across Goal, worker, tools and Sol revie
     expect(st.prompts.map((x) => [x.promptId, x.path])).toEqual([['P-1', 'normalized'], ['P-2', 'required']]);
     const s = section((await sol(c)).text);
     expect(s).toContain('## P-1 English (normalized');
-    expect(s).toContain('## P-2 English: not produced yet (prerequisite: ukit mission normalize --prompt P-2 --reserve)');
+    expect(s).toContain('## P-2: Vietnamese prompt — read the original above directly (no translation step)');
   });
 
   // V5-20 #327
@@ -251,7 +252,7 @@ describe('V5-20 English working context across Goal, worker, tools and Sol revie
     expect(empty).toEqual({ out: '[UKit] mission: normalize refused: empty', code: 1 });
     const missing = await cli(c, 'normalize', '--prompt', 'P-9', '--reserve');
     expect(missing).toEqual({ out: '[UKit] mission: prompt P-9 not found.', code: 1 });
-    expect(section((await sol(c)).text)).toContain('not produced yet');
+    expect(section((await sol(c)).text)).toContain('read the original above directly');
   });
 
   // V5-20 #338
@@ -262,7 +263,7 @@ describe('V5-20 English working context across Goal, worker, tools and Sol revie
     expect(st.prompts[0].path).toBe('pending');
     expect(st.prompts[0].path).not.toBe('normalized');
     expect(st.calls).toBe(0);
-    expect(section((await sol(c)).text)).toContain('P-1 English: not produced yet');
+    expect(section((await sol(c)).text)).toContain('P-1: Vietnamese prompt — read the original above directly');
   });
 
   // V5-20 #339

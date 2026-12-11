@@ -33,8 +33,8 @@ describe('V5-20 English context for worker briefs', () => {
   it('without a stored record the advisory names the exact reserve then store commands as the prerequisite', async () => {
     const c = await mk();
     const a = englishBriefAdvisory(c.projectRoot, c.missionId);
-    expect(a).toContain(`ukit mission normalize --prompt ${c.p.promptId} --reserve`);
-    expect(a).toContain(`--file <english.md>`);
+    expect(a).toContain(`No English note is stored for ${c.p.promptId}: read the original Vietnamese requirement directly (do not translate it first)`);
+    expect(a).not.toContain('normalize');
     expect(a).not.toContain('cached English representation');
   });
 

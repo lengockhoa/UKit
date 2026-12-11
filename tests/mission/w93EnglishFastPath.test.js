@@ -99,7 +99,7 @@ describe('V5-20 English fast path: direct working representation and dispatch', 
     const s = state(c);
     expect(s.prompts.map((p) => [p.promptId, p.lang, p.path, p.calls])).toEqual([['P-1', 'en', 'direct', 0], ['P-2', 'vi', 'required', 0]]);
     expect(s.pending).toEqual(['P-2']);
-    expect(renderLanguageLine(s)).toContain('reuse or reserve before translating: ukit mission normalize --prompt P-2 --reserve');
+    expect(renderLanguageLine(s)).toContain('optional English note not stored for P-2; read the original');
   });
 
   // V5-20 #77

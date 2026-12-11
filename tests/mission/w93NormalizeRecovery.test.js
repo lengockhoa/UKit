@@ -146,7 +146,7 @@ describe('V5-20 durable reuse of the stored representation across sessions, rest
   // V5-20 #195
   it('restore in a new session after compaction reads the same normalized reference from disk', async () => {
     const c = await vi();
-    expect(await restoreLang(c, 's1')).toBe('LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; reuse or reserve before translating: ukit mission normalize --prompt P-1 --reserve');
+    expect(await restoreLang(c, 's1')).toBe('LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; optional English note not stored for P-1; read the original');
     await cli(c, 's1', 'normalize', '--prompt', 'P-1', '--file', englishFile(c));
     const ref = `normalized/${c.p.textSha256}.json`;
     for (const sk of ['s1', 's-after-compact', 's-other']) {
@@ -194,7 +194,7 @@ describe('V5-20 durable reuse of the stored representation across sessions, rest
     await cli(c, 's1', 'normalize', '--prompt', 'P-1', '--file', englishFile(c));
     const f = path.join(c.dir, `${c.p.textSha256}.json`);
     fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), sourceSha256: '0'.repeat(64) }));
-    expect(await restoreLang(c, 's2')).toBe('LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; reuse or reserve before translating: ukit mission normalize --prompt P-1 --reserve');
+    expect(await restoreLang(c, 's2')).toBe('LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; optional English note not stored for P-1; read the original');
   });
 
   // V5-20 #196

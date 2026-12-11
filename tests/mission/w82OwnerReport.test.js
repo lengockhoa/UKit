@@ -77,7 +77,8 @@ describe('intake instruction on the capture path', () => {
     const v = await setup('s2');
     const viOut = await send(v, LONG_VI);
     expect(viOut).toContain(FINAL_MARK);
-    expect(viOut).toContain('produce its English working representation once, store it with `ukit mission normalize --prompt P-1 --file <english.md>`');
+    expect(viOut).toContain('read the original directly');
+    expect(viOut).not.toContain('ukit mission normalize');
   });
 
   // V5-20 #231
@@ -88,7 +89,7 @@ describe('intake instruction on the capture path', () => {
       const out = await send(c, LONG_VI, h);
       outs.push(out.split('\n').find((l) => l.startsWith('Owner prompt')));
     }
-    expect(outs[0]).toMatch(/^Owner prompt P-1 is Vietnamese: produce its English working representation once/);
+    expect(outs[0]).toMatch(/^Owner prompt P-1 is Vietnamese: read the original directly/);
     expect(new Set(outs).size).toBe(1);
   });
 
@@ -116,7 +117,7 @@ describe('intake instruction on the capture path', () => {
   it('a short Vietnamese prompt is read directly and is not counted as pending normalization', async () => {
     const c = await setup();
     const out = await send(c, SHORT_VI);
-    expect(out).toContain('Owner prompt P-1 is a short Vietnamese task: read it directly (no normalization needed)');
+    expect(out).toContain('Owner prompt P-1 is Vietnamese: read the original directly');
     const st = state(c);
     expect(st.prompts[0]).toMatchObject({ lang: 'vi', path: 'short', calls: 0 });
     expect(st.pending).toEqual([]);
@@ -164,7 +165,7 @@ describe('language state for continuation', () => {
     await send(c, `${LONG_VI}\n005. Thêm một dòng tổng kết cuối báo cáo cho khách hàng.`);
     const line = renderLanguageLine(state(c));
     expect(line).toMatch(/^LANGUAGE: operating en \/ delivery vi \(bound\); normalization calls 0; P-1 vi required; P-2 vi required/);
-    expect(line.endsWith('reuse or reserve before translating: ukit mission normalize --prompt P-2 --reserve')).toBe(true);
+    expect(line.endsWith('optional English note not stored for P-2; read the original')).toBe(true);
   });
 
   // V5-20 #237

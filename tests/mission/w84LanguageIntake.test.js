@@ -118,7 +118,7 @@ describe('V5-01 English representation boundary and reuse', () => {
   // V5-01 #139
   it('the restore line names the exact reserve command while a prompt is outstanding and the stored ref once it is done', async () => {
     const c = await setup(); const p = await rec(c, VI);
-    expect(renderLanguageLine(state(c))).toContain(`reuse or reserve before translating: ukit mission normalize --prompt ${p.promptId} --reserve`);
+    expect(renderLanguageLine(state(c))).toContain(`optional English note not stored for ${p.promptId}; read the original`);
     putNormalized({ ...c, sha: p.textSha256, english: EN });
     const line = renderLanguageLine(state(c));
     expect(line).toContain(`${p.promptId} vi normalized (1 call, ${path.join('normalized', `${p.textSha256}.json`)})`);
@@ -193,8 +193,8 @@ describe('V5-01 English representation boundary and reuse', () => {
   // V5-01 #16
   it('the default operating language is english and a vietnamese prompt is told to work from its english representation', () => {
     expect(resolveLanguagePolicy({})).toEqual({ operating: 'en', delivery: 'vi' });
-    expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P-1', delivery: 'en' })).toBe('Owner prompt P-1 is Vietnamese: produce its English working representation once, store it with `ukit mission normalize --prompt P-1 --file <english.md>`, then operate in English.');
-    expect(languageInstruction({ lang: 'vi', cached: true, promptId: 'P-2', delivery: 'en' })).toContain('use its cached English representation');
+    expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P-1', delivery: 'en' })).toBe('Owner prompt P-1 is Vietnamese: read the original directly — it is the source of truth for every requirement, term and name (do not translate or rewrite the ask first); think, plan, code and brief workers in English; complete it this turn.');
+    expect(languageInstruction({ lang: 'vi', cached: true, promptId: 'P-2', delivery: 'en' })).toContain('use it only next to the original, never instead of it');
   });
 
   // V5-01 #340

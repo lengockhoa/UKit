@@ -215,9 +215,9 @@ export function settingsDefaultsMigrationKeys(existingContent, renderedContent, 
   return existing && rendered ? legacyDefaultKeys(existing, rendered, options) : [];
 }
 
-// UKit v4: hook entries UKit retired. Their registrations are dropped on update even when the
+// Hook entries UKit retired (completion-gate.sh is live again: the template registers it on Stop). Their registrations are dropped on update even when the
 // project still references them; listed by basename, matched only under UKit's own hook dir.
-export const RETIRED_UKIT_HOOK_SCRIPTS = Object.freeze(['completion-gate.sh', 'task-watchdog.sh']);
+export const RETIRED_UKIT_HOOK_SCRIPTS = Object.freeze(['task-watchdog.sh']);
 const HOOK_SCRIPT_REF = /\.claude[\\/](?:hooks|ukit)[\\/][^"'\s:]+/g;
 
 function hookScriptBasenames(command) {

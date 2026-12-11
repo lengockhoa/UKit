@@ -24,8 +24,9 @@ Reference reuse: an ask naming an existing surface ("like the Customer page",
 "giống trang X") → read it first and mirror its structure; it defines done.
 Reuse-first: an ask naming an existing function/helper/pattern ("dùng hàm có
 sẵn") → reuse it, extend or wrap before new logic; name the reuse.
-Clone: an ask duplicating a feature ("nhân bản tính năng X") → copy its
-structure, rename and adapt each surface, verify it like the original.
+Clone/exact copy ("nhân bản X", "y chang", QAS→PRD) → list every source item
+first (files, migrations; DB tables/columns/indexes/functions/views, live when
+reachable), build all, diff vs source, close each gap before replying.
 Tests: plan category, case count, focused files within budget, fixture
 teardown, data isolated before import (testing-quality); full suite via
 test-batches.mjs run.
