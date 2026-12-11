@@ -64,6 +64,10 @@ function packetOf(p) {
 // {available, verified, operation, version}; only a VERIFIED native operation is used, anything else falls back and says why.
 export const GOAL_ADAPTER_VERSION = 1;
 export const GOAL_LIFECYCLE_LIMITS = ['goal-is-a-mission-event-not-a-host-object', 'no-native-goal-api-on-any-engine', 'lifecycle-advances-only-on-hook-or-cli-events'];
+// `native` is a seam for a future host probe: no production caller passes it today, so production always records
+// `no-native-goal-api`. The limits name what actually applies to the fallback reason.
+const limitsFor = (reason) => reason === 'no-native-goal-api' ? GOAL_LIFECYCLE_LIMITS
+  : [GOAL_LIFECYCLE_LIMITS[0], reason === 'native-unavailable' ? 'native-goal-api-unavailable' : 'native-goal-api-unverified', GOAL_LIFECYCLE_LIMITS[2]];
 export function goalSupport(engine = null, native = null) {
   const host = ['claude', 'codex', 'omp'].includes(engine) ? engine : 'unknown';
   const ok = native && native.available === true && native.verified === true && typeof native.operation === 'string' && native.operation;
@@ -74,7 +78,7 @@ export function goalSupport(engine = null, native = null) {
     operation: ok ? clean(native.operation, 60) : 'dispatchStart',
     ...(ok && native.version ? { nativeVersion: clean(native.version, 40) } : {}),
     ...(reason ? { fallbackReason: reason } : {}),
-    limits: ok ? [] : GOAL_LIFECYCLE_LIMITS,
+    limits: ok ? [] : limitsFor(reason),
   };
 }
 const jobIdOf = (toolUseId) => `dispatch-${clean(toolUseId, 60)}`;
