@@ -31,8 +31,20 @@ describe('exact-copy / parity asks count as clone asks', () => {
     expect(sig('clone the Customer page')).toMatchObject({ cloneIntent: true, parityIntent: false });
   });
 
-  it('ordinary edits raise neither flag', () => {
-    expect(sig('fix the login button color')).toMatchObject({ cloneIntent: false, parityIntent: false });
+  it.each([
+    'fix the login button color',
+    'Move the unit test to production folder',
+    'Fix the dev to live redirect',
+    'Viết test không được sót case nào',
+    'không thiếu edge case',
+    'Add a replicate function',
+    'the result must be identical to the expected output',
+  ])('ordinary ask %s raises neither flag', (prompt) => {
+    expect(sig(prompt)).toMatchObject({ cloneIntent: false, parityIntent: false });
+  });
+
+  it('a dev->prod move counts only with a migrate/deploy/sync verb', () => {
+    expect(sig('sync schema from dev to prod')).toMatchObject({ parityIntent: true });
   });
 });
 

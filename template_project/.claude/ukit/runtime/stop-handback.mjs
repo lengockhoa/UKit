@@ -67,13 +67,24 @@ export function detectHandback(text) {
 
 export const HANDBACK_REASON = 'UKit stop gate: your final message hands steps back to the owner that you can run yourself. Run the command / check now with your tools, read the real output, fix what it shows, and only then report the result. Hand back only a genuine owner-only need (credentials, approval of an irreversible/production write, a product decision) and say which one it is.';
 
-export async function evaluateHandback({ payload = {}, merged = {}, reentrant = false, scan = null } = {}) {
+/** True only for a routed mutating/implementation/operational contract (the completion evaluator saw evidence to check). */
+export function hasMutatingContract(state) {
+  const kind = String(state?.routeSummary?.executionContract?.taskKind || '').toUpperCase();
+  if (!kind || kind === 'READ_ONLY') return false;
+  const rc = state?.routingContext || {};
+  if (rc.mutationOrder === false || rc.planOnly === true || rc.executionMode === 'informational') return false;
+  if (state?.routeSummary?.executionContract?.statusReport === true) return false;
+  return true;
+}
+
+export async function evaluateHandback({ payload = {}, merged = {}, reentrant = false, scan = null, routeState = null } = {}) {
   try {
     if (reentrant || payload?.stop_hook_active === true) return null; // one handback block per turn (loop cap)
     if (payload?.agent_id || payload?.agent_type) return null; // subagent stops are never gated here
     if (merged.decision === 'block' || merged.loopBreak === true || merged.pretoolBlocked === true
       || merged.blockedOutcome === true || merged.quotaPause === true || merged.waitingOn) return null;
-    if (typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease)) return null; // read-only/question
+    if (typeof merged.gateRelease === 'string' && /no-mutation|planning-only|no-routable-contract/.test(merged.gateRelease)) return null; // read-only/question
+    if (!hasMutatingContract(routeState)) return null; // no route / question / read-only / explain: nothing the owner was owed
     const hit = detectHandback(await lastAssistantText(payload, { scan }));
     return hit ? { reason: HANDBACK_REASON, excerpt: hit } : null;
   } catch { return null; }

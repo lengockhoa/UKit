@@ -95,15 +95,28 @@ describe('Stop gate release matrix', () => {
     expect(Object.keys(settings.hooks).filter((e) => /^(Stop|SubagentStop|TaskCompleted|TeammateIdle)$/.test(e))).toEqual(['Stop']);
   });
 
-  it('a corrupt stop payload crashes the gate boundedly: loud release within the crash budget, never forever', () => {
+  it('a corrupt stop payload crashes the gate boundedly: early runs fail closed, a later run releases within the crash cap', () => {
     const root = fresh();
     route(root, IMPL);
-    // Bounded crash budget (MAX_GATE_CRASHES=3): the gate must release by the fourth corrupt stop at most.
+    // Bounded crash budget (MAX_GATE_CRASHES=3): early corrupt stops are blocked (fail-closed); the gate releases by the fourth at most.
     const gate = () => spawnSync('bash', [path.join(root, '.claude/hooks/completion-gate.sh')], {
       cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: '{not json', encoding: 'utf8', timeout: 60000,
     });
-    const runs = [gate(), gate(), gate(), gate()];
-    expect(runs.map((r) => r.status)).toEqual([0, 0, 0, 0]);
-    expect(runs.some((r) => !/"decision"\s*:\s*"block"/.test(r.stdout || ''))).toBe(true);
+    const blocked = (r) => /"decision"\s*:\s*"block"/.test(r.stdout || '');
+    const r1 = gate(); const r2 = gate(); const r3 = gate(); const r4 = gate();
+    expect([r1, r2, r3, r4].map((r) => r.status)).toEqual([0, 0, 0, 0]);
+    expect(blocked(r1)).toBe(true);
+    expect(blocked(r2)).toBe(true);
+    expect(blocked(r4)).toBe(false);
+  });
+
+  it('hand-back block: fires on an implementation turn, releases on question / explain / no-route turns', () => {
+    const msg = { last_assistant_message: 'Bạn chạy `yarn build` là được.' };
+    const q = fresh(); route(q, 'Lệnh nào để build project?');
+    expect(stop(q, msg).json.decision).not.toBe('block');
+    const e = fresh(); route(e, 'Giải thích hàm parseArgs trong src/cli.js làm gì');
+    expect(stop(e, msg).json.decision).not.toBe('block');
+    const n = fresh();
+    expect(stop(n, { last_assistant_message: 'Bạn có thể chạy `yarn test`.' }).json.decision).not.toBe('block');
   });
 });

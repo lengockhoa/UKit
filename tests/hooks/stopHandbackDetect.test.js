@@ -48,16 +48,17 @@ describe('detectHandback negatives and owner-only exemptions', () => {
   });
 });
 
+const IMPL = { routeSummary: { executionContract: { taskKind: 'CODE_IMPLEMENTATION' } }, routingContext: { mutationOrder: true } };
 describe('evaluateHandback gating', () => {
   const msg = 'Please run yarn test and paste the output.';
   it('blocks on a first, non-reentrant main-agent stop', async () => {
-    const r = await evaluateHandback({ payload: { last_assistant_message: msg }, merged: {} });
+    const r = await evaluateHandback({ payload: { last_assistant_message: msg }, merged: {}, routeState: IMPL });
     expect(r?.reason).toMatch(/hands steps back/);
   });
   it('reads the last assistant message from transcript_path', async () => {
     const payload = { transcript_path: transcript(msg) };
     expect(await lastAssistantText(payload)).toContain('Please run');
-    expect(await evaluateHandback({ payload, merged: {} })).toBeTruthy();
+    expect(await evaluateHandback({ payload, merged: {}, routeState: IMPL })).toBeTruthy();
   });
   it.each([
     ['stop_hook_active (loop cap: one block per turn)', { payload: { last_assistant_message: msg, stop_hook_active: true }, merged: {} }],
@@ -71,5 +72,21 @@ describe('evaluateHandback gating', () => {
     ['planning-only turn', { payload: { last_assistant_message: msg }, merged: { gateRelease: 'planning-only' } }],
     ['no message and no transcript', { payload: {}, merged: {} }],
     ['unreadable transcript fails open', { payload: { transcript_path: '/nonexistent/x.jsonl' }, merged: {} }],
-  ])('releases: %s', async (_n, args) => { expect(await evaluateHandback(args)).toBeNull(); });
+  ])('releases: %s', async (_n, args) => { expect(await evaluateHandback({ routeState: IMPL, ...args })).toBeNull(); });
+
+  it.each([
+    ['no routed task', null],
+    ['question/informational route (no contract)', { routeSummary: { executionMode: 'informational' }, routingContext: { executionMode: 'informational' } }],
+    ['READ_ONLY contract', { routeSummary: { executionContract: { taskKind: 'READ_ONLY' } } }],
+    ['explain prompt (mutationOrder false)', { routeSummary: { executionContract: { taskKind: 'CODE_IMPLEMENTATION' } }, routingContext: { mutationOrder: false } }],
+    ['plan-only prompt', { routeSummary: { executionContract: { taskKind: 'CODE_IMPLEMENTATION' } }, routingContext: { planOnly: true } }],
+    ['silent no-routable-contract release', { ...IMPL, gate: 1 }, { gateRelease: 'no-routable-contract' }],
+  ])('releases a hand-back on %s', async (_n, routeState, merged = {}) => {
+    const payload = { last_assistant_message: 'Bạn chạy `yarn build` là được.' };
+    expect(await evaluateHandback({ payload, merged, routeState })).toBeNull();
+  });
+  it('still blocks an implementation turn ending with a doable hand-back', async () => {
+    const r = await evaluateHandback({ payload: { last_assistant_message: 'Đã sửa xong. Bạn chạy `yarn build` là được.' }, merged: {}, routeState: IMPL });
+    expect(r?.reason).toMatch(/hands steps back/);
+  });
 });

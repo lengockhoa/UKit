@@ -2677,3 +2677,29 @@ describe('omp session_stop completion gate (v3.9 semantics)', () => {
     await expect(runSessionStop(pi, { type: 'session_stop' }, { projectRoot: root, context: makeContext() })).resolves.toBeUndefined();
   });
 });
+
+describe('omp session_stop hand-back gate (parity with stop-coordinator)', () => {
+  let root;
+  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-handback-')); });
+  afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
+  const msg = 'Đã sửa xong. Bạn chạy `yarn build` là được.';
+  const implState = { sessionId: 's-hb', routeSummary: { executionMode: 'shared-edit', executionContract: { taskKind: 'CODE_IMPLEMENTATION' } }, routingContext: { mutationOrder: true } };
+  const run = (event, state) => {
+    const { pi } = makeFakePi();
+    return runSessionStop(pi, { type: 'session_stop', session_id: 's-hb', last_assistant_message: msg, ...event },
+      { projectRoot: root, context: makeContext(), state, ledger: {} });
+  };
+  it('does not hand-back-block a no-route / read-only turn', async () => {
+    expect(await run({}, { sessionId: 's-hb', routeSummary: { executionMode: 'informational' }, routingContext: { executionMode: 'informational' } })).toBeUndefined();
+    expect(await run({}, { sessionId: 's-hb', routeSummary: { executionContract: { taskKind: 'READ_ONLY' } } })).toBeUndefined();
+  });
+  it('blocks once on a routed implementation turn that hands doable steps back, never on a reentrant stop', async () => {
+    const r = await run({}, implState);
+    expect(r?.continue).toBe(true);
+    expect(r.additionalContext).toMatch(/hands steps back/);
+    expect(await run({ session_id: 's-hb2', stop_hook_active: true }, { ...implState, sessionId: 's-hb2' })).toBeUndefined();
+  });
+  it('a message without a hand-back releases an implementation turn', async () => {
+    expect(await run({ last_assistant_message: 'Done: yarn build passes.' }, implState)).toBeUndefined();
+  });
+});

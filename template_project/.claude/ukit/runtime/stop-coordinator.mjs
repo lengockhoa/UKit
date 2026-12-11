@@ -3634,7 +3634,9 @@ export async function runStopCoordinator({
   // turn (never on a reentrant Stop), never over an existing block/release, read-only turns and subagents release.
   try {
     const { evaluateHandback } = await import('./stop-handback.mjs');
-    const handback = await evaluateHandback({ payload, merged, reentrant: reentrantStop });
+    const { readRouteState } = await import('./execution-ledger.mjs');
+    const routeState = await readRouteState(projectRoot, payload);
+    const handback = await evaluateHandback({ payload, merged, reentrant: reentrantStop, routeState });
     if (handback) { merged.decision = 'block'; merged.reason = handback.reason; merged.policyOwner = 'handback-gate'; (merged.policies ||= []).push('handback-gate'); }
   } catch { /* advisory: never changes the stop */ }
   // uiux verify reminder: ONE continuation per task (marker written before emit), never over an existing block/release,

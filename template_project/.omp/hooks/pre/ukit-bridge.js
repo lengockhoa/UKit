@@ -2170,6 +2170,18 @@ export async function runSessionStop(
     if (handoffBlock) {
       return finish({ continue: true, additionalContext: handoffBlock });
     }
+    // Parity with stop-coordinator.mjs: v5 handback gate. A released stop on a routed mutating contract whose final
+    // message hands doable steps back to the owner blocks once (never on a reentrant stop; read-only/no-route release).
+    try {
+      const { evaluateHandback } = await import('../../../.claude/ukit/runtime/stop-handback.mjs');
+      const handback = await evaluateHandback({
+        payload: { ...payload, stop_hook_active: event?.stop_hook_active === true || event?.stopHookActive === true,
+          ...(typeof event?.last_assistant_message === 'string' ? { last_assistant_message: event.last_assistant_message } : {}) },
+        merged: { gateRelease: evaluation.gateRelease, outcome: evaluation.outcome, blockedOutcome: evaluation.outcome === 'blocked' || evaluation.outcome === 'handback' },
+        routeState: state,
+      });
+      if (handback) return finish({ continue: true, additionalContext: handback.reason });
+    } catch { /* advisory: never changes the stop */ }
     // Parity with stop-coordinator.mjs: one-shot uiux verify reminder (once per task, fail-open).
     try {
       const { uiuxStopReminder } = await import('../../../.claude/ukit/uiux/stop-reminder.mjs');

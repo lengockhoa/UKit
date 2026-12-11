@@ -5988,7 +5988,7 @@ function inferTaskType({ promptText, commandText, selectedIds, targetFile = null
   }
   // Exact-copy / environment-parity asks ("y chang QAS", "giống hệt", identical, QAS→PRD) must
   // miss nothing: route them non-trivial so the project docs/code map load before the inventory.
-  if (/(?<![a-z0-9_])(?:y (?:chang|het|hệt)|giống hệt|giong het|identical|exact (?:copy|replica|clone)|replicate|parity)(?![a-z0-9_])|\b(?:qas|uat|staging|dev|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod|production|live)\b/.test(lower)) {
+  if (/(?<![a-z0-9_])(?:y (?:chang|het|hệt)|giống hệt|giong het)(?![a-z0-9_])|\b(?:identical|exact) (?:copy|replica|clone)\b|\b(?:schema|data|env(?:ironment)?) parity\b|\b(?:qas|uat|staging|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod|production)\b/.test(lower)) {
     return 'non-trivial';
   }
 
