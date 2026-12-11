@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // End-to-end native-vs-JS comparison: build-index + representative query-index calls.
 //   node scripts/native/bench-e2e.mjs [root] [--runs N]
-// UKIT_NATIVE_BIN picks the binary (default: native/target/release, then prebuilds/<host>).
+// UKIT_NATIVE_BIN picks the binary (default: native/target/release, then prebuilds/<prebuildKeyFor()> — linux keys carry -gnu/-musl).
 // Prints median ms per phase for each backend and a mismatch count (index hashes + query output).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { prebuildKeyFor } from '../../src/native/prebuilds.js';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
@@ -14,7 +15,7 @@ const runsIdx = args.indexOf('--runs');
 const runs = runsIdx >= 0 ? Number(args[runsIdx + 1]) || 3 : 3;
 const root = path.resolve(args.find((a, i) => !a.startsWith('--') && i !== runsIdx + 1) ?? repo);
 const exe = process.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native';
-const bin = [process.env.UKIT_NATIVE_BIN, path.join(repo, 'native', 'target', 'release', exe), path.join(repo, 'prebuilds', `${process.platform}-${process.arch}`, exe)]
+const bin = [process.env.UKIT_NATIVE_BIN, path.join(repo, 'native', 'target', 'release', exe), prebuildKeyFor() ? path.join(repo, 'prebuilds', prebuildKeyFor(), exe) : null]
   .find((p) => p && fs.existsSync(p));
 if (!bin) { console.error('no native binary found'); process.exit(1); }
 

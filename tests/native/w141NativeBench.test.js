@@ -24,9 +24,10 @@ describe.skipIf(!hostBin || process.platform === 'win32')('V5-16 hotspot profili
       const r = runBench(op, [root, '--runs', '1'], { UKIT_NATIVE_BIN: hostBin });
       expect([op, r.status]).toEqual([op, 0]);
       const out = JSON.parse(r.stdout);
-      expect(out.speedup).toBeGreaterThan(0);
-      expect(out.js.medianMs).toBeGreaterThanOrEqual(0);
-      expect(out.native.medianMs).toBeGreaterThanOrEqual(0);
+      // The reported speedup must be the measured JS/native median ratio, not a constant.
+      expect(Number.isFinite(out.js.medianMs) && out.js.medianMs > 0).toBe(true);
+      expect(Number.isFinite(out.native.medianMs) && out.native.medianMs > 0).toBe(true);
+      expect(out.speedup).toBeCloseTo(out.js.medianMs / out.native.medianMs, 1);
       if (op !== 'discover') expect([op, out.mismatches]).toEqual([op, 0]);
     }
     expect(fs.existsSync(path.join(REPO, 'scripts/native/bench-impact.mjs'))).toBe(true);
