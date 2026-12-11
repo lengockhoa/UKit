@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.48 - 2026-12-11
+
+### Batch 5: V5-16 / V5-03 (31 more requirements proven against their sentence)
+- Native bench: `scripts/native/bench-e2e.mjs` resolves the shipped prebuild through `prebuildKeyFor()` (Linux keys carry `-gnu`/`-musl`), so the fallback finds the real binary on Linux instead of a non-existent `linux-x64` folder.
+- Ledger: 31 claims accepted by independent review (V5-16 x6, V5-03 x25); 13 rejected claims stay partial with the reviewer's reason (an always-true speedup assertion, a test-only scheduling simulator standing in for the product, input values read back as "preserved", missing clauses such as managed retirement, Cargo workflow, observed counts or the platform boundary).
+- Tests: w141NativeBench (asserts the reported speedup equals the measured JS/native median ratio), w141NativeCaller, w141CandidateScope, w142GoalIdentityParallel, w142DecisionSeamInputReady, w142TestPlanDuplication, w142ScopeUserWork, w142PrecedenceInvocationValidation, w143IntakePlaybook, w143RouteAdapters, w143LaneDependency, w143AcceptPromptPermission, w143StaleDecisionRecovery, w143VerificationProof, w143DeliveryProvenance.
+
 ## 5.2.47 - 2026-12-11
 
 ### Batch 4: V5-07 / V5-15 (29 more requirements proven against their sentence)
