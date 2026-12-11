@@ -237404,6 +237404,309 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
    "wave": "w11"
+  },
+  {
+   "row": "V5-17",
+   "from": 107,
+   "to": 107,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w121MemoryAccess.test.js#expand never hands a record"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 106,
+   "to": 106,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w121MemoryAccess.test.js#context for dependent work carries the current verified rule"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 95,
+   "to": 95,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w121MemoryAccess.test.js#evidence that cannot be observed resolves to unknown"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 224,
+   "to": 224,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w121MemoryAccess.test.js#a backup restored into another worker store keeps creator"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 199,
+   "to": 199,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w121MemoryUpgrade.test.js#registered to another project is reported as a conflict"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-18",
+   "from": 13,
+   "to": 13,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w122ParallelIndependent.test.js#a milestone waiting on an authorization blocker is parked",
+    "test:tests/mission/w122ParallelIndependent.test.js#a pending dependency job gates only its own milestone",
+    "test:tests/mission/w122ParallelIndependent.test.js#a pending reviewer job on one milestone"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-18",
+   "from": 11,
+   "to": 11,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w122RoutineDefaults.test.js#a saved owner preference settles a genuine tie",
+    "test:tests/decision/w122RoutineDefaults.test.js#a valid in-candidate answer at or above the threshold is applied",
+    "test:tests/decision/w122RoutineDefaults.test.js#exactly the reversible routing key is applyClass apply",
+    "test:tests/decision/w122RoutineDefaults.test.js#the deterministic default wins by default"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-19",
+   "from": 11,
+   "to": 11,
+   "status": "done",
+   "refs": [
+    "test:tests/decision/w122RoutineDefaults.test.js#a saved owner preference settles a genuine tie",
+    "test:tests/decision/w122RoutineDefaults.test.js#a valid in-candidate answer at or above the threshold is applied",
+    "test:tests/decision/w122RoutineDefaults.test.js#exactly the reversible routing key is applyClass apply",
+    "test:tests/decision/w122RoutineDefaults.test.js#the deterministic default wins by default"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-18",
+   "from": 22,
+   "to": 22,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w122RestoreIdentityAxes.test.js#a branch switch since the checkpoint",
+    "test:tests/mission/w122RestoreIdentityAxes.test.js#a different worktree root and a different git remote",
+    "test:tests/mission/w122RestoreIdentityAxes.test.js#a moved candidate HEAD",
+    "test:tests/mission/w122RestoreIdentityAxes.test.js#an authorized working state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-18",
+   "from": 33,
+   "to": 33,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w122VerifierProvenance.test.js#records the actual executed scope",
+    "test:tests/release/w122VerifierProvenance.test.js#records the candidate inputs",
+    "test:tests/release/w122VerifierProvenance.test.js#records the exact source commit",
+    "test:tests/release/w122VerifierProvenance.test.js#records tool and host versions"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 321,
+   "to": 321,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w123MemoryControl.test.js#a forgotten record leaves search, recall"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 358,
+   "to": 358,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w123MemoryControl.test.js#a corrective change rebuilds only"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 386,
+   "to": 386,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w123InterruptedUpdate.test.js#an install interrupted at apply"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 401,
+   "to": 401,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w123MemoryControl.test.js#explain stays actionable"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 448,
+   "to": 448,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#a result from an earlier worker candidate"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 450,
+   "to": 450,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#proof for unaffected work stays valid"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 452,
+   "to": 452,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#a job past its deadline is reconciled",
+    "test:tests/mission/w123PlanOutcomes.test.js#an intent without a receipt is reconciled"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 459,
+   "to": 459,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#a genuine blocker names its cause"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 462,
+   "to": 462,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#a plan revision carries the current candidate"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#review and release verification count only"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 469,
+   "to": 469,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#a valid grant is reused"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 470,
+   "to": 470,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#preparation and verification commands stay allowed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 471,
+   "to": 471,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#a changed source, package version or channel"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
+  },
+  {
+   "row": "V5-17",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w123PlanOutcomes.test.js#publish is allowed through the guard"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w12"
   }
  ]
 }
